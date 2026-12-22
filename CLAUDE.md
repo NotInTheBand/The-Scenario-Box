@@ -50,6 +50,6 @@ Following from those, proposed in planning:
 - **Never fail silently.** Name what is wrong and where, in words a player understands. If a game update breaks a part, switch that part off and say so. The player must never be left without a menu.
 - Leave normal battles exactly as they were once a scenario is over.
 
-## Open questions for the user
+## Licence
 
-- The licence. Until there is one, others may not reuse the code, so settle it before accepting help or releasing anything.
+GPL 3.0 only, like the mod manager (the user's choice, December 2026). `scenario_box/LICENSE` is a copy of `LICENSE`, because players get only that folder. Don't add code, pictures, sounds or fonts from others unless their licence allows it here, and name them in the README.

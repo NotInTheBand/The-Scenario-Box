@@ -53,4 +53,6 @@ Open an [issue](https://github.com/NotInTheBand/The-Scenario-Box/issues). What s
 
 ## Licence
 
-Not decided yet. Until a licence is added here, please ask before reusing anything from this repository.
+Copyright (C) 2026 NotInTheBand. This mod is free software under the [GNU General Public License, version 3](LICENSE), like our [mod manager](https://github.com/NotInTheBand/Defilade-Mod-Manager). You can use, change and share it, as long as versions you share stay under the same licence and come with their source. It comes without any warranty.
+
+The licence is for what is in this repository. A scenario you write yourself is yours.

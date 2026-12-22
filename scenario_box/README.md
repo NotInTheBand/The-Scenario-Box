@@ -13,6 +13,7 @@ The planned layout, from the bottom up:
 | `online/` | Later: our own lobbies, and the check that everyone has the same files | |
 | `examples/` | Scenarios that come with the mod | |
 | `text/` | The mod's own words, one file per language | |
+| `LICENSE` | A copy of the licence, because players get only this folder | |
 | `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts | |
 
 The story engine runs on one side only, the host, and sends its results to the screens as messages, also when somebody plays alone.

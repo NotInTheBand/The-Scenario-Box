@@ -36,6 +36,8 @@ MISTAKES = [
     (S, '"to": "ai"', '"to": "aii"', "aii"),
     (S, '"needs": []', '"needs": ["fogg"]', "fogg"),
     (S, '"heard_by"', '"herd_by"', "herd_by"),
+    (S, '"expect": { "alive"', '"expect": { "alife"', "alife"),
+    (S, '"within": "0:20"', '"within": 20', "minutes and seconds"),
     (P, '"bridge", "long_way"', '"bridge", "../long_way"', "can't be a name"),
 ]
 

@@ -2,7 +2,7 @@
 
 A planned mod for [Defilade](https://store.steampowered.com/app/5246700/) for building and playing your own scenarios and campaigns. It is an unofficial community project.
 
-**Status: planning. There is nothing to download or install yet.** So far this repository holds a description of the idea and a first draft of the scenario file format. Nothing here has been tried in the game, so everything below is a goal, not a promise. Parts may change or turn out not to be possible.
+**Status: just starting. There is nothing to download or install yet.** The first goal is one finished mission of about 15 minutes. The editor comes after that. Nothing here has been tried in the game, so everything below is a goal, not a promise. Parts may change or turn out not to be possible.
 
 ## The idea
 

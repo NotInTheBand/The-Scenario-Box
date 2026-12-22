@@ -2,7 +2,7 @@
 
 A framework mod for the Steam game Defilade: build, test, play and share scenarios and campaigns. Its button in the main menu is called **Scenarios**. The user's models are the StarCraft 2 and Warcraft 3 editors, Arma 3 and Arma Reforger.
 
-**State (December 2026): planning.** The mod isn't started, and nothing here has been tried in the game. Don't start building it until the user has agreed to the plan.
+**State (December 2026): just starting.** Nothing here has been tried in the game. First comes one finished mission that runs from a text file, then campaigns, the editor, playing together, and changing maps.
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
@@ -21,8 +21,10 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 ## Layout
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
-- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Empty so far. Its README has the planned layout.
-- `test_scenarios/`: small scenarios for mod developers, each putting a mod into one situation. Empty so far.
+- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Empty so far. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
+- `dev/`: for tries and tools that players don't get. Doesn't exist yet.
+- `docs/`: for what several parts have to agree on, first of all the messages between story engine, game layer and screens. Doesn't exist yet.
+- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. Empty so far.
 - `format/`: draft of the scenario format, an example campaign, a checker in Python and its tests. The checker is a trial; the real one is meant to be the mod's own code, so that the game and the tools can't disagree.
 
 Before pushing a change to `format/`: `python3 format/test_check.py`. Keep `format/README.md` and the example in step with the checker.

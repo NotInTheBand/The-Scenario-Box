@@ -80,7 +80,8 @@
       "repeat": { "most": 3, "rest": "1:30" },
       "do": [
         { "fire": "bridge" },
-        { "owner": "$it", "to": "ai" }
+        { "owner": "$it", "to": "ai" },
+        { "expect": { "alive": "column" }, "within": "0:20", "note": "Only counts in a test" }
       ]
     },
     "they_break": {

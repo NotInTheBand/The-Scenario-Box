@@ -1,18 +1,18 @@
 # The mod's folder
 
-Empty for now. When building starts, this becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
+Empty for now. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
 
-The planned layout:
+The planned layout, from the bottom up:
 
-| Path | What goes there |
-| --- | --- |
-| `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts |
-| `menu/` | The Scenarios button and its pages |
-| `editor/` | The map, events, lines and testing windows |
-| `run/` | Starting a scenario, running its events, ending it |
-| `story/` | Talks, title cards, briefings, campaigns and their progress |
-| `online/` | Our own lobbies, and the check that everyone has the same files |
-| `format/` | Reading, checking and writing scenario files |
-| `steps/` | The one list of conditions and steps. The editor, the checker and the guide for AI assistants are all made from it |
-| `examples/` | Scenarios that come with the mod |
-| `text/` | The mod's own words, one file per language |
+| Path | What goes there | May use |
+| --- | --- | --- |
+| `format/` | Reads and checks scenario files. The same code runs in the game and outside it | Nothing else |
+| `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. Also the one list of conditions and steps, from which the editor, the checker and the guide for AI assistants are made | `format/` |
+| `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend | Messages from `story/` |
+| `screens/` | The Scenarios button and page, dialogue, goals, closing screen, later the editor. Shows what it is told and decides nothing | Messages from `story/` |
+| `online/` | Later: our own lobbies, and the check that everyone has the same files | |
+| `examples/` | Scenarios that come with the mod | |
+| `text/` | The mod's own words, one file per language | |
+| `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts | |
+
+The story engine runs on one side only, the host, and sends its results to the screens as messages, also when somebody plays alone.

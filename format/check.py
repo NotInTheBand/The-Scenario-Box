@@ -28,7 +28,7 @@ KNOWN = {
 STEPS = {"talk": "talks", "send": "groups", "order": "groups", "start": "objectives", "finish": "objectives",
          "fail": "objectives", "wait": "time", "card": "text", "note": "text", "remember": None, "switch": None,
          "count": None, "end": None, "fire": "places", "smoke": "places", "look": "places", "draw": None, "stage": "stages", "use": "own_steps",
-         "owner": "groups", "remove": "groups", "explode": "places"}
+         "owner": "groups", "remove": "groups", "explode": "places", "expect": None}
 TIME = re.compile(r"^\d{1,3}:[0-5]\d$")
 DATA = {".json", ".ogg", ".png"}
 NAME = re.compile(r"^[a-z0-9_]+$")
@@ -127,6 +127,9 @@ class Check:
                 self.known(file, at, step.get("to"), OWNERS, "owner")
             if word == "end":
                 self.known(file, at, step[word], self.endings, "ending")
+            if word == "expect":
+                self.when(s, file, f"{at}.expect", step[word])
+                self.time(file, at, step.get("within"))
             if word == "use":
                 for blank, kind in s.get("own_steps", {}).get(step[word], {}).get("blanks", {}).items():
                     if blank not in step:

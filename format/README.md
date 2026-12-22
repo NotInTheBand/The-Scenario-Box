@@ -58,6 +58,8 @@ An event:
 }
 ```
 
+The step `expect` is for tests: `{ "expect": { "alive": "column" }, "within": "0:20" }` says what should be true soon. It counts only while testing.
+
 ## Ideas behind it
 
 - **Data only.** No scripts and no formulas that run as code. Someone who needs a new kind of step would write a normal mod that adds it.

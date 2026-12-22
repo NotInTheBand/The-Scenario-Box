@@ -21,13 +21,22 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 ## Layout
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
-- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Empty so far. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
-- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list.
+- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
+- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file. Where the draft in `format/` differs, these count.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. Empty so far.
 - `format/`: draft of the scenario format, an example campaign, a checker in Python and its tests. The checker is a trial; the real one is meant to be the mod's own code, so that the game and the tools can't disagree.
 
 Before pushing a change to `format/`: `python3 format/test_check.py`. Keep `format/README.md` and the example in step with the checker.
+
+## Screens
+
+- `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.
+- `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
+- `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
+- The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
+- After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 
 ## Rules for the mod
 

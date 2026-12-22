@@ -1,0 +1,166 @@
+extends Control
+## The picture of a scenario that brings none: a sketch made from its own places and groups.
+##
+## Only what the player may know beforehand is on it: places, routes and their own groups.
+## The height lines are decoration, always the same for the same scenario. They don't show the real ground.
+
+const PAPER := Color(0.115, 0.135, 0.13)
+const STEP := 16.0
+
+var look: RefCounted
+## `id` (text), `places` and `groups` as in a scenario file, `side` (the player's), `goals` (names of places).
+var content := {}:
+	set(value):
+		content = value
+		_lines.clear()
+		queue_redraw()
+var _lines := {}
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resized.connect(func() -> void:
+		_lines.clear()
+		queue_redraw())
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+	if size.x < 8.0 or size.y < 8.0:
+		return
+	if _lines.is_empty():
+		_lines = _heights()
+	for level in _lines:
+		if _lines[level].size() > 1:
+			draw_multiline(_lines[level], Color(0.75, 0.82, 0.74, 0.17 if int(level) % 3 == 0 else 0.08), 1.0, true)
+	for x in range(0, int(size.x), 80):
+		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(1, 1, 1, 0.035))
+	for y in range(0, int(size.y), 80):
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.035))
+	_draw_places()
+
+
+func _draw_places() -> void:
+	var places: Dictionary = _table(content.get("places"))
+	var groups: Dictionary = _table(content.get("groups"))
+	var spots := {}
+	var bounds := Rect2()
+	for name in places:
+		var place := _table(places[name])
+		var line := PackedVector2Array()
+		for raw in _list(place.get("path")).slice(0, 64):
+			if _is_point(raw):
+				line.append(Vector2(raw[0], raw[1]))
+		if _is_point(place.get("at")):
+			spots[name] = {at = Vector2(place.at[0], place.at[1]), wide = clampf(_number(place.get("radius")), 0, 5000), line = line}
+		elif line.size() > 1:
+			spots[name] = {at = line[0], wide = 0.0, line = line}
+		else:
+			continue
+		for p in line if line.size() else [spots[name].at]:
+			var around := Rect2(p, Vector2.ZERO).grow(spots[name].wide)
+			bounds = around if bounds == Rect2() else bounds.merge(around)
+	if spots.is_empty():
+		return
+	var room := size - Vector2(150, 110)
+	var scale_by := minf(room.x / maxf(bounds.size.x, 60.0), room.y / maxf(bounds.size.y, 60.0))
+	var put := func(p: Vector2) -> Vector2: return (p - bounds.get_center()) * scale_by + size * 0.5 + Vector2(0, -10)
+
+	for name in spots:
+		if spots[name].line.size() > 1:
+			var way := Curve2D.new()
+			var points: PackedVector2Array = spots[name].line
+			for i in points.size():
+				var bend := Vector2.ZERO
+				if i > 0 and i < points.size() - 1:
+					bend = (points[i + 1] - points[i - 1]) * scale_by * 0.16
+				way.add_point(put.call(points[i]), -bend, bend)
+			var line := way.tessellate(4, 4)
+			draw_polyline(line, Color(0.8, 0.8, 0.72, 0.2), 9.0, true)
+			draw_polyline(line, Color(0.8, 0.8, 0.72, 0.45), 1.5, true)
+	var goals := _list(content.get("goals"))
+	for name in spots:
+		if spots[name].wide <= 0.0:
+			continue
+		var at: Vector2 = put.call(spots[name].at)
+		var wide := maxf(spots[name].wide * scale_by, 14.0)
+		var tone: Color = look.GOLD if name in goals else look.SOFT
+		draw_circle(at, wide, Color(tone, 0.1), true, -1, true)
+		_dashes(at, wide, Color(tone, 0.85 if name in goals else 0.4))
+	var here := {}
+	for name in groups:
+		var group := _table(groups[name])
+		var place = group.get("at")
+		if group.get("side") == content.get("side") and not group.get("waits", false) and place is String and spots.has(place):
+			here[place] = here.get(place, 0) + 1
+	for place in here:
+		# Several groups at one place stand in rows of three.
+		var count := mini(here[place], 9)
+		for i in count:
+			var in_row := mini(count - i / 3 * 3, 3)
+			_group(put.call(spots[place].at) + Vector2((i % 3 - (in_row - 1) * 0.5) * 42.0, i / 3 * 30))
+
+
+func _dashes(at: Vector2, wide: float, colour: Color) -> void:
+	var count := clampi(int(wide * 0.45), 10, 60)
+	for i in count:
+		var from := TAU * i / count
+		draw_arc(at, wide, from, from + TAU / count * 0.55, 5, colour, 1.6, true)
+
+
+func _group(at: Vector2) -> void:
+	var frame := Rect2(at - Vector2(17, 11), Vector2(34, 22))
+	draw_rect(frame, Color(0.07, 0.1, 0.15, 0.95))
+	draw_line(frame.position, frame.end, look.OURS, 1.4, true)
+	draw_line(Vector2(frame.end.x, frame.position.y), Vector2(frame.position.x, frame.end.y), look.OURS, 1.4, true)
+	draw_rect(frame, look.OURS, false, 1.8)
+
+
+## Height lines through a made-up landscape: for each square, where each level crosses its edges.
+func _heights() -> Dictionary:
+	var noise := FastNoiseLite.new()
+	noise.seed = hash(content.get("id", ""))
+	noise.frequency = 0.0032
+	noise.fractal_octaves = 3
+	var wide := int(size.x / STEP) + 2
+	var tall := int(size.y / STEP) + 2
+	var height := PackedFloat32Array()
+	for y in tall:
+		for x in wide:
+			height.append(noise.get_noise_2d(x * STEP, y * STEP) * 14.0)
+	var out := {}
+	for y in tall - 1:
+		for x in wide - 1:
+			var corner := [height[y * wide + x], height[y * wide + x + 1], height[(y + 1) * wide + x + 1], height[(y + 1) * wide + x]]
+			for level in range(ceili(corner.min()), floori(corner.max()) + 1):
+				var cut := PackedVector2Array()
+				for i in 4:
+					var a: float = corner[i]
+					var b: float = corner[(i + 1) % 4]
+					if (a < level) != (b < level):
+						var ends := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+						cut.append((Vector2(x, y) + ends[i].lerp(ends[(i + 1) % 4], (level - a) / (b - a))) * STEP)
+				if cut.size() >= 2:
+					if not out.has(level):
+						out[level] = PackedVector2Array()
+					out[level].append_array(cut.slice(0, cut.size() / 2 * 2))
+	return out if not out.is_empty() else {0: PackedVector2Array()}
+
+
+# A scenario can hold anything where a list or number should be, so nothing is taken for granted.
+static func _table(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+
+static func _list(value: Variant) -> Array:
+	return value if value is Array else []
+
+
+static func _number(value: Variant) -> float:
+	return float(value) if (value is float or value is int) and is_finite(value) else 0.0
+
+
+static func _is_point(value: Variant) -> bool:
+	return value is Array and value.size() == 2 and (value as Array).all(func(n: Variant) -> bool:
+		return (n is float or n is int) and is_finite(n) and absf(n) < 100000.0)

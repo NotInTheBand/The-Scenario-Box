@@ -1,6 +1,6 @@
 # The mod's folder
 
-Empty for now. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
+Not usable yet. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
 
 The planned layout, from the bottom up:
 

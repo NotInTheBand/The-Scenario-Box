@@ -1,0 +1,11 @@
+; A stand-in for the game, to try scenario_box/game without it. Not part of the mod. See README.md.
+config_version=5
+
+[application]
+config/name="The Scenario Box, battles without the game"
+run/main_scene="res://main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="scenario_box_battle_test"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

@@ -170,12 +170,18 @@ static func _progress(entry: Dictionary) -> Dictionary:
 	return progress if progress is Dictionary else {}
 
 
+# The page may have been filled anew since this was asked for.
+func _focus(row: Variant) -> void:
+	if is_instance_valid(row) and row.is_inside_tree():
+		row.grab_focus()
+
+
 func choose(i: int) -> void:
 	if i == _chosen or i < 0 or i >= entries.size():
 		return
 	_chosen = i
 	if not _rows[i].has_focus():
-		_rows[i].grab_focus.call_deferred()
+		_focus.call_deferred(_rows[i])
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()

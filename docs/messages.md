@@ -132,7 +132,7 @@ The engine has no part in these.
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
 | `leave` | `then`: `"page"`, `"menu"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
-| `put_back` | The player wants the copy of the saved war back, offered on the closing screen | | |
+| `put_back` | The player wants the copy of the saved war back, offered on the closing screen | `war_back` | `good`, and `text` in plain words: whether it worked, and where the copy is if not |
 
 `problem` also names `pack` and `scenario`, so that the page can show it in the right place. When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on.
 

@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@ambush.title",
+  "about": "@ambush.about",
+  "minutes": 5,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows how a group changes hands: the ambushers stand still until the trap closes, then the player leads them. The map needs a road from east to west with cover on its north side. x grows to the east, z to the south.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "places": {
+    "trap": { "at": [0, 0], "radius": 45 },
+    "hedge": { "at": [-10, -70], "radius": 25 },
+    "wall": { "at": [40, -65], "radius": 20 },
+    "column_start": { "at": [330, 0], "radius": 30 },
+    "road": { "path": [[330, 0], [150, 0], [0, 0], [-150, 0]] },
+    "road_out": { "path": [[-150, 0], [-330, 0]] },
+    "far_end": { "at": [-330, 0], "radius": 35 }
+  },
+  "groups": {
+    "ambushers": {
+      "side": "west",
+      "units": ["rifles", "rifles"],
+      "at": "hedge",
+      "people": ["okoro"],
+      "seat": "leader",
+      "owner": "frozen"
+    },
+    "gunners": { "side": "west", "units": ["mg", "at"], "at": "wall", "seat": "leader", "owner": "frozen" },
+    "trucks": {
+      "side": "east",
+      "units": ["truck", "truck", "truck"],
+      "at": "column_start",
+      "waits": true,
+      "order": { "do": "move", "along": "road" }
+    },
+    "escort": {
+      "side": "east",
+      "units": ["apc", "rifles:6"],
+      "at": "column_start",
+      "waits": true,
+      "order": { "do": "move", "along": "road" }
+    }
+  },
+  "goals": { "stop_trucks": { "do": "story", "text": "@ambush.goal" } },
+  "ends_by": "events",
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@ambush.opening.1", "by": "near" },
+        { "who": "lenz", "say": "@ambush.opening.2", "by": "near" },
+        { "who": "okoro", "say": "@ambush.opening.3", "by": "near" }
+      ]
+    },
+    "sprung": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.sprung.1", "by": "shout" }] },
+    "escort_down": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.escort_down.1", "by": "shout" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@ambush.title", "sub": "@ambush.time" },
+        { "talk": "opening" },
+        { "send": "escort" },
+        { "wait": "0:06" },
+        { "send": "trucks" }
+      ]
+    },
+    "spring_the_trap": {
+      "when": {
+        "any": [
+          { "enters": "trap", "who": "trucks" },
+          { "enters": "trap", "who": "escort", "share": "half" },
+          { "after": "3:30" }
+        ]
+      },
+      "do": [
+        { "owner": "ambushers", "to": "player" },
+        { "owner": "gunners", "to": "player" },
+        { "talk": "sprung", "meanwhile": true },
+        { "owner": "escort", "to": "ai", "place": "hedge" },
+        { "order": "trucks", "do": "move", "along": "road_out", "forced": true }
+      ]
+    },
+    "escort_down": { "when": { "all": [{ "gone": "escort" }, { "alive": "trucks" }] }, "do": [{ "talk": "escort_down" }] },
+    "trucks_stopped": {
+      "when": { "gone": "trucks" },
+      "do": [{ "finish": "stop_trucks" }, { "wait": "0:05" }, { "end": "won", "why": "@ambush.won" }]
+    },
+    "trucks_away": {
+      "when": { "enters": "far_end", "who": "trucks" },
+      "do": [{ "fail": "stop_trucks" }, { "end": "lost", "why": "@ambush.lost_trucks" }]
+    },
+    "ambushers_lost": {
+      "when": { "all": [{ "gone": "ambushers" }, { "gone": "gunners" }] },
+      "do": [{ "end": "lost", "why": "@ambush.lost_men" }]
+    }
+  }
+}

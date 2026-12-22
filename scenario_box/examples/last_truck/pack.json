@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["last_truck"],
+  "people": {
+    "voss": { "name": "Lt. Voss", "side": "west" },
+    "reyk": { "name": "Sgt. Reyk", "side": "west", "soldier": true, "if_dead": "lind" },
+    "lind": { "name": "Cpl. Lind", "side": "west" },
+    "brandt": { "name": "Dr. Brandt", "side": "west" },
+    "stranger": { "name": "Column Two", "side": "east" }
+  }
+}

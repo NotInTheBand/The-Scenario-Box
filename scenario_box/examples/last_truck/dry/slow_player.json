@@ -1,0 +1,9 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "0:40",
+  "then": [{ "at": "16:00", "kill": "cut_off" }],
+  "answers": { "choice": 1 },
+  "expect": { "ending": "everyone", "ran": ["south_road_takes_long"], "never": ["south_road_shut"] }
+}

@@ -1,0 +1,15 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "6:00", "kill": "rifles_east" },
+    { "at": "6:00", "kill": "rifles_south" },
+    { "at": "6:00", "kill": "gunners" },
+    { "at": "6:00", "put": "rockets", "place": "west_exit" },
+    { "at": "6:00", "put": "trucks", "place": "west_exit" },
+    { "at": "6:00", "put": "east_wave", "place": "farm" }
+  ],
+  "expect": { "ending": "lost", "ran": ["farm_lost"] }
+}

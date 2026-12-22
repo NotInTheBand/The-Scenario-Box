@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@empty.title",
+  "about": "@empty.about",
+  "minutes": 2,
+  "tried_with": [],
+  "needs": [],
+  "note": "Any open map will do. The two men are placed so far apart that they shouldn't meet, and they are frozen.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
+  "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
+  "places": { "west_end": { "at": [-300, 0], "radius": 15 }, "east_end": { "at": [300, 0], "radius": 15 } },
+  "groups": {
+    "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" },
+    "far_man": { "side": "east", "units": ["rifles:1"], "at": "east_end", "owner": "frozen" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "still_there": {
+      "when": { "after": "0:05" },
+      "do": [
+        { "card": "@empty.title" },
+        { "expect": { "alive": "watcher_man" }, "within": "0:05" },
+        { "expect": { "alive": "far_man" }, "within": "0:05" }
+      ]
+    },
+    "over": {
+      "when": { "after": "2:00" },
+      "do": [
+        { "expect": { "alive": "watcher_man" }, "within": "0:01" },
+        { "expect": { "alive": "far_man" }, "within": "0:01" },
+        { "end": "won", "why": "@empty.done" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@hundreds.title",
+  "about": "@hundreds.about",
+  "minutes": 5,
+  "tried_with": [],
+  "needs": [],
+  "note": "150 men on each side, and one man for the seat. The map needs open ground with some cover, about 600 by 450 metres.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
+  "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
+  "places": {
+    "middle": { "at": [0, 0], "radius": 80 },
+    "watch_post": { "at": [-420, 0], "radius": 15 },
+    "west_start_1": { "at": [-260, -180], "radius": 40 },
+    "west_start_2": { "at": [-260, -90], "radius": 40 },
+    "west_start_3": { "at": [-260, 0], "radius": 40 },
+    "west_start_4": { "at": [-260, 90], "radius": 40 },
+    "west_start_5": { "at": [-260, 180], "radius": 40 },
+    "east_start_1": { "at": [260, -180], "radius": 40 },
+    "east_start_2": { "at": [260, -90], "radius": 40 },
+    "east_start_3": { "at": [260, 0], "radius": 40 },
+    "east_start_4": { "at": [260, 90], "radius": 40 },
+    "east_start_5": { "at": [260, 180], "radius": 40 }
+  },
+  "groups": {
+    "west_1": {
+      "side": "west",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "west_start_1",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "west_2": {
+      "side": "west",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "west_start_2",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "west_3": {
+      "side": "west",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "west_start_3",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "west_4": {
+      "side": "west",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "west_start_4",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "west_5": {
+      "side": "west",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "west_start_5",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "east_1": {
+      "side": "east",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "east_start_1",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "east_2": {
+      "side": "east",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "east_start_2",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "east_3": {
+      "side": "east",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "east_start_3",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "east_4": {
+      "side": "east",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "east_start_4",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "east_5": {
+      "side": "east",
+      "units": ["rifles:10", "rifles:10", "rifles:10"],
+      "at": "east_start_5",
+      "owner": "ai",
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "watch_post", "seat": "watcher", "owner": "frozen" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "start": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "card": "@hundreds.title" },
+        { "owner": "west_1", "to": "ai", "place": "middle" },
+        { "owner": "west_2", "to": "ai", "place": "middle" },
+        { "owner": "west_3", "to": "ai", "place": "middle" },
+        { "owner": "west_4", "to": "ai", "place": "middle" },
+        { "owner": "west_5", "to": "ai", "place": "middle" },
+        { "owner": "east_1", "to": "ai", "place": "middle" },
+        { "owner": "east_2", "to": "ai", "place": "middle" },
+        { "owner": "east_3", "to": "ai", "place": "middle" },
+        { "owner": "east_4", "to": "ai", "place": "middle" },
+        { "owner": "east_5", "to": "ai", "place": "middle" },
+        { "expect": { "men": "west_1", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "west_2", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "west_3", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "west_4", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "west_5", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "east_1", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "east_2", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "east_3", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "east_4", "at_least": 25 }, "within": "0:05", "meanwhile": true },
+        { "expect": { "men": "east_5", "at_least": 25 }, "within": "0:05", "meanwhile": true }
+      ]
+    },
+    "they_meet": {
+      "when": { "after": "0:15" },
+      "do": [
+        { "expect": { "enters": "middle", "who": "west" }, "within": "2:30", "meanwhile": true },
+        { "expect": { "enters": "middle", "who": "east" }, "within": "2:30", "meanwhile": true }
+      ]
+    },
+    "over": { "when": { "after": "5:00" }, "do": [{ "end": "won", "why": "@hundreds.done" }] }
+  }
+}

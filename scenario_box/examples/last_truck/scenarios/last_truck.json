@@ -1,0 +1,318 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@last_truck.title",
+  "about": "@last_truck.about",
+  "minutes": 15,
+  "tried_with": [],
+  "needs": [],
+  "note": "The map isn't chosen yet. It needs a farm in the middle, open ground to the east, and roads to the south and the west. Positions here assume that x grows to the east and z to the south. Set them again on the real map.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
+  "places": {
+    "farm": { "at": [0, 0], "radius": 60 },
+    "yard": { "at": [-20, 10], "radius": 20 },
+    "farm_east": { "at": [45, 0], "radius": 25 },
+    "farm_south": { "at": [5, 45], "radius": 25 },
+    "east_start": { "at": [380, 10], "radius": 30 },
+    "north_east_start": { "at": [350, -140], "radius": 30 },
+    "south_start": { "at": [30, 400], "radius": 30 },
+    "south_road": { "path": [[30, 400], [15, 220], [5, 60]] },
+    "west_road": { "path": [[-20, 10], [-150, 0], [-230, 0]] },
+    "crossroads": { "at": [-310, 0], "radius": 40 },
+    "cut_off_start": { "at": [-330, 260], "radius": 30 },
+    "last_road": { "path": [[-230, 0], [-310, 0], [-470, 0]] },
+    "west_exit": { "at": [-470, 0], "radius": 40 }
+  },
+  "groups": {
+    "rifles_east": { "side": "west", "units": ["rifles"], "at": "farm_east", "people": ["reyk"], "seat": "platoon" },
+    "rifles_south": { "side": "west", "units": ["rifles"], "at": "farm_south", "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "farm_east", "seat": "platoon" },
+    "rockets": { "side": "west", "units": ["at"], "at": "farm", "seat": "platoon" },
+    "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "yard", "owner": "frozen" },
+    "scouts": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "east_start",
+      "waits": true,
+      "order": { "do": "attack", "place": "farm" }
+    },
+    "east_wave": {
+      "side": "east",
+      "units": ["rifles", "rifles"],
+      "at": "north_east_start",
+      "waits": true,
+      "order": { "do": "attack", "place": "farm" }
+    },
+    "false_column": {
+      "side": "east",
+      "units": ["apc", "rifles", "rifles:6"],
+      "at": "south_start",
+      "waits": true,
+      "order": { "do": "move", "along": "south_road" }
+    },
+    "last_wave": {
+      "side": "east",
+      "units": ["apc", "rifles", "rifles"],
+      "at": "east_start",
+      "waits": true,
+      "order": { "do": "attack", "place": "farm" }
+    },
+    "cut_off": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "cut_off_start",
+      "waits": true,
+      "order": { "do": "hold", "place": "crossroads" }
+    }
+  },
+  "values": {
+    "south_shut": { "type": "switch", "start": false },
+    "waiting": { "type": "switch", "start": false },
+    "leaving": { "type": "switch", "start": false },
+    "trucks_go": { "type": "switch", "start": false },
+    "road_open": { "type": "switch", "start": false }
+  },
+  "goals": {
+    "hold_farm": { "do": "story", "text": "@goal.hold_farm" },
+    "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@goal.reyk" },
+    "stop_south": { "do": "destroy", "group": "false_column", "waits": true, "optional": true, "text": "@goal.south_road" },
+    "last_four": { "do": "story", "waits": true, "optional": true, "text": "@goal.last_four" },
+    "clear_crossroads": { "do": "destroy", "group": "cut_off", "waits": true, "text": "@goal.crossroads" },
+    "trucks_out": {
+      "do": "reach",
+      "group": "trucks",
+      "place": "west_exit",
+      "share": "half",
+      "waits": true,
+      "text": "@goal.trucks_out"
+    }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "everyone": { "result": "won", "title": "@end.everyone.title", "text": "@end.everyone" },
+    "not_every_truck": { "result": "won", "title": "@end.not_every_truck.title", "text": "@end.not_every_truck" },
+    "without_them": { "result": "won", "title": "@end.without_them.title", "text": "@end.without_them" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@opening.1", "by": "radio" },
+        { "who": "voss", "say": "@opening.2", "by": "radio" },
+        { "who": "brandt", "say": "@opening.3", "by": "radio" },
+        { "who": "reyk", "say": "@opening.4", "by": "radio" },
+        { "who": "brandt", "say": "@opening.5", "by": "radio" }
+      ]
+    },
+    "first_attack": {
+      "kind": "battle",
+      "lines": [
+        { "who": "reyk", "say": "@first_attack.1", "by": "radio" },
+        { "who": "voss", "say": "@first_attack.2", "by": "radio" }
+      ]
+    },
+    "first_beaten": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@first_beaten.1", "by": "radio" },
+        { "who": "brandt", "say": "@first_beaten.2", "by": "radio" }
+      ]
+    },
+    "column_two": {
+      "kind": "story",
+      "lines": [
+        { "who": "stranger", "say": "@column_two.1", "by": "radio" },
+        { "who": "voss", "say": "@column_two.2", "by": "radio" },
+        { "who": "reyk", "say": "@column_two.3", "by": "radio" }
+      ]
+    },
+    "second_attack": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@second_attack.1", "by": "radio" }] },
+    "truth": {
+      "kind": "story",
+      "lines": [
+        { "who": "brandt", "say": "@truth.1", "by": "radio" },
+        { "who": "reyk", "say": "@truth.2", "by": "radio" },
+        { "who": "brandt", "say": "@truth.3", "by": "radio" },
+        { "who": "reyk", "say": "@truth.4", "by": "radio" },
+        { "who": "voss", "say": "@truth.5", "by": "radio" }
+      ]
+    },
+    "south_quiet": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@south_quiet.1", "by": "radio" }] },
+    "choice": {
+      "kind": "story",
+      "lines": [{ "who": "voss", "say": "@choice.1", "by": "radio" }, { "who": "brandt", "say": "@choice.2", "by": "radio" }],
+      "then_ask": {
+        "text": "@choice.ask",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          { "say": "@choice.wait", "set": { "waiting": true } },
+          { "say": "@choice.go", "set": { "leaving": true }, "otherwise": true }
+        ]
+      }
+    },
+    "we_wait": {
+      "kind": "story",
+      "lines": [{ "who": "reyk", "say": "@we_wait.1", "by": "radio" }, { "who": "voss", "say": "@we_wait.2", "by": "radio" }]
+    },
+    "we_go": {
+      "kind": "story",
+      "lines": [{ "who": "reyk", "say": "@we_go.1", "by": "radio" }, { "who": "brandt", "say": "@we_go.2", "by": "radio" }]
+    },
+    "all_aboard": {
+      "kind": "story",
+      "lines": [
+        { "who": "brandt", "say": "@all_aboard.1", "by": "radio" },
+        { "who": "reyk", "say": "@all_aboard.2", "by": "radio" }
+      ]
+    },
+    "cut_off": {
+      "kind": "story",
+      "lines": [{ "who": "reyk", "say": "@cut_off.1", "by": "radio" }, { "who": "voss", "say": "@cut_off.2", "by": "radio" }]
+    },
+    "road_open": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@road_open.1", "by": "radio" }] },
+    "home_all": {
+      "kind": "story",
+      "lines": [{ "who": "voss", "say": "@home_all.1", "by": "radio" }, { "who": "reyk", "say": "@home_all.2", "by": "radio" }]
+    },
+    "home_all_fewer": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@home_all_fewer.1", "by": "radio" },
+        { "who": "reyk", "say": "@home_all_fewer.2", "by": "radio" }
+      ]
+    },
+    "home_without": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@home_without.1", "by": "radio" },
+        { "who": "reyk", "say": "@home_without.2", "by": "radio" }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [{ "card": "@last_truck.title", "sub": "@last_truck.time" }, { "talk": "opening" }]
+    },
+    "first_attack": { "when": { "after": "1:30" }, "do": [{ "send": "scouts" }, { "wait": "0:20" }, { "talk": "first_attack" }] },
+    "column_two_calls": {
+      "when": { "any": [{ "all": [{ "after": "2:30" }, { "half": "scouts" }] }, { "after": "3:45" }] },
+      "note": "The column gives itself away about a minute after it appears, before it reaches the farm",
+      "do": [
+        { "talk": "first_beaten" },
+        { "wait": "0:25" },
+        { "talk": "column_two" },
+        { "wait": "0:15" },
+        { "send": "east_wave" },
+        { "send": "false_column" },
+        { "wait": "0:15" },
+        { "talk": "second_attack" },
+        { "wait": "0:35" },
+        { "talk": "truth" },
+        { "owner": "false_column", "to": "ai", "place": "farm" },
+        { "start": "stop_south" }
+      ]
+    },
+    "south_road_shut": {
+      "when": { "all": [{ "started": "stop_south" }, { "half": "false_column" }] },
+      "do": [{ "finish": "stop_south" }, { "talk": "south_quiet" }, { "set": "south_shut", "to": true }]
+    },
+    "south_road_takes_long": {
+      "when": { "started": "stop_south" },
+      "stays_true": "3:00",
+      "note": "The story goes on even if the south road is still being fought over",
+      "do": [{ "set": "south_shut", "to": true }]
+    },
+    "voss_orders_leave": { "when": { "value": "south_shut" }, "stays_true": "0:20", "do": [{ "talk": "choice" }] },
+    "they_wait": {
+      "when": { "value": "waiting" },
+      "do": [
+        { "start": "last_four" },
+        { "send": "last_wave" },
+        { "talk": "we_wait" },
+        { "wait": "3:00" },
+        { "finish": "last_four" },
+        { "talk": "all_aboard" },
+        { "set": "trucks_go", "to": true }
+      ]
+    },
+    "they_leave": {
+      "when": { "value": "leaving" },
+      "do": [{ "send": "last_wave" }, { "talk": "we_go" }, { "set": "trucks_go", "to": true }]
+    },
+    "trucks_roll": {
+      "when": { "value": "trucks_go" },
+      "do": [
+        { "finish": "hold_farm" },
+        { "owner": "trucks", "to": "story" },
+        { "order": "trucks", "do": "move", "along": "west_road" },
+        { "send": "cut_off" },
+        { "start": "clear_crossroads" },
+        { "wait": "0:20" },
+        { "talk": "cut_off" },
+        { "wait": "0:40" },
+        { "owner": "last_wave", "to": "ai", "place": "crossroads" }
+      ]
+    },
+    "crossroads_clear": {
+      "when": { "all": [{ "started": "clear_crossroads" }, { "half": "cut_off" }] },
+      "do": [
+        { "finish": "clear_crossroads" },
+        { "set": "road_open", "to": true },
+        { "start": "trucks_out" },
+        { "order": "trucks", "do": "move", "along": "last_road" },
+        { "talk": "road_open" }
+      ]
+    },
+    "home_everyone": {
+      "when": {
+        "all": [
+          { "enters": "west_exit", "who": "trucks", "share": "half" },
+          { "value": "waiting" },
+          { "vehicles": "trucks", "at_least": 3 }
+        ]
+      },
+      "do": [{ "finish": "trucks_out" }, { "talk": "home_all" }, { "end": "everyone" }]
+    },
+    "home_truck_lost": {
+      "when": {
+        "all": [
+          { "enters": "west_exit", "who": "trucks", "share": "half" },
+          { "value": "waiting" },
+          { "not": { "vehicles": "trucks", "at_least": 3 } }
+        ]
+      },
+      "do": [{ "finish": "trucks_out" }, { "talk": "home_all_fewer" }, { "end": "not_every_truck" }]
+    },
+    "home_without_them": {
+      "when": { "all": [{ "enters": "west_exit", "who": "trucks", "share": "half" }, { "value": "leaving" }] },
+      "do": [{ "finish": "trucks_out" }, { "talk": "home_without" }, { "end": "without_them" }]
+    },
+    "farm_lost": {
+      "when": { "all": [{ "holds": "farm", "side": "east" }, { "not": { "value": "trucks_go" } }] },
+      "stays_true": "0:30",
+      "do": [{ "fail": "hold_farm" }, { "end": "lost", "why": "@end.farm_lost" }]
+    },
+    "trucks_lost": {
+      "when": { "all": [{ "gone": "trucks" }, { "not": { "done": "trucks_out" } }] },
+      "do": [{ "end": "lost", "why": "@end.trucks_lost" }]
+    },
+    "platoon_lost": {
+      "when": {
+        "all": [
+          { "gone": "rifles_east" },
+          { "gone": "rifles_south" },
+          { "gone": "gunners" },
+          { "gone": "rockets" },
+          { "not": { "value": "road_open" } }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [{ "end": "lost", "why": "@end.platoon_lost" }]
+    }
+  }
+}

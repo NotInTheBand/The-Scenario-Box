@@ -1,0 +1,16 @@
+{
+  "scenario": "last_stand",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "0:40",
+  "then": [
+    { "at": "1:30", "kill": "first_wave" },
+    { "at": "4:30", "kill": "second_wave" },
+    { "at": "7:00", "kill": "third_wave" }
+  ],
+  "expect": {
+    "ending": "won",
+    "ran": ["third", "riflemen_kept"],
+    "never": ["half_the_riflemen", "hill_lost"]
+  }
+}

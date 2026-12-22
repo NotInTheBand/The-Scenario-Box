@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["empty_field", "one_of_everything", "hundreds_of_men"]
+}

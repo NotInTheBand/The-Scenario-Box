@@ -47,6 +47,8 @@ A scenario should hold only data: text, sounds and pictures, never program code.
 
 [`format/`](format/README.md) has the draft of the file format, a small made-up campaign written in it, and a checker that finds mistakes. **Don't build real scenarios with it yet,** because the format will change.
 
+The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
+
 ## Ideas and questions
 
 Open an [issue](https://github.com/NotInTheBand/The-Scenario-Box/issues). What scenario would you like to make, and what would you need for it?

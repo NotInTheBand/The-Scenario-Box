@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@stand.title",
+  "about": "@stand.about",
+  "minutes": 10,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows attacks in waves, an optional goal, and help that arrives. The map needs a building in the middle that can be defended from all sides. x grows to the east, z to the south.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "places": {
+    "chapel": { "at": [0, 0], "radius": 50 },
+    "east_field": { "at": [320, 40], "radius": 35 },
+    "north_wood": { "at": [-40, -320], "radius": 35 },
+    "south_track": { "at": [120, 320], "radius": 35 },
+    "west_road": { "at": [-400, 20], "radius": 30 }
+  },
+  "groups": {
+    "riflemen": { "side": "west", "units": ["rifles", "rifles"], "at": "chapel", "people": ["okoro"], "seat": "leader" },
+    "gunners": { "side": "west", "units": ["mg", "at"], "at": "chapel", "seat": "leader" },
+    "first_wave": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "east_field",
+      "waits": true,
+      "order": { "do": "attack", "place": "chapel" }
+    },
+    "second_wave": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "north_wood",
+      "waits": true,
+      "order": { "do": "attack", "place": "chapel" }
+    },
+    "third_wave": {
+      "side": "east",
+      "units": ["apc", "rifles", "rifles"],
+      "at": "south_track",
+      "waits": true,
+      "order": { "do": "attack", "place": "chapel" }
+    },
+    "relief": {
+      "side": "west",
+      "units": ["tank", "rifles", "rifles"],
+      "at": "west_road",
+      "waits": true,
+      "owner": "ai",
+      "order": { "do": "attack", "place": "chapel" }
+    }
+  },
+  "goals": {
+    "hold_chapel": { "do": "story", "text": "@stand.goal" },
+    "keep_riflemen": { "do": "story", "optional": true, "text": "@stand.goal.squad" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "haven", "say": "@stand.opening.1", "by": "radio" },
+        { "who": "okoro", "say": "@stand.opening.2", "by": "radio" }
+      ]
+    },
+    "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.second.1", "by": "radio" }] },
+    "third": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@stand.third.1", "by": "radio" },
+        { "who": "haven", "say": "@stand.third.2", "by": "radio" }
+      ]
+    },
+    "relief": { "kind": "story", "lines": [{ "who": "haven", "say": "@stand.relief.1", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [{ "card": "@stand.title", "sub": "@stand.time" }, { "send": "first_wave" }, { "talk": "opening" }]
+    },
+    "second": {
+      "when": { "any": [{ "all": [{ "after": "2:00" }, { "gone": "first_wave" }] }, { "after": "3:00" }] },
+      "do": [{ "wait": "0:20" }, { "send": "second_wave" }, { "talk": "second" }]
+    },
+    "third": {
+      "when": {
+        "any": [
+          { "all": [{ "after": "2:00", "since": "second" }, { "gone": "second_wave" }] },
+          { "after": "3:00", "since": "second" }
+        ]
+      },
+      "do": [{ "wait": "0:20" }, { "send": "third_wave" }, { "talk": "third" }]
+    },
+    "relief_comes": { "when": { "after": "2:30", "since": "third" }, "do": [{ "send": "relief" }, { "talk": "relief" }] },
+    "relieved": {
+      "when": { "any": [{ "enters": "chapel", "who": "relief" }, { "after": "2:00", "since": "relief_comes" }] },
+      "do": [{ "finish": "hold_chapel" }, { "wait": "0:03" }, { "end": "won", "why": "@stand.won" }]
+    },
+    "half_the_riflemen": { "when": { "half": "riflemen" }, "do": [{ "fail": "keep_riflemen" }] },
+    "riflemen_kept": {
+      "when": { "all": [{ "done": "hold_chapel" }, { "not": { "half": "riflemen" } }] },
+      "do": [{ "finish": "keep_riflemen" }]
+    },
+    "hill_lost": {
+      "when": { "all": [{ "holds": "chapel", "side": "east" }, { "not": { "done": "hold_chapel" } }] },
+      "stays_true": "0:30",
+      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_hill" }]
+    },
+    "men_lost": {
+      "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },
+      "do": [{ "end": "lost", "why": "@stand.lost_men" }]
+    }
+  }
+}

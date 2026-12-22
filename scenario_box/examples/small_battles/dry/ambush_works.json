@@ -1,0 +1,8 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 10,
+  "travel": "0:40",
+  "then": [{ "at": "1:30", "kill": "escort" }, { "at": "1:40", "kill": "trucks" }],
+  "expect": { "ending": "won", "ran": ["spring_the_trap"], "never": ["trucks_away"] }
+}

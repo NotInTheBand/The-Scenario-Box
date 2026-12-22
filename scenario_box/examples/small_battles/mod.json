@@ -1,0 +1,8 @@
+{
+  "id": "small_battles",
+  "name": "Small Battles",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "Three short missions for The Scenario Box: an ambush, a last stand and a convoy. Made to be copied and changed.",
+  "depends": ["scenario_box"]
+}

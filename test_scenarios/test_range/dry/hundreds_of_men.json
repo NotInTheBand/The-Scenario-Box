@@ -1,0 +1,8 @@
+{
+  "scenario": "hundreds_of_men",
+  "seed": 1,
+  "minutes": 6,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "won", "ran": ["start", "they_meet"] }
+}

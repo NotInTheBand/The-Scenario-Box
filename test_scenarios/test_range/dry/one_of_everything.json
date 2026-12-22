@@ -1,0 +1,8 @@
+{
+  "scenario": "one_of_everything",
+  "seed": 1,
+  "minutes": 6,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "won", "ran": ["part_1_still", "part_2_moving", "part_3_fighting"] }
+}

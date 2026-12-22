@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["ambush", "last_stand", "convoy"],
+  "people": {
+    "okoro": { "name": "Sgt. Okoro", "side": "west", "soldier": true, "if_dead": "lenz" },
+    "lenz": { "name": "Pvt. Lenz", "side": "west" },
+    "haven": { "name": "Haven", "side": "west" },
+    "driver": { "name": "Marek, driver", "side": "west" }
+  }
+}

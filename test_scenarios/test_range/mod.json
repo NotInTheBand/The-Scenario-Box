@@ -1,0 +1,8 @@
+{
+  "id": "test_range",
+  "name": "The Test Range",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "Ready-made test battles for The Scenario Box. They show how a mod behaves in a known situation.",
+  "depends": ["scenario_box"]
+}

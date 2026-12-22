@@ -22,9 +22,11 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Empty so far. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
-- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list.
+- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `assistant_guide.py` puts the same list into `scenario_box/assistant-guide.md`, so run that too.
 - `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file. Where the draft in `format/` differs, these count.
-- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. Empty so far.
+- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first three are in `test_range/`.
+- `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
+- `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
 - `format/`: draft of the scenario format, an example campaign, a checker in Python and its tests. The checker is a trial; the real one is meant to be the mod's own code, so that the game and the tools can't disagree.
 
 Before pushing a change to `format/`: `python3 format/test_check.py`. Keep `format/README.md` and the example in step with the checker.

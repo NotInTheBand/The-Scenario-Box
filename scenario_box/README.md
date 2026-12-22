@@ -12,6 +12,7 @@ The planned layout, from the bottom up:
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, later the editor. Shows what it is told and decides nothing | Messages from `story/` |
 | `online/` | Later: our own lobbies, and the check that everyone has the same files | |
 | `examples/` | Scenarios that come with the mod | |
+| `assistant-guide.md` | How to write a scenario, for AI assistants and people | |
 | `text/` | The mod's own words, one file per language | |
 | `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts | |
 

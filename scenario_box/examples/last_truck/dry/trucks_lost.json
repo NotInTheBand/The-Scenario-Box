@@ -1,0 +1,8 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [{ "at": "5:00", "kill": "trucks" }],
+  "expect": { "ending": "lost", "ran": ["trucks_lost"], "never": ["voss_orders_leave"] }
+}

@@ -1,0 +1,8 @@
+{
+  "scenario": "last_stand",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "0:40",
+  "then": [{ "at": "4:00", "kill": "riflemen" }, { "at": "4:10", "kill": "gunners" }],
+  "expect": { "ending": "lost", "never": ["relieved"] }
+}

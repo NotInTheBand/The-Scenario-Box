@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@convoy.title",
+  "about": "@convoy.about",
+  "minutes": 8,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows men who ride and climb out, vehicles on a route, and two ways to win. The map needs a road from west to east through a village. x grows to the east, z to the south.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "places": {
+    "start": { "at": [-400, 0], "radius": 30 },
+    "behind_start": { "at": [-430, 0], "radius": 20 },
+    "road_to_stop": { "path": [[-400, 0], [-250, 0], [-140, 0]] },
+    "stop": { "at": [-140, 0], "radius": 30 },
+    "village": { "at": [0, 0], "radius": 55 },
+    "north_hill": { "at": [120, -280], "radius": 35 },
+    "road_middle": { "at": [160, 0], "radius": 40 },
+    "road_to_town": { "path": [[-140, 0], [0, 0], [160, 0], [400, 0]] },
+    "town": { "at": [400, 0], "radius": 40 }
+  },
+  "groups": {
+    "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "start", "owner": "story" },
+    "carrier": { "side": "west", "units": ["apc"], "at": "behind_start", "owner": "story" },
+    "infantry": {
+      "side": "west",
+      "units": ["rifles"],
+      "at": "behind_start",
+      "people": ["okoro"],
+      "seat": "leader",
+      "owner": "story",
+      "rides": "carrier"
+    },
+    "village_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "village", "order": { "do": "hold", "place": "village" } },
+    "raiders": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "north_hill",
+      "waits": true,
+      "order": { "do": "attack", "place": "road_middle" }
+    }
+  },
+  "values": { "village_clear": { "type": "switch", "start": false } },
+  "goals": {
+    "clear_village": { "do": "destroy", "group": "village_guard", "waits": true, "text": "@convoy.goal.village" },
+    "deliver": { "do": "reach", "group": "trucks", "place": "town", "share": "half", "text": "@convoy.goal.deliver" },
+    "lose_no_truck": { "do": "story", "optional": true, "text": "@convoy.goal.all" }
+  },
+  "ends_by": "events",
+  "endings": {
+    "every_loaf": { "result": "won", "title": "@convoy.every_loaf.title", "text": "@convoy.every_loaf" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@convoy.opening.1", "by": "radio" },
+        { "who": "driver", "say": "@convoy.opening.2", "by": "radio" }
+      ]
+    },
+    "contact": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.contact.1", "by": "radio" }] },
+    "clear": { "kind": "story", "lines": [{ "who": "okoro", "say": "@convoy.clear.1", "by": "radio" }] },
+    "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second.1", "by": "radio" }] },
+    "arrived": { "kind": "story", "lines": [{ "who": "driver", "say": "@convoy.arrived.1", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@convoy.title", "sub": "@convoy.time" },
+        { "order": "trucks", "do": "move", "along": "road_to_stop" },
+        { "wait": "0:05" },
+        { "order": "carrier", "do": "move", "along": "road_to_stop" },
+        { "talk": "opening" }
+      ]
+    },
+    "contact": {
+      "when": { "any": [{ "enters": "stop", "who": "trucks" }, { "enters": "stop", "who": "carrier" }, { "after": "2:30" }] },
+      "do": [
+        { "talk": "contact", "meanwhile": true },
+        { "order": "trucks", "do": "hold", "place": "stop" },
+        { "order": "carrier", "do": "hold", "place": "stop" },
+        { "order": "infantry", "do": "unload", "and_wait": true, "give_up": "0:30" },
+        { "owner": "infantry", "to": "player" },
+        { "owner": "carrier", "to": "ai", "place": "village" },
+        { "start": "clear_village" }
+      ]
+    },
+    "village_cleared": {
+      "when": { "all": [{ "started": "clear_village" }, { "half": "village_guard" }] },
+      "do": [
+        { "finish": "clear_village" },
+        { "talk": "clear" },
+        { "order": "trucks", "do": "move", "along": "road_to_town" },
+        { "send": "raiders" },
+        { "wait": "0:10" },
+        { "talk": "second" }
+      ]
+    },
+    "all_arrived": {
+      "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_least": 3 }] },
+      "do": [{ "finish": "deliver" }, { "finish": "lose_no_truck" }, { "talk": "arrived" }, { "end": "every_loaf" }]
+    },
+    "some_arrived": {
+      "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_most": 2 }] },
+      "do": [{ "finish": "deliver" }, { "talk": "arrived" }, { "end": "won", "why": "@convoy.won" }]
+    },
+    "truck_lost": {
+      "when": { "any": [{ "vehicles": "trucks", "at_most": 2 }, { "gone": "trucks" }] },
+      "do": [{ "fail": "lose_no_truck" }]
+    },
+    "trucks_gone": { "when": { "gone": "trucks" }, "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.lost" }] }
+  }
+}

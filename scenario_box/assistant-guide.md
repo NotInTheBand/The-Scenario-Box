@@ -1,0 +1,485 @@
+# Write a scenario for The Scenario Box: guide for AI assistants
+
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. This page is all you need. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. People can use this page just as well.
+
+**The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check here still has to be tried in the game, because you can't see the map or judge a fight.
+
+- [What a scenario is](#what-a-scenario-is)
+- [How to work](#how-to-work)
+- [A whole mission to copy](#a-whole-mission-to-copy)
+- [The files](#the-files)
+- [Events: when and do](#events-when-and-do)
+- [Goals and endings](#goals-and-endings)
+- [People and talks](#people-and-talks)
+- [Groups, orders and who leads them](#groups-orders-and-who-leads-them)
+- [Places and the map](#places-and-the-map)
+- [Dry runs](#dry-runs)
+- [What makes a good mission](#what-makes-a-good-mission)
+- [Mistakes that are easy to make](#mistakes-that-are-easy-to-make)
+- [Before you hand it over](#before-you-hand-it-over)
+- [Every word you may use](#every-word-you-may-use)
+
+## What a scenario is
+
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. You can't write scripts, formulas or new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word.
+
+The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. You decide the plan, not the footsteps. So write events that react to what happened, not to the second in which you hope it will happen.
+
+## How to work
+
+1. **Ask your person** what they have in mind, if they haven't said it: attack, defence, ambush, rescue, something else? How long? Serious or light? On which map? Don't ask more than you need. Suggest something and go on.
+2. **Write the story in five to eight lines** before any file: the start, what goes wrong, the choice if there is one, the endings. Show it to your person.
+3. **Write the mission** from the example below.
+4. **Run the checker** and mend what it finds:
+
+   ```
+   CHECK_COMMAND
+   ```
+5. **Write dry runs**, one for each ending and one where the player does nothing. Run them:
+
+   ```
+   DRY_COMMAND
+   ```
+6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
+7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
+
+If you can't run commands, say so. Go through [the list of mistakes](#mistakes-that-are-easy-to-make) by hand and ask your person to run the checker.
+
+## A whole mission to copy
+
+Put these files in a folder named `the_well`. It is a small mission, but it has everything a mission needs: people, a goal, a surprise, and an end for every case.
+
+<!-- example -->
+`mod.json`
+
+```json
+{
+  "id": "the_well",
+  "name": "The Well",
+  "version": "1.0.0",
+  "author": "Your name",
+  "description": "A short mission for The Scenario Box.",
+  "depends": ["scenario_box"]
+}
+```
+
+`pack.json`
+
+```json
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["the_well"],
+  "people": {
+    "imre": { "name": "Sgt. Imre", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" }
+  }
+}
+```
+
+`scenarios/the_well.json`
+
+```json
+{
+  "format": 1,
+  "version": "1.0",
+  "title": "@well.title",
+  "about": "@well.about",
+  "minutes": 6,
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "places": {
+    "start": { "at": [-200, 0], "radius": 30 },
+    "well": { "at": [0, 0], "radius": 40 },
+    "ridge": { "at": [250, 60], "radius": 30 }
+  },
+  "groups": {
+    "squad": { "side": "west", "units": ["rifles", "mg"], "at": "start", "people": ["imre"], "seat": "leader" },
+    "guards": { "side": "east", "units": ["rifles:5"], "at": "well", "order": { "do": "hold", "place": "well" } },
+    "riders": {
+      "side": "east",
+      "units": ["apc", "rifles:6"],
+      "at": "ridge",
+      "waits": true,
+      "order": { "do": "attack", "place": "well" }
+    }
+  },
+  "goals": {
+    "take_well": { "do": "take", "place": "well", "text": "@goal.take" },
+    "beat_riders": { "do": "destroy", "group": "riders", "waits": true, "text": "@goal.riders" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [{ "who": "base", "say": "@opening.1", "by": "radio" }, { "who": "imre", "say": "@opening.2", "by": "radio" }]
+    },
+    "riders_seen": { "kind": "battle", "lines": [{ "who": "imre", "say": "@riders.1", "by": "shout" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [{ "card": "@well.title", "sub": "@well.time" }, { "talk": "opening" }]
+    },
+    "surprise": {
+      "when": { "done": "take_well" },
+      "do": [{ "start": "beat_riders" }, { "wait": "0:15" }, { "send": "riders" }, { "talk": "riders_seen" }]
+    },
+    "too_late": {
+      "when": { "after": "12:00" },
+      "do": [{ "end": "lost", "why": "@end.late" }]
+    }
+  }
+}
+```
+
+`text/en.json`
+
+```json
+{
+  "well.title": "The Well",
+  "well.about": "The only water for a day's walk, and somebody else is sitting on it.",
+  "well.time": "11:30, no shade anywhere",
+  "seat.leader": "Squad leader",
+  "goal.take": "Take the well",
+  "goal.riders": "Beat back the attack",
+  "opening.1": "Five men at the well, Sergeant. They look bored.",
+  "opening.2": "Then let's give them something to do.",
+  "riders.1": "Engines on the ridge! They weren't alone!",
+  "end.late": "The water was gone before the well was yours."
+}
+```
+
+`dry/it_works.json`
+
+```json
+{
+  "scenario": "the_well",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "0:30",
+  "then": [
+    { "at": "2:00", "kill": "guards" },
+    { "at": "2:10", "put": "squad", "place": "well" },
+    { "at": "4:00", "kill": "riders" }
+  ],
+  "expect": { "ending": "won", "ran": ["surprise"], "never": ["too_late"] }
+}
+```
+<!-- /example -->
+
+It ends by its goals: `won` when both are done, `lost` when time runs out or nobody of the squad is left.
+
+## The files
+
+```
+the_well/
+  mod.json               makes it a mod that needs The Scenario Box
+  pack.json              people, and the lists of campaigns and scenarios
+  scenarios/<name>.json  one mission each
+  campaigns/<name>.json  only for a campaign
+  text/<language>.json   every word a player reads
+  media/                 voices (.ogg) and pictures (.png), if there are any
+  dry/<name>.json        dry runs, only for you
+```
+
+- The folder's name and `id` in `mod.json` are the same.
+- Only `.json`, `.ogg` and `.png`. A pack with anything else isn't played.
+- **Names** are small letters, digits and `_`, and begin with a letter. A group, a side and a seat can't share one.
+- **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
+- **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
+- JSON has no comments. Any entry may have a `"note"` for yourself.
+
+## Events: when and do
+
+An event waits until its condition **becomes** true. Then it runs its steps in order, once.
+
+```json
+"counterattack": {
+  "when": { "all": [{ "done": "take_well" }, { "not": { "gone": "squad" } }] },
+  "do": [{ "talk": "riders_seen" }, { "wait": "0:20" }, { "send": "riders" }]
+}
+```
+
+- `all`, `any` and `not` can be put inside each other.
+- **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
+- **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break ("the enemy has held the farm for 30 seconds"). The step `wait`: it has happened, now give it a moment.
+- **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
+- **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.
+
+Switches and numbers for what the mission has to remember:
+
+```json
+"values": {
+  "alarm": { "type": "switch", "start": false },
+  "waves": { "type": "number", "start": 0, "least": 0, "most": 5 }
+}
+```
+
+Set them with `{ "set": "alarm", "to": true }` and `{ "add": "waves", "by": 1 }`, read them with `{ "value": "alarm" }` and `{ "value": "waves", "at_least": 2 }`.
+
+## Goals and endings
+
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`.
+
+There are two ways to end. Choose one:
+
+| `ends_by` | Ends when | Good for |
+| --- | --- | --- |
+| `"goals"`, also when you leave it out | All goals that aren't optional are done: `won`. One of them failed: `lost`. An `end` step ends it earlier | Simple missions |
+| `"events"` | Only an `end` step ends it | Several endings, a last talk before the end |
+
+A mission is also `lost` when no player has anyone left and nobody is still to come. If the trucks may drive home alone, turn that off with `"wiped_out": "goes_on"`, and write an event for it yourself.
+
+Endings of your own:
+
+```json
+"endings": { "at_a_price": { "result": "won", "title": "@end.price.title", "text": "@end.price" } }
+```
+
+Then `{ "end": "at_a_price" }`. For `won` and `lost`, say why: `{ "end": "lost", "why": "@end.farm_lost" }`.
+
+## People and talks
+
+People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely).
+
+A talk is a list of lines. `by` is `radio`, `near`, `shout` or `thought`. Its `kind` decides what happens when there is much going on:
+
+| `kind` | Use it for |
+| --- | --- |
+| `story` | What the player has to hear. It waits its turn and is never dropped |
+| `battle` | Warnings. Dropped if they would come 10 seconds late |
+| `chatter` | Colour. Only when nobody else speaks |
+
+A choice comes after the lines of a talk:
+
+```json
+"then_ask": {
+  "text": "@choice.ask",
+  "within": "0:30",
+  "asked": "west",
+  "choices": [
+    { "say": "@choice.wait", "set": { "waiting": true } },
+    { "say": "@choice.go", "set": { "leaving": true }, "otherwise": true }
+  ]
+}
+```
+
+Two to four answers. Exactly one has `otherwise`: it counts when nobody answers. **Give each answer its own switch** and write one event for each. An event on "`waiting` is false" would run at the start of the mission, long before the question.
+
+## Groups, orders and who leads them
+
+A group is one or more units that you name and order together. Every group has one leader at a time:
+
+| `owner` | Meaning |
+| --- | --- |
+| `player` | The player of its `seat`. The default for a group with a seat |
+| `story` | Does what your orders say, and defends itself |
+| `ai` | The game's AI leads it towards the `place` you name |
+| `frozen` | Stands still and doesn't react |
+
+- **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
+- **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
+- **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
+- **Riding:** `"rides": "carrier"` puts a group into the vehicle group `carrier` at the start. Order the vehicles to move, later order the men to `unload`.
+- **Trucks have to arrive?** Count them with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`.
+
+**How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
+
+## Places and the map
+
+A place is a point with a radius, `{ "at": [0, 0], "radius": 40 }`, or a path, `{ "path": [[-400, 0], [-140, 0]] }`. Numbers are metres.
+
+**You can't see the map.** Never make up a map code, a village name or where a house stands. Ask your person for the map's code and for the spots that matter. If they haven't chosen one, write `NOT-CHOSEN-YET`, put the places at sensible distances, and say in a `note` what kind of map it needs: "a farm in the middle, open ground to the east, a road to the south". They move the places later.
+
+Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
+
+## Dry runs
+
+A dry run plays your events without a battle. Groups do what they are ordered and nobody fights. **You say who dies and when.** It finds stories that get stuck, not fights that are unfair.
+
+- `kill` removes a group, or leaves some: `{ "at": "4:00", "kill": "squad", "leave": 5 }`. `die` is for a person. `put` moves a group into a place. The player's groups don't move by themselves, so `put` them where the player would go.
+- `answers` picks a choice by its number: `{ "choice": 2 }`. Without it, nobody answers.
+- `expect` says how it must end, which events must have run, and which must not.
+
+Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end.
+
+## What makes a good mission
+
+- **Something to do within the first minute.** Set the scene in two to five short lines, then let them play.
+- **One surprise that was hinted at before.** In *The Last Truck*, a doctor mentions that Column Two's survivors came in overnight. Later Column Two calls on the radio. Who listened, knows.
+- **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it. "Good or evil" isn't a choice.
+- **Quiet between fights.** A minute or two to move men and hear people talk.
+- **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
+- **People want something.** A doctor who wants three minutes is better than a doctor who gives you facts. Give each a way of speaking.
+- **Losing makes sense.** Say why in one sentence, without scolding.
+- **Danger is announced.** A new attack comes with a line that says from where.
+- **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
+
+## Mistakes that are easy to make
+
+1. **It gets stuck.** One man of a beaten group hides, and `gone` never comes true. Use `half` or `men` with `at_most` for the story to go on, and give important moments a second way: `{ "any": [{ "half": "scouts" }, { "after": "3:45" }] }`.
+2. **It can't be lost, or can't be won.** Check each by a dry run.
+3. **An event runs too early.** "The enemy isn't at the farm" is true at the start. Tie such a condition to a goal or a switch.
+4. **A group waits and nobody sends it.** The checker tells you.
+5. **The same talk is needed twice.** An event runs once. Write a second event, or let it repeat.
+6. **Two endings race.** The trucks are home, and during the last talk the last truck is lost. Let the losing event ask whether the goal is already done.
+7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
+8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
+9. **Letters in a number's place:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
+
+## Before you hand it over
+
+Tell your person honestly what you did and didn't check:
+
+- The checker's result, and the dry runs with their endings.
+- What nobody has tried yet: the fights, the difficulty, how long it really takes, and whether the places fit the map.
+- What they should look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
+- `tried_with` stays empty until people have played it. Then it lists with how many players.
+
+Longer examples are in `examples/`: *The Last Truck* (a choice and several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves and an optional goal) and a convoy (vehicles, riding, two ways to win).
+
+## Every word you may use
+
+<!-- words: made by dev/assistant_guide.py from format/words.json, don't change it here -->
+A `?` marks what can be left out.
+
+### Conditions
+
+Used in `when`, `wait_until` and `expect`.
+
+| Word | Meaning | Also in it | Example |
+| --- | --- | --- | --- |
+| `after` | This much battle time has passed since the start, or since an event last ran. | `since`? | `{"after": "0:30", "since": "ambush"}` |
+| `enters` | Men of a group or side are in the place. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. | `who`, `share`?, `at_least`? | `{"enters": "bridge", "who": "column", "share": "half"}` |
+| `holds` | This side has men in the place and no other side does. | `side` | `{"holds": "bridge", "side": "west"}` |
+| `gone` | The group was on the field and has nobody left who can fight. |  | `{"gone": "guards"}` |
+| `half` | Half of the group or less is left. |  | `{"half": "column"}` |
+| `alive` | The group is on the field and has somebody left. |  | `{"alive": "column"}` |
+| `men` | The group is on the field and has this many men who can fight. | `at_least`?, `at_most`? | `{"men": "platoon", "at_most": 6}` |
+| `vehicles` | The group is on the field and has this many vehicles that work. | `at_least`?, `at_most`? | `{"vehicles": "trucks", "at_least": 3}` |
+| `dead` | This person has died. |  | `{"dead": "orlov"}` |
+| `arrived` | The group has carried out the last order it got. |  | `{"arrived": "column"}` |
+| `gave_up` | The group couldn't carry out the last order it got. |  | `{"gave_up": "column"}` |
+| `started` | The goal was opened. |  | `{"started": "hold_bridge"}` |
+| `done` | The goal is done. |  | `{"done": "take_bridge"}` |
+| `failed` | The goal has failed. |  | `{"failed": "save_orlov"}` |
+| `said` | The talk is over, with the answer to its question. |  | `{"said": "bridge_taken"}` |
+| `value` | A switch is on, or a number or word is what you ask for. | `equals`?, `at_least`?, `at_most`? | `{"value": "waves", "at_least": 2}` |
+| `chance` | True this many times out of a hundred. The dice are thrown once for each run of the event. |  | `{"chance": 30}` |
+| `all` | Every one of these is true. |  | `{"all": [{"gone": "guards"}, {"after": "2:00"}]}` |
+| `any` | At least one of these is true. |  | `{"any": [{"gone": "guards"}, {"after": "2:00"}]}` |
+| `not` | This isn't true. |  | `{"not": {"gone": "platoon"}}` |
+
+### Steps
+
+Used in `do`, one after the other. `"meanwhile": true` lets the next step begin without waiting for this one.
+
+| Word | Meaning | Also in it | Example |
+| --- | --- | --- | --- |
+| `wait` | Wait before the next step. With `up_to`, a random time between the two. | `up_to`? | `{"wait": "0:05", "up_to": "0:10"}` |
+| `wait_until` | Wait until this is true, or until `give_up` has passed. | `give_up`? | `{"wait_until": {"gone": "guards"}, "give_up": "2:00"}` |
+| `talk` | People speak. The next step waits until they are finished. |  | `{"talk": "bridge_taken"}` |
+| `card` | A title across the screen, for 5 seconds unless you say otherwise. | `sub`?, `for`? | `{"card": "@bridge.title", "sub": "@bridge.time"}` |
+| `mark` | Words on the map, at a place. | `place`, `ink`? | `{"mark": "@mark.column", "place": "ridge", "ink": "red"}` |
+| `look` | A marker, and a key to look there. The camera stays with the player. | `text`? | `{"look": "ridge"}` |
+| `send` | A group that waits comes onto the field, and its first order begins. | `by`? | `{"send": "column"}` |
+| `order` | Give an order. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed, at most `give_up` (3 minutes unless you say otherwise). | `do`, `place`?, `along`?, `vehicle`?, `forced`?, `spread`?, `and_wait`?, `give_up`? | `{"order": "column", "do": "attack", "place": "bridge"}` |
+| `owner` | Hand the group to the story, the AI, its player, or freeze it. For the AI, `place` is what it should take. | `to`, `place`? | `{"owner": "column", "to": "ai", "place": "bridge"}` |
+| `remove` | Take the group off the field. Nobody counts as dead. |  | `{"remove": "column"}` |
+| `explode` | One explosion. | `size`? | `{"explode": "bridge", "size": "large"}` |
+| `fire` | Artillery on the place, for 20 seconds unless you say otherwise. | `size`?, `for`? | `{"fire": "bridge", "for": "0:30"}` |
+| `smoke` | Smoke on the place. | `for`? | `{"smoke": "ridge"}` |
+| `start` | Open a goal that waits. |  | `{"start": "hold_bridge"}` |
+| `finish` | The goal is done. |  | `{"finish": "warn_hale"}` |
+| `fail` | The goal has failed. |  | `{"fail": "warn_hale"}` |
+| `set` | Set a switch, number or word. | `to` | `{"set": "alarm", "to": true}` |
+| `add` | Add to a number. It stays within its limits. | `by` | `{"add": "waves", "by": 1}` |
+| `event` | Turn another event on or off. | `on` | `{"event": "pressure", "on": false}` |
+| `stage` | Go to another stage. Events of the old one stop listening; steps that are under way go on. |  | `{"stage": "attack"}` |
+| `use` | Run one of your own steps, with its blanks filled in. |  | `{"use": "fall_back", "who": "column", "to": "ridge"}` |
+| `expect` | Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. | `within`? | `{"expect": {"alive": "column"}, "within": "0:20"}` |
+| `end` | The battle is over. | `why`? | `{"end": "won_at_a_price", "why": "@end.price"}` |
+
+### Goals
+
+The `do` of a goal.
+
+| Word | Meaning | Also in it |
+| --- | --- | --- |
+| `take` | The players' side holds the place. | `place` |
+| `hold` | The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds. | `place`, `for` |
+| `reach` | The group, or anyone of the players' side, is in the place. | `place`, `group`?, `share`? |
+| `destroy` | The group is gone. | `group` |
+| `survive` | This much time passes with someone of the players' side alive. | `for` |
+| `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
+| `story` | Only `finish` and `fail` decide. |  |
+
+### Orders
+
+The `do` of an order.
+
+| Word | Meaning | Needs |
+| --- | --- | --- |
+| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. | `place` or `along` |
+| `attack` | Take the place. Done when they are there and no enemy is. | `place` |
+| `hold` | Stay in the place and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
+| `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
+| `unload` | Climb out where they are. |  |
+
+### Units
+
+`"rifles"` is a whole one, `"rifles:6"` is one with exactly 6 men. How many men a whole one has may differ in the game.
+
+| Word | Meaning |
+| --- | --- |
+| `rifles` | Rifle squad |
+| `mg` | Machine gun team |
+| `at` | Anti-tank team |
+| `recon` | Scouts |
+| `engineers` | Engineers |
+| `mortar` | Mortar team |
+| `snipers` | Sniper team |
+| `medic` | Medic |
+| `truck` | Truck |
+| `apc` | Armoured carrier |
+| `ifv` | Infantry fighting vehicle |
+| `tank` | Tank |
+
+### Short lists
+
+- **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
+- **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
+- **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
+- **Sizes:** small, medium, large. **Inks:** blue, red, black.
+
+### Limits
+
+A scenario from a stranger mustn't freeze the game, so there are upper limits.
+
+| What | At most |
+| --- | --- |
+| file kb | 2048 |
+| text letters | 600 |
+| name letters | 48 |
+| groups | 200 |
+| units in group | 40 |
+| men | 600 |
+| places | 300 |
+| path points | 100 |
+| events | 1000 |
+| steps in list | 200 |
+| talks | 500 |
+| lines in talk | 100 |
+| choices | 4 |
+| own step depth | 8 |
+| condition depth | 12 |
+| values | 300 |
+| goals | 60 |
+| steps in moment | 500 |
+| events in moment | 64 |
+| waiting | 256 |
+<!-- /words -->

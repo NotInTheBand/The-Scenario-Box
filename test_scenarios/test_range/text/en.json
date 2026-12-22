@@ -1,0 +1,15 @@
+{
+  "seat.watcher": "Watcher",
+  "empty.title": "Empty Field",
+  "empty.about": "Two minutes with two men far apart and nothing going on. Shows whether a mod loads, and what it costs when nothing happens.",
+  "empty.done": "Two minutes are over. Nothing should have happened.",
+  "every.title": "One of Everything",
+  "every.about": "One of every unit a scenario can name, on both sides: first standing still, then moving, then fighting. Shows which kinds a mod breaks or misses.",
+  "every.still": "Part 1 of 3: everything stands still",
+  "every.moving": "Part 2 of 3: everything moves",
+  "every.fighting": "Part 3 of 3: everything fights",
+  "every.done": "All three parts are over. Look at the report.",
+  "hundreds.title": "Hundreds of Men",
+  "hundreds.about": "About 300 men fight for five minutes with nobody playing. Shows the frame rate and the battle speed under load. Compare several runs, because no two are the same.",
+  "hundreds.done": "Five minutes are over. Look at the report."
+}

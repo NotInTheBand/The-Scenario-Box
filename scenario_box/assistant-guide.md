@@ -37,7 +37,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
    ```
    godot --headless --no-header --script scenario_box/box.gd -- check <pack folder>
    ```
-5. **Write [dry runs](#dry-runs)** and run them. The checker in step 4 doesn't look at the files in `dry/`; only this command does:
+5. **Write [dry runs](#dry-runs)** and run them. The checker in step 4 only looks for mistakes in the files in `dry/`; this command plays them:
 
    ```
    godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name]
@@ -242,7 +242,7 @@ There are two ways to end. Choose one:
 | `"goals"`, also when you leave it out | All goals that aren't optional are done: `won`. One of them failed: `lost`. An `end` step ends it earlier | Simple missions |
 | `"events"` | Only an `end` step ends it | Several endings, a last talk before the end |
 
-A mission is also `lost`, about 10 seconds later, when every group with a `seat` is gone. **It counts every group that has a seat, whoever leads it now.** So in a rescue, the people who wait to be saved keep the mission going after the rescuers are dead. Write an event for that yourself, such as `{ "all": [{ "gone": "squad" }, { "gone": "carrier" }] }`. If the trucks may drive home alone, turn the rule off with `"wiped_out": "goes_on"`.
+A mission is also `lost`, about 10 seconds later, when the player has nobody left to lead and nobody is still to come. Groups that the story or the AI leads don't count, **unless an event that hasn't run yet could still hand them to the player.** That is so in most rescues: the event "we found them" waits for a squad that is dead, and the mission goes on without anyone to play. So write an event for it yourself, such as `{ "all": [{ "gone": "squad" }, { "gone": "carrier" }] }`, and end it there. If the trucks may drive home alone, turn the rule off with `"wiped_out": "goes_on"`.
 
 Endings of your own:
 

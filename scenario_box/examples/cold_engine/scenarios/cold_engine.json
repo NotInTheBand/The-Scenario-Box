@@ -159,7 +159,7 @@
       "do": [{ "end": "one_seat" }]
     },
     "squad_gone": {
-      "note": "Needed: the stranded have the player's seat, so the game doesn't count the player as wiped out.",
+      "note": "Needed: the stranded could still be handed to the player, so the mission wouldn't end by itself.",
       "when": { "all": [{ "gone": "squad" }, { "not": { "done": "reach_truck" } }] },
       "do": [{ "end": "lost", "why": "@end.squad" }]
     },

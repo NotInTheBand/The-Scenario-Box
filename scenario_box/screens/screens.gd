@@ -1,0 +1,249 @@
+extends Node
+## The one door to all screens. Others call `show_page`, `begin_scenario`, `show`, `tick`
+## and `close_page`, and listen to `said`. The messages are described in docs/messages.md.
+##
+## Nothing is decided here. What a player does goes out as a message, and only what comes
+## back changes anything on the screen.
+
+signal said(message: Dictionary)
+
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending"]
+
+var look: RefCounted
+
+var _scripts := {}
+var _page: CanvasLayer
+var _talk: CanvasLayer
+var _ending: CanvasLayer
+var _entries := []
+## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
+## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null).
+var _play := {}
+
+
+## `load_script` gets a file name such as "page.gd" and returns the script. `words` holds our own texts.
+func setup(load_script: Callable, words: Dictionary) -> bool:
+	for file in FILES:
+		var script = load_script.call(file + ".gd")
+		if not script is GDScript:
+			return false
+		_scripts[file] = script
+	look = _scripts.look.new()
+	look.words = words
+	return true
+
+
+func show_page(entries: Array, blocked := "") -> void:
+	_entries = entries
+	_remove(_ending)
+	_ending = null
+	if _page == null:
+		_page = _scripts.page.new()
+		_page.look = look
+		_page.plan_script = _scripts.plan
+		_page.entries = entries
+		_page.blocked = blocked
+		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
+		_page.play.connect(func(pack: String, scenario: String) -> void:
+			said.emit({m = "start", pack = pack, scenario = scenario}))
+		add_child(_page)
+		return
+	_page.entries = entries
+	_page.blocked = blocked
+	_page.fill()
+
+
+func close_page() -> void:
+	_remove(_page)
+	_page = null
+
+
+func page_is_open() -> bool:
+	return _page != null
+
+
+func begin_scenario(play: Dictionary) -> void:
+	end_scenario()
+	_play = play
+	_talk = _scripts.talk.new()
+	_talk.look = look
+	_talk.portrait_script = _scripts.portrait
+	_talk.answered.connect(func(ask: int, choice: int) -> void:
+		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
+	_talk.skipped.connect(func(talk: String, line: int) -> void:
+		if _play.get("alone", true):
+			said.emit({m = "skip", talk = talk, line = line, seat = _play.get("seat", "")})
+		else:
+			_talk.end_line())
+	add_child(_talk)
+
+
+## Takes away everything that belongs to a battle.
+func end_scenario() -> void:
+	_remove(_talk)
+	_talk = null
+	_remove(_ending)
+	_ending = null
+	_play = {}
+
+
+func tick(battle_time: float) -> void:
+	if _talk != null:
+		_talk.tick(battle_time)
+
+
+## Returns false for a message we don't know, so that the caller can log it once.
+func show(message: Dictionary) -> bool:
+	var kind := str(message.get("m", ""))
+	if kind == "problem":
+		return _problem(message)
+	if kind == "ready":
+		# There is no briefing yet, so nobody has to be waited for.
+		said.emit({m = "begin"})
+		return true
+	if _talk == null:
+		return kind in ["loading", "paused", "left"]
+	match kind:
+		"card":
+			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
+		"line":
+			_talk.show_line(_line(message))
+		"line_end":
+			_talk.end_line()
+		"ask":
+			_ask(message)
+		"answered":
+			_talk.close_ask()
+		"goal":
+			_talk.show_goal(_goal(message))
+		"mark":
+			_talk.show_notice(_words(message.get("text", "")), look.GOLD)
+		"trouble":
+			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
+		"end":
+			_end(message)
+		"stage", "look", "loading", "paused", "left":
+			pass
+		_:
+			return false
+	return true
+
+
+func _line(message: Dictionary) -> Dictionary:
+	var person := _table(_table(_play.get("people")).get(message.get("who", "")))
+	return {
+		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
+		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", "")),
+		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
+		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
+	}
+
+
+func _ask(message: Dictionary) -> void:
+	var seats: Array = message.get("seats", [])
+	var choices := []
+	for text in (message.get("choices", []) as Array).slice(0, 4):
+		choices.append(_words(text))
+	_talk.show_ask({
+		ask = message.get("ask", 0), text = _words(message.get("text", "")), choices = choices,
+		until = message.get("until", 0), default = message.get("default", 0),
+		may = seats.is_empty() or _play.get("seat", "") in seats,
+	})
+
+
+func _goal(message: Dictionary) -> Dictionary:
+	var goals := _table(_table(_play.get("data")).get("goals"))
+	var name := str(message.get("goal", ""))
+	var goal := _table(goals.get(name))
+	var out := message.duplicate()
+	out.goal = name
+	out.order = goals.keys().find(name)
+	out.state = str(message.get("state", "open"))
+	out.text = _words(message.get("text", goal.get("text", "")))
+	out.optional = message.get("optional", goal.get("optional", false)) == true
+	return out
+
+
+func _end(message: Dictionary) -> void:
+	var data := _table(_play.get("data"))
+	var name := str(message.get("ending", ""))
+	var won: bool = message.get("result") == "won"
+	var declared := _table(_table(data.get("endings")).get(name))
+	var goals := []
+	var states := _table(message.get("goals"))
+	var known := _table(data.get("goals"))
+	for goal in known:
+		# A goal the player never heard of stays a secret.
+		if states.has(goal):
+			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
+	var shown := {
+		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
+		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.lost"),
+		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
+		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
+	}
+	var losses := _table(message.get("losses"))
+	var side := _side()
+	if losses.has(side):
+		var theirs := {men = 0, vehicles = 0}
+		for other in losses:
+			if other != side:
+				theirs.men += int(_table(losses[other]).get("men", 0))
+				theirs.vehicles += int(_table(losses[other]).get("vehicles", 0))
+		shown.losses = {ours = _table(losses[side]), theirs = theirs}
+	if message.get("warning", "") != "":
+		shown.warning = str(message.warning)
+	_talk.clear()
+	_remove(_ending)
+	_ending = _scripts.ending.new()
+	_ending.look = look
+	_ending.ending = shown
+	_ending.chosen.connect(func(what: String) -> void:
+		var goes: bool = what in ["page", "menu"]
+		said.emit({m = "leave", then = what} if goes else {m = what}))
+	add_child(_ending)
+
+
+## Nothing was started. The page says why, beside the scenario it is about.
+func _problem(message: Dictionary) -> bool:
+	if _page == null:
+		return true
+	var found := []
+	for problem in message.get("found", []):
+		found.append(str(problem.get("text", problem) if problem is Dictionary else problem))
+	if found.is_empty():
+		found = [str(message.get("text", ""))]
+	for entry in _entries:
+		if entry.pack == message.get("pack") and entry.scenario == message.get("scenario"):
+			entry.problems = found
+	_page.fill()
+	return true
+
+
+func _side() -> String:
+	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
+
+
+func _colour(side: Variant) -> Color:
+	if side == null or str(side) == "":
+		return look.SOFT
+	return look.OURS if str(side) == _side() else look.THEIRS
+
+
+func _words(text: Variant) -> String:
+	var words = _play.get("words")
+	return look.plain(words.call(text) if words is Callable and words.is_valid() else text)
+
+
+func _picture(file: Variant) -> Texture2D:
+	var read = _play.get("picture")
+	return read.call(file) as Texture2D if file is String and read is Callable and read.is_valid() else null
+
+
+static func _table(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+
+func _remove(what: Node) -> void:
+	if what != null and is_instance_valid(what):
+		what.queue_free()

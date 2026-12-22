@@ -1,0 +1,15 @@
+# Our screens without the game
+
+A small Godot project that shows every screen in turn, presses keys and clicks as a player would, and checks what comes out. It loads the scripts from `scenario_box/` as text, as DefiladeSE does. Needs Godot 4.7.1.
+
+```
+godot --path dev/screens                           # watch it, about 30 seconds
+godot --path dev/screens -- --shots=/some/folder   # also save a picture of each screen
+```
+
+It ends with "All tries passed." or names what failed, and the exit code says the same. On a computer without a screen, put `xvfb-run -a` in front.
+
+- `--resolution 1280x720` (before the `--`) tries another size of window.
+- `--menu=`, `--page=` and `--battle=` put a picture behind the screens. Use your own screenshots, and don't commit them.
+
+The menu here is a stand-in with only what our button looks for. **Whether the button finds its place in the real menu, and whether our panels stay clear of the game's, has to be tried in the game.**

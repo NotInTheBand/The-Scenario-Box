@@ -22,12 +22,12 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
-- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list.
+- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. Empty so far.
 - `project.godot`: only there so that Godot can run the checks from this folder.
 
-What is built so far, all outside the game:
+Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle.
@@ -48,6 +48,15 @@ What to know before changing them:
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
+
+## Screens
+
+- `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.
+- `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
+- `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
+- The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
+- After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 
 ## Rules for the mod
 

@@ -1,8 +1,8 @@
 # The mod's folder
 
-This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
+Not usable yet. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
 
-The planned layout, from the bottom up. So far there are `format/`, `story/` and `box.gd`:
+The planned layout, from the bottom up:
 
 | Path | What goes there | May use |
 | --- | --- | --- |

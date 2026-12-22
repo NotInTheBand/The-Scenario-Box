@@ -1,0 +1,292 @@
+extends Node
+## Shows and tries our screens without the game. See README.md.
+
+const BOX := "../../scenario_box"
+
+var tester_menu: CanvasLayer
+var screens: Node
+var button: Node
+var said := []
+var failed := 0
+var box := ""
+var options := {}
+var backdrop: TextureRect
+var words := {}
+
+
+func _ready() -> void:
+	for part in OS.get_cmdline_user_args():
+		options[part.get_slice("=", 0).trim_prefix("--")] = part.get_slice("=", 1)
+	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
+	# Our own copy of the words, read the way the mod will read them.
+	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	screens = _script("screens/screens.gd").new()
+	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
+	screens.said.connect(func(message: Dictionary) -> void: said.append(message))
+	add_child(screens)
+	var back := CanvasLayer.new()
+	back.layer = -5
+	backdrop = TextureRect.new()
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	back.add_child(backdrop)
+	add_child(back)
+	if options.has("size"):
+		get_window().size = Vector2i(int(options.size.get_slice("x", 0)), int(options.size.get_slice("x", 1)))
+	# A mistake in a script stops what waits for it. Then this ends the run.
+	get_tree().create_timer(60.0).timeout.connect(func() -> void:
+		print("FAILED  the tries stopped on the way")
+		get_tree().quit(1))
+	await _wait(0.3)
+	await _menu_and_page()
+	await _battle()
+	await _hostile()
+	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
+	get_tree().quit(mini(failed, 1))
+
+
+func _menu_and_page() -> void:
+	_backdrop("menu")
+	tester_menu = preload("res://fake_menu.gd").new()
+	tester_menu.look = screens.look
+	add_child(tester_menu)
+	button = _script("game/main_menu.gd").new()
+	button.get_game = func() -> Node: return self
+	add_child(button)
+	button.opened.connect(func() -> void: screens.show_page(_entries()))
+	await _wait(0.7)
+	_check("the button is in the menu", button.works and tester_menu._buttons.size() == 9 and tester_menu._buttons[3].text == "SCENARIOS")
+	tester_menu._buttons[2].grab_focus()
+	await _key(KEY_DOWN)
+	_check("the arrow keys reach it", tester_menu._buttons[3].has_focus())
+	await _shot("1-menu")
+	_backdrop("page")
+	await _key(KEY_ENTER)
+	_check("one that can be played is", _shows(words["page.data_only"]))
+	_check("Enter opens the page and hides the menu", screens.page_is_open() and not tester_menu.visible)
+	await _shot("2-page")
+	await _key(KEY_DOWN)
+	await _shot("3-page-finished")
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	await _shot("4-page-problem")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("a broken scenario can't be started", said.is_empty())
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	_check("Enter starts the chosen one", said == [{m = "start", pack = "box_examples", scenario = "convoy"}])
+	screens.show({m = "problem", pack = "box_examples", scenario = "convoy", found = [{text = "The group \"trucks\" starts at \"raod\", but there is no such place. Did you mean \"road\"?"}]})
+	await _wait(0.1)
+	_check("a refused scenario isn't called free of code", not _shows(words["page.data_only"]))
+	_check("a problem shows on the page", screens._page.entries[3].problems.size() == 1 and screens._page._chosen == 3)
+	said.clear()
+	await _key(KEY_ESCAPE)
+	_check("Escape asks to go back", said == [{m = "page_closed"}])
+	screens.close_page()
+	button.give_back()
+	await _wait(0.1)
+	_check("the menu is back, with our button chosen", tester_menu.visible and tester_menu._buttons[3].has_focus())
+	tester_menu.queue_free()
+	await _wait(0.1)
+	tester_menu = preload("res://fake_menu.gd").new()
+	tester_menu.look = screens.look
+	add_child(tester_menu)
+	await _wait(0.7)
+	_check("a new menu gets the button again", tester_menu._buttons.size() == 9)
+	screens.show_page([])
+	tester_menu.hide()
+	await _shot("5-page-empty")
+	screens.close_page()
+	tester_menu.queue_free()
+
+
+func _battle() -> void:
+	_backdrop("battle")
+	await _wait(0.1)
+	var data := {
+		title = "The Crossing", seats = {first = {side = "west"}},
+		goals = {
+			take = {text = "Take the bridge"}, hold = {text = "Hold the bridge until the convoy is across"},
+			orlov = {text = "Keep Sgt. Orlov alive", optional = true},
+		},
+		endings = {won_at_a_price = {result = "won", title = "Won at a price", text = "The convoy is across. Not everyone who held the door for it is."}},
+	}
+	screens.begin_scenario({
+		pack = "crossing", scenario = "crossing", data = data, seat = "first", alone = true, host = true,
+		people = {orlov = {name = "Sgt. Orlov", side = "west", soldier = true}, hale = {name = "Capt. Hale", side = "west"}, voice = {name = "Unknown voice", side = "east"}},
+		words = func(text: String) -> String: return text,
+	})
+	said.clear()
+	screens.show({m = "ready"})
+	_check("the battle may begin once everything stands", said == [{m = "begin"}])
+	screens.tick(0.0)
+	screens.show({m = "card", t = 0, text = "The Crossing", sub = "04:10, east bank", seconds = 5})
+	await _wait(1.2)
+	await _shot("6-title")
+	await _wait(4.2)
+	for goal in ["take", "orlov"]:
+		screens.show({m = "goal", t = 6, goal = goal, state = "open"})
+	screens.tick(20.0)
+	screens.show({m = "line", t = 20, talk = "quiet", line = 1, who = "orlov", say = "Two on the bridge, one asleep by the truck. We go when the engine starts.", by = "near", seconds = 5.0})
+	screens.tick(23.0)
+	await _wait(2.6)
+	await _shot("7-line-near")
+	screens.show({m = "line_end", talk = "quiet", line = 1, cut = false})
+	screens.show({m = "goal", t = 200, goal = "take", state = "done"})
+	screens.show({m = "goal", t = 200, goal = "hold", state = "open", have = 24, need = 300, unit = "seconds"})
+	screens.tick(200.0)
+	screens.show({m = "line", t = 200, talk = "taken", line = 2, who = "hale", say = "Good. Watch the ridge, they will want it back. I can send you the mortars or the trucks. Not both.", by = "radio", seconds = 7.0})
+	screens.show({m = "ask", t = 200, ask = 1, talk = "taken", text = "What do you ask Hale for?", choices = ["The mortars. We hold the bridge.", "The trucks. We get the wounded out."], until = 230.0, default = 2, seats = ["first"]})
+	screens.tick(204.0)
+	await _wait(2.7)
+	await _shot("8-line-radio-and-choice")
+	said.clear()
+	await _click(_first_choice())
+	_check("a click on an answer sends it", said == [{m = "answer", ask = 1, choice = 1, seat = "first"}])
+	await _click(_first_choice())
+	_check("and only once", said.size() == 1)
+	screens.show({m = "answered", ask = 1, choice = 1, by = "first"})
+	await _wait(0.1)
+	said.clear()
+	await _click(Vector2(800, 700))
+	_check("a click on a line skips it", said == [{m = "skip", talk = "taken", line = 2, seat = "first"}])
+	screens.show({m = "line_end", talk = "taken", line = 2, cut = true})
+	screens.show({m = "line", t = 210, talk = "x", line = 1, who = "voice", say = "You have ten minutes to leave our bridge.", by = "radio", seconds = 4.0})
+	screens.show({m = "mark", t = 210, mark = 1, text = "They come from the ridge", place = "ridge", ink = "red"})
+	screens.tick(213.0)
+	await _wait(0.4)
+	await _shot("9-line-enemy-and-note")
+	_check("an unknown message is reported", not screens.show({m = "something_new"}))
+	screens.show({
+		m = "end", t = 1102, result = "won", ending = "won_at_a_price", why = "", seconds = 1102,
+		goals = {take = "done", hold = "done", orlov = "failed"}, losses = {west = {men = 11, vehicles = 1}, east = {men = 34, vehicles = 2}},
+	})
+	await _wait(0.8)
+	await _shot("10-end-won")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("the first button leads to the page", said == [{m = "leave", then = "page"}])
+	screens.show({
+		m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge, and the convoy has turned back.", seconds = 412,
+		goals = {take = "done", hold = "failed"}, losses = {west = {men = 19}, east = {men = 22}},
+		warning = "Your saved war changed while this scenario ran. That shouldn't happen. A copy from before is kept.",
+	})
+	await _wait(0.8)
+	await _shot("11-end-lost")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("after a defeat it is Again", said == [{m = "again"}])
+	screens.end_scenario()
+
+
+## Text and values that a careless or unfriendly scenario might bring.
+func _hostile() -> void:
+	var tag := "[img]user://x.tres[/img]\u202e\u0007 "
+	_backdrop("page")
+	_check("tags stay text, invisible characters go", screens.look.plain(tag) == "[img]user://x.tres[/img]")
+	var long := "Endless words without mercy ".repeat(60)
+	screens.show_page([{pack = "x", scenario = "x", title = long, about = long, group = long, minutes = 99999999, players = [1, 9000], mods = [long, long],
+		plan = {id = "x", side = "west", places = {a = {at = ["x", null], radius = "wide"}, b = {at = [1e300, 2]}, c = 5, d = {path = [[1, 2], "no", [3]]}, e = {at = [0, 0], radius = 1e9}}, groups = [1], goals = "none"},
+		progress = {won = true, times = 3, best = 1e7, endings = [{title = long, seen = true}, {title = "", seen = false}]}}])
+	await _shot("12-hostile-page")
+	screens.close_page()
+	screens.begin_scenario({data = {title = long, goals = {a = {text = long}}, seats = 3}, people = {}, seat = "y"})
+	screens.show({m = "card", text = long, sub = long, seconds = 5})
+	screens.show({m = "goal", goal = "a", state = "whatever"})
+	screens.show({m = "line", who = "nobody", say = long, by = "?", seconds = 3})
+	screens.show({m = "ask", ask = 2, text = long, choices = [long, "", long, long, long, long], until = 9, seats = ["other"]})
+	await _wait(1.0)
+	await _shot("13-hostile-battle")
+	screens.show({m = "end", result = "?", why = long, goals = {a = "done"}})
+	await _wait(0.7)
+	await _shot("14-hostile-end")
+	screens.end_scenario()
+
+
+func _entries() -> Array:
+	var bridge := {road = {path = [[-420, 190], [-250, 150], [-120, 40], [40, -20], [210, -40], [430, -170]]}, bridge = {at = [40, -20], radius = 45}, ridge = {at = [250, -210], radius = 70}, farm = {at = [-260, 110], radius = 38}}
+	return [
+		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", minutes = 15, players = [1, 2],
+			about = "One platoon, one bridge, one night. A convoy with wounded men has to be across before it gets light, and the other side knows it too.",
+			plan = {id = "crossing", side = "west", places = bridge, goals = ["bridge"], groups = {a = {side = "west", at = "farm"}, b = {side = "west", at = "farm"}, c = {side = "west", at = "farm"}, d = {side = "east", at = "bridge"}}}},
+		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",
+			plan = {id = "ambush", side = "west", places = {road = {path = [[0, 300], [60, 100], [20, -80], [120, -300]]}, wood = {at = [-90, 40], radius = 60}, bend = {at = [55, 90], radius = 40}}, goals = ["bend"], groups = {a = {side = "west", at = "wood"}, b = {side = "west", at = "wood"}}},
+			progress = {won = true, times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
+		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
+		{pack = "box_examples", scenario = "convoy", group = "Examples", title = "Convoy", minutes = 10, players = [1], about = "Six trucks, one road.", plan = {id = "convoy"}},
+		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"],
+			problems = ["It needs the mod \"Winter Vehicles\", which isn't installed or is turned off.", "It was made for a newer Scenario Box. Yours is 0.1, it needs 0.2."]},
+	]
+
+
+func _script(file: String) -> GDScript:
+	# Compiled from text, as DefiladeSE does it.
+	var made := GDScript.new()
+	made.source_code = FileAccess.get_file_as_string(box.path_join(file))
+	return made if made.reload() == OK else null
+
+
+func _backdrop(which: String) -> void:
+	if which == "page" and not options.has(which):
+		which = "menu"
+	if options.has(which):
+		backdrop.texture = ImageTexture.create_from_image(Image.load_from_file(options[which]))
+	else:
+		var plain := GradientTexture2D.new()
+		plain.gradient = Gradient.new()
+		plain.gradient.colors = [Color(0.2, 0.2, 0.16), Color(0.08, 0.08, 0.07)] if which == "menu" else [Color(0.85, 0.86, 0.88), Color(0.62, 0.64, 0.67)]
+		plain.fill_to = Vector2(1, 1)
+		backdrop.texture = plain
+
+
+func _shows(text: String) -> bool:
+	return screens._page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
+
+
+func _first_choice() -> Vector2:
+	for node in screens._talk._ask.find_children("*", "Button", true, false):
+		return node.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _wait(0.05)
+
+
+func _click(at: Vector2) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = get_window().get_final_transform() * at
+		event.global_position = event.position
+		Input.parse_input_event(event)
+		await _wait(0.05)
+
+
+func _shot(name: String) -> void:
+	await _wait(0.25)
+	if options.has("shots"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _check(what: String, good: bool) -> void:
+	print(("ok      " if good else "FAILED  ") + what)
+	if not good:
+		failed += 1
+		if options.has("why"):
+			print("        ", said)

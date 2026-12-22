@@ -1,0 +1,343 @@
+extends CanvasLayer
+## What is shown over a battle: who speaks, a question, the title card and the goals.
+##
+## Everything that runs out does so by battle time, which `tick` brings. In a pause it stands still.
+## The look of things (fading in and out) uses real time.
+
+signal answered(ask: int, choice: int)
+signal skipped(talk: String, line: int)
+
+## Free space below, for what the game itself shows there.
+const LIFT := 138.0
+const WIDE := 640.0
+const GOALS_WIDE := 300.0
+const GOALS_TOP := 292.0
+
+var look: RefCounted
+var portrait_script: GDScript
+var now := 0.0
+
+var _root: Control
+var _bottom: VBoxContainer
+var _line: PanelContainer
+var _line_words: Label
+var _line_at := {}
+var _ask: PanelContainer
+var _ask_left: Label
+var _ask_at := {}
+var _card: Control
+var _notice: PanelContainer
+var _goals_box: PanelContainer
+var _goals_list: VBoxContainer
+var _goals := {}
+var _goal_rows := {}
+
+
+func _ready() -> void:
+	# Above the game's own panels in a battle, below its pause menu.
+	layer = 13
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_bottom = look.column(10)
+	_bottom.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bottom.offset_top = -LIFT
+	_bottom.offset_bottom = -LIFT
+	_bottom.custom_minimum_size.x = WIDE
+	_root.add_child(_bottom)
+	_goals_box = look.pane(16, look.GOLD, Color(look.GLASS, 0.8))
+	_goals_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_goals_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_goals_box.offset_top = GOALS_TOP
+	_goals_box.offset_right = -12
+	_goals_box.custom_minimum_size.x = GOALS_WIDE
+	_goals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goals_box.hide()
+	_root.add_child(_goals_box)
+	var all: VBoxContainer = look.column(11)
+	_goals_box.add_child(all)
+	all.add_child(look.heading(look.say("goals.title")))
+	_goals_list = look.column(10)
+	all.add_child(_goals_list)
+	# Grows by itself, but shrinks only when told to.
+	_goals_list.minimum_size_changed.connect(_goals_box.reset_size, CONNECT_DEFERRED)
+
+
+func clear() -> void:
+	end_line()
+	close_ask()
+	_drop(_card)
+	_card = null
+	_drop(_notice)
+	_notice = null
+	_goals.clear()
+	_show_goals()
+
+
+func tick(battle_time: float) -> void:
+	now = battle_time
+	if _line != null and _line_at.seconds > 0.0:
+		var gone := clampf((now - _line_at.from) / _line_at.seconds, 0.0, 1.0)
+		_line.left = 1.0 - gone
+		_line_words.visible_ratio = clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
+	if _ask != null:
+		var left := maxf(_ask_at.until - now, 0.0)
+		_ask_left.text = look.clock(left)
+		_ask.left = clampf(left / _ask_at.whole, 0.0, 1.0)
+
+
+## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too).
+func show_line(line: Dictionary) -> void:
+	end_line()
+	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1))}
+	var by: String = line.get("by", "near")
+	var colour: Color = line.get("colour", look.OURS)
+	var sheet: PanelContainer = look.pane(0)
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	sheet.tooltip_text = look.say("talk.skip")
+	sheet.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	sheet.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			skipped.emit(_line_at.talk, _line_at.line))
+	var across: HBoxContainer = look.row(18)
+	sheet.add_child(across)
+	var face: Control = portrait_script.new()
+	face.look = look
+	face.person = {picture = line.get("picture"), colour = colour, soldier = line.get("soldier", false), radio = by == "radio"}
+	face.custom_minimum_size = Vector2(88, 104)
+	across.add_child(face)
+	var frame := MarginContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_constant_override("margin_top", 14)
+	frame.add_theme_constant_override("margin_bottom", 16)
+	frame.add_theme_constant_override("margin_right", 22)
+	across.add_child(frame)
+	var both: VBoxContainer = look.column(5)
+	frame.add_child(both)
+	var head: HBoxContainer = look.row(8)
+	both.add_child(head)
+	head.add_child(look.label(line.name, 14, colour, 640))
+	if by == "radio":
+		var wave: Control = look.mark("radio", Color(colour, 0.8), 13)
+		wave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(wave)
+	elif by == "thought":
+		head.add_child(look.label(look.say("talk.thought"), 13, look.FAINT))
+	var shout := by == "shout"
+	# Up to 600 letters are allowed, and none of them may get lost.
+	var long: bool = str(line.text).length() > 240
+	_line_words = look.paragraph(line.text, 10, 15 if long else 21 if shout else 18, look.SOFT if by == "thought" else look.INK, 680 if shout else 480)
+	# The whole text takes its room at once, so nothing moves while it appears.
+	_line_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 else 1.0
+	both.add_child(_line_words)
+	sheet.left_colour = Color(colour, 0.7)
+	_line = sheet
+	_bottom.add_child(_line)
+	_appear(_line)
+
+
+func end_line() -> void:
+	_drop(_line)
+	_line = null
+
+
+## `ask`: ask, text, choices (texts), default (from 1, or 0), until, from (who asks), may (false: only look on).
+func show_ask(ask: Dictionary) -> void:
+	close_ask()
+	_ask_at = {ask = int(ask.ask), until = float(ask.until), whole = maxf(float(ask.until) - now, 0.1), sent = false}
+	var sheet: PanelContainer = look.pane(20, look.GOLD)
+	var all: VBoxContainer = look.column(8)
+	sheet.add_child(all)
+	var head: HBoxContainer = look.row(14)
+	all.add_child(head)
+	head.add_child(look.paragraph(ask.text, 3, 18, look.INK, 600))
+	_ask_left = look.label("", 18, look.GOLD, 600)
+	head.add_child(_ask_left)
+	all.add_child(look.gap(2))
+	var buttons: Array[Button] = []
+	for i in ask.choices.size():
+		var choice := _choice(ask.choices[i], i + 1 == int(ask.get("default", 0)), 3 if ask.choices.size() < 3 else 2)
+		choice.disabled = not ask.get("may", true)
+		buttons.append(choice)
+		choice.pressed.connect(func() -> void:
+			if _ask_at.sent:
+				return
+			_ask_at.sent = true
+			for b in buttons:
+				b.disabled = b != choice
+			answered.emit(_ask_at.ask, i + 1))
+		all.add_child(choice)
+	if not ask.get("may", true):
+		all.add_child(look.label(look.say("ask.others"), 13, look.FAINT))
+	sheet.left_colour = look.GOLD
+	_ask = sheet
+	_bottom.add_child(_ask)
+	_bottom.move_child(_ask, 0)
+	_appear(_ask)
+	tick(now)
+
+
+func close_ask() -> void:
+	_drop(_ask)
+	_ask = null
+
+
+func _choice(text: Variant, by_default: bool, lines: int) -> Button:
+	var made := Button.new()
+	# Never takes the keyboard away from the battle.
+	made.focus_mode = Control.FOCUS_NONE
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var shine := {normal = 0.06, hover = 0.15, pressed = 0.22, disabled = 0.03}
+	for state in shine:
+		var fill: StyleBoxFlat = look.box(Color(1, 1, 1, shine[state]))
+		fill.set_border_width_all(1)
+		fill.border_color = look.GOLD if state in ["hover", "pressed"] else Color(1, 1, 1, 0.12)
+		made.add_theme_stylebox_override(state, fill)
+	var inside: HBoxContainer = look.row(12)
+	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 16
+	inside.offset_right = -16
+	made.add_child(inside)
+	var words: Label = look.paragraph(text, lines, 16, look.INK, 520)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inside.add_child(words)
+	if by_default:
+		var hint: Label = look.label(look.say("ask.default"), 13, look.FAINT)
+		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		inside.add_child(hint)
+	made.custom_minimum_size.y = 44
+	# Two lines need more room than one.
+	words.resized.connect(func() -> void: made.custom_minimum_size.y = maxf(44.0, words.get_minimum_size().y + 20.0))
+	return made
+
+
+func show_card(text: String, under: String, seconds: float) -> void:
+	_drop(_card)
+	_card = Control.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_card)
+	# Darker behind the words, so they can be read on snow.
+	var shade := Gradient.new()
+	shade.offsets = [0.0, 0.5, 1.0]
+	shade.colors = [Color(0, 0, 0, 0), Color(0.01, 0.015, 0.02, 0.8), Color(0, 0, 0, 0)]
+	var fill := GradientTexture2D.new()
+	fill.gradient = shade
+	fill.fill_to = Vector2(0, 1)
+	fill.width = 4
+	fill.height = 128
+	var band := TextureRect.new()
+	band.texture = fill
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	band.anchor_top = 0.14
+	band.anchor_bottom = 0.52
+	_card.add_child(band)
+	var all: VBoxContainer = look.column(14)
+	all.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	all.anchor_top = 0.14
+	all.anchor_bottom = 0.52
+	all.offset_left = 140
+	all.offset_right = -140
+	all.alignment = BoxContainer.ALIGNMENT_CENTER
+	_card.add_child(all)
+	var title: Label = look.paragraph(text, 2, 58, look.INK, 750)
+	title.uppercase = true
+	title.add_theme_font_override("font", look.font(750, 5))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	all.add_child(title)
+	var mark := ColorRect.new()
+	mark.color = look.GOLD
+	mark.custom_minimum_size = Vector2(72, 2)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all.add_child(mark)
+	if under != "":
+		var below: Label = look.paragraph(under, 2, 20, look.SOFT, 500)
+		below.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		all.add_child(below)
+	var mine := _card
+	mine.modulate.a = 0.0
+	var fade := mine.create_tween()
+	fade.tween_property(mine, "modulate:a", 1.0, 0.7)
+	fade.tween_interval(maxf(seconds - 1.7, 0.5))
+	fade.tween_property(mine, "modulate:a", 0.0, 1.0)
+	fade.tween_callback(mine.hide)
+
+
+## A short message at the top, for notes and for trouble.
+func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
+	_drop(_notice)
+	_notice = look.pane(14, colour)
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice.offset_top = 108
+	_notice.custom_minimum_size.x = 420
+	_notice.add_child(look.paragraph(text, 3, 15, look.INK, 500))
+	_root.add_child(_notice)
+	_appear(_notice)
+	var mine := _notice
+	var away := mine.create_tween()
+	away.tween_interval(seconds)
+	away.tween_property(mine, "modulate:a", 0.0, 0.6)
+	away.tween_callback(mine.hide)
+
+
+## `goal`: goal, order (its place in the list), state, text, optional, have, need, unit.
+func show_goal(goal: Dictionary) -> void:
+	var before = _goals.get(goal.goal)
+	_goals[goal.goal] = goal
+	_show_goals()
+	if before == null or before.state != goal.state:
+		# A short glow, so a change is noticed.
+		var row: Control = _goal_rows[goal.goal]
+		row.modulate = Color(1.7, 1.6, 1.3)
+		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
+
+
+func _show_goals() -> void:
+	_goals_box.visible = not _goals.is_empty()
+	for child in _goals_list.get_children():
+		_goals_list.remove_child(child)
+		child.queue_free()
+	_goal_rows.clear()
+	var names := _goals.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return _goals[a].get("order", 0) < _goals[b].get("order", 0))
+	for name in names:
+		var goal: Dictionary = _goals[name]
+		var tones := {done = look.GOOD, failed = look.THEIRS}
+		var open: bool = goal.state == "open"
+		var row: HBoxContainer = look.row(10)
+		_goal_rows[name] = row
+		var mark: Control = look.mark(goal.state, tones.get(goal.state, look.GOLD), 18)
+		row.add_child(mark)
+		var both: VBoxContainer = look.column(1)
+		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(both)
+		both.add_child(look.paragraph(goal.text, 3, 15, look.INK if open else look.FAINT, 520))
+		if goal.get("optional", false):
+			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
+		if open and goal.has("need"):
+			var left := maxf(float(goal.need) - float(goal.get("have", 0)), 0.0)
+			var words: String = look.clock(left) if goal.get("unit") == "seconds" else look.say("goals.count", {have = int(goal.get("have", 0)), need = int(goal.need)})
+			row.add_child(look.label(words, 15, look.GOLD, 600))
+		_goals_list.add_child(row)
+
+
+func _appear(what: Control) -> void:
+	what.modulate.a = 0.0
+	what.create_tween().tween_property(what, "modulate:a", 1.0, 0.18)
+
+
+func _drop(what: Control) -> void:
+	if what != null and is_instance_valid(what):
+		what.get_parent().remove_child(what)
+		what.queue_free()

@@ -1,6 +1,6 @@
 # The mod's folder
 
-Empty for now. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
+Not usable yet. This becomes the folder that players copy into Defilade's `mods` folder. Everything the mod needs has to be in here, and nothing else.
 
 The planned layout, from the bottom up:
 
@@ -14,6 +14,7 @@ The planned layout, from the bottom up:
 | `examples/` | Scenarios that come with the mod | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people | |
 | `text/` | The mod's own words, one file per language | |
+| `LICENSE` | A copy of the licence, because players get only this folder | |
 | `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts | |
 
 The story engine runs on one side only, the host, and sends its results to the screens as messages, also when somebody plays alone.

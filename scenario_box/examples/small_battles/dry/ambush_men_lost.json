@@ -2,7 +2,7 @@
   "scenario": "ambush",
   "seed": 1,
   "minutes": 10,
-  "travel": "0:40",
+  "travel": "1:30",
   "then": [{ "at": "1:20", "kill": "ambushers" }, { "at": "1:20", "kill": "gunners" }],
   "expect": { "ending": "lost", "ran": ["ambushers_lost"] }
 }

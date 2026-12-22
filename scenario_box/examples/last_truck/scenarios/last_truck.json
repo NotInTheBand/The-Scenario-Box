@@ -222,7 +222,7 @@
       "do": [{ "finish": "stop_south" }, { "talk": "south_quiet" }, { "set": "south_shut", "to": true }]
     },
     "south_road_takes_long": {
-      "when": { "started": "stop_south" },
+      "when": { "all": [{ "started": "stop_south" }, { "not": { "done": "stop_south" } }] },
       "stays_true": "3:00",
       "note": "The story goes on even if the south road is still being fought over",
       "do": [{ "set": "south_shut", "to": true }]

@@ -33,15 +33,17 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
 4. **Run the checker** and mend what it finds:
 
    ```
-   CHECK_COMMAND
+   godot --headless --no-header --script scenario_box/box.gd -- check <pack folder>
    ```
 5. **Write dry runs**, one for each ending and one where the player does nothing. Run them:
 
    ```
-   DRY_COMMAND
+   godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name]
    ```
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
+
+`godot` is the free Godot program, version 4.7 or newer; the game isn't needed. `scenario_box/box.gd` is in the mod's folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
 
 If you can't run commands, say so. Go through [the list of mistakes](#mistakes-that-are-easy-to-make) by hand and ask your person to run the checker.
 
@@ -207,6 +209,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
 - **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break ("the enemy has held the farm for 30 seconds"). The step `wait`: it has happened, now give it a moment.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
+- **`started` stays true** after the goal is done. For "open and not done yet", write `{ "all": [{ "started": "x" }, { "not": { "done": "x" } }] }`.
 - **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.
 
 Switches and numbers for what the mission has to remember:
@@ -298,7 +301,7 @@ Distances to plan with: men need very roughly a minute for 150 metres when nobod
 
 ## Dry runs
 
-A dry run plays your events without a battle. Groups do what they are ordered and nobody fights. **You say who dies and when.** It finds stories that get stuck, not fights that are unfair.
+A dry run plays your events without a battle. Groups do what they are ordered, evenly along their way in the time you give as `travel`, and nobody fights. **You say who dies and when.** It finds stories that get stuck, not fights that are unfair.
 
 - `kill` removes a group, or leaves some: `{ "at": "4:00", "kill": "squad", "leave": 5 }`. `die` is for a person. `put` moves a group into a place. The player's groups don't move by themselves, so `put` them where the player would go.
 - `answers` picks a choice by its number: `{ "choice": 2 }`. Without it, nobody answers.

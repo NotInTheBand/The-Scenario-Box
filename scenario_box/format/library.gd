@@ -1,0 +1,153 @@
+extends RefCounted
+## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
+
+const PROGRESS := "user://scenario_box/progress.json"
+
+var load_part: Callable          # "format/reader.gd" -> script
+var words_list := {}
+var language := "en"
+var progress_file := PROGRESS
+
+var _progress := {}
+
+
+## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. `installed`: ids of the mods that run.
+func entries(folders: Array, installed: Array) -> Array:
+	_read_progress()
+	var out := []
+	for place in folders:
+		if FileAccess.file_exists(place.folder.path_join("pack.json")):
+			out.append_array(_pack(place, installed))
+	return out
+
+
+func reader_for(folder: String) -> RefCounted:
+	var reader = load_part.call("format/reader.gd").new()
+	reader.words_list = words_list
+	return reader if reader.open(folder) and _speak(reader) else null
+
+
+## After a battle: how it ended.
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float) -> void:
+	_read_progress()
+	var key := id + "/" + scenario
+	var p: Dictionary = _progress.get(key, {"times": 0, "won": false, "best": 0.0, "endings": []})
+	p.times = int(p.times) + 1
+	if not ending in p.endings:
+		p.endings.append(ending)
+	if won:
+		p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
+		p.won = true
+	_progress[key] = p
+	DirAccess.make_dir_recursive_absolute(progress_file.get_base_dir())
+	var f := FileAccess.open(progress_file + ".part", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(_progress, "\t"))
+		f.close()
+		DirAccess.rename_absolute(progress_file + ".part", progress_file)
+
+
+func _pack(place: Dictionary, installed: Array) -> Array:
+	var reader = load_part.call("format/reader.gd").new()
+	reader.words_list = words_list
+	var checker = load_part.call("format/checker.gd").new()
+	if not reader.open(place.folder):
+		return [_broken(place, reader)]
+	_speak(reader)
+	checker.setup(reader)
+	checker.check()
+	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
+	var wrong := {}
+	for f in reader.found:
+		if f.level == "error":
+			var n: String = f.file.get_file().get_basename() if f.file.begins_with("scenarios/") else ""
+			wrong[n] = wrong.get(n, []) + ["%s: %s" % [f.file, f.text]]
+	var needs := _needs(place.folder)
+	var out := []
+	for n in reader.scenarios:
+		var s: Dictionary = reader.scenarios[n]
+		var problems: Array = wrong.get("", []) + wrong.get(n, [])
+		for id in needs:
+			if not id in installed:
+				problems.append("It needs the mod \"%s\", which isn't there." % id)
+		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
+			problems.append("Nobody has chosen a map for it yet.")
+		out.append(_entry(place, n, s, reader, problems, needs))
+	return out if not out.is_empty() or wrong.is_empty() else [_broken(place, reader)]
+
+
+func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
+	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
+	if not problems.is_empty() and not _is_whole(s):
+		return e
+	e.title = reader.words(s.get("title", n))
+	e.about = reader.words(s.get("about", ""))
+	if s.has("minutes"):
+		e["minutes"] = int(s.minutes)
+	if s.has("tried_with"):
+		e["players"] = s.tried_with
+	e["plan"] = {"id": place.name + "/" + n, "places": s.get("places", {}), "groups": s.get("groups", {}), "side": _side(s), "goals": _goal_places(s)}
+	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	if not p.is_empty():
+		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "endings": _endings(s, reader, p.endings)}
+	return e
+
+
+func _broken(place: Dictionary, reader) -> Dictionary:
+	return {"pack": place.folder, "scenario": "", "title": place.name, "about": "", "group": place.name, "mods": [],
+		"problems": reader.found.map(func(f): return "%s: %s" % [f.file, f.text])}
+
+
+## A pack is known by the name of its folder, which is the id of its mod.
+static func id_of(folder: String) -> String:
+	return folder.trim_suffix("/").get_file()
+
+
+# Whether the parts shown on the page have the right shape, in a scenario with mistakes.
+static func _is_whole(s: Dictionary) -> bool:
+	return s.get("title", "") is String and s.get("about", "") is String and s.get("minutes", 1) is float and s.get("tried_with", []) is Array \
+		and ["places", "groups", "goals", "seats", "endings"].all(func(k): return s.get(k, {}) is Dictionary and s.get(k, {}).values().all(func(x): return x is Dictionary))
+
+
+## The seat of somebody who plays alone, or "" if there is none.
+static func first_seat(s: Dictionary) -> String:
+	return s.get("seats", {}).keys()[0] if not s.get("seats", {}).is_empty() else ""
+
+
+static func _side(s: Dictionary) -> String:
+	return str(s.seats[first_seat(s)].get("side", "")) if first_seat(s) != "" else ""
+
+
+static func _goal_places(s: Dictionary) -> Array:
+	return s.get("goals", {}).values().filter(func(g): return g.has("place") and not g.get("waits", false)).map(func(g): return g.place)
+
+
+func _endings(s: Dictionary, reader, seen: Array) -> Array:
+	var out := []
+	for n in s.get("endings", {}):
+		out.append({"title": reader.words(s.endings[n].get("title", n)), "seen": n in seen})
+	return out
+
+
+# Other mods it builds on, from its mod.json.
+func _needs(folder: String) -> Array:
+	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json"))) if FileAccess.file_exists(folder.path_join("mod.json")) else null
+	if not mod is Dictionary or not mod.get("depends") is Array:
+		return []
+	return mod.depends.filter(func(x): return x is String and x != "scenario_box")
+
+
+func _speak(reader) -> bool:
+	if language in reader.texts:
+		reader.language = language
+	return true
+
+
+func _read_progress() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(progress_file)) if FileAccess.file_exists(progress_file) else null
+	_progress = {}
+	if data is Dictionary:
+		for k in data:
+			var p = data[k]
+			if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
+				_progress[k] = p

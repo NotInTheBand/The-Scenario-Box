@@ -43,7 +43,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
-`godot` is the free Godot program, version 4.7 or newer; the game isn't needed. `scenario_box/box.gd` is in the mod's folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
+`godot` is the free Godot program, version 4.7 or newer; the game isn't needed. Run it in the folder that holds both `scenario_box` and your pack, usually the game's `mods` folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
 
 If you can't run commands, say so. Go through [the list of mistakes](#mistakes-that-are-easy-to-make) by hand and ask your person to run the checker.
 
@@ -323,7 +323,7 @@ Write at least these: the player does well, each ending, each answer, nobody ans
 
 ## Mistakes that are easy to make
 
-1. **It gets stuck.** One man of a beaten group hides, and `gone` never comes true. Use `half` or `men` with `at_most` for the story to go on, and give important moments a second way: `{ "any": [{ "half": "scouts" }, { "after": "3:45" }] }`.
+1. **It gets stuck.** One man of a beaten group hides, and `gone` never comes true. Use `half` or `men` with `at_most` for the story to go on, and give important moments a second way, by time: `{ "any": [{ "half": "scouts" }, { "after": "3:45" }] }`.
 2. **It can't be lost, or can't be won.** Check each by a dry run.
 3. **An event runs too early.** "The enemy isn't at the farm" is true at the start. Tie such a condition to a goal or a switch.
 4. **A group waits and nobody sends it.** The checker tells you.

@@ -1,2 +1,56 @@
-# The-Scenario-Box
-A mod for the steam game Defilade.
+# The Scenario Box
+
+A planned mod for [Defilade](https://store.steampowered.com/app/5246700/) for building and playing your own scenarios and campaigns. It is an unofficial community project.
+
+**Status: planning. There is nothing to download or install yet.** So far this repository holds a description of the idea and a first draft of the scenario file format. Nothing here has been tried in the game, so everything below is a goal, not a promise. Parts may change or turn out not to be possible.
+
+## The idea
+
+Defilade gives you battles. The Scenario Box should let you tell a story with them: who is where, what happens when, who says what, and what comes next. The inspiration is the editors of StarCraft 2, Warcraft 3 and Arma.
+
+### For players
+
+- A **Scenarios** button in the main menu, with scenarios and campaigns to choose from.
+- Missions with goals, briefings, people who talk to each other, text on the screen and surprises.
+- Campaigns that remember what you did in earlier missions.
+- Scenarios to play together, in a menu and lobby list of their own, so they never mix with normal matches. Mostly players against the AI, perhaps also against each other, and perhaps with uneven sides such as 7 against 1.
+
+### For scenario makers
+
+- An editor inside the game: place groups, mark places and routes, and choose who leads each group: a player, the story or the AI.
+- Events that read like sentences: *when* this happens, *only if* that is true, *do* these things in order. No programming needed.
+- Conversations written like a script, with choices for the player.
+- A quick way to test: start your scenario from the editor and come straight back to it.
+- Generated maps you can keep and change. A full map editor is a wish for later.
+- Scenarios saved as readable text files, so you can also write them by hand or with an AI assistant, and check them for mistakes without starting the game.
+
+### For mod developers
+
+- A base to build on: your mod could add new kinds of events and steps, which scenario makers then use without programming.
+- Ready-made test scenarios that put your mod into a certain situation, so you can try the same thing again after each change.
+- Help from [Defilade Mod Management](https://github.com/NotInTheBand/Defilade-Mod-Manager), our mod manager, for example to start a test scenario with the mods you choose. This would be an extra. Everything in The Scenario Box should work without it.
+
+How these fit together is still being planned.
+
+## What you would need
+
+- Defilade on Steam.
+- [Defilade Script Extender (DefiladeSE)](https://www.nexusmods.com/defilade/mods/3), which loads mods.
+
+No mod manager will be required. Installing by hand should always work.
+
+## Scenarios from other people
+
+A scenario should hold only data: text, sounds and pictures, never program code. That way, trying a stranger's scenario doesn't mean running a stranger's program.
+
+## Look at the draft
+
+[`format/`](format/README.md) has the draft of the file format, a small made-up campaign written in it, and a checker that finds mistakes. **Don't build real scenarios with it yet,** because the format will change.
+
+## Ideas and questions
+
+Open an [issue](https://github.com/NotInTheBand/The-Scenario-Box/issues). What scenario would you like to make, and what would you need for it?
+
+## Licence
+
+Not decided yet. Until a licence is added here, please ask before reusing anything from this repository.

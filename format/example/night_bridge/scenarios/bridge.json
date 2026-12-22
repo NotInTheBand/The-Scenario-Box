@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "version": "1.0",
+  "needs": [],
+  "tried_with": [1, 2],
+  "title": "@bridge.title",
+  "about": "@bridge.about",
+  "minutes": 20,
+  "map": { "code": "MADE-UP-CODE", "game": "0.1.261" },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": {
+    "assault": { "side": "west", "name": "@seat.assault" },
+    "support": { "side": "west", "name": "@seat.support", "if_empty": "assault" }
+  },
+  "stages": ["quiet", "attack"],
+  "places": {
+    "bridge": { "at": [40, -120], "radius": 45 },
+    "road": { "path": [[40, 400], [38, 150], [40, -120]] },
+    "ridge": { "at": [-180, -260], "radius": 60 }
+  },
+  "groups": {
+    "platoon": { "side": "west", "units": ["rifles", "rifles"], "at": "road", "people": ["orlov"], "seat": "assault" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "road", "seat": "support" },
+    "guards": { "side": "east", "units": ["rifles:6"], "at": "bridge", "order": { "do": "defend", "place": "bridge" } },
+    "column": { "side": "east", "units": ["apc", "rifles"], "at": "ridge", "waits": true, "order": { "do": "attack", "place": "bridge" } }
+  },
+  "objectives": {
+    "take_bridge": { "do": "take", "place": "bridge", "text": "@bridge.take" },
+    "hold_bridge": { "do": "hold", "place": "bridge", "for": "5:00", "after": "take_bridge", "text": "@bridge.hold" },
+    "save_orlov": { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
+  },
+  "briefing": [
+    { "say": "@brief.1", "who": "hale", "look": "bridge" },
+    { "draw": "arrow", "from": "road", "to": "bridge", "ink": "blue" },
+    { "say": "@brief.2", "who": "orlov" }
+  ],
+  "talks": {
+    "bridge_taken": {
+      "kind": "story",
+      "heard_by": "west",
+      "lines": [
+        { "who": "orlov", "say": "@talk.taken.1", "by": "radio" },
+        { "who": "hale", "say": "@talk.taken.2", "by": "radio", "look": "ridge" }
+      ],
+      "then_ask": {
+        "text": "@ask.charges",
+        "within": "0:30",
+        "asked": "side",
+        "choices": [
+          { "say": "@ask.charges.yes", "set": { "bridge_blown": true } },
+          { "say": "@ask.charges.no", "set": { "bridge_blown": false }, "otherwise": true }
+        ]
+      }
+    }
+  },
+  "events": {
+    "opening": {
+      "stage": "quiet",
+      "when": { "after": "0:04" },
+      "do": [{ "card": "@bridge.title", "sub": "@bridge.time" }]
+    },
+    "counterattack": {
+      "stage": "quiet",
+      "when": { "all": [{ "done": "take_bridge" }, { "not": { "gone": "platoon" } }] },
+      "do": [
+        { "talk": "bridge_taken" },
+        { "wait": "0:40" },
+        { "send": "column" },
+        { "note": "@note.column", "at": "ridge", "ink": "red" },
+        { "stage": "attack" }
+      ]
+    },
+    "pressure": {
+      "stage": "attack",
+      "when": { "enters": "bridge", "who": "column" },
+      "stays_true": "0:10",
+      "repeat": { "most": 3, "rest": "1:30" },
+      "do": [
+        { "fire": "bridge" },
+        { "owner": "$it", "to": "ai" }
+      ]
+    },
+    "they_break": {
+      "stage": "attack",
+      "when": { "half": "column" },
+      "do": [{ "use": "fall_back", "who": "column", "to": "ridge" }]
+    }
+  },
+  "own_steps": {
+    "fall_back": {
+      "blanks": { "who": "group", "to": "place" },
+      "do": [
+        { "smoke": "$to" },
+        { "order": "$who", "do": "withdraw", "place": "$to" }
+      ]
+    }
+  }
+}

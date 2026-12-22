@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "title": "@campaign.title",
+  "about": "@campaign.about",
+  "start": "bridge",
+  "remember": {
+    "bridge_blown": { "type": "switch", "start": false },
+    "trucks_saved": { "type": "number", "start": 0, "least": 0, "most": 5 }
+  },
+  "carry": { "people": ["orlov"], "if_dead": "gone" },
+  "missions": {
+    "bridge": {
+      "scenario": "bridge",
+      "next": [
+        { "ended": "won", "to": "long_way" },
+        { "ended": "lost", "to": "retry" }
+      ]
+    },
+    "long_way": {
+      "scenario": "long_way",
+      "next": [
+        { "ended": "won", "to": "end" },
+        { "ended": "lost", "to": "retry" }
+      ]
+    }
+  }
+}

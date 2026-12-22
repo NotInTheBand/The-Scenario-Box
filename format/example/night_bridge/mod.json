@@ -1,0 +1,8 @@
+{
+  "id": "night_bridge",
+  "name": "Night Bridge",
+  "version": "1.0.0",
+  "author": "Example",
+  "description": "A two-mission campaign for The Scenario Box.",
+  "depends": ["scenario_box"]
+}

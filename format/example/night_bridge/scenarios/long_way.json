@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "version": "1.0",
+  "title": "@long.title",
+  "about": "@long.about",
+  "minutes": 15,
+  "map": { "code": "MADE-UP-CODE", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "assault": { "side": "west", "name": "@seat.assault" } },
+  "places": { "farm": { "at": [0, -300], "radius": 50 }, "start": { "at": [0, 300], "radius": 30 } },
+  "groups": {
+    "platoon": { "side": "west", "units": ["rifles"], "at": "start", "people": ["orlov"], "seat": "assault" },
+    "farm_guard": { "side": "east", "units": ["rifles"], "at": "farm" },
+    "pursuit": { "side": "east", "units": ["ifv"], "at": "farm", "waits": true }
+  },
+  "objectives": { "reach_farm": { "do": "take", "place": "farm", "text": "@long.take" } },
+  "events": {
+    "they_crossed": {
+      "when": { "all": [{ "after": "2:00" }, { "not": { "remembered": "bridge_blown" } }] },
+      "do": [{ "talk": "tanks" }, { "send": "pursuit" }]
+    }
+  },
+  "talks": { "tanks": { "kind": "battle", "lines": [{ "who": "hale", "say": "@long.tanks", "by": "radio" }] } }
+}

@@ -1,0 +1,143 @@
+# Messages between engine, game layer and screens
+
+Version 1. This page fixes what the three parts of the mod say to each other, so that they can be built apart. The words inside a scenario are in [format.md](format.md) and [words.md](words.md). Change this page only by pull request.
+
+```
+              facts, happenings                  what to show
+ Game layer  ------------------->  Story engine  ------------>  Screens
+             <-------------------                <------------
+                   orders                       answers, skips
+      <------------------ start, pause, leave ------------------
+```
+
+- **Story engine** (`story/`): decides what happens. Knows nothing about Defilade. Runs only on the host.
+- **Game layer** (`game/`): the only part that touches Defilade. It also owns the clock: it holds the engine and calls it.
+- **Screens** (`screens/`): show things and pass on what a player does. They decide nothing.
+
+## Rules for every message
+
+1. A message is a Dictionary that survives JSON: text, whole and decimal numbers, true or false, lists, Dictionaries. No objects, no `Vector3`. JSON turns `2` into `2.0`, so read numbers with `int()` where they count something.
+2. `"m"` says which message it is. `"t"` is battle time in seconds, on everything the engine sends.
+3. Things are named as in the scenario file: `"group": "column"`. Everyone has the pack, so **words aren't sent**. A text is the entry from the file, such as `"@bridge.title"`, and each computer looks it up in its own language.
+4. `"to"`, on what the screens get, says who sees it: `"everyone"`, a side or a seat. The game layer sends it only there. (The checker refuses a seat and a side with the same name.)
+5. Whoever gets a message it doesn't know leaves it out and logs that once. New messages and new entries may be added. Changing what one means raises the version.
+6. What comes from another computer is checked by the host. It fills in `"seat"` itself and never believes the sender.
+
+## Calling the engine
+
+```gdscript
+engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "test": false}
+engine.hear(message)      # from the game layer or the screens; kept until the next tick
+engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
+engine.for_game()         # Array of orders since the last call, oldest first
+engine.for_screens()      # Array of what to show since the last call, oldest first
+engine.picture()          # Array that brings an empty screen up to date: after loading, or for someone who joins late
+engine.save()             # Dictionary, at any moment between two ticks
+engine.load_state(saved)  # after setup. Orders still under way are given again with the same id
+engine.what_happened()    # the log: {"t", "event", "step", "text"} for each entry
+engine.why_not(event)     # each condition with what it has and what it needs
+engine.report()           # how it ended, what a test expected, events that never ran
+engine.ended()            # true once `end` was sent
+```
+
+The engine only fills its two lists. It never calls the game layer or a screen, apart from asking `facts`.
+
+## Facts: the engine asks the game layer
+
+`facts` is an object of the game layer with these functions. They must be quick and change nothing. The engine asks at most four times a second for each fact and keeps the answer in between. `null` means "can't tell": the condition counts as not met, and the log says so.
+
+| Function | Answer |
+| --- | --- |
+| `group(name)` | `{"men": 14, "vehicles": 1, "men_at_start": 20, "vehicles_at_start": 1}`. Men who can fight, crews included. Vehicles that still work. All 0 before the group is sent. The numbers may go up again, when a wounded man is helped |
+| `inside(group, place)` | How many of these men are in the place. For a group that has only vehicles: how many of the vehicles |
+| `side_inside(side, place)` | How many men of this side are in the place, crews included |
+| `person(name)` | `"well"`, `"wounded"`, `"dead"`, or `"away"` if they aren't in this battle |
+
+Whether a side *holds* a place, for how long, and what "half of them" means is worked out by the engine.
+
+## Engine to game layer: orders
+
+Every order has an `"id"`, a number that only rises. The game layer answers each one with `done` or `failed`, once. An order with an id it already has is the same order, not a second one.
+
+| `m` | Also in it | `done` means |
+| --- | --- | --- |
+| `send` | `group`, `by`: `"appear"` or `"walk"` | They are on the field. The engine then gives their first order as a message of its own |
+| `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
+| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place`, for `player` the `seat` | Handed over |
+| `remove` | `group` | Gone, without counting as dead |
+| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
+| `end` | `result`: `"won"` or `"lost"`, `ending`, `why` | The battle has stopped. The last order there is |
+
+| `do` | Done when |
+| --- | --- |
+| `move`, `withdraw` | Most of the group is in the place, or at the end of the path |
+| `attack` | Most are there, and no enemy who can fight is |
+| `hold` | They have reached it. They go on holding |
+| `ride` | Everyone who can is aboard `vehicle` (a group) |
+| `unload` | Everyone is out |
+
+A new order for a group replaces the one before. The old one is answered with `failed` and `"why": "replaced"`.
+
+Where groups stand at the start isn't an order. The game layer reads it from the scenario, places every group without `waits`, and says `placed`. The engine then gives their first orders and owners as messages, like all later ones.
+
+## Game layer to engine: happenings
+
+| `m` | Also in it | When |
+| --- | --- | --- |
+| `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
+| `done` | `id` | See above |
+| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+
+Deaths aren't reported one by one. The engine sees them in `facts`.
+
+## Engine to screens: what to show
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `stage` | `stage` | A new stage began |
+| `card` | `text`, `sub`, `seconds` | Title across the screen |
+| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
+| `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
+| `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
+| `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
+| `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
+| `mark` | `mark` (a number), `text`, `place`, `ink` | Words on the map |
+| `look` | `place`, `text` | Marker, and a key to look there. The camera stays with the player |
+| `end` | `result`, `ending`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
+| `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
+
+- **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone.
+- **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
+- **Words:** the reader has `words("@bridge.title")` for the pack that is open.
+- **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
+
+## Screens to engine: what a player does
+
+| `m` | Also in it | |
+| --- | --- | --- |
+| `answer` | `ask`, `choice`, `seat` | Only the first answer of a seat counts, and only while the question is open |
+| `skip` | `talk`, `line`, `seat` | Alone, the talk moves on. With others, only the player's own screen hides it, and nothing is sent |
+
+## Screens and game layer: around the battle
+
+The engine has no part in these.
+
+| Screens say | | Game layer says | |
+| --- | --- | --- | --- |
+| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"placing"`; `share` from 0 to 1 |
+| `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
+| `pause` | `on` | `paused` | `on` |
+| `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
+| `leave` | `then`: `"page"`, `"menu"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
+
+## One battle, from start to end
+
+1. Screens `start`. The game layer reads and checks the scenario, loads the map, places the groups.
+2. It calls `setup`, tells the engine `placed` and the screens `ready`.
+3. Screens show the briefing, then `begin`.
+4. For each step of the battle: `hear` what happened, `tick`, then pass on `for_game` and `for_screens`.
+5. The engine sends `end` to both. The game layer stops the battle, the closing screen shows, and the engine stays silent from then on.
+6. Screens `again` or `leave`. The game layer cleans up and says `left`.
+
+If the player leaves in the middle, the game layer lets go of the engine. Nothing is won, lost or remembered.

@@ -6,8 +6,8 @@ The planned layout, from the bottom up:
 
 | Path | What goes there | May use |
 | --- | --- | --- |
-| `format/` | Reads and checks scenario files. The same code runs in the game and outside it | Nothing else |
-| `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. Also the one list of conditions and steps, from which the editor, the checker and the guide for AI assistants are made | `format/` |
+| `format/` | Reads and checks scenario files. The same code runs in the game and outside it. `words.json` is the one list of conditions and steps, from which the editor, the checker and the guide for AI assistants are made | Nothing else |
+| `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. What it says to the others is in [`docs/messages.md`](../docs/messages.md) | `format/` |
 | `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend | Messages from `story/` |
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, later the editor. Shows what it is told and decides nothing | Messages from `story/` |
 | `online/` | Later: our own lobbies, and the check that everyone has the same files | |

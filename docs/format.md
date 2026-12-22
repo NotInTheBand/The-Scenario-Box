@@ -1,0 +1,147 @@
+# The scenario file
+
+Format 1, before the first release: it may still change. Every word for conditions, steps, goals, orders and units is in [words.md](words.md).
+
+## A pack
+
+```
+night_bridge/
+  mod.json               name, version, "depends": ["scenario_box"]
+  pack.json              format, languages, people, campaigns, scenarios
+  campaigns/<name>.json  the missions, the way between them, what is remembered
+  scenarios/<name>.json  one mission
+  text/<language>.json   every word a player reads
+  media/                 voices (.ogg) and pictures (.png)
+  dry/<name>.json        dry runs, for the maker only
+```
+
+Only data: a pack with any other kind of file isn't played. JSON has no comments, so every entry may have a `"note"` for yourself. It does nothing.
+
+## Rules for names, texts and times
+
+- Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
+- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves.
+- A time is minutes and seconds: `"2:30"`. Always battle time.
+- A position is `[x, z]` in metres on the map.
+
+## People, in `pack.json` or in a scenario
+
+```json
+"orlov": { "name": "Sgt. Orlov", "side": "west", "soldier": true, "if_dead": "hale" }
+```
+
+`soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die).
+
+## The parts of a scenario
+
+| Part | Holds |
+| --- | --- |
+| `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
+| `map` | `{ "code": "...", "game": "0.1.261" }` |
+| `sides` | `"west": { "led_by": "players" }` |
+| `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"` |
+| `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }` |
+| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start) |
+| `values` | Switches, numbers and words of this mission, see below |
+| `goals` | What has to be done, see below |
+| `talks` | What people say, see below |
+| `events` | `when`, `do`, and perhaps `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
+| `own_steps` | `"fall_back": { "blanks": { "who": "group", "to": "place" }, "do": [...] }`. Inside, `"$who"` is what was filled in |
+| `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
+| `briefing` | Before the battle: lines and drawings in order |
+| `endings`, `ends_by`, `wiped_out` | See below |
+
+## Values
+
+```json
+"values": {
+  "alarm": { "type": "switch", "start": false },
+  "waves": { "type": "number", "start": 0, "least": 0, "most": 5 },
+  "way":   { "type": "word", "start": "north", "of": ["north", "south"] }
+}
+```
+
+A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value.
+
+## Events
+
+- An event runs when its condition **becomes** true, and once. `"repeat": { "most": 3, "rest": "1:30" }` lets it run again, after the rest, when the condition is true once more or still. Without `most` there is no end.
+- `"stays_true": "0:10"` beside `when`: the condition has to hold that long without a break. It isn't the same as a `wait` in the steps.
+- "10 seconds after the alarm" is `"when": { "value": "alarm" }, "stays_true": "0:10"`.
+- `"$it"` in a step is the group that set the event off: the one in the first condition that is met. With `enters` and a side, it is the first group of that side in the place.
+
+## Counting a group
+
+- Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.
+- A group with only vehicles is counted in vehicles, also for `gone`, `half` and `share`.
+- Nothing is true of a group before it was sent, not even `gone` or `half`.
+
+## Goals
+
+```json
+"take_bridge": { "do": "take", "place": "bridge", "text": "@bridge.take" },
+"hold_bridge": { "do": "hold", "place": "bridge", "for": "5:00", "after": "take_bridge", "text": "@bridge.hold" },
+"save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
+```
+
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not everyone. The steps `start`, `finish` and `fail` work with every goal.
+
+## How it ends
+
+- **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
+- **`"ends_by": "events"`**: only an `end` step ends it.
+- When the goals decide, the steps and talks that this set off are finished first, for at most a minute. So an event on the last goal can still say something, or choose another ending with `end`.
+- In both, it is `lost` when no player has anyone left and nobody is still to come, 10 seconds after the last steps are finished. `"wiped_out": "goes_on"` turns that off.
+- `won` and `lost` always exist. Others are declared:
+
+```json
+"endings": { "won_at_a_price": { "result": "won", "title": "@end.price.title", "text": "@end.price" } }
+```
+
+The `why` of an `end` step is shown instead of the ending's own `text`.
+
+## Talks
+
+```json
+"bridge_taken": {
+  "kind": "story",
+  "heard_by": "west",
+  "lines": [
+    { "who": "orlov", "say": "@talk.taken.1", "by": "radio" },
+    { "who": "hale", "say": "@talk.taken.2", "by": "radio", "look": "ridge", "voice": "media/taken_2.ogg" }
+  ],
+  "then_ask": {
+    "text": "@ask.charges", "within": "0:30", "asked": "west",
+    "choices": [
+      { "say": "@ask.charges.yes", "set": { "bridge_blown": true } },
+      { "say": "@ask.charges.no", "set": { "bridge_blown": false }, "otherwise": true }
+    ]
+  }
+}
+```
+
+- `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
+- `by`: `radio`, `near`, `shout` or `thought`.
+- One person speaks at a time. A line stays for the length of its voice, or for text alone 1.5 seconds and 0.06 for each letter.
+- `asked` is a seat, or a side that votes. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
+- A line's fixed name is its talk and number: `bridge_taken` 2.
+
+## Dry runs
+
+`dry/<name>.json` plays the events without a battle. Groups do what they are ordered and nobody fights, so you say who dies and when.
+
+```json
+{
+  "scenario": "bridge", "seed": 1, "minutes": 20, "travel": "0:30",
+  "then": [
+    { "at": "3:00", "kill": "guards" },
+    { "at": "4:00", "kill": "platoon", "leave": 5 },
+    { "at": "5:00", "put": "platoon", "place": "bridge" },
+    { "at": "6:00", "die": "orlov" }
+  ],
+  "answers": { "bridge_taken": 2 },
+  "expect": { "ending": "won", "ran": ["counterattack"], "never": ["they_break"] }
+}
+```
+
+`travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

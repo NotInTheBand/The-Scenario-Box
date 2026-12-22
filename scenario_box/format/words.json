@@ -86,6 +86,6 @@
   "limits": {
     "file_kb": 2048, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
     "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
-    "steps_in_moment": 500, "events_in_moment": 64, "waiting": 256
+    "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256
   }
 }

@@ -2,7 +2,7 @@
 
 A framework mod for the Steam game Defilade: build, test, play and share scenarios and campaigns. Its button in the main menu is called **Scenarios**. The user's models are the StarCraft 2 and Warcraft 3 editors, Arma 3 and Arma Reforger.
 
-**State (December 2026): just starting.** Nothing here has been tried in the game. First comes one finished mission that runs from a text file, then campaigns, the editor, playing together, and changing maps.
+**State (December 2026): just starting.** Nothing here has been tried in the game. The scenario format, its checker and the story engine run outside it. First comes one finished mission that runs from a text file, then campaigns, the editor, playing together, and changing maps.
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
@@ -21,13 +21,33 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 ## Layout
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
-- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Empty so far. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
+- `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list.
-- `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file. Where the draft in `format/` differs, these count.
+- `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. Empty so far.
-- `format/`: draft of the scenario format, an example campaign, a checker in Python and its tests. The checker is a trial; the real one is meant to be the mod's own code, so that the game and the tools can't disagree.
+- `project.godot`: only there so that Godot can run the checks from this folder.
 
-Before pushing a change to `format/`: `python3 format/test_check.py`. Keep `format/README.md` and the example in step with the checker.
+What is built so far, all outside the game:
+
+- `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
+- `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle.
+- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs.
+- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack.
+
+```
+godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
+godot --headless --no-header --path . --script scenario_box/box.gd -- dry <pack folder> [name]
+godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a test's name]
+```
+
+Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
+
+What to know before changing them:
+
+- The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
+- The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
+- A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
+- Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 
 ## Rules for the mod
 

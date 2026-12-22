@@ -38,6 +38,7 @@ engine.what_happened()    # the log: {"t", "event", "step", "text"} for each ent
 engine.why_not(event)     # each condition with what it has and what it needs
 engine.report()           # how it ended, what a test expected, events that never ran
 engine.ended()            # true once `end` was sent
+engine.let_go()           # when the battle is over for good: engine and game layer hold each other, and would never be freed
 ```
 
 The engine only fills its two lists. It never calls the game layer or a screen, apart from asking `facts`.
@@ -104,7 +105,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
 | `mark` | `mark` (a number), `text`, `place`, `ink` | Words on the map |
 | `look` | `place`, `text` | Marker, and a key to look there. The camera stays with the player |
-| `end` | `result`, `ending`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
+| `end` | `result`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 
 - **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone.

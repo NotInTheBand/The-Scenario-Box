@@ -1,0 +1,800 @@
+extends SceneTree
+# Tests of reader, checker, story engine and dry run. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/story.gd [-- a part of a test's name, and a number for other dice]
+# A name with a minus before it leaves those tests out: "-damaged" skips the slow one, which takes about half a minute.
+# Any script error counts as a failure, also in the tests with damaged files.
+
+const HOME := "res://scenario_box/"
+const PACK := "res://dev/tests/night_bridge"
+const S := "scenarios/bridge.json"
+const L := "scenarios/long_way.json"
+const C := "campaigns/night_bridge.json"
+const P := "pack.json"
+
+# file, what to replace, with what, and a part of what the checker has to say
+const PLANTED := [
+	[S, "\"send\": \"column\"", "\"send\": \"colunm\"", "colunm"],
+	[S, "\"wait\": \"0:40\"", "\"wait\": 40", "minutes and seconds"],
+	[S, "\"who\": \"hale\", \"say\": \"@talk.taken.2\"", "\"who\": \"hail\", \"say\": \"@talk.taken.2\"", "hail"],
+	[S, "\"after\": \"take_bridge\"", "\"after\": \"hold_bridge\"", "waits for itself"],
+	[S, "\"do\": \"attack\"", "\"do\": \"atack\"", "atack"],
+	[S, ", \"otherwise\": true", "", "otherwise"],
+	[S, "{ \"send\": \"column\" },", "", "no event ever sends"],
+	[S, "\"at\": \"ridge\", \"waits\"", "\"at\": \"hill\", \"waits\"", "hill"],
+	[S, "@talk.taken.1", "@talk.taken.9", "not in text"],
+	[S, "\"talk\": \"bridge_taken\"", "\"tlak\": \"bridge_taken\"", "tlak"],
+	[S, "\"done\": \"take_bridge\"", "\"doen\": \"take_bridge\"", "doen"],
+	[L, "\"value\": \"bridge_blown\"", "\"value\": \"bridge_blow\"", "bridge_blow"],
+	[L, "\"text\": \"@long.take\" }", "\"text\": \"@long.take\", \"optional\": true }", "Nothing can end"],
+	[C, "\"to\": \"long_way\"", "\"to\": \"long_road\"", "long_road"],
+	[C, "{ \"ended\": \"lost\", \"to\": \"retry\" }", "{ \"ended\": \"won\", \"to\": \"retry\" }", "is lost"],
+	[S, ", \"to\": \"ridge\" }]", " }]", "filled in"],
+	[S, "\"stage\": \"attack\",", "\"stage\": \"atack\",", "atack"],
+	[S, "\"seat\": \"support\"", "\"seat\": \"suport\"", "suport"],
+	[L, "\"side\": \"east\", \"units\": [\"ifv\"]", "\"side\": \"north\", \"units\": [\"ifv\"]", "north"],
+	[S, "\"rest\": \"1:30\"", "\"note\": \"\"", "needs \"rest\""],
+	[S, "\"stays_true\": \"0:10\"", "\"stays_true\": 10", "minutes and seconds"],
+	[S, "\"to\": \"ai\"", "\"to\": \"aii\"", "aii"],
+	[S, "\"needs\": []", "\"needs\": [\"fogg\"]", "fogg"],
+	[S, "\"heard_by\"", "\"herd_by\"", "herd_by"],
+	[S, "\"alive\": \"column\"", "\"alive\": \"colum\"", "colum"],
+	[S, "\"opening\": {", "\"counterattack\": {", "here twice"],
+	[S, "{ \"wait\": \"0:40\" },\n        { \"send\": \"column\" },", "{ \"wait\": \"0:40\", \"send\": \"column\" },", "two steps in one"],
+	[S, "\"units\": [\"mg\"]", "\"units\": [\"mgs\"]", "mgs"],
+	[S, "\"units\": [\"mg\"]", "\"units\": [\"apc:3\"]", "no number of men"],
+	[S, "\"fire\": \"bridge\"", "\"fire\": \"road\"", "is a path"],
+	[S, "\"owner\": \"$it\"", "\"owner\": \"$who\"", "no blank"],
+	[S, "\"half\": \"column\"", "\"half\": \"$it\"", "no blank"],
+	[S, "\"warned\": {", "\"bridge_blown\": {", "already remembers"],
+	[S, "\"to\": true }", "\"to\": 1 }", "is a switch"],
+	[S, "\"do\": \"withdraw\", \"place\": \"$to\"", "\"do\": \"withdraw\"", "needs \"place\" or"],
+	[S, "{ \"smoke\": \"$to\" }", "{ \"use\": \"fall_back\", \"who\": \"$who\", \"to\": \"$to\" }", "uses itself"],
+	[P, "\"if_dead\": \"hale\"", "\"note\": \"\"", "may be dead"],
+	[P, "\"format\": 1", "\"format\": 2", "newer Scenario Box"],
+	[S, "\"version\": \"1.0\",", "\"version\": \"1.0\"", "isn't valid JSON"],
+	[S, "\"look\": \"ridge\"", "\"voice\": \"../../secret.ogg\"", "no sound file"],
+	[S, "\"stage\": \"attack\" }", "\"stage\": \"quiet\" }", "ever goes to the stage"],
+]
+
+var words: Dictionary
+var bad := 0
+var ran := 0
+var catcher := Catcher.new()
+
+
+class Catcher extends Logger:
+	var errors := []
+	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+## The stand-in for the game layer: numbers that a test sets by hand.
+class Facts:
+	var groups := {}
+	var places := {}        # "group place" or "side place" -> number
+	var people := {}
+	func group(n): return groups.get(n, {"men": 10, "vehicles": 0, "men_at_start": 10, "vehicles_at_start": 0})
+	func inside(n, place): return places.get(n + " " + place, 0)
+	func side_inside(n, place): return places.get(n + " " + place, 0)
+	func person(n): return people.get(n, "well")
+	func men(n: String, count: int): groups[n] = {"men": count, "vehicles": 0, "men_at_start": 10, "vehicles_at_start": 0}
+
+
+## An engine with its stand-in, and what came out of it.
+class Play:
+	var e
+	var f := Facts.new()
+	var game := []
+	var screens := []
+	var answer_orders := true
+	func run(seconds: float) -> Play:
+		for i in roundi(seconds * 20):
+			e.tick(0.05)
+			take()
+		return self
+	func take() -> void:
+		for m in e.for_game():
+			game.append(m)
+			if answer_orders and m.m != "end": e.hear({"m": "done", "id": m.id})
+		screens.append_array(e.for_screens())
+	func orders(kind: String) -> Array: return game.filter(func(m): return m.m == kind)
+	func shown(kind: String) -> Array: return screens.filter(func(m): return m.m == kind)
+	func ran(n: String) -> int: return e.report().events[n]
+	func when(n: String) -> Array: return e.what_happened().filter(func(x): return x.event == n and x.step == "").map(func(x): return x.t)
+
+
+func _init() -> void:
+	OS.add_logger(catcher)
+	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	var only := OS.get_cmdline_user_args()
+	for m in get_method_list():
+		if m.name.begins_with("test_") and (only.is_empty() or m.name.contains(only[0].trim_prefix("-")) != only[0].begins_with("-")):
+			catcher.errors.clear()
+			var before := bad
+			call(m.name)
+			for text in catcher.errors.slice(0, 5):
+				check(false, "script error: " + text)
+			print("%-5s %s" % ["ok" if bad == before else "FAIL", m.name.trim_prefix("test_").replace("_", " ")])
+	OS.remove_logger(catcher)
+	print("%d checks, %d failed" % [ran, bad])
+	quit(1 if bad > 0 else 0)
+
+
+func check(good: bool, what: String) -> void:
+	ran += 1
+	if not good:
+		bad += 1
+		print("  FAIL: " + what)
+
+
+func same(a, b, what: String) -> void:
+	check(a == b, "%s: %s, and should be %s" % [what, str(a), str(b)])
+
+
+# --- Helpers
+
+func opened(folder: String) -> Array:
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = words
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(reader)
+	if reader.open(folder):
+		checker.check()
+	return [reader, checker]
+
+
+## A copy of the example in a folder of its own.
+func copied(name: String) -> String:
+	var to := "user://story_test/" + name
+	remove(to)
+	copy(PACK, to)
+	return ProjectSettings.globalize_path(to)
+
+
+func copy(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at(from):
+		put(to + "/" + f, FileAccess.get_file_as_string(from + "/" + f))
+	for d in DirAccess.get_directories_at(from):
+		copy(from + "/" + d, to + "/" + d)
+
+
+func remove(folder: String) -> void:
+	if DirAccess.dir_exists_absolute(folder):
+		for f in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder + "/" + f)
+		for d in DirAccess.get_directories_at(folder): remove(folder + "/" + d)
+		DirAccess.remove_absolute(folder)
+
+
+func put(path: String, text: String) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_string(text)
+
+
+func base() -> Dictionary:
+	return {
+		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "story"}},
+		"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
+		"places": {"hill": {"at": [0, 0], "radius": 50}, "farm": {"at": [500, 0], "radius": 50}},
+		"groups": {
+			"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two"},
+			"them": {"side": "east", "units": ["rifles"], "at": "hill"}, "late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true}},
+		"people": {"ann": {"name": "Ann"}, "ben": {"name": "Ben", "soldier": true, "if_dead": "ann"}, "cat": {"name": "Cat", "soldier": true}},
+		"values": {"alarm": {"type": "switch", "start": false}, "n": {"type": "number", "start": 0, "least": 0, "most": 3}},
+		"goals": {}, "talks": {}, "events": {}, "ends_by": "events"}
+
+
+func play(change: Dictionary, start := {}) -> Play:
+	var s := base()
+	for key in change:
+		if s.get(key) is Dictionary: s[key].merge(change[key], true)
+		else: s[key] = change[key]
+	var p := Play.new()
+	p.e = load(HOME + "story/engine.gd").new()
+	p.e.setup(s, p.f, start)
+	p.e.hear({"m": "placed", "missing": []})
+	return p
+
+
+func line(who: String, seconds := 2.0) -> Dictionary:
+	return {"who": who, "say": "...", "seconds": seconds}
+
+
+# --- Reader and checker
+
+func test_the_example_has_no_mistakes() -> void:
+	var c = opened(PACK)[1]
+	same(c.errors(), 0, c.as_text())
+	same(c.found.size(), 2, "only the two maps are open: " + c.as_text())
+
+
+func test_planted_mistakes_are_found() -> void:
+	for i in PLANTED.size():
+		var plan: Array = PLANTED[i]
+		var to := copied("planted")
+		var text := FileAccess.get_file_as_string(to + "/" + plan[0])
+		check(text.contains(plan[1]), "nothing to replace for %s" % str(plan))
+		var at := text.find(plan[1])
+		put(to + "/" + plan[0], text.substr(0, at) + plan[2] + text.substr(at + plan[1].length()))
+		var c = opened(to)[1]
+		check(c.found.any(func(f): return f.text.contains(plan[3])), "missed %s: %s" % [plan[3], c.as_text()])
+
+
+func test_only_data_counts() -> void:
+	for n in ["main.gd", "x.tres", "x.tscn", "x.pck", "x.dll", "X.GD", "x.gd.remap", "x.zip"]:
+		var to := copied("code")
+		put(to + "/" + n, "x")
+		var c = opened(to)[1]
+		check(c.errors() == 1 and c.found[-1].text.contains("only data") or c.found[0].text.contains("only data"), n + " was let through")
+	var to := copied("link")
+	DirAccess.open(to).create_link("/etc", to + "/media")
+	DirAccess.open(to).create_link("/etc/hostname", to + "/text/de.json")
+	same(opened(to)[1].found.filter(func(f): return f.text.contains("links")).size(), 2, "links")
+	DirAccess.remove_absolute(to + "/media")
+	DirAccess.remove_absolute(to + "/text/de.json")
+	var r = opened(PACK)[0]
+	for path in ["../pack.json", "/etc/passwd.ogg", "\\\\server\\x.ogg", "text/../pack.json", "C:\\x.ogg", "user://x.ogg"]:
+		check(not r.has_file(path, path.get_extension()) and r.bytes(path).is_empty(), path + " could be opened")
+
+
+func test_sounds_and_pictures() -> void:
+	var to := copied("media")
+	DirAccess.make_dir_absolute(to + "/media")
+	var ogg := PackedByteArray()
+	ogg.resize(100)
+	ogg.fill(0)
+	for part in [[0, "OggS"], [29, "vorbis"], [70, "OggS"]]:
+		for i in part[1].length(): ogg[part[0] + i] = part[1].unicode_at(i)
+	ogg.encode_u32(40, 44100)
+	ogg.encode_s64(76, 44100 * 5)
+	FileAccess.open(to + "/media/a.ogg", FileAccess.WRITE).store_buffer(ogg)
+	put(to + "/media/b.ogg", "not a sound")
+	var image := Image.create(20, 10, false, Image.FORMAT_RGB8)
+	image.save_png(to + "/media/a.png")
+	put(to + "/media/b.png", "not a picture, but long enough to look at")
+	var o := opened(to)
+	same(o[0].ogg_seconds("media/a.ogg"), 5.0, "length of a sound")
+	same(o[0].ogg_seconds("media/b.ogg"), 0.0, "length of something else")
+	same(o[0].png_size("media/a.png"), Vector2i(20, 10), "size of a picture")
+	check(o[1].found.any(func(f): return f.file == "media/b.png" and f.level == "error"), "a broken picture")
+	same(o[0].line_seconds({"say": "@x", "voice": "media/a.ogg"}), 5.3, "a line with a voice")
+	same(o[0].line_seconds({"say": "ten letter"}), 2.1, "a line without")
+
+
+func test_hidden_letters_and_long_texts() -> void:
+	for text in ["a\\u0007b", "a\\u202eb", "x".repeat(700)]:
+		var to := copied("letters")
+		var file := to + "/text/en.json"
+		put(file, FileAccess.get_file_as_string(file).replace("Take the bridge", text))
+		same(opened(to)[1].errors(), 1, "text " + text.left(10))
+
+
+## Damages the example in many ways. Whatever the checker lets through, the engine has to be able to play.
+func test_damaged_files_break_nothing() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 7
+	var odd := [null, true, false, 0, -1, 2.5, 1e300, "", "x", "$it", "$who", "0:10", "bridge", "column", "won", [], {}, [1], ["bridge"], {"a": 1}, [[]], "@", "@x"]
+	var o := opened(PACK)
+	var reader = o[0]
+	var checker = o[1]
+	var clean := {"pack": reader.pack.duplicate(true), "campaigns": reader.campaigns.duplicate(true), "scenarios": reader.scenarios.duplicate(true)}
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PACK + "/dry/hold.json"))
+	var played := 0
+	var seen := []
+	for i in 1500:
+		reader.pack = clean.pack.duplicate(true)
+		reader.campaigns = clean.campaigns.duplicate(true)
+		reader.scenarios = clean.scenarios.duplicate(true)
+		reader.found.clear()
+		for k in dice.randi_range(1, 3):
+			damage([reader.scenarios.bridge, reader.scenarios.bridge, reader.scenarios.bridge, reader.pack, reader.campaigns.night_bridge][dice.randi() % 5], dice, odd)
+		var was := catcher.errors.size()
+		if checker.check() and played < 200:
+			played += 1
+			var dry = load(HOME + "story/dry_run.gd").new()
+			var one := plan.duplicate(true)
+			one["minutes"] = 6
+			if dry.mistakes(one, reader.scenarios).is_empty():
+				dry.play(load(HOME + "story/engine.gd").new(), reader.for_play("bridge"), one, words, reader.words)
+		for text in catcher.errors.slice(was):
+			if not text in seen:
+				seen.append(text)
+				check(false, "damage %d: %s" % [i, text])
+	catcher.errors.clear()
+	check(played > 50, "enough damaged files were played: %d" % played)
+
+
+func own(x): return x.duplicate(true) if x is Array or x is Dictionary else x
+
+
+func damage(data, dice: RandomNumberGenerator, odd: Array) -> void:
+	while true:
+		if (not data is Dictionary and not data is Array) or data.is_empty():
+			return
+		var key = data.keys()[dice.randi() % data.size()] if data is Dictionary else dice.randi() % data.size()
+		if (data[key] is Dictionary or data[key] is Array) and not data[key].is_empty() and dice.randf() < 0.85:
+			data = data[key]
+			continue
+		var how := dice.randi() % 4
+		if how == 0 and data is Dictionary:
+			data.erase(key)
+		elif how == 1 and data is Dictionary:
+			data[data.keys()[dice.randi() % data.size()]] = own(data[key])
+		elif how == 2 and data is Dictionary:
+			data[["x", "note", "meanwhile", "waits", "Bad Name", "all", "not"][dice.randi() % 7]] = own(odd[dice.randi() % odd.size()])
+		else:
+			data[key] = own(odd[dice.randi() % odd.size()])
+		return
+
+
+# --- Events
+
+func test_once_repeat_and_rest() -> void:
+	var see := {"enters": "hill", "who": "us"}
+	var p := play({"events": {
+		"once": {"when": see, "do": []}, "often": {"when": see, "repeat": {"rest": "0:02"}, "do": []},
+		"twice": {"when": see, "repeat": {"rest": "0:01", "most": 2}, "do": []}}})
+	p.run(1)
+	same(p.ran("once"), 0, "nobody there yet")
+	p.f.places["us hill"] = 1
+	p.run(9.5)
+	same([p.ran("once"), p.ran("often"), p.ran("twice")], [1, 5, 2], "runs")
+
+
+func test_stays_true_is_not_wait() -> void:
+	var see := {"enters": "hill", "who": "us"}
+	var p := play({"events": {
+		"stays": {"when": see, "stays_true": "0:03", "do": []},
+		"waits": {"when": see, "do": [{"wait": "0:03"}, {"card": "a"}, {"wait": "0:02"}, {"card": "b"}]}}})
+	p.f.places["us hill"] = 1
+	p.run(1)
+	p.f.places["us hill"] = 0
+	p.run(4)
+	p.f.places["us hill"] = 1
+	p.run(4)
+	check(p.when("stays").size() == 1 and p.when("stays")[0] >= 7.9, "stays_true starts anew: %s" % str(p.when("stays")))
+	var cards := p.shown("card").map(func(m): return m.t)
+	check(cards.size() == 2 and absf(cards[0] - 3.0) < 0.4 and absf(cards[1] - cards[0] - 2.0) < 0.11, "two waits in a row: %s" % str(cards))
+
+
+func test_time_since_another_event() -> void:
+	var p := play({"events": {"first": {"when": {"after": "0:02"}, "do": []}, "second": {"when": {"after": "0:03", "since": "first"}, "do": []}}})
+	p.run(8)
+	check(absf(p.when("second")[0] - p.when("first")[0] - 3.0) < 0.3, str(p.when("second")))
+
+
+func test_counting_groups() -> void:
+	var conditions := {
+		"gone": {"gone": "us"}, "half": {"half": "us"}, "alive": {"alive": "us"}, "few": {"men": "us", "at_most": 4}, "many": {"men": "us", "at_least": 9},
+		"share": {"enters": "hill", "who": "us", "share": "half"}, "all_there": {"enters": "hill", "who": "us", "share": "all"},
+		"late_gone": {"gone": "late"}, "late_half": {"half": "late"}, "late_not_alive": {"not": {"alive": "late"}}}
+	var events := {}
+	for n in conditions: events[n] = {"when": conditions[n], "do": []}
+	var p := play({"events": events})
+	var now := func() -> Array: return conditions.keys().filter(func(n): return p.ran(n) > 0)
+	p.run(1)
+	same(now.call(), ["alive", "many", "late_not_alive"], "everyone is well")
+	p.f.men("us", 6)
+	p.f.places["us hill"] = 2
+	p.run(1)
+	same(now.call(), ["alive", "many", "late_not_alive"], "six left, two there")
+	p.f.men("us", 4)
+	p.run(1)
+	same(now.call(), ["half", "alive", "few", "many", "share", "late_not_alive"], "four left, two there")
+	p.f.men("us", 0)
+	p.f.places["us hill"] = 0
+	p.run(1)
+	check("gone" in now.call() and not "all_there" in now.call() and not "late_gone" in now.call(), "nobody left: %s" % str(now.call()))
+
+
+func test_groups_of_vehicles_count_vehicles() -> void:
+	var p := play({"groups": {"cars": {"side": "west", "units": ["truck", "truck", "truck"], "at": "farm", "counted_in": "vehicles"}},
+		"events": {"lost_one": {"when": {"vehicles": "cars", "at_most": 2}, "do": []}, "half": {"when": {"half": "cars"}, "do": []}, "gone": {"when": {"gone": "cars"}, "do": []}}})
+	p.f.groups["cars"] = {"men": 6, "vehicles": 2, "men_at_start": 6, "vehicles_at_start": 3}
+	p.run(1)
+	same([p.ran("lost_one"), p.ran("half"), p.ran("gone")], [1, 0, 0], "one of three lost")
+	p.f.groups["cars"] = {"men": 2, "vehicles": 0, "men_at_start": 6, "vehicles_at_start": 3}
+	p.run(1)
+	same([p.ran("half"), p.ran("gone")], [1, 1], "all lost, two drivers alive")
+
+
+func test_it_is_whoever_set_it_off() -> void:
+	var p := play({"events": {
+		"side": {"when": {"enters": "hill", "who": "east"}, "do": [{"remove": "$it"}]},
+		"none": {"when": {"after": "0:01"}, "do": [{"remove": "$it"}, {"wait_until": {"gone": "$it"}}, {"card": "x"}]}}})
+	p.f.places["them hill"] = 3
+	p.f.places["east hill"] = 3
+	p.run(2)
+	same(p.orders("remove").map(func(m): return m.group), ["them"], "only the group that was there")
+	same(p.shown("card").size(), 1, "steps go on")
+
+
+func test_steps_side_by_side_and_own_steps() -> void:
+	var p := play({
+		"talks": {"t": {"lines": [line("ann", 5.0)]}},
+		"own_steps": {"hit": {"blanks": {"where": "place", "who": "group"}, "do": [{"fire": "$where"}, {"wait": "0:01"}, {"order": "$who", "do": "attack", "place": "$where"}]}},
+		"events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t", "meanwhile": true}, {"use": "hit", "where": "hill", "who": "them"}, {"card": "after"}, {"talk": "t"}, {"card": "last"}]}}})
+	p.run(3)
+	same(p.orders("fire")[0].place, "hill", "the blank is filled")
+	same(p.orders("order")[0].place, "hill", "after its wait")
+	same(p.shown("card").size(), 1, "the talk doesn't hold it up")
+	p.run(10)
+	check(p.shown("card").size() == 2 and p.shown("card")[1].t > 10.9, "the second talk waits for the first and is waited for")
+
+
+func test_waiting_for_orders_and_conditions() -> void:
+	var go := {"order": "them", "do": "move", "place": "farm"}
+	var p := play({"events": {
+		"a": {"when": {"after": "0:01"}, "do": [go.merged({"and_wait": true, "give_up": "0:05"}), {"card": "a"}]},
+		"b": {"when": {"after": "0:20"}, "do": [{"wait_until": {"value": "alarm"}, "give_up": "0:04"}, {"card": "b"}, {"wait_until": {"value": "alarm"}}, {"card": "c"}]},
+		"c": {"when": {"after": "0:30"}, "do": [{"set": "alarm", "to": true}]},
+		"there": {"when": {"arrived": "them"}, "do": []}, "lost": {"when": {"gave_up": "them"}, "do": []}}})
+	p.answer_orders = false
+	p.run(8)
+	check(p.shown("card").size() == 1 and absf(p.shown("card")[0].t - 6.0) < 0.4, "gives up: %s" % str(p.shown("card")))
+	same(p.ran("there"), 0, "not there yet")
+	p.e.hear({"m": "done", "id": p.orders("order")[0].id})
+	p.run(1)
+	same([p.ran("there"), p.ran("lost")], [1, 0], "arrived")
+	p.run(24)
+	same(p.shown("card").map(func(m): return m.text), ["a", "b", "c"], "wait_until")
+	check(absf(p.shown("card")[2].t - 30.0) < 0.6, "as soon as it is true")
+
+
+func test_orders_to_nobody() -> void:
+	var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [
+		{"order": "late", "do": "move", "place": "farm", "and_wait": true}, {"owner": "late", "to": "ai"}, {"card": "on"}]}, "x": {"when": {"gave_up": "late"}, "do": []}}})
+	p.run(2)
+	same(p.orders("order").size(), 0, "no order goes out")
+	same(p.shown("card").size(), 1, "the steps go on")
+	same(p.ran("x"), 1, "gave_up")
+
+
+func test_sending_a_group() -> void:
+	var p := play({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "order": {"do": "attack", "place": "farm"}, "owner": "ai"}},
+		"events": {"e": {"when": {"after": "0:01"}, "do": [{"send": "late"}, {"send": "late"}, {"card": "x"}]}, "here": {"when": {"alive": "late"}, "do": []}}})
+	p.answer_orders = false
+	p.run(2)
+	same([p.orders("send").size(), p.ran("here"), p.shown("card").size()], [1, 0, 0], "under way")
+	p.e.hear({"m": "done", "id": p.orders("send")[0].id})
+	p.run(1)
+	same(p.game.filter(func(m): return m.get("group") == "late").map(func(m): return m.m), ["send", "owner", "order"], "first owner, then order")
+	same([p.ran("here"), p.shown("card").size()], [1, 1], "here")
+
+
+func test_dice() -> void:
+	var hits := 0
+	for i in 200:
+		var p := play({"events": {"e": {"when": {"chance": 30}, "do": []}}}, {"seed": i})
+		p.run(3)
+		hits += p.ran("e")
+	check(hits > 40 and hits < 80, "thrown once and not at every look: %d of 200" % hits)
+	var often := play({"events": {"e": {"when": {"chance": 50}, "repeat": {"rest": "0:01"}, "do": []}}}, {"seed": 3}).run(60)
+	check(often.ran("e") > 15 and often.ran("e") < 50, "a repeating one is thrown again: %d" % often.ran("e"))
+
+
+func test_values_and_their_limits() -> void:
+	var p := play({"remember": {"old": {"type": "switch", "start": false}}, "events": {
+		"add": {"when": {"after": "0:01"}, "repeat": {"rest": "0:01"}, "do": [{"add": "n", "by": 1}]},
+		"two": {"when": {"value": "n", "at_least": 2, "at_most": 2}, "do": []}, "three": {"when": {"value": "n", "equals": 3}, "do": [{"set": "old", "to": false}]},
+		"old": {"when": {"value": "old"}, "do": []}}}, {"remember": {"old": true, "unknown": 5}})
+	p.run(9)
+	same([p.ran("two"), p.ran("three"), p.ran("old")], [1, 1, 1], "runs")
+	same(p.e.report()["values"].n, 3, "stays within its limits")
+	same(p.e.report().remember, {"old": false}, "remembered")
+
+
+func test_stages_and_switched_off_events() -> void:
+	var p := play({"stages": ["quiet", "loud"], "events": {
+		"loud_only": {"stage": "loud", "when": {"after": "0:01"}, "do": []}, "asleep": {"off": true, "when": {"after": "0:01"}, "do": []},
+		"go": {"stage": "quiet", "when": {"after": "0:03"}, "do": [{"stage": "loud"}, {"event": "asleep", "on": true}, {"wait": "0:01"}, {"card": "x"}]}}})
+	p.run(2)
+	same([p.ran("loud_only"), p.ran("asleep")], [0, 0], "deaf")
+	p.run(3)
+	same([p.ran("loud_only"), p.ran("asleep"), p.shown("card").size()], [1, 1, 1], "listening, and steps under way go on")
+	same(play({"stages": ["quiet", "loud"]}, {"stage": "loud"}).run(1).shown("stage")[0].stage, "loud", "started in the middle")
+
+
+func test_a_storm_of_events_is_stopped() -> void:
+	var many := {}
+	for i in 300: many["e%d" % i] = {"when": {"after": "0:01"}, "do": [{"card": "x"}]}
+	var p := play({"events": many}).run(3)
+	check(p.e.report().stopped == "", "300 events at once are spread out: " + p.e.report().stopped)
+	var steps := []
+	steps.resize(200)
+	steps.fill({"add": "n", "by": 1})
+	p = play({"own_steps": {"a": {"do": steps}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"use": "a"}, {"use": "a"}, {"use": "a"}]}, "later": {"when": {"after": "0:05"}, "do": []}}}).run(8)
+	same([p.shown("trouble").size(), p.ran("later")], [1, 0], "too many steps stop the events")
+	p = play({"events": {"e": {"when": {"after": "0:00"}, "repeat": {"rest": "0:01"}, "do": [{"wait": "9:00"}]}}}).run(300)
+	same(p.shown("trouble").size(), 1, "too many waiting lists")
+
+
+# --- Talks
+
+func test_who_may_speak() -> void:
+	var p := play({"talks": {
+		"story": {"kind": "story", "lines": [line("ann", 3.0), line("ann", 3.0)]}, "battle": {"kind": "battle", "lines": [line("ann", 2.0)]},
+		"chat": {"kind": "chatter", "lines": [line("ann", 20.0)]}, "long": {"lines": [line("ann", 15.0)]}},
+		"events": {
+			"a": {"when": {"after": "0:01"}, "do": [{"talk": "chat"}]}, "b": {"when": {"after": "0:03"}, "do": [{"talk": "story"}]},
+			"c": {"when": {"after": "0:04"}, "do": [{"talk": "battle"}]}, "d": {"when": {"after": "0:05"}, "do": [{"talk": "chat"}, {"card": "on"}]},
+			"e": {"when": {"after": "0:20"}, "do": [{"talk": "long"}]}, "f": {"when": {"after": "0:21"}, "do": [{"talk": "battle"}]}}})
+	p.run(40)
+	same(p.shown("line").map(func(m): return [m.talk, m.line]), [["chat", 1], ["story", 1], ["story", 2], ["battle", 1], ["long", 1]], "order of lines")
+	same(p.shown("line_end").map(func(m): return m.cut), [true, false, false, false, false], "chatter is cut, nothing else")
+	same(p.shown("card").size(), 1, "chatter that isn't said holds nothing up")
+
+
+func test_who_speaks_for_the_dead() -> void:
+	var p := play({"talks": {"t": {"lines": [line("ben"), line("cat"), line("ann")]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}, "said": {"when": {"said": "t"}, "do": []}}})
+	p.f.people = {"ben": "dead", "cat": "wounded"}
+	p.run(8)
+	same(p.shown("line").map(func(m): return [m.line, m.who]), [[1, "ann"], [3, "ann"]], "stand-in, left out, alive")
+	same(p.ran("said"), 1, "said")
+
+
+func ask(asked := "west") -> Dictionary:
+	return {"talks": {"t": {"lines": [line("ann")], "then_ask": {"text": "?", "within": "0:10", "asked": asked, "choices": [
+		{"say": "a", "set": {"n": 1}}, {"say": "b", "set": {"n": 2}}, {"say": "c", "set": {"n": 3}, "otherwise": true}]}}},
+		"events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}, {"card": "x"}]}}}
+
+
+func test_choices() -> void:
+	var both := {"seats": {"one": "player", "two": "player"}}
+	var p := play(ask()).run(5)
+	var a: Dictionary = p.shown("ask")[0]
+	same([a["default"], a.seats, a.talk, a.until], [3, ["one"], "t", snappedf(a.t + 10.0, 0.01)], "the question")
+	for wrong in [{"choice": 9}, {"choice": 0}, {"seat": "two"}, {"ask": 99}, {"seat": "nobody"}]:
+		p.e.hear({"m": "answer", "ask": a.ask, "choice": 1, "seat": "one"}.merged(wrong, true))
+	p.run(1)
+	same(p.shown("answered").size(), 0, "wrong answers don't count")
+	p.e.hear({"m": "answer", "ask": a.ask, "choice": 2, "seat": "one"})
+	p.run(1)
+	same([p.shown("answered")[0].choice, p.shown("answered")[0].by, p.e.report()["values"].n, p.shown("card").size()], [2, "one", 2, 1], "answered")
+	p = play(ask()).run(20)
+	same([p.shown("answered")[0].choice, p.shown("answered")[0].by, p.e.report()["values"].n], [3, "nobody", 3], "nobody answers")
+	for votes in [[[1, 1], 1], [[1, 2], 1], [[2, 1], 2]]:
+		p = play(ask(), both).run(5)
+		for i in 2: p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": votes[0][i], "seat": ["one", "two"][i]})
+		p.run(1)
+		same([p.shown("answered")[0].choice, p.shown("answered")[0].by], [votes[1], "vote"], "a vote, where the host breaks a tie")
+	p = play(ask("two")).run(5)
+	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat")
+
+
+func test_skipping() -> void:
+	var talk := {"talks": {"t": {"lines": [line("ann", 30.0), line("ann", 30.0)]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}}
+	var p := play(talk).run(3)
+	p.e.hear({"m": "skip", "talk": "t", "line": 1, "seat": "one"})
+	p.run(1)
+	same(p.shown("line").size(), 2, "alone, it goes on")
+	p = play(talk, {"seats": {"one": "player", "two": "player"}}).run(3)
+	p.e.hear({"m": "skip", "talk": "t", "line": 1, "seat": "one"})
+	p.run(1)
+	same(p.shown("line").size(), 1, "with others, nobody loses the line")
+
+
+# --- Seats, goals and the end
+
+func test_empty_seats() -> void:
+	var owners := func(p: Play, n: String) -> Array: return p.orders("owner").filter(func(m): return m.group == n).map(func(m): return [m.who, m.get("seat", "")])
+	var p := play({}).run(1)
+	same(owners.call(p, "more"), [["player", "one"]], "goes to the seat that stands in")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(1)
+	same(owners.call(p, "more")[-1], ["player", "two"], "given back")
+	p.e.hear({"m": "seat", "seat": "one", "state": "empty"})
+	p.run(1)
+	same(owners.call(p, "us")[-1], ["player", "two"], "the other player of the side takes over")
+	var out := play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "leave_out"}}}).run(1)
+	same(out.orders("remove").map(func(m): return m.group), ["more"], "left out")
+	same(owners.call(play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}}).run(1), "more"), [["ai", ""]], "led by the AI")
+
+
+func test_goals() -> void:
+	var p := play({"ends_by": "goals", "goals": {
+		"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "0:10", "after": "take", "text": "Hold"},
+		"ben": {"do": "keep_alive", "person": "ben", "text": "Ben"}, "extra": {"do": "destroy", "group": "them", "optional": true, "text": "Extra"}},
+		"talks": {"t": {"lines": [line("ann", 6.0)]}}, "events": {"bye": {"when": {"done": "hold"}, "do": [{"talk": "t"}]}}})
+	p.f.places = {"west hill": 5, "east hill": 1}
+	p.run(2)
+	same(p.shown("goal").map(func(m): return m.goal), ["take", "ben", "extra"], "open from the start")
+	p.f.places["east hill"] = 0
+	p.run(6)
+	p.f.places["east hill"] = 2
+	p.run(5)
+	p.f.places["east hill"] = 0
+	p.run(3)
+	check(not p.e.ended() and p.e.report().goals.hold == "open", "the time stood still while they were there")
+	var last: Dictionary = p.shown("goal")[-1]
+	check(last.unit == "seconds" and last.need == 10 and last.have >= 8, "progress %s" % str(last))
+	p.run(4)
+	check(not p.e.ended() and p.ran("bye") == 1, "last words first")
+	p.run(8)
+	same(p.shown("end").map(func(m): return [m.ending, m.goals.ben, m.goals.extra]), [["won", "done", "open"]], "won")
+	same(p.orders("end").size(), 1, "one end")
+	same(p.shown("line_end").size(), 1, "the line was finished")
+	var before := p.screens.size()
+	p.run(2)
+	same(p.screens.size(), before, "silent after the end")
+
+
+func test_a_failed_goal_loses() -> void:
+	var goals := {"goals": {"ben": {"do": "keep_alive", "person": "ben", "text": "Ben"}, "hold": {"do": "hold", "place": "hill", "for": "5:00", "text": "Hold"}}, "ends_by": "goals"}
+	var p := play(goals).run(2)
+	p.f.people["ben"] = "dead"
+	same(p.run(3).shown("end")[0].ending, "lost", "Ben died")
+	p = play(goals)
+	p.f.places = {"east hill": 3}
+	check(not p.run(50).e.ended(), "it can't be lost before it was held")
+	p.f.places = {"west hill": 3}
+	p.run(2)
+	p.f.places = {"east hill": 3}
+	check(not p.run(25).e.ended(), "half a minute to take it back")
+	same(p.run(10).shown("end")[0].ending, "lost", "retaken")
+
+
+func test_named_endings() -> void:
+	var endings := {"endings": {"price": {"result": "won", "title": "Price", "text": "So many"}, "won": {"text": "Well done"}}}
+	var p := play(endings.merged({"events": {"e": {"when": {"after": "0:02"}, "do": [{"end": "price"}, {"card": "never"}]}}})).run(4)
+	var end: Dictionary = p.shown("end")[0]
+	same([end.result, end.ending, end.why, end.title, p.shown("card").size()], ["won", "price", "So many", "Price", 0], "price")
+	p = play(endings.merged({"events": {"e": {"when": {"after": "0:02"}, "do": [{"end": "won", "why": "Because"}]}}})).run(4)
+	same(p.shown("end")[0].why, "Because", "why")
+
+
+func test_nobody_left() -> void:
+	var send := {"groups": {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}, "events": {"e": {"when": {"after": "0:30"}, "do": [{"send": "late"}]}}}
+	var p := play(send)
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(29).e.ended(), "somebody is still to come")
+	p.run(5)
+	p.f.men("late", 0)
+	same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "lost by itself")
+	p = play({"wiped_out": "goes_on"})
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(100).e.ended(), "turned off")
+	p = play({})
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	p.run(5)
+	p.f.men("us", 1)
+	check(not p.run(30).e.ended(), "a medic helped somebody up")
+
+
+func test_losses() -> void:
+	var p := play({"events": {"e": {"when": {"after": "0:02"}, "do": [{"remove": "more"}, {"end": "won"}]}}})
+	p.f.men("us", 7)
+	p.f.men("more", 1)
+	same(p.run(3).shown("end")[0].losses, {"west": {"men": 3, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "removed groups don't count")
+
+
+# --- Saving, looking, robustness
+
+func test_saving_at_any_moment() -> void:
+	var o := opened(PACK)
+	var s: Dictionary = o[0].for_play("bridge")
+	var whole := together(s, -1.0)
+	check(whole.size() > 30, "something happened: %d" % whole.size())
+	for at in [0.05, 4.0, 60.3, 61.5, 66.0, 70.2, 90.0, 107.6, 110.0, 150.0, 200.0]:
+		var again := together(s, at)
+		check(again == whole, "saved at %s" % at)
+		if again != whole:
+			for i in mini(again.size(), whole.size()):
+				if again[i] != whole[i]:
+					print("   ", whole[i], "\n   ", again[i])
+					break
+
+
+## Plays the example, saved and loaded through JSON at one moment if `at` isn't negative.
+func together(s: Dictionary, at: float) -> Array:
+	var p := Play.new()
+	p.e = load(HOME + "story/engine.gd").new()
+	p.answer_orders = false
+	p.e.setup(s, p.f, {"seed": 5, "test": true})
+	p.f.places = {"west bridge": 10, "east bridge": 3}
+	var known := {}
+	for i in 5000:
+		var t := i * 0.05
+		if i == 1200: p.f.places["east bridge"] = 0
+		if i == 2800: p.f.places["column bridge"] = 4
+		if i == 3400: p.f.men("column", 4)
+		if at >= 0.0 and absf(t - at) < 0.001:
+			var saved: String = JSON.stringify(p.e.save())
+			p.e = load(HOME + "story/engine.gd").new()
+			p.e.setup(s, p.f, {"seed": 99, "test": true})
+			p.e.load_state(JSON.parse_string(saved))
+		p.e.tick(0.05)
+		for m in p.e.for_game():
+			if not known.has(int(m.id)):
+				known[int(m.id)] = t
+				p.game.append(m)
+		for id in known.keys():
+			if known[id] >= 0.0 and t - known[id] >= 3.0:
+				p.e.hear({"m": "done", "id": id})
+				known[id] = -1.0
+		for m in p.e.for_screens():
+			p.screens.append(m)
+			if m.m == "ask": p.e.hear({"m": "answer", "ask": m.ask, "choice": 1, "seat": "assault"})
+	return (p.game + p.screens).map(func(m): return JSON.stringify(JSON.parse_string(JSON.stringify(m))))
+
+
+func test_the_picture_for_latecomers() -> void:
+	var p := play(ask().merged({"stages": ["a"], "goals": {"g": {"do": "story", "text": "G"}, "w": {"do": "story", "waits": true, "text": "W"}}}))
+	p.run(2)
+	var picture: Array = p.e.picture()
+	same(picture.map(func(m): return m.m), ["stage", "goal", "line"], "while somebody speaks")
+	check(picture[2].seconds < 1.5, "only the rest of the line")
+	p.run(3)
+	same(p.e.picture().map(func(m): return m.m), ["stage", "goal", "ask"], "while a question is open")
+
+
+func test_why_not() -> void:
+	var p := play({"events": {"e": {"when": {"all": [{"gone": "them"}, {"not": {"value": "alarm"}}, {"any": [{"enters": "hill", "who": "us", "share": "all"}, {"chance": 1}]}]}, "do": []}}}).run(1)
+	p.f.places["us hill"] = 4
+	p.run(1)
+	var why: Dictionary = p.e.why_not("e")
+	same(why.conditions.map(func(c): return c.met), [false, true, false, false], "met")
+	same([why.conditions[0].have, why.conditions[2].have, why.conditions[2].need], [10, 4, 10], "numbers")
+	check(why.listens, "listens")
+
+
+func test_every_message_survives_json() -> void:
+	var p := play(ask().merged({"goals": {"g": {"do": "survive", "for": "0:20", "text": "G"}}, "ends_by": "goals"})).run(40)
+	check(p.e.ended(), "it ended")
+	for m in p.game + p.screens:
+		check(plain(m) and m.has("m") and m.has("t") and (m.has("id") or m.has("to")), "not plain: %s" % str(m))
+
+
+func plain(x) -> bool:
+	if x is Dictionary: return x.keys().all(func(k): return k is String and plain(x[k]))
+	if x is Array: return x.all(plain)
+	return x is String or x is bool or x is int or (x is float and is_finite(x))
+
+
+func test_facts_that_cannot_be_told() -> void:
+	var p := play({"events": {"e": {"when": {"gone": "them"}, "do": []}}, "goals": {"g": {"do": "destroy", "group": "them", "text": "G"}}, "ends_by": "goals"})
+	p.f.groups["them"] = null
+	p.f.groups["us"] = null
+	p.run(20)
+	check(p.ran("e") == 0 and not p.e.ended(), "unknown isn't gone")
+	same(p.e.what_happened().filter(func(x): return x.text.contains("can't tell")).size(), 2, "said once for each")
+
+
+func test_every_word_of_the_list_is_built() -> void:
+	var e = load(HOME + "story/engine.gd").new()
+	for n in words.steps:
+		check(e.has_method("_step_" + n), "step " + n)
+	var text := FileAccess.get_file_as_string(HOME + "story/engine.gd")
+	for n in words.conditions:
+		check(text.contains("\"%s\"" % n), "condition " + n)
+	for n in words.goals:
+		check(n == "story" or text.contains("\"%s\":" % n), "goal " + n)
+
+
+func test_the_examples_in_the_word_list() -> void:
+	for part in ["conditions", "steps"]:
+		for n in words[part]:
+			check(words[part][n].example.has(n), "%s has an example of itself" % n)
+
+
+func test_expectations() -> void:
+	var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [
+		{"expect": {"alive": "us"}}, {"expect": {"gone": "us"}, "within": "0:02"}, {"expect": {"value": "alarm"}, "within": "0:09"}, {"expect": {"gone": "us"}, "within": "9:00"},
+		{"wait": "0:05"}, {"set": "alarm", "to": true}, {"wait": "0:02"}, {"end": "won"}]}}}, {"test": true}).run(12)
+	same(p.e.report().expected.map(func(x): return x.result), ["passed", "failed", "passed", "unfinished"], "results")
+
+
+func test_cost() -> void:
+	var events := {}
+	var groups := {}
+	for i in 40: groups["g%d" % i] = {"side": "east", "units": ["rifles"], "at": "hill"}
+	for i in 200: events["e%d" % i] = {"when": {"all": [{"enters": "hill", "who": "g%d" % (i % 40)}, {"men": "g%d" % (i % 40), "at_most": 4}]}, "do": []}
+	var p := play({"events": events, "groups": groups})
+	p.run(1)
+	var from := Time.get_ticks_usec()
+	for i in 600: p.e.tick(1.0 / 60)
+	var ms := (Time.get_ticks_usec() - from) / 600000.0
+	print("  200 events, 40 groups: %.3f ms in a tick" % ms)
+	check(ms < 2.0, "too slow: %.3f ms" % ms)

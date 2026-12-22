@@ -1,0 +1,5 @@
+; Only so that Godot can run the mod's checks and tests from this folder. Not part of the mod.
+config_version=5
+
+[application]
+config/name="The Scenario Box, outside the game"

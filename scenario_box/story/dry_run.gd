@@ -1,0 +1,368 @@
+extends RefCounted
+# Plays a scenario without a battle, from a file in the pack's dry/ folder. It stands in for the game layer: groups do what
+# they are ordered after a while, and nobody fights, so the file says who dies and when. See docs/format.md.
+
+const STEP := 0.1
+
+var s := {}
+var units := {}
+var engine
+var t := 0.0
+var groups := {}            # name -> {men, vehicles, men_at_start, vehicles_at_start, at: [x, z], in: group or ""}
+var dead := {}              # people
+var told := []              # {t, text}
+var _due := []              # orders under way: {at, message}
+var _shown := []
+
+
+## Checks the shape of a dry run. A list of what is wrong, empty if it can be played.
+static func mistakes(plan: Dictionary, scenarios: Dictionary) -> Array:
+	var wrong := []
+	var is_time := func(x) -> bool: return x is String and RegEx.create_from_string("^\\d{1,3}:[0-5]\\d$").search(x) != null
+	if not scenarios.has(plan.get("scenario")):
+		return ["\"scenario\" has to name a scenario of this pack."]
+	var s_: Dictionary = scenarios[plan.scenario]
+	for key in plan:
+		if not key in ["scenario", "seed", "minutes", "travel", "seats", "then", "answers", "expect", "note"]:
+			wrong.append("\"%s\" isn't known here." % str(key))
+	if plan.has("travel") and not is_time.call(plan.travel):
+		wrong.append("\"travel\" is a time, like \"0:30\".")
+	for key in ["minutes", "seed"]:
+		if plan.has(key) and not (plan[key] is float or plan[key] is int):
+			wrong.append("\"%s\" is a number." % key)
+	for key in ["answers", "expect", "seats"]:
+		if plan.has(key) and not plan[key] is Dictionary:
+			wrong.append("\"%s\" has entries with names, inside { }." % key)
+			return wrong
+	if not plan.get("then", []) is Array:
+		return wrong + ["\"then\" is a list."]
+	for i in plan.get("then", []).size():
+		var x = plan.then[i]
+		var at := "then[%d]: " % i
+		if not x is Dictionary or not is_time.call(x.get("at")):
+			wrong.append(at + "It needs \"at\", a time like \"3:00\".")
+			continue
+		var words: Array = x.keys().filter(func(k): return k in ["kill", "put", "die"])
+		if words.size() != 1:
+			wrong.append(at + "It needs one of \"kill\", \"put\" and \"die\".")
+		elif words[0] == "die":
+			if not x.die is String:
+				wrong.append(at + "\"die\" names a person.")
+		elif not s_.get("groups", {}).has(x[words[0]]):
+			wrong.append(at + "There is no group called \"%s\"." % str(x[words[0]]))
+		if x.has("leave") and not (x.leave is float or x.leave is int):
+			wrong.append(at + "\"leave\" is a number.")
+		if x.has("put") and not s_.get("places", {}).has(x.get("place")):
+			wrong.append(at + "There is no place called \"%s\"." % str(x.get("place")))
+	for n in plan.get("answers", {}):
+		if not s_.get("talks", {}).get(n, {}).has("then_ask"):
+			wrong.append("answers: \"%s\" isn't a talk with a question." % str(n))
+		elif not (plan.answers[n] is float or plan.answers[n] is int):
+			wrong.append("answers: the answer to \"%s\" is a number, from 1." % str(n))
+	var expect: Dictionary = plan.get("expect", {})
+	for key in expect:
+		if not key in ["ending", "ran", "never", "within", "done", "failed", "note"]:
+			wrong.append("expect: \"%s\" isn't known here." % str(key))
+	if expect.has("within") and not is_time.call(expect.within):
+		wrong.append("expect: \"within\" is a time.")
+	for key in ["ran", "never", "done", "failed"]:
+		var among := "events" if key in ["ran", "never"] else "goals"
+		if expect.has(key) and not expect[key] is Array:
+			wrong.append("expect: \"%s\" is a list." % key)
+			continue
+		for n in expect.get(key, []):
+			if not s_.get(among, {}).has(n):
+				wrong.append("expect: there is no %s called \"%s\"." % [among.trim_suffix("s"), str(n)])
+	return wrong
+
+
+## Plays it. `words` turns "@key" into text. Gives the engine's report, with what was told and what didn't come true.
+func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> Dictionary:
+	s = scenario
+	engine = new_engine
+	units = words_list.get("units", {})
+	for n in s.get("groups", {}):
+		if s.groups[n].get("waits", false) != true:
+			_place(n)
+	var seats: Dictionary = plan.get("seats", {})
+	if seats.is_empty():
+		for n in s.get("seats", {}):
+			seats[n] = "player"
+	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "test": true})
+	engine.hear({"m": "placed", "missing": []})
+	var then: Array = plan.get("then", []).duplicate()
+	then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
+	var end := float(plan.get("minutes", s.get("minutes", 30) * 2)) * 60.0
+	var travel := _seconds(plan.get("travel", "0:30"))
+	while t < end and not engine.ended():
+		while not then.is_empty() and _seconds(then[0].at) <= t:
+			_happens(then.pop_front())
+		_walk()
+		_carry_out()
+		engine.tick(STEP)
+		t += STEP
+		for message in engine.for_game():
+			_ordered(message, travel)
+		for message in engine.for_screens():
+			_show(message, plan.get("answers", {}), words)
+	var report: Dictionary = engine.report()
+	report["told"] = told
+	report["wrong"] = _compare(report, plan.get("expect", {}))
+	engine.let_go()
+	engine = null
+	return report
+
+
+# --- What the engine asks
+
+func group(n: String):
+	if not groups.has(n):
+		return {"men": 0, "vehicles": 0, "men_at_start": 0, "vehicles_at_start": 0}
+	return groups[n]
+
+
+func inside(n: String, place: String) -> int:
+	var p: Dictionary = s.places[place]
+	if not groups.has(n) or not p.has("at"):
+		return 0
+	var at := _where(n)
+	if Vector2(at[0], at[1]).distance_to(Vector2(p.at[0], p.at[1])) > p.get("radius", 30):
+		return 0
+	return groups[n].vehicles if s.groups[n].get("counted_in") == "vehicles" else groups[n].men
+
+
+func side_inside(side: String, place: String) -> int:
+	var sum := 0
+	for n in groups:
+		if s.groups[n].side == side and inside(n, place) > 0:
+			sum += groups[n].men
+	return sum
+
+
+func person(n: String) -> String:
+	if dead.has(n):
+		return "dead"
+	for g in groups:
+		if n in s.groups[g].get("people", []):
+			return "well"
+	return "away"
+
+
+# --- The stand-in battle
+
+func _place(n: String) -> void:
+	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", ""), "at": _spot(s.groups[n].get("at", ""), true)}
+	for u in s.groups[n].units:
+		var unit: Dictionary = units.get(u.get_slice(":", 0), {})
+		if unit.get("vehicle", false):
+			g.vehicles += 1
+			g.men += 2
+		else:
+			g.men += int(u.get_slice(":", 1)) if u.contains(":") else int(unit.get("men", 1))
+	g["men_at_start"] = g.men
+	g["vehicles_at_start"] = g.vehicles
+	groups[n] = g
+
+
+func _spot(place: String, first := false) -> Array:
+	var p: Dictionary = s.places.get(place, {})
+	return p.get("at", (p.path[0] if first else p.path[-1]) if p.has("path") else [1e6, 1e6])
+
+
+func _where(n: String) -> Array:
+	var on: String = groups[n]["in"]
+	return groups[on].at if on != "" and groups.has(on) else groups[n].at
+
+
+func _happens(x: Dictionary) -> void:
+	if x.has("die"):
+		dead[x.die] = true
+		_tell("(%s dies)" % x.die)
+		for g in groups:
+			if x.die in s.groups[g].get("people", []):
+				groups[g].men = maxi(0, groups[g].men - 1)
+		return
+	var n: String = x.get("kill", x.get("put", ""))
+	if not groups.has(n):
+		_tell("(%s isn't on the field, so nothing happens to it)" % n)
+	elif x.has("put"):
+		groups[n].at = _spot(x.place)
+		groups[n]["in"] = ""
+		for d in _due:
+			if d.message.get("group") == n:
+				d.erase("way")
+		_tell("(%s is now at %s)" % [n, x.place])
+	else:
+		var leave := maxi(0, int(x.get("leave", 0)))
+		var g: Dictionary = groups[n]
+		if s.groups[n].get("counted_in") == "vehicles":
+			g.vehicles = mini(leave, g.vehicles)
+			g.men = mini(g.men, g.vehicles * 2)
+		else:
+			g.men = mini(leave, g.men)
+			if leave == 0:
+				g.vehicles = 0
+		if leave == 0:
+			for p in s.groups[n].get("people", []):
+				dead[p] = true
+		_tell("(%s: %s)" % [n, "nobody is left" if leave == 0 else "%d left" % leave])
+
+
+func _ordered(message: Dictionary, travel: float) -> void:
+	var n: String = message.get("group", "")
+	match message.m:
+		"order":
+			for d in _due.duplicate():
+				if d.message.m == "order" and d.message.group == n:
+					_due.erase(d)
+					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
+			_tell("%s: %s %s" % [n, message["do"], message.get("place", message.get("along", message.get("vehicle", "")))])
+			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
+			if groups.has(n) and not message["do"] in ["ride", "unload"]:
+				d["way"] = [_where(n)] + (s.places[message.along].path if message.has("along") else [_spot(message.place)])
+				d["from"] = t
+				groups[n]["at"] = d.way[0]
+				groups[n]["in"] = ""
+			_due.append(d)
+			return
+		"send":
+			_place(n)
+			_tell("%s comes onto the field" % n)
+		"remove":
+			groups.erase(n)
+			_tell("%s leaves the field" % n)
+		"owner":
+			_tell("%s is led by: %s" % [n, message.who])
+		"end":
+			return
+		_:
+			_tell("%s at %s" % [message.m, message.place])
+			_due.append({"at": t + message.seconds, "message": message})
+			return
+	engine.hear({"m": "done", "id": message.id})
+
+
+## Groups under way move evenly along their way, so they also pass the places in between.
+func _walk() -> void:
+	for d in _due:
+		if not d.has("way") or not groups.has(d.message.group):
+			continue
+		var length := 0.0
+		for i in d.way.size() - 1:
+			length += _apart(d.way[i], d.way[i + 1])
+		var left := length * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
+		var i := 0
+		while i < d.way.size() - 2 and left > _apart(d.way[i], d.way[i + 1]):
+			left -= _apart(d.way[i], d.way[i + 1])
+			i += 1
+		var part := clampf(left / maxf(0.001, _apart(d.way[i], d.way[i + 1])), 0.0, 1.0)
+		groups[d.message.group].at = [lerpf(d.way[i][0], d.way[i + 1][0], part), lerpf(d.way[i][1], d.way[i + 1][1], part)]
+
+
+static func _apart(a: Array, b: Array) -> float:
+	return Vector2(a[0], a[1]).distance_to(Vector2(b[0], b[1]))
+
+
+func _carry_out() -> void:
+	for d in _due.duplicate():
+		if t < d.at:
+			continue
+		var m: Dictionary = d.message
+		if m.m == "order":
+			var g = groups.get(m.group)
+			if g == null or (g.men == 0 and g.vehicles == 0):
+				_due.erase(d)
+				engine.hear({"m": "failed", "id": m.id, "why": "group_gone"})
+				continue
+			match m["do"]:
+				"ride":
+					if not groups.has(m.vehicle) or groups[m.vehicle].vehicles == 0:
+						_due.erase(d)
+						engine.hear({"m": "failed", "id": m.id, "why": "no_room"})
+						continue
+					g["in"] = m.vehicle
+				"unload":
+					g.at = _where(m.group)
+					g["in"] = ""
+			if m["do"] == "attack" and _enemies_at(m.group, m.place):
+				continue
+		_due.erase(d)
+		engine.hear({"m": "done", "id": m.id})
+
+
+func _enemies_at(n: String, place: String) -> bool:
+	return s.sides.keys().any(func(side): return side != s.groups[n].side and side_inside(side, place) > 0)
+
+
+# --- What a player would see
+
+func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
+	match m.m:
+		"stage":
+			_tell("Stage: %s" % m.stage)
+		"card":
+			_tell("TITLE  %s%s" % [words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""])
+		"line":
+			_tell("%s: \"%s\"" % [words.call(s.people[m.who].name), words.call(m.say)])
+		"ask":
+			_tell("QUESTION  %s  [%s]" % [words.call(m.text), " | ".join(m.choices.map(words))])
+			if answers.has(m.talk):
+				for seat in m.seats:
+					engine.hear({"m": "answer", "ask": m.ask, "choice": int(answers[m.talk]), "seat": seat})
+		"answered":
+			_tell("ANSWER %d, by %s" % [m.choice, m.by])
+		"goal":
+			var now := [m.goal, m.state]
+			if not now in _shown:
+				_shown.append(now)
+				_tell("GOAL %s: %s" % [m.state, words.call(m.text)])
+		"mark":
+			_tell("MAP  \"%s\" at %s" % [words.call(m.text), m.place])
+		"look":
+			_tell("LOOK  %s" % m.place)
+		"trouble":
+			_tell("TROUBLE in %s: %s" % [m.event, m.text])
+		"end":
+			_tell("END  %s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else ""])
+
+
+func _tell(text: String) -> void:
+	if told.size() < 5000:
+		told.append({"t": snappedf(t, 0.1), "text": text})
+
+
+func _compare(report: Dictionary, expect: Dictionary) -> Array:
+	var wrong := []
+	if expect.has("ending") and report.ending != expect.ending:
+		wrong.append("It should end with \"%s\", but %s." % [expect.ending, "it ended with \"%s\"" % report.ending if report.ended else "it hasn't ended"])
+	for n in expect.get("ran", []):
+		if report.events.get(n, 0) == 0:
+			wrong.append("The event \"%s\" should have run. %s" % [n, _why(n)])
+	for n in expect.get("never", []):
+		if report.events.get(n, 0) > 0:
+			wrong.append("The event \"%s\" shouldn't have run." % n)
+	for state in ["done", "failed"]:
+		for n in expect.get(state, []):
+			if report.goals.get(n) != state:
+				wrong.append("The goal \"%s\" should be %s, and is: %s." % [n, state, report.goals.get(n)])
+	if expect.has("within") and report.seconds > _seconds(expect.within):
+		wrong.append("It should be over within %s, and took %d seconds." % [expect.within, report.seconds])
+	for x in report.expected:
+		if x.result == "failed":
+			wrong.append("In the event \"%s\" this was expected and didn't happen: %s" % [x.event, JSON.stringify(x.what)])
+	if report.stopped != "":
+		wrong.append(report.stopped)
+	return wrong
+
+
+func _why(n: String) -> String:
+	var w: Dictionary = engine.why_not(n)
+	if w.why != "":
+		return w.why
+	var missing: Array = w.conditions.filter(func(c): return not c.met)
+	return "Missing: " + "; ".join(missing.map(func(c): return "%s%s%s" % ["not " if c["not"] else "", JSON.stringify(c.condition),
+		" (there is: %s)" % str(c.have) if c.has("have") else ""])) if not missing.is_empty() else ""
+
+
+static func _seconds(text: String) -> float:
+	return int(text.get_slice(":", 0)) * 60.0 + int(text.get_slice(":", 1))

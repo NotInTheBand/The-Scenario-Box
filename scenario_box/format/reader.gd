@@ -1,0 +1,279 @@
+extends RefCounted
+# Reads a scenario pack from its folder. A pack comes from a stranger: only .json, .ogg and .png count, nothing goes
+# through the engine's own loading, and no path may leave the folder.
+
+const DATA := ["json", "ogg", "png"]
+const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
+const MOST_FILES := 2000
+const MOST_DEEP := 6
+const MOST_OGG := 20 * 1024 * 1024
+const MOST_PNG := 8 * 1024 * 1024
+const MOST_PIXELS := 4096
+
+var words_list := {}                # words.json
+var folder := ""
+var language := "en"
+var pack := {}
+var campaigns := {}
+var scenarios := {}
+var texts := {}                     # language -> key -> text
+var files := {}                     # path inside the pack -> size
+var found := []                     # what is wrong: {level, file, where, text, near}
+
+var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
+var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+$")
+var _token := RegEx.create_from_string("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|[{}\\[\\],:]")
+
+
+static func read_words(path: String) -> Dictionary:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data if data is Dictionary else {}
+
+
+## Reads everything. False if the pack can't be used at all. What is wrong is in `found` either way.
+func open(from: String) -> bool:
+	folder = from.trim_suffix("/")
+	pack = {}
+	campaigns = {}
+	scenarios = {}
+	texts = {}
+	files = {}
+	found = []
+	if not DirAccess.dir_exists_absolute(folder):
+		say("error", "", "", "There is no folder here: %s" % folder)
+		return false
+	_list("", 0)
+	var data = _read("pack.json")
+	if data == null:
+		return false
+	pack = data
+	for lang in names_in(pack, "languages", "pack.json", ["en"]):
+		var table = _read("text/%s.json" % lang)
+		texts[lang] = table if table != null else {}
+	language = texts.keys()[0] if not texts.is_empty() else "en"
+	for n in names_in(pack, "campaigns", "pack.json", []):
+		var c = _read("campaigns/%s.json" % n)
+		if c != null:
+			campaigns[n] = c
+	for n in names_in(pack, "scenarios", "pack.json", []):
+		var s = _read("scenarios/%s.json" % n)
+		if s != null:
+			scenarios[n] = s
+	return true
+
+
+func say(level: String, file: String, where: String, text: String, near := "") -> void:
+	if found.size() >= 500:
+		return
+	var f := {"level": level, "file": file, "where": where, "text": text}
+	if near != "":
+		f["near"] = near
+	found.append(f)
+
+
+## A text of the pack in the player's language: "@bridge.title", or the words themselves.
+func words(text) -> String:
+	if not text is String:
+		return ""
+	if not text.begins_with("@"):
+		return text
+	for lang in [language] + texts.keys():
+		var t = texts.get(lang, {}).get(text.substr(1))
+		if t is String:
+			return t
+	return text
+
+
+func is_name(text) -> bool:
+	return text is String and text.length() <= limit("name_letters", 48) and _name.search(text) != null
+
+
+func limit(what: String, otherwise: int) -> int:
+	return int(words_list.get("limits", {}).get(what, otherwise))
+
+
+## The list of names under `key`, without the ones that aren't names.
+func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> Array:
+	var list = data.get(key, otherwise)
+	if not list is Array:
+		say("error", file, key, "This has to be a list.")
+		return []
+	var good := []
+	for n in list:
+		if not is_name(n):
+			say("error", file, key, "%s isn't a name. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(n))
+		elif n in good:
+			say("warning", file, key, "\"%s\" is in this list twice." % n)
+		else:
+			good.append(n)
+	return good
+
+
+## Whether a scenario may name this file. Looks only at the text and the list made in open(), never at the disk.
+func has_file(path, ending: String) -> bool:
+	return path is String and path.get_extension() == ending and files.has(path)
+
+
+func bytes(path: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(folder + "/" + path) if files.has(path) else PackedByteArray()
+
+
+## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told.
+func ogg_seconds(path: String) -> float:
+	if not has_file(path, "ogg"):
+		return 0.0
+	var b := bytes(path)
+	if b.size() < 58 or b.slice(0, 4).get_string_from_ascii() != "OggS" or b.slice(29, 35).get_string_from_ascii() != "vorbis":
+		return 0.0
+	var rate := b.decode_u32(40)
+	for i in range(b.size() - 14, maxi(-1, b.size() - 70000), -1):
+		if b[i] == 79 and b[i + 1] == 103 and b[i + 2] == 103 and b[i + 3] == 83:
+			var samples := b.decode_s64(i + 6)
+			return clampf(float(samples) / rate, 0.0, 3600.0) if rate >= 8000 and samples > 0 else 0.0
+	return 0.0
+
+
+## Width and height of a .png from its header, before anything is unpacked.
+func png_size(path: String) -> Vector2i:
+	var b := bytes(path) if has_file(path, "png") else PackedByteArray()
+	if b.size() < 24 or b.slice(12, 16).get_string_from_ascii() != "IHDR":
+		return Vector2i.ZERO
+	var at := func(i: int) -> int: return b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]
+	return Vector2i(at.call(16), at.call(20))
+
+
+## A scenario as the story engine takes it: with its people, remembered values and the length of every line.
+## Only for a scenario in which the checker found no errors.
+func for_play(scenario: String, campaign := "") -> Dictionary:
+	if not scenarios.has(scenario):
+		return {}
+	var s: Dictionary = scenarios[scenario].duplicate(true)
+	s["name"] = scenario
+	var people: Dictionary = pack.get("people", {}).duplicate(true)
+	people.merge(s.get("people", {}), true)
+	s["people"] = people
+	s["remember"] = {}
+	for n in campaigns:
+		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):
+			s["remember"].merge(campaigns[n].get("remember", {}).duplicate(true))
+	for t in s.get("talks", {}).values():
+		for line in t.get("lines", []):
+			line["seconds"] = line_seconds(line)
+	for g in s.get("groups", {}).values():
+		g["counted_in"] = "vehicles" if _only_vehicles(g) else "men"
+	return s
+
+
+## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
+func line_seconds(line: Dictionary) -> float:
+	var voice := ogg_seconds(line["voice"]) if line.has("voice") else 0.0
+	if voice > 0.0:
+		return voice + 0.3
+	var say_ = line.get("say", "")
+	var letters: int = say_.length() if not say_.begins_with("@") else 0
+	for table in texts.values():
+		var t = table.get(say_.substr(1)) if say_.begins_with("@") else null
+		if t is String:
+			letters = maxi(letters, t.length())
+	return snappedf(1.5 + 0.06 * letters, 0.01)
+
+
+func _uses(campaign: Dictionary, scenario: String) -> bool:
+	if not campaign.get("missions") is Dictionary:
+		return false
+	for m in campaign.missions.values():
+		if m is Dictionary and m.get("scenario") is String and m.scenario == scenario:
+			return true
+	return false
+
+
+func _only_vehicles(group: Dictionary) -> bool:
+	for u in group.get("units", []):
+		if not words_list.get("units", {}).get(String(u).get_slice(":", 0), {}).get("vehicle", false):
+			return false
+	return true
+
+
+func _list(inside: String, deep: int) -> void:
+	var here := folder if inside == "" else folder + "/" + inside
+	var dir := DirAccess.open(here)
+	if dir == null:
+		say("error", inside, "", "This folder can't be read.")
+		return
+	dir.include_hidden = true
+	for n in dir.get_directories():
+		var path := n if inside == "" else inside + "/" + n
+		if dir.is_link(n):
+			say("error", path, "", "A pack may not hold links to other places.")
+		elif deep >= MOST_DEEP:
+			say("error", path, "", "The folders are nested too deeply.")
+		else:
+			_list(path, deep + 1)
+	for n in dir.get_files():
+		var path := n if inside == "" else inside + "/" + n
+		var kind := n.get_extension().to_lower()
+		if files.size() >= MOST_FILES:
+			say("error", path, "", "There are more than %d files." % MOST_FILES)
+			return
+		if dir.is_link(n):
+			say("error", path, "", "A pack may not hold links to other places.")
+		elif kind in PLAIN or n == "LICENSE":
+			continue
+		elif not kind in DATA:
+			say("error", path, "", "A scenario pack holds only data: .json, .ogg and .png. This kind of file isn't allowed.")
+		elif _path.search(path) == null:
+			say("error", path, "", "File names here may only have letters, digits, _, - and spaces, and the ending in small letters.")
+		else:
+			var f := FileAccess.open(here + "/" + n, FileAccess.READ)
+			var size := f.get_length() if f != null else 0
+			var most: int = {"json": limit("file_kb", 2048) * 1024, "ogg": MOST_OGG, "png": MOST_PNG}[kind]
+			if size > most:
+				say("error", path, "", "This file is too large: %d KB, at most %d." % [size / 1024, most / 1024])
+			else:
+				files[path] = size
+
+
+func _read(path: String):
+	if not files.has(path):
+		if not found.any(func(f): return f.file == path):
+			say("error", path, "", "This file is missing.")
+		return null
+	var text := bytes(path).get_string_from_utf8().trim_prefix("\ufeff")
+	if text.strip_edges() == "":
+		say("error", path, "", "This file is empty, or not saved as UTF-8 text.")
+		return null
+	if not _nesting_is_fine(path, text):
+		return null
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		say("error", path, "line %d" % (json.get_error_line() + 1), "This isn't valid JSON: %s" % json.get_error_message())
+		return null
+	if not json.data is Dictionary:
+		say("error", path, "", "The file has to begin with { and hold named entries.")
+		return null
+	return json.data
+
+
+# The JSON reader keeps the last of two entries with one name and says nothing, so an event could vanish.
+func _nesting_is_fine(path: String, text: String) -> bool:
+	var open := []          # for each level: null for a list, or its names so far
+	var before := ""
+	for m in _token.search_all(text):
+		var t := m.get_string()
+		match t:
+			"{":
+				open.append({})
+			"[":
+				open.append(null)
+			"}", "]":
+				open.pop_back()
+			":":
+				if before.begins_with("\"") and not open.is_empty() and open.back() is Dictionary:
+					if open.back().has(before):
+						say("error", path, "line %d" % (text.count("\n", 0, m.get_start()) + 1), "The entry %s is here twice, and only one of them would count." % before.left(60))
+					open.back()[before] = true
+		if open.size() > 40:
+			say("error", path, "", "This is nested too deeply.")
+			return false
+		before = t
+	return true

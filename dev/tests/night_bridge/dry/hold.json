@@ -1,0 +1,11 @@
+{
+  "scenario": "bridge", "seed": 1, "travel": "0:30",
+  "then": [
+    { "at": "1:00", "kill": "guards" },
+    { "at": "1:00", "put": "platoon", "place": "bridge" },
+    { "at": "4:00", "kill": "column", "leave": 3 },
+    { "at": "5:00", "kill": "column" }
+  ],
+  "answers": { "bridge_taken": 1 },
+  "expect": { "ending": "won", "ran": ["opening", "counterattack", "pressure", "they_break"], "done": ["take_bridge", "hold_bridge", "save_orlov"] }
+}

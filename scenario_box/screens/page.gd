@@ -340,6 +340,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func take_focus() -> void:
+	if _chosen >= 0 and _chosen < _rows.size():
+		_rows[_chosen].grab_focus()
+
+
 func _step(by: int) -> void:
 	if not _rows.is_empty():
 		_rows[wrapi(_chosen + by, 0, _rows.size())].grab_focus()

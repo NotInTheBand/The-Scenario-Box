@@ -134,7 +134,7 @@ The engine has no part in these.
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
 | `put_back` | The player wants the copy of the saved war back, offered on the closing screen | | |
 
-`problem` also names `pack` and `scenario`, so that the page can show it in the right place. When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on.
+`problem` also names `pack` and `scenario`, so that the page can show it in the right place. When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
 Briefings come later. Until then the screens answer `ready` with `begin` at once.
 

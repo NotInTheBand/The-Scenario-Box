@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet"]
 
 var look: RefCounted
 
@@ -15,6 +15,7 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _ending: CanvasLayer
+var _sheet: CanvasLayer
 var _entries := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null).
@@ -101,8 +102,17 @@ func show(message: Dictionary) -> bool:
 		# There is no briefing yet, so nobody has to be waited for.
 		said.emit({m = "begin"})
 		return true
+	if kind == "left":
+		if str(message.get("warning", "")) != "":
+			_show_sheet(str(message.warning))
+		return true
+	if kind == "war_back":
+		for shown in [_sheet, _ending]:
+			if shown != null:
+				shown.answer(message.get("good") == true, str(message.get("text", "")))
+		return true
 	if _talk == null:
-		return kind in ["loading", "paused", "left"]
+		return kind in ["loading", "paused"]
 	match kind:
 		"card":
 			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
@@ -122,7 +132,7 @@ func show(message: Dictionary) -> bool:
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"end":
 			_end(message)
-		"stage", "look", "loading", "paused", "left":
+		"stage", "look", "loading", "paused":
 			pass
 		_:
 			return false
@@ -197,11 +207,34 @@ func _end(message: Dictionary) -> void:
 	_remove(_ending)
 	_ending = _scripts.ending.new()
 	_ending.look = look
+	_ending.saved_war_script = _scripts.saved_war
 	_ending.ending = shown
 	_ending.chosen.connect(func(what: String) -> void:
 		var goes: bool = what in ["page", "menu"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
 	add_child(_ending)
+
+
+## Stays when a battle's screens go, because it is shown after them.
+func _show_sheet(text: String) -> void:
+	# As a weak reference, because the menu may be gone by then.
+	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
+	_remove(_sheet)
+	_sheet = _scripts.sheet.new()
+	_sheet.look = look
+	_sheet.saved_war_script = _scripts.saved_war
+	_sheet.text = text
+	_sheet.put_back.connect(func() -> void: said.emit({m = "put_back"}))
+	_sheet.closed.connect(func() -> void:
+		_remove(_sheet)
+		_sheet = null
+		if _page != null:
+			_page.take_focus()
+		else:
+			var had = before.get_ref()
+			if had != null and had.is_visible_in_tree():
+				had.grab_focus())
+	add_child(_sheet)
 
 
 ## Nothing was started. The page says why, beside the scenario it is about.

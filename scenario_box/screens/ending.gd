@@ -8,7 +8,10 @@ extends CanvasLayer
 signal chosen(what: String)
 
 var look: RefCounted
+var saved_war_script: GDScript
 var ending := {}
+## About the saved war, or null.
+var note: Control
 
 var _buttons: Array[Button] = []
 
@@ -84,16 +87,10 @@ func _ready() -> void:
 
 	if ending.get("warning", "") != "":
 		all.add_child(look.gap(24))
-		var note: PanelContainer = look.pane(16, look.WARN, Color(look.WARN, 0.08))
-		var line: HBoxContainer = look.row(20)
-		note.add_child(line)
-		line.add_child(look.paragraph(ending.warning, 4, 15, look.INK))
-		var put_back: Button = look.button(look.say("end.put_back"))
-		put_back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		put_back.pressed.connect(func() -> void:
-			put_back.disabled = true
-			chosen.emit("put_back"))
-		line.add_child(put_back)
+		note = saved_war_script.new()
+		note.look = look
+		note.text = ending.warning
+		note.put_back.connect(func() -> void: chosen.emit("put_back"))
 		all.add_child(note)
 
 	all.add_child(look.gap(36))
@@ -119,6 +116,15 @@ func _ready() -> void:
 	_buttons[0].grab_focus.call_deferred()
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.5)
+
+
+## What came of putting the saved war back.
+func answer(good: bool, what: String) -> void:
+	if note == null:
+		return
+	note.answer(good, what)
+	if not _buttons.is_empty():
+		_buttons[0].grab_focus()
 
 
 func _number(into: VBoxContainer, name: String, value: String) -> void:

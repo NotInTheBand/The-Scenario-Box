@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["cold_engine"],
+  "people": {
+    "roan": { "name": "Cpl. Roan", "side": "west", "soldier": true, "if_dead": "base" },
+    "ilva": { "name": "Ilva, medic", "side": "west", "soldier": true, "if_dead": "tomas" },
+    "tomas": { "name": "Tomas, driver", "side": "west", "soldier": true, "if_dead": "ilva" },
+    "base": { "name": "Base", "side": "west" }
+  }
+}

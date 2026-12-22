@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "version": "1.0",
+  "note": "Needs a map with one road from west to east, a crossing about halfway along it, some cover where the truck stands, and a second road from the north-east that is out of sight of the truck.",
+  "title": "@cold.title",
+  "about": "@cold.about",
+  "minutes": 8,
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "ends_by": "events",
+  "places": {
+    "home": { "at": [-650, 0], "radius": 50 },
+    "crossing": { "at": [-330, 0], "radius": 45 },
+    "wreck": { "at": [0, 0], "radius": 40 },
+    "north_road": { "at": [320, 260], "radius": 30 }
+  },
+  "values": {
+    "load": { "type": "switch", "start": false },
+    "leave": { "type": "switch", "start": false },
+    "cargo": { "type": "switch", "start": false },
+    "home": { "type": "switch", "start": false }
+  },
+  "groups": {
+    "carrier": { "side": "west", "units": ["apc"], "at": "home", "seat": "leader" },
+    "squad": { "side": "west", "units": ["rifles"], "at": "home", "people": ["roan"], "seat": "leader", "rides": "carrier" },
+    "stranded": {
+      "side": "west",
+      "units": ["rifles:2"],
+      "at": "wreck",
+      "people": ["ilva", "tomas"],
+      "seat": "leader",
+      "owner": "story",
+      "order": { "do": "hold", "place": "wreck" }
+    },
+    "dead_truck": { "side": "west", "units": ["truck"], "at": "wreck", "owner": "frozen" },
+    "post": { "side": "east", "units": ["rifles:5"], "at": "crossing", "order": { "do": "hold", "place": "crossing" } },
+    "patrol": {
+      "side": "east",
+      "units": ["apc", "rifles:8"],
+      "at": "north_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "wreck" }
+    }
+  },
+  "goals": {
+    "reach_truck": { "do": "reach", "place": "wreck", "group": "squad", "text": "@goal.reach" },
+    "bring_home": { "do": "story", "after": "reach_truck", "text": "@goal.home" },
+    "save_crates": { "do": "story", "waits": true, "optional": true, "text": "@goal.crates" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "base", "say": "@opening.1", "by": "radio" },
+        { "who": "tomas", "say": "@opening.2", "by": "radio" },
+        { "who": "roan", "say": "@opening.3", "by": "radio" },
+        { "who": "base", "say": "@opening.4", "by": "radio" }
+      ]
+    },
+    "found": {
+      "kind": "story",
+      "lines": [
+        { "who": "tomas", "say": "@found.1", "by": "near" },
+        { "who": "ilva", "say": "@found.2", "by": "near" }
+      ],
+      "then_ask": {
+        "text": "@choice.ask",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          { "say": "@choice.load", "set": { "load": true } },
+          { "say": "@choice.leave", "set": { "leave": true }, "otherwise": true }
+        ]
+      }
+    },
+    "patrol_seen": { "kind": "battle", "lines": [{ "who": "tomas", "say": "@patrol.1", "by": "shout" }] },
+    "cut_off": { "kind": "battle", "lines": [{ "who": "base", "say": "@cut.1", "by": "radio" }] },
+    "loading": { "kind": "story", "lines": [{ "who": "ilva", "say": "@loading.1", "by": "near" }] },
+    "loaded": { "kind": "story", "lines": [{ "who": "ilva", "say": "@loaded.1", "by": "shout" }] },
+    "leaving": { "kind": "story", "lines": [{ "who": "ilva", "say": "@leaving.1", "by": "near" }] },
+    "carrier_lost": { "kind": "battle", "lines": [{ "who": "base", "say": "@carrier.1", "by": "radio" }] },
+    "hurry": { "kind": "battle", "lines": [{ "who": "base", "say": "@hurry.1", "by": "radio" }] }
+  },
+  "endings": {
+    "full_load": { "result": "won", "title": "@end.full.title", "text": "@end.full" },
+    "empty_hands": { "result": "won", "title": "@end.empty.title", "text": "@end.empty" },
+    "one_seat": { "result": "won", "title": "@end.one.title", "text": "@end.one" }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "card": "@cold.title", "sub": "@cold.time" },
+        { "mark": "@mark.truck", "place": "wreck", "ink": "blue" },
+        { "talk": "opening" }
+      ]
+    },
+    "at_the_truck": {
+      "when": { "done": "reach_truck" },
+      "do": [{ "talk": "found" }]
+    },
+    "patrol_comes": {
+      "note": "Also comes by itself when the player takes too long.",
+      "when": { "any": [{ "value": "load" }, { "value": "leave" }, { "after": "6:00" }] },
+      "do": [{ "send": "patrol" }, { "look": "north_road" }, { "talk": "patrol_seen" }]
+    },
+    "loading": {
+      "when": { "value": "load" },
+      "do": [
+        { "start": "save_crates" },
+        { "talk": "loading" },
+        { "wait": "1:00" },
+        { "set": "cargo", "to": true },
+        { "owner": "stranded", "to": "player" },
+        { "talk": "loaded" }
+      ]
+    },
+    "leaving": {
+      "when": { "value": "leave" },
+      "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }]
+    },
+    "cut_off": {
+      "note": "Who leaves at once gets the patrol across the road home instead of at the truck.",
+      "when": { "all": [{ "value": "leave" }, { "alive": "patrol" }] },
+      "stays_true": "0:10",
+      "do": [{ "order": "patrol", "do": "attack", "place": "crossing" }, { "talk": "cut_off" }]
+    },
+    "patrol_at_wreck": {
+      "when": { "all": [{ "value": "load" }, { "enters": "wreck", "who": "patrol" }] },
+      "do": [{ "owner": "patrol", "to": "ai", "place": "wreck" }]
+    },
+    "patrol_at_crossing": {
+      "when": { "all": [{ "value": "leave" }, { "enters": "crossing", "who": "patrol" }] },
+      "do": [{ "owner": "patrol", "to": "ai", "place": "crossing" }]
+    },
+    "carrier_lost": {
+      "when": { "not": { "vehicles": "carrier", "at_least": 1 } },
+      "do": [{ "set": "cargo", "to": false }, { "talk": "carrier_lost" }]
+    },
+    "hurry": {
+      "when": { "all": [{ "after": "9:30" }, { "not": { "value": "home" } }] },
+      "do": [{ "talk": "hurry" }]
+    },
+    "back_home": {
+      "when": { "enters": "home", "who": "stranded", "share": "all" },
+      "do": [{ "finish": "bring_home" }, { "set": "home", "to": true }]
+    },
+    "end_full": {
+      "when": { "all": [{ "value": "home" }, { "value": "cargo" }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
+      "do": [{ "finish": "save_crates" }, { "end": "full_load" }]
+    },
+    "end_empty": {
+      "when": { "all": [{ "value": "home" }, { "not": { "value": "cargo" } }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
+      "do": [{ "end": "empty_hands" }]
+    },
+    "end_one": {
+      "when": { "all": [{ "value": "home" }, { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] }] },
+      "do": [{ "end": "one_seat" }]
+    },
+    "squad_gone": {
+      "note": "Needed: the stranded have the player's seat, so the game doesn't count the player as wiped out.",
+      "when": { "all": [{ "gone": "squad" }, { "not": { "done": "reach_truck" } }] },
+      "do": [{ "end": "lost", "why": "@end.squad" }]
+    },
+    "both_dead": {
+      "when": { "all": [{ "gone": "stranded" }, { "not": { "value": "home" } }] },
+      "do": [{ "fail": "bring_home" }, { "end": "lost", "why": "@end.dead" }]
+    },
+    "too_late": {
+      "when": { "all": [{ "after": "12:00" }, { "not": { "value": "home" } }] },
+      "do": [{ "end": "lost", "why": "@end.late" }]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:00",
+  "answers": {
+    "found": 1
+  },
+  "then": [
+    {
+      "at": "1:30",
+      "kill": "post"
+    },
+    {
+      "at": "2:30",
+      "put": "carrier",
+      "place": "wreck"
+    },
+    {
+      "at": "2:30",
+      "put": "squad",
+      "place": "wreck"
+    },
+    {
+      "at": "5:00",
+      "kill": "stranded"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "both_dead"
+    ],
+    "never": [
+      "back_home"
+    ]
+  }
+}

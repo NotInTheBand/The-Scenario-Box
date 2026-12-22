@@ -1,0 +1,26 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:00",
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "squad"
+    },
+    {
+      "at": "2:05",
+      "kill": "carrier"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "squad_gone"
+    ],
+    "never": [
+      "both_dead",
+      "too_late"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "scenario": "cold_engine", "seed": 1, "minutes": 15, "travel": "1:00",
+  "then": [{ "at": "1:00", "kill": "stranded" }],
+  "expect": { "ending": "lost", "ran": ["both_dead"], "never": ["at_the_truck", "too_late"] }
+}

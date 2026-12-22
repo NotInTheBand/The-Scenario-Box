@@ -63,6 +63,7 @@ func _menu_and_page() -> void:
 	await _shot("1-menu")
 	_backdrop("page")
 	await _key(KEY_ENTER)
+	_check("one that can be played is", _shows(words["page.data_only"]))
 	_check("Enter opens the page and hides the menu", screens.page_is_open() and not tester_menu.visible)
 	await _shot("2-page")
 	await _key(KEY_DOWN)
@@ -79,6 +80,7 @@ func _menu_and_page() -> void:
 	_check("Enter starts the chosen one", said == [{m = "start", pack = "box_examples", scenario = "convoy"}])
 	screens.show({m = "problem", pack = "box_examples", scenario = "convoy", found = [{text = "The group \"trucks\" starts at \"raod\", but there is no such place. Did you mean \"road\"?"}]})
 	await _wait(0.1)
+	_check("a refused scenario isn't called free of code", not _shows(words["page.data_only"]))
 	_check("a problem shows on the page", screens._page.entries[3].problems.size() == 1 and screens._page._chosen == 3)
 	said.clear()
 	await _key(KEY_ESCAPE)
@@ -238,6 +240,10 @@ func _backdrop(which: String) -> void:
 		plain.gradient.colors = [Color(0.2, 0.2, 0.16), Color(0.08, 0.08, 0.07)] if which == "menu" else [Color(0.85, 0.86, 0.88), Color(0.62, 0.64, 0.67)]
 		plain.fill_to = Vector2(1, 1)
 		backdrop.texture = plain
+
+
+func _shows(text: String) -> bool:
+	return screens._page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
 
 
 func _first_choice() -> Vector2:

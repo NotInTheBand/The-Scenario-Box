@@ -245,6 +245,9 @@ func _sheet(entry: Dictionary) -> Control:
 	var words: String = look.say("page.data_only") if needs.is_empty() else look.say("page.needs_mods", {mods = ", ".join(needs)})
 	if blocked != "":
 		words = blocked
+	elif needs.is_empty() and not problems.is_empty():
+		# It may have been refused because it does hold code, so nothing good is said about it.
+		words = ""
 	var about_mods: Label = look.paragraph(words, 2, 14, look.WARN if blocked != "" else look.FAINT)
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)

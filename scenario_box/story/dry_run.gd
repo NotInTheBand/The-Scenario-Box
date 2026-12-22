@@ -20,7 +20,7 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary) -> Array:
 	var wrong := []
 	var is_time := func(x) -> bool: return x is String and RegEx.create_from_string("^\\d{1,3}:[0-5]\\d$").search(x) != null
 	if not scenarios.has(plan.get("scenario")):
-		return ["\"scenario\" has to name a scenario of this pack."]
+		return ["\"scenario\" has to name a scenario of this pack, not %s. It can be \"%s\"." % [JSON.stringify(plan.get("scenario")).left(60), "\" or \"".join(scenarios.keys())]]
 	var s_: Dictionary = scenarios[plan.scenario]
 	for key in plan:
 		if not key in ["scenario", "seed", "minutes", "travel", "seats", "then", "answers", "expect", "note"]:
@@ -101,10 +101,11 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 		_carry_out()
 		engine.tick(STEP)
 		t += STEP
-		for message in engine.for_game():
-			_ordered(message, travel)
+		var orders: Array = engine.for_game()
 		for message in engine.for_screens():
 			_show(message, plan.get("answers", {}), words)
+		for message in orders:
+			_ordered(message, travel)
 	var report: Dictionary = engine.report()
 	report["told"] = told
 	report["wrong"] = _compare(report, plan.get("expect", {}))

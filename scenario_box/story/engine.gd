@@ -55,7 +55,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_players = s.seats.values()[0].side          # nobody leads: a battle to watch
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
-		"expects": [], "verdict": null, "wiped": -1.0, "quiet": 0.0, "end": null, "stopped": ""}
+		"expects": [], "verdict": null, "led": false, "wiped": -1.0, "quiet": 0.0, "end": null, "stopped": ""}
 	var stages: Array = s.get("stages", [])
 	_m.stage = start["stage"] if start.get("stage", "") in stages else (stages[0] if not stages.is_empty() else "")
 	for n in _part("values"):
@@ -272,6 +272,7 @@ func _settle(n: String) -> void:
 
 func _own(n: String, who: String, place := "", seat := "") -> void:
 	_m.groups[n].owner = who
+	_m.led = _m.led or who == "player"
 	var message := {"m": "owner", "group": n, "who": who}
 	if place != "":
 		message["place"] = place
@@ -1047,15 +1048,18 @@ func _wiped_out() -> void:
 	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null:
 		return
 	var ours: Array = _m.groups.keys().filter(func(n): return s.groups[n].has("seat"))
-	if ours.is_empty():
+	var by_side: bool = ours.is_empty()
+	if by_side:
 		ours = _m.groups.keys().filter(func(n): return s.groups[n].side == _players)
 	var gone: bool = not ours.is_empty()
 	for n in ours:
 		var state: Dictionary = _m.groups[n]
-		if state["is"] == "comes" or (state["is"] == "waits" and _may_still_come(n)):
+		if state["is"] == "comes" or (state["is"] == "waits" and _may_still("send", n)):
 			gone = false
 		elif state["is"] == "here" and (_group(n) == null or _strength(n) > 0):
-			gone = false
+			# Men whom the story or the AI leads don't keep a player in the battle, unless they can still become theirs.
+			if by_side or not _m.led or state.owner == "player" or _may_still("owner", n):
+				gone = false
 	if not gone:
 		_m.wiped = -1.0
 		return
@@ -1069,15 +1073,24 @@ func _wiped_out() -> void:
 		_end("lost", "lost", "")
 
 
-func _may_still_come(n: String) -> bool:
+## Whether an event may still send this group, or hand it to a player.
+func _may_still(word: String, n: String) -> bool:
 	for run in _m.runs:
-		if JSON.stringify(s.events[run.event].do).contains("\"%s\"" % n):
+		if _does(s.events[run.event].do, word, n):
 			return true
 	for e in _m.events:
-		var state: Dictionary = _m.events[e]
 		var repeat = s.events[e].get("repeat")
-		var may_run: bool = state.runs == 0 or (repeat != null and state.runs < int(repeat.get("most", 1e9)))
-		if may_run and JSON.stringify(s.events[e].do).contains("\"%s\"" % n):
+		if (_m.events[e].runs == 0 or (repeat != null and _m.events[e].runs < int(repeat.get("most", 1e9)))) and _does(s.events[e].do, word, n):
+			return true
+	return false
+
+
+# An own step counts if the group is filled into one of its blanks: what it does with it isn't followed.
+static func _does(steps: Array, word: String, n: String) -> bool:
+	for step in steps:
+		if step.has("use") and step.values().has(n):
+			return true
+		if step.get(word) is String and step[word] == n and (word != "owner" or step.get("to") == "player"):
 			return true
 	return false
 

@@ -19,7 +19,8 @@
   "places": {
     "bridge": { "at": [40, -120], "radius": 45 },
     "road": { "path": [[40, 400], [38, 150], [40, -120]] },
-    "ridge": { "at": [-180, -260], "radius": 60 }
+    "ridge": { "at": [-180, -260], "radius": 60 },
+    "start": { "at": [40, 400], "radius": 30 }
   },
   "groups": {
     "platoon": { "side": "west", "units": ["rifles", "rifles"], "at": "road", "people": ["orlov"], "seat": "assault" },

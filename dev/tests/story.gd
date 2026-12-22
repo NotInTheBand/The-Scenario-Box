@@ -53,6 +53,10 @@ const PLANTED := [
 	[P, "\"format\": 1", "\"format\": 2", "newer Scenario Box"],
 	[S, "\"version\": \"1.0\",", "\"version\": \"1.0\"", "isn't valid JSON"],
 	[S, "\"look\": \"ridge\"", "\"voice\": \"../../secret.ogg\"", "no sound file"],
+	[S, "\"type\": \"switch\"", "\"type\": \"most\"", "It can be \"switch\" or \"number\" or \"word\""],
+	[S, "\"who\": \"column\" },\n      \"stays", "\"who\": \"column\", \"share\": 0.8 },\n      \"stays", "name of a choice, not 0.8. It can be \"any\" or \"half\" or \"all\""],
+	[S, "\"people\": [\"orlov\"]", "\"units\": [\"medic\"], \"people\": [\"orlov\", \"orlov\"]", "more people (2) than men in this group (1)"],
+	[S, "\"do\": \"take\", \"place\": \"bridge\"", "\"do\": \"reach\", \"place\": \"start\"", "already in this place"],
 	[S, "\"stage\": \"attack\" }", "\"stage\": \"quiet\" }", "ever goes to the stage"],
 ]
 
@@ -661,6 +665,18 @@ func test_nobody_left() -> void:
 	p.run(5)
 	p.f.men("us", 1)
 	check(not p.run(30).e.ended(), "a medic helped somebody up")
+
+
+func test_men_the_story_leads_keep_nobody_in_the_battle() -> void:
+	var change := {"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}}
+	var p := play(change)
+	p.f.men("us", 0)
+	same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "only the story's men are left")
+	p = play(change.merged({"events": {"e": {"when": {"after": "0:40"}, "do": [{"owner": "more", "to": "player"}]}}}))
+	p.f.men("us", 0)
+	check(not p.run(60).e.ended(), "they are handed over later")
+	p = play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one", "owner": "frozen"}}.merged(change.groups)})
+	check(not p.run(60).e.ended(), "a player who never led anyone only watches")
 
 
 func test_losses() -> void:

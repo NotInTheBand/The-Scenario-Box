@@ -1,6 +1,6 @@
 # Write a scenario for The Scenario Box: guide for AI assistants
 
-You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. This page is all you need. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. People can use this page just as well.
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page. People can use it just as well.
 
 **The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check here still has to be tried in the game, because you can't see the map or judge a fight.
 
@@ -14,6 +14,8 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 - [Groups, orders and who leads them](#groups-orders-and-who-leads-them)
 - [Places and the map](#places-and-the-map)
 - [Dry runs](#dry-runs)
+- [Chapters, own steps, briefings and campaigns](#chapters-own-steps-briefings-and-campaigns)
+- [Every entry a file may have](#every-entry-a-file-may-have)
 - [What makes a good mission](#what-makes-a-good-mission)
 - [Mistakes that are easy to make](#mistakes-that-are-easy-to-make)
 - [Before you hand it over](#before-you-hand-it-over)
@@ -35,7 +37,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
    ```
    godot --headless --no-header --script scenario_box/box.gd -- check <pack folder>
    ```
-5. **Write dry runs**, one for each ending and one where the player does nothing. Run them:
+5. **Write [dry runs](#dry-runs)** and run them. The checker in step 4 doesn't look at the files in `dry/`; only this command does:
 
    ```
    godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name]
@@ -172,7 +174,7 @@ Put these files in a folder named `the_well`. It is a small mission, but it has 
 ```
 <!-- /example -->
 
-It ends by its goals: `won` when both are done, `lost` when time runs out or nobody of the squad is left.
+It ends by its goals: `won` when both are done, `lost` when time runs out or nobody of the squad is left. `minutes` in the scenario is how long you think it takes. `minutes` in a dry run is when the dry run gives up.
 
 ## The files
 
@@ -188,7 +190,7 @@ the_well/
 ```
 
 - The folder's name and `id` in `mod.json` are the same.
-- Only `.json`, `.ogg` and `.png`. A pack with anything else isn't played.
+- Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a side and a seat can't share one.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
@@ -208,6 +210,10 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - `all`, `any` and `not` can be put inside each other.
 - **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
 - **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break ("the enemy has held the farm for 30 seconds"). The step `wait`: it has happened, now give it a moment.
+- **There is no "if" in a list of steps.** Where the story splits, write one event for each way.
+- **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, and neither does an order for a group that isn't on the field.
+- **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't.
+- **When two events become true in the same moment,** the one that stands first in the file runs first. Don't build on it. Give the later one a `stays_true`.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
 - **`started` stays true** after the goal is done. For "open and not done yet", write `{ "all": [{ "started": "x" }, { "not": { "done": "x" } }] }`.
 - **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.
@@ -225,7 +231,9 @@ Set them with `{ "set": "alarm", "to": true }` and `{ "add": "waves", "by": 1 }`
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+
+**`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 
 There are two ways to end. Choose one:
 
@@ -234,7 +242,7 @@ There are two ways to end. Choose one:
 | `"goals"`, also when you leave it out | All goals that aren't optional are done: `won`. One of them failed: `lost`. An `end` step ends it earlier | Simple missions |
 | `"events"` | Only an `end` step ends it | Several endings, a last talk before the end |
 
-A mission is also `lost` when no player has anyone left and nobody is still to come. If the trucks may drive home alone, turn that off with `"wiped_out": "goes_on"`, and write an event for it yourself.
+A mission is also `lost`, about 10 seconds later, when every group with a `seat` is gone. **It counts every group that has a seat, whoever leads it now.** So in a rescue, the people who wait to be saved keep the mission going after the rescuers are dead. Write an event for that yourself, such as `{ "all": [{ "gone": "squad" }, { "gone": "carrier" }] }`. If the trucks may drive home alone, turn the rule off with `"wiped_out": "goes_on"`.
 
 Endings of your own:
 
@@ -242,11 +250,17 @@ Endings of your own:
 "endings": { "at_a_price": { "result": "won", "title": "@end.price.title", "text": "@end.price" } }
 ```
 
+`result` is `won` or `lost`; there is nothing in between, so let the text say how bitter it was. One ending has one text: for another text, declare another ending.
+
 Then `{ "end": "at_a_price" }`. For `won` and `lost`, say why: `{ "end": "lost", "why": "@end.farm_lost" }`.
 
 ## People and talks
 
 People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely).
+
+**The other person says the very same words.** "I told her you'd come" turns into nonsense when she is the one who says it. In lines of someone who can die, avoid "I" with a story behind it, and in all lines be careful with names of people who may be dead by then.
+
+A named person is one of the men in their group's units. A group needs at least as many men as it has names. You can't choose which weapon they get, except by the unit.
 
 A talk is a list of lines. `by` is `radio`, `near`, `shout` or `thought`. Its `kind` decides what happens when there is much going on:
 
@@ -283,11 +297,14 @@ A group is one or more units that you name and order together. Every group has o
 | `ai` | The game's AI leads it towards the `place` you name |
 | `frozen` | Stands still and doesn't react |
 
+- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued and ambushes are sprung. A group without a seat can't be handed to a player.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
 - **Riding:** `"rides": "carrier"` puts a group into the vehicle group `carrier` at the start. Order the vehicles to move, later order the men to `unload`.
-- **Trucks have to arrive?** Count them with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`.
+  Nothing tells you whether a group is aboard. Ask where it is. A player gets their men into vehicles with the game's own controls.
+- **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`.
+- **There are no broken, burning or empty vehicles.** For a truck that has broken down, take a `truck` that is `frozen`, let somebody say so, and put its people beside it.
 
 **How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
 
@@ -297,17 +314,110 @@ A place is a point with a radius, `{ "at": [0, 0], "radius": 40 }`, or a path, `
 
 **You can't see the map.** Never make up a map code, a village name or where a house stands. Ask your person for the map's code and for the spots that matter. If they haven't chosen one, write `NOT-CHOSEN-YET`, put the places at sensible distances, and say in a `note` what kind of map it needs: "a farm in the middle, open ground to the east, a road to the south". They move the places later.
 
-Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
+Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). Nobody has measured vehicles yet. Give them half the time of men on a road, and not less. A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
 
 ## Dry runs
 
 A dry run plays your events without a battle. Groups do what they are ordered, evenly along their way in the time you give as `travel`, and nobody fights. **You say who dies and when.** It finds stories that get stuck, not fights that are unfair.
 
-- `kill` removes a group, or leaves some: `{ "at": "4:00", "kill": "squad", "leave": 5 }`. `die` is for a person. `put` moves a group into a place. The player's groups don't move by themselves, so `put` them where the player would go.
-- `answers` picks a choice by its number: `{ "choice": 2 }`. Without it, nobody answers.
-- `expect` says how it must end, which events must have run, and which must not.
+These go into the list `then`:
+
+- `{ "at": "4:00", "kill": "guards" }` removes a group. With `"leave": 5`, five are left.
+- `{ "at": "5:00", "die": "imre" }` is for one person.
+- `{ "at": "3:00", "put": "squad", "place": "well" }` moves a group into a place at once. Groups that ride in a vehicle come along with it, but killing the vehicle doesn't kill them. The player's groups don't move by themselves, so `put` them where the player would go.
+
+Beside `then`:
+
+- `answers` has the name of the talk and the number of the answer, from 1: `"answers": { "found_them": 2 }`. Without it, nobody answers.
+- `expect` says what must come true: `ending`; `ran` and `never`, lists of events; `done` and `failed`, lists of goals; `within`, the time by which it is over. (The step `expect` is something else: it is for tests in the game.)
 
 Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end.
+
+## Chapters, own steps, briefings and campaigns
+
+A first mission needs none of these. They can be written and checked. Ask your person whether their version of the Box already plays them.
+
+**Stages** are chapters. An event with a `stage` only listens during it. The first one is where the mission begins:
+
+```json
+"stages": ["quiet", "attack"],
+"events": {
+  "alarm": { "stage": "quiet", "when": { "after": "3:00" }, "do": [{ "stage": "attack" }] }
+}
+```
+
+**Own steps** are steps you need more than once, with blanks to fill in. A blank is a `group`, a `place` or another kind of name:
+
+```json
+"own_steps": {
+  "fall_back": {
+    "blanks": { "who": "group", "to": "place" },
+    "do": [{ "smoke": "$to" }, { "order": "$who", "do": "withdraw", "place": "$to" }]
+  }
+}
+```
+
+Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
+
+**A briefing** is shown before the battle: lines like those in a talk, and drawings.
+
+```json
+"briefing": [
+  { "say": "@brief.1", "who": "base", "look": "well" },
+  { "draw": "arrow", "from": "start", "to": "well", "ink": "blue" }
+]
+```
+
+**A campaign** joins missions. It is a file in `campaigns/`, named in the list `campaigns` of `pack.json`:
+
+```json
+{
+  "format": 1,
+  "title": "@campaign.title",
+  "start": "first",
+  "remember": { "well_poisoned": { "type": "switch", "start": false } },
+  "carry": { "people": ["imre"], "if_dead": "gone" },
+  "missions": {
+    "first": { "scenario": "the_well", "next": [{ "ended": "won", "to": "second" }, { "ended": "lost", "to": "retry" }] },
+    "second": { "scenario": "the_road", "next": [{ "ended": "won", "to": "end" }, { "ended": "lost", "to": "retry" }] }
+  }
+}
+```
+
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. `if_dead` is `gone`, `wounded` or `replaced`.
+
+## Every entry a file may have
+
+The checker mentions entries it doesn't know. All of these are in a scenario, at the top level:
+
+| Entry | What is in it |
+| --- | --- |
+| `format`, `version`, `title`, `about`, `minutes` | `format` is 1. `version` is in quotes |
+| `tried_with` | Numbers of players it was really played with, such as `[1, 2]`. Empty until then |
+| `needs` | `["fog"]` or `["bases"]`, if it can't do without |
+| `map` | `code`, `game` |
+| `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
+| `stages`, `briefing` | Lists, see above |
+
+These hold named entries, each with:
+
+| In | An entry may have |
+| --- | --- |
+| `sides` | `led_by`, `name` |
+| `seats` | `side`, `name`, `if_empty` |
+| `places` | `at` and `radius`, or `path`; `name` |
+| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name` |
+| `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
+| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
+| `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
+| `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
+| `endings` | `result`, `title`, `text` |
+| `own_steps` | `blanks`, `do` |
+| `people` | `name`, `side`, `soldier`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
+
+- A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
+- `share` is `"any"`, `"half"` or `"all"`.
+- `heard_by` is a side or a seat. Without it, a goal is for the players' side and a talk for everybody.
 
 ## What makes a good mission
 
@@ -327,11 +437,11 @@ Write at least these: the player does well, each ending, each answer, nobody ans
 2. **It can't be lost, or can't be won.** Check each by a dry run.
 3. **An event runs too early.** "The enemy isn't at the farm" is true at the start. Tie such a condition to a goal or a switch.
 4. **A group waits and nobody sends it.** The checker tells you.
-5. **The same talk is needed twice.** An event runs once. Write a second event, or let it repeat.
+5. **The same talk is needed twice.** An event runs once. Write a second event, or give it a `repeat`.
 6. **Two endings race.** The trucks are home, and during the last talk the last truck is lost. Let the losing event ask whether the goal is already done.
 7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
 8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
-9. **Letters in a number's place:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
+9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
 
 ## Before you hand it over
 

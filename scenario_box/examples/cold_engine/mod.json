@@ -1,0 +1,8 @@
+{
+  "id": "cold_engine",
+  "name": "Cold Engine",
+  "version": "1.0.0",
+  "author": "The Scenario Box",
+  "description": "A short rescue mission for The Scenario Box.",
+  "depends": ["scenario_box"]
+}

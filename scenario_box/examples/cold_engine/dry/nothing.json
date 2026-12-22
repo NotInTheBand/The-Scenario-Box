@@ -1,0 +1,19 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:00",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "patrol_comes",
+      "hurry",
+      "too_late"
+    ],
+    "never": [
+      "at_the_truck",
+      "back_home"
+    ]
+  }
+}

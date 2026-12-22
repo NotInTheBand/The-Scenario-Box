@@ -8,6 +8,7 @@
 | `small_battles` | *The Quiet Road*, an ambush | A group that changes hands during the battle |
 | | *The Chapel*, a last stand | Waves, an optional goal, help that arrives |
 | | *Bread Run*, a convoy | Vehicles on a route, men who ride and climb out, two ways to win |
+| `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it |
 
 Each pack is a mod folder of its own that depends on `scenario_box`. The files in `dry/` play each story without a battle and say how it must end.
 

@@ -1,0 +1,56 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:00",
+  "answers": {
+    "found": 2
+  },
+  "then": [
+    {
+      "at": "1:30",
+      "kill": "post"
+    },
+    {
+      "at": "2:30",
+      "put": "carrier",
+      "place": "wreck"
+    },
+    {
+      "at": "2:30",
+      "put": "squad",
+      "place": "wreck"
+    },
+    {
+      "at": "5:30",
+      "kill": "patrol"
+    },
+    {
+      "at": "7:00",
+      "put": "carrier",
+      "place": "home"
+    },
+    {
+      "at": "7:00",
+      "put": "squad",
+      "place": "home"
+    },
+    {
+      "at": "7:00",
+      "put": "stranded",
+      "place": "home"
+    }
+  ],
+  "expect": {
+    "ending": "empty_hands",
+    "ran": [
+      "leaving",
+      "cut_off",
+      "patrol_at_crossing"
+    ],
+    "never": [
+      "loading",
+      "too_late"
+    ]
+  }
+}

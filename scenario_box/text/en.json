@@ -49,5 +49,7 @@
   "end.page": "Scenarios",
   "end.menu": "Main menu",
   "end.put_back": "Put my copy back",
+  "war.title": "Your saved war changed",
+  "war.close": "Close",
   "end.host_decides": "The host decides what comes next."
 }

@@ -25,10 +25,16 @@ func _run(args: PackedStringArray) -> int:
 		checker.check()
 	else:
 		checker.r = reader
+	if good:
+		for path in reader.files:
+			if path.get_base_dir() == "dry" and path.get_extension() == "json":
+				var plan = reader._read(path)
+				for text in load(home + "/story/dry_run.gd").mistakes(plan, reader.scenarios) if plan != null else []:
+					reader.say("error", path, "", text)
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
-	if checker.errors() > 0:
+	if reader.found.any(func(f): return f.level == "error" and not f.file.begins_with("dry/")):
 		if as_json:
 			print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  "))
 		else:

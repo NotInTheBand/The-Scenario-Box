@@ -96,7 +96,8 @@ func as_text() -> String:
 	var out := ""
 	for f in found:
 		out += "%-8s%s%s: %s%s\n" % [f.level, f.file, " " + f.where if f.where != "" else "", f.text, " Did you mean \"%s\"?" % f.near if f.has("near") else ""]
-	return out + "%d errors, %d remarks in all\n" % [errors(), found.size()]
+	var others: int = found.size() - errors()
+	return out + "%d error%s, %d other remark%s\n" % [errors(), "" if errors() == 1 else "s", others, "" if others == 1 else "s"]
 
 
 # --- Campaigns
@@ -115,7 +116,7 @@ func _campaign(n: String) -> void:
 		for p in _list(carry.people, "carry.people"):
 			_known("carry.people", p, _people, "person")
 	if carry.has("if_dead"):
-		_known("carry.if_dead", carry.if_dead, {"gone": 1, "wounded": 1, "replaced": 1}, "answer")
+		_known("carry.if_dead", carry.if_dead, {"gone": 1, "wounded": 1, "replaced": 1}, "choice")
 	var missions := _dict(c, "missions", "missions")
 	if not _known("start", c.get("start"), missions, "mission"):
 		return
@@ -314,7 +315,7 @@ func _endings() -> void:
 	if _s.has("ends_by"):
 		_known("ends_by", _s.ends_by, {"goals": 1, "events": 1}, "way to end")
 	if _s.has("wiped_out"):
-		_known("wiped_out", _s.wiped_out, {"lost": 1, "goes_on": 1}, "answer")
+		_known("wiped_out", _s.wiped_out, {"lost": 1, "goes_on": 1}, "choice")
 
 
 func _stages() -> void:
@@ -339,6 +340,10 @@ func _goals() -> void:
 			_known(at + ".after", g.after, goals, "goal")
 		if _known(at + ".do", g.get("do"), w.goals, "kind of goal"):
 			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "heard_by"], "goal")
+		if _is(g.get("do"), "reach") and not g.has("after") and not _is(g.get("waits"), true):
+			var there := _already_in(g.get("place"), g.get("group"))
+			if there != "":
+				_say("warning", at, "\"%s\" is already in this place when the battle begins, so the goal is done at once." % there)
 		var seen := {n: true}
 		var step = g.get("after")
 		while step is String and goals.has(step):
@@ -347,6 +352,25 @@ func _goals() -> void:
 				break
 			seen[step] = true
 			step = _entry(goals, step).get("after")
+
+
+## A group that stands in a place from the start: the one asked for, or any of the players' side.
+func _already_in(place, group) -> String:
+	var p := _entry(_part("places"), place)
+	if not _is_point(p.get("at")) or not _is_number(p.get("radius", 30)):
+		return ""
+	for n in _part("groups"):
+		var g := _entry(_part("groups"), n)
+		if group != null and not _is(n, group) or _is(g.get("waits"), true):
+			continue
+		if group == null and (not g.get("side") is String or not _is(_entry(_part("sides"), g.side).get("led_by"), "players")):
+			continue
+		var from = _entry(_part("groups"), g.rides).get("at") if g.has("rides") else g.get("at")
+		var start := _entry(_part("places"), from)
+		var at = start.path[0] if start.get("path") is Array and not start.path.is_empty() else start.get("at")
+		if _is_point(at) and Vector2(at[0], at[1]).distance_to(Vector2(p.at[0], p.at[1])) <= p.get("radius", 30):
+			return n
+	return ""
 
 
 func _groups() -> void:
@@ -368,8 +392,11 @@ func _groups() -> void:
 		var units := _list(g.get("units"), at + ".units")
 		if units.is_empty() or units.size() > r.limit("units_in_group", 40):
 			_say("error", at + ".units", "A group has between 1 and %d units." % r.limit("units_in_group", 40))
+		var before := men
 		for u in units:
 			men += _unit(at + ".units", u)
+		if g.get("people") is Array and g.people.size() > men - before and not _has_vehicle(g):
+			_say("warning", at + ".people", "There are more people (%d) than men in this group (%d)." % [g.people.size(), men - before])
 		for p in _list(g.get("people", []), at + ".people"):
 			if _known(at + ".people", p, _people, "person"):
 				var who := _entry(_people, p)
@@ -798,7 +825,7 @@ func _kind(at: String, kind: String, value) -> void:
 				_say("error", at, "This has to be true, false, a number or a word.")
 		_:
 			if kind.contains("|"):
-				_known(at, value, _as_set(kind.split("|")), "answer")
+				_known(at, value, _as_set(kind.split("|")), "choice")
 			else:
 				_known(at, value, _part(kind + "s"), kind.replace("_", " "))
 
@@ -829,10 +856,17 @@ func _known(at: String, value, among: Dictionary, what: String) -> bool:
 	if value == null:
 		_say("error", at, "The %s is missing here." % what)
 	elif not value is String:
-		_say("error", at, "This has to be the name of a %s, not %s." % [what, JSON.stringify(value).left(60)])
+		_say("error", at, "This has to be the name of %s %s, not %s.%s" % ["an" if what[0] in "aeiou" else "a", what, JSON.stringify(value).left(60), _allowed(among)])
 	else:
-		_say("error", at, "There is no %s called \"%s\"." % [what, value.left(60)], _near(value, among.keys()))
+		_say("error", at, "There is no %s called \"%s\".%s" % [what, value.left(60), _allowed(among)], _near(value, among.keys()))
 	return false
+
+
+## The names to choose from, if they are few enough to read.
+func _allowed(among: Dictionary) -> String:
+	if among.is_empty() or among.size() > 8:
+		return ""
+	return " It can be %s." % " or ".join(among.keys().map(func(k): return "\"%s\"" % str(k).left(40)))
 
 
 func _unknown(at: String, entry: Dictionary, known: Array) -> void:
@@ -942,8 +976,12 @@ func _is_whole(value) -> bool:
 	return _is_number(value) and value == floorf(value)
 
 
+func _is_point(p) -> bool:
+	return p is Array and p.size() == 2 and _is_number(p[0]) and _is_number(p[1]) and maxf(absf(p[0]), absf(p[1])) <= 100000
+
+
 func _point(at: String, p) -> void:
-	if not p is Array or p.size() != 2 or not _is_number(p[0]) or not _is_number(p[1]) or maxf(absf(p[0]), absf(p[1])) > 100000:
+	if not _is_point(p):
 		_say("error", at, "A position is written as [x, z] in metres.")
 
 

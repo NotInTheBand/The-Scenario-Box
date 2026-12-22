@@ -7,6 +7,7 @@ extends RefCounted
 const LOOK := 0.25              # seconds between two looks at each condition
 const STEPS_IN_MOMENT := 500
 const LOOK_AHEAD := 12            # links in a chain of events, beyond which anything counts as possible
+const PARTS_AHEAD := 20000       # parts of steps and conditions that one look ahead goes through, then the same
 const EVENTS_IN_MOMENT := 256
 const WAITING := 256            # lists of steps that may be under way at once
 const OWN_STEP_DEPTH := 8
@@ -31,6 +32,8 @@ var _unanswered := {}
 var _dice := RandomNumberGenerator.new()
 var _steps := 0                 # in this moment
 var _events := 0
+var _walked := {}               # own steps gone through in this round of it, and whether they come to their end
+var _ahead := 0                 # parts this look ahead may still go through
 var _order_of_events := []
 var _players := ""              # the side whose goals count
 
@@ -1099,6 +1102,8 @@ func _what_can_happen() -> Dictionary:
 	var can := {}
 	if _m.stopped != "":
 		return can
+	_ahead = PARTS_AHEAD
+	_walked.clear()
 	for run in _m.runs:
 		_add_steps(can, s.events[run.event].do, {}, true)
 	var before := -1
@@ -1106,10 +1111,11 @@ func _what_can_happen() -> Dictionary:
 	var settled := {}
 	while can.size() > before:
 		rounds += 1
-		if rounds > LOOK_AHEAD:
+		if rounds > LOOK_AHEAD or _ahead <= 0:
 			can["anything"] = true
 			break
 		before = can.size()
+		_walked.clear()
 		for n in _m.goals:
 			if _may_be_done(can, n):
 				can["done " + n] = true
@@ -1118,6 +1124,9 @@ func _what_can_happen() -> Dictionary:
 				can["event " + n] = true
 				if _add_steps(can, s.events[n].do, {}, false):
 					settled[n] = true
+			if _ahead <= 0:
+				can["anything"] = true
+				return can
 	return can
 
 
@@ -1156,6 +1165,9 @@ func _may_be_there(can: Dictionary, n: String) -> bool:
 
 ## Whether this condition is true or may become true.
 func _may_be(can: Dictionary, c: Dictionary) -> bool:
+	_ahead -= 1
+	if _ahead <= 0:
+		return true
 	if c.has("all"):
 		return c.all.all(func(x): return _may_be(can, x))
 	if c.has("any"):
@@ -1198,14 +1210,21 @@ static func _would_do(c: Dictionary, to) -> bool:
 
 ## Adds what these steps do. Returns false if they get stuck before the end. Steps that are under way may be past
 ## the place where they would get stuck now, so then all of them count.
-func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool) -> bool:
+func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool, depth := 0) -> bool:
 	for bare in steps:
+		_ahead -= _parts(bare)
+		if _ahead <= 0 or depth > OWN_STEP_DEPTH:
+			_ahead = 0
+			return true
 		var step: Dictionary = _fill(bare, fill)
 		if step.has("use"):
 			var blanks := {}
 			for b in s.own_steps[step.use].get("blanks", {}):
 				blanks[b] = step[b]
-			if not _add_steps(can, s.own_steps[step.use].do, blanks, under_way) and not step.get("meanwhile", false):
+			var key := "%s %s %s" % [step.use, under_way, JSON.stringify(blanks)]
+			if not _walked.has(key):         # once is enough, however often it is used
+				_walked[key] = _add_steps(can, s.own_steps[step.use].do, blanks, under_way, depth + 1)
+			if not _walked[key] and not step.get("meanwhile", false):
 				return false
 		elif step.has("wait_until"):
 			var known: bool = not JSON.stringify(step.wait_until).contains("\"$it\"")          # nobody knows yet which group that is
@@ -1229,6 +1248,15 @@ func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool
 				if step.has(word):
 					can[word + " " + step[word]] = true
 	return true
+
+
+## How many parts a step has, so that a long condition in it counts for what it is.
+static func _parts(x) -> int:
+	var sum := 1
+	if x is Dictionary or x is Array:
+		for part in (x.values() if x is Dictionary else x):
+			sum += _parts(part)
+	return sum
 
 
 static func _add_value(can: Dictionary, n: String, to) -> void:

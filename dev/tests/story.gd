@@ -720,6 +720,31 @@ func test_what_can_still_happen() -> void:
 		check(p.run(16).e.ended() != x[2], x[0])
 
 
+## Own steps that use each other many times multiply. The checker allows it, so the look ahead has to stop by itself.
+func test_looking_ahead_has_a_limit() -> void:
+	var same_again := {"s0": {"do": [{"set": "x", "to": true}]}}
+	for i in range(1, 8):
+		same_again["s%d" % i] = {"do": range(200).map(func(_k): return {"use": "s%d" % (i - 1)})}
+	var each_different := {
+		"s0": {"blanks": {"a": "place", "b": "place", "c": "place"}, "do": [{"smoke": "$a"}]},
+		"s1": {"blanks": {"a": "place", "b": "place"}, "do": range(200).map(func(k): return {"use": "s0", "a": "$a", "b": "$b", "c": "p%d" % k})},
+		"s2": {"blanks": {"a": "place"}, "do": range(200).map(func(k): return {"use": "s1", "a": "$a", "b": "p%d" % k})},
+		"s7": {"do": range(200).map(func(k): return {"use": "s2", "a": "p%d" % k})}}
+	var long := {"s7": {"blanks": {"a": "number"}, "do": [{"wait_until": {"any": range(5000).map(func(_k): return {"alive": "us"})}, "give_up": "0:10"}]}}
+	# own steps, whether the battle goes on: what can't be told counts as possible
+	for x in [["same again", same_again, false], ["each different", each_different, true], ["long conditions", long, true]]:
+		var steps := range(200).map(func(k): return {"use": "s7", "a": k})
+		var p := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}},
+			"values": {"x": {"type": "switch"}}, "own_steps": x[1], "events": {"e": {"when": {"after": "9:00"}, "do": steps}}})
+		p.f.men("us", 0)
+		var from := Time.get_ticks_usec()
+		p.e._what_can_happen()
+		var ms := (Time.get_ticks_usec() - from) / 1000.0
+		check(ms < 500.0, "%s took %.1f ms" % [x[0], ms])
+		print("  %s: %.1f ms" % [x[0], ms])
+		check(p.run(20).e.ended() != x[2], x[0])
+
+
 func test_losses() -> void:
 	var p := play({"events": {"e": {"when": {"after": "0:02"}, "do": [{"remove": "more"}, {"end": "won"}]}}})
 	p.f.men("us", 7)

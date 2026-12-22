@@ -99,6 +99,11 @@
         { "talk": "second" }
       ]
     },
+    "too_late": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "8:00",
+      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.too_late" }]
+    },
     "all_arrived": {
       "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_least": 3 }] },
       "do": [{ "finish": "deliver" }, { "finish": "lose_no_truck" }, { "talk": "arrived" }, { "end": "every_loaf" }]

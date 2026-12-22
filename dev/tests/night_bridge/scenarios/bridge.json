@@ -24,10 +24,10 @@
   "groups": {
     "platoon": { "side": "west", "units": ["rifles", "rifles"], "at": "road", "people": ["orlov"], "seat": "assault" },
     "gunners": { "side": "west", "units": ["mg"], "at": "road", "seat": "support" },
-    "guards": { "side": "east", "units": ["rifles:6"], "at": "bridge", "order": { "do": "defend", "place": "bridge" } },
+    "guards": { "side": "east", "units": ["rifles:6"], "at": "bridge", "order": { "do": "hold", "place": "bridge" } },
     "column": { "side": "east", "units": ["apc", "rifles"], "at": "ridge", "waits": true, "order": { "do": "attack", "place": "bridge" } }
   },
-  "objectives": {
+  "goals": {
     "take_bridge": { "do": "take", "place": "bridge", "text": "@bridge.take" },
     "hold_bridge": { "do": "hold", "place": "bridge", "for": "5:00", "after": "take_bridge", "text": "@bridge.hold" },
     "save_orlov": { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
@@ -48,7 +48,7 @@
       "then_ask": {
         "text": "@ask.charges",
         "within": "0:30",
-        "asked": "side",
+        "asked": "west",
         "choices": [
           { "say": "@ask.charges.yes", "set": { "bridge_blown": true } },
           { "say": "@ask.charges.no", "set": { "bridge_blown": false }, "otherwise": true }
@@ -60,7 +60,7 @@
     "opening": {
       "stage": "quiet",
       "when": { "after": "0:04" },
-      "do": [{ "card": "@bridge.title", "sub": "@bridge.time" }]
+      "do": [{ "card": "@bridge.title", "sub": "@bridge.time" }, { "set": "warned", "to": true }]
     },
     "counterattack": {
       "stage": "quiet",
@@ -69,7 +69,7 @@
         { "talk": "bridge_taken" },
         { "wait": "0:40" },
         { "send": "column" },
-        { "note": "@note.column", "at": "ridge", "ink": "red" },
+        { "mark": "@note.column", "place": "ridge", "ink": "red" },
         { "stage": "attack" }
       ]
     },
@@ -90,6 +90,7 @@
       "do": [{ "use": "fall_back", "who": "column", "to": "ridge" }]
     }
   },
+  "values": { "warned": { "type": "switch", "start": false } },
   "own_steps": {
     "fall_back": {
       "blanks": { "who": "group", "to": "place" },

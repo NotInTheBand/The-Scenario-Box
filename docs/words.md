@@ -138,5 +138,5 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | values | 300 |
 | goals | 60 |
 | steps in moment | 500 |
-| events in moment | 64 |
+| events in moment | 256 |
 | waiting | 256 |

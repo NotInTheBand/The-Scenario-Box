@@ -41,5 +41,6 @@
   "convoy.won": "The town had bread again, though less than was promised.",
   "convoy.every_loaf": "All three trucks came in. Somebody even got white bread.",
   "convoy.lost": "The town is still waiting.",
-  "convoy.every_loaf.title": "Every Loaf"
+  "convoy.every_loaf.title": "Every Loaf",
+  "convoy.too_late": "The village held out until dark, and the trucks turned back."
 }

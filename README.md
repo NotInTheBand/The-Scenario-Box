@@ -45,7 +45,16 @@ A scenario should hold only data: text, sounds and pictures, never program code.
 
 ## Look at the draft
 
-[`format/`](format/README.md) has the draft of the file format, a small made-up campaign written in it, and a checker that finds mistakes. **Don't build real scenarios with it yet,** because the format will change.
+[`docs/format.md`](docs/format.md) describes the scenario file and [`docs/words.md`](docs/words.md) every condition, step and goal. **Don't build real scenarios with it yet,** because the format may still change.
+
+With the free [Godot 4.7](https://godotengine.org/download) program you can already check a scenario for mistakes, and play its story as text without a battle:
+
+```
+godot --headless --no-header --path . --script scenario_box/box.gd -- check dev/tests/night_bridge
+godot --headless --no-header --path . --script scenario_box/box.gd -- dry dev/tests/night_bridge hold
+```
+
+"0 errors" means that the files fit together. It doesn't mean that a scenario is fun, can be won, or works in the game.
 
 The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
 

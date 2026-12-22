@@ -1,0 +1,11 @@
+{
+  "scenario": "last_stand",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "0:40",
+  "then": [
+    { "at": "5:00", "put": "riflemen", "place": "west_road" },
+    { "at": "5:00", "put": "gunners", "place": "west_road" }
+  ],
+  "expect": { "ending": "lost", "ran": ["hill_lost"] }
+}

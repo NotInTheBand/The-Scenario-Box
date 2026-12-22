@@ -13,10 +13,10 @@
     "farm_guard": { "side": "east", "units": ["rifles"], "at": "farm" },
     "pursuit": { "side": "east", "units": ["ifv"], "at": "farm", "waits": true }
   },
-  "objectives": { "reach_farm": { "do": "take", "place": "farm", "text": "@long.take" } },
+  "goals": { "reach_farm": { "do": "take", "place": "farm", "text": "@long.take" } },
   "events": {
     "they_crossed": {
-      "when": { "all": [{ "after": "2:00" }, { "not": { "remembered": "bridge_blown" } }] },
+      "when": { "all": [{ "after": "2:00" }, { "not": { "value": "bridge_blown" } }] },
       "do": [{ "talk": "tanks" }, { "send": "pursuit" }]
     }
   },

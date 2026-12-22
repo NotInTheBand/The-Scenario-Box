@@ -1,0 +1,12 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "0:40",
+  "then": [],
+  "expect": {
+    "ending": "without_them",
+    "ran": ["south_road_takes_long", "drivers_risk_it"],
+    "never": ["crossroads_clear"]
+  }
+}

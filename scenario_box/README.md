@@ -15,6 +15,7 @@ The planned layout, from the bottom up:
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people | |
 | `text/` | The mod's own words, one file per language | |
 | `LICENSE` | A copy of the licence, because players get only this folder | |
+| `box.gd` | Check and dry run as commands, outside the game | `format/`, `story/` |
 | `mod.json`, `main.gd` | What DefiladeSE reads first. `main.gd` only starts the other parts | |
 
 The story engine runs on one side only, the host, and sends its results to the screens as messages, also when somebody plays alone.

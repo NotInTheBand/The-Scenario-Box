@@ -6,6 +6,6 @@
   "scenarios": ["bridge", "long_way"],
   "people": {
     "hale": { "name": "Capt. Hale", "side": "west", "voice": "radio" },
-    "orlov": { "name": "Sgt. Orlov", "side": "west", "soldier": true }
+    "orlov": { "name": "Sgt. Orlov", "side": "west", "soldier": true, "if_dead": "hale" }
   }
 }

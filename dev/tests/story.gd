@@ -679,6 +679,47 @@ func test_men_the_story_leads_keep_nobody_in_the_battle() -> void:
 	check(not p.run(60).e.ended(), "a player who never led anyone only watches")
 
 
+## A rescue: the men who are to be found are handed over by an event that waits for something. Can it still come?
+func test_what_can_still_happen() -> void:
+	var hand := [{"owner": "more", "to": "player"}]
+	var rescue := {
+		"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"},
+			"late": {"side": "west", "units": ["mg"], "at": "farm", "waits": true, "owner": "story"}},
+		"goals": {"find": {"do": "reach", "place": "bridge", "group": "us", "text": "Find them"}, "home": {"do": "story", "after": "find", "text": "Home"}},
+		"values": {"load": {"type": "switch"}, "n": {"type": "number"}},
+		"talks": {"found": {"lines": [{"who": "us", "say": "Well?"}], "then_ask": {"text": "Load it?", "within": "0:20", "choices": [{"say": "Yes", "set": {"load": true}}, {"say": "No", "otherwise": true}]}}},
+		"own_steps": {"give": {"blanks": {"who": "group"}, "do": [{"owner": "$who", "to": "player"}]}},
+		"ends_by": "events"}
+	var found := {"when": {"done": "find"}, "do": [{"talk": "found"}]}
+	var later := {"after": "9:00"}
+	var tries := [
+		# what it shows, the events, whether the battle goes on
+		["the goal needs the dead", {"a": {"when": {"done": "find"}, "do": hand}}, false],
+		["so does the goal after it", {"a": {"when": {"started": "home"}, "do": hand}}, false],
+		["only an answer sets the value", {"a": found, "b": {"when": {"value": "load"}, "do": hand}}, false],
+		["the talk never comes", {"a": found, "b": {"when": {"said": "found"}, "do": hand}}, false],
+		["two events that wait for each other", {"a": {"when": {"after": "0:01", "since": "b"}, "do": hand}, "b": {"when": {"after": "0:01", "since": "a"}, "do": []}}, false],
+		["dead men enter nothing", {"a": {"when": {"enters": "bridge", "who": "us"}, "do": hand}}, false],
+		["both are needed", {"a": {"when": {"all": [later, {"alive": "us"}]}, "do": hand}}, false],
+		["the value is set to something else", {"a": {"when": later, "do": [{"set": "load", "to": false}]}, "b": {"when": {"value": "load"}, "do": hand}}, false],
+		["it is off", {"a": {"when": later, "off": true, "do": hand}}, false],
+		["it gets stuck", {"a": {"when": later, "do": [{"wait_until": {"alive": "us"}}] + hand}}, false],
+		["another way to finish the goal", {"a": {"when": {"done": "find"}, "do": hand}, "b": {"when": later, "do": [{"finish": "find"}]}}, true],
+		["one is enough", {"a": {"when": {"any": [later, {"alive": "us"}]}, "do": hand}}, true],
+		["the talk comes anyway", {"a": {"when": later, "do": [{"talk": "found"}]}, "b": {"when": {"value": "load"}, "do": hand}}, true],
+		["somebody turns it on", {"a": {"when": later, "off": true, "do": hand}, "b": {"when": later, "do": [{"event": "a", "on": true}]}}, true],
+		["it gives up waiting", {"a": {"when": later, "do": [{"wait_until": {"alive": "us"}, "give_up": "0:10"}] + hand}}, true],
+		["others come and do it", {"a": {"when": later, "do": [{"send": "late"}]}, "b": {"when": {"enters": "bridge", "who": "late"}, "do": hand}}, true],
+		["a number grows", {"a": {"when": later, "do": [{"add": "n", "by": 1}]}, "b": {"when": {"value": "n", "at_least": 1}, "do": hand}}, true],
+		["in a step of one's own", {"a": {"when": later, "do": [{"use": "give", "who": "more"}]}}, true],
+		["the group that sets it off", {"a": {"when": {"enters": "bridge", "who": "more"}, "do": [{"owner": "$it", "to": "player"}]}}, true],
+	]
+	for x in tries:
+		var p := play(rescue.merged({"events": x[1]}))
+		p.f.men("us", 0)
+		check(p.run(16).e.ended() != x[2], x[0])
+
+
 func test_losses() -> void:
 	var p := play({"events": {"e": {"when": {"after": "0:02"}, "do": [{"remove": "more"}, {"end": "won"}]}}})
 	p.f.men("us", 7)

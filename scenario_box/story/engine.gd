@@ -6,6 +6,7 @@ extends RefCounted
 
 const LOOK := 0.25              # seconds between two looks at each condition
 const STEPS_IN_MOMENT := 500
+const LOOK_AHEAD := 12            # links in a chain of events, beyond which anything counts as possible
 const EVENTS_IN_MOMENT := 256
 const WAITING := 256            # lists of steps that may be under way at once
 const OWN_STEP_DEPTH := 8
@@ -55,7 +56,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_players = s.seats.values()[0].side          # nobody leads: a battle to watch
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
-		"expects": [], "verdict": null, "led": false, "wiped": -1.0, "quiet": 0.0, "end": null, "stopped": ""}
+		"expects": [], "verdict": null, "led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0, "end": null, "stopped": ""}
 	var stages: Array = s.get("stages", [])
 	_m.stage = start["stage"] if start.get("stage", "") in stages else (stages[0] if not stages.is_empty() else "")
 	for n in _part("values"):
@@ -1052,14 +1053,24 @@ func _wiped_out() -> void:
 	if by_side:
 		ours = _m.groups.keys().filter(func(n): return s.groups[n].side == _players)
 	var gone: bool = not ours.is_empty()
+	var doubtful := []
 	for n in ours:
 		var state: Dictionary = _m.groups[n]
-		if state["is"] == "comes" or (state["is"] == "waits" and _may_still("send", n)):
+		if state["is"] == "comes":
 			gone = false
+		elif state["is"] == "waits":
+			doubtful.append(n)
 		elif state["is"] == "here" and (_group(n) == null or _strength(n) > 0):
 			# Men whom the story or the AI leads don't keep a player in the battle, unless they can still become theirs.
-			if by_side or not _m.led or state.owner == "player" or _may_still("owner", n):
+			if by_side or not _m.led or state.owner == "player":
 				gone = false
+			else:
+				doubtful.append(n)
+	if gone and not doubtful.is_empty():
+		if _m.hope_at < 0.0 or _m.t - _m.hope_at >= 0.999:
+			_m.hope_at = _m.t
+			_m.hope = _any_to_come(doubtful)
+		gone = not _m.hope
 	if not gone:
 		_m.wiped = -1.0
 		return
@@ -1069,30 +1080,162 @@ func _wiped_out() -> void:
 	if (not _m.runs.is_empty() or _m.speaking != null or _m.ask != null) and _m.t - _m.wiped < LAST_WORDS:
 		_m.quiet = _m.t
 	elif _m.t - _m.quiet >= WIPED_OUT - 0.001:
-		_note("", "", "No player has anyone left, and nobody is still to come.")
+		_note("", "", "No player has anyone left to lead, and nobody is still to come.")
 		_end("lost", "lost", "")
 
 
-## Whether an event may still send this group, or hand it to a player.
-func _may_still(word: String, n: String) -> bool:
+# --- What can still happen
+
+## Whether an event may still send one of these groups, or hand it to a player.
+func _any_to_come(groups: Array) -> bool:
+	var can := _what_can_happen()
+	return can.has("anything") or groups.any(func(n): return can.has("send " + n) if _m.groups[n]["is"] == "waits" else can.has("lead " + n) or can.has("lead $it"))
+
+
+## What the events may still do, as "send column" or "said bridge_taken". It starts with nothing and adds what
+## follows from the rest until nothing new comes up, so events that only wait for each other don't count.
+## What can't be told counts as possible.
+func _what_can_happen() -> Dictionary:
+	var can := {}
+	if _m.stopped != "":
+		return can
 	for run in _m.runs:
-		if _does(s.events[run.event].do, word, n):
-			return true
-	for e in _m.events:
-		var repeat = s.events[e].get("repeat")
-		if (_m.events[e].runs == 0 or (repeat != null and _m.events[e].runs < int(repeat.get("most", 1e9)))) and _does(s.events[e].do, word, n):
-			return true
+		_add_steps(can, s.events[run.event].do, {}, true)
+	var before := -1
+	var rounds := 0
+	var settled := {}
+	while can.size() > before:
+		rounds += 1
+		if rounds > LOOK_AHEAD:
+			can["anything"] = true
+			break
+		before = can.size()
+		for n in _m.goals:
+			if _may_be_done(can, n):
+				can["done " + n] = true
+		for n in _order_of_events:
+			if not settled.has(n) and _may_run(can, n):
+				can["event " + n] = true
+				if _add_steps(can, s.events[n].do, {}, false):
+					settled[n] = true
+	return can
+
+
+func _may_run(can: Dictionary, n: String) -> bool:
+	var e: Dictionary = s.events[n]
+	var state: Dictionary = _m.events[n]
+	if state.runs > 0 and (e.get("repeat") == null or state.runs >= int(e.repeat.get("most", state.runs + 1))):
+		return false
+	if not state.on and not can.has("on " + n):
+		return false
+	if e.has("stage") and e.stage != _m.stage and not can.has("stage " + e.stage):
+		return false
+	return _may_be(can, e.when)
+
+
+func _may_be_done(can: Dictionary, n: String) -> bool:
+	var g: Dictionary = s.goals[n]
+	var state: String = _m.goals[n].state
+	if state in ["done", "failed"]:
+		return state == "done"
+	if can.has("finish " + n):
+		return true
+	if g.do == "story" or (state == "waits" and not can.has("start " + n) and not can.has("done " + g.get("after", ""))):
+		return false
+	return _may_be_there(can, g.group) if g.has("group") else true
+
+
+## Whether this group has somebody left, or may still come.
+func _may_be_there(can: Dictionary, n: String) -> bool:
+	match _m.groups[n]["is"]:
+		"comes": return true
+		"waits": return can.has("send " + n)
+		"here": return _group(n) == null or _strength(n) > 0
 	return false
 
 
-# An own step counts if the group is filled into one of its blanks: what it does with it isn't followed.
-static func _does(steps: Array, word: String, n: String) -> bool:
-	for step in steps:
-		if step.has("use") and step.values().has(n):
-			return true
-		if step.get(word) is String and step[word] == n and (word != "owner" or step.get("to") == "player"):
-			return true
-	return false
+## Whether this condition is true or may become true.
+func _may_be(can: Dictionary, c: Dictionary) -> bool:
+	if c.has("all"):
+		return c.all.all(func(x): return _may_be(can, x))
+	if c.has("any"):
+		return c.any.any(func(x): return _may_be(can, x))
+	if c.has("chance"):                  # asking for real would throw the dice
+		return c.chance > 0
+	if c.has("not") or _judge(c, {}, "")[0]:
+		return true
+	if c.has("after"):
+		return not c.has("since") or _m.events[c.since].runs > 0 or can.has("event " + c.since)
+	if c.has("enters"):
+		return not _m.groups.has(c.who) or _may_be_there(can, c.who)
+	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
+		if c.has(word):
+			return _may_be_there(can, c[word])
+	if c.has("started"):
+		var after: String = s.goals[c.started].get("after", "")
+		return can.has("start " + c.started) or can.has("finish " + c.started) or can.has("fail " + c.started) or can.has("done " + after)
+	if c.has("done"):
+		return can.has("done " + c.done)
+	if c.has("failed"):
+		return s.goals[c.failed].do != "story" or can.has("fail " + c.failed)
+	if c.has("said"):
+		return can.has("said " + c.said)
+	if c.has("value"):
+		return can.has("add " + c.value) or can.get("set " + c.value, []).any(func(to): return _would_do(c, to))
+	return true
+
+
+## Whether a value set to this would meet the condition.
+static func _would_do(c: Dictionary, to) -> bool:
+	if to is String and to.begins_with("$"):
+		return true
+	if c.has("equals"):
+		return _same(to, c.equals)
+	if c.has("at_least") or c.has("at_most"):
+		return true                      # limits may change the number on its way
+	return to is bool and to
+
+
+## Adds what these steps do. Returns false if they get stuck before the end. Steps that are under way may be past
+## the place where they would get stuck now, so then all of them count.
+func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool) -> bool:
+	for bare in steps:
+		var step: Dictionary = _fill(bare, fill)
+		if step.has("use"):
+			var blanks := {}
+			for b in s.own_steps[step.use].get("blanks", {}):
+				blanks[b] = step[b]
+			if not _add_steps(can, s.own_steps[step.use].do, blanks, under_way) and not step.get("meanwhile", false):
+				return false
+		elif step.has("wait_until"):
+			var known: bool = not JSON.stringify(step.wait_until).contains("\"$it\"")          # nobody knows yet which group that is
+			if known and not under_way and not step.has("give_up") and not step.get("meanwhile", false) and not _may_be(can, step.wait_until):
+				return false
+		elif step.has("set"):
+			_add_value(can, step.set, step.to)
+		elif step.has("talk"):
+			can["said " + step.talk] = true
+			for choice in s.talks[step.talk].get("then_ask", {}).get("choices", []):
+				for n in choice.get("set", {}):
+					_add_value(can, n, choice.set[n])
+		elif step.has("owner"):
+			if step.to == "player":
+				can["lead " + step.owner] = true
+		elif step.has("event"):
+			if step.on:
+				can["on " + step.event] = true
+		else:
+			for word in ["send", "start", "finish", "fail", "add", "stage"]:
+				if step.has(word):
+					can[word + " " + step[word]] = true
+	return true
+
+
+static func _add_value(can: Dictionary, n: String, to) -> void:
+	var known: Array = can.get_or_add("set " + n, [])
+	if not known.has(to):
+		known.append(to)
+		can["set %s %d" % [n, known.size()]] = true          # so that a new one counts as something new
 
 
 func _end(ending: String, result: String, why: String) -> void:

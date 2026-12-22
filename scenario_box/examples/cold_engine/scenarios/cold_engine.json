@@ -159,7 +159,7 @@
       "do": [{ "end": "one_seat" }]
     },
     "squad_gone": {
-      "note": "Needed: the stranded could still be handed to the player, so the mission wouldn't end by itself.",
+      "note": "The mission would end by itself too, but without saying why.",
       "when": { "all": [{ "gone": "squad" }, { "not": { "done": "reach_truck" } }] },
       "do": [{ "end": "lost", "why": "@end.squad" }]
     },

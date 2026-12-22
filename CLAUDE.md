@@ -51,6 +51,17 @@ What to know before changing them:
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 
+## Battles
+
+- `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
+- `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
+- `game/field.gd` is the only file that calls the game during a battle. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
+- A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
+- `game/war.gd` copies the saved war before every scenario and compares it afterwards.
+- Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
+- The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
+- Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding and `again` on the same ground are the ones to look at first.
+
 ## Screens
 
 - `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.

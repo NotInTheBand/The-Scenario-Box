@@ -19,6 +19,7 @@ func _run(args: PackedStringArray) -> int:
 	var home: String = get_script().resource_path.get_base_dir()
 	var reader = load(home + "/format/reader.gd").new()
 	reader.words_list = reader.read_words(home + "/format/words.json")
+	reader.with_pieces = true
 	var checker = load(home + "/format/checker.gd").new()
 	var good: bool = reader.open(plain[1])
 	if good:

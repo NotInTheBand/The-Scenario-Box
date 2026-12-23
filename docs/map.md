@@ -82,7 +82,7 @@ A file `pieces/<name>.json` in a pack, listed in `pack.json` as `"pieces": ["str
 { "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "craters": {}, "country": {} }
 ```
 
-The same entries, measured from the middle of the piece. `side` is `"own"` or `"enemy"`. Placing a piece copies its things into the map, with new names and a `part_of`. A battle never sees a piece, so a broken one doesn't stop anybody from playing.
+The same entries, measured from the middle of the piece. `side` is `"own"` or `"enemy"`. Placing a piece copies its things into the map, with new names and a `part_of`. A battle never sees a piece, so a broken one doesn't stop anybody from playing. The reader opens them only with `with_pieces = true`, as the editor and `box.gd` need them, and at most 100.
 
 ## Checking without the game
 

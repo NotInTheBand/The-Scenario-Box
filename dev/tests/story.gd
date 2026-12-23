@@ -137,9 +137,10 @@ func same(a, b, what: String) -> void:
 
 # --- Helpers
 
-func opened(folder: String) -> Array:
+func opened(folder: String, with_pieces := false) -> Array:
 	var reader = load(HOME + "format/reader.gd").new()
 	reader.words_list = words
+	reader.with_pieces = with_pieces
 	var checker = load(HOME + "format/checker.gd").new()
 	checker.setup(reader, func(path): return load(HOME + path))
 	if reader.open(folder):
@@ -235,12 +236,20 @@ func test_the_map_is_checked_too() -> void:
 	put(to + "/pack.json", JSON.stringify(pack))
 	DirAccess.make_dir_absolute(to + "/pieces")
 	put(to + "/pieces/wall.json", "{\"format\": 1, \"works\": {}}")
-	var c = opened(to)[1]
+	check(opened(to)[0].pieces.is_empty(), "a battle and the page don't read pieces")
+	var c = opened(to, true)[1]
 	var trench: Array = c.found.filter(func(f): return f.get("id") == "works.t" and f.level == "error" and f.file == "scenarios/bridge.json" and f.where == "map.works.t")
 	check(trench.size() == 1 and trench[0].at is Array, "the trench outside: " + c.as_text())
 	check(c.found.any(func(f): return f.where == "places.far" and f.level == "warning"), "the place outside: " + c.as_text())
 	check(c.found.any(func(f): return f.file == "pieces/wall.json" and f.level == "warning"), "the piece: " + c.as_text())
 	same(c.errors(), 1, "a broken piece stops nobody from playing")
+	pack.pieces = range(105).map(func(i): return "p%d" % i)
+	for n in pack.pieces:
+		put(to + "/pieces/%s.json" % n, "{}")
+	put(to + "/pack.json", JSON.stringify(pack))
+	var many = opened(to, true)
+	same(many[0].pieces.size(), 100, "no more than the limit")
+	check(many[1].found.any(func(f): return f.text.contains("only the first 100")), "and it says so")
 
 
 func test_only_data_counts() -> void:

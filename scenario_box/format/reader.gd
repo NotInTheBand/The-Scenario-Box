@@ -16,7 +16,8 @@ var language := "en"
 var pack := {}
 var campaigns := {}
 var scenarios := {}
-var pieces := {}                    # reusable pieces of a map, for the editor. The game doesn't need them
+var pieces := {}                    # reusable pieces of a map
+var with_pieces := false            # read them, too. Only for the editor and the checks outside the game: a battle never needs them
 var texts := {}                     # language -> key -> text
 var files := {}                     # path inside the pack -> size
 var found := []                     # what is wrong: {level, file, where, text, near}
@@ -61,7 +62,10 @@ func open(from: String) -> bool:
 		var s = _read("scenarios/%s.json" % n)
 		if s != null:
 			scenarios[n] = s
-	for n in names_in(pack, "pieces", "pack.json", []):
+	var named := names_in(pack, "pieces", "pack.json", []) if with_pieces else []
+	if named.size() > limit("pieces", 100):
+		say("warning", "pack.json", "pieces", "There are %d pieces, and only the first %d are read." % [named.size(), limit("pieces", 100)])
+	for n in named.slice(0, limit("pieces", 100)):
 		var p = _read("pieces/%s.json" % n)
 		if p != null:
 			pieces[n] = p

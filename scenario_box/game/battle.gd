@@ -17,6 +17,7 @@ const FIGHT := 200.0
 const MOST_STEP := 0.25          # the engine never gets a longer step
 const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
 const FOLLOW := 3.0              # and at most this often
+const PRESS := 12.0              # an attack that came to a halt goes on after this long, and so do vehicles that stopped
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
@@ -768,7 +769,7 @@ func _order(n: String, message: Dictionary) -> void:
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
-		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "rounds": int(message.get("rounds", 0))}
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0))}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -904,6 +905,7 @@ func _follow(n: String, o: Dictionary) -> void:
 	var last: bool = o.leg == o.way.size() - 1
 	var at: Vector3 = o.way[o.leg]
 	var reach: float = o.radius if last else NEAR
+	_press(n, o, at, reach)
 	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
 	if there * 2 > on.size():
 		if o["do"] == "patrol":
@@ -926,6 +928,20 @@ func _follow(n: String, o: Dictionary) -> void:
 		o.again = true
 		o.since = _clock
 		_give(n, o)
+
+
+# The game drops some orders by itself, long before anybody is there.
+func _press(n: String, o: Dictionary, at: Vector3, reach: float) -> void:
+	var owner_: String = _groups[n].owner
+	if owner_ == "ai":
+		return
+	var again: bool = _clock - o.pressed >= PRESS
+	if again:
+		o.pressed = _clock
+		if owner_ != "player":
+			field.drive_on(_groups[n].vehicles, at, reach)
+	if o["do"] == "attack":
+		field.press(_groups[n].men, at, again, owner_ == "player")
 
 
 func _next_leg(n: String, o: Dictionary, leg: int) -> void:

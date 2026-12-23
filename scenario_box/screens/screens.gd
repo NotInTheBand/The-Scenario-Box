@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -21,6 +21,8 @@ var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
 var _ending: CanvasLayer
+var _briefing: CanvasLayer
+var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
 var _together: CanvasLayer
 var _manager: CanvasLayer
@@ -31,7 +33,8 @@ var _entries := []
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
-## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer).
+## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer),
+## and for the briefing: `plan` (see plan.gd) and `units` (name of a kind of unit to what it is called).
 var _play := {}
 
 
@@ -208,6 +211,8 @@ func end_scenario() -> void:
 	_signs = null
 	_remove(_ending)
 	_ending = null
+	_remove(_briefing)
+	_briefing = null
 	_play = {}
 
 
@@ -233,10 +238,15 @@ func show(message: Dictionary) -> bool:
 	if kind == "problem":
 		return _problem(message)
 	if kind == "ready":
-		# There is no briefing yet, so nobody has to be waited for.
-		said.emit({m = "begin"})
+		# With others nobody is kept waiting: there the lobby says what each role is about.
+		if _play.get("alone", true) and not _skip_briefing and _table(_play.get("data")).get("briefing") is Array and not _play.data.briefing.is_empty():
+			_show_briefing()
+		else:
+			said.emit({m = "begin"})
+		_skip_briefing = false
 		return true
 	if kind == "left":
+		_skip_briefing = str(message.get("then", "")) == "again"
 		if str(message.get("warning", "")) != "":
 			_show_sheet(str(message.warning))
 		return true
@@ -273,6 +283,63 @@ func show(message: Dictionary) -> bool:
 		_:
 			return false
 	return true
+
+
+func _show_briefing() -> void:
+	var data := _table(_play.data)
+	var plan: Dictionary = _table(_play.get("plan")).duplicate()
+	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	if int(data.get("minutes", 0)) > 0:
+		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
+	plan.drawings = []
+	plan.spots = []
+	for raw in (data.briefing as Array).slice(0, 40):
+		var entry := _table(raw)
+		if entry.has("draw"):
+			var drawing := entry.duplicate()
+			drawing.text = _words(entry.get("text", ""))
+			plan.drawings.append(drawing)
+		elif entry.has("say"):
+			var person := _table(_table(_play.get("people")).get(entry.get("who", "")))
+			var spot := 0
+			if entry.get("look") is String and _table(plan.get("places")).has(entry.look):
+				if not entry.look in plan.spots:
+					plan.spots.append(entry.look)
+				spot = plan.spots.find(entry.look) + 1
+			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot})
+	for goal in _table(data.get("goals")).values():
+		# The others come up during the battle, and some are a surprise.
+		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
+			shown.goals.append({text = _words(goal.get("text", "")), optional = goal.get("optional") == true})
+	_remove(_briefing)
+	_briefing = _scripts.briefing.new()
+	_briefing.look = look
+	_briefing.plan_script = _scripts.plan
+	_briefing.briefing = shown
+	_briefing.begun.connect(func() -> void:
+		_remove(_briefing)
+		_briefing = null
+		said.emit({m = "begin"}))
+	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
+	add_child(_briefing)
+
+
+## What this player leads at the start: the maker's own words for the role, or the units counted.
+func _troops() -> String:
+	var data := _table(_play.data)
+	var seat := _table(_table(data.get("seats")).get(_play.get("seat", "")))
+	if seat.has("troops"):
+		return _words(seat.troops)
+	var count := {}
+	for group in _table(data.get("groups")).values():
+		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or group.has("with") or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
+			continue
+		for unit in group.get("units", []) if group.get("units") is Array else []:
+			var kind := str(unit).get_slice(":", 0)
+			var own := _table(_table(data.get("unit_types")).get(kind))
+			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
+			count[name] = count.get(name, 0) + 1
+	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
 
 
 func _line(message: Dictionary) -> Dictionary:

@@ -97,7 +97,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if s.has("tried_with"):
 		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
 	e["seats"] = s.get("seats", {}).size()
-	e["plan"] = {"id": place.name + "/" + n, "places": s.get("places", {}), "groups": s.get("groups", {}), "side": _side(s), "goals": _goal_places(s)}
+	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():
 		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "endings": _endings(s, reader, p.endings)}
@@ -128,12 +128,32 @@ static func first_seat(s: Dictionary) -> String:
 	return s.get("seats", {}).keys()[0] if not s.get("seats", {}).is_empty() else ""
 
 
-static func _side(s: Dictionary) -> String:
-	return str(s.seats[first_seat(s)].get("side", "")) if first_seat(s) != "" else ""
+## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,
+## where their first goals are, and what the briefing speaks of. The others would give away where the enemy comes from.
+static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
+	var side := str(s.get("seats", {}).get(seat, {}).get("side", ""))
+	var goals := _goal_places(s, side)
+	var known := goals.duplicate()
+	for g in s.get("groups", {}).values():
+		if str(g.get("side", "")) == side and not g.get("waits", false):
+			known.append(g.get("at"))
+	for b in s.briefing if s.get("briefing") is Array else []:
+		if b is Dictionary:
+			known.append_array(["look", "from", "to", "at"].map(func(k): return b.get(k)))
+	var places := {}
+	for n in s.get("places", {}):
+		if n in known:
+			places[n] = s.places[n]
+	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "goals": goals}
 
 
-static func _goal_places(s: Dictionary) -> Array:
-	return s.get("goals", {}).values().filter(func(g): return g.has("place") and not g.get("waits", false) and str(g.get("side", _side(s))) == _side(s)).map(func(g): return g.place)
+static func _goal_places(s: Dictionary, side: String) -> Array:
+	return s.get("goals", {}).values().filter(func(g): return g.has("place") and is_open_goal(g, side)).map(func(g): return g.place)
+
+
+## Whether players of this side know the goal from the start. The others come up during the battle.
+static func is_open_goal(g: Dictionary, side: String) -> bool:
+	return not g.get("waits", false) and not g.has("after") and str(g.get("side", side)) == side
 
 
 func _endings(s: Dictionary, reader, seen: Array) -> Array:

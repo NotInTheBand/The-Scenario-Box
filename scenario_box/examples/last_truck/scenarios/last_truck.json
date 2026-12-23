@@ -96,6 +96,11 @@
     "not_every_truck": { "result": "won", "title": "@end.not_every_truck.title", "text": "@end.not_every_truck" },
     "without_them": { "result": "won", "title": "@end.without_them.title", "text": "@end.without_them" }
   },
+  "briefing": [
+    { "say": "@brief.1", "who": "voss", "look": "yard" },
+    { "say": "@brief.2", "who": "voss", "look": "farm_east" },
+    { "draw": "circle", "at": "farm_east", "ink": "red", "text": "@brief.field" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",

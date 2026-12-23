@@ -409,7 +409,15 @@ func _told(message: Dictionary) -> void:
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "where": battle.where if host else online.match_.where})
+		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"where": battle.where if host else online.match_.where})
+
+
+func _unit_names() -> Dictionary:
+	var out := {}
+	for n in words_list.get("units", {}):
+		out[n] = words_list.units[n].get("says", n)
+	return out
 
 
 func _left(message: Dictionary) -> void:

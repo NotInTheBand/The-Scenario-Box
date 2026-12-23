@@ -89,7 +89,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `events` | `when`, `do`, and perhaps `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
 | `own_steps` | `"fall_back": { "blanks": { "who": "group", "to": "place" }, "do": [...] }`. Inside, `"$who"` is what was filled in |
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
-| `briefing` | Before the battle: lines and drawings in order |
+| `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
 
 ## Roles

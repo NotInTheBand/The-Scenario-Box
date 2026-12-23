@@ -24,8 +24,11 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
-3. The line goes with the first message of the story, or once the battle has run for a second.
-4. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+3. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+4. The line goes with the first message of the story, or once the battle has run for a second.
+5. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+
+Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
 
 ## 3. In battle
 

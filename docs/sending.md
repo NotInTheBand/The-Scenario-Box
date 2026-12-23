@@ -9,7 +9,7 @@ A player who joins without the host's scenario gets it from the host's computer,
 - The host may start at any time. Who isn't ready yet joins once they are. The Box advises, it refuses nobody.
 - Only through Steam's relays, so that players don't see each other's internet address through us.
 - The receiver trusts nothing: names, sizes, fingerprints (SHA-256) and the Box's own checker, before a file is used.
-- What came lies in `user://scenario_box/received`, never in a `mods` folder, for 30 days after it was last played, 500 MB together. **Keep** stops that.
+- What came lies in `user://scenario_box/received`, never in a `mods` folder, for 30 days after it was last played, 500 MB together. **Keep** stops that. The Scenarios page lists it under "From other players", with Keep and Delete, and cleans up when it opens (`main.gd`).
 
 ## The scripts
 

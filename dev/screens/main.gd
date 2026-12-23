@@ -40,6 +40,7 @@ func _ready() -> void:
 		get_tree().quit(1))
 	await _wait(0.3)
 	await _menu_and_page()
+	await _from_others()
 	await _battle()
 	await _hostile()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
@@ -190,6 +191,52 @@ func _battle() -> void:
 	_check("after a defeat it is Again", said == [{m = "again"}])
 	screens.end_scenario()
 	await _left_in_the_middle()
+
+
+func _from_others() -> void:
+	_backdrop("page")
+	var ours := _entries().slice(0, 4)
+	var one := {pack = "user://received/1/ford", scenario = "ford", group = words["page.received"], title = "The Ford", minutes = 12, players = [1, 3], about = "Three platoons, one shallow river. Whoever crosses first has the village.",
+		plan = {id = "ford", side = "west", places = {river = {path = [[-300, -40], [-60, 10], [120, -30], [320, 40]]}, village = {at = [60, -150], radius = 60}}, goals = ["village"], groups = {}}, received = {keep = false, days = 23}}
+	var two := {pack = "user://received/2/hill", scenario = "hill", group = words["page.received"], title = "Hill 60", about = "Hold.", plan = {id = "hill"}, received = {keep = false, days = 1}}
+	screens.show_page(ours + [one, two])
+	_check("our own scenarios can't be deleted here", _button("received.delete") == null)
+	screens._page.choose(4)
+	await _shot("15-from-another-player")
+	said.clear()
+	await _press("received.keep")
+	_check("Keep is passed on", said == [{m = "keep", pack = one.pack, on = true}])
+	one.received = {keep = true, days = 23}
+	# A new one came in the meantime, above it in the list.
+	screens.show_page(ours + [two, one])
+	await _shot("16-kept")
+	_check("it stays chosen, and shows that it is kept", screens._page._chosen == 5 and _shows(words["received.kept"]))
+	said.clear()
+	await _press("received.delete")
+	await _shot("17-delete-asked")
+	_check("Delete asks first", said.is_empty() and _shows(words["received.sure"]))
+	await _press("received.no")
+	_check("No changes nothing", said.is_empty() and _shows(words["received.kept"]))
+	await _press("received.delete")
+	await _press("received.yes")
+	_check("Yes deletes it", said == [{m = "delete", pack = one.pack}])
+	screens.show_page(ours + [two])
+	await _wait(0.1)
+	_check("then its neighbour is chosen", screens._page._chosen == 4 and _shows(words["received.goes_soon"]))
+	screens.close_page()
+
+
+func _button(key: String) -> Button:
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words[key].to_upper():
+			return b
+	return null
+
+
+func _press(key: String) -> void:
+	await _wait(0.1)
+	await _click(_button(key).get_global_rect().get_center())
+	await _wait(0.1)
 
 
 func _left_in_the_middle() -> void:

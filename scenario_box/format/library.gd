@@ -12,7 +12,7 @@ var _progress := {}
 
 
 ## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
-## another player also "absent", its voices and pictures, which may be missing. `installed`: ids of the mods that run.
+## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. `installed`: ids of the mods that run.
 func entries(folders: Array, installed: Array) -> Array:
 	_read_progress()
 	var out := []
@@ -22,9 +22,10 @@ func entries(folders: Array, installed: Array) -> Array:
 	return out
 
 
-func reader_for(folder: String) -> RefCounted:
+func reader_for(folder: String, absent := []) -> RefCounted:
 	var reader = load_part.call("format/reader.gd").new()
 	reader.words_list = words_list
+	reader.absent = absent
 	return reader if reader.open(folder) and _speak(reader) else null
 
 
@@ -80,6 +81,8 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 
 func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
+	if place.has("received"):
+		e["received"] = place.received
 	if not problems.is_empty() and not _is_whole(s):
 		return e
 	e.title = reader.words(s.get("title", n))
@@ -96,8 +99,11 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 
 
 func _broken(place: Dictionary, reader) -> Dictionary:
-	return {"pack": place.folder, "scenario": "", "title": place.name, "about": "", "group": place.name, "mods": [],
+	var e := {"pack": place.folder, "scenario": "", "title": place.get("title", place.name), "about": "", "group": place.name, "mods": [],
 		"problems": reader.found.map(func(f): return "%s: %s" % [f.file, f.text])}
+	if place.has("received"):
+		e["received"] = place.received
+	return e
 
 
 ## A pack is known by the name of its folder, which is the id of its mod.

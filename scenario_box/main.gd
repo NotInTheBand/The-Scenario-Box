@@ -114,6 +114,7 @@ func _part(path: String) -> GDScript:
 
 func _process(seconds: float) -> void:
 	_make_room()
+	screens.pause(battle.field.pause_menu_is_open())
 	_next_wish -= seconds
 	if _next_wish <= 0.0:
 		_next_wish = 1.0

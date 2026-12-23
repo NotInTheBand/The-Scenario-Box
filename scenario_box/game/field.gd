@@ -163,6 +163,19 @@ func start(code: String, words: String, first := 0, second := 1) -> bool:
 	return is_open()
 
 
+## The game's own pause menu. If an update changes it, there is only no bar of ours above it.
+func pause_menu_is_open() -> bool:
+	var g := game()
+	var menu = g.get("pause_menu") if is_instance_valid(g) else null
+	return is_instance_valid(menu) and menu.get("is_open") == true
+
+
+## Before a battle starts over or ends by our buttons, so that the menu doesn't stay on top of it.
+func close_pause_menu() -> void:
+	if pause_menu_is_open() and game().pause_menu.has_method("close"):
+		game().pause_menu.close()
+
+
 ## The game's own closing card stays away while a scenario shows its own.
 func own_ending(ours: bool) -> void:
 	script("ui/match_end.gd").enabled = not ours

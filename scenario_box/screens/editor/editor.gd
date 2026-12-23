@@ -1,0 +1,116 @@
+extends Node
+## The door to the editor. Others call `open`, `hear` and `close`, and listen to `said` and `closed`.
+## The messages are described in docs/map.md.
+
+signal said(message: Dictionary)
+signal closed
+
+const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window"]
+
+var look: RefCounted
+var window: CanvasLayer
+## Folders of packs that can be opened as a copy.
+var examples := []
+## Other places for the maker's files, for tests.
+var folders := {}
+
+var _load: Callable
+var _scripts := {}
+var _words_list := {}
+var _map_data: RefCounted
+
+
+## `load_part` gets a path such as "format/map_data.gd" and returns the script.
+func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) -> bool:
+	_load = load_part
+	look = the_look
+	_words_list = words_list
+	for file in FILES:
+		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
+	for path in ["format/map_data.gd", "edit/edits.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd"]:
+		_scripts[path] = load_part.call(path)
+	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
+		return false
+	_map_data = _scripts["format/map_data.gd"].new()
+	_map_data.setup(words_list)
+	return true
+
+
+func is_open() -> bool:
+	return window != null
+
+
+## The scenario being worked on, shared with the walk view. Null when nothing is open.
+func edits() -> RefCounted:
+	return window.desk.edits if window != null else null
+
+
+func map_data() -> RefCounted:
+	return _map_data
+
+
+func open() -> void:
+	if window != null:
+		return
+	var parts = _scripts.parts.new()
+	parts.look = look
+	var symbols = _scripts.symbols.new()
+	symbols.map_data = _map_data
+	var writer = _scripts["format/writer.gd"].new()
+	var pieces = _scripts["format/pieces.gd"].new()
+	var checker = _scripts["format/map_check.gd"].new()
+	checker.setup(_map_data)
+	var reader = _scripts["format/reader.gd"].new()
+	reader.words_list = _words_list
+	pieces.setup(reader, checker, writer)
+	var files = _scripts.files.new()
+	files.load_part = _load
+	files.words_list = _words_list
+	files.writer = writer
+	files.mine = folders.get("mine", files.mine)
+	files.kept = folders.get("kept", files.kept)
+	var desk = _scripts.desk.new()
+	desk.look = look
+	desk.symbols = symbols
+	desk.map_data = _map_data
+	desk.pieces = pieces
+	desk.make_edits = func(scenario: Dictionary) -> RefCounted:
+		var made = _scripts["edit/edits.gd"].new()
+		made.setup(_map_data, scenario)
+		return made
+	window = _scripts.window.new()
+	window.look = look
+	window.parts = parts
+	window.symbols = symbols
+	window.desk = desk
+	window.files = files
+	window.checker = checker
+	window.scripts = _scripts
+	window.examples = examples
+	window.pieces_folder = folders.get("pieces", window.pieces_folder)
+	window.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	window.closed.connect(func() -> void:
+		close()
+		closed.emit())
+	add_child(window)
+
+
+func hear(message: Dictionary) -> void:
+	if window != null:
+		window.hear(message)
+
+
+## What isn't saved is kept beside the file, so closing the game costs nothing.
+func close() -> void:
+	if window == null:
+		return
+	if not window.is_saved():
+		window.keep()
+	window.queue_free()
+	window = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		if window != null and not window.is_saved():
+			window.keep()

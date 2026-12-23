@@ -93,6 +93,14 @@ func give_back() -> void:
 	_hidden = null
 
 
+## The game made a new menu after a map that our editor had opened. The editor is still there, so hide it again.
+func hide_new() -> void:
+	var menu := _menu()
+	if menu != null:
+		_hidden = menu
+		menu.hide()
+
+
 ## True if the game brought its menu back by itself, or opened a new one: then our page has to go.
 func menu_is_back() -> bool:
 	var menu := _menu()

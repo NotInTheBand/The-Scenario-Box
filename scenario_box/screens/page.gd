@@ -12,6 +12,8 @@ extends CanvasLayer
 
 signal play(pack: String, scenario: String)
 signal closed
+## The player wants to make a scenario of their own.
+signal build
 
 const LIST_WIDE := 400.0
 
@@ -70,7 +72,11 @@ func _ready() -> void:
 	foot.add_child(back)
 	var keys: Label = look.label(look.say("page.keys"), 13, look.FAINT, 500)
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	var own: Button = look.button(look.say("page.build"))
+	own.pressed.connect(func() -> void: build.emit())
+	foot.add_child(own)
 	fill()
 
 

@@ -1,0 +1,518 @@
+extends RefCounted
+## What the mouse does on the map: choosing, moving, turning, bending lines, drawing new things, placing copies.
+## Everything it changes goes through the window's `edits`, one step for one movement of the hand.
+
+const NEAR := 9.0          # pixels
+const HAND_HELD := 5.0     # pixels before a press counts as a drag
+const DARK := Color("2a2622")
+
+var desk                   # the window: what is open, chosen and visible
+var view: Control
+var look: RefCounted
+var symbols: RefCounted
+
+## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "aim", "free" (drawing by hand), "press"
+var doing := ""
+var draft := PackedVector2Array()        # the line or outline being drawn
+var placing := {}                        # a copy at the pointer: {piece, turn, mirrored, edits}
+var point := -1                          # the chosen point of the one chosen line
+var pointer := Vector2.ZERO              # on the control
+var snapped := {}
+
+var _from := Vector2.ZERO                # where the press was, on the control
+var _from_map := Vector2.ZERO
+var _grabbed := ""
+var _offset := Vector2.ZERO
+var _around := Vector2.ZERO
+var _turned := 0.0
+var _new := ""
+var _between := 0
+var _band_before := []
+var _space := false
+var _right_moved := false
+
+
+func busy() -> bool:
+	return doing != "" or not draft.is_empty() or not placing.is_empty()
+
+
+## Everything unfinished is dropped. Says whether there was anything.
+func stop() -> bool:
+	var had := busy()
+	if doing in ["move", "point", "turn", "aim"]:
+		desk.edits.cancel()
+	doing = ""
+	draft.clear()
+	placing = {}
+	_new = ""
+	view.refresh_over()
+	return had
+
+
+func input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		pointer = event.position
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				if event.pressed:
+					view.zoom_by(1.18, event.position)
+				return true
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed:
+					view.zoom_by(1.0 / 1.18, event.position)
+				return true
+			MOUSE_BUTTON_MIDDLE:
+				if event.pressed and doing == "":
+					doing = "pan"
+				elif not event.pressed and doing == "pan":
+					doing = ""
+				return true
+			MOUSE_BUTTON_RIGHT:
+				_right(event)
+				return true
+			MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					_press(event)
+				else:
+					_release(event)
+				view.refresh_over()
+				return true
+	elif event is InputEventMouseMotion:
+		var by: Vector2 = event.position - pointer
+		pointer = event.position
+		_motion(event, by)
+		view.refresh_over()
+		return true
+	return false
+
+
+func hold_space(down: bool) -> void:
+	_space = down
+
+
+# --- Pressing ------------------------------------------------------------------------------------
+
+func _press(event: InputEventMouseButton) -> void:
+	_from = event.position
+	_from_map = view.to_map(event.position)
+	if _space:
+		doing = "pan"
+		return
+	if doing != "":
+		return
+	if not placing.is_empty():
+		_place_copy(event)
+		return
+	if desk.tool.layer != "":
+		_press_with_tool(event)
+		return
+	point = -1
+	var handle := _handle_at(event.position)
+	if handle.begins_with("turn"):
+		doing = "turn"
+		_around = _middle_of_chosen()
+		_turned = 0.0
+		desk.edits.begin(desk.say("do.turn"))
+		desk.own_chosen()
+		return
+	if handle.begins_with("point:"):
+		point = int(handle.get_slice(":", 1))
+		if event.double_click and desk.remove_point(desk.chosen[0], point):
+			point = -1
+			return
+		doing = "point"
+		desk.edits.begin(desk.say("do.bend"))
+		desk.own_chosen()
+		return
+	if handle.begins_with("between:"):
+		# Pulling at the small mark between two points makes a new one there.
+		_between = int(handle.get_slice(":", 1))
+		doing = "between"
+		return
+	var id: String = desk.thing_at(_from_map, NEAR / view.zoom)
+	if id == "":
+		doing = "band"
+		_band_before = desk.chosen.duplicate() if event.shift_pressed or event.ctrl_pressed else []
+		desk.choose(_band_before)
+		return
+	if event.shift_pressed or event.ctrl_pressed:
+		desk.choose_also(id)
+		return
+	if not id in desk.chosen:
+		# Double click reaches one thing inside a placed piece.
+		desk.choose([id] if event.double_click or event.alt_pressed else desk.edits.with_parts([id]))
+	elif event.double_click:
+		desk.choose([id])
+	_grabbed = id
+	_offset = desk.hold_of(id) - _from_map
+	doing = "press"
+
+
+func _press_with_tool(event: InputEventMouseButton) -> void:
+	var at := _snap(event.position, event)
+	var layer: String = desk.tool.layer
+	if layer == "changes":
+		var house: Dictionary = desk.house_at(_from_map)
+		if house.is_empty():
+			desk.tell(desk.say("hint.no_house"))
+		else:
+			desk.change_house(house)
+		return
+	match desk.tool_shape():
+		"line", "area":
+			if event.double_click and draft.size() > 1:
+				finish_draft()
+				return
+			if draft.size() > 2 and desk.tool_shape() == "area" and view.to_screen(draft[0]).distance_to(event.position) < NEAR + 2.0:
+				finish_draft()
+				return
+			if draft.is_empty() or draft[-1].distance_to(at) * view.zoom > 3.0:
+				draft.append(at)
+			doing = "free"
+		_:
+			desk.edits.begin(desk.say("do.add", {"what": desk.kind_name(layer, desk.tool.kind)}))
+			_new = desk.add_with_tool(at)
+			if _new == "":
+				desk.edits.cancel()
+				if desk.edits.why != "":
+					desk.tell(desk.edits.why)
+				return
+			doing = "aim"
+
+
+func finish_draft() -> void:
+	var line := draft.duplicate()
+	draft.clear()
+	doing = ""
+	var least := 3 if desk.tool_shape() == "area" else 2
+	if line.size() >= least:
+		desk.add_line_with_tool(line)
+	view.refresh_over()
+
+
+func undo_draft() -> void:
+	if not draft.is_empty():
+		draft.remove_at(draft.size() - 1)
+		view.refresh_over()
+
+
+# --- Moving --------------------------------------------------------------------------------------
+
+func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
+	desk.pointer_moved(view.to_map(event.position))
+	if doing == "pan":
+		view.pan(by)
+		return
+	if event.button_mask & MOUSE_BUTTON_MASK_RIGHT and not _right_moved:
+		_right_moved = _from.distance_to(event.position) > HAND_HELD
+	if event.button_mask & MOUSE_BUTTON_MASK_RIGHT and _right_moved:
+		view.pan(by)
+		return
+	if doing == "press" and _from.distance_to(event.position) > HAND_HELD:
+		doing = "move"
+		desk.edits.begin(desk.say("do.move_one" if desk.chosen.size() == 1 else "do.move", {"count": desk.chosen.size()}))
+		desk.own_chosen()
+	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
+		doing = "point"
+		point = _between
+		desk.edits.begin(desk.say("do.bend"))
+		desk.own_chosen()
+		desk.edits.add_point(desk.chosen[0], point, _from_map)
+	match doing:
+		"move":
+			var target: Vector2 = _snap(event.position, event, desk.chosen, _offset)
+			var step: Vector2 = target - desk.hold_of(_grabbed)
+			if step.length() > 0.04:
+				desk.edits.move(desk.chosen, step)
+		"point":
+			var line: PackedVector2Array = desk.points_of(desk.chosen[0])
+			var at := _snap(event.position, event, desk.chosen)
+			if event.shift_pressed and line.size() > 1:
+				at = _straight(line[point - 1 if point > 0 else 1], at)
+			desk.edits.set_point(desk.chosen[0], point, at)
+		"turn":
+			var now := rad_to_deg((view.to_map(event.position) - _around).angle()) + 90.0
+			var step: float = desk.edits.turn_step(desk.chosen)
+			if step < 90 and not event.alt_pressed:
+				step = 15.0
+			now = snappedf(now, step)
+			var more := wrapf(now - _turned, -180.0, 180.0)
+			if absf(more) >= 0.99:
+				desk.edits.turn(desk.chosen, more, _around)
+				_turned = now
+		"aim":
+			if _from.distance_to(event.position) > HAND_HELD * 2.0:
+				desk.aim(_new, view.to_map(event.position), event.alt_pressed)
+		"free":
+			if _from.distance_to(event.position) > HAND_HELD * 2.0:
+				var p: Vector2 = view.to_map(event.position)
+				if draft[-1].distance_to(p) * view.zoom > 6.0:
+					draft.append(p)
+					_free_hand = true
+		_:
+			if desk.tool.layer != "" or not placing.is_empty():
+				_snap(event.position, event)
+			else:
+				snapped = {}
+
+
+var _free_hand := false
+
+
+func _release(event: InputEventMouseButton) -> void:
+	match doing:
+		"band":
+			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))
+			if _from.distance_to(event.position) > HAND_HELD:
+				desk.choose_in(area, _band_before)
+		"move", "point", "turn":
+			desk.edits.finish()
+		"press":
+			# A click without a drag on one of several: now only this one.
+			if desk.chosen.size() > 1 and not event.double_click:
+				desk.choose(desk.edits.with_parts([_grabbed]))
+		"aim":
+			desk.edits.finish()
+			desk.choose([_new])
+			_new = ""
+		"free":
+			if _free_hand:
+				_free_hand = false
+				doing = ""
+				draft = _simple(draft, 5.0 / view.zoom)
+				# One long pull is a whole line. For an outline it has to come round again.
+				finish_draft()
+				return
+	if doing != "":
+		doing = ""
+
+
+func _right(event: InputEventMouseButton) -> void:
+	if event.pressed:
+		_from = event.position
+		_right_moved = false
+		return
+	if _right_moved:
+		return
+	if not draft.is_empty():
+		finish_draft()
+	elif not placing.is_empty():
+		stop()
+	elif desk.tool.layer != "":
+		desk.take_tool("", "")
+	elif doing == "":
+		var at: Vector2 = view.to_map(event.position)
+		var id: String = desk.thing_at(at, NEAR / view.zoom)
+		if id != "" and not id in desk.chosen:
+			desk.choose(desk.edits.with_parts([id]))
+		desk.open_menu(event.position, at)
+
+
+# --- Copies --------------------------------------------------------------------------------------
+
+func hold_copy(piece: Dictionary) -> void:
+	stop()
+	desk.take_tool("", "")
+	placing = {"piece": piece, "turn": 0, "mirrored": false}
+	_lay_out()
+
+
+func turn_copy(degrees: int) -> void:
+	placing.turn = posmod(placing.turn + degrees, 360)
+	_lay_out()
+
+
+func mirror_copy() -> void:
+	placing.mirrored = not placing.mirrored
+	_lay_out()
+
+
+# The copy lies on a map of its own first, so what is shown is what will be placed.
+func _lay_out() -> void:
+	placing.edits = desk.lay_out(placing.piece, placing.turn, placing.mirrored)
+	view.refresh_over()
+
+
+func _place_copy(event: InputEventMouseButton) -> void:
+	var at := _snap(event.position, event)
+	var ids: Array = desk.place_piece(placing.piece, at, placing.turn, placing.mirrored)
+	if ids.is_empty():
+		if desk.edits.why != "":
+			desk.tell(desk.edits.why)
+	elif not event.shift_pressed:
+		placing = {}
+		desk.choose(ids)
+
+
+# --- Snapping ------------------------------------------------------------------------------------
+
+func _snap(at: Vector2, event: InputEventWithModifiers, without := [], offset := Vector2.ZERO) -> Vector2:
+	var p: Vector2 = view.to_map(at) + offset
+	if event.shift_pressed and not draft.is_empty():
+		snapped = {}
+		return _straight(draft[-1], p)
+	snapped = desk.snap(p, NEAR / view.zoom, without, event.alt_pressed)
+	return snapped.at
+
+
+# In steps of 15 degrees from the last point.
+func _straight(from: Vector2, to: Vector2) -> Vector2:
+	var way := to - from
+	return from + Vector2.from_angle(snappedf(way.angle(), PI / 12.0)) * way.length()
+
+
+## Leaves out points that lie almost on the line between their neighbours.
+static func _simple(line: PackedVector2Array, room: float) -> PackedVector2Array:
+	if line.size() < 3:
+		return line
+	while true:
+		var out := _thin(line, room)
+		if out.size() <= 60:
+			return out
+		room *= 1.5
+	return line
+
+
+static func _thin(line: PackedVector2Array, room: float) -> PackedVector2Array:
+	var keep := {0: true, line.size() - 1: true}
+	var open := [[0, line.size() - 1]]
+	while not open.is_empty():
+		var part: Array = open.pop_back()
+		var far := 0.0
+		var which := -1
+		for i in range(part[0] + 1, part[1]):
+			var d := line[i].distance_to(Geometry2D.get_closest_point_to_segment(line[i], line[part[0]], line[part[1]]))
+			if d > far:
+				far = d
+				which = i
+		if far > room:
+			keep[which] = true
+			open.append([part[0], which])
+			open.append([which, part[1]])
+	var out := PackedVector2Array()
+	for i in line.size():
+		if keep.has(i):
+			out.append(line[i])
+	return out
+
+
+# --- Handles -------------------------------------------------------------------------------------
+
+func _middle_of_chosen() -> Vector2:
+	return desk.bounds_of_chosen().get_center()
+
+
+func _turn_handle() -> Vector2:
+	var area: Rect2 = view.put() * desk.bounds_of_chosen()
+	return Vector2(area.get_center().x, area.position.y - 34.0).round()
+
+
+func _bends() -> bool:
+	return desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]
+
+
+func _handle_at(at: Vector2) -> String:
+	if desk.chosen.is_empty() or desk.chosen_locked():
+		return ""
+	if _bends():
+		var line: PackedVector2Array = view.put() * desk.points_of(desk.chosen[0])
+		for i in line.size():
+			if line[i].distance_to(at) < NEAR:
+				return "point:%d" % i
+		for i in line.size() if desk.shape_of(desk.chosen[0]) == "area" else line.size() - 1:
+			var next := line[(i + 1) % line.size()]
+			if line[i].distance_to(next) > 44.0 and line[i].lerp(next, 0.5).distance_to(at) < NEAR - 1.0:
+				return "between:%d" % (i + 1)
+	if desk.can_turn() and _turn_handle().distance_to(at) < NEAR + 3.0:
+		return "turn"
+	return ""
+
+
+# --- Drawing -------------------------------------------------------------------------------------
+
+func draw(on: Control) -> void:
+	var put: Transform2D = view.put()
+	if not desk.chosen.is_empty() and not doing in ["aim"]:
+		_draw_handles(on, put)
+	if not draft.is_empty():
+		_draw_draft(on, put)
+	elif desk.tool.layer != "" and doing == "" and desk.pointer_inside:
+		_draw_next(on)
+	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
+		var at: Vector2 = snapped.get("at", view.to_map(pointer))
+		var there := put * Transform2D(0.0, at)
+		for id in placing.edits.ids():
+			symbols.draw(on, desk.layer_of(id), placing.edits.entry(id), there, "ghost")
+	if doing == "band":
+		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
+		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))
+		on.draw_rect(box, symbols.CHOSEN, false, 1.0)
+	if doing == "turn":
+		view.write(on, pointer + Vector2(0, -22), "%d°" % roundi(wrapf(_turned, 0, 360)))
+	if snapped.get("to", "") in ["road", "point", "edge", "trench"] and (desk.tool.layer != "" or doing in ["move", "point"] or not placing.is_empty()):
+		on.draw_arc(view.to_screen(snapped.at), 8.0, 0, TAU, 24, symbols.CHOSEN, 2.0, true)
+
+
+func _draw_handles(on: Control, put: Transform2D) -> void:
+	if desk.chosen_locked():
+		return
+	if _bends():
+		var line: PackedVector2Array = put * desk.points_of(desk.chosen[0])
+		for i in line.size() if desk.shape_of(desk.chosen[0]) == "area" else line.size() - 1:
+			var next := line[(i + 1) % line.size()]
+			if line[i].distance_to(next) > 44.0:
+				on.draw_circle(line[i].lerp(next, 0.5), 3.6, Color.WHITE, true, -1, true)
+				on.draw_arc(line[i].lerp(next, 0.5), 3.6, 0, TAU, 16, DARK, 1.2, true)
+		for i in line.size():
+			var box := Rect2(line[i] - Vector2(4.5, 4.5), Vector2(9, 9))
+			on.draw_rect(box, symbols.CHOSEN if i == point else Color.WHITE)
+			on.draw_rect(box, DARK, false, 1.4)
+	if desk.chosen.size() > 1:
+		on.draw_rect((put * desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
+	if desk.can_turn() and doing != "move":
+		var at := _turn_handle()
+		on.draw_line(at, at + Vector2(0, 22), DARK, 1.2, true)
+		on.draw_circle(at, 7.0, Color.WHITE, true, -1, true)
+		on.draw_arc(at, 7.0, 0, TAU, 24, DARK, 1.4, true)
+		on.draw_arc(at, 3.2, -0.5, 3.8, 12, DARK, 1.4, true)
+
+
+func _draw_draft(on: Control, put: Transform2D) -> void:
+	var line := draft.duplicate()
+	var next: Vector2 = snapped.get("at", view.to_map(pointer))
+	if doing != "free" and desk.pointer_inside:
+		line.append(next)
+	if line.size() > 1:
+		if desk.tool_shape() == "area":
+			var out: PackedVector2Array = put * line
+			if out.size() > 2:
+				out.append(out[0])
+			on.draw_polyline(out, symbols.CHOSEN, 2.0, true)
+		else:
+			symbols.draw(on, desk.tool.layer, desk.entry_with_tool(line), put, "ghost")
+			on.draw_polyline(put * line, Color(symbols.CHOSEN, 0.8), 1.2, true)
+	if not _free_hand:
+		for p in draft:
+			var box := Rect2(put * p - Vector2(4, 4), Vector2(8, 8))
+			on.draw_rect(box, Color.WHITE)
+			on.draw_rect(box, DARK, false, 1.4)
+		if line.size() > draft.size():
+			var long := draft[-1].distance_to(next)
+			if long * view.zoom > 30.0:
+				view.write(on, put * draft[-1].lerp(next, 0.5) + Vector2(0, -14), "%d m" % roundi(long))
+
+
+func _draw_next(on: Control) -> void:
+	var at: Vector2 = snapped.get("at", view.to_map(pointer))
+	match desk.tool_shape():
+		"line", "area":
+			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)
+		_:
+			if desk.tool.layer == "changes":
+				var house: Dictionary = desk.house_at(view.to_map(pointer))
+				if not house.is_empty():
+					on.draw_rect((view.put() * desk.map_data.footprint(house)).grow(3.0), symbols.CHOSEN, false, 2.0)
+				return
+			var entry: Dictionary = desk.entry_with_tool(PackedVector2Array([at]))
+			if not entry.is_empty():
+				symbols.draw(on, desk.tool.layer, entry, view.put(), "ghost")

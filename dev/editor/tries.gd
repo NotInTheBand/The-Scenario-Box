@@ -926,6 +926,7 @@ func _four_wishes(at: Vector2) -> void:
 				await t.shot("assistant-sees-" + view)
 	ok("both triggers show as sentences, nodes and script, and none of it changes the mission", shown and JSON.stringify(edits.scenario) == before)
 	sheet.show_as("lines")
+	await layer("groups")      # the window remembers it for the tries after this one
 	await escape(3)
 	await t.key(KEY_1, true)
 

@@ -477,6 +477,7 @@
   "together.advice.no_place": "They don't have a place on the side of their role yet: {names}. If you start now, they may not get in.",
   "together.advice.empty_ai": "Nobody plays {roles}. If you start now, the AI does.",
   "together.advice.empty_leave_out": "Nobody plays {roles}. If you start now, that part is left out.",
+  "together.advice.empty_side": "Nobody plays for {side}, so the other side wins a few seconds after the start.",
   "together.advice.empty_other": "Nobody plays {roles}. If you start now, another player gets those troops.",
   "together.advice.buildings": "This scenario puts buildings on the map. Nobody has tried yet whether those who join see them.",
   "together.mods": "Other mods",

@@ -289,7 +289,8 @@ func role_in(c: Computer, seat: String) -> Dictionary:
 func test_picking_a_role() -> void:
 	var all_ := ridge(["Oskar"], {"tanks": {"side": "west", "name": "Tank platoon", "if_empty": "ai"}, "voss": {"side": "east", "name": "Colonel Voss"}})
 	var h: Computer = all_[0]; var g: Computer = all_[1]
-	is_true(h.room.seat_of(HOST) == "commander" and h.room.seat_of(2) == "scouts" and g.room.seat_of(2) == "scouts", "everybody has a role at first")
+	is_true(h.room.seat_of(HOST) == "commander" and h.room.seat_of(2) == "voss" and g.room.seat_of(2) == "voss", "everybody has a role at first, on the side with fewer people")
+	g.room.sit("scouts"); pass_time(2.0)
 	var r := role_in(g, "commander")
 	is_true(r.name == "Commander Riker" and r.kind == "Character" and r.about.size() == 2 and r.who == "Mira" and r.face and r.empty == "ai", "all about a role: %s" % r)
 	is_true(r.choices.size() == 1 and r.choices[0].name == "Riker brings" and r.choices[0].of[0] == {"answer": "medic", "name": "A second medic", "about": "More of the wounded come back."} and r.picks == {"brings": "medic"}, "with its choice: %s" % [r])
@@ -316,12 +317,12 @@ func test_picking_a_role() -> void:
 func test_the_host_decides() -> void:
 	var all_ := ridge(["Oskar", "Ines"], {"tanks": {"side": "west", "name": "Tank platoon"}, "voss": {"side": "east", "name": "Colonel Voss"}})
 	var h: Computer = all_[0]; var g: Computer = all_[1]; var i: Computer = all_[2]
-	is_true(h.room.seat_of(3) == "tanks", "Ines has the third")
-	g.room.sit("scouts"); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "voss" and h.room.seat_of(3) == "scouts", "the sides fill evenly")
+	i.room.sit("tanks"); pass_time(2.0); g.room.sit("scouts"); pass_time(2.0)
 	var oskar: int = person(h, "Oskar").number
 	is_true(h.room.cast_do({"do": "give", "number": oskar, "seat": "tanks"}) == "", "gives"); pass_time(2.0)
 	is_true(h.room.seat_of(2) == "tanks" and h.room.seat_of(3) == "scouts" and i.room.seat_of(3) == "scouts", "two swap")
-	is_true(g.room.view().given == ["The Quiet Ones", "Tank platoon"] and not g.room.view().may_pick and i.room.view().given == [], "Oskar is told: %s" % [g.room.view().given])
+	is_true(g.room.view().given == ["The Quiet Ones", "Tank platoon"] and not g.room.view().may_pick and i.room.view().given == ["Tank platoon", "The Quiet Ones"], "both are told: %s" % [g.room.view().given])
 	g.room.sit("voss"); pass_time(2.0)
 	is_true(h.room.seat_of(2) == "tanks" and person(h, "Oskar").wish == "Colonel Voss" and g.room.view().given == [], "a wish doesn't undo it")
 	h.room.cast_do({"do": "keep", "number": oskar, "on": false}); pass_time(2.0)
@@ -330,7 +331,7 @@ func test_the_host_decides() -> void:
 	h.room.cast_do({"do": "give", "number": oskar, "seat": ""}); pass_time(2.0)
 	is_true(h.room.seat_of(2) == "" and g.room.seat_of(2) == "" and not g.room.view().may_pick and h.room.view().advice.any(func(a): return a[0] == "together.advice.no_seat"), "without a role")
 	h.room.cast_do({"do": "give", "number": oskar, "seat": "commander"}); pass_time(2.0)
-	is_true(h.room.seat_of(2) == "commander" and h.room.seat_of(HOST) == "tanks", "and the host's own, too. Whoever loses one gets a free one")
+	is_true(h.room.seat_of(2) == "commander" and h.room.seat_of(HOST) == "tanks", "and the host's own, too. Whoever loses one gets a free one on the same side")
 	h.room.cast_do({"do": "pick", "number": oskar, "choice": "brings", "answer": "gun"}); pass_time(1.0)
 	g.room.sit("commander", {"brings": "engineers"}); pass_time(2.0)
 	is_true(role_in(g, "commander").picks.brings == "gun", "also what is inside of it")
@@ -341,6 +342,26 @@ func test_the_host_decides() -> void:
 	is_true(h.room.seat_of(3) == "scouts" and h.room.view().by_host, "and nobody else")
 	meeting.members.erase(3); pass_time(1.0)
 	is_true(role_in(h, "scouts").free, "somebody who leaves makes room")
+
+
+func test_players_on_both_sides() -> void:
+	var folder := home + "/mill/two_sides"
+	copy(ProjectSettings.globalize_path("res://dev/tests/two_sides"), folder)
+	var h := computer(HOST, "Host"); h.room.open(folder, "mill"); come_in(h, "Mira"); pass_time(1.0)
+	var told := func() -> Array: return h.room.view().advice.map(func(a): return a[0])
+	is_true("together.advice.empty_ai" in told.call() and not "together.advice.empty_side" in told.call(), "the AI plays an empty side")
+	var g := computer(2, "Bo"); g.packs = [folder]; come_in(g, "Bo"); pass_time(6.0)
+	is_true(h.room.seat_of(HOST) == "hale" and g.room.seat_of(2) == "voss", "two people play against each other")
+	is_true(meeting.data.sbx_kind == "versus" and meeting.members[2].seat.begins_with("e"), "also for the list and the game: %s" % [meeting.members[2]])
+	is_true(h.room.start() == "" and h.lobby.waited == 1 and h.said.back().seat == "hale" and h.said.back().seats == ["voss"], "both are waited for")
+	h.room.match_over(); g.room.match_over(); pass_time(1.0)
+	var file := folder + "/scenarios/mill.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s.seats.voss.if_empty = "guns"; s.seats["guns"] = {"side": "east", "name": "Guns", "if_empty": "leave_out"}
+	put(file, JSON.stringify(s, "", false)); h.room.choose(folder, "mill"); pass_time(8.0)
+	is_true(not "together.advice.empty_side" in told.call(), "somebody is there")
+	meeting.members.erase(2); pass_time(2.0)
+	is_true(h.room.view().advice.has(["together.advice.empty_side", {"side": "East"}]), "a side that would be empty: %s" % [h.room.view().advice])
 
 
 # Two scenarios of a pack have the same fingerprint and may have roles of the same name. A wish is for one of them.

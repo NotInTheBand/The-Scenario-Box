@@ -7,8 +7,10 @@ extends RefCounted
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
-const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people"]}
+const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people", "posts"]}
 const FIELDS := {
+	"places": {"around": "who", "seen_by": "group"},
+	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"seats": {"side": "side", "if_empty": "seat"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
 	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},

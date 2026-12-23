@@ -176,6 +176,12 @@ func test_renaming_changes_every_mention() -> void:
 	same(e.entry("events.later").when.since, "riker_dies", "in another event")
 	e.rename("unit_types.watchers", "eyes")
 	same(e.entry("groups.squad").units, ["rifles", "eyes:3", "eyes"], "with the number of men")
+	e.add("places", {"around": "watch", "radius": 60, "seen_by": "patrol"}, "near_them")
+	e.rename("groups.watch", "watchmen")
+	e.rename("groups.patrol", "riders")
+	same(e.entry("places.near_them"), {"around": "watchmen", "radius": 60, "seen_by": "riders"}, "in a place that moves along")
+	e.undo()
+	e.undo()
 	same(e.rename("groups.watch", "patrol"), "", "a name that is taken")
 	same(e.rename("groups.watch", "../x"), "", "no name")
 

@@ -22,6 +22,7 @@ func hear(message: Dictionary) -> void:
 				{"name": "size", "text": "Size", "usual": "2", "choices": [{"value": "1", "text": "Small"}, {"value": "2", "text": "Medium"}, {"value": "3", "text": "Large"}]},
 				{"name": "season", "text": "Season", "usual": "W", "choices": [{"value": "W", "text": "Winter"}, {"value": "A", "text": "Autumn"}, {"value": "D", "text": "Desert"}]},
 				{"name": "towns", "text": "Towns", "usual": "some", "choices": [{"value": "few", "text": "Few"}, {"value": "some", "text": "Some"}, {"value": "many", "text": "Many"}]},
+				{"name": "cities", "text": "Cities", "usual": 0, "choices": range(3 if plain.get("settings", {}).get("size") == "1" else 12).map(func(i: int) -> Dictionary: return {"value": i, "text": str(i)})},
 				{"name": "hills", "text": "High ground", "usual": "some", "choices": [{"value": "none", "text": "None"}, {"value": "some", "text": "Some"}, {"value": "much", "text": "Much"}]},
 			]})
 		"roll":

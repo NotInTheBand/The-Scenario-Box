@@ -123,36 +123,9 @@ func _kinds(layer: String, entry: Dictionary) -> void:
 			same.append([kind, desk.kind_name(layer, kind)])
 	if same.size() < 2:
 		return
-	var pick := OptionButton.new()
-	_dress(pick)
-	for one in same:
-		pick.add_item(one[1])
-		if parts.same(one[0], entry.get("kind")):
-			pick.select(pick.item_count - 1)
-	pick.item_selected.connect(func(i: int) -> void: desk.change_kind(desk.chosen[0], same[i][0]))
+	var pick: OptionButton = parts.chooser(same, entry.get("kind"), func(kind: String) -> void: desk.change_kind(desk.chosen[0], kind))
+	pick.custom_minimum_size.x = 178
 	_all.add_child(parts.pair(desk.say("one.kind"), pick))
-
-
-func _dress(pick: OptionButton) -> void:
-	pick.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	pick.focus_mode = Control.FOCUS_NONE
-	pick.custom_minimum_size = Vector2(178, 32)
-	pick.clip_text = true
-	pick.add_theme_font_override("font", look.font(480))
-	pick.add_theme_font_size_override("font_size", 14)
-	for state in ["normal", "hover", "pressed"]:
-		var box: StyleBoxFlat = look.box(parts.DEEP if state == "normal" else Color(1, 1, 1, 0.1), 10, 5)
-		box.set_border_width_all(1)
-		box.border_color = parts.EDGE
-		pick.add_theme_stylebox_override(state, box)
-	var menu := pick.get_popup()
-	menu.add_theme_font_override("font", look.font(480))
-	menu.add_theme_font_size_override("font_size", 14)
-	var back: StyleBoxFlat = look.box(parts.PANEL, 6, 6)
-	back.set_border_width_all(1)
-	back.border_color = parts.EDGE
-	menu.add_theme_stylebox_override("panel", back)
-	menu.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.1), 6, 4))
 
 
 func _rename(id: String, text: String) -> void:

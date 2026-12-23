@@ -47,6 +47,7 @@ func _mod_init(the_api) -> void:
 	editor.said.connect(_edit_said)
 	editor.closed.connect(_open_page)
 	walk.told.connect(_walk_told)
+	battle.maps.told.connect(editor.hear)
 	add_child(editor)
 	set_process(true)
 
@@ -69,7 +70,7 @@ func _load_parts() -> bool:
 	library.language = TranslationServer.get_locale().left(2)
 	return not words_list.is_empty() and screens.setup(func(file): return _part("screens/" + file), words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
-		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of) \
+		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
 		and editor.setup(_part, screens.look, words_list)
 
 
@@ -149,8 +150,7 @@ func _open_editor() -> void:
 func _edit_said(message: Dictionary) -> void:
 	match message.m:
 		"settings", "roll", "survey":
-			# The part that asks the game for its maps isn't there yet.
-			editor.hear({"m": "problem", "ask": message.get("ask", 0), "text": "The Scenario Box can't ask Defilade for maps yet."})
+			battle.maps.hear(message)
 		"walk":
 			walk.use(editor.edits())
 			walk.hear(message)

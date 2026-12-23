@@ -214,6 +214,36 @@ func choice(choices: Array, chosen: Variant, done: Callable, one_line := false) 
 	return made
 
 
+## For more choices than have room side by side.
+func chooser(choices: Array, chosen: Variant, done: Callable) -> OptionButton:
+	var pick := OptionButton.new()
+	pick.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.custom_minimum_size = Vector2(72, 32)
+	pick.clip_text = true
+	pick.add_theme_font_override("font", look.font(480))
+	pick.add_theme_font_size_override("font_size", 14)
+	for state in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = look.box(DEEP if state == "normal" else Color(1, 1, 1, 0.1), 10, 5)
+		box.set_border_width_all(1)
+		box.border_color = EDGE
+		pick.add_theme_stylebox_override(state, box)
+	var menu := pick.get_popup()
+	menu.add_theme_font_override("font", look.font(480))
+	menu.add_theme_font_size_override("font_size", 14)
+	var back: StyleBoxFlat = look.box(PANEL, 6, 6)
+	back.set_border_width_all(1)
+	back.border_color = EDGE
+	menu.add_theme_stylebox_override("panel", back)
+	menu.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.1), 6, 4))
+	for one in choices:
+		pick.add_item(one[1])
+		if same(one[0], chosen):
+			pick.select(pick.item_count - 1)
+	pick.item_selected.connect(func(i: int) -> void: done.call(choices[i][0]))
+	return pick
+
+
 func check(text: String, on: bool, done: Callable) -> Button:
 	var made := button(text, Callable(), "box_on" if on else "box")
 	made.toggle_mode = true

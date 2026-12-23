@@ -6,6 +6,7 @@ signal ask(message: Dictionary)
 signal taken(code: String, survey: Dictionary)
 signal closed
 
+const FEW := 7               # choices that stand side by side
 const MOST_SEEN := 12
 
 var look: RefCounted
@@ -130,10 +131,7 @@ func _ready() -> void:
 func hear(message: Dictionary) -> void:
 	match message.get("m"):
 		"settings":
-			rows = message.get("rows", [])
-			for row in rows:
-				chosen[row.name] = row.get("usual")
-			_fill_settings()
+			_take_rows(message.get("rows", []))
 			if seen.is_empty():
 				roll()
 		"rolled":
@@ -145,6 +143,25 @@ func hear(message: Dictionary) -> void:
 				_waiting = false
 				_wait(str(message.get("text", "")))
 				_roll.disabled = false
+
+
+# How much fits depends on the other settings, so the rows come anew after each change. What was chosen stays
+# if it still fits.
+func _take_rows(now: Array) -> void:
+	var before := chosen.duplicate()
+	for row in now:
+		var values: Array = row.get("choices", []).map(func(c: Dictionary) -> Variant: return c.value)
+		if not values.any(func(v: Variant) -> bool: return parts.same(v, chosen.get(row.name))):
+			var number: bool = chosen.get(row.name) is int or chosen.get(row.name) is float
+			chosen[row.name] = values[-1] if number and not values.is_empty() else row.get("usual")
+	if rows != now or before != chosen:
+		rows = now
+		_fill_settings()
+
+
+func _choose(value: Variant, row: String) -> void:
+	chosen[row] = value
+	ask.emit({"m": "settings", "settings": chosen.duplicate()})
 
 
 func add(code: String, survey: Dictionary) -> void:
@@ -216,7 +233,9 @@ func _fill_settings() -> void:
 		var one: VBoxContainer = look.column(6)
 		one.add_child(look.heading(str(row.get("text", row.name))))
 		var choices: Array = row.get("choices", []).map(func(c: Dictionary) -> Array: return [c.value, str(c.text)])
-		one.add_child(parts.choice(choices, chosen.get(row.name), func(value: Variant) -> void: chosen[row.name] = value))
+		var made: Control = (parts.choice if choices.size() <= FEW else parts.chooser).call(choices, chosen.get(row.name), _choose.bind(row.name))
+		made.size_flags_horizontal = SIZE_FILL if choices.size() <= FEW else SIZE_SHRINK_BEGIN
+		one.add_child(made)
 		_settings.add_child(one)
 	if has_things:
 		_settings.add_child(look.gap(4))

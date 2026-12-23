@@ -88,7 +88,12 @@ func _start_and_picker() -> void:
 	for i in 3:
 		await t.push(say("pick.roll"))
 		await t._wait(0.2)
+	w._picker._choose(8, "cities")
+	await t._wait(0.2)
+	ok("what was chosen stays chosen", t.near(w._picker.chosen.cities, 8))
 	await t.push("Small")
+	await t._wait(0.2)
+	ok("and goes down when the map gets too small for it", t.near(w._picker.chosen.cities, 2))
 	await t.push(say("pick.roll"))
 	await t._wait(0.2)
 	ok("the settings count", w._picker.seen.back().code.begins_with("W1") and w._picker.seen.size() == 5)

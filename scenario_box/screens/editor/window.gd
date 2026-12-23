@@ -307,6 +307,9 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	_close_over()
 	var edits = desk.make_edits.call(scenario)
 	desk.edits = edits
+	# An answer that is still on its way belongs to the scenario before.
+	_ask += 1
+	_late_survey = null
 	desk.survey = {}
 	desk.code_land = {}
 	desk.words_of = files.words
@@ -411,11 +414,16 @@ func _process(seconds: float) -> void:
 		_toast.visible = _toast_left > 0.0
 	if desk.edits == null:
 		return
+	if _late_survey != null and not _is_pressing():
+		var survey: Dictionary = _late_survey
+		_late_survey = null
+		_waiting_survey = false
+		_take_survey(survey)
 	if _things_dirty:
 		_things_dirty = false
 		_mark_chosen()
 		view.refresh()
-		if not hand.busy():
+		if not hand.busy() and not _is_pressing():
 			_fill_layers()
 			_fill_list()
 			_details.fill()
@@ -423,7 +431,7 @@ func _process(seconds: float) -> void:
 			_details.follow()
 			_list_late = true
 		_fill_top()
-	elif _list_late and not hand.busy():
+	elif _list_late and not hand.busy() and not _is_pressing():
 		_list_late = false
 		_fill_layers()
 		_fill_list()
@@ -446,6 +454,12 @@ func _process(seconds: float) -> void:
 			_read_outside()
 
 var _list_late := false
+var _late_survey: Variant = null
+
+
+# Filling a panel anew takes its buttons away, and a click that has only just begun would be lost.
+func _is_pressing() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 ## Is everything in the file? A new scenario, a copy and work that was only kept aren't, even without a change.
@@ -722,7 +736,10 @@ func _fill_side() -> void:
 	var name: Label = look.label(_say("tool.for"), 13, look.SOFT)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(name)
-	row.add_child(parts.choice(side_choices(), desk.side, func(value: String) -> void: desk.side = value, true))
+	row.add_child(parts.choice(side_choices(), desk.side, func(value: String) -> void:
+		desk.side = value
+		if mode == "walking":
+			_tell_tool(), true))
 	_side_box.reset_size()
 
 
@@ -967,8 +984,12 @@ func _tool_changed() -> void:
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
 	view.refresh_over()
 	if mode == "walking":
-		var fields := {"side": desk.side} if desk.tool.layer == "works" else {}
-		said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": fields})
+		_tell_tool()
+
+
+func _tell_tool() -> void:
+	var fields := {"side": desk.side} if desk.tool.layer == "works" else {}
+	said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": fields})
 
 
 func _show_where(p: Vector2) -> void:
@@ -1538,6 +1559,7 @@ func ask_survey() -> void:
 	if str(_table(desk.edits.scenario.get("map")).get("code", "")) == "":
 		return
 	_ask += 1
+	_late_survey = null
 	_waiting_survey = true
 	view.stale = true
 	view.refresh()
@@ -1601,14 +1623,13 @@ func hear(message: Dictionary) -> void:
 				_picker.hear(message)
 		"surveyed":
 			if int(message.get("ask", 0)) == _ask:
-				_waiting_survey = false
-				_take_survey(message.survey)
+				_late_survey = message.survey
 		"loading":
 			if mode == "loading":
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"walking":
 			_set_mode("walking")
-			said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": {}})
+			_tell_tool()
 			said.emit({"m": "chosen", "ids": desk.chosen.duplicate()})
 		"built":
 			_built[str(message.get("id", ""))] = message

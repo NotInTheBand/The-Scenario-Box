@@ -20,6 +20,7 @@ var load_part: Callable          # "story/engine.gd" -> script
 var words_list := {}
 var field
 var war
+var maps                         # maps.gd: new maps, what a map looks like, and loading one
 var land                         # land.gd: what the scenario changes on its map
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var is_ := Is.IDLE
@@ -47,7 +48,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var data_script = load_part.call("format/map_data.gd")
-	if not (field_script is GDScript and war_script is GDScript and land_script is GDScript and data_script is GDScript):
+	var maps_script = load_part.call("game/maps.gd")
+	if not (field_script is GDScript and war_script is GDScript and land_script is GDScript and data_script is GDScript and maps_script is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
@@ -57,7 +59,10 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	map_data.setup(words_list)
 	land = land_script.new()
 	land.setup(field, map_data)
-	return true
+	maps = maps_script.new()
+	maps.log_line.connect(log_line.emit)
+	add_child(maps)
+	return maps.setup(load_part, field)
 
 
 func _ready() -> void:
@@ -115,9 +120,10 @@ func start(message: Dictionary) -> void:
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var words: String = _reader.words(_s.get("title", "")).left(80)
-	if not await field.start(str(_s.map.code), words, _faction(0), _faction(1)):
+	var why: String = await maps.load_map(_s, words, _faction(0), _faction(1), _reader.words)
+	if why != "":
 		if run == _run:
-			await _give_up("The map of this scenario couldn't be loaded.")
+			await _give_up(why)
 		return
 	if run == _run:
 		await _set_up(run)

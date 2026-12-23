@@ -172,6 +172,10 @@ func shot(name: String) -> void:
 		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
 
 
+func near(a: float, b: float) -> bool:
+	return absf(a - b) < 0.01
+
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 

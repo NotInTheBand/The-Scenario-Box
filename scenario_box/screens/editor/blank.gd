@@ -98,6 +98,7 @@ func close() -> void:
 ## `more` are entries that go first, such as "who was noticed".
 func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := false, more := []) -> void:
 	close()
+	_as_it_was = []
 	_kind = kind
 	_done = done
 	_many = (value.duplicate() if value is Array else []) if kind in ["groups", "persons"] else null
@@ -127,6 +128,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 			then.call(got))
 	if writes:
 		_find.text = _as_text(single, value)
+		_as_it_was = [_find.text, value]
 		_find.select_all()
 	_fill()
 
@@ -297,11 +299,15 @@ func _writes() -> bool:
 	return _kind in ["time", "number", "percent", "text", "anything", "sum", "name"]
 
 
+var _as_it_was := []               # [what the field showed at first, the value]
+
 func _take() -> void:
 	var then := _done
 	var one: Variant = _shown[_at] if _at < _shown.size() else null
 	if _writes() and not (_moved or not _find.has_focus()):
-		var value: Variant = _read(_kind, _find.text)
+		# "@bridge.fell" is shown as its words. Whoever only looks at it doesn't write them in its place.
+		var same: bool = _as_it_was.size() == 2 and _as_it_was[1] != null and _find.text == _as_it_was[0]
+		var value: Variant = _as_it_was[1] if same else _read(_kind, _find.text)
 		if value == null:
 			_find.add_theme_color_override("font_color", EMPTY)
 			window.toast(say("blank.not_" + ("time" if _kind == "time" else "number")))

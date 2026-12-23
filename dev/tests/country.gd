@@ -11,12 +11,17 @@ var bad := 0
 func _init() -> void:
 	land = load("res://scenario_box/game/country.gd")
 	maps = load("res://scenario_box/game/maps.gd")
+	_check("both scripts compile", land.can_instantiate() and maps.can_instantiate())
+	if bad > 0:
+		quit(1)
+		return
 	_points()
 	_roads()
 	_rivers()
 	_woods()
 	_order()
 	_half_done()
+	_too_much()
 	_missing()
 	print("All good." if bad == 0 else "%d failed." % bad)
 	quit(mini(bad, 1))
@@ -46,6 +51,7 @@ func _points() -> void:
 func _roads() -> void:
 	var parts: Array = land._split_at(_line([[0, -300], [10, 0], [0, 300]]), [Vector2(0, 5)])
 	_check("a road through a town becomes two", parts.size() == 2 and parts[0][-1] == parts[1][0] and parts[0][-1].distance_to(Vector2(0, 5)) < 15)
+	_check("crossings are counted", land._crossings(_line([[0, -9], [5, 9], [9, -9]]), _line([[-9, 0], [20, 0]]), 13) == 2)
 	_check("a road past a town stays one", land._split_at(_line([[100, -300], [100, 300]]), [Vector2.ZERO]).size() == 1)
 	_check("a road that ends in a town stays one", land._split_at(_line([[0, 0], [0, 300]]), [Vector2(5, 5)]).size() == 1)
 	var line := _line([[0, 0], [200, 0], [200, 200]])
@@ -100,6 +106,38 @@ func _half_done() -> void:
 	var good := {"towns": {"a": {"at": [1, 2], "radius": "big"}}, "plateaus": {"a": {"outline": [[0, 0], [90, 0], [90, 90]], "ramps": [{"at": [0, 0]}, 5]}}}
 	var kept: Dictionary = land.usable(good)
 	_check("what is good stays, without its bad parts", kept.towns.a == {"at": [1, 2]} and kept.plateaus.a.ramps.size() == 1 and kept.size() == 2)
+
+
+func _too_much() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/format/words.json"))
+	_check("the limits are the ones in words.json", land.MOST.keys().all(func(k): return land.MOST[k] == int(words.map.starts[1] if k == "starts" else words.limits[k]))
+		and land.FARTHEST == words.map.halves.values().max() + land.OUTSIDE)
+	var country := {}
+	for layer in land.LAYERS:
+		country[layer] = {}
+		for i in 20000:
+			country[layer]["n%d" % i] = {"at": [i % 500, 5], "points": [[0, 0], [i % 500, 90]], "outline": [[0, 0], [90, 0], [90, 90]]}
+	var ramps := []
+	ramps.resize(50000)
+	ramps.fill({"at": [0, 0]})
+	country.plateaus.n0.ramps = ramps
+	var began := Time.get_ticks_msec()
+	var left_out := []
+	var kept: Dictionary = land.usable(country, land.MOST, land.FARTHEST, left_out)
+	_check("far too much of everything is cut to the limits, and quickly", land.LAYERS.all(func(l): return kept[l].size() == land.MOST[l])
+		and kept.plateaus.n0.ramps.size() == land.MOST_RAMPS and Time.get_ticks_msec() - began < 200)
+	_check("it says what was left out", left_out.size() == land.LAYERS.size() + 1 and left_out.all(func(p): return p.text.contains("left out")))
+	var long := []
+	for i in 65:
+		long.append([i, i % 2])
+	left_out = []
+	kept = land.usable({"roads": {"long": {"points": long}, "far": {"points": [[0, 0], [0, 961]]}, "good": {"points": [[0, 0], [0, 960]]}}}, land.MOST, 960.0, left_out)
+	var wound := []
+	for i in 40:
+		wound.append([-500 + i * 25, 900 if i % 2 else -900])
+	_check("a river that crosses itself or winds without end is left out", land.usable({"rivers": {"loop": {"points": [[0, 0], [90, 0], [90, 90], [50, -50]]},
+		"wound": {"points": wound}, "good": {"points": [[-600, 0], [0, 90], [600, 0]]}}}, land.MOST, 960.0).rivers.keys() == ["good"])
+	_check("lines that are too long or go too far are left out", kept.roads.keys() == ["good"] and left_out.map(func(p): return p.id) == ["country.roads.long", "country.roads.far"])
 
 
 func _missing() -> void:

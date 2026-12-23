@@ -33,19 +33,22 @@ const MOST_SEED := 60466175
 
 var field                       # field.gd
 var maker                       # country.gd
+var map_data                    # map_data.gd, for how much a map may have
 var asks_later := true          # so that the window can show that it is waiting
 
 var _waiting := {}              # kind of question -> the newest one
 var _answering := false
 var _drawn := {}                # what is to be drawn while a battle is loaded
-var _was := []
+var _was := []                  # what is switched while a drawn map is loaded, as it was before
+var _left_out := []             # what of a drawn map is too much or too far away
 
 
-func setup(load_part: Callable, field_, _map_data = null) -> bool:
+func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 	var script = load_part.call("game/country.gd")
 	if not script is GDScript:
 		return false
 	field = field_
+	map_data = map_data_
 	maker = script.new()
 	maker.setup(field.script)
 	return true
@@ -183,7 +186,7 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 	if maker.is_drawn(country):
 		if not _can_draw(s):
 			return _no("Nothing can be drawn on this kind of map: it is one big city.")
-		country = in_order(country, sides)
+		country = in_order(country, sides, Callable(), _reach(s))
 	else:
 		country = {}
 	return _survey_of(gen.played(s), country)
@@ -204,6 +207,8 @@ func _survey_of(settings, country: Dictionary) -> Dictionary:
 		maker.draw(front, settings, country)
 		gen._restore(was)
 	var out: Dictionary = maker.survey(front, settings)
+	if not country.is_empty():
+		out.problems = _left_out + out.problems
 	out["code"] = settings.code()
 	out["game"] = version()
 	return out
@@ -214,10 +219,27 @@ func version() -> String:
 	return str(s.get("VERSION")) if s != null and s.get("VERSION") != null else ""
 
 
+## How much a map may have of everything, from words.json if it is there.
+func _limits() -> Dictionary:
+	var out: Dictionary = maker.MOST.duplicate()
+	if map_data != null:
+		for what in out:
+			out[what] = int(map_data.limits.get(what, out[what]))
+		out.starts = int(map_data.w.get("starts", [2, out.starts])[1])
+	return out
+
+
+## How far from the middle something may lie on this map.
+func _reach(settings) -> float:
+	var halves: Dictionary = map_data.w.get("halves", {}) if map_data != null else {}
+	return float(halves.get(settings.code().substr(1, 1), maker.FARTHEST - maker.OUTSIDE)) + maker.OUTSIDE
+
+
 ## Starting places in the order of the scenario's sides, because the game only counts them. Towns get
 ## the name that is shown, if `say` can look it up.
-func in_order(country: Dictionary, sides: Array, say := Callable()) -> Dictionary:
-	var out: Dictionary = maker.usable(country)
+func in_order(country: Dictionary, sides: Array, say := Callable(), far: float = maker.FARTHEST) -> Dictionary:
+	_left_out = []
+	var out: Dictionary = maker.usable(country, _limits(), far, _left_out)
 	if out.get("starts") is Dictionary:
 		var names: Array = out.starts.keys()
 		var sorted := {}
@@ -268,9 +290,9 @@ func begin(scenario: Dictionary, say := Callable()) -> String:
 	var s = theirs("world/map_gen.gd").from_code(str(map.get("code", "")))
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
-	_drawn = in_order(map.country, sides.keys() if sides is Dictionary else [], say)
+	_drawn = in_order(map.country, sides.keys() if sides is Dictionary else [], say, _reach(s))
 	var slices: GDScript = theirs("core/load_slices.gd")
-	_was = [slices.slice_us]
+	_was = [slices.slice_us, theirs("modes/campaign_build.gd").slice_us]
 	# The shortest slices there are, so that the game does wait before it builds.
 	slices.slice_us = 1
 	theirs("world/front_stage.gd").front = null
@@ -291,9 +313,12 @@ func _look() -> void:
 		return
 	var country := _drawn
 	_drawn = {}
-	_let_go()
+	field.tree.process_frame.disconnect(_look)
+	# The load goes on at its usual pace, which the game sets in both places. `end` gives each its own again.
+	theirs("core/load_slices.gd").slice_us = _was[0]
+	theirs("modes/campaign_build.gd").slice_us = _was[0]
 	maker.draw(stage.front, gen.active, country)
-	for p in maker.problems:
+	for p in _left_out + maker.problems:
 		log_line.emit("%s: %s" % [p.get("id", p.at), p.text])
 	# What the game took from its own land has to come from ours.
 	theirs("world/desert_river_battle.gd").disarm()
@@ -315,5 +340,5 @@ func _let_go() -> void:
 		field.tree.process_frame.disconnect(_look)
 	if not _was.is_empty():
 		theirs("core/load_slices.gd").slice_us = _was[0]
-		theirs("modes/campaign_build.gd").slice_us = _was[0]
+		theirs("modes/campaign_build.gd").slice_us = _was[1]
 		_was = []

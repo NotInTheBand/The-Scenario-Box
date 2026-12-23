@@ -62,7 +62,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	maps = maps_script.new()
 	maps.log_line.connect(log_line.emit)
 	add_child(maps)
-	return maps.setup(load_part, field)
+	return maps.setup(load_part, field, map_data)
 
 
 func _ready() -> void:

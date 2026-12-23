@@ -34,16 +34,24 @@ const PARTS := {
 const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
 const MIDDLE := 40.0            # a town this close to the middle of the map is the town in the middle
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
-const FARTHEST := 5000.0        # metres from the middle; nothing on a map is further away
-const MOST_POINTS := 2000
+## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
+## words.json, which counts if it is there.
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "starts": 6, "line_points": 64}
+const MOST_RAMPS := 12
+const MOST_WOODS := 280         # taken over from the game's own land, so that a maker can still add some
+const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
+const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
 const MEET := 30.0              # a road joins another one if its end is this close to it
 const BRIDGE := 40.0            # water this close to a bridge is under it
 const PAST_EDGE := 390.0        # what lies further outside the map than this isn't told
 const CITY_GROUND := 176         # from the middle of a city to the edge of the ground it takes, as words.json has it
 const SCRAP := 30.0             # m2: a smaller wood is none
-const MOST_IN_LINE := 64        # points of one line, as words.json has it
 const TREES := 1190             # most trees in drawn woods, for each piece of land as big as a small map
 const RAMP_TRIES := 60
+const ALL_RAMP_TRIES := 2000    # for all ramps of a map together
+const MOST_BRIDGES := 13        # with so many, a road is left out
+const ALL_BRIDGES := 60
+const LONGEST := {"road": 6.0, "river": 3.0}    # in lengths from the middle to where nothing may be any more
 const RAMP_LEAST := 8.0         # narrower than this and vehicles can't use it
 const TOWN_SIZES := [40.0, 90.0]
 
@@ -80,34 +88,88 @@ static func is_drawn(country) -> bool:
 
 
 ## Only what is finished enough to be built. In the editor a scenario may be half done.
-static func usable(country: Dictionary) -> Dictionary:
+## What is too much or too far away is left out as well, and told in `left_out`, as in `problems`.
+static func usable(country: Dictionary, most := MOST, far := FARTHEST, left_out := []) -> Dictionary:
 	var out := {}
 	for layer in LAYERS:
 		if not country.get(layer) is Dictionary:
 			continue
 		out[layer] = {}
+		var looked := 0
 		for n in country[layer]:
+			if looked == int(most[layer]):
+				left_out.append({"at": [0.0, 0.0], "text": "There are %d %s. A map can have %d, so the rest is left out." % [country[layer].size(),
+					"starting places" if layer == "starts" else layer, looked]})
+				break
+			looked += 1
 			var x = country[layer][n]
 			if not x is Dictionary:
 				continue
-			x = x.duplicate(true)
-			var good: bool = _is_point(x.get("at"))
-			if layer in ["roads", "rivers"]:
-				good = _are_points(x.get("points"), 2)
-			elif layer in ["woods", "plateaus"]:
-				good = _are_points(x.get("outline"), 3) and _is_area(PackedVector2Array(x.outline.map(to_point)))
-			for number in ["radius", "seed", "width", "density", "level"]:
-				if x.has(number) and not (x[number] is int or x[number] is float):
-					x.erase(number)
-			if layer == "plateaus":
-				x["ramps"] = x.ramps.filter(func(r): return r is Dictionary and _is_point(r.get("at")) and (r.get("width", 14) is int or r.get("width", 14) is float)) if x.get("ramps") is Array else []
-			if good:
-				out[layer][n] = x
+			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline"}.get(layer, "")
+			var points = x.get(line) if line != "" else [x.get("at")]
+			var id := "country.%s.%s" % [layer, n]
+			if points is Array and points.size() > int(most.line_points):
+				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This has %d points. It can have %d, so it is left out." % [points.size(), most.line_points]})
+				continue
+			if not points is Array or points.size() < {"roads": 2, "rivers": 2, "woods": 3, "plateaus": 3}.get(layer, 1) or not points.all(_is_point):
+				continue
+			if not points.all(func(p): return _is_near(p, far)):
+				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This lies too far outside the map, so it is left out."})
+				continue
+			if line == "outline" and not _is_area(PackedVector2Array(points.map(to_point))):
+				continue
+			if layer in ["rivers", "roads"]:
+				var wrong := _wrong_line(PackedVector2Array(points.map(to_point)), far, "river" if layer == "rivers" else "road")
+				if wrong != "":
+					left_out.append({"id": id, "at": points[0].duplicate(), "text": wrong})
+					continue
+			out[layer][n] = _tidy(x, line, layer == "plateaus", far, id, left_out)
 	return out
 
 
+## A copy of one entry with only what is used here, each of the right type.
+static func _tidy(x: Dictionary, line: String, has_ramps: bool, far: float, id: String, left_out: Array) -> Dictionary:
+	var out := {}
+	for f in ["at", line]:
+		if x.has(f):
+			out[f] = x[f].duplicate()
+	for f in ["radius", "seed", "width", "density", "level"]:
+		if _is_number(x.get(f)):
+			out[f] = x[f]
+	for f in ["name", "kind", "side"]:
+		if x.get(f) is String:
+			out[f] = x[f]
+	if has_ramps:
+		var ramps: Array = x.ramps if x.get("ramps") is Array else []
+		if ramps.size() > MOST_RAMPS:
+			left_out.append({"id": id, "at": [0.0, 0.0], "text": "This has %d ramps. It can have %d, so the rest is left out." % [ramps.size(), MOST_RAMPS]})
+		out["ramps"] = ramps.slice(0, MOST_RAMPS).filter(func(r):
+			return r is Dictionary and _is_point(r.get("at")) and _is_near(r.at, far) and _is_number(r.get("width", 14))).map(func(r):
+				return {"at": r.at.duplicate(), "width": r.get("width", 14)})
+	return out
+
+
+## Lines that wind without end keep the game busy for minutes.
+static func _wrong_line(line: PackedVector2Array, far: float, what: String) -> String:
+	var long := 0.0
+	for i in range(1, line.size()):
+		long += line[i - 1].distance_to(line[i])
+		for k in range(i + 2, line.size() if what == "river" else 0):
+			if Geometry2D.segment_intersects_segment(line[i - 1], line[i], line[k - 1], line[k]) != null:
+				return "This river crosses itself, so it is left out."
+	return "This %s is %d m long. On this map it can have %d m, so it is left out." % [what, long, far * LONGEST[what]] if long > far * LONGEST[what] else ""
+
+
+static func _is_number(v) -> bool:
+	return v is int or v is float and is_finite(v)
+
+
 static func _is_point(p) -> bool:
-	return p is Array and p.size() == 2 and p.all(func(v): return (v is int or v is float) and absf(v) < FARTHEST)
+	return p is Array and p.size() == 2 and p.all(_is_number)
+
+
+static func _is_near(p: Array, far: float) -> bool:
+	return maxf(absf(p[0]), absf(p[1])) <= far
 
 
 static func _is_area(line: PackedVector2Array) -> bool:
@@ -115,10 +177,6 @@ static func _is_area(line: PackedVector2Array) -> bool:
 	for p in line:
 		r = r.expand(p)
 	return minf(r.size.x, r.size.y) > 1.0 and not Geometry2D.triangulate_polygon(line).is_empty()
-
-
-static func _are_points(list, least: int) -> bool:
-	return list is Array and list.size() >= least and list.size() <= MOST_POINTS and list.all(_is_point)
 
 
 ## Changes the land in `front` to what is drawn. A layer that isn't drawn stays, unless something drawn
@@ -253,6 +311,10 @@ func _roads(front, roads: Dictionary, o: Vector2) -> void:
 	for i in front.towns():
 		towns.append(front.centre_of(i))
 	towns.append_array(front.depots)
+	var water := []
+	if front.river_net != null:
+		water = front.river_net.courses.map(func(c): return _thin(c.pts, 3.0))
+	var bridges := 0
 	for n in roads:
 		var line := PackedVector2Array()
 		for p in roads[n].points:
@@ -261,6 +323,14 @@ func _roads(front, roads: Dictionary, o: Vector2) -> void:
 				line.append(q)
 		if line.size() < 2:
 			continue
+		# Every bridge takes the game a while.
+		var over := 0
+		for river in water:
+			over += _crossings(line, river, MOST_BRIDGES)
+		if over >= MOST_BRIDGES or bridges + over > ALL_BRIDGES:
+			_say("country.roads." + n, line[0] - o, "This road would need too many bridges, so it is left out. A road can have %d, and all roads together %d." % [MOST_BRIDGES - 1, ALL_BRIDGES])
+			continue
+		bridges += over
 		# Towns and starting places look for roads that end in them, so a road through one becomes two.
 		for part in _split_at(line, towns):
 			lines.append(_even(part))
@@ -269,6 +339,19 @@ func _roads(front, roads: Dictionary, o: Vector2) -> void:
 		t.erase("gen_gate")
 		if not lines.any(func(l): return minf(l[0].distance_to(t.centre), l[-1].distance_to(t.centre)) < 40.0):
 			_beside(t, lines)
+
+
+## How often two lines cross. Stops counting at `enough`.
+static func _crossings(a: PackedVector2Array, b: PackedVector2Array, enough: int) -> int:
+	var count := 0
+	for i in range(1, a.size()):
+		var box := Rect2(a[i - 1], Vector2.ZERO).expand(a[i]).grow(0.1)
+		for k in range(1, b.size()):
+			if box.intersects(Rect2(b[k - 1], Vector2.ZERO).expand(b[k]).grow(0.1)) and Geometry2D.segment_intersects_segment(a[i - 1], a[i], b[k - 1], b[k]) != null:
+				count += 1
+				if count >= enough:
+					return count
+	return count
 
 
 ## A town can also lie beside a road, and its street leads out to it at both ends. Where the drawn roads
@@ -452,10 +535,13 @@ func _plateaus(front, plateaus: Dictionary, o: Vector2) -> void:
 				else "The game can't build a plateau of this shape.")
 			continue
 		ids[n] = got
+	var count := 0
 	for n in ids:
-		var ramps: Array = plateaus[n].get("ramps", [])
-		for i in ramps.size():
-			_ramp(ts, ids[n], ramps[i], o, "country.plateaus.%s" % n)
+		count += plateaus[n].get("ramps", []).size()
+	var tries := clampi(ALL_RAMP_TRIES / maxi(count, 1), 5, RAMP_TRIES)
+	for n in ids:
+		for ramp in plateaus[n].get("ramps", []):
+			_ramp(ts, ids[n], ramp, o, "country.plateaus.%s" % n, tries)
 		if ts.terraces[ids[n]].ramps.is_empty():
 			_say("country.plateaus." + n, ts.terraces[ids[n]].outline[0] - o, "Nobody can get up here: this plateau has no ramp.")
 	if ts.terraces.is_empty():
@@ -495,12 +581,12 @@ func _keep(front, kinds: GDScript):
 
 
 ## The game rolls dice for the shape of a ramp, so roll until one fits the wish.
-func _ramp(ts, id: int, ramp: Dictionary, o: Vector2, name: String) -> void:
+func _ramp(ts, id: int, ramp: Dictionary, o: Vector2, name: String, tries: int) -> void:
 	var at := to_point(ramp.at) + o
 	var width := maxf(float(ramp.get("width", 14)), RAMP_LEAST)
 	var best := -1
 	var best_off := INF
-	for i in RAMP_TRIES:
+	for i in tries:
 		var dice := RandomNumberGenerator.new()
 		dice.seed = i + 1
 		var got: int = ts._lay_slope(id, at, dice, null, width + 1.5)
@@ -619,15 +705,22 @@ func survey(front, settings) -> Dictionary:
 	if front.river_net != null:
 		for i in front.river_net.courses.size():
 			var c = front.river_net.courses[i]
-			land.rivers["river_%d" % (i + 1)] = {"points": to_lists(_thin(c.pts, 1.0), -o), "width": snappedf(c.hw[c.hw.size() / 2] * 2.0, 0.1)}
+			land.rivers["river_%d" % (i + 1)] = {"points": to_lists(_few(c.pts, 1.0), -o), "width": snappedf(c.hw[c.hw.size() / 2] * 2.0, 0.1)}
 		for x in front.river_net.crossings:
 			bridges.append({"at": to_list(x.at - o), "facing": facing(x.dir.orthogonal())})
 	var half: float = gen._map_rect_of(front, settings).size.x * 0.5
+	var woods := []             # [size, what a scenario says about it]
 	for w in front.nature.woods:
 		var shapes: Array = [w.outline] if "outline" in w else _joined(w.outlines()).map(func(line): return _corners(line))
 		for shape in shapes:
 			for part in _tidy_wood(shape, o, half + PAST_EDGE):
-				land.woods["wood_%d" % (land.woods.size() + 1)] = {"outline": to_lists(part, -o), "density": roundi(w.thick * 100) if "outline" in w else 100}
+				woods.append([_size_of(part), {"outline": to_lists(part, -o), "density": roundi(w.thick * 100) if "outline" in w else 100}])
+	# Large maps can have more woods than a scenario may hold. Then the smallest are left out.
+	if woods.size() > MOST_WOODS:
+		woods.sort_custom(func(a, b): return a[0] > b[0])
+		woods.resize(MOST_WOODS)
+	for wood in woods:
+		land.woods["wood_%d" % (land.woods.size() + 1)] = wood[1]
 	if front.terraces != null:
 		for t in front.terraces.terraces:
 			var ramps := []
@@ -659,7 +752,8 @@ static func _tidy_wood(outline: PackedVector2Array, middle: Vector2, far: float)
 				parts.append_array(Geometry2D.offset_polygon(smaller, 0.5))
 		else:
 			parts.append(part)
-	return parts.filter(func(part): return not Geometry2D.is_polygon_clockwise(part) and _size_of(part) >= SCRAP)
+	return parts.filter(func(part): return not Geometry2D.is_polygon_clockwise(part) and _size_of(part) >= SCRAP) \
+		.map(func(part): return _corners(part) if part.size() > MOST.line_points else part)
 
 
 static func _size_of(outline: PackedVector2Array) -> float:
@@ -672,7 +766,7 @@ static func _size_of(outline: PackedVector2Array) -> float:
 ## A line with as few points as it needs, and never more than a scenario may have.
 static func _few(line: PackedVector2Array, off: float) -> PackedVector2Array:
 	var few := _thin(line, off)
-	while few.size() > MOST_IN_LINE:
+	while few.size() > MOST.line_points:
 		off *= 1.5
 		few = _thin(line, off)
 	return few
@@ -817,7 +911,7 @@ static func _corners(line: PackedVector2Array) -> PackedVector2Array:
 		var out := _thin(ring.slice(0, half + 1), room)
 		out.append_array(_thin(ring.slice(half), room).slice(1))
 		out.resize(out.size() - 1)
-		if out.size() <= 64:
+		if out.size() <= MOST.line_points:
 			return out
 		room *= 1.5
 	return line

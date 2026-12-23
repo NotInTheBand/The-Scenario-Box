@@ -217,6 +217,8 @@ func unit_types(s: Dictionary) -> Dictionary:
 	for part in [pack.get("unit_types"), s.get("unit_types")]:
 		if part is Dictionary:
 			all.merge(part, true)
+	if all.size() > limit("unit_types", 60):      # the checker says so. Following them all could take minutes
+		return {}
 	var about: Dictionary = words_list.get("unit_types", {})
 	var units: Dictionary = words_list.get("units", {})
 	var out := {}

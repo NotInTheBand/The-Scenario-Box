@@ -175,6 +175,46 @@ func test_mistakes_are_explained() -> void:
 			check((found[0].text + " " + found[0].fix).contains(m[1]), "%s\n    says: %s %s" % [m[0], found[0].text, found[0].fix])
 
 
+## Slips of people who know another language, and what was left open. What is told has to be on the right line.
+func test_slips_are_told_on_their_line() -> void:
+	var event := "event(\"a\", {\n  when = dead(\"riker\"),\n  run = function(e)\n%s  end,\n})\n"
+	for one in [
+		["    if alive(\"b\") then\n      send(\"b\")\n    wait(3)\n", 4, "missing for this \"if\""],
+		["    if alive(\"b\") then\n      for i = 1, 3 do\n        send(\"b\")\n    end\n", 5, "missing for this \"for\""],
+		["    if alive(\"b\") then\n      wait(1)\n    else if alive(\"c\") then\n      wait(2)\n    end\n", 4, "Write elseif"],
+		["    wait(3)\n    end\n", 6, "too many"],
+		["    waves += 1\n", 4, "waves = waves + "], ["    waves++\n", 4, "waves = waves + 1"],
+		["    if waves = 3 then\n    end\n", 4, "write =="], ["    if waves != 3 then\n    end\n", 4, "~="],
+		["    if alive(\"b\") && alive(\"c\") then\n    end\n", 4, "and waves"], ["    if alive(\"b\") || alive(\"c\") then\n    end\n", 4, "or waves"],
+		["    if !alive(\"b\") then\n    end\n", 4, "not dead"], ["    wait(1) // for the smoke\n", 4, "begins with --"],
+		["    send(“b”)\n", 4, "straight"], ["    for i = 1, 6, 2 do\n    end\n", 4, "up by 1"],
+	]:
+		var text: String = event % one[0]
+		for more in ["", "\nevent(\"b\", { when = dead(\"riker\"), run = function(e) end })\n"]:
+			var found: Array = scripter().read("waves = 0 " + text + more).found
+			check(not found.is_empty() and found[0].line == one[1] and (found[0].text + " " + found[0].fix).contains(one[2]), "%s\n    says: %s" % [text, found.slice(0, 1)])
+	var open: Array = scripter().read((event % "    wait(1)\n").trim_suffix("})\n") + "\nevent(\"b\", { when = dead(\"riker\"), run = function(e) end })").found
+	check(open[0].line == 7 and open[0].text.contains("before this isn't closed"), "an event without its last brackets: %s" % [open])
+	open = scripter().read((event % "    send(e.who)\n").replace("function(e)", "function()")).found
+	check(open[0].line == 4 and open[0].fix.contains("function(e)"), "a function that takes nothing: %s" % [open])
+
+
+## A trigger that isn't finished stays readable: only what is still empty is JSON.
+func test_empty_blanks_dont_hide_the_rest() -> void:
+	var step := {"order": "guard", "do": "attack", "place": null}
+	for e in [
+		{"when": {"dead": "riker"}, "do": [{"wait": "0:05"}, step, {"send": "guard"}]},
+		{"when": {"all": [{"dead": "riker"}, {"gone": null}]}, "do": [{"if": {}, "then": [step, {"wait": "0:05"}]}, {"send": "guard"}]},
+		{"when": {"not": {}}, "do": [{"wait_until": {"dead": null}}, {"while": {"dead": "riker"}, "do": [step]}, {"send": "guard"}]},
+		{"do": [{"send": "guard"}]}, {"do": [], "name": "New"},
+	]:
+		var text: String = scripter().write({"events": {"new": e}})
+		var got: Dictionary = scripter().read(text)
+		check(text.begins_with("event(\"new\", {") and (e["do"].is_empty() or text.contains("    send(\"guard\")\n")), "still a script: " + text)
+		check(got.found.is_empty() and JSON.stringify(got.events, "", true) == JSON.stringify({"new": e}, "", true), "and comes back: %s" % [got])
+	check(not scripter().read("event(\"new\", { run = function(e) end })").found.is_empty(), "an event says when, even if that is nil")
+
+
 func test_names_are_gone_after_their_block() -> void:
 	var event := "event(\"a\", { when = dead(\"riker\"), run = function(e) if alive(\"b\") then local x = 5 wait(x) %s end })"
 	check(not scripter().read(event % "end wait(x)").found.is_empty(), "x is used after its block")

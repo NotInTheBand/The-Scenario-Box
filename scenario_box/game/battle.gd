@@ -48,6 +48,7 @@ var _orders := {}                # group -> order under way
 var _shells := []                # {id, until}
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
+var _around := []                # groups and people whom a place goes along with
 var _clock := 0.0
 var _look := 0.0
 var _begun := false
@@ -278,6 +279,7 @@ func _set_up(run: int) -> void:
 	_shells = []
 	_people = {}
 	_were = {}
+	_around = []
 	_begun = false
 	_paused = false
 	_look = 0.0
@@ -288,6 +290,8 @@ func _set_up(run: int) -> void:
 	for p in _s.get("places", {}).values():
 		if p.has("seen_by"):
 			noticing.look_for(p.seen_by)
+		if p.has("around") and not p.around in _around:
+			_around.append(p.around)
 	var short := []
 	for n in _in_order():
 		if _s.groups[n].get("waits", false) != true:
@@ -820,6 +824,9 @@ func _follow_orders(passed: float) -> void:
 	if _look <= 0.0:
 		_look = LOOK
 		types.keep()
+		# The game may take a body away before anybody asks for the place around it.
+		for n in _around:
+			_middle_of(n)
 		for x in _shells.filter(func(x): return _clock >= x.until):
 			_shells.erase(x)
 			_done(x.id)

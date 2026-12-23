@@ -39,7 +39,9 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 "orlov": { "name": "Sgt. Orlov", "side": "west", "soldier": true, "if_dead": "hale" }
 ```
 
-`soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die).
+`soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die, the older way of writing `"protected": "full"`).
+
+A soldier can be more than a name: `skill`, `temper`, `protected` (`"no"`, `"wounded_only"`, `"full"`), and `leader` (leads the squad from the start, one in each group). [words.md](words.md) explains the choices. At most 40 people with a name are on the field. Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes of the name.
 
 A person is one of the men in their group's `units`. With `"class": "commander"` they are a man of their own instead, made from that [unit type](#unit-types-in-packjson-or-in-a-scenario) or that word from the list of units:
 
@@ -74,9 +76,10 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }` |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"` |
-| `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }` |
+| `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it |
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start) |
 | `unit_types` | Units of your own, see above |
+| `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
 | `talks` | What people say, see below |
@@ -138,6 +141,29 @@ A text that begins with `=` is a sum, wherever a number, a time (then in seconds
 - Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.
 - A group with only vehicles is counted in vehicles, also for `gone`, `half` and `share`.
 - Nothing is true of a group before it was sent, not even `gone` or `half`.
+
+## Posts
+
+```json
+"posts": { "east_command": { "side": "east", "held_by": ["riker", "voss"], "takes": "0:20", "leads": ["guards"], "while_vacant": "hold" } }
+```
+
+A post is a command that somebody takes over. The first of `held_by` who can has it at the start. Whoever is dead, has given up or isn't on the field is out at once, and whoever is badly wounded after `takes`. After another `takes`, the next one who can has it. Nobody gets a post back. If nobody is left, it stays vacant.
+
+With `"while_vacant": "hold"`, the groups of `leads` that the AI leads stop where they are, and go on when somebody takes over. Each stops only once for a gap, so the story can order it about in the meantime and then keeps it. `vacant` and `held` ask about a post.
+
+## Ready-made steps
+
+The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [words.md](words.md) lists them. A scenario uses them like its own, `{ "use": "fall_back", "who": "guards", "to": "ridge" }`. If it has one with the same name, that one counts.
+
+## Noticing
+
+- `notices` asks what soldiers know: `seen` is in sight, `heard` also what they only know roughly. They forget it after some seconds, so an event that needs them to be sure has `stays_true`.
+- In an event whose `when` has `notices` (not inside of a `not`), the steps know `$seen`, the group that was noticed, and `$seen_at`, where. That spot stays where it is, and stands wherever a step wants a place. If the event came about in another way, a step with `$seen` is left out, and the log says so.
+- `$it` is the group that noticed. `warn` tells the others what `$it` knows, so it needs an event that a group set off.
+- `resume` gives a group the order back that it had before the last one, once.
+- `nearest` gives nothing if no group fits. Ask with `if` before using the result.
+- At most 60 groups and people are watched for what they notice. A side counts with all its groups.
 
 ## Goals
 
@@ -206,5 +232,7 @@ The `why` of an `end` step is shown instead of the ending's own `text`.
   "expect": { "ending": "won", "ran": ["counterattack"], "never": ["they_break"] }
 }
 ```
+
+Nobody notices, shoots or gives up by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` and `{ "at": "3:10", "capture": "guards" }`.
 
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

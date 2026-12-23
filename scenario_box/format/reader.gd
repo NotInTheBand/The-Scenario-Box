@@ -154,6 +154,24 @@ func png_size(path: String) -> Vector2i:
 	return Vector2i(at.call(16), at.call(20))
 
 
+## The ready-made steps of the Box that this scenario uses. One of its own with the same name goes before.
+func ready_steps(s: Dictionary) -> Dictionary:
+	var ready: Dictionary = words_list.get("ready", {}).get("own_steps", {})
+	var own: Dictionary = s.own_steps if s.get("own_steps") is Dictionary else {}
+	var out := {}
+	var todo := [s.get("events"), own]
+	while not todo.is_empty():
+		var x = todo.pop_back()
+		if x is Dictionary:
+			var used = x.get("use")
+			if used is String and ready.has(used) and not own.has(used):
+				out[used] = ready[used]
+			todo.append_array(x.values())
+		elif x is Array:
+			todo.append_array(x)
+	return out
+
+
 ## A scenario as the story engine takes it: with its people, remembered values and the length of every line.
 ## Only for a scenario in which the checker found no errors.
 func for_play(scenario: String, campaign := "") -> Dictionary:
@@ -164,6 +182,7 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	var people: Dictionary = pack.get("people", {}).duplicate(true)
 	people.merge(s.get("people", {}), true)
 	s["people"] = people
+	s["own_steps"] = ready_steps(s).duplicate(true).merged(s.get("own_steps", {}))
 	s["unit_types"] = unit_types(s)
 	s["sums"] = sums
 	s.erase("desk")

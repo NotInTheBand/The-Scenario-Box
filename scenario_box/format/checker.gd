@@ -7,12 +7,13 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET", "MADE-UP-CODE"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "desk"]
-const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "desk"]
+const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
+const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name"],
 	"seats": ["side", "name", "if_empty"],
-	"places": ["at", "radius", "path", "name"],
+	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "place", "group", "person", "for", "share"],
@@ -21,6 +22,7 @@ const PARTS := {
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text"],
 	"people": PEOPLE,
+	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
 const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
 const LINE := ["who", "say", "by", "look", "voice"]
@@ -52,6 +54,14 @@ var _remember := {}
 var _blanks := {}           # blanks, counters and results that can be used here, with their kind
 var _deep := 0              # steps inside of steps
 var _in_loop := false
+var _somebody := {}         # spot -> the group or person it hangs on, looked at when all events are known
+var _group_people := {}     # people who are in a group
+var _notice := false        # whether the condition being read has noticed somebody, so that "$seen" means something
+var _noticing := {}         # everyone whose noticing is asked about
+var _caused := true         # whether something can have set off the event
+var _own := {}              # own steps, with those of the Box that are used
+var _ready_made := false    # whether the steps being read come with the Box
+var _turned := false        # inside of a "not"
 var _asked_again := false   # whether this condition is asked many times, so that dice in it would be thrown each time
 var _script                 # script.gd, which reads the sums
 var _sums := {}             # sums that were read
@@ -240,6 +250,10 @@ func _scenario(n: String) -> void:
 	_file = "scenarios/%s.json" % n
 	_s = r.scenarios[n]
 	_seen = {}
+	_own = r.ready_steps(_s).merged(_part("own_steps"))
+	_somebody = {}
+	_noticing = {}
+	_group_people = {}
 	_format(_s)
 	_unknown("", _s, TOP)
 	_text("title", _s.get("title"))
@@ -290,6 +304,7 @@ func _scenario(n: String) -> void:
 	_several("talks", "talks")
 	_several("values", "values")
 	_several("goals", "goals")
+	_several("posts", "posts")
 	_sides_and_seats()
 	_places()
 	_values(_part("values"), "values")
@@ -299,11 +314,13 @@ func _scenario(n: String) -> void:
 	_endings()
 	_stages()
 	_goals()
+	_posts()
 	for t in _part("talks"):
 		_talk("talks.%s" % t, _entry(_part("talks"), t))
 	_own_steps()
 	_events()
 	_groups()
+	_on_the_field()
 	_briefing()
 	_can_end()
 
@@ -367,7 +384,12 @@ func _places() -> void:
 	for n in _part("places"):
 		var at := "places.%s" % n
 		var p := _entry(_part("places"), n)
-		if p.has("path"):
+		var kinds := p.keys().filter(func(k): return k in ["at", "path", "around", "seen_by"])
+		if kinds.size() > 1:
+			_say("error", at, "A place has only one of \"%s\" and \"%s\"." % [kinds[0], kinds[1]])
+		if p.has("around") or p.has("seen_by"):
+			_moving_place(at, p)
+		elif p.has("path"):
 			var path := _list(p.path, at + ".path")
 			if path.size() < 2 or path.size() > r.limit("path_points", 100):
 				_say("error", at, "A path has between 2 and %d points." % r.limit("path_points", 100))
@@ -375,11 +397,71 @@ func _places() -> void:
 				_point(at + ".path", point)
 		elif p.has("at"):
 			_point(at, p.at)
-			var radius = p.get("radius", 30)
-			if not _is_number(radius) or radius < 1 or radius > 5000:
-				_say("error", at + ".radius", "The radius is a number of metres from 1 to 5000.")
+			_radius(at, p)
 		else:
 			_say("error", at, "A place needs \"at\", or \"path\" for a route.")
+
+
+func _radius(at: String, p: Dictionary) -> void:
+	var radius = p.get("radius", 30)
+	if not _is_number(radius) or radius < 1 or radius > 5000:
+		_say("error", at + ".radius", "The radius is a number of metres from 1 to 5000.")
+
+
+## A place that goes where somebody goes, or where somebody last saw an enemy.
+func _moving_place(at: String, p: Dictionary) -> void:
+	_radius(at, p)
+	var who = p.get("around", p.get("seen_by"))
+	if p.has("around"):
+		if not _known(at + ".around", who, _both_of(_part("groups"), _people), "group or person"):
+			return
+		if _part("groups").has(who) and _people.has(who):
+			_say("error", at + ".around", "\"%s\" is the name of a person and of a group. Give one of them another name." % who)
+	elif not _known(at + ".seen_by", who, _part("groups"), "group"):
+		return
+	_somebody[at] = who
+
+
+func _moves(place) -> bool:
+	var p := _entry(_part("places"), place) if place is String and _part("places").has(place) else {}
+	return p.has("around") or p.has("seen_by")
+
+
+## What needs the whole scenario: who is on the field at some time, and how many are watched.
+func _on_the_field() -> void:
+	var soldiers := 0
+	for n in _part("groups"):
+		var leaders := []
+		for p in _list(_entry(_part("groups"), n).get("people", []), "groups.%s.people" % n):
+			if p is String and _people.has(p):
+				_group_people[p] = n
+				soldiers += 1
+				if _is(_entry(_people, p).get("leader"), true):
+					leaders.append(p)
+		if leaders.size() > 1:
+			_say("error", "groups.%s.people" % n, "\"%s\" and \"%s\" are both \"leader\". A group has one." % [leaders[0], leaders[1]])
+	if soldiers > r.limit("people_on_field", 40):
+		_say("error", "groups", "There are %d people with a name in the groups, at most %d." % [soldiers, r.limit("people_on_field", 40)])
+	for at in _somebody:
+		_never_there(at, _somebody[at])
+	var watching := {}
+	for who in _noticing:
+		for n in _part("groups"):
+			if who == n or _is(_entry(_part("groups"), n).get("side"), who):
+				watching[n] = true
+		if _people.has(who):
+			watching[who] = true
+	if watching.size() > r.limit("watched_groups", 60):
+		_say("error", "events", "\"notices\" is asked about %d groups and people, at most %d. Ask about fewer, not about a whole side." % [watching.size(), r.limit("watched_groups", 60)])
+
+
+## What hangs on a group or person who never comes onto the field.
+func _never_there(at: String, who: String) -> void:
+	if _part("groups").has(who):
+		if _is(_entry(_part("groups"), who).get("waits"), true) and not _seen.has("send:" + who):
+			_say("warning", at, "\"%s\" waits, and no event ever sends it, so nothing comes of this." % who)
+	elif _people.has(who) and not _group_people.has(who):
+		_say("warning", at, "\"%s\" is in no group, so nothing comes of this." % who)
 
 
 func _values(values: Dictionary, part: String) -> void:
@@ -431,6 +513,36 @@ func _stages() -> void:
 	for n in _list(_s.get("stages", []), "stages"):
 		if not r.is_name(n):
 			_say("error", "stages", "%s isn't a name." % JSON.stringify(n).left(60))
+
+
+func _posts() -> void:
+	var posts := _part("posts")
+	for n in posts:
+		var at := "posts.%s" % n
+		var p := _entry(posts, n)
+		if p.has("name"):
+			_text(at + ".name", p.name)
+		_known(at + ".side", p.get("side"), _part("sides"), "side")
+		var people := _list(p.get("held_by"), at + ".held_by")
+		if people.is_empty() or people.size() > r.limit("people_in_post", 6):
+			_say("error", at + ".held_by", "Between 1 and %d people can hold a post, one after the other." % r.limit("people_in_post", 6))
+		for i in people.size():
+			var spot := "%s.held_by[%d]" % [at, i]
+			if not _known(spot, people[i], _people, "person"):
+				continue
+			if people.find(people[i]) < i:
+				_say("error", spot, "\"%s\" is in this list twice." % people[i])
+			if not _is(_entry(_people, people[i]).get("soldier"), true):
+				_say("error", spot, "\"%s\" isn't a soldier. Add \"soldier\": true to the person." % people[i])
+			if _side_of(p.get("side")) != "" and _side_of(people[i]) != "" and _side_of(people[i]) != p.side:
+				_say("warning", spot, "\"%s\" belongs to another side." % people[i])
+			_somebody[spot] = people[i]
+		if p.has("takes"):
+			_a_time(at + ".takes", p.takes)
+		if p.has("leads"):
+			_kind(at + ".leads", "groups", p.leads)
+		if p.has("while_vacant"):
+			_kind(at + ".while_vacant", "go_on|hold", p.while_vacant)
 
 
 func _goals() -> void:
@@ -499,7 +611,8 @@ func _groups() -> void:
 		elif g.get("at") is Array:
 			_point(at + ".at", g.at)
 		else:
-			_known(at + ".at", g.get("at"), _part("places"), "place")
+			if _known(at + ".at", g.get("at"), _part("places"), "place") and _moves(g.at):
+				_say("error", at + ".at", "\"%s\" is a place that moves, so nobody can start there." % g.at)
 		if g.has("facing") and (not _is_number(g.facing) or absf(g.facing) > 360):
 			_say("error", at + ".facing", "This is a number of degrees, from 0 to 360.")
 		var units := _list(g.get("units"), at + ".units")
@@ -727,7 +840,8 @@ func _briefing() -> void:
 			_unknown(at, b, ["draw", "from", "to", "at", "ink", "text"])
 			_known(at + ".draw", b.draw, _as_set(["arrow", "circle", "cross"]), "drawing")
 			for key in (["from", "to"] if b.draw is String and b.draw == "arrow" else ["at"]):
-				_known("%s.%s" % [at, key], b.get(key), _part("places"), "place")
+				if _known("%s.%s" % [at, key], b.get(key), _part("places"), "place") and _moves(b[key]):
+					_say("error", "%s.%s" % [at, key], "\"%s\" is a place that moves. In the briefing it isn't anywhere yet." % b[key])
 			if b.has("ink"):
 				_known(at + ".ink", b.ink, w.inks, "ink")
 			if b.has("text"):
@@ -739,9 +853,10 @@ func _briefing() -> void:
 # --- Events and steps
 
 func _own_steps() -> void:
-	var own := _part("own_steps")
+	var own := _own
 	for n in own:
 		var at := "own_steps.%s" % n
+		_ready_made = not _part("own_steps").has(n)
 		var o := _entry(own, n)
 		_labels(at, o)
 		_blanks = _dict(o, "blanks", at + ".blanks").duplicate()
@@ -753,6 +868,7 @@ func _own_steps() -> void:
 		_steps(at + ".do", o.get("do"))
 		if _calls_itself(n, n, {}):
 			_say("error", at, "This own step uses itself, so it would never finish.")
+	_ready_made = false
 	_blanks = {}
 	_it = false
 
@@ -761,10 +877,10 @@ const TAKEN := ["it", "seen", "seen_at", "meanwhile", "as", COMMENT]
 
 
 func _calls_itself(from: String, look_for: String, seen: Dictionary) -> bool:
-	if seen.has(from) or not _part("own_steps").has(from):
+	if seen.has(from) or not _own.has(from):
 		return false
 	seen[from] = true
-	for step in _all_steps(_entry(_part("own_steps"), from).get("do")):
+	for step in _all_steps(_entry(_own, from).get("do")):
 		if step.get("use") is String and (step.use == look_for or _calls_itself(step.use, look_for, seen)):
 			return true
 	return false
@@ -793,6 +909,8 @@ func _events() -> void:
 			_say("error", at, "This event has no condition. Add \"when\".")
 		else:
 			_asked_again = true
+			_notice = false
+			_turned = false
 			_condition(at + ".when", e.when, 0)
 			_asked_again = false
 		if e.has("stays_true"):
@@ -812,9 +930,11 @@ func _events() -> void:
 			if repeat.has("most") and (not _is_whole(repeat.most) or repeat.most < 1):
 				_say("error", at + ".repeat", "\"most\" is a whole number from 1.")
 		_it = true
-		_blanks = {}
+		_caused = e.has("when")
+		_blanks = {"seen": "group", "seen_at": "place"} if _notice and e.has("when") else {}
 		_steps(at + ".do", e.get("do"))
 		_it = false
+		_caused = true
 		_blanks = {}
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
@@ -869,7 +989,7 @@ func _new_name(at: String, name) -> String:
 		_say("error", at, "%s can't be a name here. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(name).left(60))
 	elif _blanks.has(name):
 		_say("error", at, "\"%s\" is there already. Take another name." % name)
-	elif _all_values().has(name):
+	elif _all_values().has(name) and not _ready_made:
 		_say("error", at, "There is a value called \"%s\". Take another name." % name)
 	else:
 		return name
@@ -952,9 +1072,9 @@ func _step(at: String, step) -> void:
 	var value = step[word]
 	var about: Dictionary = w.steps[word]
 	if word == "use":
-		if not _known(at, value, _part("own_steps"), "own step"):
+		if not _known(at, value, _own.merged(w.get("ready", {}).get("own_steps", {})), "own step"):
 			return
-		var blanks = _entry(_part("own_steps"), value).get("blanks", {})
+		var blanks = _entry(_own, value).get("blanks", {})
 		if not blanks is Dictionary:
 			return
 		_unknown(at, step, ["use", "meanwhile"] + blanks.keys())
@@ -988,6 +1108,10 @@ func _step(at: String, step) -> void:
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so nothing can be added." % value)
+	if word == "nearest" and not step.has("as"):
+		_say("error", at, "This step only finds a group. Say with \"as\" how the steps after it call the group.")
+	if word == "warn" and not _caused:
+		_say("warning", at, "Nobody set this event off, so nobody can tell the others. It needs a \"when\" about a group.")
 	if word == "send" and value is String and _part("groups").has(value):
 		_seen["on_field:" + value] = at
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
@@ -1009,7 +1133,7 @@ func _result(at: String, step: Dictionary, about: Dictionary) -> void:
 
 
 func _own_step_does(own: String, word: String, blank: String) -> bool:
-	var steps = _entry(_part("own_steps"), own).get("do")
+	var steps = _entry(_own, own).get("do")
 	return _all_steps(steps).any(func(s): return s.get(word) is String and s[word] == "$" + blank)
 
 
@@ -1022,6 +1146,14 @@ func _order(at: String, o: Dictionary, base: Array, group) -> void:
 		if o.has(key):
 			_kind("%s.%s" % [at, key], about.may[key], o[key])
 			_within("%s.%s" % [at, key], key, o[key], about)
+	for key in ["for", "rounds"]:
+		if o.has(key):
+			_kind("%s.%s" % [at, key], about.may[key], o[key])
+			_within("%s.%s" % [at, key], key, o[key], about)
+			if not key in w.orders[o.do].get("may", []):
+				_say("error", "%s.%s" % [at, key], "\"%s\" has no \"%s\"." % [o.do, key])
+	if o.do == "patrol" and not o.has("rounds") and _is(o.get("and_wait"), true) and not o.has("give_up"):
+		_say("warning", at, "A patrol without \"rounds\" never ends, so this waits for the longest time.")
 	for key in about.get("soon_fields", []):
 		if o.has(key):
 			_say("error", "%s.%s" % [at, key], "\"%s\" is planned, but this version of the Box doesn't know it yet." % key)
@@ -1031,6 +1163,9 @@ func _order(at: String, o: Dictionary, base: Array, group) -> void:
 	if o.do == "ride" and o.get("vehicle") is String and _part("groups").has(o.vehicle):
 		if o.vehicle == group or not _has_vehicle(_entry(_part("groups"), o.vehicle)):
 			_say("error", at, "\"%s\" has no vehicle to ride in." % o.vehicle)
+
+
+var _soldier_name := RegEx.create_from_string("^[\\p{L}0-9 .'-]{1,48}$")
 
 
 func _condition(at: String, c, deep: int) -> void:
@@ -1052,11 +1187,26 @@ func _condition(at: String, c, deep: int) -> void:
 		_unknown(at, c, [word])
 		return
 	if about.takes == "condition":
+		_turned = not _turned
 		_condition("%s.%s" % [at, word], value, deep + 1)
+		_turned = not _turned
 		_unknown(at, c, [word])
+		return
+	if c.values().has("$seen_at"):
+		_say("error", at, "A condition can't ask about \"$seen_at\". Declare a place with \"seen_by\" and ask about that.")
 		return
 	_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
+	if word in ["notices", "shot_at", "captured", "wounded"] and value is String and not value.begins_with("$"):
+		_somebody[at] = value
+	if word in ["shot_at", "captured"] and value is String and _part("sides").has(value) and not _part("groups").has(value):
+		_say("error", at, "\"%s\" is a side. This asks about a group or a person." % value)
+	if word == "notices":
+		_notices(at, c)
+	if word == "held" and c.get("by") is String and _part("posts").has(value) and _part("posts")[value] is Dictionary:
+		var can = _part("posts")[value].get("held_by")
+		if can is Array and _people.has(c.by) and not c.by in can:
+			_say("error", at, "\"%s\" isn't in \"held_by\" of this post, so this never becomes true." % c.by)
 	if word == "dead" and value is String:
 		_seen["dead?" + value] = at
 	if word in ["arrived", "gave_up"] and value is String:
@@ -1078,6 +1228,30 @@ func _condition(at: String, c, deep: int) -> void:
 				_within("%s.%s" % [at, key], key, c[key], about)
 		if type in ["number", "word"] and not (c.has("equals") or c.has("at_least") or c.has("at_most")):
 			_say("error", at, "Say what \"%s\" should be, with \"equals\"%s." % [value, ", \"at_least\" or \"at_most\"" if _is(type, "number") else ""])
+
+
+func _notices(at: String, c: Dictionary) -> void:
+	_notice = _notice or not _turned
+	if c.notices is String:
+		_noticing[c.notices] = true
+		if _is(_entry(_part("groups"), c.notices).get("owner") if _part("groups").has(c.notices) else null, "frozen") and not _seen.has("owner:" + c.notices):
+			_say("note", at, "\"%s\" begins frozen, and frozen men notice nothing." % c.notices)
+	var ours := _side_of(c.notices)
+	if ours != "" and ours == _side_of(c.get("what")):
+		_say("warning", at, "Both are on the side \"%s\". Only enemies are noticed." % ours)
+
+
+## The side of a side, group or person. "" if there is none, or it is only known in the battle.
+func _side_of(who) -> String:
+	if not who is String:
+		return ""
+	if _part("sides").has(who):
+		return who
+	for part in [_part("groups"), _people]:
+		if part.has(who):
+			var side = _entry(part, who).get("side")
+			return side if side is String else ""
+	return ""
 
 
 func _can_end() -> void:
@@ -1194,8 +1368,15 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 					_say("error", at, "%s(...) needs a group." % e.f)
 				return "number"
 			if e.f == "notices":
-				_say("error", at, "\"notices\" can't stand in a sum yet.")
-				return ""
+				var ask := {}
+				for i in e.args.size():
+					if e.args[i].k == "text":
+						_kind(at, "who", e.args[i].v)
+						ask[["notices", "what"][i]] = e.args[i].v
+					elif not _sum_kind(at, e.args[i]) in ["group", "side", "person"]:
+						_say("error", at, "notices(...) needs a group, a side or a person.")
+				_notices_in_sum(at, ask)
+				return "number"
 			if e.f == "math.random" and _asked_again:
 				_say("error", at, "This is asked again and again, so the dice would be thrown each time. Use \"chance\", or throw them in a step before.")
 			return _needs_numbers(at, e.args, "number")
@@ -1218,6 +1399,12 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 		_say("error", at, "\"%s\" joins things that are true or false, and one of these is a number." % e.op)
 		return ""
 	return a if a == b else "yes_no"
+
+
+func _notices_in_sum(at: String, ask: Dictionary) -> void:
+	var before := _notice           # a sum doesn't say who was seen
+	_notices(at, {"notices": ask.get("notices")}.merged(ask))
+	_notice = before
 
 
 func _needs_numbers(at: String, parts: Array, gives: String) -> String:
@@ -1314,7 +1501,7 @@ func _kind(at: String, kind: String, value) -> void:
 			_known(at, value, _as_set(_s.stages if _s.get("stages") is Array else []), "stage")
 		"person":
 			_known(at, value, _people, "person")
-		"order", "owner", "size", "ink":
+		"order", "owner", "size", "ink", "protection":
 			_known(at, value, w[kind + "s"], kind)
 		"condition":
 			var before := _asked_again
@@ -1332,7 +1519,7 @@ func _kind(at: String, kind: String, value) -> void:
 
 
 func _blank_fits(blank: String, kind: String) -> bool:
-	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side"]) or (kind in NUMBERS and blank in NUMBERS)
+	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side", "person"]) or (kind in NUMBERS and blank in NUMBERS)
 
 
 ## The one word of a step or condition, or "" after saying what is wrong.
@@ -1426,6 +1613,26 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 		_class(at + ".class", p["class"])
 		if not _is(p.get("soldier"), true):
 			_say("warning", at + ".class", "This does nothing, because only a soldier is on the field. Add \"soldier\": true.")
+	var about: Dictionary = w.parts.people.fields
+	for key in ["face"] + ON_THE_FIELD:
+		if not p.has(key) or _not_yet("%s.%s" % [at, key], about[key], key):
+			continue
+		if about[key].kind == "yes_no":
+			_yes_no("%s.%s" % [at, key], p[key])
+		elif about[key].kind == "number":
+			if not _is_whole(p[key]) or p[key] < about[key].least or p[key] > about[key].most:
+				_say("error", "%s.%s" % [at, key], "This is a whole number from %d to %d." % [about[key].least, about[key].most])
+		else:
+			_known("%s.%s" % [at, key], p[key], w[about[key].kind + "s"], about[key].kind)
+		if key in ON_THE_FIELD and not _is(p.get("soldier"), true):
+			_say("warning", "%s.%s" % [at, key], "Only somebody with \"soldier\": true has this. Otherwise it does nothing.")
+	if _is(p.get("soldier"), true) and p.get("name") is String:
+		var names := [p.name]
+		if p.name.begins_with("@"):
+			names = r.texts.values().map(func(t): return t.get(p.name.substr(1), ""))
+		for name_ in names:
+			if name_ is String and name_ != "" and _soldier_name.search(name_) == null:
+				_say("warning", at + ".name", "Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes. \"%s\" appears without the rest." % name_.left(60))
 	if p.has("picture") and not p.picture in r.absent and not r.has_file(p.picture, "png"):
 		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(p.picture).left(80))
 	if p.has("if_dead") and not (p.if_dead is String and p.if_dead in ["nobody", "protected"]):

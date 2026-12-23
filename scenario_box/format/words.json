@@ -326,8 +326,7 @@
       "sentence_not": "{notices} doesn't {how|see} [at least {at_least} ]{kind|}{what|an enemy}",
       "shown": {"how": {"seen": "sees", "heard": "hears or sees"}, "kind": {"any": "", "men": "men of ", "vehicles": "vehicles of "}},
       "under": "Groups",
-      "menu": "Notices an enemy",
-      "soon": true
+      "menu": "Notices an enemy"
     },
     "shot_at": {
       "takes": "who",
@@ -339,8 +338,7 @@
       "sentence": "{shot_at} is being shot at",
       "sentence_not": "{shot_at} isn't being shot at",
       "under": "Groups",
-      "menu": "Is shot at",
-      "soon": true
+      "menu": "Is shot at"
     },
     "wounded": {
       "takes": "person",
@@ -351,8 +349,7 @@
       "sentence": "{wounded} is badly wounded",
       "sentence_not": "{wounded} isn't badly wounded",
       "under": "People",
-      "menu": "Is badly wounded",
-      "soon": true
+      "menu": "Is badly wounded"
     },
     "captured": {
       "takes": "who",
@@ -363,8 +360,7 @@
       "sentence": "{captured} has given up",
       "sentence_not": "{captured} hasn't given up",
       "under": "People",
-      "menu": "Has given up",
-      "soon": true
+      "menu": "Has given up"
     },
     "warned": {
       "takes": "group",
@@ -375,8 +371,7 @@
       "sentence": "{warned} has been warned",
       "sentence_not": "{warned} hasn't been warned",
       "under": "Groups",
-      "menu": "Has been warned",
-      "soon": true
+      "menu": "Has been warned"
     },
     "low_ammo": {
       "takes": "group",
@@ -400,8 +395,7 @@
       "sentence": "nobody holds {vacant}",
       "sentence_not": "somebody holds {vacant}",
       "under": "People",
-      "menu": "Post is vacant",
-      "soon": true
+      "menu": "Post is vacant"
     },
     "held": {
       "takes": "post",
@@ -413,8 +407,7 @@
       "sentence": "{by|somebody} holds {held}",
       "sentence_not": "{by|anybody} doesn't hold {held}",
       "under": "People",
-      "menu": "Post is held",
-      "soon": true
+      "menu": "Post is held"
     },
     "is": {
       "takes": "sum",
@@ -550,7 +543,7 @@
       "sentence": "order {order} to {do}",
       "under": "Groups",
       "menu": "Give an order",
-      "soon_fields": ["for", "rounds", "quiet"]
+      "soon_fields": ["quiet"]
     },
     "owner": {
       "takes": "group",
@@ -721,8 +714,7 @@
       "mistakes": [{"wrong": "`warn` alone, to make them come", "right": "They only turn to the enemy. Give them an `order` too"}, {"wrong": "The one who saw it warns although dead by then", "right": "`wait` a few seconds, then `if` they are `alive`, `warn`"}],
       "sentence": "warn {warn} about {about}",
       "under": "Groups",
-      "menu": "Warn other groups",
-      "soon": true
+      "menu": "Warn other groups"
     },
     "resume": {
       "takes": "group",
@@ -731,8 +723,7 @@
       "example": {"resume": "patrol"},
       "sentence": "{resume} goes on with its order from before",
       "under": "Groups",
-      "menu": "Back to the old order",
-      "soon": true
+      "menu": "Back to the old order"
     },
     "nearest": {
       "takes": "groups",
@@ -754,8 +745,7 @@
       "sentence": "find the group of {nearest} nearest to {to}[ with at least {at_least} men][, {calm}]",
       "shown": {"calm": {"true": "not under fire", "false": ""}},
       "under": "Groups",
-      "menu": "Find the nearest group",
-      "soon": true
+      "menu": "Find the nearest group"
     },
     "protect": {
       "takes": "person",
@@ -766,8 +756,7 @@
       "sentence": "{protect} {how}",
       "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but hardly killed", "full": "can't be hurt"}},
       "under": "Groups",
-      "menu": "Protect a person",
-      "soon": true
+      "menu": "Protect a person"
     },
     "surrender": {
       "takes": "who",
@@ -777,8 +766,7 @@
       "mistakes": [{"wrong": "`surrender` when somebody is `wounded`", "right": "They can't any more. Ask for `not` `wounded` first"}],
       "sentence": "{surrender} gives up",
       "under": "Groups",
-      "menu": "Give up",
-      "soon": true
+      "menu": "Give up"
     },
     "kill": {
       "takes": "person",
@@ -787,8 +775,7 @@
       "example": {"kill": "riker"},
       "sentence": "{kill} dies",
       "under": "Groups",
-      "menu": "A person dies",
-      "soon": true
+      "menu": "A person dies"
     },
     "if": {
       "takes": "condition",
@@ -919,16 +906,14 @@
       "may": ["for"],
       "says": "Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy.",
       "sentence": "order {order} to search {place}[ for {for}]",
-      "menu": "Search",
-      "soon": true
+      "menu": "Search"
     },
     "patrol": {
       "needs": ["along"],
       "may": ["rounds"],
       "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
       "sentence": "order {order} to patrol along {along}[, {rounds} times]",
-      "menu": "Patrol",
-      "soon": true
+      "menu": "Patrol"
     }
   },
   "goals": {
@@ -978,9 +963,6 @@
     "story": {"says": "Only `finish` and `fail` decide.", "sentence": "decided by the story", "menu": "Decided by the story"}
   },
   "sums": {
-    "soon": [
-      "notices(\"lookout\", \"west\")"
-    ],
     "about": "A text that begins with `=` can stand wherever a number, a time or true/false is expected. In the script it is written without quotes and `=`.",
     "may": {
       "1.5": "Numbers, texts in quotes, `true` and `false`.",
@@ -990,7 +972,7 @@
       "and or not": "Joining.",
       "men(\"platoon\")": "How many men the group has. 0 if it isn't on the field.",
       "vehicles(\"trucks\")": "How many vehicles.",
-      "notices(\"lookout\", \"west\")": "How many enemies they know of.",
+      "notices(\"lookout\", \"west\")": "How many enemies they have in sight.",
       "math.min(a, b)": "The smaller one.",
       "math.max(a, b)": "The bigger one.",
       "math.floor(a)": "Rounded down.",
@@ -1022,16 +1004,15 @@
         "voice": {"kind": "text", "says": "Not used yet. The sound of a line stands in the line itself."},
         "picture": {"kind": "text", "says": "A picture from `media/` for the talks. Goes before `face`."},
         "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
-        "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Left out: like the others of their group.", "soon": true},
-        "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance.", "soon": true},
-        "protected": {"kind": "protection", "says": "Whether they can be killed.", "usual": "no", "soon": true},
-        "leader": {"kind": "yes_no", "says": "Leads their squad from the start. One in each group.", "usual": false, "soon": true},
+        "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group."},
+        "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance."},
+        "protected": {"kind": "protection", "says": "Whether they can be killed.", "usual": "no"},
+        "leader": {"kind": "yes_no", "says": "Leads their squad from the start. One in each group.", "usual": false},
         "sign": {"kind": "sign", "says": "Who sees their name above them.", "usual": "own_side", "soon": true}
       }
     },
     "posts": {
       "about": "In `posts` of a scenario. A post is a command that somebody takes over when its holder is out.",
-      "soon": true,
       "fields": {
         "side": {"kind": "side", "says": "Whose command it is."},
         "held_by": {"kind": "people", "says": "The people who can hold it, in order. The first one who can has it at the start. Nobody gets it back."},
@@ -1039,7 +1020,7 @@
         "leads": {"kind": "groups", "says": "The groups under this command. Can be left out."},
         "while_vacant": {
           "kind": "go_on|hold",
-          "says": "`go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over.",
+          "says": "`go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over. Those that the story leads take no notice.",
           "usual": "go_on"
         }
       },
@@ -1053,8 +1034,8 @@
         "at": {"kind": "[x, z]", "says": "The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south."},
         "radius": {"kind": "number", "says": "How far it reaches, in metres."},
         "path": {"kind": "[[x, z], ...]", "says": "The points of a path."},
-        "around": {"kind": "who", "says": "Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard.", "soon": true},
-        "seen_by": {"kind": "group", "says": "Instead of `at`: where this group last noticed an enemy. Doesn't exist before that.", "soon": true}
+        "around": {"kind": "who", "says": "Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard."},
+        "seen_by": {"kind": "group", "says": "Instead of `at`: where this group last noticed an enemy. Doesn't exist before that."}
       },
       "example": {
         "riker_spot": {"around": "riker", "radius": 30},
@@ -1064,7 +1045,6 @@
   },
   "ready": {
     "about": "Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.",
-    "soon": true,
     "own_steps": {
       "take_a_look": {
         "says": "They go and look, and return to what they did if they find nobody.",

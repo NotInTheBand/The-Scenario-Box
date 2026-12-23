@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _list()
 	await _pick()
 	await _host()
+	await _roles_of_mine()
 	await _guest()
 	await _manager()
 	await _hostile()
@@ -46,7 +47,7 @@ func _list() -> void:
 	await _shot("1-none")
 	_check("none", _shows(words["together.none"]))
 	_check("a tip about the mod manager", _shows(words["tip.lobbies"]))
-	screens.tell_together({"m": "lobbies", "list": [_lobby(1, "The last truck", "Mira", 2, 3, {"needs": [{"id": "better_roads", "page": 0}]}), _lobby(2, "Night Bridge", "Oskar", 1, 2, {"locked": true, "have": true}),
+	screens.tell_together({"m": "lobbies", "list": [_lobby(1, "The last truck", "Mira", 2, 3, {"needs": [{"id": "better_roads", "page": 0}], "roles": [{"side": "West", "roles": [{"name": "Commander Riker", "taken": true}, {"name": "Tank platoon", "taken": false}]}, {"side": "East", "roles": [{"name": "Colonel Voss", "taken": true}]}]}), _lobby(2, "Night Bridge", "Oskar", 1, 2, {"locked": true, "have": true}),
 		_lobby(3, "King of the hill", "Ines", 5, 6, {"versus": true, "state": "playing"}), _lobby(4, "Cold engine", "Tariq", 1, 1, {"same_game": false, "box": false})]})
 	await _shot("2-lobbies")
 	said.clear()
@@ -124,7 +125,14 @@ func _host() -> void:
 	said.clear()
 	await _wait(0.1)
 	_check("the text field keeps the focus for the next line", write.has_focus())
-	_check("nobody removes themselves", _button("remove0") == null)
+	_press_on("change0")
+	await _wait(0.1)
+	_check("nobody removes themselves", _button("remove0") == null and _button("give_scouts") != null)
+	await _key(KEY_ESCAPE)
+	_check("Escape closes the sheet, and the focus is back", _button("give_scouts") == null and _button("change0").has_focus())
+	_press_on("change3")
+	await _wait(0.1)
+	_check("no role for somebody without the Box", _button("give_scouts") == null and _shows(words["together.no_role_for"]))
 	_press_on("remove3")
 	await _wait(0.1)
 	_check("asks once more", said.is_empty() and _shows_button(words["together.remove_sure"]))
@@ -132,9 +140,11 @@ func _host() -> void:
 	_press_on("remove3")
 	_check("removing", said == [{"m": "remove", "number": 3}])
 	said.clear()
+	_press_on("done")
+	await _roles_of_others(v)
 	_press_on("sit_scouts")
 	_press_on("start")
-	_check("a free seat, and starting", said == [{"m": "sit", "seat": "scouts"}, {"m": "start_together"}])
+	_check("a free role, and starting", said == [{"m": "sit", "seat": "scouts", "picks": {}}, {"m": "start_together"}])
 	_button("start").grab_focus()
 	v = v.duplicate(true)
 	v.advice = []
@@ -156,6 +166,81 @@ func _host() -> void:
 	_press_on("together.take")
 	await _wait(0.1)
 	_check("another scenario", said.back().m == "choose" and _button("start") != null)
+
+
+# What the host does with roles.
+func _roles_of_others(v: Dictionary) -> void:
+	v = v.duplicate(true)
+	v.people[1].wish = "Tank platoon"
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("what somebody would like", _shows("Would like Tank platoon"))
+	_press_on("change1")
+	await _shot("5c-change-role")
+	_press_on("give_scouts")
+	_press_on("give_hunters")
+	_press_on("give_none")
+	_press_on("pick_truck_way_ride")
+	_button("together.keep").button_pressed = true
+	_check("give, swap, take away, pick inside, keep: %s" % [said], said == [{"m": "cast", "do": "give", "number": 1, "seat": "scouts"}, {"m": "cast", "do": "give", "number": 1, "seat": "hunters"},
+		{"m": "cast", "do": "give", "number": 1, "seat": ""}, {"m": "cast", "do": "pick", "number": 1, "choice": "way", "answer": "ride"}, {"m": "cast", "do": "keep", "number": 1, "on": true}])
+	for k in 12:
+		await _key(KEY_DOWN)
+	_check("the keys stay on the sheet", screens._together._over.is_ancestor_of(get_viewport().gui_get_focus_owner()))
+	v.people.remove_at(1)
+	v.seats[1].merge({"who": "", "free": true}, true)
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("whoever leaves takes their sheet along", screens._together._over == null)
+	said.clear()
+	_press_on("picks_host")
+	_check("only the host", said == [{"m": "who_picks", "by_host": true}])
+	screens.tell_together({"m": "room", "view": _view("host")})
+	await _wait(0.1)
+	said.clear()
+
+
+# Reading and taking roles, as somebody who joined.
+func _roles_of_mine() -> void:
+	var v := _view("guest")
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("8b-guest-roles")
+	said.clear()
+	_press_on("pick_truck_way_ride")
+	_check("picking inside of one's own", said == [{"m": "sit", "seat": "truck", "picks": {"way": "ride"}}])
+	said.clear()
+	_press_on("role_scouts")
+	await _wait(0.1)
+	_press_on("pick_scouts_load_he")
+	await _wait(0.1)
+	_check("picking before taking says nothing yet", said.is_empty() and _shows("Loud, slow to turn and very hard to stop."))
+	_press_on("read_role")
+	await _wait(0.1)
+	_press_on("other_escort")
+	await _shot("8c-role-in-full")
+	_check("a role in full", _shows("If he falls, they lose heart.") and _shows("Mira has this role") and _button("take_role") == null and _button("pick_escort_brings_gun").disabled)
+	screens.tell_together({"m": "room", "view": v})
+	_check("news don't close it", _button("other_scouts") != null)
+	_press_on("other_scouts")
+	await _wait(0.1)
+	_press_on("take_role")
+	_check("taken, with what was picked", said == [{"m": "sit", "seat": "scouts", "picks": {"load": "he"}}])
+	await _key(KEY_ESCAPE)
+	_check("Escape leads back to the lobby", _button("ready") != null)
+	v = v.duplicate(true)
+	v.may_pick = false
+	v.given = ["The Quiet Ones", "Tank platoon"]
+	v.seats[1].merge({"who": "", "free": true, "mine": false}, true)
+	v.seats[2].merge({"who": "Oskar", "free": false, "mine": true, "kept": true}, true)
+	v.people[1].seat = "scouts"
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("8d-given")
+	_check("told what the host did", _shows("Mira gave you this role: Tank platoon. You had picked The Quiet Ones.") and _button("sit_truck").text == words["together.wish"].to_upper())
+	v = v.duplicate(true)
+	v.seats[4].full = true
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("a full side", _button("sit_clans") == null and _shows(words["together.full"]))
 
 
 func _guest() -> void:
@@ -222,11 +307,23 @@ func _hostile() -> void:
 	v.about = long
 	v.people[0].name = long
 	v.lines = [[long, long]]
+	for s in v.seats:
+		s.name = long
+		s.kind = long
+		s.troops = long
+		s.about = [long, long]
 	v.advice = [["together.advice.no_box", {"names": long}]]
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("11-long")
+	_press_on("change1")
+	await _shot("11b-long")
+	_press_on("done")
+	_press_on("read_role")
+	await _shot("11c-long")
+	_check("no text can hold a picture or a link in it", _all("RichTextLabel").is_empty())
+	await _key(KEY_ESCAPE)
 	_check("no text can hold a picture or a link", _all("RichTextLabel").is_empty())
-	_check("nothing leaves the window", _all("Button").all(func(b): return get_viewport().get_visible_rect().encloses(b.get_global_rect()) or not b.is_visible_in_tree() or b.get_meta("id", "").begins_with("sit") or b.get_meta("id", "").begins_with("row")))
+	_check("nothing leaves the window", _all("Button").all(func(b): return get_viewport().get_visible_rect().encloses(b.get_global_rect()) or not b.is_visible_in_tree() or _scrolls(b)))
 	screens.show_together(_entries(), "This version of Defilade has changed.")
 	await _wait(0.1)
 	_check("not possible: says why", _button("together.open").disabled and _shows("This version of Defilade has changed."))
@@ -249,18 +346,38 @@ func _lobby(id: int, title: String, host: String, people: int, seats: int, more 
 	return out
 
 
+func _roles(role: String) -> Array:
+	var one := func(seat, name_, kind, side, unit, who, more := {}) -> Dictionary:
+		var out := {"seat": seat, "name": name_, "kind": kind, "side": side, "side_name": side.capitalize(), "unit": unit, "who": who, "about": [], "troops": "", "wins": "", "strong": "", "weak": "", "choices": [], "picks": {},
+			"empty": "ai", "picture": "", "face": false, "number": -1, "mine": who == ("Mira" if role == "host" else "Oskar"), "free": who == "", "full": false, "kept": false}
+		out.merge(more, true)
+		return out
+	return [one.call("escort", "Commander Riker", "Character", "west", "rifles", "Mira", {"face": true, "about": ["Riker held this road last winter and lost it. He knows every ditch along it, and his men would follow him anywhere.", "If he falls, they lose heart."],
+			"troops": "Riker himself, two rifle squads, and what he brings", "wins": "The truck is home at dawn, and Riker is alive", "strong": "Holding ground, keeping men alive", "weak": "Armour. You have nothing against it.",
+			"choices": [{"choice": "brings", "name": "Riker brings", "of": [{"answer": "medic", "name": "A second medic", "about": "More of the wounded come back."}, {"answer": "engineers", "name": "Engineers", "about": "They clear wire and mines."}, {"answer": "gun", "name": "A machine gun", "about": "For holding what you take."}]}], "picks": {"brings": "medic"}}),
+		one.call("truck", "The Quiet Ones", "Class", "west", "recon", "Oskar", {"about": ["Six scouts who see far and hit hard once. Find the guns before the truck gets there."], "troops": "1 sniper team, 2 scout teams", "wins": "The truck is home at dawn",
+			"choices": [{"choice": "way", "name": "How you go in", "of": [{"answer": "foot", "name": "On foot", "about": "Slow, and hard to notice."}, {"answer": "ride", "name": "By truck", "about": "There in two minutes, and heard by everyone."}]}], "picks": {"way": "foot"}}),
+		one.call("scouts", "Tank platoon", "Class", "west", "tank", "", {"troops": "3 tanks", "about": ["Loud, slow to turn and very hard to stop."], "choices": [{"choice": "load", "name": "Loaded with", "of": [{"answer": "ap", "name": "Shells for armour", "about": ""}, {"answer": "he", "name": "Shells for men", "about": ""}]}], "picks": {"load": "ap"}}),
+		one.call("hunters", "Colonel Voss", "Character", "east", "rifles", "Tariq", {"face": true}), one.call("clans", "Hill clans", "Faction", "east", "rifles", "", {"empty": "leave_out"})]
+
+
 func _view(role: String) -> Dictionary:
 	var person := func(i, name_, state, seat, more := {}) -> Dictionary:
-		var p := {"number": i, "name": name_, "me": i == (0 if role == "host" else 1), "state": state, "share": 0.0, "ready": false, "seat": seat}
+		var p := {"number": i, "name": name_, "me": i == (0 if role == "host" else 1), "state": state, "share": 0.0, "ready": false, "seat": seat, "wish": ""}
 		p.merge(more, true)
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": [{"seat": "escort", "name": "Escort", "side": "west", "side_name": "West", "who": "Mira", "mine": role == "host", "free": false}, {"seat": "truck", "name": "Truck", "side": "west", "side_name": "West", "who": "Oskar", "mine": role != "host", "free": false},
-			{"seat": "scouts", "name": "Scouts", "side": "west", "side_name": "West", "who": "", "mine": false, "free": true}, {"seat": "hunters", "name": "Hunters", "side": "east", "side_name": "East", "who": "Tariq", "mine": false, "free": false}],
+		"seats": _roles(role), "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
-		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
+		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}
+
+
+func _scrolls(what: Node) -> bool:
+	while what != null and not what is ScrollContainer:
+		what = what.get_parent()
+	return what != null
 
 
 # --- Help -----------------------------------------------------------------------------------------------------------

@@ -97,7 +97,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `kill` | `who`: a person | They are dead |
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
-| `end` | `result`: `"won"` or `"lost"`, `ending`, `why` | The battle has stopped. The last order there is |
+| `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 
 | `do` | Done when |
 | --- | --- |
@@ -145,9 +145,10 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words on the map |
 | `look` | `place` (or a point: `at` with `radius`), `text` | Marker, and a key to look there. The camera stays with the player |
-| `end` | `result`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
+| `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 
+- **How it ended for each side:** `results` has every side that people lead: `{"west": "won", "east": "lost"}`. With one such side it says the same as `result`. With two, look only at `results`: both can be `"lost"`, then nobody has won. The endings `won` and `lost` then come without title and text, because each screen looks up those of its own side.
 - **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone.
 - **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.

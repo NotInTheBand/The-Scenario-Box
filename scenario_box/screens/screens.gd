@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "tips", "manager"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -123,12 +123,18 @@ func page_is_open() -> bool:
 	return _page != null
 
 
-## The window for playing together (together.gd). `blocked`: why that isn't possible.
-func show_together(entries: Array, blocked := "") -> void:
+## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
+## the scenario in the lobby -> Texture2D or null.
+func show_together(entries: Array, blocked := "", picture := Callable()) -> void:
 	close_together()
 	_together = _scripts.together.new()
 	_together.look = look
 	_together.tips = tips
+	_together.roles = _scripts.roles.new()
+	_together.roles.look = look
+	_together.roles.portrait_script = _scripts.portrait
+	_together.roles.picture = picture
+	_together.roles.win = _together
 	_together.entries = entries
 	_together.blocked = blocked
 	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
@@ -293,21 +299,34 @@ func _goal(message: Dictionary) -> Dictionary:
 	return out
 
 
+## [ending, whether it is won], for the player at this computer. Where people lead two sides, "won" for one is "lost" for the other.
+func how_it_ended(message: Dictionary) -> Array:
+	var name := str(message.get("ending", ""))
+	var results := _table(message.get("results"))
+	if results.size() < 2:
+		return [name, message.get("result") == "won"]
+	var mine := str(results.get(_side(), message.get("result")))
+	return [mine if name in ["won", "lost"] else name, mine == "won"]
+
+
 func _end(message: Dictionary) -> void:
 	var data := _table(_play.get("data"))
-	var name := str(message.get("ending", ""))
-	var won: bool = message.get("result") == "won"
+	var how := how_it_ended(message)
+	var name: String = how[0]
+	var won: bool = how[1]
+	var against: bool = _table(message.get("results")).size() > 1
+	var nobody: bool = against and not "won" in _table(message.results).values()
 	var declared := _table(_table(data.get("endings")).get(name))
 	var goals := []
 	var states := _table(message.get("goals"))
 	var known := _table(data.get("goals"))
 	for goal in known:
 		# A goal the player never heard of stays a secret.
-		if states.has(goal):
+		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	var shown := {
 		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
-		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.lost"),
+		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 	}

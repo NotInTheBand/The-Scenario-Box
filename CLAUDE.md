@@ -35,7 +35,7 @@ Story engine and checker, which run outside the game:
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
 - `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. `rename` is the only one that writes: it changes a name in a scenario and its dry runs. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
-- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `roles` the one for roles and what is picked inside of them.
+- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `two_sides` the one with players on both sides, `roles` the one for roles and what is picked inside of them.
 
 ```
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
@@ -56,6 +56,7 @@ What to know before changing them:
 - `setup` makes a copy of the events in which sums are read and comments are empty entries, so every step keeps its place. A run remembers its place in nested steps as `in`: `[[2, "then"], [0, "do"]]`. The checker reads every sum and hands the trees on through the reader (`sums`), and it works out the kind of each result, so the engine never meets a wrong one.
 - An event sleeps until something it asks about has changed or a time has come. So whoever changes something in `_m` that a condition reads calls `_wake` with its key, and a new condition gets its keys in `_asked_by`, and in `_next_after` if it depends on the time. `test_sleeping_changes_nothing` plays random battles with and without sleeping: put every new condition and step into it, because a forgotten key means an event that never runs.
 - The game layer hears before the battle what it will be asked. So `_asked_by_steps` follows what every blank and result may stand for. A new way to name a group (like `each` or `nearest`) needs its place there, or `notices`, `shot_at` and `captured` never come true with it.
+- `_led` has the sides that people lead, one or two. What counts for one of them asks `_side_of_goal` or goes through `_led`; `_players` is only the first. `_against` is true with two. Whoever wins, `_end` works out `results` for both.
 - Posts are worked out once a lap in `_posts`, not by events. A ready-made step comes into a scenario through `ready_steps` in the reader, only if it is used.
 - What only a watching game layer can tell (`notices`, `shot_at`, `captured`, `where`) gives `null` without one, and the condition counts as not met. `_cause` works out `$it`, `$seen` and `$seen_at` once, when an event begins. A step may get a point `[x, z]` where it wants a place: send it with `_put_place`.
 - `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The budget is 0.1 ms a tick on average.
@@ -145,7 +146,8 @@ What to know before changing them:
 - Never answer a password, a block or a version check in our own code. The window leads to the game's own page. Removing calls the game's own function (`remove` in `lobby.gd`), and only before a match.
 - A new message from the window has to be in the list in `_said` in `main.gd`, or it never arrives. The window gets a person's `number`, never their Steam number.
 - Our own connection (`send/steam_line.gd`) is never open during a match, on any computer. `_keep_line` in `room.gd` sees to that. Whatever has to be said during a match goes through `notes.gd`.
-- `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
+- **Only the host decides who has which role** (`online/cast.gd`). A player's Box writes a wish and reads the outcome. `seat_of` in `room.gd` is the one answer to who has which, and it has to stay the same for a whole match. Whatever comes from another computer is checked against the scenario in `read` and `read_wish`.
+- `room.gd`, `cast.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 

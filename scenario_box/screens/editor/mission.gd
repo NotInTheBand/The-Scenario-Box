@@ -261,6 +261,8 @@ func shown(kind: String, value: Variant) -> String:
 				if all_of(part).has(name) or part == "people" and shared.has(name):
 					return title("%s.%s" % [part, name])
 			return name.left(48)
+		"hearer":
+			return say("talk.everyone") if name == "everyone" else title(("seats." if all_of("seats").has(name) else "sides.") + name)
 		"place", "path":
 			return title("places." + name)
 		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat":
@@ -282,10 +284,17 @@ func colour_of(kind: String, value: Variant, mine: String) -> String:
 	match kind:
 		"group", "groups": side = side_of("groups." + value)
 		"side": side = value
+		"hearer": side = value if all_of("sides").has(value) else ""
 		"person": side = side_of("people." + value)
 		"who":
 			side = value if all_of("sides").has(value) else side_of(("groups." if all_of("groups").has(value) else "people.") + value)
 	return "" if side == "" else ("own" if side == mine else "enemy")
+
+
+## The sides that people lead. With two of them, every goal belongs to one.
+func led_by_players() -> Array:
+	var sides := all_of("sides")
+	return sides.keys().filter(func(n: Variant) -> bool: return sides[n] is Dictionary and sides[n].get("led_by") is String and sides[n].led_by == "players")
 
 
 ## What can stand in a blank of this kind: [[value, text, small words], ...]. Empty for something to write, such as a time.
@@ -303,6 +312,10 @@ func options(kind: String) -> Array:
 			if words.get("conditions", {}).has("notices"):
 				add.call("people", say("one.person"))
 		"side": add.call("sides", " ")
+		"hearer":
+			out.append(["everyone", say("talk.everyone"), ""])
+			add.call("sides", say("mission.side"))
+			add.call("seats", " ")
 		"place", "path":
 			for id in ids("areas" if kind == "place" else "routes"):
 				out.append([name_of(id), title(id), ""])

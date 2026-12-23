@@ -1,0 +1,201 @@
+{
+  "format": 1,
+  "version": "1.0",
+  "title": "@mill.title",
+  "about": "@mill.about",
+  "minutes": 10,
+  "tried_with": [],
+  "needs": [],
+  "map": {
+    "code": "MADE-UP-CODE",
+    "game": "0.1.261"
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "players"
+    }
+  },
+  "seats": {
+    "hale": {
+      "side": "west",
+      "name": "@seat.west",
+      "if_empty": "ai"
+    },
+    "voss": {
+      "side": "east",
+      "name": "@seat.east",
+      "if_empty": "ai"
+    }
+  },
+  "places": {
+    "mill": {
+      "at": [
+        0,
+        0
+      ],
+      "radius": 60
+    },
+    "west_camp": {
+      "at": [
+        -400,
+        0
+      ],
+      "radius": 40
+    },
+    "east_camp": {
+      "at": [
+        400,
+        0
+      ],
+      "radius": 40
+    },
+    "north": {
+      "at": [
+        0,
+        -300
+      ],
+      "radius": 40
+    }
+  },
+  "groups": {
+    "west_men": {
+      "side": "west",
+      "units": [
+        "rifles",
+        "rifles"
+      ],
+      "at": "west_camp",
+      "seat": "hale"
+    },
+    "east_men": {
+      "side": "east",
+      "units": [
+        "rifles",
+        "rifles"
+      ],
+      "at": "east_camp",
+      "seat": "voss"
+    }
+  },
+  "values": {
+    "from_north": {
+      "type": "switch",
+      "start": false
+    },
+    "mill_burns": {
+      "type": "switch",
+      "start": false
+    }
+  },
+  "goals": {
+    "west_holds": {
+      "do": "hold",
+      "side": "west",
+      "place": "mill",
+      "for": "3:00",
+      "text": "@mill.goal.west"
+    },
+    "east_holds": {
+      "do": "hold",
+      "side": "east",
+      "place": "mill",
+      "for": "3:00",
+      "text": "@mill.goal.east"
+    }
+  },
+  "talks": {
+    "west_begins": {
+      "kind": "story",
+      "heard_by": "west",
+      "lines": [
+        {
+          "who": "hale",
+          "say": "@talk.west",
+          "by": "near"
+        }
+      ],
+      "then_ask": {
+        "text": "@ask.west",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [
+          {
+            "say": "@ask.north",
+            "set": {
+              "from_north": true
+            }
+          },
+          {
+            "say": "@ask.south",
+            "set": {
+              "from_north": false
+            },
+            "otherwise": true
+          }
+        ]
+      }
+    },
+    "east_begins": {
+      "kind": "story",
+      "heard_by": "east",
+      "lines": [
+        {
+          "who": "voss",
+          "say": "@talk.east",
+          "by": "near"
+        }
+      ]
+    }
+  },
+  "events": {
+    "begins": {
+      "when": {
+        "after": "0:01"
+      },
+      "do": [
+        {
+          "card": "@mill.title",
+          "to": "everyone"
+        },
+        {
+          "talk": "east_begins"
+        },
+        {
+          "talk": "west_begins"
+        }
+      ]
+    },
+    "shown_the_way": {
+      "when": {
+        "value": "from_north"
+      },
+      "do": [
+        {
+          "mark": "@mark.north",
+          "place": "north",
+          "to": "west"
+        }
+      ]
+    },
+    "burnt": {
+      "when": {
+        "after": "8:00"
+      },
+      "do": [
+        {
+          "end": "burnt_down"
+        }
+      ]
+    }
+  },
+  "endings": {
+    "burnt_down": {
+      "result": "lost",
+      "title": "@truce.title",
+      "text": "@truce"
+    }
+  }
+}

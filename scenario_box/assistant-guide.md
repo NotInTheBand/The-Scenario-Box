@@ -1,7 +1,7 @@
 <!-- Made by dev/assistant_guide.py from dev/guide.md and format/words.json. Don't change it here. -->
 # Write a scenario for The Scenario Box: guide for AI assistants
 
-You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page. People can use it just as well.
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page.
 
 **If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then. This page still tells you what a mission can hold.
 
@@ -786,10 +786,10 @@ These hold named entries, each with:
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
-| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
+| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text` |
+| `endings` | `result`, `title`, `text`, `side` |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
@@ -798,7 +798,7 @@ These hold named entries, each with:
 
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
-- `heard_by` is a side or a seat. Without it, a goal is for the players' side and a talk for everybody.
+- `heard_by` is a side or a seat. Without it, a goal is for its side and a talk for everybody.
 
 ## Roles
 
@@ -812,6 +812,8 @@ A seat is a role that a player takes: a character, a class, a faction. Give each
 
 A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
+**Against each other:** two sides with `"led_by": "players"`. Each goal then needs a `"side"`, and `end` too. A side wins once its goals are done, or the other fails or has nobody left. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or the enemy sees them.
+
 ## What makes a good mission
 
 - **Something to do within the first minute.** Set the scene in two to five short lines, then let them play.
@@ -819,7 +821,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it. "Good or evil" isn't a choice.
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
-- **People want something.** A doctor who wants three minutes is better than a doctor who gives you facts. Give each a way of speaking.
+- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -832,8 +834,8 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 4. **A group waits and nobody sends it.** The checker tells you.
 5. **The same talk is needed twice.** An event runs once. Write a second event, or give it a `repeat`.
 6. **Two endings race.** The trucks are home, and during the last talk the last truck is lost. Let the losing event ask whether the goal is already done.
-7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
-8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
+7. **Speech during chaos.** Three `story` talks at once are said one after the other and lag behind. Use `battle` for warnings.
+8. **Exact seconds.** A walk of 60 seconds may take three minutes under fire.
 9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
 10. **Going on although nothing changed.** After a `wait_until` with `give_up`, ask again with `if`: perhaps only the time ran out, and they are still under fire.
 11. **A line that is out of date.** A `story` talk waits its turn, and what you asked before it isn't asked again. Wait for the talk before it with `wait_until` and `said`, then ask, then talk.
@@ -841,14 +843,14 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 
 ## Before you hand it over
 
-Tell your person honestly what you did and didn't check:
+Tell your person what you did and did not check:
 
 - The checker's result, and the dry runs with their endings.
 - What nobody has tried yet: the fights, the difficulty, how long it really takes, and whether the places fit the map.
-- What they should look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
+- What to look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
 - `tried_with` stays empty until people have played it. Then it lists with how many players.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice and several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves and an optional goal) and a convoy (vehicles, riding, two ways to win).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves) and a convoy (vehicles, riding).
 
 ## Every word you may use
 
@@ -896,9 +898,9 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`wait`** (time, `up_to`? (time)) Waits before the next step. With `up_to`, a random time between the two. `wait(5, 10)`
 - **`wait_until`** (condition, `give_up`? (time)) Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once. `wait_until(gone("guards"), 120)`
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
-- **`card`** (text, `sub`? (text), `for`? (time)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
-- **`mark`** (text, `place` (place), `ink`? (ink)) Words on the map, at a place. They stay. Only the players see them. `mark("@mark.column", "ridge", "red")`
-- **`look`** (place, `text`? (text)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
+- **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
+- **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. `mark("@mark.column", "ridge", "red")`
+- **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
@@ -915,7 +917,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`stage`** (stage) Goes to another stage. Events of the old one stop listening; steps that are under way go on. `stage("attack")`
 - **`use`** (own step) Runs one of your own steps, with its blanks filled in. The next step waits until it is through. `fall_back("column", "ridge")`
 - **`expect`** (condition, `within`? (time)) Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. `expect(alive("column"), 20)`
-- **`end`** (ending, `why`? (text)) The battle is over. `end_battle("won_at_a_price", "@end.price")`
+- **`end`** (ending, `why`? (text), `side`? (side)) The battle is over. `end_battle("won_at_a_price", "@end.price")`
 - **`warn`** (groups or list, `about` (who)) Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear. `warn({ "guards", "reserve" }, e.seen)`
 - **`resume`** (group) Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none. `resume("patrol")`
 - **`nearest`** (groups or list, `to` (place), `at_least`? (number: 1 to 600), `calm`? (yes no)) Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`. `local helper = nearest({ "reserve_1", "reserve_2" }, "bridge", 6, { calm = true })`
@@ -937,6 +939,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - list: The name of one of `lists`: several groups under one name.
 - who: A group, a side or a person.
 - person: The short name of a person, from `people`.
+- hearer: `everyone`, a side or a seat.
 - place: The name of a place with a middle, from `places`. Also `$seen_at`.
 - path: The name of a place that is a path.
 - time: Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`.
@@ -976,11 +979,11 @@ The `do` of a goal.
 
 | Word | Meaning | Also in it |
 | --- | --- | --- |
-| `take` | The players' side holds the place. | `place` |
-| `hold` | The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds. | `place`, `for` |
-| `reach` | The group, or anyone of the players' side, is in the place. | `place`, `group`?, `share`? |
+| `take` | Its side holds the place. | `place` |
+| `hold` | Its side holds the place for this long. The time stops while an enemy is in it. It fails if, once held, only enemies are there for 30 seconds. | `place`, `for` |
+| `reach` | The group, or anyone of its side, is in the place. | `place`, `group`?, `share`? |
 | `destroy` | The group is gone. | `group` |
-| `survive` | This much time passes with someone of the players' side alive. | `for` |
+| `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
 | `story` | Only `finish` and `fail` decide. |  |
 

@@ -1,0 +1,25 @@
+{
+  "scenario": "mill",
+  "seed": 1,
+  "minutes": 10,
+  "answers": {
+    "west_begins": 1
+  },
+  "then": [
+    {
+      "at": "1:00",
+      "put": "west_men",
+      "place": "mill"
+    }
+  ],
+  "expect": {
+    "ending": "won",
+    "winner": "west",
+    "done": [
+      "west_holds"
+    ],
+    "ran": [
+      "shown_the_way"
+    ]
+  }
+}

@@ -1223,7 +1223,11 @@ func new_entry(row: String) -> void:
 		"triggers": made = {"name": _say("new.trigger_name"), "do": []}
 		"people": made = {"name": _say("new.person_name"), "side": desk.side}
 		"talks": made = {"kind": "story", "lines": []}
-		"goals": made = {"do": "story", "text": _say("new.goal_name")}
+		"goals":
+			made = {"do": "story", "text": _say("new.goal_name")}
+			var led: Array = mission.led_by_players()
+			if led.size() > 1:
+				made["side"] = desk.side if desk.side in led else led[0]
 		"values": made = {"type": "switch", "start": false}
 	var id: String = mission.add(mission.PARTS[row][0], made, called)
 	if id == "":

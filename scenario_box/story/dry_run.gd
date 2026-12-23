@@ -103,8 +103,10 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append("answers: the answer to \"%s\" is a number, from 1." % str(n))
 	var expect: Dictionary = plan.get("expect", {})
 	for key in expect:
-		if not key in ["ending", "ran", "never", "within", "done", "failed", "note"]:
+		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "note"]:
 			wrong.append("expect: \"%s\" isn't known here." % str(key))
+	if expect.has("winner") and not (expect.winner is String and (expect.winner == "nobody" or s_.get("sides", {}).has(expect.winner))):
+		wrong.append("expect: \"winner\" is a side, or \"nobody\".")
 	if expect.has("within") and not is_time.call(expect.within):
 		wrong.append("expect: \"within\" is a time.")
 	for key in ["ran", "never", "done", "failed"]:
@@ -156,7 +158,7 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 		for message in orders:
 			_ordered(message, travel)
 	var report: Dictionary = engine.report()
-	if report.result == "won" and not _fought:
+	if report.winner != "" and not _fought:
 		_tell("(Nobody fights in a dry run, so this doesn't show that the battle can be won.)")
 	report["told"] = told
 	report["wrong"] = _compare(report, plan.get("expect", {}))
@@ -581,11 +583,11 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 		"stage":
 			_tell("Stage: %s" % m.stage)
 		"card":
-			_tell("TITLE  %s%s" % [words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""])
+			_tell("TITLE%s  %s%s" % [_for_whom(m), words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""])
 		"line":
-			_tell("%s: \"%s\"" % [words.call(s.people[m.who].name), words.call(m.say)])
+			_tell("%s%s: \"%s\"" % [words.call(s.people[m.who].name), _for_whom(m), words.call(m.say)])
 		"ask":
-			_tell("QUESTION  %s  [%s]" % [words.call(m.text), " | ".join(m.choices.map(words))])
+			_tell("QUESTION%s  %s  [%s]" % [_for_whom(m), words.call(m.text), " | ".join(m.choices.map(words))])
 			if answers.has(m.talk):
 				for seat in m.seats:
 					engine.hear({"m": "answer", "ask": m.ask, "choice": int(answers[m.talk]), "seat": seat})
@@ -595,15 +597,22 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 			var now := [m.goal, m.state]
 			if not now in _shown:
 				_shown.append(now)
-				_tell("GOAL %s: %s" % [m.state, words.call(m.text)])
+				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)])
 		"mark":
-			_tell("MAP  \"%s\" at %s" % [words.call(m.text), _place_text(m)])
+			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
 		"look":
-			_tell("LOOK  %s" % _place_text(m))
+			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)])
 		"trouble":
 			_tell("TROUBLE in %s: %s" % [m.event, m.text])
 		"end":
-			_tell("END  %s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else ""])
+			var won = m.results.find_key("won")
+			_tell("END  %s%s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else "",
+				"" if m.results.size() < 2 else "  (nobody has won)" if won == null else "  (%s has won)" % won])
+
+
+# Between two sides it counts who sees what: " for west".
+func _for_whom(m: Dictionary) -> String:
+	return " for " + m.to if m.to != "everyone" and s.sides.values().filter(func(x): return x.get("led_by") == "players").size() > 1 else ""
 
 
 # Talks that were never said and lines that nobody could say. A player doesn't see them, so the maker has to.
@@ -632,6 +641,8 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 	var wrong := []
 	if expect.has("ending") and report.ending != expect.ending:
 		wrong.append("It should end with \"%s\", but %s." % [expect.ending, "it ended with \"%s\"" % report.ending if report.ended else "it hasn't ended"])
+	if expect.has("winner") and (not report.ended or report.winner != ("" if expect.winner == "nobody" else expect.winner)):
+		wrong.append("\"%s\" should have won, but %s." % [expect.winner, "it hasn't ended" if not report.ended else "it was " + (report.winner if report.winner != "" else "nobody")])
 	for n in expect.get("ran", []):
 		if report.events.get(n, 0) == 0:
 			wrong.append("The event \"%s\" should have run. %s" % [n, _why(n)])

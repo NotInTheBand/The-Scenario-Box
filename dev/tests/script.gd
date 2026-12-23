@@ -174,6 +174,14 @@ func test_mistakes_are_explained() -> void:
 			check((found[0].text + " " + found[0].fix).contains(m[1]), "%s\n    says: %s %s" % [m[0], found[0].text, found[0].fix])
 
 
+func test_names_are_gone_after_their_block() -> void:
+	var event := "event(\"a\", { when = dead(\"riker\"), run = function(e) if alive(\"b\") then local x = 5 wait(x) %s end })"
+	check(not scripter().read(event % "end wait(x)").found.is_empty(), "x is used after its block")
+	for good in ["else local x = 6 wait(x) end", "end local x = 7 wait(x)"]:
+		var got: Dictionary = scripter().read(event % good)
+		check(got.found.is_empty(), "%s: %s" % [good, got.found])
+
+
 func test_one_mistake_doesnt_hide_the_next_event() -> void:
 	var got: Dictionary = scripter().read("event(\"a\", { when = dead(x), run = function(e) end })\nevent(\"b\", { when = dead(y), run = function(e) end })\nevent(\"c\", { when = dead(\"z\"), run = function(e) wait(1) end })")
 	check(got.found.map(func(f): return f.line) == [1, 2], str(got.found))

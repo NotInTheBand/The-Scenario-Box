@@ -103,6 +103,28 @@ class Facts:
 	func men(n: String, count: int): groups[n] = {"men": count, "vehicles": 0, "men_at_start": 10, "vehicles_at_start": 0}
 
 
+## The same, but it says when an answer has changed, as the real game layer does.
+class Watching extends Facts:
+	var engine
+	var list := []
+	var last := []
+	func watch(what: Array): list = what
+	func watched(i: int):
+		var x: Dictionary = list[i]
+		match x.what:
+			"group": return group(x.who)
+			"person": return person(x.who)
+			"inside": return inside(x.who, x.place)
+		return null
+	func tell() -> void:
+		for i in list.size():
+			var now := str(watched(i))
+			if i >= last.size(): last.append(now)
+			elif last[i] == now: continue
+			last[i] = now
+			engine.hear({"m": "changed", "watch": i})
+
+
 ## An engine with its stand-in, and what came out of it.
 class Play:
 	var e
@@ -207,7 +229,7 @@ func base() -> Dictionary:
 		"goals": {}, "talks": {}, "events": {}, "ends_by": "events"}
 
 
-func play(change: Dictionary, start := {}) -> Play:
+func play(change: Dictionary, start := {}, watching := false) -> Play:
 	var s := base()
 	for key in change:
 		if s.get(key) is Dictionary: s[key].merge(change[key], true)
@@ -217,6 +239,9 @@ func play(change: Dictionary, start := {}) -> Play:
 	find_sums(s.get("own_steps", {}), s["sums"])
 	var p := Play.new()
 	p.e = load(HOME + "story/engine.gd").new()
+	if watching:
+		p.f = Watching.new()
+		p.f.engine = p.e
 	p.e.setup(s, p.f, start)
 	p.e.hear({"m": "placed", "missing": []})
 	return p
@@ -1178,6 +1203,102 @@ func test_expectations() -> void:
 		{"expect": {"alive": "us"}}, {"expect": {"gone": "us"}, "within": "0:02"}, {"expect": {"value": "alarm"}, "within": "0:09"}, {"expect": {"gone": "us"}, "within": "9:00"},
 		{"wait": "0:05"}, {"set": "alarm", "to": true}, {"wait": "0:02"}, {"end": "won"}]}}}, {"test": true}).run(12)
 	same(p.e.report().expected.map(func(x): return x.result), ["passed", "failed", "passed", "unfinished"], "results")
+
+
+# --- Sleeping
+
+## Random events in random battles, once with every event asked in each lap, once with those asleep that nothing has changed for.
+func test_sleeping_changes_nothing() -> void:
+	var happened := {"runs": 0, "messages": 0}
+	for seed_ in range(1, 121):
+		var out := []
+		for never in [true, false]:
+			var dice := RandomNumberGenerator.new()
+			dice.seed = seed_
+			var events := {}
+			for i in 14: events["e%d" % i] = random_event(dice)
+			var goals := {"g1": {"do": "take", "place": "hill", "text": "1", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}}
+			var talks := {"t1": {"lines": [line("ann", 1.0)]}, "t2": {"lines": [line("ann", 0.5)], "question": {"to": "west", "text": "?", "seconds": "0:04", "if_nobody": "a", "choices": {"a": {"text": "a", "set": {"alarm": true}}, "b": {"text": "b"}}}}}
+			var watching: bool = seed_ % 4 != 0
+			var p := play({"events": events, "goals": goals, "talks": talks, "stages": ["first", "second"],
+				"values": {"n": {"type": "number", "start": 0, "least": 0, "most": 6}}, "remember": {"r": {"type": "number", "start": 0}},
+				"own_steps": {"own": {"blanks": {"who": "group"}, "do": [{"wait_until": {"half": "$who"}, "give_up": "0:07"}, {"add": "n", "by": 1}]}}}, {"never_sleep": never, "seed": seed_}, watching)
+			p.answer_orders = false
+			var open := []            # orders that are answered later
+			for i in 60 * 20:
+				if dice.randi() % 12 == 0: p.f.men(["us", "more", "them", "late"][dice.randi() % 4], dice.randi() % 11)
+				if dice.randi() % 12 == 0: p.f.places[["us", "more", "them", "late", "ben", "west", "east"][dice.randi() % 7] + [" hill", " farm"][dice.randi() % 2]] = dice.randi() % 4
+				if dice.randi() % 300 == 0: p.f.people[["ben", "cat"][dice.randi() % 2]] = ["well", "wounded", "dead"][dice.randi() % 3]
+				if watching: p.f.tell()
+				if seed_ % 5 == 0 and i == 500:
+					var saved: String = JSON.stringify(p.e.save())
+					p.e.load_state(JSON.parse_string(saved))
+				p.e.tick(0.05)
+				var before := p.game.size()
+				p.take()
+				open.append_array(p.game.slice(before).map(func(m): return m.id))
+				if not open.is_empty() and dice.randi() % 25 == 0: p.e.hear({"m": "failed" if dice.randi() % 3 == 0 else "done", "id": open.pop_front(), "why": "no way"})
+			out.append([p.game, p.screens, p.e.what_happened(), p.e.report()["values"]])
+			happened.runs += p.e.what_happened().filter(func(x): return x.text.begins_with("runs")).size()
+			happened.messages += p.game.size() + p.screens.size()
+			p.e.let_go()
+		for i in 4:
+			if out[0][i] != out[1][i]:
+				var at := 0
+				while i < 3 and at < mini(out[0][i].size(), out[1][i].size()) and out[0][i][at] == out[1][i][at]: at += 1
+				check(false, "battle %d, list %d, from entry %d:\n    %s\n    %s" % [seed_, i, at, str(out[0][i].slice(at, at + 2)) if i < 3 else "", str(out[1][i].slice(at, at + 2)) if i < 3 else ""])
+				break
+	print("  events ran %d times, %d messages" % [happened.runs, happened.messages])
+	check(happened.runs > 2000, "enough happened")
+
+
+func random_condition(dice: RandomNumberGenerator, deep := 0) -> Dictionary:
+	var pick := func(list: Array): return list[dice.randi() % list.size()]
+	var groups := ["us", "more", "them", "late"]
+	match dice.randi() % (19 if deep < 2 else 16):
+		0: return {"after": "0:%02d" % (dice.randi() % 40)}
+		1: return {"after": "0:%02d" % (dice.randi() % 9), "since": "e%d" % (dice.randi() % 14)}
+		2: return {"enters": pick.call(["hill", "farm"]), "who": pick.call(groups + ["west", "east", "ben"])}
+		3: return {"enters": pick.call(["hill", "farm"]), "who": pick.call(groups), "share": pick.call(["any", "half", "all"])}
+		4: return {"holds": pick.call(["hill", "farm"]), "side": pick.call(["west", "east"])}
+		5: return {pick.call(["gone", "half", "alive"]): pick.call(groups)}
+		6: return {pick.call(["men", "vehicles"]): pick.call(groups), "at_most": dice.randi() % 8}
+		7: return {"dead": pick.call(["ben", "cat"])}
+		8: return {pick.call(["arrived", "gave_up"]): pick.call(groups)}
+		9: return {pick.call(["started", "done", "failed"]): pick.call(["g1", "g2", "g3"])}
+		10: return {"said": pick.call(["t1", "t2"])}
+		11: return {"value": "alarm"}
+		12: return {"value": "n", pick.call(["equals", "at_least", "at_most"]): dice.randi() % 5}
+		13: return {"is": pick.call(["=n > 2 or alarm", "=men(\"them\") > men(\"us\") + n", "=n % 2 == 1", "=not alarm and vehicles(\"us\") == 0", "=r % 3 == 1"])}
+		14: return {"after": pick.call(["=5 * n", "=20 - 2 * n"])}
+		15: return {"chance": dice.randi() % 100}
+		16: return {"not": random_condition(dice, deep + 1)}
+	var list := []
+	for i in 2 + dice.randi() % 2: list.append(random_condition(dice, deep + 1))
+	return {pick.call(["all", "any"]): list}
+
+
+func random_event(dice: RandomNumberGenerator) -> Dictionary:
+	var pick := func(list: Array): return list[dice.randi() % list.size()]
+	var e := {"when": random_condition(dice), "do": []}
+	if dice.randi() % 3: e["repeat"] = {"rest": "0:%02d" % (1 + dice.randi() % 9)}
+	if dice.randi() % 4 == 0 and e.has("repeat"): e.repeat["most"] = 1 + dice.randi() % 3
+	if dice.randi() % 4 == 0: e["stays_true"] = "0:%02d" % (dice.randi() % 5)
+	if dice.randi() % 6 == 0: e["stage"] = pick.call(["first", "second"])
+	if dice.randi() % 6 == 0: e["off"] = true
+	for i in 1 + dice.randi() % 3:
+		e.do.append(pick.call([{"card": "x"}, {"set": "alarm", "to": dice.randi() % 2 == 0}, {"add": "r", "by": 1}, {"add": "n", "by": dice.randi() % 5 - 2}, {"event": "e%d" % (dice.randi() % 14), "on": dice.randi() % 3 > 0},
+			{"stage": pick.call(["first", "second"])}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"},
+			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
+			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}]))
+	return e
+
+
+func test_a_person_can_enter() -> void:
+	var p := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one", "people": ["ben"]}}, "events": {"e": {"when": {"enters": "hill", "who": "ben"}, "do": [{"order": "$it", "do": "hold", "place": "hill"}]}}})
+	same(p.run(1).ran("e"), 0, "not there")
+	p.f.places["ben hill"] = 1
+	same(p.run(1).orders("order").map(func(m): return m.group), ["us"], "it is the group they are in")
 
 
 func test_cost() -> void:

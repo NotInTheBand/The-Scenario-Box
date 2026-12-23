@@ -1058,6 +1058,8 @@ func _condition(at: String, c, deep: int) -> void:
 		_seen["ordered?:" + value] = at
 	if word == "enters" and c.has("share") and c.get("who") is String and _part("sides").has(c.who):
 		_say("error", at, "\"share\" needs a group, not a side. Use \"at_least\" with a number.")
+	if word == "enters" and c.get("who") is String and _people.has(c.who) and (c.has("share") or c.has("at_least")):
+		_say("error", at, "\"%s\" is one person, so leave out \"share\" and \"at_least\"." % c.who)
 	if word == "enters" and c.has("share") and c.has("at_least"):
 		_say("error", at, "Use \"share\" or \"at_least\", not both.")
 	if word == "value" and value is String and _all_values().has(value):
@@ -1295,7 +1297,10 @@ func _kind(at: String, kind: String, value) -> void:
 				elif not is_path and kind == "path":
 					_say("error", at, "\"%s\" is a single place. Here it needs one with \"path\"." % value)
 		"who":
-			_known(at, value, _both_of(_part("groups"), _part("sides")), "group or side")
+			var groups := _both_of(_part("groups"), _part("sides"))
+			_known(at, value, _both_of(groups, _people), "group, side or person")
+			if value is String and groups.has(value) and _people.has(value):
+				_say("error", at, "\"%s\" is the name of a person and of a group or side. Give one of them another name." % value)
 		"value":
 			_known(at, value, _all_values(), "value")
 		"ending":

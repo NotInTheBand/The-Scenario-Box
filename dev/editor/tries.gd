@@ -981,9 +981,16 @@ func _assistant() -> void:
 	await t.push(say("help.on"))
 	await t._wait(0.2)
 	ok("a press turns it on", w.link.on and FileAccess.file_exists(box.path_join("state.json")))
-	var zip := ZIPReader.new()
-	ok("the extension for the app is there", zip.open(box.path_join("scenario-box.mcpb")) == OK and zip.file_exists("manifest.json") and zip.file_exists("server.js"))
-	zip.close()
+	ok("no program is put there, and none is named", not w.link.has_helper() and not FileAccess.file_exists(box.path_join(".mcp.json")))
+	FileAccess.open(box.path_join("server.js"), FileAccess.WRITE).store_string("// the helper, put here by the maker")
+	w.link.turn_off()
+	w.link.turn_on()
+	ok("with the helper there, Claude Code hears of it", FileAccess.file_exists(box.path_join(".mcp.json"))
+		and FileAccess.get_file_as_string(box.path_join("server.js")).begins_with("// the helper, put"))
+	DirAccess.remove_absolute(box.path_join("server.js"))
+	w.link.turn_off()
+	w.link.turn_on()
+	ok("and without it no more", not FileAccess.file_exists(box.path_join(".mcp.json")))
 	await t.shot("assistant-on")
 	w._open_helper()
 
@@ -1427,6 +1434,11 @@ func _first_steps() -> void:
 	await t.key(KEY_S, true)
 	await t._wait(0.1)
 	ok("a name written by hand stays", JSON.parse_string(FileAccess.get_file_as_string(file)).name == "By hand")
+	desk.choose([])
+	await t._wait(0.1)
+	await t.push(say("share.folder"))
+	ok("sharing copies the way to the folder", w._toast_text.text == say("share.copied")
+		and (DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get().replace("\\", "/") == ProjectSettings.globalize_path(w.files.folder)))
 
 
 ## The list of what comes next, followed from an empty mission to "Play it", and back from the battle.

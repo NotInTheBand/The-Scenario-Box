@@ -55,9 +55,9 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 ## 6. With Claude
 
-**Claude** at the top, Turn on. Connecting once: a file for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in a list where it can be taken back alone.
+**Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in a list where it can be taken back alone.
 
-**Still open:** it needs a program outside the game and a path that has to be pasted there.
+**Still open:** it needs a program outside the game, and for the Claude app a second download.
 
 ## 7. Check
 
@@ -78,6 +78,6 @@ A try doesn't count as progress on the Scenarios page.
 
 ## 9. Share
 
-With nothing chosen on the mission side, **Share it** shows the scenario's folder. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
+With nothing chosen on the mission side, **Share it** copies the path of the scenario's folder, to paste into the file manager. The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
 
 **Still open:** making the zip is left to the maker, and author and description of the mod can only be written into the file.

@@ -2,7 +2,7 @@
 
 A maker talks to an assistant such as Claude in their own words, and the mission that is open in the editor changes in front of them. The assistant runs in a program of its own on the same PC. This page is for whoever connects one or works on this part. What the assistant itself has to know is in [`letterbox.md`](../scenario_box/assistant/letterbox.md) and the [guide](../scenario_box/assistant-guide.md).
 
-**Tried in December 2026 outside the game only**, on Linux: the editor with a made-up map, the small program below with both generations of its protocol, and Claude Code finding it. Not tried: the real game, Windows, and installing the extension in the Claude app.
+**Tried in December 2026 outside the game only**, on Linux: the editor with a made-up map, the helper below with both generations of its protocol, and Claude Code finding it. Not tried: the real game, Windows, and installing the extension in the Claude app.
 
 ## Who may do what
 
@@ -15,10 +15,16 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 
 | | |
 | --- | --- |
-| The Claude app | Settings, Extensions, Advanced settings, Install Extension, and choose `scenario-box.mcpb` from the folder below. Once is enough |
-| Claude Code | Open the folder below. It finds `.mcp.json` and `CLAUDE.md` there and asks whether it may use them |
-| Other programs that speak MCP | Start `node server.js` in the folder |
+| The Claude app | Get the Claude helper. Then Settings, Extensions, Advanced settings, Install Extension, and choose `scenario-box.mcpb` from it. Once is enough |
+| Claude Code | Open the folder below. It finds `CLAUDE.md` there and writes asks as files. With the helper's `server.js` in the folder, turn Claude off and on in the editor. Then there is a `.mcp.json`, and it has the tools as its own |
+| Other programs that speak MCP | Start `node server.js` from the helper |
 | Anything that can write files | Write an ask, read the answer |
+
+## The Claude helper
+
+A small program that needs Node 18 (the Claude app brings its own). It is **a download of its own, not part of the Box**, because mod managers can't check program files and rightly ask every player about them (the user's decision, December 2026). The Box never brings it, fetches it or starts it.
+
+It is in [`claude_helper/`](../claude_helper/). `python3 claude_helper/pack.py` makes the download in `build/`: `scenario-box.mcpb` for the Claude app, `server.js` for other programs, and a README. The program finds the letterbox by itself and takes the list of tools from there, so an older helper goes on working with a newer Box. Its page needs the user's yes, like every release.
 
 ## The letterbox
 
@@ -30,7 +36,7 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 | `asks/<name>.json` | `{"tool": "look", "with": {}}`. Names have letters, digits, `_` and `-`. At most 1 MB. The editor takes it away |
 | `answers/<the same name>.json` | `{"ok": true, "text": "..."}`. A picture adds `"picture"`, its path |
 | `tools.json` | All tools with their fields, as MCP describes tools |
-| `server.js` | Hands asks and answers between MCP and this folder. By hand: `node server.js look` |
+| `server.js` | Only if the maker put it there: the Claude helper, which hands asks and answers between MCP and this folder. By hand: `node server.js look` |
 | `CLAUDE.md`, `AGENTS.md`, `GUIDE.md` | What the assistant has to know |
 
 ## The tools

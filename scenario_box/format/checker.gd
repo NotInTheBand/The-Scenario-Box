@@ -259,6 +259,9 @@ func _campaign(n: String) -> void:
 				always[way.get("ended")] = true
 			else:
 				_known(at + ".next", way["if"].get("value") if way["if"] is Dictionary else null, _dict(c, "remember", "remember"), "remembered value")
+				for k in ["at_least", "at_most"]:
+					if way["if"] is Dictionary and way["if"].has(k) and not _is_number(way["if"][k]):
+						_say("error", at + ".next", "\"%s\" is a number." % k)
 			if not way.get("to") in ["end", "retry"] and _known(at + ".next", way.get("to"), missions, "mission"):
 				todo.append(way.to)
 		for how in ["won", "lost"]:

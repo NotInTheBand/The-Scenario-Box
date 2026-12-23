@@ -493,6 +493,10 @@ func _end(message: Dictionary) -> void:
 		shown.losses = {ours = _table(losses[side]), theirs = theirs}
 	if message.get("warning", "") != "":
 		shown.warning = str(message.warning)
+	if message.get("record") is Dictionary:
+		shown.record = message.record
+	if str(message.get("next", "")) != "":
+		shown.next = str(message.next)
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -507,7 +511,7 @@ func _end(message: Dictionary) -> void:
 	_ending.chosen.connect(func(what: String) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
-		var goes: bool = what in ["page", "menu", "editor"]
+		var goes: bool = what in ["page", "menu", "next", "editor"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
 	add_child(_ending)
 

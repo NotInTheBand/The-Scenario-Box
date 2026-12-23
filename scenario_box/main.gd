@@ -19,6 +19,7 @@ var words_list := {}
 
 var _parts := {}
 var _playing := {}         # the entry that is being played
+var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
 var _unknown := {}
 var _next_wish := 0.0
@@ -230,7 +231,7 @@ func _folders() -> Array:
 			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours"), "mine": true})
 	var examples: String = api.mod_dir.path_join("examples")
 	for n in DirAccess.get_directories_at(examples):
-		out.append({"folder": examples.path_join(n), "name": _name_of(examples.path_join(n), n)})
+		out.append({"folder": examples.path_join(n), "name": _name_of(examples.path_join(n), n), "ours": true})
 	var mods: Dictionary = api.get_se().mods
 	for id in mods:
 		if id != api.mod_id:
@@ -414,6 +415,7 @@ func _told(message: Dictionary) -> void:
 	# A try from the editor is no progress.
 	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
+	var own := {}
 	match message.m:
 		"loading":
 			# The checks are behind us: now the page can go.
@@ -427,7 +429,7 @@ func _told(message: Dictionary) -> void:
 		"end":
 			# A try from the editor is no progress. The closing screen comes all the same.
 			if not _playing.has("test"):
-				_remember(message)
+				own = _remember(message)
 		"left":
 			_left(message)
 		"problem":
@@ -435,15 +437,22 @@ func _told(message: Dictionary) -> void:
 			return
 	if not online.pass_on(message, str(_playing.get("seat", ""))):
 		return
-	if not screens.show(message) and not _unknown.has(message.m):
+	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		api.log_info("The screens don't know the message \"%s\"." % message.m)
 
 
-func _remember(message: Dictionary) -> void:
+# Writes the result down. Gives what the closing screen says besides, only on this player's screen: the others have a record of their own.
+func _remember(message: Dictionary) -> Dictionary:
 	var mine: Array = screens.how_it_ended(message)
-	if not library.remember(library.id_of(_playing.pack), _playing.scenario, mine[0], mine[1], float(message.seconds)):
+	var id: String = library.id_of(_playing.pack)
+	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds))}
+	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries)
+	if not _next.is_empty():
+		own["next"] = _next.title
+	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds)):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+	return own
 
 
 func _begin_screens(alone := true, host := true) -> void:
@@ -472,6 +481,11 @@ func _left(message: Dictionary) -> void:
 			_open_together()
 	elif message.then == "page":
 		menu.open()
+	elif message.then == "next":
+		# By way of the page: if the next one can't start, the reason stands there. A warning about the saved war comes first.
+		menu.open()
+		if not message.has("warning") and not _next.is_empty():
+			_start.call_deferred({"m": "start"}.merged(_next))
 
 
 func _problem(message: Dictionary) -> void:

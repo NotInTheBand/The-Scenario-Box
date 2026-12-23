@@ -46,6 +46,83 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 			p.won = true)
 
 
+## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
+## `best` is missing if it was never won, `before` if it wasn't won before this battle.
+func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float) -> Dictionary:
+	_read_progress()
+	var p: Dictionary = _progress.get(id + "/" + scenario, {"won": false, "best": 0.0, "endings": []})
+	var out := {"new_best": false, "endings": []}
+	if p.won:
+		out["before"] = float(p.best)
+		out["best"] = float(p.best)
+	if won:
+		out["new_best"] = p.won and seconds < float(p.best)
+		out["best"] = minf(seconds, float(p.best)) if p.won else seconds
+	var s: Dictionary = reader.scenarios.get(scenario, {})
+	var all := _endings(s, reader, p.endings + [ending])
+	var names: Array = s.get("endings", {}).keys()
+	for i in all.size():
+		all[i]["new"] = names[i] == ending and not ending in p.endings
+	out.endings = all
+	return out
+
+
+## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, remember}. Empty if there is none.
+## In a campaign the maker says where each ending leads. Otherwise it is the next one in the list that isn't won, from the
+## same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
+func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array) -> Dictionary:
+	for n in reader.campaigns:
+		if str(playing.get("campaign", n)) != n:
+			continue
+		var c: Dictionary = reader.campaigns[n]
+		for m in c.missions:
+			# The checker looks only at missions that a path leads to, so another may have any shape.
+			var mission = c.missions[m]
+			if not mission is Dictionary or str(mission.get("scenario", "")) != playing.scenario or str(playing.get("mission", m)) != m \
+					or not mission.get("next") is Array or not mission.next.all(func(way): return way is Dictionary and way.get("if", {}) is Dictionary):
+				continue
+			var to := _way(mission.next, ending, "won" if won else "lost", remember)
+			if to in ["", "end", "retry"]:
+				return {}
+			if not c.missions.get(to) is Dictionary or not reader.scenarios.has(str(c.missions[to].get("scenario", ""))):
+				return {}
+			var scenario: String = c.missions[to].scenario
+			return {"pack": playing.pack, "scenario": scenario, "title": reader.words(reader.scenarios[scenario].get("title", scenario)),
+				"campaign": n, "mission": to, "remember": remember.duplicate(true)}
+	if not won:
+		return {}
+	var at := -1
+	for i in list.size():
+		if list[i].pack == playing.pack and list[i].scenario == playing.scenario:
+			at = i
+	if at < 0:
+		return {}
+	for e in list.slice(at + 1):
+		var together: bool = e.pack == playing.pack or e.get("ours", false) and list[at].get("ours", false)
+		if together and e.problems.is_empty() and not e.get("progress", {}).get("won", false):
+			return {"pack": e.pack, "scenario": e.scenario, "title": e.title}
+	return {}
+
+
+# What is written for this very ending goes before what holds for every "won" or "lost".
+static func _way(ways: Array, ending: String, result: String, remember: Dictionary) -> String:
+	for how in [ending, result]:
+		for way in ways:
+			if str(way.get("ended", "")) == how and (not way.has("if") or _is_so(way["if"], remember)):
+				return str(way.get("to", ""))
+	return ""
+
+
+# Like the condition `value` in a scenario.
+static func _is_so(asked: Dictionary, remember: Dictionary) -> bool:
+	var value = remember.get(str(asked.get("value", "")))
+	if asked.has("equals"):
+		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
+	if asked.has("at_least") or asked.has("at_most"):
+		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
+	return value is bool and value
+
+
 func _change(id: String, scenario: String, how: Callable) -> bool:
 	_read_progress()
 	var key := id + "/" + scenario
@@ -99,8 +176,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
 	if place.has("received"):
 		e["received"] = place.received
-	if place.get("mine", false):
-		e["mine"] = true
+	for kind in ["mine", "ours"]:
+		if place.get(kind, false):
+			e[kind] = true
 	if not problems.is_empty() and not _is_whole(s):
 		return e
 	e.title = reader.words(s.get("title", n))

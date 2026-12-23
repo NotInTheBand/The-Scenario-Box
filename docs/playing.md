@@ -47,7 +47,10 @@ Without a briefing of its own a scenario starts straight away. With others the b
 2. Alone: Scenarios, Play again, Main menu. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
-Still rough: best times and endings found earlier are missing here. Campaigns can be written, but nothing leads from one mission to the next yet.
+4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
+5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
+
+Still rough: the Scenarios page doesn't show campaigns. Whoever leaves between two missions starts the next one from the page with the start values. What `carry` says about people isn't followed yet, so somebody who died is back in the next mission.
 
 ## 5. Find a lobby and join
 

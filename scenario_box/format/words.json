@@ -83,9 +83,69 @@
     "ifv": { "vehicle": true, "says": "Infantry fighting vehicle" },
     "tank": { "vehicle": true, "says": "Tank" }
   },
+  "map": {
+    "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",
+    "halves": { "1": 560, "2": 726, "3": 1118 },
+    "layers": {
+      "works": { "one": "Work", "many": "Works", "kinds": {
+        "trench": { "one": "Fire trench", "many": "Fire trenches", "shape": "line", "wide": 1.65, "least": 4, "digs": true, "faces": true, "fields": { "side": {}, "facing": {}, "shape": {} } },
+        "comm_trench": { "one": "Communication trench", "many": "Communication trenches", "shape": "line", "wide": 1.35, "least": 4, "digs": true, "faces": true, "fields": { "side": {}, "facing": {}, "shape": {} } },
+        "sap": { "one": "Sap", "many": "Saps", "shape": "line", "wide": 1.25, "least": 4, "digs": true, "fields": { "side": {} } },
+        "ditch": { "one": "Anti-tank ditch", "many": "Anti-tank ditches", "shape": "line", "wide": 4, "least": 2, "digs": true, "fields": { "side": {} } },
+        "wire": { "one": "Barbed wire", "many": "Barbed wire", "shape": "line", "wide": 1.2, "least": 2, "fields": { "side": {} } },
+        "mines": { "one": "Minefield", "many": "Minefields", "shape": "line", "wide": 3.6, "faces": true, "needs": ["side"], "fields": { "side": {}, "rows": {}, "facing": {} } },
+        "tank_traps": { "one": "Tank traps", "many": "Tank traps", "shape": "line", "wide": 1.8, "least": 2, "fields": { "side": {} } },
+        "wall": { "one": "Concrete wall", "many": "Concrete walls", "shape": "line", "wide": 0.6, "fields": { "side": {} } },
+        "net": { "one": "Camouflage net", "many": "Camouflage nets", "shape": "line", "wide": 4, "at_trench": true, "fields": { "side": {} } },
+        "foxhole": { "one": "Foxhole", "many": "Foxholes", "shape": "spot", "wide": 2.9, "digs": true, "faces": true, "fields": { "side": {}, "facing": {} } },
+        "dugout": { "one": "Dugout", "many": "Dugouts", "shape": "spot", "wide": 4, "digs": true, "faces": true, "fields": { "side": {}, "facing": {} } },
+        "gun_nest": { "one": "Gun nest", "many": "Gun nests", "shape": "spot", "wide": 3, "faces": true, "needs": ["side"], "fields": { "side": {}, "facing": {} } },
+        "sandbags": { "one": "Sandbags", "many": "Sandbags", "shape": "spot", "wide": 3, "at_trench": true, "fields": { "side": {} } }
+      } },
+      "buildings": { "one": "Building", "many": "Buildings", "shape": "box", "kinds": {
+        "house": { "one": "House", "many": "Houses", "needs": ["size"], "fields": { "size": { "least": [6, 6.5], "most": [24, 20], "usual": [11, 9] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 2 }, "seed": {}, "damage": { "step": 100 } } },
+        "farm": { "one": "Farmhouse", "many": "Farmhouses", "needs": ["size"], "fields": { "size": { "least": [9, 8], "most": [12, 11], "usual": [10.5, 9.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
+        "barn": { "one": "Barn", "many": "Barns", "needs": ["size"], "fields": { "size": { "least": [11, 7], "most": [13, 8], "usual": [12, 7.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
+        "church": { "one": "Church", "many": "Churches", "needs": ["size"], "fields": { "size": { "least": [10, 9], "most": [24, 20], "usual": [16, 13] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
+        "block": { "one": "Block of flats", "many": "Blocks of flats", "section": [15, 12], "needs": ["sections"], "fields": { "sections": {}, "facing": { "step": 90, "usual": 180 }, "floors": { "least": 2, "most": 12, "usual": 5 }, "seed": {}, "damage": { "step": 5 } } }
+      } },
+      "changes": { "one": "Change to a building", "many": "Changes to buildings", "shape": "spot", "needs": ["damage"], "fields": { "damage": { "usual": 100, "step": 5 } } },
+      "craters": { "one": "Crater", "many": "Craters", "shape": "circle", "needs": ["radius"], "fields": { "radius": { "least": 1, "most": 12, "step": 0.5, "usual": 3 } } },
+      "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
+      "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {
+        "town": { "one": "Town", "many": "Towns", "apart": 300, "needs": ["radius"], "fields": { "radius": { "least": 40, "most": 130, "step": 5, "usual": 64 }, "name": {}, "seed": {} } },
+        "city": { "one": "City", "many": "Cities", "apart": 500, "needs": ["radius"], "fields": { "radius": { "least": 120, "most": 260, "step": 5, "usual": 176 }, "name": {}, "seed": {} } },
+        "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 500, "needs": ["radius"], "fields": { "radius": { "least": 120, "most": 260, "step": 5, "usual": 176 }, "name": {}, "seed": {} } }
+      } },
+      "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
+      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 30, "step": 1, "usual": 20 } } },
+      "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
+      "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } }
+    },
+    "fields": {
+      "side": { "type": "side", "text": "Belongs to" },
+      "facing": { "type": "degrees", "text": "Faces", "least": 0, "most": 359, "step": 5, "usual": 0 },
+      "shape": { "type": "choice", "text": "Shape", "choices": { "as_drawn": "As drawn", "zigzag": "Zigzag", "bays": "With bays" }, "usual": "as_drawn" },
+      "rows": { "type": "number", "text": "Rows", "least": 1, "most": 5, "step": 1, "usual": 2 },
+      "size": { "type": "size", "text": "Front and depth", "step": 0.5 },
+      "sections": { "type": "number", "text": "Sections", "least": 1, "most": 8, "step": 1, "usual": 2 },
+      "floors": { "type": "number", "text": "Floors", "least": 1, "step": 1, "usual": 1 },
+      "seed": { "type": "dice", "text": "Look", "least": 1, "most": 2147483647, "step": 1 },
+      "damage": { "type": "percent", "text": "Damage", "least": 0, "most": 100, "usual": 0 },
+      "radius": { "type": "number", "text": "Radius" },
+      "width": { "type": "number", "text": "Width" },
+      "name": { "type": "text", "text": "Name" },
+      "density": { "type": "percent", "text": "Density", "least": 10, "most": 100, "step": 5, "usual": 70 },
+      "level": { "type": "number", "text": "Level", "least": 1, "most": 2, "step": 1, "usual": 1 },
+      "ramps": { "type": "ramps", "text": "Ramps", "least": 8, "most": 30, "step": 1, "usual": 14 }
+    },
+    "starts": [2, 6]
+  },
   "limits": {
     "file_kb": 2048, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
     "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
-    "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256
+    "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256,
+    "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 8000,
+    "towns": 12, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "pieces": 100
   }
 }

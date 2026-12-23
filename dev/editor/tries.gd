@@ -30,6 +30,7 @@ func run(part := "") -> void:
 	await _undo_everything()
 	await _problems()
 	await _files()
+	await _nothing_lost()
 	await _walk()
 	await _large()
 	await _strangers()
@@ -440,7 +441,7 @@ func _problems() -> void:
 func _files() -> void:
 	var before := JSON.stringify(edits.scenario)
 	w.keep()
-	ok("a copy is kept before the first save", not w.files.kept_new().is_empty())
+	ok("a copy is kept before the first save", w.files.kept_new().size() == 1)
 	await t.key(KEY_S, true)
 	ok("Ctrl+S saves", w.is_saved() and w.files.is_mine() and w.files.kept_new().is_empty())
 	var folder: String = w.files.folder
@@ -660,6 +661,260 @@ func _ways(value: Variant, way: Array, out: Array) -> void:
 		out.append(next)
 		if value[key] is Dictionary or value[key] is Array:
 			_ways(value[key], next, out)
+
+
+# --- Nothing the maker did may get lost without a word --------------------------------------------
+
+func _file_now() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("scenarios/%s.json" % w.files.name)))
+
+
+func _details_field() -> LineEdit:
+	return w._details.find_children("*", "LineEdit", true, false).back()
+
+
+func _row_at(id: String) -> Vector2:
+	for row in w._list.get_children():
+		if row.has_meta("id") and row.get_meta("id") == id:
+			return row.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _nothing_lost() -> void:
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await _lost_kept_copies()
+	await _lost_while_typing()
+	await _lost_by_keys()
+	await _lost_land()
+	w._drop_sheet()
+	w.files.fresh("")
+	w.work_on(before, true)
+	desk.take_layer("works")
+	await t._wait(0.3)
+
+
+# A sheet needs a moment before its buttons are in their places.
+func _answer(text: String) -> bool:
+	await t._wait(0.1)
+	return await t.push(text)
+
+
+func _lost_kept_copies() -> void:
+	# Two new scenarios, neither saved.
+	for title in ["First", "Second"]:
+		w.work_on(w.files.fresh(title), false)
+		w._close_over()
+		w.keep()
+	var titles: Array = w.files.kept_new().map(func(one: Dictionary) -> String: return one.title)
+	titles.sort()
+	ok("each new scenario has a safety copy of its own: %s" % [titles], titles == ["First", "Second"])
+	w.save()
+	ok("saving one leaves the other's", w.files.kept_new().map(func(one: Dictionary) -> String: return one.title) == ["First"])
+	var second: String = w.files.folder
+	w.show_start()
+	ok("the first page offers it", await _answer(say("start.kept", {"what": "First"})))
+	ok("and goes on with it", edits.scenario.title == "First" and not w.is_saved())
+	w._close_over()
+	w.save()
+	ok("once it is saved, nothing is offered", w.files.kept_new().is_empty())
+	var first: String = w.files.folder
+
+	# A question before opening, and somebody who goes back instead.
+	edits.set_part(["title"], "First, changed")
+	w.keep()
+	w.open_file(second, second.get_file())
+	w._close_over()
+	w.open_file(first, first.get_file())
+	ok("a copy that wasn't saved is offered", w._sheet != null)
+	await t.key(KEY_ESCAPE)
+	w.save()
+	ok("who goes back there doesn't save one scenario over another: %s" % w.files.folder.get_file(), w.files.folder == second and _file_now().title == "Second"
+		and JSON.parse_string(FileAccess.get_file_as_string(first.path_join("scenarios/%s.json" % first.get_file()))).title == "First")
+	await t._wait(1.1)
+	var other: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(first.path_join("scenarios/%s.json" % first.get_file())))
+	w.files.writer.save(first.path_join("scenarios/%s.json" % first.get_file()), other)
+	w.open_file(first, first.get_file())
+	ok("also when the file was written later", w._sheet != null)
+	await _answer(say("kept.take"))
+	w._close_over()
+	ok("and can be taken", edits.scenario.title == "First, changed" and w.files.folder == first and not w.is_saved())
+	w.save()
+
+	# Back to what is in the file.
+	edits.set_part(["title"], "Again")
+	w.keep()
+	edits.undo()
+	w.keep()
+	ok("no copy stays once everything was taken back", w.is_saved() and w.files.kept_scenario().is_empty())
+
+	# "Don't save" counts only once something else is opened.
+	edits.set_part(["title"], "Not to be saved")
+	w.keep()
+	await _answer(say("top.files"))
+	await _answer(say("leave.drop"))
+	await t._wait(0.1)
+	ok("an assistant changes nothing behind the first page", w._empty != null and w.hands_busy())
+	await t.key(KEY_ESCAPE)
+	ok("Esc leads back to the changes, and they aren't called saved", w._empty == null and edits.scenario.title == "Not to be saved" and not w.is_saved() and not w.files.kept_scenario().is_empty())
+	w._ask_leave(w.show_start)
+	await _answer(say("leave.drop"))
+	w.open_file(first, first.get_file())
+	ok("after that the saved one opens without a question", w._sheet == null and edits.scenario.title == "First, changed" and w.files.kept_scenario().is_empty())
+	w._close_over()
+
+	# Another program was faster.
+	other = _file_now()
+	other["title"] = "From outside"
+	await t._wait(1.1)
+	w._wait_look = -20.0
+	edits.set_part(["title"], "Mine")
+	w.files.writer.save(first.path_join("scenarios/%s.json" % w.files.name), other)
+	w.save()
+	ok("Save asks before it replaces what another program wrote", w._sheet != null and _file_now().title == "From outside")
+	await _answer(say("outside.take"))
+	ok("the other version can be taken", edits.scenario.title == "From outside" and w.is_saved())
+	edits.undo()
+	ok("and undone", edits.scenario.title == "Mine")
+	await t._wait(1.1)
+	w.files.writer.save(first.path_join("scenarios/%s.json" % w.files.name), other)
+	w._wait_look = -20.0
+	w.save()
+	await _answer(say("outside.over"))
+	ok("or replaced", _file_now().title == "Mine" and w.is_saved())
+
+	# A pack that was thrown away while it was open.
+	for path in ["pack.json", "mod.json", "text/en.json", "scenarios/%s.json" % w.files.name, "text", "scenarios", ""]:
+		DirAccess.remove_absolute(first.path_join(path))
+	edits.set_part(["title"], "Still here")
+	w.save()
+	ok("then saving makes a whole pack again", w.is_saved() and w.files.own().any(func(one: Dictionary) -> bool: return one.title == "Still here"))
+
+	# Something that opens nowhere any more.
+	edits.set_part(["map", "craters"], {})
+	for i in 2 * int(w.files.limit("craters")) + 1:
+		edits.scenario.map.craters["c_%d" % i] = {"at": [0, 0], "radius": 3}
+	w.save()
+	ok("a scenario too large to be opened again says so: %s" % w.files.too_much, w._sheet != null and w.files.too_much != "")
+	w._drop_sheet()
+
+	# A copy of an example lives from the people and words of its pack.
+	var from: String = t.editor.examples.filter(func(f: String) -> bool: return f.get_file() == "last_truck")[0]
+	w.open_file(from, "last_truck", true)
+	await t._wait(0.1)
+	w._close_over()
+	var called: String = w.files.words(edits.scenario.title)
+	var people: Dictionary = w.files.people()
+	w.keep()
+	w.work_on(w.files.fresh("Between"), false)
+	w._close_over()
+	var kept: Array = w.files.kept_new()
+	ok("a copy of an example is offered by its name: %s" % [kept.map(func(one: Dictionary) -> String: return one.title)], kept.size() == 1 and kept[0].title == called and not called.begins_with("@"))
+	w.work_on(w.files.take_kept(kept[0].file), false)
+	w._close_over()
+	ok("with its people and its words", w.files.words(edits.scenario.title) == called and w.files.people() == people and not people.is_empty())
+	w.save()
+	ok("which are in its pack afterwards", w.is_saved() and w.files.reader(w.files.folder).pack.people == people and w.files.kept_new().is_empty())
+
+
+func _lost_while_typing() -> void:
+	w.work_on(w.files.fresh("Typing"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	_put_works()
+	w.ask_survey()
+	await t._wait(0.4)
+	await layer("works")
+	desk.choose(["works.trench_1"])
+	await t._wait(0.2)
+	_details_field().grab_focus()
+	await t.write("for the trench")
+	await t.click(_row_at("works.wire_1"))
+	await t._wait(0.2)
+	ok("what was typed stays with its thing when another is clicked", desk.chosen == ["works.wire_1"] and edits.entry("works.trench_1").get("note") == "for the trench" and not edits.entry("works.wire_1").has("note"))
+	_details_field().grab_focus()
+	await t.write("for the wire")
+	await t.push(say("top.save"))
+	await t._wait(0.1)
+	ok("the Save button takes over an open field", w.is_saved() and _file_now().map.works.wire_1.get("note") == "for the wire")
+	var field := _details_field()
+	field.grab_focus()
+	field.caret_column = field.text.length()
+	await t.write(", more")
+	w.put_away()
+	ok("closing keeps it, too", w.files.kept_scenario().get("map", {}).get("works", {}).get("wire_1", {}).get("note") == "for the wire, more")
+
+
+func _lost_by_keys() -> void:
+	desk.choose([])
+	await look(0, 0, 1.6)
+	t.catcher.errors.clear()
+	await t.move_to(on(-60, 10))
+	await t.press(on(-60, 10), true)
+	await t.move_to(on(-40, 30), 1)
+	await t.move_to(on(-30, 30), 1)
+	await t.key(KEY_DELETE)
+	await t.key(KEY_X, true)
+	await t.move_to(on(0, 40), 1)
+	await t.press(on(0, 40), false)
+	ok("nothing is deleted while it hangs at the mouse", edits.entry("works.gun_nest_1") != null and t.catcher.errors.is_empty() and w.hand.doing == "")
+	desk.take_tool("works", "wire")
+	await t.move_to(on(0, 60))
+	await t.press(on(0, 60), true)
+	await t.move_to(on(30, 60), 1)
+	await t.move_to(on(60, 70), 1)
+	await t.key(KEY_ESCAPE)
+	await t.press(on(60, 70), false)
+	await t.click(on(0, 90))
+	ok("after Esc in a line drawn by hand the next one begins with its first click", w.hand.draft.size() == 1)
+	await escape(3)
+	w._set_mode("walking")
+	w.hear({"m": "problem", "text": "It is locked."})
+	ok("what the walk view can't do is told", w._toast_text.text == "It is locked.")
+	w._set_mode("map")
+	w.set_work("mission")
+	var a: String = w.mission.add("groups", {"side": "west", "units": ["squad"], "at": [0, 0]}, "guard")
+	var b: String = w.mission.add("groups", {"side": "west", "units": ["squad"], "at": [50, 0]}, "guard")
+	desk.choose([a])
+	await t.key(KEY_X, true)
+	ok("Ctrl+X takes away nothing that can't be pasted", edits.entry(a) != null and w._toast_text.text == say("copy.not_mission"))
+	desk.choose([a, b])
+	await t.key(KEY_D, true)
+	ok("Ctrl+D makes a second one of each", edits.scenario.groups.size() == 4 and desk.chosen.size() == 2 and edits.entry(desk.chosen[0]).at == [20, 20])
+	edits.undo()
+	ok("in one step", edits.scenario.groups.size() == 2)
+	w.set_work("map")
+
+
+func _lost_land() -> void:
+	edits.add("works", {"kind": "foxhole", "side": "west", "at": [5, 5]})
+	var wood: String = desk.ids("country.woods")[0]
+	desk.take_layer("country.woods")
+	desk.choose([wood, "works.trench_1"])
+	var piece: Dictionary = desk.copy()
+	ok("land from the code and what was drawn are copied together", piece.get("works", {}).size() == 1 and piece.get("country", {}).get("woods", {}).size() == 1)
+	desk.change_house(desk.survey.houses[0])
+	var ruin: String = desk.chosen[0]
+	var at: Array = edits.entry(ruin).at.duplicate()
+	desk.nudge(Vector2(30, 0))
+	ok("a ruin can't be moved away from its building", edits.entry(ruin).at == at and w._toast_text.text == say("hint.ruin_stays"))
+	desk.choose([ruin, "works.trench_1"])
+	var trench: Array = edits.entry("works.trench_1").points[0].duplicate()
+	desk.nudge(Vector2(30, 0))
+	ok("but what is chosen with it can", edits.entry(ruin).at == at and edits.entry("works.trench_1").points[0][0] == trench[0] + 30)
+	desk.choose([])
+	desk.code_land = {}
+	desk.survey = {}
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(60, 0), Vector2(60, 60)])
+	desk.take_tool("country.woods", "")
+	desk.add_line_with_tool(line)
+	desk.place_piece(piece, Vector2.ZERO, 0, false)
+	ok("a layer of the land isn't taken over before it is known", edits.scenario.map.get("country", {}).is_empty() and edits.entry("works.trench_3") == null and w._toast_text.text == say("hint.land_unknown"))
+	w.ask_survey()
+	await t._wait(0.4)
+	desk.take_tool("country.woods", "")
+	var many: int = desk.ids("country.woods").size()
+	desk.add_line_with_tool(line)
+	ok("afterwards it is, with all that was there", many > 0 and edits.ids("country.woods").size() == many + 1)
 
 
 # --- An assistant --------------------------------------------------------------------------------

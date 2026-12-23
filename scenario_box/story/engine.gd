@@ -17,6 +17,8 @@ const WHILE_RESTS := 0.25       # seconds from the beginning of one round of a w
 const MOST := 1000000.0         # no sum gives more, or less than minus this
 const TEXTS := ["note", "card", "mark", "sub", "text", "why", "say"]      # a text may begin with =, and isn't a sum then
 const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "aside"]
+const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
+const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
 const LOG := 4000               # entries kept
 const LATE := 10.0              # a battle line is dropped when it is this late
 const LAST_WORDS := 60.0        # the longest wait for steps and talks before the goals end the battle
@@ -57,6 +59,7 @@ var _run_asks := {}             # number of such a run -> what it asks about
 var _runs_that_ask := {}        # the other way round
 var _watched := {}              # "group us" -> its number in the list given to facts.watch
 var _watches := []              # number -> "group us"
+var _to_follow := 0         # what is left of FOLLOWS
 var _never_sleep := false       # for the tests, which compare both
 var _ours := []                 # groups with a seat
 var _polled := []               # facts that nobody watches, so events that ask about them are looked at in every lap
@@ -402,6 +405,8 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 	if not good and message.get("why") != "replaced":
 		_note("", order.m, "\"%s\" couldn't do this: %s" % [n if n != "" else order.get("place", ""), message.get("text", message.get("why", "no reason given"))])
 	if order.m == "send":
+		if _m.groups[n]["is"] != "comes":        # removed on the way
+			return
 		_m.groups[n]["is"] = "here" if good else "lost"
 		_forget(n)
 		if good:
@@ -537,7 +542,7 @@ static func _put_place(message: Dictionary, place) -> void:
 
 
 func _remove(n: String) -> void:
-	if _m.groups[n]["is"] == "here":
+	if _m.groups[n]["is"] in ["here", "comes"]:
 		_order({"m": "remove", "group": n})
 	_m.groups[n]["is"] = "removed"
 	_forget(n)
@@ -558,10 +563,14 @@ func _look_around() -> void:
 		_m.lap = _m.t + LOOK
 		_forget()
 		_goals()
+		if _m.end != null:
+			return
 		_posts()
 		_m.next = 1
 	while not _alarms.is_empty() and _m.t >= _alarms[0][0] - 0.002:
-		_awake[_alarms.pop_front()[1]] = 1
+		var i: int = _alarms.pop_front()[1]
+		_awake[i] = 1
+		_due[i] = INF                    # it may be a moment too early, and then needs a new one
 	var to := mini(_m.next - 1 + maxi(share, 0), _order_of_events.size())
 	while _m.next <= to and _m.end == null and _m.stopped == "":
 		var i := _awake.find(1, _m.next - 1)
@@ -607,13 +616,14 @@ func _look(n: String) -> void:
 	if _events > EVENTS_IN_MOMENT:
 		_stop(n, "Too many events ran in one moment.")
 		return
+	var cause := _cause(_when_of(n), state)      # with the dice as they were thrown
 	state.runs += 1
 	state.last = _m.t
 	_wake("event " + n)
 	state.held = -1.0
 	state.dice = {}
 	_note(n, "", "runs" if state.runs == 1 else "runs again (%d)" % state.runs)
-	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": _cause(_when_of(n), state)}])
+	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": cause}])
 
 
 func _when_of(n: String) -> Dictionary:
@@ -651,6 +661,8 @@ func _why_deaf(n: String) -> String:
 
 
 func _begin_run(event: String, stack: Array) -> void:
+	if _m.stopped != "":
+		return
 	if _m.runs.size() >= WAITING:
 		_stop(event, "Too many lists of steps are under way at once.")
 		return
@@ -664,7 +676,7 @@ func _begin_run(event: String, stack: Array) -> void:
 
 func _carry_on() -> void:
 	for run in _m.runs.duplicate():
-		if _m.end != null:
+		if _m.end != null or _m.stopped != "":
 			return
 		if _m.t < _sleeps.get(run.n, 0.0) - 0.002:
 			continue
@@ -749,7 +761,7 @@ func _filled_at(event: String, frame: Dictionary, at: int, only := []) -> Dictio
 
 # Runs the steps until one has to be waited for.
 func _go(run: Dictionary) -> void:
-	while not run.stack.is_empty() and run.wait == null and _m.end == null:
+	while not run.stack.is_empty() and run.wait == null and _m.end == null and _m.stopped == "":
 		var frame: Dictionary = run.stack.back()
 		var list := _list_of(run.event, frame)
 		if frame.has("one") and frame.pc > frame.one:
@@ -1241,6 +1253,9 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 				others += _side_inside(side, c.holds)
 		var ours := _side_inside(c.side, c.holds)
 		return [ours > 0 and others == 0, ours, "nobody else there (%d are)" % others if others > 0 else 1]
+	for word in ["gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned"]:
+		if c.has(word) and not _m.groups.has(c[word]) and not _is_list(c[word]):
+			return [false, "nobody", null]       # a result that found no group, or "$it" when no group set the event off
 	for word in ["gone", "half", "alive", "men", "vehicles"]:
 		if c.has(word):
 			return _count(word, c)
@@ -1352,7 +1367,7 @@ func _cause(c: Dictionary, dice: Dictionary) -> Dictionary:
 func _what_was_noticed(c: Dictionary, dice: Dictionary) -> Dictionary:
 	for key in ["all", "any"]:
 		for x in c.get(key, []):
-			var known := _what_was_noticed(x, dice)
+			var known := _what_was_noticed(x, dice) if _judge(x, dice)[0] else {}
 			if not known.is_empty():
 				return known
 	if not c.has("notices") or not _judge(c, dice)[0]:
@@ -1616,9 +1631,10 @@ func _watch() -> void:
 	var about := {}
 	for key in _asks:
 		about[key] = true
-	for list in [_events_, _own_steps_]:
-		for n in list:
-			_asked_by_steps(list[n].do, about)
+	var seen := {}
+	_to_follow = FOLLOWS
+	for n in _events_:
+		_asked_by_steps(_events_[n].do, about, _may_have_caused(_events_[n].when), seen)
 	for n in _part("goals"):
 		var g: Dictionary = s.goals[n]
 		if g.do in ["take", "hold"]:
@@ -1657,17 +1673,132 @@ func _watch() -> void:
 		facts.watch(list)
 
 
-# The conditions among steps.
-func _asked_by_steps(steps: Array, about: Dictionary) -> void:
+# The conditions among steps. `can` has all groups that each blank may stand for, because the game layer has to know
+# before the battle what it will be asked. `seen` are the own steps gone through, with what was filled in.
+func _asked_by_steps(steps: Array, about: Dictionary, can: Dictionary, seen: Dictionary) -> void:
+	can = can.duplicate()
 	for step in steps:
+		_to_follow -= 1
+		var inside := can
+		if step.has("each"):
+			inside = can.duplicate()
+			inside[step["as"]] = _may_be_groups(step.each, can)
 		for key in step:
 			if key in ["then", "else", "do", "repeat"] and step[key] is Array:
-				_asked_by_steps(step[key], about)
-			elif key in ["if", "while", "wait_until"] or step[key] is Sum:
-				_asked_by(step[key], about)
+				_asked_by_steps(step[key], about, inside, seen)
+			elif key in ["if", "while", "wait_until", "expect"] or step[key] is Sum:
+				_asked_with(step[key], about, can)
 			elif key == "nearest" and step.has("calm"):
-				for n in step.nearest:
+				for n in _may_be_groups(step.nearest, can):
 					about["shot_at %s" % n] = true
+		if step.has("nearest"):
+			can[step["as"]] = _may_be_groups(step.nearest, can)
+		elif step.has("let") and step.to is String:
+			can[step["let"]] = _may_be_groups([step.to], can)
+		elif step.has("use") and _own_steps_.has(step.use):
+			var blanks := {}
+			for cause in ["it", "seen"]:
+				if can.has(cause):
+					blanks[cause] = can[cause]
+			for b in s.own_steps[step.use].get("blanks", {}):
+				blanks[b] = _may_be_groups([step[b]], can) if step[b] is String else []
+				_to_follow -= 1 + blanks[b].size()
+			if _to_follow <= 0:          # from here on every own step is looked through once more, without its blanks
+				_too_much_to_watch()
+				blanks = {}
+			var way: String = step.use + JSON.stringify(blanks)
+			if not seen.has(way):
+				seen[way] = true
+				_asked_by_steps(_own_steps_[step.use].do, about, blanks, seen)
+
+
+## The same condition or sum with every group that its blanks may stand for.
+func _asked_with(c, about: Dictionary, can: Dictionary) -> void:
+	if c is Dictionary:
+		for word in ["all", "any", "not"]:
+			if c.has(word):
+				for x in c[word] if c[word] is Array else [c[word]]:
+					_asked_with(x, about, can)
+				return
+	var named := {}
+	_blanks_in(c, named)
+	var count := 1.0
+	for b in named:
+		count *= maxi(1, can.get(b, []).size())
+	if count > maxi(1, _to_follow):
+		_too_much_to_watch()
+		_asked_by(c, about)
+		return
+	_to_follow -= int(count)
+	var fills := [{}]
+	for b in named:
+		var more := []
+		for fill in fills:
+			for n in can.get(b, []):
+				more.append(fill.merged({b: n}))
+		if not more.is_empty():
+			fills = more
+	for fill in fills:
+		if about.size() < WATCHES or fill.is_empty():
+			_asked_by(c, about, fill)
+		else:
+			_too_much_to_watch()
+			return
+
+
+func _too_much_to_watch() -> void:
+	_once("watches", "There is too much to watch, so some conditions about results and blanks may never be met.")
+
+
+static func _blanks_in(x, named: Dictionary) -> void:
+	if x is Sum:
+		_blanks_in(x.tree, named)
+	elif x is Dictionary:
+		if x.get("k") == "name":
+			named[x.v] = true
+		for key in x:
+			_blanks_in(x[key], named)
+	elif x is Array:
+		for part in x:
+			_blanks_in(part, named)
+	elif x is String and x.begins_with("$"):
+		named[x.substr(1)] = true
+
+
+## The groups that these names may mean: groups, a list, all of a side, or what a blank stands for.
+func _may_be_groups(names, can: Dictionary) -> Array:
+	if names is Dictionary:
+		names = [names.get("list", names.get("of"))]
+	var out := {}
+	for n in names:
+		if not n is String:
+			continue
+		for one in can.get(n.substr(1), []) if n.begins_with("$") else _all_under(n):
+			out[one] = true
+	return out.keys().filter(func(n): return _m.groups.has(n))
+
+
+## Every group that could be "$it" or "$seen" in an event with this condition.
+func _may_have_caused(when: Dictionary) -> Dictionary:
+	var it := {}
+	var seen := {}
+	var open := [when]
+	while not open.is_empty():
+		var c: Dictionary = open.pop_back()
+		for key in ["all", "any"]:
+			open.append_array(c.get(key, []))
+		for key in ["who", "gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned", "notices", "shot_at", "captured", "wounded"]:
+			if c.get(key) is String:
+				for n in _all_under(c[key]) if not _is_somebody(c[key]) else [_group_of(c[key])]:
+					it[n] = true
+		if c.has("notices"):
+			for n in _m.groups.keys() if not c.has("what") else [_group_of(c.what)] if _is_somebody(c.what) else _all_under(c.what):
+				seen[n] = true
+	return {"it": it.keys().filter(func(n): return _m.groups.has(n)), "seen": seen.keys().filter(func(n): return _m.groups.has(n))}
+
+
+func _is_somebody(n: String) -> bool:
+	return not _m.groups.has(n) and not _is_many(n)
 
 
 # --- Facts. Those the game layer watches are asked again when it says so, the others at most once in a lap.
@@ -1962,6 +2093,8 @@ func _goal(n: String, passed: float) -> void:
 				state.lost = 0.0
 			elif ours == 0 and others > 0 and state.had:
 				state.lost = snappedf(state.lost + passed, 0.000001)
+			else:
+				state.lost = 0.0
 			if state.held >= _time(g["for"]) - 0.001:
 				_close(n, "done")
 			elif state.lost >= RETAKEN - 0.001:
@@ -1980,7 +2113,7 @@ func _goal(n: String, passed: float) -> void:
 			if _m.groups[g.group]["is"] == "here" and _group(g.group) != null and _strength(g.group) == 0:
 				_close(n, "done")
 		"survive":
-			if _m.t - state.since >= _time(g["for"]) - 0.001:
+			if _m.t - state.since >= _time(g["for"]) - 0.001 and _somebody_lives():
 				_close(n, "done")
 		"keep_alive":
 			if g.has("person") and _person(g.person) == "dead":
@@ -1989,6 +2122,12 @@ func _goal(n: String, passed: float) -> void:
 				_close(n, "failed")
 	if state.state == "open" and _m.t - state.shown_at >= 0.999 and _progress(n)[0] != state.shown:
 		_show_goal(n)
+
+
+## Whether the players' side has somebody left. A side that had nobody on the field yet counts as alive.
+func _somebody_lives() -> bool:
+	var there := _side_groups(_players).filter(func(n): return _m.groups[n]["is"] in ["here", "comes"])
+	return there.is_empty() or there.any(func(n): return _m.groups[n]["is"] == "comes" or _group(n) == null or _strength(n) > 0)
 
 
 ## [have, need, unit], or [-1] when there is nothing to count.

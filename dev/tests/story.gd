@@ -1218,7 +1218,7 @@ func test_a_storm_of_events_is_stopped() -> void:
 	p = play({"own_steps": {"a": {"do": steps}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"use": "a"}, {"use": "a"}, {"use": "a"}]}, "later": {"when": {"after": "0:05"}, "do": []}}}).run(8)
 	same([p.shown("trouble").size(), p.ran("later")], [1, 0], "too many steps stop the events")
 	p = play({"events": {"e": {"when": {"after": "0:00"}, "repeat": {"rest": "0:01"}, "do": [{"wait": "9:00"}]}}}).run(300)
-	same(p.shown("trouble").size(), 1, "too many waiting lists")
+	same([p.shown("trouble").size(), p.ran("e")], [0, 1], "a repeating event doesn't pile up")
 
 
 # --- Talks
@@ -2359,3 +2359,45 @@ func test_the_checker_warns_of_a_stop() -> void:
 		same(warned, x[1], "a warning for %s" % str(x[0]).left(80))
 		if not x[0][0].repeat.has({"break": true}):
 			same(play({"events": {"e": ev({"after": "0:01"}, x[0])}}).run(2).e.report().stopped != "", x[1], "and the engine agrees")
+
+
+func test_a_repeating_event_waits_for_its_last_run() -> void:
+	var p := play({"events": {
+		"long": ev({"alive": "us"}, [{"wait": "0:05"}], {"repeat": {"rest": "0:01"}}),
+		"short": ev({"alive": "us"}, [{"wait": "0:01"}], {"repeat": {"rest": "0:05"}}),
+		"beside": ev({"alive": "us"}, [{"wait": "0:05", "meanwhile": true}, {"card": "x"}], {"repeat": {"rest": "0:01"}}),
+		"most": ev({"alive": "us"}, [{"wait": "0:05"}], {"repeat": {"rest": "0:01", "most": 2}})}})
+	p.run(16)
+	same(["long", "short", "beside", "most"].map(func(n): return p.ran(n)), [4, 4, 4, 2], "the longer of the two counts")
+	p.run(2)
+	same(p.e.why_not("long").why, "Its last run isn't through yet.", "and it says why")
+	p.run(600)
+	same([p.e.report().stopped, p.e._m.runs.size() < 5], ["", true], "nothing piles up")
+	var stuck := {"events": {"e": ev({"alive": "us"}, [{"wait_until": {"value": "alarm"}}, {"card": "x"}], {"repeat": {"rest": "0:01"}})}}
+	p = play(stuck)
+	p.run(130)
+	var said := func() -> int: return p.e.what_happened().filter(func(x): return x.text.contains("still waits after a minute")).size()
+	same([p.ran("e"), said.call()], [1, 1], "a run that is stuck is told once")
+	var saved: String = JSON.stringify(p.e.save())
+	p = play(stuck)
+	p.e.load_state(JSON.parse_string(saved))
+	p.run(5)
+	same([p.ran("e"), said.call()], [1, 1], "also after loading")
+	p.e._set_value("alarm", true)
+	p.run(1)
+	check(p.ran("e") > 1, "it goes on once that is over")
+
+
+func test_the_checker_warns_of_a_wait_without_end() -> void:
+	var o := opened(LOOKOUT)
+	var wait := {"wait_until": {"alive": "guard"}}
+	o[0].scenarios.lookout["own_steps"] = {"holds_up": {"do": [wait]}}
+	for x in [[[wait], {"rest": "0:10"}, true], [[wait.merged({"give_up": "0:10"})], {"rest": "0:10"}, false], [[wait], {"rest": "0:10", "most": 1}, false], [[wait], null, false],
+			[[{"if": {"alive": "guard"}, "then": [{"use": "holds_up"}]}], {"rest": "0:10", "most": 3}, true]]:
+		var e: Dictionary = o[0].scenarios.lookout.events.taken
+		e["do"] = x[0]
+		e.erase("repeat")
+		if x[1] != null: e["repeat"] = x[1]
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("only when its steps are through"), x[2], "a warning for %s, %s" % [str(x[0]), str(x[1])])

@@ -21,6 +21,7 @@ const WATCHES := 2000           # questions to the game layer, beyond which blan
 const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
 const LOG := 4000               # entries kept
 const LATE := 10.0              # a battle line is dropped when it is this late
+const LONG_WAIT := 60.0
 const LAST_WORDS := 60.0        # the longest wait for steps and talks before the goals end the battle
 const WIPED_OUT := 10.0
 const RETAKEN := 30.0
@@ -567,6 +568,7 @@ func _look_around() -> void:
 		_goals()
 		if _m.end != null:
 			return
+		_long_waits()
 		_posts()
 		_m.next = 1
 	while not _alarms.is_empty() and _m.t >= _alarms[0][0] - 0.002:
@@ -636,9 +638,14 @@ func _listens(n: String) -> bool:
 	var state: Dictionary = _m.events[n]
 	if not state.on or _m.stopped != "":
 		return false
-	if state.runs > 0 and (state.runs >= _events_[n].most or _m.t - state.last < _events_[n].rest - 0.001):
+	if state.runs > 0 and (state.runs >= _events_[n].most or _m.t - state.last < _events_[n].rest - 0.001 or _is_under_way(n)):
 		return false
 	return not s.events[n].has("stage") or s.events[n].stage == _m.stage
+
+
+## Whether steps of this event still run. A repeating event doesn't begin again before they are through.
+func _is_under_way(n: String) -> bool:
+	return _m.runs.any(func(run): return run.event == n)
 
 
 ## Why an event isn't listening now, or "".
@@ -657,6 +664,8 @@ func _why_deaf(n: String) -> String:
 			return "It has run %d times, the most it may." % state.runs
 		if _m.t - state.last < _time(repeat.rest) - 0.001:
 			return "It rests for another %d seconds." % ceili(_time(repeat.rest) - (_m.t - state.last))
+		if _is_under_way(n):
+			return "Its last run isn't through yet."
 	if e.has("stage") and e.stage != _m.stage:
 		return "It listens in the stage \"%s\", and this is \"%s\"." % [e.stage, _m.stage]
 	return ""
@@ -688,6 +697,8 @@ func _carry_on() -> void:
 			_go(run)
 		if run.stack.is_empty():
 			_m.runs.erase(run)
+			if s.events.get(run.event, {}).has("repeat"):
+				_wake("event " + run.event)      # it may begin again
 
 
 func _may_go_on(run: Dictionary) -> bool:
@@ -735,6 +746,16 @@ func _wait_is_over(run: Dictionary) -> void:
 	for key in _run_asks.get(run.n, []):
 		_runs_that_ask[key].erase(run.n)
 	_run_asks.erase(run.n)
+
+
+## Says once for each run of a repeating event that it waits without an end, because the event can't begin again meanwhile.
+func _long_waits() -> void:
+	for run in _m.runs:
+		if run.wait == null or run.wait["for"] != "condition" or run.wait.has("until") or run.has("told"):
+			continue
+		if _m.t - run.began >= LONG_WAIT - 0.001 and s.events.get(run.event, {}).has("repeat"):
+			run["told"] = true
+			_note(run.event, "wait_until", "It still waits after a minute, and the event can't run again before that is over. \"give_up\" would end it.")
 
 
 # The list that a frame goes through. Its way there is kept as numbers and names, so that it can be saved: [[2, "then"], [0, "do"]].
@@ -1606,6 +1627,8 @@ func _next_time(n: String) -> float:
 		return next                      # only another step can change that
 	if state.runs > 0 and _m.t - state.last < about.rest - 0.001:
 		return state.last + about.rest   # it doesn't listen before that
+	if state.runs > 0 and _is_under_way(n):
+		return next                      # it is woken when its steps are through
 	if not state.dice.is_empty():
 		next = state.dice_at + about.rest
 	if state.held >= 0.0:

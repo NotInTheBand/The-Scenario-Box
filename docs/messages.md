@@ -26,7 +26,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 ## Calling the engine
 
 ```gdscript
-engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "test": false}
+engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "chosen": {"brings": "medic"}, "test": false}
 engine.hear(message)      # from the game layer or the screens; kept until the next tick
 engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
 engine.for_game()         # Array of orders since the last call, oldest first
@@ -86,14 +86,14 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 
 | `m` | Also in it | `done` means |
 | --- | --- | --- |
-| `send` | `group`, `by`: `"appear"` or `"walk"` | They are on the field. The engine then gives their first order as a message of its own |
+| `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet) | They are on the field. The engine then gives their first order as a message of its own |
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
-| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place`, for `player` the `seat` | Handed over |
+| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat` | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
 | `remove` | `group` | Gone, without counting as dead |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
 | `kill` | `who`: a person | They are dead |
-| `surrender` | `who`: a person or a group | At least one of them gave up |
+| `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
 | `end` | `result`: `"won"` or `"lost"`, `ending`, `why` | The battle has stopped. The last order there is |
 
@@ -103,14 +103,16 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `attack` | Most are there, and no enemy who can fight is |
 | `hold` | They have reached it. They go on holding |
 | `stop` | At once. They stop where they are and defend themselves. Whoever rides in a vehicle stays aboard; the vehicle is a group of its own |
-| `ride` | Everyone who can is aboard `vehicle` (a group) |
-| `unload` | Everyone is out |
+| `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |
+| `unload` | Everyone is out, except a man who drives because the crew is dead |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
 | `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
 
 An order with `along` begins at the stretch of the path that the group is nearest to, so the same order given again after a `stop` goes on from there.
 
 In place of `place`, a message may have a point: `at`: `[x, z]`, with `radius`. A place that moves is followed: when it is more than 15 m from where the group was sent, the order is given again, at most every 3 seconds. A group that holds such a place says `done` once and goes on following. Where nobody was seen yet, such a place is nowhere, and an order to it is answered with `failed`.
+
+In an `attack`, squads walk until they are 50 m from the middle of the place and then storm. A storm that comes to a halt begins again after about 12 seconds, for as long as the order runs. Vehicles that stop on the way are sent on. A group with a player keeps whatever other order its player gave.
 
 A new order for a group replaces the one before. The old one is answered with `failed` and `"why": "replaced"`.
 
@@ -164,7 +166,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word), and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |

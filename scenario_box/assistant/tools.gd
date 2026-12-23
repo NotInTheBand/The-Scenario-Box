@@ -67,8 +67,10 @@ func maker_changed(ids: Array) -> void:
 	if changing:
 		return
 	for id in ids:
-		unseen[str(id)] = true
-		fresh.erase(str(id))
+		# A whole part of named entries can't be read or changed at once, so its entries count.
+		for one in _table(edits.scenario.get(id)).keys().map(func(n: Variant) -> String: return "%s.%s" % [id, n]) if _parts.has(str(id)) else [str(id)]:
+			unseen[one] = true
+			fresh.erase(one)
 
 
 ## {"ok", "text"} and perhaps "picture", a path.
@@ -178,7 +180,7 @@ func _part_lines(out: Array, s: Dictionary, part: String, g: RefCounted) -> void
 		out.append("- and %d more" % (all.size() - 80))
 
 
-# What the maker did since the last look. Whatever is told here counts as seen.
+# What the maker did since the last look. Whatever is told here in full counts as seen.
 func _maker() -> Array:
 	var out := []
 	for one in made:
@@ -189,12 +191,19 @@ func _maker() -> Array:
 	if not ids.is_empty():
 		out.append("Changed by your person since you last looked:")
 		for id in ids.slice(0, 12):
-			var now = _value(id)
-			out.append("- %s %s" % [id, "is gone" if now == null else "is now " + _short(now, 300)])
+			out.append(_told(id, 300))
 		if ids.size() > 12:
-			out.append("- and " + ", ".join(ids.slice(12, 60)))
-	unseen = {}
+			out.append("- and, to be read before you change them: " + ", ".join(ids.slice(12, 60)))
 	return out
+
+
+# How something is now. It counts as seen only if all of it was told.
+func _told(id: String, most: int) -> String:
+	var now = _value(id)
+	if now == null or _json(now).length() <= most:
+		unseen.erase(id)
+		return "- %s %s" % [id, "is gone" if now == null else "is now " + _json(now)]
+	return "- %s is now %s This is cut, so `read` it before you change it." % [id, _short(now, most)]
 
 
 func _pointing() -> Array:
@@ -233,7 +242,9 @@ func _read(with: Dictionary) -> Dictionary:
 		if value == null:
 			out.append("%s: there is nothing here.%s" % [str(id).left(80), _near_id(str(id))])
 			continue
-		unseen.erase(id)
+		for other in unseen.keys():
+			if other == id or other.begins_with(id + "."):
+				unseen.erase(other)
 		out.append("%s: %s" % [id, _json(value)])
 	return _yes(_lines(out, 4000))
 
@@ -320,21 +331,21 @@ func _change(with: Dictionary) -> Dictionary:
 			for j in got.puts.size():
 				todo.insert(i + j, got.puts[j])
 	for one in todo:
-		for id in _touched(one):
+		for id in _touched(one) + _naming(one):
 			if unfinished.has(id):
 				return _no("Nothing was changed. Your person is writing the script of %s just now. Ask them to finish it first." % id)
 	# Nobody's work is written over unseen.
 	var newer := []
 	for one in todo:
 		for id in _touched(one):
-			if unseen.has(id) and not id in newer:
-				newer.append(id)
+			for other in unseen:
+				# "lists" as a whole holds "lists.trucks".
+				if (other == id or other.begins_with(id + ".") or id.begins_with(other + ".")) and not other in newer:
+					newer.append(other)
 	if not newer.is_empty():
 		var out := ["Nothing was changed. Your person changed these since you last looked, so look at them and send your change again:"]
 		for id in newer:
-			unseen.erase(id)
-			var now = _value(id)
-			out.append("- %s %s" % [id, "is gone" if now == null else "is now " + _short(now, 2000)])
+			out.append(_told(id, 2000))
 		return _no("\n".join(out))
 	var before := {}
 	for f in _found():
@@ -345,6 +356,7 @@ func _change(with: Dictionary) -> Dictionary:
 	if made.is_empty() or wish == "" or wish != _wish:
 		_request += 1
 	_wish = wish
+	var held: Dictionary = window.desk.held_steps()
 	edits.begin("%s: %s" % [window.helper_name, what], "claude", _request)
 	var ids := []
 	var wrong := ""
@@ -376,6 +388,7 @@ func _change(with: Dictionary) -> Dictionary:
 	_checked = {}
 	if edits.last_step() == last:
 		return _yes("It was like this already, so nothing changed.")
+	window.desk.follow_steps(held)
 	made.append({"step": edits.last_step(), "what": what, "ids": ids, "wish": wish, "request": _request, "left": clampi(int(_number(with.get("left"), 0.0)), 0, 99)})
 	fresh = {}
 	for id in ids:
@@ -438,6 +451,11 @@ func _touched(one: Variant) -> Array:
 				if id is String:
 					out.append(id)
 	return out
+
+
+# A new name is written into everything that names the thing.
+func _naming(one: Variant) -> Array:
+	return edits.used_by(one.rename).map(func(m: Dictionary) -> String: return m.id) if one is Dictionary and one.get("rename") is String else []
 
 
 # Gives what is wrong with it, "" when it is done.
@@ -585,6 +603,9 @@ func _take_back(with: Dictionary) -> Dictionary:
 		if wanted.is_empty():
 			return _no("Step %s isn't one of yours that is still there. Yours are: %s." % [str(with.step).left(20), "; ".join(there.slice(-12).map(func(m: Dictionary) -> String: return "%d %s" % [m.step, m.what]))])
 		one = wanted[0]
+	for id in one.ids:
+		if unfinished.has(id):
+			return _no("Nothing was taken back. Your person is writing the script of %s just now. Ask them to finish it first." % id)
 	return take_back(one)
 
 
@@ -593,12 +614,14 @@ func take_back(one: Dictionary) -> Dictionary:
 	changing = true
 	var kept := []
 	var good := true
+	var held: Dictionary = window.desk.held_steps()
 	if edits.last_step() == one.step:
 		edits.undo()
 	else:
 		var back: Dictionary = edits.take_back(one.step)
 		kept = back.get("kept", [])
 		good = not back.get("ids", []).is_empty()
+	window.desk.follow_steps(held)
 	changing = false
 	_checked = {}
 	if not good:

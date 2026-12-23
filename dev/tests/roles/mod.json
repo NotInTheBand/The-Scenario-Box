@@ -1,0 +1,10 @@
+{
+  "id": "roles",
+  "name": "Roles",
+  "version": "1.0.0",
+  "author": "Example",
+  "description": "Tries roles, what a player picks inside of them, and groups that depend on it.",
+  "depends": [
+    "scenario_box"
+  ]
+}

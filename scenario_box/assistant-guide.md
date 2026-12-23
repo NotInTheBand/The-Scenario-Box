@@ -781,9 +781,9 @@ These hold named entries, each with:
 | In | An entry may have |
 | --- | --- |
 | `sides` | `led_by`, `name` |
-| `seats` | `side`, `name`, `if_empty` |
+| `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
-| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name` |
+| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
@@ -799,6 +799,18 @@ These hold named entries, each with:
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
 - `heard_by` is a side or a seat. Without it, a goal is for the players' side and a talk for everybody.
+
+## Roles
+
+A seat is a role that a player takes: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side; other roles are left to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+
+```json
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+  "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
+  "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
+```
+
+A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
 ## What makes a good mission
 
@@ -887,7 +899,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`card`** (text, `sub`? (text), `for`? (time)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`mark`** (text, `place` (place), `ink`? (ink)) Words on the map, at a place. They stay. Only the players see them. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
-- **`send`** (group, `by`? (appear or walk)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
+- **`send`** (group) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
@@ -1047,7 +1059,7 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 
 ### Limits
 
-At most: file kb 2048, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

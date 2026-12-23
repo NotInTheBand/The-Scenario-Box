@@ -17,6 +17,7 @@ const FIGHT := 200.0
 const MOST_STEP := 0.25          # the engine never gets a longer step
 const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
 const FOLLOW := 3.0              # and at most this often
+const PRESS := 12.0              # an attack that came to a halt goes on after this long, and so do vehicles that stopped
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
@@ -293,8 +294,10 @@ func _set_up(run: int) -> void:
 		if p.has("around") and not p.around in _around:
 			_around.append(p.around)
 	var short := []
+	var engine_script = load_part.call("story/engine.gd")
+	var chosen: Dictionary = engine_script.chosen_in(_s, _picked())
 	for n in _in_order():
-		if _s.groups[n].get("waits", false) != true:
+		if _s.groups[n].get("waits", false) != true and not engine_script.is_left_out(_s.groups[n], chosen):
 			if not _place(n):
 				short.append(n)
 			await get_tree().process_frame
@@ -305,7 +308,7 @@ func _set_up(run: int) -> void:
 				return
 	if "fog" in _s.get("needs", []):
 		field.fog_on()
-	_engine = load_part.call("story/engine.gd").new()
+	_engine = engine_script.new()
 	_engine.setup(_s, self, _engine_start())
 	_engine.hear({"m": "placed", "missing": short})
 	if not short.is_empty():
@@ -314,9 +317,14 @@ func _set_up(run: int) -> void:
 	told.emit({"m": "ready"})
 
 
+# What was picked inside of the roles. The engine looks whether the scenario offers it.
+func _picked() -> Dictionary:
+	return _start.chosen if _start.get("chosen") is Dictionary else {}
+
+
 func _engine_start() -> Dictionary:
 	var out := {"seed": int(_start.get("seed", randi() % 1000000)), "stage": str(_start.get("stage", "")),
-		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}}
+		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked()}
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"
@@ -347,7 +355,7 @@ func _begin() -> void:
 
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "general": null, "sent": false}
+		"owner": "", "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
 
 
 # Groups others ride in come first.
@@ -366,6 +374,8 @@ func _place(n: String) -> bool:
 	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
 	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
 	if _s.groups[n].has("rides") and not _s.groups[n].has("at"):
+		if field.able(_units(_s.groups[n].rides)).is_empty():
+			return false            # nothing is there to sit in
 		at = field.middle(_units(_s.groups[n].rides))
 	var wanted := 0
 	var i := 0
@@ -628,7 +638,9 @@ func _carry_out(message: Dictionary) -> void:
 		"order":
 			_order(n, message)
 		"owner":
-			_set_owner(n, str(message.get("who", "story")), str(message.get("place", "")))
+			# Without a place, or while it is nowhere, the AI goes for the nearest enemies.
+			var goal := _aim(message)
+			_set_owner(n, str(message.get("who", "story")), goal[0] if not goal.is_empty() else Vector3.INF)
 			_done(id)
 		"remove":
 			_drop_order(n, "group_gone")
@@ -637,6 +649,8 @@ func _carry_out(message: Dictionary) -> void:
 			for p in _s.groups[n].get("people", []):
 				people.go(p)
 				_people.erase(p)
+				_were.erase(p)
+			_were.erase(n)               # taken away isn't fallen: a place around them is nowhere now
 			_groups[n] = _new_group(n)
 			_done(id)
 		"explode", "fire", "smoke":
@@ -668,7 +682,7 @@ func _carry_out(message: Dictionary) -> void:
 
 func _change_person(id: int, message: Dictionary) -> void:
 	var who := str(message.get("who", ""))
-	if not people.works or not _people.has(who) and not (message.m == "surrender" and _groups.has(who)):
+	if not people.works or not _people.has(who) and not (message.m == "surrender" and (_groups.has(who) or _s.sides.has(who))):
 		return _failed(id, "unknown", "\"%s\" isn't on the field." % who)
 	var good := true
 	match message.m:
@@ -677,11 +691,22 @@ func _change_person(id: int, message: Dictionary) -> void:
 		"kill":
 			good = people.kill(who)
 		"surrender":
-			good = people.surrender(_groups[who].men if _groups.has(who) else [_people[who]]) > 0
+			good = people.surrender(_men_called(who)) > 0
 	if good:
 		_done(id)
 	else:
 		_failed(id, "unknown", "\"%s\" can't do that now." % who)
+
+
+# The men of a group or a whole side, or a person.
+func _men_called(who: String) -> Array:
+	if _people.has(who):
+		return [_people[who]]
+	var men := []
+	for n in _groups:
+		if n == who or _groups[n].side == who:
+			men.append_array(_groups[n].men)
+	return men
 
 
 func _done(id: int) -> void:
@@ -705,7 +730,7 @@ func _send(n: String, id: int) -> void:
 	_done(id)
 
 
-func _set_owner(n: String, who: String, place: String) -> void:
+func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 	var g: Dictionary = _groups[n]
 	if g.owner == "frozen" and who != "frozen":
 		field.hold_still(_units(n), false)
@@ -716,7 +741,7 @@ func _set_owner(n: String, who: String, place: String) -> void:
 	match who:
 		"ai":
 			_drop_order(n, "replaced")
-			_give_to_ai(n, _spot(place) if place != "" else _enemies_of(n))
+			_give_to_ai(n, at if at != Vector3.INF else _enemies_of(n))
 		"frozen":
 			_drop_order(n, "replaced")
 			field.stay(_units(n))
@@ -732,6 +757,16 @@ func _give_to_ai(n: String, at: Vector3) -> void:
 	_take_from_ai(n)
 	if not field.able(_units(n)).is_empty():
 		_groups[n].general = field.to_ai(_units(n), _groups[n].team, at)
+		_groups[n].aim = at
+		_groups[n].seated = not field.aboard(_groups[n].men).is_empty()
+
+
+# The AI takes nobody who sits in a vehicle. So they are handed over again once they are out.
+func _hand_over_late() -> void:
+	for n in _groups:
+		var g: Dictionary = _groups[n]
+		if g.owner == "ai" and g.seated and field.aboard(g.men).is_empty():
+			_give_to_ai(n, g.aim)
 
 
 func _take_from_ai(n: String) -> void:
@@ -761,13 +796,13 @@ func _order(n: String, message: Dictionary) -> void:
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
-		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "rounds": int(message.get("rounds", 0))}
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0))}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
 	if what == "stop":
 		if _groups[n].owner in ["ai", "frozen"]:
-			_set_owner(n, "story", "")
+			_set_owner(n, "story")
 		field.stay(_units(n))
 		return _done(o.id)
 	if what == "ride" and (not _groups.has(o.vehicle) or field.able(_groups[o.vehicle].vehicles).is_empty()):
@@ -785,14 +820,19 @@ func _order(n: String, message: Dictionary) -> void:
 		o.moves = not message.get("at") is Array and _moves(o.place)
 	# The AI goes on leading a group it has, with a new aim. What it can't do is done for it.
 	if _groups[n].owner == "ai" and not what in ["move", "attack", "hold"]:
-		_set_owner(n, "story", "")
+		_set_owner(n, "story")
 	if _groups[n].owner == "frozen":
-		_set_owner(n, "story", "")
+		_set_owner(n, "story")
 	if what == "search":
 		noticing.look_for(n)
 	_orders[n] = o
-	o.out_first = what != "ride" and what != "unload" and not field.aboard(_groups[n].men).is_empty()
+	o.out_first = what != "unload" and not field.aboard(_groups[n].men, _wanted(o)).is_empty()
 	_give(n, o)
+
+
+# The vehicles they are to sit in.
+func _wanted(o: Dictionary) -> Array:
+	return _groups[o.vehicle].vehicles if o["do"] == "ride" else []
 
 
 # Where on a path to begin: the end of the stretch they are nearest to, instead of walking back.
@@ -813,7 +853,7 @@ static func _next_point(way: Array, here: Vector3) -> int:
 # Gives the order for the leg that is next, or once more.
 func _give(n: String, o: Dictionary) -> void:
 	if o.out_first or o["do"] == "unload":
-		return field.climb_out(_groups[n].men)
+		return field.climb_out(_groups[n].men, _wanted(o))
 	if o["do"] == "ride":
 		if field.board(_groups[n].men, _groups[o.vehicle].vehicles) == 0:
 			_orders.erase(n)
@@ -839,6 +879,7 @@ func _follow_orders(passed: float) -> void:
 	if _look <= 0.0:
 		_look = LOOK
 		types.keep()
+		_hand_over_late()
 		# The game may take a body away before anybody asks for the place around it.
 		for n in _around:
 			_middle_of(n)
@@ -860,20 +901,27 @@ func _follow(n: String, o: Dictionary) -> void:
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _drop_order(n, "group_gone")
-	var riding: int = field.aboard(_groups[n].men).size()
 	if o.out_first:
-		if riding == 0:
+		if field.aboard(_groups[n].men, _wanted(o)).is_empty():
 			o.out_first = false
+			o.since = _clock
 			_give(n, o)
 		elif _clock - o.since > STILL:
 			_drop_order(n, "stuck")
 		return
 	if o["do"] in ["ride", "unload"]:
-		var men: int = field.able(_groups[n].men).size()
-		if riding == (men if o["do"] == "ride" else 0):
-			_finish(n, o)
-		elif o["do"] == "ride" and field.able(_groups[o.vehicle].vehicles).is_empty():
+		var vehicles := _wanted(o)
+		var walking: Array = field.on_foot(_groups[n].men)
+		if o["do"] == "ride" and field.able(vehicles).is_empty():
 			_drop_order(n, "no_room")
+		elif walking.is_empty() if o["do"] == "ride" else field.aboard(_groups[n].men).is_empty():
+			_finish(n, o)
+		# Whoever finds no seat stays behind. That doesn't keep the others waiting.
+		elif o["do"] == "ride" and not field.coming(walking, vehicles) and field.board(walking, vehicles) == 0:
+			if walking.size() < field.able(_groups[n].men).size():
+				_finish(n, o)
+			else:
+				_drop_order(n, "no_room")
 		elif _clock - o.since > STILL * (2.0 if o.again else 1.0):
 			if o.again:
 				_drop_order(n, "stuck")
@@ -897,6 +945,7 @@ func _follow(n: String, o: Dictionary) -> void:
 	var last: bool = o.leg == o.way.size() - 1
 	var at: Vector3 = o.way[o.leg]
 	var reach: float = o.radius if last else NEAR
+	_press(n, o, at, reach)
 	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
 	if there * 2 > on.size():
 		if o["do"] == "patrol":
@@ -919,6 +968,20 @@ func _follow(n: String, o: Dictionary) -> void:
 		o.again = true
 		o.since = _clock
 		_give(n, o)
+
+
+# The game drops some orders by itself, long before anybody is there.
+func _press(n: String, o: Dictionary, at: Vector3, reach: float) -> void:
+	var owner_: String = _groups[n].owner
+	if owner_ == "ai":
+		return
+	var again: bool = _clock - o.pressed >= PRESS
+	if again:
+		o.pressed = _clock
+		if owner_ != "player":
+			field.drive_on(_groups[n].vehicles, at, reach)
+	if o["do"] == "attack":
+		field.press(_groups[n].men, at, again, owner_ == "player")
 
 
 func _next_leg(n: String, o: Dictionary, leg: int) -> void:

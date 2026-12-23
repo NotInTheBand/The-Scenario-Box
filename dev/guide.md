@@ -583,9 +583,9 @@ These hold named entries, each with:
 | In | An entry may have |
 | --- | --- |
 | `sides` | `led_by`, `name` |
-| `seats` | `side`, `name`, `if_empty` |
+| `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
-| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name` |
+| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
@@ -607,6 +607,18 @@ These hold named entries, each with:
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
 - `heard_by` is a side or a seat. Without it, a goal is for the players' side and a talk for everybody.
+
+## Roles
+
+A seat is a role that a player takes: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side; other roles are left to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+
+```json
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+  "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
+  "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
+```
+
+A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
 ## What makes a good mission
 

@@ -7,14 +7,14 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name"],
-	"seats": ["side", "name", "if_empty"],
+	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
-	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing"],
+	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "place", "group", "person", "for", "share"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
@@ -59,6 +59,7 @@ var _group_people := {}     # people who are in a group
 var _notice := false        # whether the condition being read has noticed somebody, so that "$seen" means something
 var _noticing := {}         # everyone whose noticing is asked about
 var _caused := true         # whether something can have set off the event
+var _choices := {}          # value -> the answers a player can pick for it
 var _own := {}              # own steps, with those of the Box that are used
 var _ready_made := false    # whether the steps being read come with the Box
 var _turned := false        # inside of a "not"
@@ -370,6 +371,7 @@ func _sides_and_seats() -> void:
 		_say("error", "sides", "Only one side can be led by \"players\" so far.")
 	if sides.size() > 3:
 		_say("error", "sides", "There can be at most 3 sides.")
+	_choices = {}
 	var seats := _part("seats")
 	if seats.is_empty():
 		_say("error", "seats", "There is no seat, so nobody could play.")
@@ -385,6 +387,106 @@ func _sides_and_seats() -> void:
 			_known(at + ".if_empty", seat.if_empty, seats, "seat")
 		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and players > 0:
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
+		_role(at, seat)
+	_several("seats", "seats")
+	for n in sides:
+		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
+		if here > r.limit("seats_on_side", 6):
+			_say("error", "seats", "There are %d seats on the side \"%s\", at most %d." % [here, n, r.limit("seats_on_side", 6)])
+	if _s.has("join_late"):
+		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
+
+
+## What players read about a role before they take it, and what they can pick inside of it.
+func _role(at: String, seat: Dictionary) -> void:
+	for key in ["kind", "troops", "wins", "strong", "weak"]:
+		if seat.has(key):
+			_short("%s.%s" % [at, key], seat[key], r.limit("kind_letters", 24) if key == "kind" else r.limit("role_letters", 300))
+	if seat.has("about"):
+		var about: Array = seat.about if seat.about is Array else [seat.about]
+		if about.is_empty() or about.size() > r.limit("paragraphs", 6):
+			_say("error", at + ".about", "This is a text, or a list of 1 to %d texts." % r.limit("paragraphs", 6))
+		for text in about.slice(0, 20):
+			_text(at + ".about", text)
+	if seat.has("person"):
+		_known(at + ".person", seat.person, _people, "person")
+	if seat.has("picture"):
+		_picture(at, seat.picture)
+	if seat.has("join_late"):
+		_not_yet(at + ".join_late", w.parts.seats.fields.join_late, "join_late")
+	if not seat.has("choices"):
+		return
+	var choices := _dict(seat, "choices", at + ".choices")
+	if choices.size() > r.limit("choices_in_role", 3):
+		_say("error", at + ".choices", "A role has at most %d choices." % r.limit("choices_in_role", 3))
+	for n in choices:
+		_choice("%s.choices.%s" % [at, str(n).left(60)], n, _entry(choices, n, "%s.choices.%s" % [at, str(n).left(60)]))
+
+
+func _choice(at: String, n, choice: Dictionary) -> void:
+	if not r.is_name(n):
+		_say("error", at, "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % str(n).left(60))
+	_unknown(at, choice, ["name", "value", "of"])
+	_short(at + ".name", choice.get("name"), r.limit("name_letters", 48))
+	var of := _dict(choice, "of", at + ".of")
+	if of.size() < 2 or of.size() > r.limit("answers_in_choice", 6):
+		_say("error", at + ".of", "A choice has between 2 and %d answers, inside { }." % r.limit("answers_in_choice", 6))
+	for word in of:
+		var answer := _entry(of, word, "%s.of.%s" % [at, str(word).left(60)])
+		_unknown("%s.of.%s" % [at, str(word).left(60)], answer, ["name", "about"])
+		_short("%s.of.%s.name" % [at, str(word).left(60)], answer.get("name"), r.limit("name_letters", 48))
+		if answer.has("about"):
+			_short("%s.of.%s.about" % [at, str(word).left(60)], answer.about, r.limit("role_letters", 300))
+	if not _known(at + ".value", choice.get("value"), _part("values"), "value"):
+		return
+	var value: String = choice.value
+	if _choices.has(value):
+		_say("error", at + ".value", "\"%s\" is picked in another choice already. Each choice needs a value of its own." % value)
+	_choices[value] = of
+	var words = _entry(_part("values"), value).get("of")
+	if not _is(_entry(_part("values"), value).get("type"), "word"):
+		_say("error", at + ".value", "\"%s\" isn't a value of the type \"word\", so no answer fits into it." % value)
+	elif words is Array and (words.size() != of.size() or not words.all(func(x): return x is String and of.has(x))):
+		_say("error", at + ".of", "The answers have to be the same words as in \"of\" of the value \"%s\"." % value)
+	if not _part("groups").values().any(func(g): return g is Dictionary and g.get("with") is Dictionary and g["with"].has(value)) \
+			and not JSON.stringify([_part("events"), _part("own_steps")]).contains(value):
+		_say("warning", at, "No group and no event asks for \"%s\", so it makes no difference what is picked." % value)
+
+
+## A group that is only there if something was picked. Says so where others count on it.
+func _with(at: String, g: Dictionary) -> void:
+	if not g["with"] is Dictionary or g["with"].is_empty():
+		_say("error", at + ".with", "This says what has to be picked, as in { \"brings\": \"medic\" }.")
+		return
+	for value in g["with"]:
+		if not _known("%s.with" % at, value, _choices, "value that a role lets its player pick"):
+			continue
+		var words: Array = g["with"][value] if g["with"][value] is Array else [g["with"][value]]
+		if words.is_empty():
+			_say("error", "%s.with.%s" % [at, value], "This is one of the answers, or a list of them.")
+		for word in words:
+			_known("%s.with.%s" % [at, value], word, _choices[value], "answer")
+
+
+func _may_be_left_out(n) -> bool:
+	return n is String and _entry(_part("groups"), n).has("with")
+
+
+## A text for a small space. Every language has to fit.
+func _short(at: String, value, most: int) -> void:
+	_text(at, value)
+	if not value is String:
+		return
+	var all: Array = r.texts.values().map(func(t): return t.get(value.substr(1), "")) if value.begins_with("@") else [value]
+	for text in all:
+		if text is String and text.length() > most:
+			_say("error", at, "This text has %d letters, at most %d fit here." % [text.length(), most])
+			return
+
+
+func _picture(at: String, value) -> void:
+	if not value in r.absent and not r.has_file(value, "png"):
+		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(value).left(80))
 
 
 ## Several groups under one name, for conditions and for steps that go through them.
@@ -601,6 +703,8 @@ func _goals() -> void:
 			_known(at + ".after", g.after, goals, "goal")
 		if _known(at + ".do", g.get("do"), w.goals, "kind of goal"):
 			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "heard_by"], "goal")
+		if _may_be_left_out(g.get("group")):
+			_say("warning", at, "\"%s\" may be missing, because it depends on what a player picks. Then nobody can do this goal." % g.group)
 		if _is(g.get("do"), "reach") and not g.has("after") and not _is(g.get("waits"), true):
 			var there := _already_in(g.get("place"), g.get("group"))
 			if there != "":
@@ -638,6 +742,7 @@ func _groups() -> void:
 	var groups := _part("groups")
 	var men := 0
 	var where := {}
+	var by_choice := {}
 	for n in groups:
 		var at := "groups.%s" % n
 		var g := _entry(groups, n)
@@ -648,6 +753,8 @@ func _groups() -> void:
 			_known(at + ".rides", g.rides, groups, "group")
 			if g.rides is String and groups.has(g.rides) and (g.rides == n or not _has_vehicle(_entry(groups, g.rides))):
 				_say("error", at + ".rides", "\"%s\" has no vehicle to ride in." % g.rides)
+			if _may_be_left_out(g.rides) and not _is(groups[g.rides]["with"], g.get("with")):
+				_say("error", at + ".rides", "\"%s\" may be missing, because it depends on what a player picks. Give this group the same \"with\"." % g.rides)
 		elif g.get("at") is Array:
 			_point(at + ".at", g.at)
 		else:
@@ -665,6 +772,8 @@ func _groups() -> void:
 		if g.get("people") is Array and g.people.size() - own > men - before and not _has_vehicle(g):
 			_say("warning", at + ".people", "There are more people (%d) than men in this group (%d)." % [g.people.size() - own, men - before])
 		men += own
+		if g.has("with"):
+			_with(at, g)
 		for p in _list(g.get("people", []), at + ".people"):
 			if _known(at + ".people", p, _people, "person"):
 				var who := _entry(_people, p)
@@ -693,6 +802,10 @@ func _groups() -> void:
 				_say("warning", at, "This group waits, but no event ever sends it.")
 		if _seen.has("send:" + n) and not _is(g.get("waits"), true):
 			_say("error", at, "An event sends this group, but it is there from the start. Add \"waits\": true.")
+		if g.has("with"):
+			men = before + _add_choice(by_choice, g, men - before)
+	for value in by_choice:
+		men += by_choice[value].values().max()
 	for key in _seen:
 		var parts: PackedStringArray = key.split(":")
 		if parts[0] == "ordered?" and groups.has(parts[1]) and not _entry(groups, parts[1]).has("order") and not _seen.has("order:" + parts[1]):
@@ -743,6 +856,22 @@ func _unit_types(own: Dictionary, s: Dictionary) -> void:
 				_type_field("%s.%s" % [at, f], t[f], f, ready[n])
 		if t.has("rockets") and not _has_launcher(ready[n]):
 			_say("warning", at + ".rockets", "Nobody in this unit has a launcher, so this does nothing.")
+
+
+# Of the groups for different answers only the largest can come. A group that needs several choices counts under its first
+# one, which is never too few. Gives what counts at once: nothing, or all men if the choice isn't known.
+func _add_choice(by_choice: Dictionary, g: Dictionary, count: int) -> int:
+	var value = g["with"].keys()[0] if g["with"] is Dictionary and not g["with"].is_empty() else null
+	if not _choices.has(value) or _choices[value].is_empty():
+		return count
+	if not by_choice.has(value):
+		by_choice[value] = {}
+		for word in _choices[value]:
+			by_choice[value][word] = 0
+	for word in (g["with"][value] if g["with"][value] is Array else [g["with"][value]]):
+		if by_choice[value].has(word):
+			by_choice[value][word] += count
+	return 0
 
 
 func _named_above(t: Dictionary, all: Dictionary) -> bool:
@@ -1176,6 +1305,10 @@ func _step(at: String, step) -> void:
 					if _seen["send:" + step[b]] == null:
 						_seen.erase("send:" + step[b])
 		return
+	# Orders look at theirs themselves. What is usual anyway does no harm.
+	for key in about.get("soon_fields", []) if word != "order" else []:
+		if step.has(key) and not _is(step[key], str(about.get("usual", {}).get(key, ""))):
+			_say("error", "%s.%s" % [at, key], "\"%s\" is planned, but this version of the Box doesn't know it yet." % step[key])
 	if _is_list_in(about, word, value):
 		for n in _in_list(value):
 			_seen["order:" + n] = at          # whoever is picked from it may get an order
@@ -1742,8 +1875,8 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 		for name_ in names:
 			if name_ is String and name_ != "" and _soldier_name.search(name_) == null:
 				_say("warning", at + ".name", "Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes. \"%s\" appears without the rest." % name_.left(60))
-	if p.has("picture") and not p.picture in r.absent and not r.has_file(p.picture, "png"):
-		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(p.picture).left(80))
+	if p.has("picture"):
+		_picture(at, p.picture)
 	if p.has("if_dead") and not (p.if_dead is String and p.if_dead in ["nobody", "protected"]):
 		if _known(at + ".if_dead", p.if_dead, among, "person") and p.if_dead == n:
 			_say("error", at + ".if_dead", "Nobody can stand in for themselves.")

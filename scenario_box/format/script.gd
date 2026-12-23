@@ -22,6 +22,12 @@ const NOT_HERE := {
 	"goto": "There is no goto. Use if, while or another event.",
 	"repeat": "There is no repeat ... until. Use: while not (...) do ... end",
 }
+# What other languages write instead. Whoever knows one of them slips now and then.
+const ELSEWHERE := {
+	"!=": "\"Not the same\" is written ~=.", "!": "\"Not\" is written as a word: not dead(\"orlov\").",
+	"&": "\"And\" is written as a word: dead(\"orlov\") and waves > 2.", "|": "\"Or\" is written as a word: dead(\"orlov\") or waves > 2.",
+	"“": "Quotes have to be straight ones: \".", "”": "Quotes have to be straight ones: \".", "„": "Quotes have to be straight ones: \".", "‘": "Quotes have to be straight ones: \".", "’": "Quotes have to be straight ones: \".",
+}
 const DEEP := 60
 const CHAIN := 150          # parts of 1 + 1 + 1 ..., and how deep an entry may be to be written as a script
 const MISTAKES := 100       # then the reader stops
@@ -41,6 +47,7 @@ var _cause := ""            # what the event's function calls what set it off, u
 var _run := ""              # where the steps of the event being read belong
 var _loose := []            # comments met inside a statement
 var _bad := false           # the statement being read has a mistake
+var _open_block := {}       # the first block whose "end" stands further left than it should: {"line", "word", "fix"}
 var _deep := 0
 var _line_starts := {}      # line -> its first token
 var _token := RegEx.create_from_string("[A-Za-z_][A-Za-z0-9_]*|\\d+\\.\\d+(?:[eE][+-]?\\d+)?|\\d+(?:[eE][+-]?\\d+)?|==|~=|<=|>=|\\.\\.\\.?|[-+*/%#^<>=(){}\\[\\];:,.]")
@@ -86,6 +93,7 @@ func read(text: String) -> Dictionary:
 	_uses = []
 	_deep = 0
 	_bad = false
+	_open_block = {}
 	var out := {"events": {}, "own_steps": {}, "values": _values, "lines": _lines, "found": _found}
 	if text.length() > MOST_LETTERS:
 		_say(1, "This script is too long.", "")
@@ -100,6 +108,7 @@ func read(text: String) -> Dictionary:
 		_loose = []
 		_names = []
 		_deep = 0
+		_open_block = {}
 		var from := _i
 		var note := []
 		for c in _now().c:
@@ -132,7 +141,7 @@ func read(text: String) -> Dictionary:
 
 func _say(line: int, text: String, fix: String, at := -1, to := -1) -> void:
 	if _found.size() < MISTAKES:
-		_found.append({"level": "error", "line": line, "text": text, "fix": fix, "at": at, "to": to})
+		_found.append({"level": "error", "line": line, "text": text.left(400), "fix": fix.left(400), "at": at, "to": to})
 
 
 # The first mistake of a statement counts; what follows from it only confuses.
@@ -156,6 +165,7 @@ func _split(text: String) -> bool:
 	var at := 0
 	var line := 1
 	var comments := []
+	var line_from := 0          # where this line begins
 	var last_line := 0          # where the last token or comment ended
 	var fresh := true           # nothing but room on this line so far
 	while at < text.length():
@@ -163,6 +173,7 @@ func _split(text: String) -> bool:
 		if c == "\n":
 			line += 1
 			at += 1
+			line_from = at
 			fresh = true
 			continue
 		if c in " \t\r":
@@ -183,7 +194,7 @@ func _split(text: String) -> bool:
 			last_line = line
 			at = end + (2 if long_one else 0)
 			continue
-		var tok := {"k": "", "v": null, "line": line, "c": comments, "gap": line > last_line + 1, "first": fresh, "at": at, "to": at}
+		var tok := {"k": "", "v": null, "line": line, "c": comments, "gap": line > last_line + 1, "first": fresh, "at": at, "to": at, "col": at - line_from}
 		if c == "\"" or c == "'":
 			var got := _string(text, at, line)
 			if got.is_empty():
@@ -203,7 +214,8 @@ func _split(text: String) -> bool:
 		else:
 			var m := _token.search(text, at)
 			if m == null or m.get_start() != at:
-				_say(line, "The character %s has no meaning here." % c, "Text goes in quotes.")
+				var slip := "!=" if text.substr(at, 2) == "!=" else c
+				_say(line, "The character %s has no meaning here." % slip, ELSEWHERE.get(slip, "Text goes in quotes."), at, at + slip.length())
 				return false
 			var v := m.get_string()
 			at = m.get_end()
@@ -218,41 +230,45 @@ func _split(text: String) -> bool:
 		fresh = false
 		last_line = line
 		_t.append(tok)
-	_t.append({"k": "eof", "v": "", "line": line, "c": comments, "gap": true, "first": true, "at": at, "to": at})
+	_t.append({"k": "eof", "v": "", "line": line, "c": comments, "gap": true, "first": true, "at": at, "to": at, "col": 0})
 	return true
 
 
+# Pieces are joined at the end: adding letter by letter to a long text takes ever longer.
 func _string(text: String, at: int, line: int) -> Array:
 	var quote := text[at]
-	var out := ""
+	var out := PackedStringArray()
 	var i := at + 1
+	var from := i               # where the piece begins that is taken as it is
 	while i < text.length():
 		var c := text[i]
 		if c == quote:
-			return [out, i + 1]
+			out.append(text.substr(from, i - from))
+			return ["".join(out), i + 1]
 		if c == "\n":
 			break
 		if c != "\\":
-			out += c
 			i += 1
 			continue
+		out.append(text.substr(from, i - from))
 		var e := text.substr(i + 1, 1)
 		i += 2
 		match e:
-			"n": out += "\n"
-			"t": out += "\t"
-			"r": out += "\r"
-			"\\", "\"", "'": out += e
+			"n": out.append("\n")
+			"t": out.append("\t")
+			"r": out.append("\r")
+			"\\", "\"", "'": out.append(e)
 			_:
 				if e.is_valid_int():
 					var digits := e
 					while digits.length() < 3 and text.substr(i, 1).is_valid_int():
 						digits += text[i]
 						i += 1
-					out += String.chr(maxi(1, digits.to_int()))
+					out.append(String.chr(maxi(1, digits.to_int())))
 				else:
 					_say(line, "\\%s has no meaning in a text." % e, "For a backslash write \\\\.")
 					return []
+		from = i
 	_say(line, "This text has no end.", "Close it with %s on the same line." % quote)
 	return []
 
@@ -333,6 +349,11 @@ func _take_op(v: String) -> bool:
 func _need_op(v: String, fix := "") -> bool:
 	if _take_op(v):
 		return true
+	if _is_word("end") and v != ")":
+		_wrong("There is one \"end\" too many.", "Only function, if, for and while have one.")
+		return false
+	if _is_op("=") and fix == "":
+		fix = "To compare two things, write ==."
 	_wrong("Here should be \"%s\", not %s." % [v, _seen()], fix if fix != "" or v != ")" else "A bracket was left open before this.")
 	return false
 
@@ -341,8 +362,26 @@ func _need_word(v: String, fix := "") -> bool:
 	if _is_word(v):
 		_next()
 		return true
+	if _is_op("=") and fix == "":
+		fix = "To compare two things, write ==."
 	_wrong("Here should be \"%s\", not %s." % [v, _seen()], fix)
 	return false
+
+
+# The "end" of the block that began at token `from`. One that stands further left belongs to a block around it, so the end
+# of this one was forgotten. That shows only later, when there is none left for the outermost.
+func _need_end(from: int, fix := "", else_if := false) -> bool:
+	var begin: Dictionary = _t[_line_starts.get(_t[from].line, from)]
+	if _open_block.is_empty() and _is_word("end") and _now().first and _now().col < begin.col:
+		_open_block = {"line": _t[from].line, "word": _t[from].v,
+			"fix": "An \"if\" after \"else\" is a new one with an end of its own. Write elseif, as one word, to go on with the first." if else_if else ""}
+	return _need_word("end", fix)
+
+
+func _no_end():
+	if _open_block.is_empty():
+		return _wrong("There is an \"end\" missing before this.", "function, if, for and while each need their own end.")
+	return _wrong("There is an \"end\" missing for this \"%s\"." % _open_block.word, _open_block.fix if _open_block.fix != "" else "function, if, for and while each need their own end.", _open_block.line)
 
 
 func _seen() -> String:
@@ -375,6 +414,8 @@ func _top(out: Dictionary):
 				"own_step_json": return _in_json(out.own_steps, "own_steps.", line)
 				"value_json": return _in_json(_values, "values.", line)
 				"value": return _value_entry(line)
+	if _is_word("end"):
+		return _wrong("There is one \"end\" too many.", "Only function, if, for and while have one.")
 	return _wrong("Only events, own steps and values can stand here, not %s." % _seen(),
 		"Steps belong into an event: event(\"name\", { when = ..., run = function(e) ... end })", line)
 
@@ -400,6 +441,7 @@ func _event(out: Dictionary, line: int):
 		return null
 	if not fields.list.is_empty():
 		return _wrong("Every entry here needs a name.", "Write when = in front of the condition.", line)
+	var no_when := false
 	for f in fields.map:
 		var key := _field(f[0])
 		if key == "run":
@@ -408,7 +450,10 @@ func _event(out: Dictionary, line: int):
 			e["do"] = f[1].list
 			_add_note(e, f[1].note)
 		elif key == "when":
-			e["when"] = _condition(f[1])
+			if f[1].k == "nil":         # it hasn't got one yet. The checker says so
+				no_when = true
+			else:
+				e["when"] = _condition(f[1])
 		elif key == "stays_true":
 			e[key] = _time_of(_data(f[1]))
 		elif key == "repeat":
@@ -420,7 +465,7 @@ func _event(out: Dictionary, line: int):
 			e[key] = _data(f[1])
 		if _bad:
 			return null
-	if not e.has("when") or not e.has("do"):
+	if not e.has("when") and not no_when or not e.has("do"):
 		return _wrong("An event needs both when = and run =.", "", line)
 	if not _need_op(")", "An event ends with })."):
 		return null
@@ -430,6 +475,7 @@ func _event(out: Dictionary, line: int):
 
 # run = function(e) ... end
 func _steps_of_event() -> Dictionary:
+	var from := _i
 	_next()
 	if _need_op("("):
 		if _now().k == "name" and not _now().v in RESERVED:
@@ -441,7 +487,7 @@ func _steps_of_event() -> Dictionary:
 	_run = ""
 	var list := _block(where, beside)
 	if not _bad:
-		_need_word("end")
+		_need_end(from)
 	_names = []
 	_cause = ""
 	return {"k": "steps", "list": list, "note": [beside.note] if beside.has("note") else []}
@@ -470,6 +516,7 @@ func _in_json(into: Dictionary, path: String, line: int):
 
 
 func _function(out: Dictionary, line: int):
+	var from := _i
 	_next()
 	if _now().k != "name" or _now().v in RESERVED:
 		return _wrong("An own step needs a name.", "function fall_back(who, to) ... end")
@@ -492,7 +539,7 @@ func _function(out: Dictionary, line: int):
 	var step := {"blanks": blanks}
 	_lines["own_steps." + n] = line
 	step["do"] = _block("own_steps.%s.do" % n, step)
-	if _bad or not _need_word("end"):
+	if _bad or not _need_end(from):
 		return null
 	out.own_steps[n] = step
 	_params_wanted.append([step, n, line])
@@ -645,6 +692,9 @@ func _block(path: String, parent: Dictionary) -> Array:
 		if alone and not note.is_empty():
 			list.append({"note": "\n".join(note)})
 			note = []
+		if _now().k == "eof" and not _open_block.is_empty():
+			_no_end()
+			break
 		if _now().k == "eof":
 			_wrong("The script ends in the middle of this.", "There is an \"end\" missing.", _lines.get(path.trim_suffix(".do"), 0))
 			break
@@ -669,11 +719,17 @@ func _block(path: String, parent: Dictionary) -> Array:
 
 func _statement(path: String):
 	var line: int = _now().line
-	if _is_op("}") or _is_op(")"):
-		return _wrong("There is an \"end\" missing before this.", "function, if, for and while each need their own end.")
+	var began := _i
+	if _is_op("}") or _is_op(")") or _is_op(","):
+		return _no_end()
+	if _is_op("/") and _t[_i + 1].k == "op" and _t[_i + 1].v == "/":
+		return _wrong("A comment begins with --, not with //.", "-- like this")
 	if _now().k != "name":
 		return _wrong("A step begins with a word, not with %s." % _seen(), "")
 	var w: String = _now().v
+	# At the very left something new begins, so the block before it was never closed.
+	if w in ["event", "function"] and _now().first and _now().col == 0 and not _open_block.is_empty():
+		return _no_end()
 	if NOT_HERE.has(w):
 		return _wrong(NOT_HERE[w])
 	match w:
@@ -685,7 +741,7 @@ func _statement(path: String):
 			if step["if"] == {"any": []}:
 				step = {}
 				step["aside"] = _block(path + ".aside", step)
-				_need_word("end", "What stands in \"if false then\" is set aside. It has no else.")
+				_need_end(began, "What stands in \"if false then\" is set aside. It has no else.")
 				return step
 			step["then"] = _block(path + ".then", step)
 			if _is_word("elseif"):
@@ -695,10 +751,12 @@ func _statement(path: String):
 				_deep -= 1
 				step["else"] = [inner]
 				return step
+			var else_if := false
 			if _is_word("else"):
 				_next()
+				else_if = _is_word("if") and not _now().first
 				step["else"] = _block(path + ".else", step)
-			_need_word("end")
+			_need_end(began, "", else_if)
 			return step
 		"while":
 			_next()
@@ -706,7 +764,7 @@ func _statement(path: String):
 			if _bad or not _need_word("do"):
 				return null
 			step["do"] = _block(path + ".do", step)
-			_need_word("end")
+			_need_end(began)
 			return step
 		"for":
 			return _for(path)
@@ -748,6 +806,8 @@ func _statement(path: String):
 	var ahead: Dictionary = _t[_i + 1]
 	if ahead.k == "op" and ahead.v == "=":
 		return _assign(line)
+	if ahead.k == "op" and ahead.v in ["+", "-", "*", "/"] and _t[_i + 2].k == "op" and _t[_i + 2].v in ["=", ahead.v]:
+		return _wrong("%s%s has no meaning here." % [ahead.v, _t[_i + 2].v], "Write it out: %s = %s %s %s" % [w, w, ahead.v, "1" if _t[_i + 2].v != "=" else "..."], line)
 	var e := _expression()
 	if _bad:
 		return null
@@ -757,6 +817,7 @@ func _statement(path: String):
 
 
 func _for(path: String):
+	var begin := _i
 	_next()
 	var line: int = _now().line
 	if _now().k != "name" or _now().v in RESERVED:
@@ -796,6 +857,8 @@ func _for(path: String):
 		step = {"each": list, "as": n}
 	else:
 		return _wrong("A for is written in one of two ways.", "for i = 1, 3 do ... end, or: for _, g in ipairs({ \"one\", \"two\" }) do ... end")
+	if step.has("repeat") and _is_op(","):
+		return _wrong("Counting always goes up by 1.", "for i = 1, 3 do ... end")
 	if not _need_word("do"):
 		return null
 	var before := _names.duplicate()
@@ -804,7 +867,7 @@ func _for(path: String):
 	var inside := "repeat" if step.has("repeat") else "do"
 	step[inside] = _block(path + "." + inside, step)
 	_names = before
-	_need_word("end")
+	_need_end(begin)
 	return step
 
 
@@ -1162,10 +1225,14 @@ func _single() -> Dictionary:
 				return nothing
 			if t.v not in RESERVED:
 				_next()
-				var n: String = t.v
+				var parts := PackedStringArray([t.v])
 				while _is_op(".") or _is_op(":"):
 					_next()
-					n += "." + str(_next().v)
+					parts.append(str(_next().v))
+				var n := ".".join(parts)
+				if _cause == "" and _names.slice(0, 1) == ["it"] and parts.size() == 2 and CAUSE.has(parts[1]):
+					_wrong("There is no %s here." % n, "The function has to take it: run = function(%s)" % parts[0], line)
+					return {"k": "name", "v": "", "line": line}
 				if _cause != "" and n.begins_with(_cause + "."):
 					if not CAUSE.has(n.substr(_cause.length() + 1)):
 						_wrong("There is no %s." % n, "What set the event off: %s.who, who was seen: %s.seen, where: %s.seen_at" % [_cause, _cause, _cause], line)
@@ -1177,6 +1244,8 @@ func _single() -> Dictionary:
 				if _now().k == "text" or _is_op("{"):        # send "column" is Lua, too
 					return {"k": "call", "f": n, "args": [_single()], "line": line}
 				return {"k": "name", "v": n, "line": line}
+	if _is_op("/") and _i > 0 and _t[_i - 1].k == "op" and _t[_i - 1].v == "/":
+		_wrong("A comment begins with --, not with //.", "-- like this")
 	_wrong("Here should be a value, not %s." % _seen(), "")
 	return nothing
 
@@ -1200,6 +1269,9 @@ func _table() -> Dictionary:
 	_next()
 	while not _bad and not _is_op("}"):
 		var key = null
+		if _is_word("event") and _now().first and _now().col == 0:
+			_wrong("The event before this isn't closed.", "An event ends with }).")
+			break
 		var ahead: Dictionary = _t[_i + 1] if _i + 1 < _t.size() else _now()
 		if _now().k == "name" and ahead.k == "op" and ahead.v == "=":
 			if _now().v in RESERVED:
@@ -1309,8 +1381,10 @@ func _event_text(n: String, e) -> String:
 	_names = ["it", "seen", "seen_at"]
 	_cause = "e"
 	var out := ""
-	if e is Dictionary and e.get("when") is Dictionary and e.get("do") is Array and not _is_too_deep(e):
+	if e is Dictionary and (e.get("when") is Dictionary or not e.has("when")) and e.get("do") is Array and not _is_too_deep(e):
 		out = _comment(e, 0) + "event(%s, {\n" % _quoted(n)
+		if not e.has("when"):
+			out += "  when = nil,\n"
 		for key in e:
 			if key == "when":
 				out += "  when = %s,\n" % _condition_text(e.when)
@@ -1380,6 +1454,8 @@ func _step_text(s: Dictionary, deep: int, room: String) -> String:
 	if note != "":
 		bare.erase("note")
 	var keys := bare.keys()
+	if _has_blank(bare):
+		return "%s%s%s\n" % [note, room, _as_json(bare)]
 	if bare.get("if") is Dictionary and bare.get("then") is Array and (keys.size() == 2 or keys.size() == 3 and bare.get("else") is Array):
 		var out := "%s%sif %s then\n%s" % [note, room, _condition_text(bare["if"]), _block_text(bare.then, deep + 1)]
 		var other = bare.get("else")
@@ -1444,7 +1520,26 @@ func _line_of(s: Dictionary, deep := 0) -> String:
 		if words.get("steps", {}).has(w):
 			var about: Dictionary = words.steps[w]
 			return _call_text(STEP_NAMES.get(w, w), w, about.get("with", {}).keys() + _first_may(w, about), s, [w], deep, about)
-	return "json(%s)" % _quoted(JSON.stringify(s, "", false, true))
+	return _as_json(s)
+
+
+static func _as_json(e: Dictionary) -> String:
+	return "json(%s)" % _quoted(JSON.stringify(e, "", false, true))
+
+
+# Something in it isn't filled in yet. Lua has no word for that, so only this step or condition is written as JSON, and not
+# all of its trigger. The steps and conditions inside look after themselves.
+func _has_blank(e: Variant) -> bool:
+	if e is Array:
+		return e.any(_has_blank)
+	if not e is Dictionary:
+		return e == null
+	for key in e:
+		var inside: bool = e[key] is Array and key in ["then", "else", "do", "repeat", "aside", "all", "any"] or e[key] is Dictionary \
+			and (key in ["if", "while", "not"] or words.get("steps", {}).get(key, {}).get("takes") == "condition")
+		if not inside and _has_blank(e[key]):
+			return true
+	return false
 
 
 func _settable(n: String) -> bool:
@@ -1476,6 +1571,8 @@ func _call_text(n: String, w: String, needed: Array, s: Dictionary, used: Array,
 func _condition_text(c, inside := "") -> String:
 	if not c is Dictionary:
 		return "json(\"null\")"
+	if _has_blank(c):
+		return _as_json(c)
 	var keys: Array = c.keys()
 	if keys.size() == 1 and (c.get("all") is Array or c.get("any") is Array):
 		var w: String = keys[0]
@@ -1511,7 +1608,7 @@ func _condition_text(c, inside := "") -> String:
 					var text := "%s %s %s" % [_call_text(w, w, needed, rest, [w], 0, about), ">=" if f == "at_least" else "<=", _number(c[f])]
 					return "(%s)" % text if inside == "not" else text
 			return _call_text(w, w, needed, c, [w], 0, about)
-	return "json(%s)" % _quoted(JSON.stringify(c, "", false, true))
+	return _as_json(c)
 
 
 static func _key(k: String) -> String:
@@ -1603,7 +1700,7 @@ static func _number(v) -> String:
 
 
 static func _quoted(text: String) -> String:
-	var out := ""
+	var out := PackedStringArray()
 	for c in text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t"):
-		out += c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0)
-	return "\"%s\"" % out
+		out.append(c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0))
+	return "\"%s\"" % "".join(out)

@@ -35,7 +35,7 @@ Story engine and checker, which run outside the game:
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
 - `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. `rename` is the only one that writes: it changes a name in a scenario and its dry runs. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
-- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers.
+- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `roles` the one for roles and what is picked inside of them.
 
 ```
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
@@ -51,6 +51,7 @@ Before pushing, run the tests with Godot 4.7, and check and dry-run every pack i
 What to know before changing them:
 
 - The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
+- A role is a seat with more fields (`docs/format.md`, "Roles"). What a player picks inside of it fills a value before the battle. `chosen_in` and `is_left_out` in the engine say which groups aren't there, for the engine, the dry run and `battle.gd` alike, so never work that out a second time.
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
 - `setup` makes a copy of the events in which sums are read and comments are empty entries, so every step keeps its place. A run remembers its place in nested steps as `in`: `[[2, "then"], [0, "do"]]`. The checker reads every sum and hands the trees on through the reader (`sums`), and it works out the kind of each result, so the engine never meets a wrong one.
 - An event sleeps until something it asks about has changed or a time has come. So whoever changes something in `_m` that a condition reads calls `_wake` with its key, and a new condition gets its keys in `_asked_by`, and in `_next_after` if it depends on the time. `test_sleeping_changes_nothing` plays random battles with and without sleeping: put every new condition and step into it, because a forgotten key means an event that never runs.
@@ -84,6 +85,7 @@ What to know before changing them:
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
 - `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
+- The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
@@ -113,7 +115,7 @@ What to know before changing them:
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
 - The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
 - The editor's mission side (the switch Map | Mission): `mission.gd` makes every change of a trigger, group, person, talk, goal or value, through `edits`. `mission_details.gd` is the panel on the right, `sheets.gd` the lists of talks, goals and values, `trigger_sheet.gd` the frame around one trigger, `blank.gd` the coloured blanks and the searchable list.
-- A trigger is stored once and shown three ways: `trigger_lines.gd`, `trigger_nodes.gd` and `trigger_script.gd` only read it and change it through `mission.gd`. So none of them may keep anything of its own, apart from script text with a mistake in it, which changes nothing until it's right. Where a node lies is in `desk` in the scenario, and `_put_moved` lets it follow its step.
+- A trigger is stored once and shown three ways: `trigger_lines.gd`, `trigger_nodes.gd` and `trigger_script.gd` only read it and change it through `mission.gd`. So none of them may keep anything of its own, apart from script text with a mistake in it, which changes nothing until it's right. If the trigger was changed elsewhere meanwhile, `_take_over` asks instead of writing over it. Where a node lies is in `desk` in the scenario, and `_put_moved` lets it follow its step.
 - Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
 - Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
 - Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.

@@ -39,17 +39,27 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	var s_: Dictionary = scenarios[plan.scenario]
 	var people: Dictionary = everybody.merged(s_.get("people", {}))
 	for key in plan:
-		if not key in ["scenario", "seed", "minutes", "travel", "seats", "then", "answers", "expect", "note"]:
+		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "then", "answers", "expect", "note"]:
 			wrong.append("\"%s\" isn't known here." % str(key))
 	if plan.has("travel") and not is_time.call(plan.travel):
 		wrong.append("\"travel\" is a time, like \"0:30\".")
 	for key in ["minutes", "seed"]:
 		if plan.has(key) and not (plan[key] is float or plan[key] is int):
 			wrong.append("\"%s\" is a number." % key)
-	for key in ["answers", "expect", "seats"]:
+	for key in ["answers", "expect", "seats", "chosen"]:
 		if plan.has(key) and not plan[key] is Dictionary:
 			wrong.append("\"%s\" has entries with names, inside { }." % key)
 			return wrong
+	var offered := {}
+	for seat in s_.seats.values() if s_.get("seats") is Dictionary else []:           # may still have mistakes
+		for choice in seat.choices.values() if seat is Dictionary and seat.get("choices") is Dictionary else []:
+			if choice is Dictionary and choice.get("of") is Dictionary:
+				offered[choice.get("value")] = choice.of
+	for n in plan.get("chosen", {}):
+		if not offered.has(n):
+			wrong.append("chosen: no role lets anybody pick \"%s\"." % str(n))
+		elif not plan.chosen[n] is String or not offered[n].has(plan.chosen[n]):
+			wrong.append("chosen: \"%s\" can be \"%s\"." % [n, "\" or \"".join(offered[n].keys())])
 	if not plan.get("then", []) is Array:
 		return wrong + ["\"then\" is a list."]
 	for i in plan.get("then", []).size():
@@ -117,14 +127,15 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 		var how = "full" if s.people[p].get("if_dead") == "protected" else s.people[p].get("protected", "no")
 		if how != "no":
 			protected[p] = how
+	var chosen: Dictionary = engine.chosen_in(s, plan.get("chosen", {}))
 	for n in s.get("groups", {}):
-		if s.groups[n].get("waits", false) != true:
+		if s.groups[n].get("waits", false) != true and not engine.is_left_out(s.groups[n], chosen):
 			_place(n)
 	var seats: Dictionary = plan.get("seats", {})
 	if seats.is_empty():
 		for n in s.get("seats", {}):
 			seats[n] = "player"
-	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "test": true})
+	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "test": true})
 	engine.hear({"m": "placed", "missing": []})
 	var then: Array = plan.get("then", []).duplicate()
 	then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))

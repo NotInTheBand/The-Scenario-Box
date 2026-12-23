@@ -7,6 +7,7 @@ const BATTLE := 7        # the kind of battle that holds only what somebody puts
 const GROUND := 8        # its ground comes from a map code
 const STAY := 1          # its goal for a side: stay where you are
 const SQUAD := 12        # most men in one squad
+const CLOSE := 50.0      # metres from which a squad storms. The game ends a storm by itself after a short while
 
 
 ## Men of each kind of unit, in the order in which they are taken when a scenario asks for fewer.
@@ -30,11 +31,12 @@ const NEEDS := {
 	"modes/sandbox_hand.gd": ["squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
 	"ai/field_general.gd": ["setup_group", "idle_step"],
-	"ai/squad.gd": ["order_move", "alive", "cmd", "objective", "waypoints"],
+	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
-	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "stop", "cancel_orders"],
-	"vehicles/troop_bay.gd": ["order_aboard", "embark", "unload", "release_claims", "can_take"],
+	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "has_orders", "stop", "cancel_orders"],
+	"vehicles/troop_bay.gd": ["order_aboard", "embark", "unload", "release_claims", "can_take", "claimed"],
+	"vehicles/vehicle_crew.gd": ["seats", "has", "men"],
 	"ui/command.gd": ["select_units", "selected_squad", "selected_men", "selected_vehicles"],
 	"ui/fog_of_war.gd": ["setup", "reveal_all", "show_markers"],
 	"ui/fog_shroud.gd": ["setup", "reveal_all"],
@@ -299,10 +301,21 @@ static func is_man(u) -> bool:
 	return "brain" in u
 
 
+## The game puts riflemen in the seats of dead crews. Such a man counts in his own group, not here again.
 static func crew_of(vehicle) -> int:
 	if vehicle.crew == null or not is_instance_valid(vehicle.crew):
 		return 0
-	return range(vehicle.crew.seats()).filter(func(i): return vehicle.crew.has(i)).size()
+	return range(vehicle.crew.seats()).filter(func(i): return vehicle.crew.has(i) and not _is_ours(vehicle.crew.men[i])).size()
+
+
+static func _is_ours(man) -> bool:
+	return is_instance_valid(man) and man.has_meta(&"scenario_group")
+
+
+# At the wheel or the gun, not a passenger.
+static func _is_crew(man) -> bool:
+	var v = man.carrier
+	return is_instance_valid(v) and v.crew != null and is_instance_valid(v.crew) and man in v.crew.men
 
 
 static func squads_of(units: Array) -> Array:
@@ -375,7 +388,11 @@ func only_select(may: Callable) -> void:
 func stay(units: Array) -> void:
 	for sq in squads_of(able(units)):
 		_let_go_of(sq)
+		var on_foot: Array = sq.alive().filter(func(b): return not is_instance_valid(b.body.carrier)).map(func(b): return b.body)
 		script("modes/sandbox_goals.gd").hold_squad(sq)
+		# The game holds no squad of which somebody sits in a vehicle, and the others would walk on.
+		if not on_foot.is_empty() and on_foot.size() < sq.alive().size():
+			sq.order_move(average(on_foot))
 	for u in able(units):
 		if not is_man(u) and u.get("heli") == null:
 			u.stop()
@@ -384,24 +401,56 @@ func stay(units: Array) -> void:
 ## `how` is one of the names under Cmd in VALUES.
 func go(units: Array, how: String, at: Vector3) -> void:
 	for sq in squads_of(able(units)):
-		_let_go_of(sq)
-		if how == "MOVE":
-			sq.order_move(at)
-			continue
-		sq.waypoints.clear()
-		sq.breach = 0
-		sq.breach_at = Vector3.INF
-		sq.breach_into = Vector3.INF
-		sq.cmd = value("ai/squad.gd", "Cmd", how)
-		sq.cmd_at = at
-		sq.objective = at
-		if sq.drill != null:
-			sq.drill.firm = false
-		sq.sent_alone.clear()
-		for m in sq.alive():
-			m.clear_order(true)
+		_send_squad(sq, how, at)
 	for u in able(units):
 		if not is_man(u):
+			u.order_to(at)
+
+
+# Whoever storms from far away stops halfway, so they walk until they are close. They shoot back on the way.
+func _send_squad(sq, how: String, at: Vector3) -> void:
+	_let_go_of(sq)
+	if how == "MOVE" or how == "ASSAULT" and not _close(sq, at):
+		sq.order_move(at)
+		return
+	sq.waypoints.clear()
+	sq.breach = 0
+	sq.breach_at = Vector3.INF
+	sq.breach_into = Vector3.INF
+	sq.cmd = value("ai/squad.gd", "Cmd", how)
+	sq.cmd_at = at
+	sq.objective = at
+	if sq.drill != null:
+		sq.drill.firm = false
+	sq.sent_alone.clear()
+	for m in sq.alive():
+		m.clear_order(true)
+
+
+static func _close(sq, at: Vector3) -> bool:
+	return flat(sq.centre()).distance_to(flat(at)) <= CLOSE
+
+
+## Keeps an attack going: squads that walked storm once they are close, and with `again` also those whose storm is over.
+## `led` is true for a group with a player. Then only squads that are still on our order are touched.
+func press(units: Array, at: Vector3, again: bool, led: bool) -> void:
+	var storm := value("ai/squad.gd", "Cmd", "ASSAULT")
+	var walk := value("ai/squad.gd", "Cmd", "MOVE")
+	for sq in squads_of(able(units)):
+		var ours: bool = flat(sq.cmd_at).distance_to(flat(at)) < 1.0
+		if sq.cmd == storm and ours or led and not ours:
+			continue
+		if sq.cmd == walk and ours:
+			if _close(sq, at):
+				_send_squad(sq, "ASSAULT", at)
+		elif again:
+			_send_squad(sq, "ASSAULT", at)
+
+
+## Sends on the vehicles that stopped before they were there.
+func drive_on(units: Array, at: Vector3, radius: float) -> void:
+	for u in able(units):
+		if not is_man(u) and not u.has_orders() and flat(u.global_position).distance_to(flat(at)) > radius:
 			u.order_to(at)
 
 
@@ -442,13 +491,13 @@ func from_ai(general, units: Array, team: int) -> void:
 		script("core/squad_book.gd").form(game(), team, men.slice(i, i + 8), [])
 
 
-## Sends everyone who is on foot to these vehicles. Gives the number who have a seat or are on their way to one.
+## Sends everyone who is on foot to these vehicles. Gives the number who are in one or on their way.
 ## `now` puts them inside at once.
 func board(men: Array, vehicles: Array, now := false) -> int:
 	var n := 0
 	for m in able(men).filter(is_man):
 		if is_instance_valid(m.carrier):
-			n += 1
+			n += int(m.carrier in vehicles)
 			continue
 		for v in able(vehicles):
 			if is_instance_valid(v.bay) and v.bay.can_take() and (v.bay.embark(m, false, false) if now else v.bay.order_aboard(m, true)):
@@ -457,13 +506,23 @@ func board(men: Array, vehicles: Array, now := false) -> int:
 	return n
 
 
-static func aboard(units: Array) -> Array:
-	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier))
+## Passengers, without those in `but`. Whoever drives stays when the others get out.
+static func aboard(units: Array, but := []) -> Array:
+	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier) and not u.carrier in but and not _is_crew(u))
 
 
-func climb_out(units: Array) -> void:
+## Those who aren't in any vehicle, and whether one of them is on his way into one of these.
+static func on_foot(units: Array) -> Array:
+	return able(units).filter(func(u): return is_man(u) and not is_instance_valid(u.carrier))
+
+
+static func coming(men: Array, vehicles: Array) -> bool:
+	return able(vehicles).any(func(v): return is_instance_valid(v.bay) and men.any(func(m): return m in v.bay.claimed))
+
+
+func climb_out(units: Array, but := []) -> void:
 	var by := {}
-	for m in aboard(units):
+	for m in aboard(units, but):
 		if not by.has(m.carrier):
 			by[m.carrier] = []
 		by[m.carrier].append(m)

@@ -813,6 +813,29 @@ func _mods_view() -> Dictionary:
 
 
 # Keys of texts with their values, most important first. Nothing here stops anybody.
+# If people lead both sides: the ones whose every role would be left out now. The other side would win at once.
+func _sides_with_nobody() -> Array:
+	var s: Dictionary = _reader.scenarios[scenario] if _reader != null and _reader.scenarios.has(scenario) else {}
+	var seats: Dictionary = s.get("seats", {})
+	var led: Array = s.get("sides", {}).keys().filter(func(n): return s.sides[n].get("led_by") == "players")
+	if led.size() < 2:
+		return []
+	return led.filter(func(side):
+		var here: Array = seats.keys().filter(func(n): return seats[n].get("side", "") == side)
+		return not here.is_empty() and here.all(func(n): return _is_left_out(n, seats))).map(func(side): return parcels.shown(side.capitalize(), 30))
+
+
+func _is_left_out(seat: String, seats: Dictionary) -> bool:
+	for k in seats.size():               # one may stand in for the other in a ring
+		if cast.roles.has(seat):
+			return false
+		var next: String = seats[seat].get("if_empty", "")
+		if not seats.has(next):
+			return next == "leave_out"
+		seat = next
+	return false
+
+
 func _advice(v: Dictionary) -> Array:
 	var out := []
 	if not lobby.still_ours():
@@ -854,4 +877,6 @@ func _advice(v: Dictionary) -> Array:
 			var empty: Array = v.seats.filter(func(x): return x.free and x.empty == kind).map(func(x): return x.name)
 			if not empty.is_empty():
 				out.append(["together.advice.empty_" + kind, {"roles": ", ".join(empty)}])
+		for side in _sides_with_nobody():
+			out.append(["together.advice.empty_side", {"side": side}])
 	return out

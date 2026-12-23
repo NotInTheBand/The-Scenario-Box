@@ -1,0 +1,347 @@
+extends SceneTree
+# Tests of what the Scenarios page gets to see, of the player's progress and of the copy of their saved war. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/library.gd [-- a part of a test's name, and a number for other dice]
+# Any script error counts as a failure, also with damaged packs.
+
+const HOME := "res://scenario_box/"
+const BATTLES := "res://scenario_box/examples/small_battles"
+const PACKS := ["res://dev/tests/night_bridge", "res://dev/tests/waves", "res://dev/tests/lookout", BATTLES, "res://test_scenarios/test_range"]
+const HERE := "user://library_test"
+
+class Catcher extends Logger:
+	var errors := []
+	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+var catcher := Catcher.new()
+var words := {}
+var ran := 0
+var bad := 0
+
+
+func _initialize() -> void:
+	OS.add_logger(catcher)
+	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	var only := OS.get_cmdline_user_args()
+	for m in get_method_list():
+		if m.name.begins_with("test_") and (only.is_empty() or m.name.contains(only[0])):
+			catcher.errors.clear()
+			remove(HERE)
+			DirAccess.make_dir_recursive_absolute(HERE)
+			var before := bad
+			await call(m.name)
+			for text in catcher.errors.slice(0, 5):
+				check(false, "script error: " + text)
+			print("%-5s %s" % ["ok" if bad == before else "FAIL", m.name.trim_prefix("test_").replace("_", " ")])
+	remove(HERE)
+	OS.remove_logger(catcher)
+	print("%d checks, %d failed" % [ran, bad])
+	quit(1 if bad > 0 else 0)
+
+
+func check(good: bool, what: String) -> void:
+	ran += 1
+	if not good:
+		bad += 1
+		print("  FAIL: " + what)
+
+
+func same(a, b, what: String) -> void:
+	check(a == b, "%s: %s, and should be %s" % [what, str(a), str(b)])
+
+
+func library() -> RefCounted:
+	var lib = load(HOME + "format/library.gd").new()
+	lib.load_part = func(path): return load(HOME + path)
+	lib.words_list = words
+	lib.progress_file = HERE + "/progress.json"
+	return lib
+
+
+func copied(from: String, name: String) -> String:
+	copy(from, HERE + "/" + name)
+	return HERE + "/" + name
+
+
+func copy(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at(from):
+		put(to + "/" + f, FileAccess.get_file_as_string(from + "/" + f))
+	for d in DirAccess.get_directories_at(from):
+		copy(from + "/" + d, to + "/" + d)
+
+
+func remove(folder: String) -> void:
+	if DirAccess.dir_exists_absolute(folder):
+		for f in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder + "/" + f)
+		for d in DirAccess.get_directories_at(folder): remove(folder + "/" + d)
+		DirAccess.remove_absolute(folder)
+
+
+func put(path: String, text: String) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_string(text)
+
+
+func read(path: String):
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+# --- The page
+
+## Packs damaged in many ways, shown on the page: every one of their scenarios is looked at.
+func test_damaged_packs_on_the_page() -> void:
+	var args := OS.get_cmdline_user_args()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = int(args[1]) if args.size() > 1 else 5
+	var odd := [null, true, 0, -1, 2.5, "@INF@", 1e300, "", "x", "won", [], {}, [1], ["x"], [1, "x"], [[]], {"a": 1}, {"a": {}}, "@x", "x".repeat(3000), [{"a": []}], 1e18]
+	var lib := library()
+	var screens = load(HOME + "screens/screens.gd").new()
+	screens.setup(func(file): return load(HOME + "screens/" + file), read(HOME + "text/en.json"))
+	root.add_child(screens)
+	await process_frame
+	var seen := []
+	for i in 400:
+		var from: String = PACKS[i % PACKS.size()]
+		var to := copied(from, "pack")
+		var files := ["pack.json", "mod.json"]
+		for folder in ["scenarios", "campaigns", "text"]:
+			for f in DirAccess.get_files_at(to.path_join(folder)):
+				files.append(folder + "/" + f)
+				if folder == "scenarios":
+					files.append(folder + "/" + f)
+		for k in dice.randi_range(1, 3):
+			var file: String = to + "/" + files[dice.randi() % files.size()]
+			var data = read(file)
+			if data != null:
+				damage(data, dice, odd)
+				put(file, JSON.stringify(data).replace("\"@INF@\"", "1e999"))
+		var id: String = "pack"
+		var progress := {}
+		for f in DirAccess.get_files_at(to + "/scenarios"):
+			progress[id + "/" + f.get_basename()] = {"times": 2, "won": true, "best": 100.0, "endings": ["won", "x"]}
+		damage(progress, dice, odd)
+		put(HERE + "/progress.json", JSON.stringify(progress).replace("\"@INF@\"", "1e999"))
+		catcher.errors.clear()
+		var entries: Array = lib.entries([{"folder": to, "name": "Damaged"}], [])
+		screens.show_page(entries)
+		for n in entries.size():
+			screens._page.choose(n)
+			await process_frame
+		# A file that isn't JSON is told by Godot itself, too.
+		for text in catcher.errors.filter(func(e): return not e.begins_with("core/")):
+			if not text in seen:
+				seen.append(text)
+				check(false, "damage %d: %s" % [i, text])
+		remove(to)
+	catcher.errors.clear()
+	screens.queue_free()
+	check(seen.is_empty(), "%d kinds of script errors" % seen.size())
+
+
+## A mistake in one scenario stops that one, and nothing else. The battle asks the same question (`stops`).
+func test_a_mistake_stops_only_its_own_scenario() -> void:
+	var to := copied(PACKS[0], "pack")
+	var s = read(to + "/scenarios/long_way.json")
+	s["title"] = "@no_such_text"
+	put(to + "/scenarios/long_way.json", JSON.stringify(s))
+	var checker = checked(to)
+	same(checker.stops("bridge"), [], "what stops the other one")
+	check(checker.stops("long_way").size() > 0, "the mistake stops its own scenario")
+	same(shown(to), {"bridge": false, "long_way": true}, "which are broken")
+	var pack = read(to + "/pack.json")
+	pack["people"]["hale"]["name"] = "@no_such_text"
+	put(to + "/pack.json", JSON.stringify(pack))
+	check(checked(to).stops("bridge").size() > 0, "a mistake in pack.json stops all of them")
+
+
+## What can't be shown is named with its reason. It never just isn't there.
+func test_nothing_is_left_out_silently() -> void:
+	var to := copied(BATTLES, "pack")
+	var pack = read(to + "/pack.json")
+	var all := {}
+	for n in pack["scenarios"]:
+		all[n] = n == pack["scenarios"][0]
+	put(to + "/scenarios/%s.json" % pack["scenarios"][0], "{ \"format\": 1, ")
+	same(shown(to), all, "with a file that breaks off")
+	copy(BATTLES + "/scenarios", to + "/scenarios")
+	var file := "scenarios/%s.json" % pack["scenarios"].pop_front()
+	put(to + "/pack.json", JSON.stringify(pack))
+	check(checked(to).found.any(func(f): return f.level != "error" and f.file == file and f.text.contains("doesn't name")), "the checker tells of a scenario that nobody named")
+	pack["scenarios"] = []
+	put(to + "/pack.json", JSON.stringify(pack))
+	var entries: Array = library().entries([{"folder": to, "name": "Pack"}], [])
+	check(entries.size() == 1 and not entries[0].problems.is_empty(), "a pack that names none of its scenarios is shown with the reason")
+
+
+func checked(folder: String) -> RefCounted:
+	var reader = load(HOME + "format/reader.gd").new()
+	var checker = load(HOME + "format/checker.gd").new()
+	reader.words_list = words
+	reader.open(folder)
+	checker.setup(reader, func(path): return load(HOME + path))
+	checker.check()
+	return checker
+
+
+func shown(folder: String) -> Dictionary:
+	var out := {}
+	for e in library().entries([{"folder": folder, "name": "Pack"}], []):
+		out[e.scenario] = e.problems.any(func(p): return not p.contains("chosen a map"))
+	return out
+
+
+## The page checks every pack when it opens, also a stranger's. So none may keep it busy for long.
+func test_huge_packs_are_quick() -> void:
+	var many := {}
+	for i in 20000:
+		many["n%d" % i] = {"side": "us", "units": 1, "at": "n%d" % (i + 1)}
+	for part in ["groups", "places", "events", "people"]:
+		var to := copied(PACKS[0], "pack")
+		var s = read(to + "/scenarios/bridge.json")
+		s[part] = many
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		quick(to, part)
+		remove(to)
+	var to := copied(PACKS[0], "pack")
+	var file: String = DirAccess.get_files_at(to + "/campaigns")[0]
+	var c = read(to + "/campaigns/" + file)
+	c["missions"] = many
+	put(to + "/campaigns/" + file, JSON.stringify(c))
+	quick(to, "missions of a campaign")
+
+
+func quick(folder: String, what: String) -> void:
+	var from := Time.get_ticks_msec()
+	var entries: Array = library().entries([{"folder": folder, "name": "Huge"}], [])
+	var took := Time.get_ticks_msec() - from
+	check(took < 15000, "20,000 %s take %d ms" % [what, took])
+	check(not entries.is_empty(), "the pack with 20,000 %s is on the page" % what)
+
+
+# --- What the player keeps
+
+func test_progress() -> void:
+	var lib := library()
+	check(lib.remember("p", "a", "won", true, 90.0), "it is written down")
+	check(lib.remember("p", "a", "lost", false, 10.0), "and again")
+	check(library().remember("p", "b", "won", true, 5.0), "by the next game, too")
+	var p = read(lib.progress_file)
+	same([p["p/a"].times, p["p/a"].won, p["p/a"].best, p["p/a"].endings], [2.0, true, 90.0, ["won", "lost"]], "what is known of the first")
+	same(p["p/b"].times, 1.0, "how often the second was played")
+
+
+## On a full disk nothing is lost, and the player hears of it.
+func test_progress_on_a_full_disk() -> void:
+	if OS.get_name() != "Linux":
+		print("  left out: only Linux has a disk that is always full")
+		return
+	var lib := library()
+	lib.remember("p", "a", "won", true, 90.0)
+	var before := FileAccess.get_file_as_string(lib.progress_file)
+	DirAccess.open(HERE).create_link("/dev/full", lib.progress_file + ".part")
+	same(library().remember("p", "b", "won", true, 5.0), false, "whether it says that it was saved")
+	same(FileAccess.get_file_as_string(lib.progress_file), before, "what was there before")
+	catcher.errors.clear()
+
+
+# --- The saved war
+
+func war() -> RefCounted:
+	var w = load(HOME + "game/war.gd").new()
+	w.file = HERE + "/campaigns/front.json"
+	w.copies = HERE + "/war"
+	return w
+
+
+## A war file that another program holds on to.
+class Unreadable extends "res://scenario_box/game/war.gd":
+	func _print_of(_path: String) -> String:
+		return ""
+
+
+func test_war_is_put_back() -> void:
+	DirAccess.make_dir_recursive_absolute(HERE + "/campaigns")
+	var w := war()
+	check(w.remember() and not w.can_put_back(), "without a war there is nothing to lose")
+	put(w.file, "my war")
+	check(w.remember() and w.unchanged() and not w.can_put_back(), "a war that stays")
+	put(w.file, "another war")
+	check(w.can_put_back() and w.put_back(), "it can be put back")
+	same(FileAccess.get_file_as_string(w.file), "my war", "the war")
+	same(FileAccess.get_file_as_string(w.copies + "/replaced.json"), "another war", "the one that was there")
+	DirAccess.remove_absolute(w.file)
+	check(w.can_put_back() and w.put_back(), "also when it was deleted")
+	same(FileAccess.get_file_as_string(w.file), "my war", "the war")
+	for i in 9:
+		put(w.file, "war %d" % i)
+		check(w.remember(), "a copy of war %d" % i)
+	check(DirAccess.get_files_at(w.copies).size() <= w.KEEP + 2, "only the newest copies are kept")
+	# A damaged copy is never put in the war's place.
+	put(w.file, "changed")
+	put(w._copy, "damaged")
+	same(w.put_back(), false, "whether a damaged copy is put back")
+	same(FileAccess.get_file_as_string(w.file), "changed", "the war")
+
+
+## A war that can't be read can't be copied, so nothing may start.
+func test_war_that_cannot_be_copied() -> void:
+	DirAccess.make_dir_recursive_absolute(HERE + "/campaigns")
+	var w := war()
+	put(w.file, "my war")
+	put(w.copies, "a file where the folder should be")
+	same(w.remember(), false, "whether to start when the copy can't be written")
+	DirAccess.remove_absolute(w.copies)
+	check(w.remember(), "with the folder it goes")
+	w = Unreadable.new()
+	w.file = HERE + "/campaigns/front.json"
+	w.copies = HERE + "/war"
+	same(w.remember(), false, "whether to start when the war can't be read")
+	catcher.errors.clear()
+
+
+# --- Sounds
+
+func test_length_of_sounds() -> void:
+	var reader = load(HOME + "format/reader.gd").new()
+	var to := HERE + "/sounds"
+	DirAccess.make_dir_recursive_absolute(to)
+	reader.folder = to
+	for size in [0, 10, 58, 200, 90000]:
+		var f := FileAccess.open("%s/%d.ogg" % [to, size], FileAccess.WRITE)
+		f.store_buffer(ogg(48000, 48000 * 3, size))
+		f.close()
+		reader.files["%d.ogg" % size] = size
+		check(absf(reader.ogg_seconds("%d.ogg" % size) - (3.0 if size >= 58 else 0.0)) < 0.01, "%d bytes between: %f s" % [size, reader.ogg_seconds("%d.ogg" % size)])
+
+
+## The first page of a sound, `size` bytes of sound and its last page, which says how long it is. Below 58 bytes: only that many.
+func ogg(rate: int, last: int, size: int) -> PackedByteArray:
+	var first := PackedByteArray()
+	first.resize(58)
+	for i in 4: first[i] = "OggS".unicode_at(i)
+	first[26] = 1
+	first[27] = 30
+	first[28] = 1
+	for i in 6: first[29 + i] = "vorbis".unicode_at(i)
+	first.encode_u32(40, rate)
+	if size < 58:
+		return first.slice(0, size)
+	var middle := PackedByteArray()
+	middle.resize(size)
+	var end := first.duplicate()
+	end[5] = 4
+	end.encode_s64(6, last)
+	return first + middle + end
+
+
+func damage(data, dice: RandomNumberGenerator, odd: Array) -> void:
+	while (data is Dictionary or data is Array) and not data.is_empty():
+		var key = data.keys()[dice.randi() % data.size()] if data is Dictionary else dice.randi() % data.size()
+		if (data[key] is Dictionary or data[key] is Array) and not data[key].is_empty() and dice.randf() < 0.7:
+			data = data[key]
+		elif data is Dictionary and dice.randf() < 0.2:
+			data.erase(key)
+			return
+		else:
+			data[key] = odd[dice.randi() % odd.size()]
+			return

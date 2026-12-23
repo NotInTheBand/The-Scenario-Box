@@ -34,6 +34,7 @@ const SEND_MEDIA_FILES := 300
 const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
 const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const MOST_COMPARED := 200000
 const HOW := ["radio", "near", "shout", "thought"]
 
 var r                       # the reader
@@ -88,6 +89,7 @@ func setup(reader, load_part: Callable) -> void:
 func check() -> bool:
 	_used = {}
 	_complained = {}
+	_compared = 0
 	_sums = {}
 	r.sums = {}
 	_file = "pack.json"
@@ -127,7 +129,12 @@ func check() -> bool:
 	for key in r.texts.get(r.language, {}):
 		if not _used.has(key):
 			_say("note", key, "Nothing uses this text.")
+	var named = r.pack.get("scenarios", [])
 	for path in r.files:
+		var n := scenario_of(path)
+		if n != "" and path.get_extension() == "json" and named is Array and not n in named:
+			_file = path
+			_say("warning", "", "pack.json doesn't name this scenario under \"scenarios\", so nobody can play it.")
 		if path.get_extension() == "png":
 			var size: Vector2i = r.png_size(path)
 			if size.x < 1 or size.y < 1 or size.x > r.MOST_PIXELS or size.y > r.MOST_PIXELS:
@@ -185,6 +192,16 @@ func _media_in(x, named: Dictionary) -> void:
 
 func errors() -> int:
 	return found.reduce(func(sum, f): return sum + int(f.level == "error"), 0)
+
+
+## The errors that keep this scenario from being played: its own, and those outside of all scenarios. The page and the battle both ask this.
+func stops(scenario: String) -> Array:
+	return found.filter(func(f): return f.level == "error" and (scenario_of(f.file) in ["", scenario]))
+
+
+## The scenario that this file is, or "".
+static func scenario_of(file: String) -> String:
+	return file.get_file().get_basename() if file.begins_with("scenarios/") else ""
 
 
 func as_text() -> String:
@@ -282,6 +299,9 @@ func _scenario(n: String) -> void:
 		_say("warning", "map", "No map has been chosen yet.")
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
+	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps"].map(_too_many).has(true):
+		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
 	_remember = {}
@@ -306,13 +326,6 @@ func _scenario(n: String) -> void:
 	for e in _part("people"):
 		_person(e, _people, "people." + e)
 	_lists()
-	_several("groups", "groups")
-	_several("places", "places")
-	_several("events", "events")
-	_several("talks", "talks")
-	_several("values", "values")
-	_several("goals", "goals")
-	_several("posts", "posts")
 	_sides_and_seats()
 	_places()
 	_values(_part("values"), "values")
@@ -388,7 +401,6 @@ func _sides_and_seats() -> void:
 		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and players > 0:
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
 		_role(at, seat)
-	_several("seats", "seats")
 	for n in sides:
 		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
 		if here > r.limit("seats_on_side", 6):
@@ -492,7 +504,6 @@ func _picture(at: String, value) -> void:
 ## Several groups under one name, for conditions and for steps that go through them.
 func _lists() -> void:
 	var lists := _part("lists")
-	_several("lists", "lists")
 	for n in lists:
 		var at := "lists.%s" % n
 		if not r.is_name(n):
@@ -1788,7 +1799,7 @@ func _known(at: String, value, among: Dictionary, what: String) -> bool:
 	elif not value is String:
 		_say("error", at, "This has to be the name of %s %s, not %s.%s" % ["an" if what[0] in "aeiou" else "a", what, JSON.stringify(value).left(60), _allowed(among)])
 	else:
-		_say("error", at, "There is no %s called \"%s\".%s" % [what, value.left(60), _allowed(among)], _near(value, among.keys()))
+		_say("error", at, "There is no %s called \"%s\".%s" % [what, value.left(60), _allowed(among)], _near(value, among))
 	return false
 
 
@@ -1806,9 +1817,13 @@ func _unknown(at: String, entry: Dictionary, known: Array) -> void:
 			_say("warning" if near != "" else "note", at, "\"%s\" isn't known here. It is kept but does nothing." % str(key).left(60), near)
 
 
-func _near(value: String, among: Array) -> String:
+func _near(value: String, among) -> String:      # a list, or a Dictionary for its keys
 	var best := 0.6
 	var near := ""
+	# A file full of mistakes gets no more of these hints at some point, or it would hold up the game.
+	_compared += among.size()
+	if _compared > MOST_COMPARED:
+		return ""
 	for a in among:
 		var s := value.left(60).similarity(str(a))
 		if s > best:
@@ -1825,7 +1840,7 @@ func _text(at: String, value) -> void:
 		_used[key] = true
 		for lang in r.texts:
 			if not r.texts[lang].has(key):
-				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang].keys()))
+				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang]))
 	else:
 		_letters(at, value)
 
@@ -1963,15 +1978,18 @@ func _format(data: Dictionary) -> void:
 		_say("error", "format", "This file needs a newer Scenario Box.")
 
 
-func _several(part: String, what: String) -> void:
-	if _part(part).size() > r.limit(part, 1000):
-		_say("error", part, "There are %d %s, at most %d." % [_part(part).size(), what, r.limit(part, 1000)])
+func _too_many(part: String) -> bool:
+	if _part(part).size() <= r.limit(part, 1000):
+		return false
+	_say("error", part, "There are %d %s, at most %d." % [_part(part).size(), part, r.limit(part, 1000)])
+	return true
 
 
 # --- Reading what may have any shape
 
 var _broken := false        # the last _as_entry got something that isn't an entry, and said so
 var _complained := {}
+var _compared := 0          # names compared for "Did you mean"
 
 func _part(name: String) -> Dictionary:
 	return _dict(_s, name, name)

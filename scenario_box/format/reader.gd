@@ -24,9 +24,10 @@ var files := {}                     # path inside the pack -> size
 var sums := {}                      # every sum of the scenarios as a tree, once the checker has read them
 var found := []                     # what is wrong: {level, file, where, text, near}
 
+var _seconds := {}                  # sound -> its length
 var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
 var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+$")
-var _token := RegEx.create_from_string("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|[{}\\[\\],:]")
+var _token := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"|[{}\\[\\],:]")
 
 
 static func read_words(path: String) -> Dictionary:
@@ -43,6 +44,7 @@ func open(from: String) -> bool:
 	pieces = {}
 	texts = {}
 	files = {}
+	_seconds = {}
 	found = []
 	if not DirAccess.dir_exists_absolute(folder):
 		say("error", "", "", "There is no folder here: %s" % folder)
@@ -127,18 +129,28 @@ func has_file(path, ending: String) -> bool:
 
 
 func bytes(path: String) -> PackedByteArray:
-	return FileAccess.get_file_as_bytes(folder + "/" + path) if files.has(path) else PackedByteArray()
+	return FileAccess.get_file_as_bytes(folder.path_join(path)) if files.has(path) else PackedByteArray()
 
 
-## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told.
+## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told. Many lines may name one file, so it is looked at once.
 func ogg_seconds(path: String) -> float:
 	if not has_file(path, "ogg"):
 		return 0.0
-	var b := bytes(path)
+	if not _seconds.has(path):
+		_seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+	return _seconds[path]
+
+
+static func _length_of(f: FileAccess) -> float:
+	if f == null:
+		return 0.0
+	var b := f.get_buffer(58)
 	if b.size() < 58 or b.slice(0, 4).get_string_from_ascii() != "OggS" or b.slice(29, 35).get_string_from_ascii() != "vorbis":
 		return 0.0
 	var rate := b.decode_u32(40)
-	for i in range(b.size() - 14, maxi(-1, b.size() - 70000), -1):
+	f.seek(maxi(0, f.get_length() - 70000))
+	b = f.get_buffer(70000)
+	for i in range(b.size() - 14, -1, -1):
 		if b[i] == 79 and b[i + 1] == 103 and b[i + 2] == 103 and b[i + 3] == 83:
 			var samples := b.decode_s64(i + 6)
 			return clampf(float(samples) / rate, 0.0, 3600.0) if rate >= 8000 and samples > 0 else 0.0

@@ -92,7 +92,7 @@ func _draw_places() -> void:
 	for name in groups:
 		var group := _table(groups[name])
 		var place = group.get("at")
-		if group.get("side") == content.get("side") and not group.get("waits", false) and place is String and spots.has(place):
+		if str(group.get("side")) == str(content.get("side")) and not group.get("waits", false) and place is String and spots.has(place):
 			here[place] = here.get(place, 0) + 1
 	for place in here:
 		# Several groups at one place stand in rows of three.

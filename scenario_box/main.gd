@@ -28,7 +28,7 @@ func _mod_init(the_api) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	# The game may run a battle in a second process without a window. There is nothing to do for us there.
-	if DisplayServer.get_name() == "headless" and OS.get_environment("SCENARIO_BOX_TEST") == "":
+	if DisplayServer.get_name() == "headless" and not OS.has_environment("SCENARIO_BOX_TEST"):
 		return
 	if not _load_parts():
 		api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
@@ -322,7 +322,8 @@ func _told(message: Dictionary) -> void:
 			if message.part == "placing":
 				_begin_screens(not _playing.has("others"))
 		"end":
-			library.remember(library.id_of(_playing.pack), _playing.scenario, message.ending, message.result == "won", float(message.seconds))
+			if not library.remember(library.id_of(_playing.pack), _playing.scenario, message.ending, message.result == "won", float(message.seconds)):
+				api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 		"left":
 			_left(message)
 		"problem":

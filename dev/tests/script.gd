@@ -227,9 +227,9 @@ func test_one_mistake_doesnt_hide_the_next_event() -> void:
 
 func test_sums() -> void:
 	var x = scripter()
-	for good in ["=1", "=waves * 2 + 1", "=math.max(1, men(\"a\"))", "=men(g) > 3 and not alarm", "=way == \"north\"", "=-(a + b) % 3", "=math.random(1, 6)", "=math.abs(-3)"]:
+	for good in ["=1", "=waves * 2 + 1", "=math.max(1, men(\"a\"))", "=men(g) > 3 and not alarm", "=men(\"a\") < men_at_start(\"a\") / 2", "=vehicles_at_start(g)", "=way == \"north\"", "=-(a + b) % 3", "=math.random(1, 6)", "=math.abs(-3)"]:
 		check(not x.sum(good).is_empty(), "refused: " + good)
-	for wrong in ["", "=", "1", "=1 +", "=(1", "=1 2", "={1}", "=nil", "=send(\"a\")", "=math.max(1)", "=math.huge(1)", "=men(1 + 2)", "=men(\"a\", 2)", "=os.exit()", "=a.b", "=1 .. 2", "=" + "(".repeat(300), "=" + "1+".repeat(900) + "1"]:
+	for wrong in ["", "=", "1", "=1 +", "=(1", "=1 2", "={1}", "=nil", "=send(\"a\")", "=math.max(1)", "=math.huge(1)", "=men(1 + 2)", "=men(\"a\", 2)", "=men_at_start()", "=os.exit()", "=a.b", "=1 .. 2", "=" + "(".repeat(300), "=" + "1+".repeat(900) + "1"]:
 		check(x.sum(wrong).is_empty(), "accepted: " + wrong.left(40))
 
 

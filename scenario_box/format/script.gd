@@ -14,6 +14,7 @@ const FIELD_NAMES := {"for": "seconds", "repeat": "again", "do": "action"}
 # What the function of an event gets: run = function(e) ... e.who
 const CAUSE := {"who": "it", "seen": "seen", "seen_at": "seen_at"}
 const COUNTED := ["men", "vehicles", "notices"]
+const IN_SUMS := COUNTED + ["men_at_start", "vehicles_at_start"]      # those at the start have no condition of their own
 const MATH := {"min": 2, "max": 2, "floor": 1, "abs": 1, "random": 2}
 const COMPARE := ["==", "~=", "<", "<=", ">", ">="]
 const POWER := {"or": 1, "and": 2, "==": 3, "~=": 3, "<": 3, "<=": 3, ">": 3, ">=": 3, "+": 5, "-": 5, "*": 6, "/": 6, "%": 6}
@@ -1050,12 +1051,12 @@ func _sum_text(e: Dictionary, around: int) -> String:
 				if e.args.size() != need:
 					_wrong("%s takes %d numbers." % [e.f, need], "", e.line)
 				return "%s(%s)" % [e.f, ", ".join(e.args.map(func(a): return _sum_text(a, 0)))]
-			if e.f in COUNTED and (e.args.size() == 1 or e.f == "notices" and e.args.size() == 2):
+			if e.f in IN_SUMS and (e.args.size() == 1 or e.f == "notices" and e.args.size() == 2):
 				return "%s(%s)" % [e.f, ", ".join(e.args.map(func(a): return _sum_text(a, 0)))]
 	if e.k == "call" and _word_of("steps", e.f) == "" and _word_of("conditions", e.f) == "":
 		_wrong("There is nothing called %s." % e.f, "The words are in words.md." if _nearest(e.f, "steps") == "" else "Did you mean %s?" % _nearest(e.f, "steps"), e.line)
 		return ""
-	_wrong("%s can't be part of a sum." % (e.f if e.k == "call" else "This"), "Sums know numbers, values, men(...), vehicles(...), math.min, math.max, math.floor, math.abs and math.random(from, to).", e.get("line", 0))
+	_wrong("%s can't be part of a sum." % (e.f if e.k == "call" else "This"), "Sums know numbers, values, men(...), vehicles(...), men_at_start(...), vehicles_at_start(...), notices(...), math.min, math.max, math.floor, math.abs and math.random(from, to).", e.get("line", 0))
 	return ""
 
 
@@ -1539,7 +1540,7 @@ static func _adds_up(e: Dictionary) -> bool:
 		"two":
 			return _adds_up(e.l) and _adds_up(e.r)
 		"call":
-			if e.f in COUNTED:
+			if e.f in IN_SUMS:
 				return e.args.size() in ([1, 2] if e.f == "notices" else [1]) and e.args.all(func(a): return a.k in ["text", "name"] and _adds_up(a))
 			return e.f.begins_with("math.") and MATH.get(e.f.trim_prefix("math."), -1) == e.args.size() and e.args.all(_adds_up)
 	return false

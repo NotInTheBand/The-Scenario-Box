@@ -131,7 +131,7 @@ They can also be read and written as a script, see [script.md](script.md).
 
 A text that begins with `=` is a sum, wherever a number, a time (then in seconds) or true/false is expected: `{ "wait": "=30 + 10 * wave" }`, `{ "is": "=men(\"platoon\") > waves + 1" }`. In texts for players, `=` is an ordinary letter.
 
-- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
+- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.

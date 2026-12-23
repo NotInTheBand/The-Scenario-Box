@@ -611,12 +611,16 @@ func save() -> void:
 
 func undo() -> void:
 	_mission_sheet.settle()
+	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.undo_text(), desk.edits.undo(), "undone")
+	desk.follow_steps(held, true)
 
 
 func redo() -> void:
 	_mission_sheet.settle()
+	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.redo_text(), desk.edits.redo(), "redone")
+	desk.follow_steps(held, true)
 
 
 func _step(text: String, ids: Array, how: String) -> void:
@@ -1656,7 +1660,7 @@ var _helper_late := false
 
 ## Nothing may be changed while the maker is in the middle of something.
 func hands_busy() -> bool:
-	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or _sheet != null or _picker != null or mode == "loading")
+	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _menu != null or _sheet != null or _picker != null or mode == "loading")
 
 
 func _is_writing() -> bool:

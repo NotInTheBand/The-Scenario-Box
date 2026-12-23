@@ -38,6 +38,8 @@ func run(part := "") -> void:
 	await _mission()
 	await _views()
 	await _writing_a_script()
+	await _parts_of_a_trigger()
+	await _side_by_side()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -1361,6 +1363,114 @@ func _writing_a_script() -> void:
 	await t._wait(0.3)
 	ok("another mission shows its own trigger", code.text.contains("wait(44)") and w.link.tools.unfinished.is_empty())
 	sheet.show_as("lines")
+
+
+func _in_the_mission() -> void:
+	await escape(3)
+	for part in _example():
+		edits.set_part([part], _example()[part])
+	w.set_work("mission")
+	await t._wait(0.3)
+	await layer("triggers")
+	await t._wait(0.1)
+
+
+## Conditions and steps that are taken out, joined and given other names.
+func _parts_of_a_trigger() -> void:
+	await _in_the_mission()
+	var a := {"dead": "riker"}
+	var b := {"gone": "patrol"}
+	var c := {"gone": "guard"}
+	var put := func(when: Variant, do := []) -> void: edits.set_part(["events", "parts"], {"when": when, "do": do})
+	var left := func(when: Variant, spots: Array) -> Variant:
+		put.call(when)
+		mission.take_out("events.parts", spots)
+		return mission.entry("events.parts").get("when")
+	ok("one of three conditions goes", left.call({"all": [a, b, c]}, ["when.all.1"]) == {"all": [a, c]})
+	ok("two of three leave the third", left.call({"all": [a, b, c]}, ["when.all.0", "when.all.2"]) == b)
+	ok("all of them leave nothing, not something that is always true", left.call({"all": [a, b, c]}, ["when.all.0", "when.all.1", "when.all.2"]) == null)
+	ok("inside another one, too", left.call({"all": [{"any": [a, b]}, c, b]}, ["when.all.0.any.0", "when.all.1"]) == {"all": [b, b]})
+	ok("and with a not around it", left.call({"all": [{"not": {"any": [a, b]}}, c]}, ["when.all.0.not.any.0", "when.all.0.not.any.1"]) == c)
+	put.call(a, [{"if": {"all": [b, c]}, "then": [{"wait": "0:01"}]}])
+	mission.take_out("events.parts", ["do.0.if.all.0", "do.0.if.all.1"])
+	ok("an if keeps its blank", mission.entry("events.parts").do == [{"if": {}, "then": [{"wait": "0:01"}]}])
+
+	put.call({"any": [a, b]})
+	desk.choose([])
+	sheet.show_as("nodes")
+	await t._wait(0.2)
+	sheet.now()._drop_wire({"spot": "events.riker_dead"}, "events.parts")
+	ok("a wire makes a trigger wait, also one that asks for one of several", mission.entry("events.parts").when == {"all": [{"any": [a, b]}, {"after": "0:01", "since": "riker_dead"}]})
+	sheet.show_as("lines")
+
+	edits.set_part(["own_steps"], {"fall": {"blanks": {"who": "group"}, "do": [{"if": {"is": "=men(who) > 3 and \"who\" == \"who\""}, "then": [{"send": "$who"}]}]},
+		"other": {"blanks": {"who": "group"}, "do": [{"use": "fall", "who": "$who"}]}})
+	put.call(a, [{"use": "fall", "who": "guard"}, {"if": b, "then": [{"use": "fall", "who": "patrol"}]}])
+	desk.choose(["own_steps.fall"])
+	await t._wait(0.2)
+	var before := JSON.stringify(edits.scenario)
+	w._details.mission_details._rename_blank("who", "party")
+	ok("another name for a blank reaches its sums", mission.entry("own_steps.fall") == {"blanks": {"party": "group"}, "do": [{"if": {"is": "=men(party) > 3 and \"who\" == \"who\""}, "then": [{"send": "$party"}]}]})
+	ok("and everyone who uses the step", mission.entry("events.parts").do == [{"use": "fall", "party": "guard"}, {"if": b, "then": [{"use": "fall", "party": "patrol"}]}] and mission.entry("own_steps.other").do == [{"use": "fall", "party": "$who"}])
+	edits.undo()
+	ok("in one step", JSON.stringify(edits.scenario) == before)
+
+
+## The maker and an assistant at the same trigger.
+func _side_by_side() -> void:
+	await _in_the_mission()
+	var tools: RefCounted = w.link.tools
+	var change := func(what: Dictionary) -> Dictionary: return await tools.use("change", {"what": "a try", "do": [what]})
+	edits.set_part(["lists"], {"both": ["patrol", "guard"]})
+	await tools.use("look", {})
+	edits.set_part(["lists", "both"], ["patrol"])
+	var all := {"put": "lists", "as": {"both": ["patrol", "guard", "lookout"]}}
+	ok("a whole part isn't put over an entry that the maker changed", not (await change.call(all)).ok and edits.scenario.lists.both == ["patrol"])
+	ok("once it was told, it is", (await change.call(all)).ok)
+	edits.set_part(["lists"], {"both": ["guard"]})
+	ok("nor an entry over a part", not (await change.call({"put": "lists.both", "as": ["patrol", "lookout"]})).ok)
+
+	var many := range(60).map(func(i: int) -> Dictionary: return {"wait": "0:%02d" % i})
+	edits.set_part(["events", "long"], {"when": {"dead": "riker"}, "do": many})
+	var short := {"put": "events.long", "as": {"when": {"dead": "riker"}, "do": [{"wait": "0:01"}]}}
+	ok("a look tells what it cuts", (await tools.use("look", {})).text.contains("This is cut"))
+	ok("what was told only in part isn't written over", not (await change.call(short)).ok)
+	await tools.use("read", {"ids": ["events.long"]})
+	ok("but it is after it was read", (await change.call(short)).ok)
+
+	# While the maker writes a script.
+	edits.set_part(["events", "mine"], {"when": {"dead": "riker"}, "do": [{"order": "patrol", "do": "attack", "place": "bridge"}, {"wait": "0:03"}]})
+	await tools.use("look", {})
+	ok("the assistant changes it", (await change.call({"set": "events.mine", "to": {"do.1.wait": "0:04"}})).ok)
+	desk.choose(["events.mine"])
+	sheet.show_as("script")
+	await t._wait(0.2)
+	sheet.now()._code.text = sheet.now()._code.text.replace("wait(4)", "wait(4")
+	sheet.now()._typed()
+	await t._wait(0.9)
+	ok("what a half written script names gets no other name", not (await change.call({"rename": "groups.patrol", "name": "riders"})).ok and mission.entry("groups.patrol") != null)
+	ok("and its last change isn't taken back", not (await tools.use("take_back", {})).ok and mission.entry("events.mine") != null)
+	sheet.now().throw_away()
+
+	# While a list is open, and with a step chosen.
+	sheet.show_as("lines")
+	await t._wait(0.2)
+	ok("a list is open", await _chip("do.0.place") and w.blank.is_open())
+	w._last_key = 60.0
+	ok("so the assistant waits", w.hands_busy())
+	await escape()
+	ok("and goes on afterwards", not w.hands_busy())
+	desk.spots = ["do.1"]
+	desk.chosen_changed.emit()
+	await tools.use("look", {})
+	var now: Array = mission.entry("events.mine").do.duplicate(true)
+	ok("a step is put before the others", (await change.call({"put": "events.mine", "as": {"when": {"dead": "riker"}, "do": [{"wait": "0:09"}] + now}})).ok)
+	ok("the chosen step stays the chosen one", desk.spots == ["do.2"])
+	edits.undo()
+	desk.spots = ["do.1"]
+	await tools.use("look", {})
+	ok("a chosen step is taken out", (await change.call({"put": "events.mine", "as": {"when": {"dead": "riker"}, "do": [now[0], {"wait": "0:55"}]}})).ok)
+	ok("then none is chosen", desk.spots.is_empty())
 
 
 func _new_talk_line() -> bool:

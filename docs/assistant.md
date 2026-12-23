@@ -52,8 +52,10 @@ The fields are in [`tools.json`](../scenario_box/assistant/tools.json), and only
 ## When both work at the same time
 
 - There is one list of steps for undo. Each knows whether the maker or the assistant made it.
-- An ask waits while the maker drags something, types or answers a question, at most 10 seconds. Then it is refused with that reason.
-- If the maker changed an entry after the assistant last looked, a change to it is refused, and the answer holds the entry as it is now.
+- An ask waits while the maker drags something, types, has a list open or answers a question, at most 10 seconds. Then it is refused with that reason.
+- If the maker changed an entry after the assistant last looked, a change to it is refused, and the answer holds the entry as it is now. An entry that was told only in part counts as seen once it was read. This also holds for a list of groups and all of `lists`.
+- While the maker writes the script of a trigger, the assistant can't change that trigger, rename what it names, or take back its own change of it.
+- The step that the maker has chosen stays chosen when the assistant puts others before it. If it is gone, nothing is chosen, so that Delete never hits another one.
 - A new mistake refuses the whole change, and the answer says how to mend it. `"unfinished": true` lets it through.
 - The view goes to a change only if the maker has done nothing for 4 seconds and can't see it.
 

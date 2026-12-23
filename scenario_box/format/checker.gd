@@ -31,6 +31,9 @@ var w := {}                 # words.json
 var found: Array:
 	get: return r.found
 
+var _maps                   # map_check.gd
+var _map_data               # map_data.gd
+var _pieces                 # pieces.gd
 var _time := RegEx.create_from_string(TIME)
 var _s := {}                # the scenario being checked
 var _file := ""
@@ -42,9 +45,16 @@ var _it := false            # whether "$it" means something here
 var _seen := {}             # what events do: "send:column", "ended:won" ...
 
 
-func setup(reader) -> void:
+## `load_part` gives one of the Box's own scripts by its path, such as "format/map_check.gd".
+func setup(reader, load_part: Callable) -> void:
 	r = reader
 	w = reader.words_list
+	_maps = load_part.call("format/map_check.gd").new()
+	_map_data = load_part.call("format/map_data.gd").new()
+	_map_data.setup(w)
+	_maps.setup(_map_data)
+	_pieces = load_part.call("format/pieces.gd").new()
+	_pieces.setup(reader, _maps, null)
 
 
 ## Checks everything in the pack. True if there are no errors.
@@ -53,7 +63,7 @@ func check() -> bool:
 	_complained = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "people", "harmless_mods", "name"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "harmless_mods", "name"])
 	if r.files.has("mod.json"):
 		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8())
 		var needs = mod.get("depends", []) if mod is Dictionary else []
@@ -75,6 +85,11 @@ func check() -> bool:
 		_campaign(n)
 	for n in r.scenarios:
 		_scenario(n)
+	for n in r.pieces:
+		_file = "pieces/%s.json" % n
+		for f in _pieces.check(r.pieces[n]):
+			# Only the editor uses pieces, so a broken one doesn't stop anybody from playing.
+			_put_down("warning" if f.level == "error" else f.level, f)
 	_file = "text/%s.json" % r.language
 	for key in r.texts.get(r.language, {}):
 		if not _used.has(key):
@@ -179,6 +194,8 @@ func _scenario(n: String) -> void:
 		_say("error", "map", "The map needs a \"code\".")
 	elif map.code in PLACEHOLDER_MAPS:
 		_say("warning", "map", "No map has been chosen yet.")
+	for f in _maps.check(_s):
+		_put_down(f.level, f)
 	_remember = {}
 	var campaigns := 0
 	for c in r.campaigns.values():
@@ -1073,6 +1090,16 @@ func _as_set(list) -> Dictionary:
 
 func _say(level: String, at: String, text: String, near := "") -> void:
 	r.say(level, _file, at, text, near)
+
+
+# What map_check.gd found. It keeps the id and the spot, so that the editor can show it on the map.
+func _put_down(level: String, f: Dictionary) -> void:
+	var before: int = r.found.size()
+	_say(level, f.where, f.text, f.get("near", ""))
+	if r.found.size() > before:
+		for key in ["id", "at"]:
+			if f.has(key):
+				r.found.back()[key] = f[key]
 
 
 # Comparing two values of different types is an error in this language.

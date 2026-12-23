@@ -141,7 +141,7 @@ func opened(folder: String) -> Array:
 	var reader = load(HOME + "format/reader.gd").new()
 	reader.words_list = words
 	var checker = load(HOME + "format/checker.gd").new()
-	checker.setup(reader)
+	checker.setup(reader, func(path): return load(HOME + path))
 	if reader.open(folder):
 		checker.check()
 	return [reader, checker]
@@ -221,6 +221,26 @@ func test_planted_mistakes_are_found() -> void:
 		put(to + "/" + plan[0], text.substr(0, at) + plan[2] + text.substr(at + plan[1].length()))
 		var c = opened(to)[1]
 		check(c.found.any(func(f): return f.text.contains(plan[3])), "missed %s: %s" % [plan[3], c.as_text()])
+
+
+func test_the_map_is_checked_too() -> void:
+	var to := copied("map")
+	var file := to + "/scenarios/bridge.json"
+	var s = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s.map = {"code": "W2-X", "works": {"t": {"kind": "trench", "points": [[0, 0], [800, 0]]}}}
+	s.places["far"] = {"at": [3000, 0], "radius": 10}
+	put(file, JSON.stringify(s))
+	var pack = JSON.parse_string(FileAccess.get_file_as_string(to + "/pack.json"))
+	pack["pieces"] = ["wall"]
+	put(to + "/pack.json", JSON.stringify(pack))
+	DirAccess.make_dir_absolute(to + "/pieces")
+	put(to + "/pieces/wall.json", "{\"format\": 1, \"works\": {}}")
+	var c = opened(to)[1]
+	var trench: Array = c.found.filter(func(f): return f.get("id") == "works.t" and f.level == "error" and f.file == "scenarios/bridge.json" and f.where == "map.works.t")
+	check(trench.size() == 1 and trench[0].at is Array, "the trench outside: " + c.as_text())
+	check(c.found.any(func(f): return f.where == "places.far" and f.level == "warning"), "the place outside: " + c.as_text())
+	check(c.found.any(func(f): return f.file == "pieces/wall.json" and f.level == "warning"), "the piece: " + c.as_text())
+	same(c.errors(), 1, "a broken piece stops nobody from playing")
 
 
 func test_only_data_counts() -> void:

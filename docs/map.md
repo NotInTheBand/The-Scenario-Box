@@ -1,0 +1,144 @@
+# The map of a scenario
+
+Format 1, before the first release: it may still change. Nothing of this has run in the real game yet. All kinds, ranges and limits are in [words.md](words.md), made from `scenario_box/format/words.json`. What the parts of the map editor say to each other is at the end.
+
+## Units and names
+
+- A point is `[x, z]` in metres from the middle of the map. `x` grows to the east, `z` to the south. Points are kept to the decimetre.
+- `facing` is in whole degrees, clockwise seen from above: 0 north, 90 east, 180 south, 270 west. In Godot: `Vector2(sin(a), -cos(a))`.
+- `side` is a name from the scenario's `sides`.
+- Every thing has a name, so that people, AI assistants, undo and the list of mistakes can point at it. Its id is its part and its name: `works.north_trench`, `country.roads.road_1`, and for places of the story `places.bridge`.
+- Every thing may have `"note"`, `"locked": true` (the editor doesn't select or move it) and `"part_of": "strongpoint_1"` (chosen and moved together).
+- Entries that nobody knows are kept when a file is saved.
+
+## In the scenario file
+
+```json
+"map": {
+  "code": "W2-1C4T-R1H1W1-F-4ZK2",
+  "game": "0.1.261",
+  "works": {
+    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
+    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, -4], "facing": 350 }
+  },
+  "buildings": {
+    "farmhouse": { "kind": "farm", "at": [200, 80], "size": [10, 9], "facing": 180, "floors": 1, "seed": 7 },
+    "shelled_block": { "kind": "block", "at": [260, 80], "sections": 3, "facing": 90, "floors": 5, "seed": 3, "damage": 60 }
+  },
+  "changes": { "mill": { "at": [310, -20], "damage": 100, "was": { "kind": "house", "size": [12, 9] } } },
+  "craters": { "crater_1": { "at": [10, 60], "radius": 4 } },
+  "country": null
+}
+```
+
+Only `code` is needed. It is the code that was really played, not the one that was typed. `game` is the version it was made with. `land` may hold a fingerprint of the map as the maker saw it. If the same code later gives another map, the editor says so.
+
+### `works`
+
+A line has `points`, a spot has `at`.
+
+- `facing` is where the enemy is. Left out on a line, it is 90 degrees to the left of the way from the first point to the last. Left out on a spot, it is 0.
+- `shape` is for trenches: `"as_drawn"`, `"zigzag"` or `"bays"`.
+- `rows` of mines lie 3.6 m apart, away from `facing`.
+- `net` and `sandbags` hold only on a fire trench.
+
+### `buildings` and `changes`
+
+- `size` is `[along the front, depth]` and doesn't change when the building is turned. A `block` has `sections` of 15 m instead, and is 12 m deep.
+- `facing` is the side with the front door. Buildings stand square to the map.
+- `damage`: only a `block` can be partly damaged. For all others it is 0, or 100 for collapsed.
+- `changes` gives `damage` to the building that the map already has at `at`. `was` says what stood there when the maker chose it, so that a changed map is noticed. A building can't be taken away without a trace.
+
+### `craters`
+
+They are drawn on the ground. They aren't hollows, and give no cover.
+
+### `country`: land of your own
+
+`null` or missing: all of it comes from the code. Otherwise **each part that is missing comes from the code, and each part that is there means exactly this and nothing from the code**, also when it is empty. Size, season and weather always come from the code. Drawing some parts can change others that still come from the code, such as bridges, woods and plateaus. To keep one, take it over as well.
+
+```json
+"country": {
+  "towns": { "mill": { "kind": "town", "at": [120, -340], "radius": 64, "name": "@place.mill", "seed": 5 } },
+  "roads": { "road_1": { "points": [[120, -600], [120, -340], [60, -100], [0, 390]] } },
+  "rivers": { "river": { "points": [[-760, 210], [0, 200], [760, 230]], "width": 20 } },
+  "woods": { "wood_1": { "outline": [[300, -200], [380, -190], [360, -110]], "density": 70 } },
+  "plateaus": { "hill": { "outline": [[-400, -300], [-280, -300], [-280, -210], [-400, -210]], "level": 1, "ramps": [{ "at": [-340, -210], "width": 14 }] } },
+  "starts": { "west_start": { "at": [0, 390], "side": "west" }, "east_start": { "at": [120, -600], "side": "east" } }
+}
+```
+
+- Towns, starting places and roads should hang together. A road leads into a town or joins another road if it ends within 30 m of it.
+- Bridges aren't drawn. One appears where a road crosses a river.
+- Rivers begin and end past the edge of the map, or end in another river.
+- Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. There are no free hills: the ground is flat, or a plateau.
+- `starts`: 2 to 6. Their order is the order of the sides.
+
+## Reusable pieces
+
+A file `pieces/<name>.json` in a pack, listed in `pack.json` as `"pieces": ["strongpoint"]`, or in the player's own collection, `user://scenario_box/pieces/`.
+
+```json
+{ "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "craters": {}, "country": {} }
+```
+
+The same entries, measured from the middle of the piece. `side` is `"own"` or `"enemy"`. Placing a piece copies its things into the map, with new names and a `part_of`. A battle never sees a piece, so a broken one doesn't stop anybody from playing.
+
+## Checking without the game
+
+```
+godot --headless --no-header --script scenario_box/box.gd -- check <pack folder> [--json]
+godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
+```
+
+`check` covers the map and the pieces, too. `map` tells in words what is on it and what is wrong with it. Both know only what the file says, and nothing about the roads and houses that come from the code. The editor knows those as well.
+
+## For those who build the editor
+
+Plain scripts without a window and without the game. `(x, z)` is a `Vector2` in calls and `[x, z]` in data.
+
+| Script | What it does |
+| --- | --- |
+| `format/map_data.gd` | What a thing is: its kind, points, width, facing, what can be set on it (`fields_of`), whether the pointer is on it (`is_hit`), where a new point clicks into place (`snap`), a new one with everything usual filled in (`fresh`) |
+| `edit/edits.gd` | Every change, with undo and redo |
+| `format/map_check.gd` | `check(scenario, survey)`: what is wrong, worst first: `{"level", "id", "at", "where", "text", "near"}`. `error`: can't be played. `warning`: probably not meant |
+| `format/pieces.gd` | `from_text(text)` and `read(path)` give `{"piece", "found"}`; `list(folder)`, `save(folder, piece)`, `why` |
+| `format/writer.gd` | `to_text(data)`: JSON that people can read. `save(path, data)` writes beside the file and then swaps |
+
+**The windows share one `edits` for the open scenario, and nobody changes the scenario in another way.** `changed(ids)` names what is new, different or gone. A drag is `begin(text)`, many calls, `finish()`, and becomes one step. A call that can't be done changes nothing, returns `""`, `false` or `[]`, and says in `why` what stood in the way.
+
+### The survey
+
+What a map looks like without building it, as plain data in the same words: `code`, `game`, `half` (metres from the middle to the edge), `country` with every part as it will really be, `streets`, `houses`, `bridges`, and `problems` as `[{"text", "id", "at"}]`. The game layer makes it on the player's own computer. **It comes from the game, so it never goes into a pack, a pull request or a test.** Tests use made-up ones.
+
+### Messages
+
+As in [messages.md](messages.md): Dictionaries that survive JSON, and `"m"` says which. The windows never call the game, and the game layer never calls a window.
+
+From the map window to the game layer:
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `survey` | `ask` (a number), `map` | Look at this map without building it. A newer `ask` replaces an older one |
+| `settings` | | Which settings a new map can have |
+| `roll` | `ask`, `settings`, perhaps `code` | Make a map from settings, or look for the one that a typed code really gives |
+
+From the game layer to the map window:
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `surveyed` | `ask`, `survey` | |
+| `settings` | `rows`: `[{"name", "text", "choices": [{"value", "text"}], "usual"}]` | |
+| `rolled` | `ask`, `code`, `survey` | `code` is the one to keep |
+| `loading` | `part`, `share` | As for a battle |
+| `problem` | `ask`, `text` | It didn't work, in words for the player |
+
+What the walk view and the map window say to each other is on a page of its own, [walk-view.md](walk-view.md).
+
+### While a battle is built
+
+1. Before the land is worked out: `code` and `country`.
+2. After it is built: `changes`, `buildings`, trenches and other lines, spots, `craters`, in this order.
+3. Then groups are placed.
+4. A thing that can't be built is left out and reported, and the rest goes on. A maker sees every one of these, a player one line.
+5. When it is over, everything that was switched is switched back.

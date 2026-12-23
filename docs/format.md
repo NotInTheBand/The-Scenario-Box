@@ -7,9 +7,10 @@ Format 1, before the first release: it may still change. Every word for conditio
 ```
 night_bridge/
   mod.json               name, version, "depends": ["scenario_box"]
-  pack.json              format, languages, people, campaigns, scenarios
+  pack.json              format, languages, people, campaigns, scenarios, pieces
   campaigns/<name>.json  the missions, the way between them, what is remembered
   scenarios/<name>.json  one mission
+  pieces/<name>.json     reusable pieces of a map, for the editor only
   text/<language>.json   every word a player reads
   media/                 voices (.ogg) and pictures (.png)
   dry/<name>.json        dry runs, for the maker only
@@ -22,7 +23,7 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
 - A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves.
 - A time is minutes and seconds: `"2:30"`. Always battle time.
-- A position is `[x, z]` in metres on the map.
+- A position is `[x, z]` in metres from the middle of the map: `x` grows to the east, `z` to the south.
 
 ## People, in `pack.json` or in a scenario
 
@@ -37,7 +38,7 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 | Part | Holds |
 | --- | --- |
 | `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
-| `map` | `{ "code": "...", "game": "0.1.261" }` |
+| `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }` |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"` |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }` |

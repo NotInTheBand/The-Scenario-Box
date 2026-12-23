@@ -27,6 +27,7 @@ const START_TO_HILL := 40.0
 const HILL_TO_ROAD := 14.0
 const HILL_TO_WATER := 26.0
 const BRIDGE_TO_FORK := 75.0      # where two rivers meet
+const LEVELS_APART := 30.0        # from the edge of a plateau to the edge of the one it lies on
 const NARROW_RAMP := 14.0        # the widest one between level 1 and 2
 const STARTS_APART := 400.0
 const ON_OUTLINE := 4.0
@@ -78,6 +79,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_land = _d.land(_map, survey)
 	_things_together()
 	_changes()
+	_places()
 	_country()
 	_same_map()
 	if [_houses, _roads, _water, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
@@ -489,6 +491,20 @@ func _changes() -> void:
 			_say("warning", id, "Another building stood here when this was made. The map may have changed since.")
 
 
+# --- Places of the story. The checker looks at their shape.
+
+func _places() -> void:
+	if _half <= 0.0 or not _s.get("places") is Dictionary:
+		return
+	for n in _s.places:
+		if not _s.places[n] is Dictionary:
+			continue
+		for p in _d.points_of("places", _s.places[n]):
+			if _outside(p):
+				_say("warning", "places." + str(n), "This place lies outside the map, which ends %d m from the middle." % _half, "places." + str(n), [p.x, p.y])
+				break
+
+
 # --- The land
 
 func _country() -> void:
@@ -533,7 +549,11 @@ func _towns() -> void:
 			_about_land("error", [id], "Only one town can be within 40 m of the middle of the map.")
 		for k in range(i + 1, names.size()):
 			var b: Dictionary = towns[names[k]]
-			var apart := maxf(_d.about("country.towns", a).get("apart", 300.0), _d.about("country.towns", b).get("apart", 300.0))
+			var one: Dictionary = _d.about("country.towns", a)
+			var two: Dictionary = _d.about("country.towns", b)
+			var apart := maxf(one.get("apart", 300.0), two.get("apart", 300.0))
+			if one.has("apart_large") and two.has("apart_large"):
+				apart = maxf(one.apart_large, two.apart_large)
 			var far: float = at.distance_to(_d.middle_of("country.towns", b))
 			if far < apart:
 				_about_land("warning", [id], "\"%s\" and \"%s\" are %d m apart. They need at least %d." % [names[i], names[k], far, apart])
@@ -544,7 +564,7 @@ func _towns() -> void:
 		for n in _all_of("plateaus"):
 			var far: float = _d.distance_to("country.plateaus", _land.plateaus[n], at)
 			if far == 0.0:
-				_about_land("error", [id, "country.plateaus." + str(n)], "The town \"%s\" and the plateau \"%s\" are in the same place. Towns lie on low ground." % [names[i], n], [at.x, at.y])
+				_about_land("warning", [id, "country.plateaus." + str(n)], "The town \"%s\" and the plateau \"%s\" are in the same place. Towns lie on low ground." % [names[i], n], [at.x, at.y])
 			elif far < radius * 1.3 + TOWN_TO_WATER:
 				_about_land("warning", [id, "country.plateaus." + str(n)], "The town \"%s\" is too close to the plateau \"%s\"." % [names[i], n], [at.x, at.y])
 
@@ -598,6 +618,8 @@ func _plateaus() -> void:
 			var cut := _outlines_cross(outline, other)
 			if other_level == level - 1 and not cut and Geometry2D.is_point_in_polygon(outline[0], other):
 				carried = true
+				if _nearest(outline, other) < LEVELS_APART:
+					_about_land("warning", [id], "The edge of \"%s\" is too close to the edge of \"%s\" below it. It needs %d m, or the game cuts it back." % [names[i], names[k], LEVELS_APART])
 			elif other_level == level and k > i and (cut or Geometry2D.is_point_in_polygon(outline[0], other) or Geometry2D.is_point_in_polygon(other[0], outline)):
 				_about_land("error", [id], "\"%s\" and \"%s\" lie on each other. Make one of them, or give the upper one the level 2." % [names[i], names[k]])
 		if not carried:
@@ -810,6 +832,14 @@ static func _crosses_itself(points: PackedVector2Array, closed := true) -> bool:
 			if box.intersects(Rect2(line[k], Vector2.ZERO).expand(line[k + 1]).grow(0.01)) and Geometry2D.segment_intersects_segment(line[i], line[i + 1], line[k], line[k + 1]) != null:
 				return true
 	return false
+
+
+## From the corners of one outline to the edge of the other, in metres.
+func _nearest(corners: PackedVector2Array, outline: PackedVector2Array) -> float:
+	var out := INF
+	for p in corners:
+		out = minf(out, _d.distance_to_line(outline, p, true))
+	return out
 
 
 static func _area(points: PackedVector2Array) -> float:

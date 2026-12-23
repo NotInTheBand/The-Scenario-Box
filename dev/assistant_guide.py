@@ -18,6 +18,7 @@ def with_words(guide):
     words = json.loads((HOME / "scenario_box/format/words.json").read_text("utf-8"))
     page = words_page.page(words)
     lists = page[page.index("A `?` marks"):].replace("\n## ", "\n### ")
+    lists = lists.replace("[map.md](map.md)", "[Places and the map](#places-and-the-map)")
     return re.sub(r"(<!-- words:[^\n]*-->\n).*(<!-- /words -->)", lambda m: m[1] + lists + m[2], guide, flags=re.S)
 
 

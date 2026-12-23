@@ -21,7 +21,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 - Events that read like sentences: *when* this happens, *only if* that is true, *do* these things in order. No programming needed.
 - Conversations written like a script, with choices for the player.
 - A quick way to test: start your scenario from the editor and come straight back to it.
-- Generated maps you can keep and change. A full map editor is a wish for later.
+- Generated maps you can keep and change. A map editor is being built: trenches, buildings, towns, roads and rivers of your own. No part of it has run in the game yet.
 - Scenarios saved as readable text files, so you can also write them by hand or with an AI assistant, and check them for mistakes without starting the game.
 
 ### For mod developers

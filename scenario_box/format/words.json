@@ -114,8 +114,8 @@
       "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
       "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {
         "town": { "one": "Town", "many": "Towns", "apart": 270, "needs": ["radius"], "fields": { "radius": { "least": 40, "most": 90, "step": 5, "usual": 64 }, "name": {}, "seed": {} } },
-        "city": { "one": "City", "many": "Cities", "apart": 400, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } },
-        "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
+        "city": { "one": "City", "many": "Cities", "apart": 400, "apart_large": 560, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } },
+        "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "apart_large": 560, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
       } },
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
       "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 } } },

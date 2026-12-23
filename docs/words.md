@@ -107,6 +107,41 @@ The `do` of an order.
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
 
+## Things on the map
+
+How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
+
+| Part of `map` | `kind` | Meaning | In it |
+| --- | --- | --- | --- |
+| `works` | `trench` | Fire trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `comm_trench` | Communication trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `sap` | Sap | `points`, `side`? (a side) |
+| `works` | `ditch` | Anti-tank ditch | `points`, `side`? (a side) |
+| `works` | `wire` | Barbed wire | `points`, `side`? (a side) |
+| `works` | `mines` | Minefield | `points`, `side` (a side), `rows`? (1 to 5), `facing`? (0 to 359) |
+| `works` | `tank_traps` | Tank traps | `points`, `side`? (a side) |
+| `works` | `wall` | Concrete wall | `points`, `side`? (a side) |
+| `works` | `net` | Camouflage net | `points`, `side`? (a side) |
+| `works` | `foxhole` | Foxhole | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
+| `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
+| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
+| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
+| `craters` |  | Crater | `at`, `radius` (1 to 12) |
+| `country.starts` |  | Starting place | `at`, `side`? (a side) |
+| `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.roads` |  | Road | `points` |
+| `country.rivers` |  | River | `points`, `width` (12 to 26) |
+| `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
+| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 30 m wide) |
+
 ## Short lists
 
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
@@ -140,3 +175,16 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | steps in moment | 500 |
 | events in moment | 256 |
 | waiting | 256 |
+| works | 500 |
+| buildings | 200 |
+| changes | 200 |
+| craters | 500 |
+| line points | 64 |
+| line metres | 1000 |
+| map points | 8000 |
+| towns | 25 |
+| roads | 80 |
+| rivers | 4 |
+| woods | 300 |
+| plateaus | 24 |
+| pieces | 100 |

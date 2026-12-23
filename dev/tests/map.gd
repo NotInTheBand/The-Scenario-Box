@@ -148,6 +148,15 @@ func test_snapping() -> void:
 	same(data.snap(Vector2(203, 299), s), {"at": Vector2(205, 300), "to": "grid", "facing": 0.0}, "the grid")
 
 
+func test_the_map_in_words() -> void:
+	var s := scenario()
+	s.map["country"] = survey().country
+	var all: Array = data.told(s).map(func(t): return t.text)
+	check("works.trench_1: %s of west, 80 m from [-40, 0] to [40, 0], faces 0" % data.about("works", {"kind": "trench"}).one in all, "the trench: " + str(all))
+	check("places.farm: Place at [100, 100], radius 40 m" in all, "the place: " + str(all))
+	same(all.size(), 17, "everything is named")
+
+
 func test_fingerprint() -> void:
 	var a := survey()
 	var b: Dictionary = JSON.parse_string(JSON.stringify(a))
@@ -492,6 +501,8 @@ func test_mistakes_in_the_land() -> void:
 	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 1, "ramps": [{"at": [-250, -350], "width": 14}]}), "lie on each other")
 	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 2, "ramps": [{"at": [-250, -350], "width": 14}]}), "has to lie on one of level 1")
 	fine(with.call(func(c): c.plateaus["p"] = {"outline": [[-450, -450], [-350, -450], [-350, -350]], "level": 2, "ramps": [{"at": [-400, -450], "width": 14}]}), {}, "one on top of the other")
+	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-490, -450], [-350, -450], [-350, -350]], "level": 2, "ramps": [{"at": [-400, -450], "width": 14}]}), "cuts it back")
+	finds(with.call(func(c): c.towns.mill = {"kind": "city", "at": [200, 0], "radius": 176}; c.towns.ford = {"kind": "industry", "at": [-300, 0], "radius": 176}), "at least 560")
 	finds(with.call(func(c): c.starts.erase("south")), "at least 2")
 	finds(with.call(func(c): c.starts.south.at = [0, 209]), "is in the river")
 	finds(with.call(func(c): c.starts.south.at = [0, 280]), "too close to the river")
@@ -509,13 +520,115 @@ func test_mistakes_in_the_land() -> void:
 	finds(func(s): s.map["country"] = {"rivers": {"r": {"points": [[-800, 0], [800, 0]], "width": 20}}}, "runs through the town", survey(), "country.rivers.r")
 
 
+# --- Pieces and files
+
+func pieces():
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = words
+	var p = load(HOME + "format/pieces.gd").new()
+	p.setup(reader, checker, load(HOME + "format/writer.gd").new())
+	return p
+
+
+func piece() -> Dictionary:
+	return {"format": 1, "name": "Strong point", "about": "A trench and a gun", "works": {
+		"trench": {"kind": "trench", "side": "own", "points": [[-20, 0], [20, 0]]}, "gun": {"kind": "gun_nest", "side": "own", "at": [0, 6], "facing": 0}}}
+
+
+func test_pieces_are_checked() -> void:
+	var p = pieces()
+	same(p.check(piece()), [], "a good piece")
+	var wrong := func(what: Callable, words_: String) -> void:
+		var one := piece()
+		what.call(one)
+		var got: Dictionary = p.from_text(JSON.stringify(one), "x.json")
+		check(got.piece.is_empty() and got.found.any(func(f): return f.text.contains(words_)), "missed \"%s\": %s" % [words_, str(got.found)])
+	wrong.call(func(o): o.erase("name"), "needs a \"name\"")
+	wrong.call(func(o): o.name = 5, "needs a \"name\"")
+	wrong.call(func(o): o.name = "   ", "needs a \"name\"")
+	wrong.call(func(o): o.about = [], "is a text of")
+	wrong.call(func(o): o.format = 2, "has format 2")
+	wrong.call(func(o): o.format = "1", "has to be the number 1")
+	wrong.call(func(o): o["sides"] = {"own": 1}, "can only name")
+	wrong.call(func(o): o.works = {}, "is empty")
+	wrong.call(func(o): o.works.gun.side = "west", "no side called")
+	wrong.call(func(o): o.works.gun.at = [3000, 0], "away from the middle")
+	wrong.call(func(o): o["changes"] = {"c": {"at": [0, 0], "damage": 100}}, "belong to the buildings of one map")
+	check(not p.from_text("{ \"format\": 1, ").found.is_empty(), "no JSON")
+	check(not p.from_text("[1]").found.is_empty(), "a list")
+	check(not p.from_text("").found.is_empty(), "nothing")
+	check(p.from_text("[".repeat(3000)).piece.is_empty(), "deep")
+
+
+func test_pieces_are_kept_and_placed() -> void:
+	var folder := "user://map_test/pieces"
+	for f in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): DirAccess.remove_absolute(folder.path_join(f))
+	var p = pieces()
+	same(p.list(folder), [], "no folder yet")
+	var e = opened()
+	var one: Dictionary = e.copy(["works.trench_1", "works.wire_1", "works.nest", "buildings.farmhouse"])
+	one.name = "Tränch: 1/2"
+	var path: String = p.save(folder, one)
+	same(path, folder + "/tr_nch_1_2.json", "its file" + p.why)
+	same(p.save(folder, one), folder + "/tr_nch_1_2_2.json", "the second")
+	check(one.has("sides") and not p.read(path).piece.has("sides"), "sides are not kept")
+	var f := FileAccess.open(folder + "/broken.json", FileAccess.WRITE)
+	f.store_string("{")
+	f.close()
+	var all: Array = p.list(folder)
+	same(all.map(func(x): return x.name), ["broken", "Tränch: 1/2", "Tränch: 1/2"], "the list")
+	check(all[0].get("broken", false) and not all[0].found.is_empty(), "the broken one is named")
+	same(all[1].things, 4, "things in it")
+	var ids: Array = e.place(p.read(path).piece, Vector2(200, 200), 90, false, {"own": "east", "enemy": "west"})
+	same(ids.size(), 4, "placed")
+	same(ids.map(func(id): return e.entry(id).get("side")).count("east"), 3, "the new side")
+	fine(func(s): s.map = e.scenario.map, {}, "after placing")
+	check(p.read(folder + "/none.json").piece.is_empty(), "a missing file")
+	one.name = ""
+	same(p.save(folder, one), "", "no name")
+	check(p.why.contains("name"), "and it says why")
+
+
+func test_writing_files() -> void:
+	var writer = load(HOME + "format/writer.gd").new()
+	var s := scenario()
+	s.map["country"] = survey().country
+	s["odd"] = {"t": "a\"b\\ \n\u0001 ü", "n": [1.0, 2.5, -3, 1e20, 0.1, true, null], "empty": {}, "none": [], "long": range(200).map(func(i): return [i * 7.5, -i])}
+	var text: String = writer.to_text(s)
+	check(JSON.stringify(JSON.parse_string(text), "", false) == JSON.stringify(JSON.parse_string(JSON.stringify(s, "", false)), "", false), "read again, it is the same, in the same order")
+	check(text.contains("\"at\": [0, 8]") and text.contains("[2.5") == false and text.contains("2.5, -3"), "numbers are short")
+	check(not Array(text.split("\n")).any(func(l): return l.length() > 150), "no long lines")
+	check(text.contains("\"nest\": { \"kind\": \"gun_nest\", \"side\": \"west\", \"at\": [0, 8], \"facing\": 0 }"), "one thing, one line")
+	same(writer.to_text(JSON.parse_string(text)), text, "written twice, it is the same")
+	same(writer.to_text({}), "{}\n", "nothing")
+	var path := "user://map_test/w/s.json"
+	check(writer.save(path, s) and writer.save(path, {"a": 1}), "saved over: " + writer.why)
+	same(FileAccess.get_file_as_string(path), "{\n  \"a\": 1\n}\n", "the new one")
+	check(not FileAccess.file_exists(path + ".part"), "nothing left beside it")
+	check(not writer.save(path + "/x.json", {"a": 1}) and writer.why != "", "it says when it can't")
+	same(FileAccess.get_file_as_string(path), "{\n  \"a\": 1\n}\n", "and the old one is still there")
+	catcher.errors.clear()      # Godot itself complains about the folder that can't be
+
+
 ## Whatever shape the data has, looking at it may not fail.
 func test_damaged_maps_break_nothing() -> void:
+	try_damaged_maps(5)
+
+
+func test_damaged_maps_again() -> void:
+	try_damaged_maps(6)
+
+
+func test_damaged_maps_once_more() -> void:
+	try_damaged_maps(7)
+
+
+func try_damaged_maps(number: int) -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 5
+	dice.seed = number
 	var odd := [null, true, 0, -1, 2.5, 1e300, "", "x", "trench", "block", "west", [], {}, [1], [0, 0], [[]], [[0, 0], [1, 1]], {"a": 1}, {"at": [0, 0]}, -1e300]
 	var e = load(HOME + "edit/edits.gd").new()
-	for i in 3000:
+	for i in 1000:
 		var s := scenario()
 		s.map["country"] = survey().country
 		s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}

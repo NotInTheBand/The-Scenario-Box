@@ -6,6 +6,9 @@ extends Node
 signal told(message: Dictionary)     # as from battle.gd: loading, in, left, problem
 signal log_line(text: String)
 
+const MOST := 1000                   # people with a sign. The host is another computer, so there is an end to it
+const NEEDS := {"units/veterancy.gd": ["book"]}    # for the names above people. Without it there are none
+
 enum Is { IDLE, GOING, IN }
 const PATIENCE := 240.0              # seconds until going in counts as failed. The other computers build the map, too
 
@@ -16,6 +19,8 @@ var lobby                            # lobby.gd
 var is_ := Is.IDLE
 
 var _wait := 0.0
+var _soldiers := {}                   # person -> the number the game gave this man on every computer
+var _finds := false
 
 
 func _ready() -> void:
@@ -34,6 +39,10 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	if why != "":
 		return _no(why)
 	is_ = Is.GOING
+	_soldiers = {}
+	_finds = field.missing(NEEDS, {}, []).is_empty()
+	if not _finds:
+		log_line.emit("Names above people of the story can't be shown here. This version of the game lacks what they need.")
 	_wait = PATIENCE
 	field.own_ending(true)
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
@@ -44,6 +53,24 @@ func leave() -> void:
 	if is_ != Is.IDLE:
 		field.leave()
 		_over()
+
+
+## What the host tells the screens. Signs say which soldier a person is.
+func hear(message: Dictionary) -> void:
+	if message.get("m") == "sign" and message.get("on") == true and message.has("who") and message.has("soldier") and _soldiers.size() < MOST:
+		_soldiers[message.who] = int(message.soldier)
+
+
+## As in battle.gd, for people with a sign. Other things aren't known here: null.
+func where(what: String, n: String):
+	if is_ != Is.IN or not _finds or what != "person" or not _soldiers.has(n):
+		return null
+	var book = field.script("units/veterancy.gd").book(field.game())
+	var man = book.bodies.get(_soldiers[n]) if book != null and "bodies" in book else null
+	if not is_instance_valid(man) or not man.is_inside_tree():
+		return null
+	var at: Vector3 = man.global_position
+	return [at.x, at.y, at.z]
 
 
 func _process(seconds: float) -> void:
@@ -76,6 +103,7 @@ func _over() -> void:
 
 func _give_back() -> void:
 	is_ = Is.IDLE
+	_soldiers = {}
 	maps.end()
 	field.give_back()
 

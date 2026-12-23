@@ -210,7 +210,7 @@ Noticed: at once.
 
 #### `notices`
 
-**Not built yet.** This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.
+This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -235,7 +235,7 @@ Noticed: when what they know has changed: usually within a quarter of a second, 
 
 #### `shot_at`
 
-**Not built yet.** Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not.
+Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -254,7 +254,7 @@ Noticed: usually within a quarter of a second, and again 3 seconds after the las
 
 #### `warned`
 
-**Not built yet.** A `warn` step has reached this group. Stays true.
+A `warn` step has reached this group. Stays true.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -310,7 +310,7 @@ Noticed: at once.
 
 #### `wounded`
 
-**Not built yet.** This person lies on the ground badly wounded. A medic can bring them back; without help they die.
+This person lies on the ground badly wounded. A medic can bring them back; without help they die.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -327,7 +327,7 @@ Noticed: at once.
 
 #### `captured`
 
-**Not built yet.** This person has given up, or everybody who is left of the group has.
+This person has given up, or everybody who is left of the group has.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -344,7 +344,7 @@ Noticed: usually within a quarter of a second.
 
 #### `vacant`
 
-**Not built yet.** Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could.
+Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -363,7 +363,7 @@ Noticed: at once.
 
 #### `held`
 
-**Not built yet.** Somebody holds this post, or this person does.
+Somebody holds this post, or this person does.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -970,8 +970,8 @@ Gives an order, which replaces the one before. The next step begins at once, unl
 | `spread`? | number (0 to 1000) | For `hold`: how far they may go from the middle, in metres. |
 | `and_wait`? | yes no (usually `false`) | Wait for the end of the order. Its result is then true if it was done. |
 | `give_up`? | time (usually `"3:00"`) | The longest wait with `and_wait`. |
-| `for`? | time (usually `"0:45"`) | Not built yet. For `search`: how long they look around. |
-| `rounds`? | number (1 to 100) | Not built yet. For `patrol`: how often. Left out: without end. |
+| `for`? | time (usually `"0:45"`) | For `search`: how long they look around. |
+| `rounds`? | number (1 to 100) | For `patrol`: how often. Left out: without end. |
 | `quiet`? | yes no (usually `false`) | Not built yet. For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet. |
 
 ```json
@@ -1023,7 +1023,7 @@ remove("column")
 
 #### `warn`
 
-**Not built yet.** Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear.
+Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1042,7 +1042,7 @@ warn({ "guards", "reserve" }, e.seen)
 
 #### `resume`
 
-**Not built yet.** Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none.
+Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1057,7 +1057,7 @@ resume("patrol")
 
 #### `nearest`
 
-**Not built yet.** Finds the group of these that is closest to the place. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`.
+Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1079,7 +1079,7 @@ Gives a result: group. `as` names it.
 
 #### `protect`
 
-**Not built yet.** Changes how well this person is protected.
+Changes how well this person is protected.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1095,7 +1095,7 @@ protect("riker", "no")
 
 #### `surrender`
 
-**Not built yet.** They give up. Does nothing for vehicles, and for a person who lies badly wounded.
+They give up. Does nothing for vehicles, and for a person who lies badly wounded.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1112,7 +1112,7 @@ surrender("riker")
 
 #### `kill`
 
-**Not built yet.** This person dies now, protected or not.
+This person dies now, protected or not.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1298,7 +1298,7 @@ A text that begins with `=` can stand wherever a number, a time or true/false is
 | `and or not` | Joining. |
 | `men("platoon")` | How many men the group has. 0 if it isn't on the field. |
 | `vehicles("trucks")` | How many vehicles. |
-| `notices("lookout", "west")` | Not built yet. How many enemies they know of. |
+| `notices("lookout", "west")` | How many enemies they have in sight. |
 | `math.min(a, b)` | The smaller one. |
 | `math.max(a, b)` | The bigger one. |
 | `math.floor(a)` | Rounded down. |
@@ -1327,15 +1327,15 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `voice` | text | Not used yet. The sound of a line stands in the line itself. |
 | `picture` | text | A picture from `media/` for the talks. Goes before `face`. |
 | `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
-| `skill` | skill | How well they shoot, see and keep their head. Left out: like the others of their group. Not built yet. |
-| `temper` | temper | What they are like in a fight. Left out: by chance. Not built yet. |
-| `protected` | protection, usually `"no"` | Whether they can be killed. Not built yet. |
-| `leader` | yes no, usually `false` | Leads their squad from the start. One in each group. Not built yet. |
-| `sign` | sign, usually `"own_side"` | Who sees their name above them. Not built yet. |
+| `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |
+| `temper` | temper | What they are like in a fight. Left out: by chance. |
+| `protected` | protection, usually `"no"` | Whether they can be killed. |
+| `leader` | yes no, usually `false` | Leads their squad from the start. One in each group. |
+| `sign` | sign, usually `"own_side"` | Who sees their name above them. |
 
 ## Posts
 
-**Not built yet.** In `posts` of a scenario. A post is a command that somebody takes over when its holder is out.
+In `posts` of a scenario. A post is a command that somebody takes over when its holder is out.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
@@ -1343,7 +1343,7 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `held_by` | people | The people who can hold it, in order. The first one who can has it at the start. Nobody gets it back. |
 | `takes` | time, usually `"0:20"` | How long until the next one has taken over. Also how long somebody may lie wounded before they are out. |
 | `leads` | groups | The groups under this command. Can be left out. |
-| `while_vacant` | `go_on` or `hold`, usually `"go_on"` | `go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over. |
+| `while_vacant` | `go_on` or `hold`, usually `"go_on"` | `go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over. Those that the story leads take no notice. |
 
 ```json
 {"east_command": {"side": "east", "held_by": ["riker", "voss"], "takes": "0:20", "leads": ["guards", "reserve"], "while_vacant": "hold"}}
@@ -1358,8 +1358,8 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 | `at` | [x, z] | The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south. |
 | `radius` | number | How far it reaches, in metres. |
 | `path` | [[x, z], ...] | The points of a path. |
-| `around` | who | Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard. Not built yet. |
-| `seen_by` | group | Instead of `at`: where this group last noticed an enemy. Doesn't exist before that. Not built yet. |
+| `around` | who | Instead of `at`: goes where this group or person goes, and stays where they fell. With `hold` it makes a bodyguard. |
+| `seen_by` | group | Instead of `at`: where this group last noticed an enemy. Doesn't exist before that. |
 
 ```json
 {"riker_spot": {"around": "riker", "radius": 30}, "contact": {"seen_by": "lookout", "radius": 40}}
@@ -1367,7 +1367,7 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 
 ## Ready-made steps
 
-**Not built yet.** Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.
+Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.
 
 - `take_a_look` with `who` (group), `at` (place): They go and look, and return to what they did if they find nobody.
 - `fall_back` with `who` (group), `to` (place): Smoke, back to the place, and hold it.
@@ -1395,14 +1395,14 @@ The `do` of an order.
 
 | Word | Meaning | Needs |
 | --- | --- | --- |
-| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. | `place` or `along` |
+| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Stay in the place and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `hold` | Go to the place, stay there and fight from it. `spread` is how far they may go, in metres. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
-| `search` | Not built yet. Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Not built yet. Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
+| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
 
 ## Units
 

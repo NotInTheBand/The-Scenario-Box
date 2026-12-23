@@ -2,7 +2,7 @@
 
 Lobbies of our own for scenarios, apart from the game's normal ones. This page is for people who change this part. How a scenario gets to those who join is in [sending.md](sending.md).
 
-**Not tried with the real Steam or in the real game yet (December 2026).** Everything below was tried with a made-up Steam and a made-up game.
+**Not for use yet. Not tried with the real Steam or in the real game (December 2026).** Don't play with a second person before the connection was tried: whether our line through Steam and the match can run beside each other isn't known. Everything below was tried with a made-up Steam and a made-up game.
 
 ## Rules
 
@@ -53,6 +53,8 @@ As JSON over the connections of `send/steam_line.gd`, beside those in sending.md
 | `answer` | player | `do`: `"here"`, or `"choice"` with `ask` and `choice`. The host fills in the seat |
 
 `story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along.
+
+Names above people work for everyone: a `sign` carries the number the game gave the man, which is the same on every computer, and `joined.gd` finds him by it. Names can't be used for that, because each player may have another language.
 
 ## From the start to the end of a match
 

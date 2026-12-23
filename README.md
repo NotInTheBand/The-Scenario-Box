@@ -13,7 +13,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 - A **Scenarios** button in the main menu, with scenarios and campaigns to choose from.
 - Missions with goals, briefings, people who talk to each other, text on the screen and surprises.
 - Campaigns that remember what you did in earlier missions.
-- Scenarios to play together, in a menu and lobby list of their own, so they never mix with normal matches. Mostly players against the AI, perhaps also against each other, and perhaps with uneven sides such as 7 against 1.
+- Scenarios to play together, in a menu and lobby list of their own, so they never mix with normal matches. Mostly players against the AI, perhaps also against each other, and perhaps with uneven sides such as 7 against 1. A first version is built, but **not for use yet**: it has never run in the real game or with a second person, and could throw somebody out of a match.
 
 ### For scenario makers
 

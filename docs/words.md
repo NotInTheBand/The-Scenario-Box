@@ -856,7 +856,7 @@ card("@bridge.title", "@bridge.time")
 
 #### `mark`
 
-Words on the map, at a place. They stay. Only the players see them.
+Words on the map that stay.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1413,11 +1413,11 @@ The `do` of a goal.
 
 | Word | Meaning | Also in it |
 | --- | --- | --- |
-| `take` | The goal's side holds the place. | `place` |
-| `hold` | The goal's side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds. | `place`, `for` |
-| `reach` | The group, or anyone of the goal's side, is in the place. | `place`, `group`?, `share`? |
+| `take` | Its side holds the place. | `place` |
+| `hold` | Its side holds the place for this long. The time stops while an enemy is in it. It fails if, once held, only enemies are there for 30 seconds. | `place`, `for` |
+| `reach` | The group, or anyone of its side, is in the place. | `place`, `group`?, `share`? |
 | `destroy` | The group is gone. | `group` |
-| `survive` | This much time passes with someone of the goal's side alive. | `for` |
+| `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
 | `story` | Only `finish` and `fail` decide. |  |
 
@@ -1532,7 +1532,7 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
-- **Who leads a side, `led_by`:** `players`: People, by seat. One side, or two against each other. `story`: The events. `ai`: The game's AI leads every group without another owner.
+- **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
 - **Sizes:** small, medium, large. **Inks:** blue, red, black.
 

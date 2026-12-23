@@ -192,7 +192,8 @@ func _check() -> bool:
 		part[0].works = lost.is_empty()
 		if not lost.is_empty():
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
-			if _has_word(_s, part[1]):
+			# Unit types have a skill, too, and look after themselves.
+			if ["people", "places", "groups", "events", "own_steps"].any(func(x): return _has_word(_s.get(x, {}), part[1])):
 				_problem("This scenario %s, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed." % part[2])
 				return false
 	if "bases" in _s.get("needs", []):

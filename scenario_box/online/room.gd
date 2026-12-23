@@ -9,11 +9,13 @@ signal said(message: Dictionary)      # to main.gd: "play_host", "play_guest", "
 
 const RULES := "1"                    # version of the marks and messages in docs/sending.md
 const LOOK := 0.5                     # seconds between two looks at the lobby
+const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
 const TELLS := "This is a Scenario Box game. You need the free mod The Scenario Box to play it."
 
 var lobby                             # game/lobby.gd
-var line                              # send/steam_line.gd
+var line                              # send/steam_line.gd, only while nobody is in a match
+var notes                             # online/notes.gd, during one
 var giver                             # send/giver.gd, on the host
 var taker                             # send/taker.gd, for those who join
 var parcels                           # send/parcel.gd
@@ -33,6 +35,8 @@ var _reader
 var _parcel := {}
 var _stopped := ""                    # why the scenario can't be sent, for the host
 var _next := 0.0
+var _line_open := false
+var _rest := 0.0
 var _people := {}                     # id -> {"box", "seat", "ready", "state", "why", "mods"} from the last look
 var _greeted := {}
 var _share_mods := false
@@ -105,8 +109,8 @@ func enter() -> void:
 	role = "host" if lobby.i_am_host() else "guest"
 	line.may_talk = may_talk
 	line.heard = _hear
-	if line.missing(lobby.steam()).is_empty():
-		line.open(lobby.steam(), role == "guest")
+	notes.may_talk = may_talk
+	notes.heard = _hear_note
 	if role == "host":
 		pack = was_pack
 		scenario = was_name
@@ -126,7 +130,10 @@ func enter() -> void:
 
 ## lobby.left leads here.
 func leave() -> void:
-	line.close()
+	if running:
+		_rest = REST
+	notes.end()
+	_close_line()
 	if role == "guest":
 		taker.leave()
 	for id in giver.guests.keys():
@@ -172,13 +179,15 @@ func tick(seconds: float, in_battle := false) -> void:
 		return
 	if not same.done and not in_battle:
 		same.step()
-	line.tick(seconds)
-	if role == "host":
-		giver.in_battle = in_battle
-		if _stopped == "":
+	_rest -= seconds
+	if _line_open:
+		line.tick(seconds)
+		if role == "guest":
+			taker.tick(seconds)
+		elif _stopped == "":
 			giver.tick(seconds)
-	else:
-		taker.tick(seconds)
+	if running:
+		notes.tick(seconds, others())
 	_next -= seconds
 	if _next <= 0.0:
 		_next = LOOK
@@ -188,6 +197,7 @@ func tick(seconds: float, in_battle := false) -> void:
 func _look() -> void:
 	if role == "":
 		return
+	_keep_line()
 	if same.done and _mods_seen == "":
 		_mods_seen = same.code
 		lobby.set_my_mark("sbx_mods", same.code)
@@ -214,6 +224,30 @@ func _look() -> void:
 	changed.emit()
 
 
+# Our own connection and a match never run beside each other: Steam tells the whole game about every connection, and
+# whether one of ours could throw somebody out of a match isn't known. So everybody closes theirs before the match, and
+# the host calls only those who say that theirs is open again.
+func _keep_line() -> void:
+	if running or lobby.state() != "open":
+		_close_line()
+	elif not _line_open and _rest <= 0.0 and _can_send():
+		_line_open = true
+		line.open(lobby.steam(), role == "guest")
+		if role == "guest":
+			taker.again()
+	if role == "guest":
+		lobby.set_my_mark("sbx_line", "1" if _line_open else "0")
+
+
+func _close_line() -> void:
+	if not _line_open:
+		return
+	_line_open = false
+	line.close()
+	for id in giver.guests.keys():
+		giver.leave(id)
+
+
 # The host's look at one of the others.
 func _look_after(id: int, p: Dictionary) -> void:
 	if not p.box:
@@ -224,17 +258,23 @@ func _look_after(id: int, p: Dictionary) -> void:
 		return
 	if not may_talk(id):
 		return
-	line.call_player(id)
-	if not giver.guests.has(id):
-		giver.offer(id)
+	if _line_open and lobby.mark_of(id, "sbx_line") == "1":
+		line.call_player(id)
+		if not giver.guests.has(id):
+			giver.offer(id)
+	else:
+		line.leave(id)
+		giver.leave(id)
 
 
 func _look_at_mine() -> void:
 	var state: String = taker.state
-	# Without Steam's functions nothing can come, but the right scenario may be here already.
-	if state == "" and not _can_send():
-		pack = _own_with(lobby.mark("sbx_print"))
-		scenario = _own_scenario() if pack != "" else ""
+	# Without a connection nothing can come, but the right scenario may be here already.
+	if state == "" and not _line_open:
+		var own := _own_with(lobby.mark("sbx_print"))
+		if own != pack:
+			pack = own
+			scenario = _own_scenario() if pack != "" else ""
 		state = "ready" if pack != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
@@ -304,8 +344,12 @@ func _hear(from: int, bytes: PackedByteArray) -> void:
 			if not list.is_empty():
 				_their_mods[from] = list
 				_next = 0.0
-		"story", "answer":
-			said.emit({"m": "heard", "from": from, "message": d})
+
+
+# During a match, from the notes in the lobby.
+func _hear_note(from: int, message: Dictionary) -> void:
+	if message.m in ["story", "answer"]:
+		said.emit({"m": "heard", "from": from, "message": message})
 
 
 # My packs by fingerprint, for the taker. They may have changed since the last offer.
@@ -408,12 +452,14 @@ func start() -> String:
 	if parcels.list_of(now, scenario).print != _parcel.print:
 		choose(pack, scenario)
 		return "The scenario has changed since the lobby was opened. The others get the new one now. Start again in a moment."
-	# Nobody waits for those who don't have the scenario yet. They come in later.
+	# Nobody waits for those who don't have the scenario yet. They get it after the match.
 	var others_ := others().filter(func(id): return _people[id].state == "ready" and seat_of(id) != "")
+	_close_line()                      # before the game begins with its own connections. If it doesn't, _look opens it again
 	var why: String = lobby.start_match(others_.size())
 	if why != "":
 		return why
 	running = true
+	notes.begin_host()
 	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of)})
 	return ""
 
@@ -426,7 +472,9 @@ func match_open() -> void:
 
 # The game would go in at once. We wait until the scenario is here, because this computer builds the map from it.
 func _go_in() -> void:
+	_close_line()
 	running = true
+	notes.begin_guest(lobby.host())
 	said.emit({"m": "play_guest", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me())})
 
 
@@ -434,6 +482,9 @@ func _go_in() -> void:
 func match_over() -> void:
 	if role == "":
 		return
+	if running:
+		_rest = REST
+	notes.end()
 	running = false
 	_match_open = false
 	_seated = false
@@ -566,6 +617,8 @@ func _advice(v: Dictionary) -> Array:
 	var out := []
 	if not lobby.still_ours():
 		out.append(["together.advice.other_game", {}])
+	if role == "guest" and pack == "" and _can_send() and lobby.state() != "open":
+		out.append(["together.advice.after_match", {}])
 	if role == "guest" and not lobby.same_game():
 		out.append(["together.advice.game_version", {}])
 	var host_version: String = _people.get(lobby.host(), {}).get("version", "")

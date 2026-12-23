@@ -6,7 +6,7 @@ A player who joins without the host's scenario gets it from the host's computer,
 
 - Only people in our own lobby who have the Box, and whom the game itself lets in, are ever contacted. The game's password, removal and block come first.
 - Nothing is sent before the player says yes, and nothing but `.json`, `.ogg` and `.png`. Never a script, `mod.json` or another mod.
-- The host may start at any time. Who isn't ready yet joins once they are. The Box advises, it refuses nobody.
+- The host may start at any time. Who isn't ready yet gets the scenario after the match, and what had begun goes on then: nothing is sent during a match ([together.md](together.md) says why). The Box advises, it refuses nobody.
 - Only through Steam's relays, so that players don't see each other's internet address through us.
 - The receiver trusts nothing: names, sizes, fingerprints (SHA-256) and the Box's own checker, before a file is used.
 - What came lies in `user://scenario_box/received`, never in a `mods` folder, for 30 days after it was last played, 500 MB together. **Keep** stops that. The Scenarios page lists it under "From other players", with Keep and Delete, and cleans up when it opens (`main.gd`).

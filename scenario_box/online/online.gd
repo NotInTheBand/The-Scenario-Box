@@ -12,6 +12,7 @@ signal arrived                       # in a lobby of ours, also by an invitation
 signal log_line(text: String)
 
 const SHOW_EVERY := 0.25
+const SILENT := 12.0                 # the host tells its battle time at least every 10 seconds
 
 var works := false
 var why_not := ""
@@ -27,7 +28,8 @@ var battle                           # battle.gd
 var _view := {}
 var _known := false
 var _next := 0.0
-var _clock := 0.0
+var _clock := 0.0                    # what the host said last, how fast its battle runs, and how long ago that was
+var _speed := 0.0
 var _heard := 0.0
 var _here := false                   # the host knows that this computer is in the battle
 
@@ -35,7 +37,7 @@ var _here := false                   # the host knows that this computer is in t
 ## `mine_with`: (id) -> folders of packs with it.
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
-	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
+	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
 			"send/taker.gd", "send/steam_line.gd", "format/checker.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
@@ -59,6 +61,10 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.parcels = parts["send/parcel.gd"]
 	room.letters = parts["send/letters.gd"]
 	room.line = parts["send/steam_line.gd"].new()
+	room.notes = parts["online/notes.gd"].new()
+	room.notes.lobby = lobby
+	room.notes.letters = room.letters
+	room.notes.clock = _clock_told
 	room.giver = parts["send/giver.gd"].new()
 	room.giver.letters = room.letters
 	room.taker = parts["send/taker.gd"].new()
@@ -84,15 +90,12 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.box_version = version
 	room.said.connect(_room_said)
 	story = parts["online/story.gd"].new()
-	story.post = room.post
+	story.post = room.notes.post
 	story.picture = func() -> Array: return battle.picture()
 	story.seat_of = room.seat_of
 	story.show.connect(func(message: Dictionary) -> void:
 		match_.hear(message)
 		show.emit(message))
-	story.clock.connect(func(time: float) -> void:
-		_clock = time
-		_heard = 0.0)
 	story.answer.connect(to_engine.emit)
 	lobby.entered.connect(func() -> void:
 		room.enter()
@@ -241,6 +244,12 @@ func _match_told(message: Dictionary) -> void:
 	joined.emit(message)
 
 
+func _clock_told(time: float, speed: float) -> void:
+	_clock = time
+	_speed = speed
+	_heard = 0.0
+
+
 func _room_said(message: Dictionary) -> void:
 	match message.m:
 		"problem":
@@ -273,13 +282,14 @@ func _process(seconds: float) -> void:
 		return
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
+		room.notes.set_time(battle.time())
 		story.tick_host(seconds, battle.time(), room.others())
 	elif match_.is_ == match_.Is.IN:
 		if not _here:
 			_here = story.here()
-		# Between two news from the host the clock goes on by itself, but never far: the host may be in a pause.
+		# Between two news from the host the clock goes on by itself, but not for ever: the host may have fallen silent.
 		_heard += seconds
-		clock.emit(_clock + minf(_heard, 0.6))
+		clock.emit(_clock + _speed * minf(_heard, SILENT))
 	_next -= seconds
 	if _next <= 0.0:
 		_next = SHOW_EVERY

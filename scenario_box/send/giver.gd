@@ -14,7 +14,7 @@ var letters
 var post: Callable                   # (to: int, bytes) -> bool. False: Steam didn't take it, try again later
 var bytes_of_file: Callable          # (path) -> PackedByteArray
 var parcel := {}
-var in_battle := false
+var in_battle := false               # not used for now: our connection is closed during a match (online/room.gd)
 var guests := {}                     # id -> see offer()
 
 var _tokens := 0.0

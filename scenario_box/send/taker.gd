@@ -64,6 +64,13 @@ func yes(with_media := true) -> void:
 		_begin()
 
 
+## The connection was closed for a match and is open again: goes on with what was still missing.
+func again() -> void:
+	if not _wanted.is_empty() and state in ["getting", "ready"]:
+		_letters_waiting = []
+		_ask()
+
+
 ## The voices and pictures after all, for a scenario that is here without them.
 func get_media() -> void:
 	if state == "ready" and media_missing and _wanted.is_empty():

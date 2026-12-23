@@ -43,7 +43,8 @@ func _mod_init(the_api) -> void:
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
-	for path in ["screens/screens.gd", "game/battle.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd", "story/engine.gd"]:
+	for path in ["screens/screens.gd", "game/battle.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()

@@ -16,6 +16,7 @@ var language := "en"
 var pack := {}
 var campaigns := {}
 var scenarios := {}
+var pieces := {}                    # reusable pieces of a map, for the editor. The game doesn't need them
 var texts := {}                     # language -> key -> text
 var files := {}                     # path inside the pack -> size
 var found := []                     # what is wrong: {level, file, where, text, near}
@@ -36,6 +37,7 @@ func open(from: String) -> bool:
 	pack = {}
 	campaigns = {}
 	scenarios = {}
+	pieces = {}
 	texts = {}
 	files = {}
 	found = []
@@ -59,6 +61,10 @@ func open(from: String) -> bool:
 		var s = _read("scenarios/%s.json" % n)
 		if s != null:
 			scenarios[n] = s
+	for n in names_in(pack, "pieces", "pack.json", []):
+		var p = _read("pieces/%s.json" % n)
+		if p != null:
+			pieces[n] = p
 	return true
 
 
@@ -238,7 +244,12 @@ func _read(path: String):
 		if not found.any(func(f): return f.file == path):
 			say("error", path, "", "This file is missing.")
 		return null
-	var text := bytes(path).get_string_from_utf8().trim_prefix("\ufeff")
+	return parse(path, bytes(path).get_string_from_utf8())
+
+
+## A text with JSON in it as named entries, or null. What is wrong with it goes to `found`, under the name `path`.
+func parse(path: String, text: String):
+	text = text.trim_prefix("\ufeff")
 	if text.strip_edges() == "":
 		say("error", path, "", "This file is empty, or not saved as UTF-8 text.")
 		return null

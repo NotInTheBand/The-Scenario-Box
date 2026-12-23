@@ -127,7 +127,7 @@ func _check() -> bool:
 	var checker = load_part.call("format/checker.gd").new()
 	var good: bool = _reader.open(str(_start.get("pack", "")))
 	if good:
-		checker.setup(_reader)
+		checker.setup(_reader, load_part)
 		checker.check()
 	else:
 		checker.r = _reader

@@ -54,7 +54,7 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	if not reader.open(place.folder):
 		return [_broken(place, reader)]
 	_speak(reader)
-	checker.setup(reader)
+	checker.setup(reader, load_part)
 	checker.check()
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
 	var wrong := {}

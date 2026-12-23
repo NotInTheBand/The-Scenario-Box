@@ -249,6 +249,45 @@ func half_of(map: Dictionary, survey := {}) -> float:
 	return 0.0
 
 
+## Everything on the map in words: [{"id", "text"}]. For lists, and for those who can't look at the map.
+func told(scenario: Dictionary) -> Array:
+	var out := []
+	for layer in layers() + ["places"]:
+		var all := layer_in(scenario, layer)
+		for n in all:
+			if not all[n] is Dictionary:
+				continue
+			var e: Dictionary = all[n]
+			var points := points_of(layer, e)
+			var text := "%s: %s" % [id_of(layer, str(n)), about(layer, e).get("one", "Place")]
+			if e.get("side") is String:
+				text += " of " + e.side.left(48)
+			if points.is_empty():
+				text += ", without a position"
+			else:
+				match shape_of(layer, e):
+					"line":
+						text += ", %d m from %s to %s" % [roundi(length_of(points)), _spot(points[0]), _spot(points[-1])]
+					"area":
+						var r := bounds_of(layer, e)
+						text += ", %d x %d m around %s" % [roundi(r.size.x), roundi(r.size.y), _spot(r.get_center())]
+					"box":
+						var r := footprint(e)
+						text += ", %d x %d m at %s" % [roundi(r.size.x), roundi(r.size.y), _spot(r.get_center())]
+					"circle":
+						text += " at %s, radius %d m" % [_spot(middle_of(layer, e)), roundi(width_of(layer, e) * 0.5)]
+					_:
+						text += " at %s" % _spot(middle_of(layer, e))
+			if layer in ["works", "buildings"]:
+				text += ", faces %d" % roundi(facing_of(e))
+			out.append({"id": id_of(layer, str(n)), "text": text})
+	return out
+
+
+static func _spot(p: Vector2) -> String:
+	return "[%d, %d]" % [roundi(p.x), roundi(p.y)]
+
+
 # --- New things, and where they click into place
 
 ## A new entry with everything usual filled in, at `p`. For lines and areas, `p` is the first point.

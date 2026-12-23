@@ -2,6 +2,7 @@ extends SceneTree
 # Checks and tries scenarios without the game. It needs the free Godot 4.7 program and nothing else:
 #   godot --headless --no-header --script scenario_box/box.gd -- check <pack folder> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name of a dry run] [--json]
+#   godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
@@ -12,8 +13,8 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry"]:
-		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]")
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "map"]:
+		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]")
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
 	var reader = load(home + "/format/reader.gd").new()
@@ -21,7 +22,7 @@ func _run(args: PackedStringArray) -> int:
 	var checker = load(home + "/format/checker.gd").new()
 	var good: bool = reader.open(plain[1])
 	if good:
-		checker.setup(reader)
+		checker.setup(reader, func(path): return load(home + "/" + path))
 		checker.check()
 	else:
 		checker.r = reader
@@ -31,6 +32,8 @@ func _run(args: PackedStringArray) -> int:
 				var plan = reader._read(path)
 				for text in load(home + "/story/dry_run.gd").mistakes(plan, reader.scenarios) if plan != null else []:
 					reader.say("error", path, "", text)
+	if plain[0] == "map":
+		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
@@ -41,6 +44,35 @@ func _run(args: PackedStringArray) -> int:
 			print(checker.as_text() + "Mend the errors first, then try it.")
 		return 1
 	return _dry(home, reader, plain[2] if plain.size() > 2 else "", as_json)
+
+
+# What is on the map of each scenario, in words, for those who can't look at it: AI assistants, for example.
+func _map(home: String, reader, only: String, as_json: bool) -> int:
+	if only != "" and not reader.scenarios.has(only):
+		printerr("There is no scenario called \"%s\" in this pack." % only)
+		return 2
+	var data = load(home + "/format/map_data.gd").new()
+	data.setup(reader.words_list)
+	var all := {}
+	var bad := 0
+	for n in reader.scenarios:
+		if only != "" and n != only:
+			continue
+		var s: Dictionary = reader.scenarios[n]
+		var found: Array = reader.found.filter(func(f): return f.file == "scenarios/%s.json" % n and (f.where.begins_with("map") or f.where.begins_with("places")))
+		var map: Dictionary = s.map if s.get("map") is Dictionary else {}
+		all[n] = {"code": str(map.get("code", "")), "half": data.half_of(map), "things": data.told(s), "found": found}
+		bad += int(found.any(func(f): return f.level == "error"))
+		if as_json:
+			continue
+		print("%s: map %s%s" % [n, all[n].code, ", from %d to %d in both directions" % [-all[n].half, all[n].half] if all[n].half > 0 else ""])
+		for t in all[n].things:
+			print("  " + t.text)
+		for f in found:
+			print("  %s: %s: %s" % [f.level, f.where, f.text])
+	if as_json:
+		print(JSON.stringify(all, "  "))
+	return 1 if bad > 0 else 0
 
 
 func _dry(home: String, reader, only: String, as_json: bool) -> int:

@@ -6,7 +6,7 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 
 ## Rules
 
-- The game decides who gets in. Its passwords, removed and blocked players, versions and seats stay its own work. Our window leads to the game's page for them and never asks for a password itself.
+- The game decides who gets in. Its passwords, removed and blocked players, versions and seats stay its own work. Our window leads to the game's page for passwords and never asks for one itself. "Remove" beside a player calls the game's own function, after a second press. It works only before the match: the game has no way to take one player out of a running battle. Who was removed can't come back to this lobby.
 - A normal lobby afterwards is exactly as without this mod. Whatever `game/lobby.gd` switches for one of ours, `_give_back` switches back on every way out.
 - We advise and never refuse. The host can start at any time, with anybody.
 - Everything runs on the host. The others get what to show and send back answers.
@@ -35,6 +35,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx` | Version of these rules, now `1` |
 | `sbx_id`, `sbx_title`, `sbx_print` | Pack, title, and the first 16 letters of the parcel's fingerprint |
 | `sbx_seats`, `sbx_kind` | Number of seats, and `versus` or `together` |
+| `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -79,13 +80,14 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
-6. "Play again" leads back to the lobby, for the host to start once more.
+6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
+7. "Play again" leads back to the lobby, for the host to start once more.
 
 If the host leaves, the lobby closes for all: nobody else's computer has the story.
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`), `ready_mark` (`on`), `say`, `start_together`, `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed` and `game_page`. It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed` and `game_page`. It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 

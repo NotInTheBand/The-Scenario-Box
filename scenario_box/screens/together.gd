@@ -7,6 +7,9 @@ signal said(message: Dictionary)
 
 const SIDE_WIDE := 470.0
 const LINES := 8
+const KINDS := ["all", "together", "versus"]
+const SORTS := ["people", "title", "short"]
+const SURE := 5.0                    # seconds for the second press
 const MOST_WORDS := 200
 
 var look: RefCounted
@@ -20,7 +23,10 @@ var _list := []
 var _chosen := 0                     # a lobby's number for Steam, never shown
 var _searching := false
 var _find := ""
-var _only_open := false
+var _only := {"room": false, "no_password": false, "have": false}
+var _side_kind := 0                 # in KINDS
+var _sort := 0                      # in SORTS
+var _removing := -1                 # the number of the person whose removal waits for a second press
 var _picked := -1
 var _kind := "everyone"
 var _changing := false               # picking another scenario for a lobby that is open
@@ -50,7 +56,7 @@ func _ready() -> void:
 
 # --- What comes in ------------------------------------------------------------------------------------
 
-## `list`: [{"lobby", "title", "host", "people", "seats", "versus", "state", "same_game", "locked", "removed", "box", "have"}]
+## `list`: [{"lobby", "title", "host", "people", "seats", "about", "minutes", "versus", "state", "same_game", "locked", "removed", "box", "have"}]
 func lobbies(list: Array) -> void:
 	_list = list
 	_searching = false
@@ -96,13 +102,29 @@ func show_list() -> void:
 		_find = t
 		_fill_list())
 	tools.add_child(find)
-	tools.add_child(_switch("together.only_open", _only_open, func(on: bool) -> void:
-		_only_open = on
-		_fill_list()))
 	var again: Button = look.button(look.say("together.refresh"))
 	again.pressed.connect(_search)
 	tools.add_child(again)
-	_all.add_child(look.gap(18))
+	var count: Label = look.label("", 14, look.FAINT)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tools.add_child(count)
+	_parts["count"] = [count, null]
+	_all.add_child(look.gap(10))
+	var sieve := HFlowContainer.new()
+	sieve.add_theme_constant_override("h_separation", 10)
+	sieve.add_theme_constant_override("v_separation", 8)
+	_all.add_child(sieve)
+	for key in _only:
+		sieve.add_child(_switch("together.only." + key, _only[key], func(on: bool) -> void:
+			_only[key] = on
+			_fill_list()))
+	sieve.add_child(_turn("together.kind.", KINDS, _side_kind, func(at: int) -> void:
+		_side_kind = at
+		_fill_list()))
+	sieve.add_child(_turn("together.sort.", SORTS, _sort, func(at: int) -> void:
+		_sort = at
+		_fill_list()))
+	_all.add_child(look.gap(16))
 	var middle := _middle()
 	_box("rows", _scroll(middle))
 	_box("lobby", _side(middle))
@@ -124,11 +146,26 @@ func _search() -> void:
 
 
 func _shown() -> Array:
-	return _list.filter(func(l): return (_find == "" or _find.to_lower() in (l.title + " " + l.host).to_lower()) and (not _only_open or (l.state == "open" and not l.locked)))
+	var words := _find.to_lower().split(" ", false)
+	var out := _list.filter(func(l):
+		var text: String = (l.title + " " + l.host + " " + l.about).to_lower()
+		return Array(words).all(func(w): return w in text) \
+			and (not _only.room or (l.state == "open" and l.people < l.seats)) and (not _only.no_password or not l.locked) and (not _only.have or l.have) \
+			and (_side_kind == 0 or l.versus == (KINDS[_side_kind] == "versus")))
+	# Those that can't be joined come last, whatever the order. Equal ones stay in Steam's order.
+	var place := {}
+	for i in out.size():
+		place[out[i].lobby] = i
+	var worth := func(l) -> Array:
+		var by = [-l.people, l.title.to_lower(), l.minutes if l.minutes > 0 else 1000][_sort]
+		return [int(not l.same_game or not l.box or l.removed), by, place[l.lobby]]
+	out.sort_custom(func(a, b): return worth.call(a) < worth.call(b))
+	return out
 
 
 func _fill_list() -> void:
 	var rows := _shown()
+	_parts.count[0].text = "" if _list.is_empty() else look.say("together.shown", {"shown": rows.size(), "all": _list.size()})
 	if not rows.any(func(l): return l.lobby == _chosen):
 		_chosen = rows[0].lobby if not rows.is_empty() else 0
 	_put("rows", [rows, _searching and _list.is_empty(), _chosen], func(box: Control) -> void:
@@ -139,6 +176,8 @@ func _fill_list() -> void:
 				box.add_child(look.paragraph(look.say("together.none_help" if _list.is_empty() else "together.none_fits"), 4, 15, look.SOFT))
 		for l in rows:
 			var facts := PackedStringArray([look.say("together.by", {"host": l.host}), look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), look.say("together.state." + l.state)])
+			if l.minutes > 0:
+				facts.insert(2, look.say("page.minutes", {"count": l.minutes}))
 			var made := _row(l.title, "   ·   ".join(facts), look.WARN if not l.same_game else look.FAINT, "locked" if l.locked else "")
 			_name(made, "row%d" % l.lobby)
 			if l.lobby == _chosen:
@@ -165,6 +204,9 @@ func _lobby(box: Control, l: Dictionary) -> void:
 		return
 	box.add_child(look.paragraph(l.title, 2, 28, look.INK, 660))
 	box.add_child(look.label(look.say("together.by", {"host": l.host}), 15, look.GOLD, 520))
+	if l.about != "":
+		box.add_child(look.gap(10))
+		box.add_child(look.paragraph(l.about, 5, 15, look.SOFT))
 	box.add_child(look.gap(12))
 	box.add_child(look.label(look.say("together.versus" if l.versus else "together.side_by_side"), 15, look.INK))
 	box.add_child(look.label(look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), 15, look.INK))
@@ -290,14 +332,14 @@ func _show_room() -> void:
 func _fill_room() -> void:
 	var v := _view
 	_parts.title[0].text = look.plain(v.title)
-	_put("people", [v.people, v.seats, v.running], func(box: Control) -> void: _people(box, v))
+	_put("people", [v.people, v.seats, v.running, v.can_remove, _removing], func(box: Control) -> void: _people(box, v))
 	_put("lines", v.lines, func(box: Control) -> void:
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
 	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role], func(box: Control) -> void: _side_of_room(box, v))
-	_put("go", [v.role, v.ready, v.running, v.state], func(box: Control) -> void:
+	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
 			_name(other, "change")
@@ -313,6 +355,11 @@ func _fill_room() -> void:
 				note("")
 				said.emit({"m": "start_together"}))
 			box.add_child(go)
+		elif v.can_go_in:
+			var back: Button = look.button(look.say("together.go_in"), true)
+			_name(back, "go_in")
+			back.pressed.connect(func() -> void: said.emit({"m": "go_in"}))
+			box.add_child(back)
 		else:
 			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready"), not v.ready)
 			_name(ready_, "ready")
@@ -334,16 +381,16 @@ func _people(box: Control, v: Dictionary) -> void:
 			if p.seat == s.seat:
 				who = p
 		by_name[who.get("number", -1)] = true
-		box.add_child(_seat(s, who, v.running))
+		box.add_child(_seat(s, who, v))
 	var others: Array = v.people.filter(func(p): return not by_name.has(p.number))
 	if not others.is_empty():
 		box.add_child(look.gap(8))
 		box.add_child(look.heading(look.say("together.no_seat"), look.FAINT))
 		for p in others:
-			box.add_child(_seat({"name": "", "free": false}, p, v.running))
+			box.add_child(_seat({"name": "", "free": false}, p, v))
 
 
-func _seat(s: Dictionary, who: Dictionary, running: bool) -> Control:
+func _seat(s: Dictionary, who: Dictionary, v: Dictionary) -> Control:
 	var back := PanelContainer.new()
 	back.add_theme_stylebox_override("panel", look.box(Color(1, 1, 1, 0.07 if who.get("me", false) else 0.03), 16, 8))
 	var line: HBoxContainer = look.row(16)
@@ -360,20 +407,55 @@ func _seat(s: Dictionary, who: Dictionary, running: bool) -> Control:
 		what.custom_minimum_size.x = 170
 		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(what)
-	if s.free and who.is_empty() and not running:
+	if s.free and who.is_empty() and not v.running:
 		var last: HBoxContainer = look.row()
-		last.custom_minimum_size.x = 210
+		last.custom_minimum_size.x = 190 if v.can_remove else 210
 		line.add_child(last)
 		var take: Button = look.button(look.say("together.sit"))
 		_name(take, "sit_" + s.seat)
 		take.pressed.connect(func() -> void: said.emit({"m": "sit", "seat": s.seat}))
 		last.add_child(take)
+		if v.can_remove:
+			line.add_child(_away())
 		return back
 	var state: Label = look.label(_state(who), 14, {"ready": look.GOOD, "host": look.GOLD, "no_box": look.WARN, "refused": look.WARN, "missing": look.WARN}.get(who.get("state", ""), look.SOFT))
-	state.custom_minimum_size.x = 210
+	state.custom_minimum_size.x = 190 if v.can_remove else 210
 	state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(state)
+	if v.can_remove:
+		line.add_child(_away(who))
 	return back
+
+
+# The last column on the host's page, the same width in every row.
+func _away(who := {}) -> Control:
+	var box: HBoxContainer = look.row()
+	box.custom_minimum_size.x = 215
+	box.alignment = BoxContainer.ALIGNMENT_END
+	if not who.is_empty() and not who.me:
+		var sure: bool = _removing == who.number
+		var away: Button = look.button(look.say("together.remove_sure" if sure else "together.remove"))
+		_name(away, "remove%d" % who.number)
+		away.tooltip_text = look.say("together.remove_help")
+		away.pressed.connect(func() -> void: _remove(who.number))
+		box.add_child(away)
+	return box
+
+
+# Twice, so that nobody is removed by a slip.
+func _remove(number: int) -> void:
+	if _removing == number:
+		_removing = -1
+		said.emit({"m": "remove", "number": number})
+	else:
+		_removing = number
+		get_tree().create_timer(SURE).timeout.connect(func() -> void:
+			if is_inside_tree() and _removing == number:
+				_removing = -1
+				if _where == "room":
+					_fill_room())
+	if _where == "room":
+		_fill_room()
 
 
 func _state(who: Dictionary) -> String:
@@ -588,6 +670,7 @@ func _field(hint: String, most: int) -> LineEdit:
 
 func _switch(key: String, on: bool, changed_: Callable) -> Button:
 	var made: Button = look.button("")
+	_name(made, key)
 	made.toggle_mode = true
 	made.button_pressed = on
 	var words := func(yes: bool) -> void: made.text = (("✓  " if yes else "") + look.say(key)).to_upper()
@@ -595,6 +678,18 @@ func _switch(key: String, on: bool, changed_: Callable) -> Button:
 	made.toggled.connect(func(yes: bool) -> void:
 		words.call(yes)
 		changed_.call(yes))
+	return made
+
+
+# A button that goes through a few choices.
+func _turn(key: String, choices: Array, at: int, changed_: Callable) -> Button:
+	var made: Button = look.button(look.say(key + choices[at]))
+	_name(made, key)
+	var now := [at]
+	made.pressed.connect(func() -> void:
+		now[0] = (now[0] + 1) % choices.size()
+		made.text = look.say(key + choices[now[0]]).to_upper()
+		changed_.call(now[0]))
 	return made
 
 

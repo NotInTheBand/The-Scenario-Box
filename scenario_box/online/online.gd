@@ -186,6 +186,12 @@ func hear(message: Dictionary) -> void:
 			room.taker.no()
 		"get_media":
 			room.taker.get_media()
+		"go_in":
+			room.go_in()
+		"remove":
+			var no: String = room.remove(message.number)
+			if no != "":
+				window.emit({"m": "note", "text": no})
 		"compare_mods":
 			room.share_mods()
 	_next = 0.0
@@ -283,7 +289,7 @@ func _process(seconds: float) -> void:
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
-		story.tick_host(seconds, battle.time(), room.others())
+		story.tick_host(seconds, battle.time(), room.in_battle())
 	elif match_.is_ == match_.Is.IN:
 		if not _here:
 			_here = story.here()

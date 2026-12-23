@@ -1,0 +1,544 @@
+extends Control
+## The sheet over the map for what has no place on it. For triggers it holds the head, the switch between sentences, nodes
+## and script, and everything these three share: filling a blank, adding, moving and removing steps, and the clipboard.
+## Talks, goals and values are in `sheets.gd`.
+
+const BACK := Color(0.055, 0.066, 0.075)
+const VIEWS := ["lines", "nodes", "script"]
+const HEAD := 52.0
+## The headings of the list of words, in the order in which most missions need them.
+const UNDER := ["Groups", "People", "People speak", "Places", "On the map", "Goals", "Talks", "Switches", "Time", "Together", "On the way"]
+
+var window: CanvasLayer
+var look: RefCounted:
+	get: return window.look
+var parts: RefCounted:
+	get: return window.parts
+var desk: RefCounted:
+	get: return window.desk
+var mission: RefCounted:
+	get: return window.mission
+var tell: RefCounted:
+	get: return window.tell
+
+var view := "lines"
+var id := ""                       # the open trigger, or "" for all of them
+var body: Control
+var _head: HBoxContainer
+var _views := {}
+var _sheets: Control
+var _ready_to_fill := false
+
+
+func say(key: String, values := {}) -> String:
+	return look.say("map." + key, values)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
+	var ground := ColorRect.new()
+	ground.color = BACK
+	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(ground)
+	var bar: PanelContainer = parts.sheet("bottom")
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size.y = HEAD
+	add_child(bar)
+	_head = look.row(8)
+	bar.add_child(parts.padded(_head, 14, 9, 12, 9))
+	body = Control.new()
+	body.set_anchors_preset(Control.PRESET_FULL_RECT)
+	body.offset_top = HEAD
+	body.clip_contents = true
+	body.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(body)
+	for one in VIEWS:
+		if one == "script" and window.script_text == null:
+			continue
+		_views[one] = _put_view(window.scripts["trigger_" + one].new())
+	_sheets = _put_view(window.scripts.sheets.new())
+	_ready_to_fill = true
+
+
+func _put_view(made: Control) -> Control:
+	made.sheet = self
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	made.visible = false
+	body.add_child(made)
+	return made
+
+
+func now() -> Control:
+	return _views[view] if desk.layer == "triggers" else _sheets
+
+
+func fill() -> void:
+	if not _ready_to_fill or desk.edits == null:
+		return
+	id = desk.chosen[0] if desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) in ["events", "own_steps"] else ""
+	for one in _views.values() + [_sheets]:
+		if one != now() and one.visible:
+			one.visible = false
+			one.left()
+	now().visible = true
+	_fill_head()
+	now().fill()
+
+
+func show_problems() -> void:
+	if _ready_to_fill and visible:
+		now().show_problems()
+
+
+func show_as(which: String) -> void:
+	if desk.layer != "triggers" or not _views.has(which):
+		return
+	window._let_go()
+	view = which
+	fill()
+	window._show_hint()
+
+
+func hint() -> String:
+	return now().hint()
+
+
+## Mistakes at this spot or inside it, the worst first. Inside a step, those of the steps in it belong to them.
+func problems_at(spot: String, whole := false) -> Array:
+	return window.found.filter(func(f: Dictionary) -> bool:
+		if str(f.get("id", "")) != id:
+			return false
+		var at: String = str(f.get("spot", ""))
+		return at == spot or at.begins_with(spot + ".") and (whole or window._step_of(at) == spot))
+
+
+func _fill_head() -> void:
+	parts.clear(_head)
+	var many: Array = mission.ids(desk.layer)
+	var e: Variant = mission.entry(id) if id != "" else null
+	if desk.layer == "triggers" and e is Dictionary:
+		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say("triggers.back")))
+	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 4, 400.0)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_head.add_child(title)
+	if e is Dictionary and mission.part_of(id) == "events":
+		var repeat: Variant = e.get("repeat")
+		var again: String = say("trigger.once")
+		if repeat is Dictionary:
+			again = say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again")
+		_tag(again)
+		_tag(say("trigger.off") if mission._yes(e.get("off")) else (say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}) if e.get("stage") is String else say("trigger.from_start")))
+	elif e == null:
+		_tag(str(many.size()))
+	_head.add_child(_spread())
+	if desk.layer != "triggers":
+		_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
+		return
+	if e == null:
+		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
+	for one in now().tools():
+		_head.add_child(one)
+	var pair := ButtonGroup.new()
+	var row: HBoxContainer = look.row(0)
+	for one in _views:
+		var b: Button = parts.toggle(say("view." + one), pair, "", "Ctrl+Shift+%d" % (VIEWS.find(one) + 1))
+		b.button_pressed = one == view
+		b.pressed.connect(show_as.bind(one))
+		row.add_child(b)
+	_head.add_child(row)
+
+
+func _spread() -> Control:
+	var made: Control = look.gap()
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return made
+
+
+func _tag(text: String) -> void:
+	var made: Label = look.label(text, 13, look.SOFT)
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_head.add_child(made)
+
+
+# --- A sentence, laid out ------------------------------------------------------------------------
+
+## Words and chips one after the other, in lines of this width. Its size is known at once, without waiting for a frame.
+func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Control:
+	var made := Control.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font: Font = look.font(450)
+	var high := big + 13.0
+	var at := Vector2.ZERO
+	var line := 0
+	var space: float = font.get_string_size("  ", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x * 0.8
+	for bit in bits:
+		if bit.has("text"):
+			var rest: PackedStringArray = look.plain(bit.text, 400).split(" ", false)
+			while not rest.is_empty():
+				var text := ""
+				while not rest.is_empty():
+					var more := (text + " " if text != "" else "") + rest[0]
+					if text != "" and at.x + font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
+						break
+					text = more
+					rest.remove_at(0)
+				var long: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+				if at.x > 0 and at.x + long > width:
+					at = Vector2(0, at.y + high + 4)
+				var label: Label = look.label(text, big, look.INK if ink == Color.TRANSPARENT else ink)
+				label.position = at + Vector2(0, (high - big * 1.4) * 0.5 + 1)
+				label.size = Vector2(minf(long + 2, width), big * 1.4)
+				label.clip_text = long > width
+				made.add_child(label)
+				at.x += long * 1.02 + space
+				if not rest.is_empty():
+					at = Vector2(0, at.y + high + 4)
+		else:
+			var chip: Button = window.blank.chip(bit, func(c: Button) -> void: fill_blank(c, bit), big)
+			var wide: float = maxf(chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20, chip.get_combined_minimum_size().x)
+			if wide > width:
+				chip.clip_text = true
+				chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				wide = width
+			if at.x > 0 and at.x + wide > width:
+				at = Vector2(0, at.y + high + 4)
+			chip.position = at
+			chip.size = Vector2(wide, high)
+			made.add_child(chip)
+			at.x += wide + space
+	made.custom_minimum_size = Vector2(width, at.y + high)
+	made.size = made.custom_minimum_size
+	return made
+
+
+# --- Blanks --------------------------------------------------------------------------------------
+
+## Opens the list for a blank, and writes what was taken into the trigger.
+func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
+	var trigger := id
+	var spot: String = bit.spot
+	desk.spots = [window._step_of(spot)]
+	desk.chosen_changed.emit()
+	# The chip may be gone after that: its place is what counts.
+	var near := chip_rect(spot, chip)
+	if bit.kind == "condition":
+		ask_word("conditions", near, func(entry: Dictionary) -> void:
+			mission.put_in(trigger, spot, entry)
+			next_blank(spot))
+		return
+	var step: String = window._step_of(spot)
+	var part := "conditions" if window._details.mission_details.is_condition(spot) else "steps"
+	var holder: Variant = mission.at_spot(mission.entry(trigger), mission.parent_of(spot))
+	var word: String = tell.word_of(holder, part)
+	var must: Array = tell.needed(word, part, holder if holder is Dictionary else {})
+	window.blank.ask(near, bit.kind, bit.value, func(value: Variant) -> void:
+		if bit.kind == "order" and value is String and holder is Dictionary:
+			mission.put_in(trigger, mission.parent_of(spot), window._details.mission_details.order_for(holder, value))
+		else:
+			mission.put_in(trigger, spot, value)
+		if and_next:
+			next_blank(step), not bit.field in must, window.blanks_for(bit.kind))
+
+
+func chip_rect(spot: String, chip: Variant = null) -> Rect2:
+	var found: Variant = _find_chip(now(), spot)
+	if found == null and is_instance_valid(chip):
+		found = chip
+	return found.get_global_rect() if found != null else Rect2(get_global_rect().get_center(), Vector2.ZERO)
+
+
+func _find_chip(from: Node, spot: String) -> Variant:
+	for one in from.find_children("*", "Button", true, false):
+		if not one.is_queued_for_deletion() and one.has_meta("spot") and one.get_meta("spot") == spot:
+			return one
+	return null
+
+
+## Every blank of the open trigger as it stands there, from top to bottom.
+func chips() -> Array:
+	return now().find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return b.has_meta("spot") and not b.is_queued_for_deletion())
+
+
+## Opens the first blank inside this step that is still empty.
+func next_blank(spot: String) -> void:
+	_open_empty.call_deferred(spot)
+
+
+func _open_empty(spot: String) -> void:
+	# The lines are made anew one or two frames after a change.
+	for i in 5:
+		await get_tree().process_frame
+		if not is_inside_tree() or not visible or window.blank.is_open():
+			return
+		for bit in empty_bits(spot):
+			var chip: Variant = _find_chip(now(), bit.spot)
+			if chip != null:
+				fill_blank(chip, bit, true)
+				return
+
+
+func empty_bits(spot: String) -> Array:
+	var whole: Variant = mission.entry(id)
+	var entry: Variant = mission.at_spot(whole, spot)
+	var told: Dictionary = tell.condition(entry, spot) if window._details.mission_details.is_condition(spot) else tell.step(entry, spot)
+	return told.bits.filter(func(b: Dictionary) -> bool: return b.has("spot") and b.value == null and not b.has("usual"))
+
+
+# --- New conditions and steps --------------------------------------------------------------------
+
+## A list of words. `done` gets a new entry with its blanks still empty.
+func ask_word(part: String, near: Rect2, done: Callable) -> void:
+	var all := []
+	var under: Array = UNDER.duplicate()
+	for one in tell.menu(part):
+		if one.word in ["all", "any", "not"]:
+			continue
+		if not one.under in under:
+			under.append(one.under)
+		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under])
+	if part == "steps":
+		for n in mission.all_of("own_steps"):
+			if "own_steps." + str(n) != id:
+				all.append([{"use": str(n)}, mission.title("own_steps." + str(n)), "", say("under.own")])
+		var ready: Dictionary = mission.words.get("ready", {})
+		for n in ready.get("own_steps", {}) if not ready.get("soon", false) else {}:
+			all.append([{"use": str(n)}, str(ready.own_steps[n].get("menu", n)), str(ready.own_steps[n].get("says", "")).get_slice(". ", 0), say("under.ready")])
+		under += [say("under.own"), say("under.ready")]
+	all.sort_custom(func(a: Array, b: Array) -> bool: return under.find(a[3]) < under.find(b[3]))
+	window.blank.choose_from(near, all, say("list.find_word"), func(word: Variant) -> void:
+		done.call(fresh(word, part) if word is String else word.duplicate()))
+
+
+## A new condition or step: its word, and what it needs, still empty.
+func fresh(word: String, part: String) -> Dictionary:
+	var about: Dictionary = tell.about(word, part)
+	var out := {}
+	for key in tell.needed(word, part):
+		var kind: String = tell.fields(word, part)[key]
+		out[key] = {"steps": [], "conditions": [], "yes_no": true}.get(kind)
+		if out[key] == null and kind == "number":
+			out[key] = clampi(2, int(about.get("least", {}).get(key, 0)), int(about.get("most", {}).get(key, 100))) if about.get("least", {}) is Dictionary else 2
+	return out
+
+
+## Asks for a step and puts it before number `at` of a list, such as "do" or "do.1.then".
+func add_step(list: String, at: int, near: Rect2) -> void:
+	var trigger := id
+	ask_word("steps", near, func(entry: Dictionary) -> void:
+		if mission.insert(trigger, list, at, [entry]):
+			_choose_step("%s.%d" % [list, at])
+			next_blank("%s.%d" % [list, at]))
+
+
+func add_condition(near: Rect2) -> void:
+	var trigger := id
+	ask_word("conditions", near, func(entry: Dictionary) -> void:
+		var spot: String = mission.add_condition(trigger, entry)
+		_choose_step(spot)
+		next_blank(spot))
+
+
+func _choose_step(spot: String) -> void:
+	desk.spots = [spot]
+	desk.chosen_changed.emit()
+
+
+# --- What the keys do ----------------------------------------------------------------------------
+
+func key(event: InputEventKey) -> bool:
+	if desk.layer != "triggers":
+		return _sheets.key(event)
+	if view == "script":
+		return now().key(event)
+	var ctrl := event.ctrl_pressed or event.meta_pressed
+	if id == "" or window._is_writing():
+		return false
+	var steps: Array = desk.spots.filter(func(s: String) -> bool: return not window._details.mission_details.is_condition(s))
+	match event.keycode:
+		KEY_DELETE, KEY_BACKSPACE:
+			if desk.spots.is_empty():
+				return event.keycode == KEY_BACKSPACE
+			take_out_chosen()
+			return true
+		KEY_ESCAPE:
+			if desk.spots.is_empty():
+				return false
+			desk.spots = []
+			desk.chosen_changed.emit()
+			return true
+		KEY_UP, KEY_DOWN:
+			if event.alt_pressed and steps.size() == 1:
+				shift_step(steps[0], -1 if event.keycode == KEY_UP else 1)
+			else:
+				step_on(-1 if event.keycode == KEY_UP else 1)
+			return true
+		KEY_TAB:
+			var all: Array = chips()
+			var from: String = desk.spots[0] if desk.spots.size() == 1 else ""
+			for chip in all:
+				if from == "" or chip.get_meta("spot").begins_with(from + "."):
+					chip.pressed.emit()
+					return true
+			return true
+		KEY_SLASH:
+			if steps.is_empty() or tell.about("aside", "steps").get("soon", true):
+				return false
+			for spot in steps:
+				set_aside(spot)
+			return true
+		KEY_C, KEY_X, KEY_D:
+			if not ctrl or steps.is_empty():
+				return false
+			if event.keycode == KEY_D:
+				var last: String = mission.outermost(steps).back()
+				var made := steps_at(steps)
+				mission.insert(id, mission.parent_of(last), int(mission.last_of(last)) + 1, made)
+			else:
+				DisplayServer.clipboard_set(as_text(steps_at(steps)))
+				if event.keycode == KEY_X:
+					take_out_chosen()
+			return true
+		KEY_V:
+			if ctrl:
+				paste(DisplayServer.clipboard_get())
+				return true
+		KEY_ENTER, KEY_KP_ENTER, KEY_INSERT:
+			add_after(desk.spots[0] if not steps.is_empty() else "")
+			return true
+	# Simply typing while a step is chosen looks for the next one.
+	if not ctrl and not event.alt_pressed and event.unicode >= 97 and event.unicode <= 122 and not steps.is_empty():
+		add_after(steps[0])
+		window.blank._find.text = char(event.unicode)
+		window.blank._find.caret_column = 1
+		window.blank._fill()
+		return true
+	return false
+
+
+## After this step, or at the end of the trigger.
+func add_after(spot: String) -> void:
+	var list: String = mission.parent_of(spot) if spot != "" else "do"
+	var there: Variant = mission.at_spot(mission.entry(id), list)
+	add_step(list, int(mission.last_of(spot)) + 1 if spot != "" else (there.size() if there is Array else 0), step_rect(spot))
+
+
+func step_rect(spot: String) -> Rect2:
+	return now().rect_of(spot) if spot != "" else now().end_rect()
+
+
+func steps_at(some: Array) -> Array:
+	var whole: Dictionary = mission.entry(id)
+	return mission.outermost(some).map(func(s: String) -> Variant: return mission.at_spot(whole, s).duplicate(true))
+
+
+func take_out_chosen() -> void:
+	var some: Array = desk.spots
+	desk.spots = []
+	mission.take_out(id, some, say("do.remove_one", {"what": say("step.step").to_lower()}))
+
+
+## One up or down in its list.
+func shift_step(spot: String, by: int) -> void:
+	var list: String = mission.parent_of(spot)
+	var at := int(mission.last_of(spot))
+	var size: int = mission.at_spot(mission.entry(id), list).size()
+	if at + by < 0 or at + by >= size:
+		return
+	var there: String = mission.move_in(id, spot, list, at + by + (1 if by > 0 else 0))
+	if there != "":
+		_choose_step(there)
+
+
+func step_on(by: int) -> void:
+	var all: Array = now().spots()
+	if all.is_empty():
+		return
+	var at := all.find(desk.spots[0]) if not desk.spots.is_empty() else -1
+	_choose_step(all[clampi(at + by, 0, all.size() - 1)] if at >= 0 else all[0 if by > 0 else -1])
+	now().show_spot(desk.spots[0])
+
+
+## The step stays where it is, but never runs. Once more, and it runs again.
+func set_aside(spot: String) -> void:
+	var step: Variant = mission.at_spot(mission.entry(id), spot)
+	if step is Dictionary and step.has("aside"):
+		var trigger := id
+		mission._as_one(say("do.aside"), func() -> void:
+			mission.take_out(trigger, [spot])
+			mission.insert(trigger, mission.parent_of(spot), int(mission.last_of(spot)), step.aside if step.aside is Array else []))
+	elif step != null:
+		mission.put_in(id, spot, {"aside": [step]}, say("do.aside"))
+
+
+## Steps as text for the clipboard: the script, so that they can also be pasted there and be read by a person.
+func as_text(steps: Array) -> String:
+	if window.script_text == null:
+		return JSON.stringify(steps, "  ")
+	window.script_text.know(desk.edits.scenario)
+	return window.script_text.write({"own_steps": {"copied": {"blanks": {}, "do": steps}}})
+
+
+func paste(text: String) -> void:
+	var steps := []
+	if window.script_text != null and text.length() < 100000:
+		window.script_text.know(desk.edits.scenario)
+		var got: Dictionary = window.script_text.read(text)
+		if got.found.is_empty():
+			for one in got.own_steps.values() + got.events.values():
+				steps.append_array(one.get("do", []))
+	if steps.is_empty():
+		window.toast(say("paste.no_steps"))
+		return
+	var spots: Array = desk.spots.filter(func(s: String) -> bool: return not window._details.mission_details.is_condition(s))
+	var after: String = mission.outermost(spots).back() if not spots.is_empty() else ""
+	var there: Variant = mission.entry(id).get("do")
+	mission.insert(id, mission.parent_of(after) if after != "" else "do", int(mission.last_of(after)) + 1 if after != "" else (there.size() if there is Array else 0), steps, say("do.paste"))
+
+
+## The chosen steps become a step of the maker's own, and this trigger uses it.
+func make_own_step() -> void:
+	var some: Array = mission.outermost(desk.spots)
+	if some.is_empty() or some.any(func(s: String) -> bool: return mission.parent_of(s) != mission.parent_of(some[0])):
+		return
+	var trigger := id
+	var steps := steps_at(some)
+	var made := [""]
+	mission._as_one(say("do.own_step"), func() -> void:
+		made[0] = mission.add("own_steps", {"name": say("one.own_step"), "blanks": {}, "do": steps}, say("one.own_step"))
+		if made[0] == "":
+			return
+		mission.take_out(trigger, some)
+		mission.insert(trigger, mission.parent_of(some[0]), int(mission.last_of(some[0])), [{"use": mission.name_of(made[0])}]))
+	if made[0] == "":
+		window.toast(desk.edits.why)
+		return
+	desk.choose([made[0]])
+	window._details.focus_name.call_deferred()
+
+
+## What can be done with a step or a condition: the menu of the right mouse button.
+func open_step_menu(spot: String, at: Vector2) -> void:
+	if not spot in desk.spots:
+		_choose_step(spot)
+	var condition: bool = window._details.mission_details.is_condition(spot)
+	var all := []
+	if condition:
+		all.append(["menu.not", func() -> void: turn_condition(spot)])
+	else:
+		all.append(["menu.step_after", add_after.bind(spot)])
+		all.append(["menu.up", shift_step.bind(spot, -1)])
+		all.append(["menu.down", shift_step.bind(spot, 1)])
+		if not tell.about("aside", "steps").get("soon", true):
+			all.append(["menu.aside", set_aside.bind(spot)])
+		if mission.part_of(id) == "events":
+			all.append(["menu.own_step", make_own_step])
+	all.append(["menu.remove", take_out_chosen])
+	window.open_list_menu(at, all)
+
+
+func turn_condition(spot: String) -> void:
+	var c: Variant = mission.at_spot(mission.entry(id), spot)
+	mission.put_in(id, spot, c["not"] if c is Dictionary and c.has("not") else {"not": c})

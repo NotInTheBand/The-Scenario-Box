@@ -28,6 +28,8 @@ func _ready() -> void:
 	at = OS.get_cache_dir().path_join("scenario-box-editor-tries-%d" % OS.get_process_id())
 	var words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	var list = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json")))
+	if options.has("soon"):
+		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
 	look.words = words
 	game = preload("res://made_up_game.gd").new()
@@ -46,7 +48,7 @@ func _ready() -> void:
 		if options.has("assistant"):
 			await _play_with_assistant()
 		return
-	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+	get_tree().create_timer(300.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		_end(1))
 	await _wait(0.2)
@@ -72,6 +74,14 @@ func _play_with_assistant() -> void:
 	await push(look.say("map.pick.use"))
 	await _wait(0.4)
 	print("The letterbox is open: ", w.link.path() if w.link.turn_on() else w.link.why)
+
+
+## Words that aren't built yet can be tried in the window, too.
+func _take_off_soon(value: Variant) -> void:
+	if value is Dictionary:
+		value.erase("soon")
+		for one in value.values():
+			_take_off_soon(one)
 
 
 func _end(code: int) -> void:

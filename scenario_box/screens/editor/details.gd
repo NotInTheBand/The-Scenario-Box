@@ -6,6 +6,7 @@ var look: RefCounted
 var parts: RefCounted
 var desk: RefCounted
 var window: CanvasLayer
+var mission_details: RefCounted
 
 var _all: VBoxContainer
 var _x: LineEdit
@@ -24,12 +25,22 @@ func fill() -> void:
 	_z = null
 	if desk.edits == null:
 		return
-	if desk.chosen.is_empty():
+	if desk.work == "mission":
+		mission_details.fill(_all)
+	elif desk.chosen.is_empty():
 		_map()
 	elif desk.chosen.size() == 1:
 		_one(desk.chosen[0])
 	else:
 		_many()
+
+
+## Puts the cursor into the name of what is chosen.
+func focus_name() -> void:
+	var field: LineEdit = mission_details.name_field if desk.work == "mission" else null
+	if field != null and is_instance_valid(field) and field.is_inside_tree():
+		field.grab_focus()
+		field.select_all()
 
 
 ## While something is being moved, only the numbers of its place follow.

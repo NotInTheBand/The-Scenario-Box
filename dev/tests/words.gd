@@ -91,13 +91,14 @@ func test_sentences() -> void:
 			var about: Dictionary = words.steps.order if part == "orders" else w
 			var may: Array = about.get("with", {}).keys() + about.get("may", {}).keys() + ["order" if part == "orders" else n]
 			for key in ["sentence", "sentence_not"]:
-				var text: String = w.get(key, "")
-				check(key != "sentence" or text != "", "%s has no sentence" % n)
-				for hit in _blank.search_all(text):
-					check(hit.get_string(1) in may, "%s: \"%s\" isn't a field, in \"%s\"" % [n, hit.get_string(1), text])
-				check(text.count("{") == _blank.search_all(text).size() and text.count("[") == text.count("]"), "%s: brackets in \"%s\"" % [n, text])
+				var texts: Array = w[key] if w.get(key) is Array else [w.get(key, "")]
+				check(not texts.is_empty() and (key != "sentence" or not "" in texts), "%s has no sentence" % n)
+				for text: String in texts:
+					for hit in _blank.search_all(text):
+						check(hit.get_string(1) in may, "%s: \"%s\" isn't a field, in \"%s\"" % [n, hit.get_string(1), text])
+					check(text.count("{") == _blank.search_all(text).size() and text.count("[") == text.count("]"), "%s: brackets in \"%s\"" % [n, text])
 			for f in w.get("with", {}):
-				check(part != "conditions" and words[part][n].has("example") and _is_list_of_steps(w["with"][f]) or w.sentence.contains("{" + f), "%s: the sentence leaves out \"%s\"" % [n, f])
+				check(part != "conditions" and words[part][n].has("example") and _is_list_of_steps(w["with"][f]) or str(w.sentence).contains("{" + f), "%s: the sentence leaves out \"%s\"" % [n, f])
 
 
 func test_orders_and_parts() -> void:

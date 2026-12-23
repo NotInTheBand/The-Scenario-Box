@@ -1,0 +1,364 @@
+extends RefCounted
+## One blank of a sentence: the coloured chip, and the small list that opens when somebody clicks it. Sentences, nodes
+## and the details on the right all use it, so a blank is filled in the same way everywhere.
+
+const COLOURS := {
+	"own": [Color(0.16, 0.27, 0.42), Color(0.45, 0.62, 0.9, 0.7), Color(0.8, 0.88, 1.0)],
+	"enemy": [Color(0.36, 0.16, 0.14), Color(0.86, 0.42, 0.37, 0.7), Color(1.0, 0.82, 0.78)],
+	"place": [Color(0.3, 0.26, 0.15), Color(0.84, 0.72, 0.44, 0.6), Color(0.96, 0.88, 0.66)],
+	"": [Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.24), Color(0.94, 0.95, 0.96)],
+}
+const EMPTY := Color(0.95, 0.5, 0.44)
+const ON_MAP := ["place", "path", "group", "groups", "who", "person"]
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals"}
+const MOST := 60
+
+var window: CanvasLayer
+var look: RefCounted:
+	get: return window.look
+var parts: RefCounted:
+	get: return window.parts
+var mission: RefCounted:
+	get: return window.mission
+
+var _over: Control
+var _rows: VBoxContainer
+var _find: LineEdit
+var _all := []                     # what can be taken: [value, text, small words, heading]
+var _shown := []
+var _at := 0
+var _done: Callable
+var _kind := ""
+var _many: Variant = null          # the names chosen so far, where several can be
+
+
+func say(key: String, values := {}) -> String:
+	return look.say("map." + key, values)
+
+
+# --- The chip ------------------------------------------------------------------------------------
+
+## `bit` is a blank as tell.gd gives it. `press` is called with the chip.
+func chip(bit: Dictionary, press: Callable, big := 15) -> Button:
+	var made := Button.new()
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.focus_mode = Control.FOCUS_NONE
+	made.add_theme_font_override("font", look.font(560))
+	made.add_theme_font_size_override("font_size", big)
+	dress(made, bit)
+	made.pressed.connect(func() -> void: press.call(made))
+	return made
+
+
+func dress(made: Button, bit: Dictionary) -> void:
+	var empty: bool = bit.value == null and not bit.has("usual")
+	made.text = look.plain(empty_text(bit.kind, bit.field) if empty else window.tell.shown(bit).strip_edges(), 60)
+	made.set_meta("spot", bit.spot)
+	var colours: Array = COLOURS[mission.colour_of(bit.kind, bit.value, window._players_side())]
+	for state in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = look.box(colours[0] if not empty else Color(EMPTY, 0.08), 9, 3)
+		box.set_corner_radius_all(4)
+		box.set_border_width_all(1)
+		box.border_color = colours[1] if not empty else EMPTY
+		if state != "normal":
+			box.border_color = box.border_color.lightened(0.35)
+			box.bg_color = box.bg_color.lightened(0.08)
+		made.add_theme_stylebox_override(state, box)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		made.add_theme_color_override(state, colours[2] if not empty else EMPTY)
+
+
+func empty_text(kind: String, field := "") -> String:
+	var key := "blank." + kind
+	var text := say(key)
+	return say("blank.any", {"what": field_name(field)}) if text == "map." + key else text
+
+
+## What a field is called on the right side and in the nodes.
+func field_name(field: String) -> String:
+	var key := "field." + field
+	var text := say(key)
+	return mission.readable(field) if text == "map." + key else text
+
+
+# --- The list ------------------------------------------------------------------------------------
+
+func is_open() -> bool:
+	return _over != null and is_instance_valid(_over)
+
+
+func close() -> void:
+	if is_open():
+		_over.queue_free()
+	_over = null
+	_many = null
+
+
+## Opens under `near`. `done` gets the new value, or null for "leave it out", which is only offered with `can_go`.
+## `more` are entries that go first, such as "who was noticed".
+func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := false, more := []) -> void:
+	close()
+	_kind = kind
+	_done = done
+	_many = (value.duplicate() if value is Array else []) if kind in ["groups", "persons"] else null
+	var single: String = {"groups": "group", "persons": "person"}.get(kind, kind)
+	_all = more.duplicate()
+	_all.append_array(mission.options(single))
+	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
+	if can_go and (value != null or writes):
+		_all.append([null, say("blank.leave_out"), ""])
+	_open(near, say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
+	if CAN_BE_NEW.has(single):
+		_foot(say("new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
+	if single in ON_MAP and window.mode == "map":
+		_foot(say("blank.on_map"), func() -> void:
+			var then := _done
+			var several: Variant = _many
+			close()
+			window.pick_on_map(single, say("pick_on." + ("person" if single == "person" else ("path" if single == "path" else ("place" if single == "place" else "group")))), func(name: String) -> void:
+				if several != null:
+					several.append(name)
+				then.call(name if several == null else several)))
+	if _many != null:
+		_foot(say("ok"), func() -> void:
+			var got: Array = _many
+			var then := _done
+			close()
+			then.call(got))
+	if writes:
+		_find.text = _as_text(single, value)
+		_find.select_all()
+	_fill()
+
+
+## A list of anything: `all` is [[value, text, small words, heading], ...].
+func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
+	close()
+	_kind = "list"
+	_all = all
+	_done = done
+	_open(near, hint)
+	_fill()
+
+
+func _open(near: Rect2, hint: String) -> void:
+	window._let_go()
+	_over = Control.new()
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over.mouse_filter = Control.MOUSE_FILTER_STOP
+	_over.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			close())
+	window._root.add_child(_over)
+	var pane: PanelContainer = parts.sheet("all")
+	pane.custom_minimum_size.x = 330
+	_over.add_child(pane)
+	var all: VBoxContainer = look.column(6)
+	pane.add_child(parts.padded(all, 10, 10))
+	_find = parts.field("", Callable(), hint, 600)
+	_find.text_changed.connect(func(_t: String) -> void:
+		_at = 0
+		_fill())
+	all.add_child(_find)
+	_rows = look.column(0)
+	var scroll: ScrollContainer = parts.scroll(_rows)
+	scroll.custom_minimum_size.y = 0
+	scroll.name = "Scroll"
+	all.add_child(scroll)
+	var foot := HFlowContainer.new()
+	foot.name = "Foot"
+	foot.add_theme_constant_override("h_separation", 6)
+	all.add_child(foot)
+	_at = 0
+	_near = near
+	_find.grab_focus()
+
+var _near := Rect2()
+
+
+func _foot(text: String, press: Callable) -> void:
+	_find.get_parent().get_node("Foot").add_child(parts.button(text, press))
+
+
+func _fits(one: Array, wanted: String) -> bool:
+	return wanted == "" or str(one[1]).to_lower().contains(wanted) or one.size() > 2 and str(one[2]).to_lower().contains(wanted)
+
+
+func _fill() -> void:
+	parts.clear(_rows)
+	var wanted := _find.text.strip_edges().to_lower()
+	var found := _all.filter(func(one: Array) -> bool: return one[0] == null and _kind != "list" or _fits(one, wanted))
+	# What begins with the words comes before what only holds them somewhere.
+	if wanted != "":
+		# Sorting doesn't keep the order of equals, so it goes by the place in the list as well.
+		var worth := []
+		for i in found.size():
+			worth.append([_worth(found[i], wanted), i])
+		worth.sort()
+		found = worth.map(func(w: Array) -> Array: return found[w[1]])
+	if _writes():
+		found = _all.duplicate()
+	_shown = found.slice(0, MOST)
+	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
+	var under := ""
+	var chosen: Control = null
+	for i in _shown.size():
+		var one: Array = _shown[i]
+		var heading: String = str(one[3]) if one.size() > 3 else ""
+		if heading != under and wanted == "":
+			under = heading
+			_rows.add_child(parts.padded(look.heading(heading), 8, 8, 8, 2))
+		var row := _row(one, i)
+		_rows.add_child(row)
+		if i == _at:
+			chosen = row
+	if _shown.is_empty() and not _writes():
+		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing"), 3, 13, look.FAINT), 8, 6))
+	_lay_out()
+	if chosen != null:
+		_show_row.call_deferred(chosen)
+
+
+static func _worth(one: Array, wanted: String) -> int:
+	var text := str(one[1]).to_lower()
+	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else 2))
+
+
+func _show_row(row: Control) -> void:
+	if is_open() and is_instance_valid(row) and row.is_inside_tree():
+		_rows.get_parent().ensure_control_visible(row)
+
+
+func _row(one: Array, i: int) -> Button:
+	var made: Button = parts.button("", func() -> void:
+		_at = i
+		_take())
+	var about: String = look.plain(str(one[2]) if one.size() > 2 else "", 150).strip_edges()
+	var long := about.length() > 26
+	made.custom_minimum_size.y = 44 if long else 29
+	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.09) if i == _at else Color.TRANSPARENT, 8, 2))
+	var ticked: bool = _many != null and one[0] in _many
+	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 60), 14, look.INK if one[0] != null else look.SOFT, 560)
+	name.set_anchors_preset(Control.PRESET_FULL_RECT)
+	name.offset_left = 9
+	name.offset_right = -9
+	name.offset_top = 3 if long else 5
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	made.add_child(name)
+	if about != "":
+		var small: Label = look.label(about, 12, look.FAINT)
+		small.set_anchors_preset(Control.PRESET_FULL_RECT)
+		small.offset_left = 9
+		small.offset_right = -9
+		small.offset_top = 23 if long else 6
+		small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if long:
+			made.tooltip_text = look.plain(one[2], 400)
+		else:
+			small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		made.add_child(small)
+	return made
+
+
+func _lay_out() -> void:
+	var pane: Control = _over.get_child(0)
+	var scroll: ScrollContainer = _rows.get_parent()
+	var most := clampf(window._root.size.y - 180.0, 120.0, 360.0)
+	scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, most)
+	pane.size = Vector2.ZERO
+	pane.reset_size()
+	var room: Vector2 = window._root.size - Vector2(8, 8)
+	var at := Vector2(_near.position.x, _near.end.y + 5)
+	if at.y + pane.size.y > room.y and _near.position.y - 5 - pane.size.y > 8:
+		at.y = _near.position.y - 5 - pane.size.y
+	pane.position = at.min(room - pane.size).max(Vector2(8, 8))
+
+
+## Every key while the list is open. The others go on into the field.
+func key(event: InputEventKey) -> bool:
+	match event.keycode:
+		KEY_ESCAPE:
+			close()
+		KEY_ENTER, KEY_KP_ENTER, KEY_TAB:
+			_take()
+		KEY_DOWN, KEY_UP:
+			_at = clampi(_at + (1 if event.keycode == KEY_DOWN else -1), 0, maxi(_shown.size() - 1, 0))
+			_moved = true
+			_fill()
+		_:
+			_moved = false
+			return false
+	return true
+
+var _moved := false
+
+
+func _writes() -> bool:
+	return _kind in ["time", "number", "percent", "text", "anything", "sum", "name"]
+
+
+func _take() -> void:
+	var then := _done
+	var one: Variant = _shown[_at] if _at < _shown.size() else null
+	if _writes() and not (_moved or not _find.has_focus()):
+		var value: Variant = _read(_kind, _find.text)
+		if value == null:
+			_find.add_theme_color_override("font_color", EMPTY)
+			window.toast(say("blank.not_" + ("time" if _kind == "time" else "number")))
+			return
+		one = [value]
+	if one == null:
+		return
+	if _many != null:
+		if one[0] in _many:
+			_many.erase(one[0])
+		else:
+			_many.append(one[0])
+		_fill()
+		return
+	close()
+	then.call(one[0])
+
+
+func _make_new(kind: String) -> void:
+	var then := _done
+	var called := _find.text
+	close()
+	var made: Dictionary = {"value": {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
+	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
+	if id == "":
+		window.toast(window.desk.edits.why)
+	else:
+		then.call(mission.name_of(id))
+
+
+# --- Writing -------------------------------------------------------------------------------------
+
+func _as_text(kind: String, value: Variant) -> String:
+	if value == null:
+		return ""
+	if kind == "text":
+		return mission.read(value)
+	return look.clock(float(value)) if kind == "time" and (value is int or value is float) else (parts.number_text(value) if value is int or value is float else str(value))
+
+
+## What was written, as the file has it. null: it makes no sense. A sum begins with "=".
+static func _read(kind: String, text: String) -> Variant:
+	text = text.strip_edges()
+	if kind == "text":
+		return text
+	if text.begins_with("=") or text.begins_with("$"):
+		return text
+	if kind == "time":
+		var bits := text.split(":")
+		if bits.size() == 2 and bits[0].is_valid_int() and bits[1].is_valid_int() and int(bits[0]) >= 0 and int(bits[0]) < 1000 and int(bits[1]) >= 0 and int(bits[1]) < 60:
+			return "%d:%02d" % [int(bits[0]), int(bits[1])]
+		if text.is_valid_int() and int(text) >= 0 and int(text) < 60000:
+			return "%d:%02d" % [int(text) / 60, int(text) % 60]
+		return null
+	var number: Variant = int(text) if text.is_valid_int() else (text.replace(",", ".").to_float() if text.replace(",", ".").is_valid_float() else null)
+	if number != null and is_finite(number) and absf(number) < 1e9:
+		return number
+	if kind == "anything":
+		return {"on": true, "yes": true, "true": true, "off": false, "no": false, "false": false}.get(text.to_lower(), text if text != "" else null)
+	return text if kind in ["sum", "name"] and text != "" else null

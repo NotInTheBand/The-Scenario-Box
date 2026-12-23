@@ -33,7 +33,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
-- `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle.
+- `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
 - `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs.
 - `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums.
 
@@ -102,6 +102,11 @@ What to know before changing them:
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
 - The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
+- The editor's mission side (the switch Map | Mission): `mission.gd` makes every change of a trigger, group, person, talk, goal or value, through `edits`. `mission_details.gd` is the panel on the right, `sheets.gd` the lists of talks, goals and values, `trigger_sheet.gd` the frame around one trigger, `blank.gd` the coloured blanks and the searchable list.
+- A trigger is stored once and shown three ways: `trigger_lines.gd`, `trigger_nodes.gd` and `trigger_script.gd` only read it and change it through `mission.gd`. So none of them may keep anything of its own, apart from script text with a mistake in it, which changes nothing until it's right. Where a node lies is in `desk` in the scenario, and `_put_moved` lets it follow its step.
+- Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
+- Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
+- Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.
 - The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.

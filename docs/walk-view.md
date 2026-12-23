@@ -54,7 +54,7 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - In the editor only what changed is taken away and built again, once the hand has rested for a moment. What stands in or beside a changed trench is built again with it.
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
 - A building of the map that was brought down can't stand up again on the standing map. Undo then says `later`.
-- Every value of an entry is checked once more before the game gets it, although the checker has seen it.
+- Every value of an entry is checked here once more, although the checker has seen it.
 
 ## Not tried yet
 

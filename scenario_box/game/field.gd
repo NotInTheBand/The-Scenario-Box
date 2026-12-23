@@ -66,8 +66,12 @@ func game() -> Node:
 	return get_game.call()
 
 
+## "world/thing.gd", or "world/thing.gd:Part" for a class inside it.
 func script(path: String) -> GDScript:
-	if not _scripts.has(path):
+	if not _scripts.has(path) and ":" in path:
+		var outer := script(path.get_slice(":", 0))
+		_scripts[path] = outer.get_script_constant_map().get(path.get_slice(":", 1)) as GDScript if outer != null else null
+	elif not _scripts.has(path):
 		var full := "res://scripts/" + path
 		_scripts[path] = ResourceLoader.load(full) if ResourceLoader.exists(full) else null
 	return _scripts[path]

@@ -2,7 +2,7 @@ extends Node
 ## The walk view of the map editor: builds the map of a scenario in the game and lets the maker move through
 ## it, choose, place, move and turn things there. Every change goes through the shared `edits`, so undo is the
 ## same as in the map view. land.gd builds what has changed, as soon as the hand rests.
-## Messages from and to the window: docs/map.md. Nobody fights here: the battle never begins.
+## Messages from and to the window: docs/walk-view.md. Nobody fights here: the battle never begins.
 
 signal told(message: Dictionary)      # to the window
 signal log_line(text: String)

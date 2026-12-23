@@ -22,13 +22,23 @@ const NEEDS := {
 	"world/trench.gd": ["runs", "strokes", "lines", "mines", "nests", "parapets", "plan_stroke", "dig_strokes_now", "blocked_at",
 		"line_handler", "lay_line_now", "remove_line_sections", "line_crowds", "cell_of", "centre_of", "place_mine", "rebuild",
 		"can_place_nest", "plan_job", "finish_works", "remove_nest", "stake_sandbags", "parapet_near", "_cut_stroke_ground"],
+	"world/trench.gd:Stroke": ["line", "ri"],
+	"world/trench.gd:Line": ["laid"],
 	"world/trench_runs.gd": ["sdf", "remove_run"],
 	"world/trench_brush.gd": ["make", "ok_stretches", "pit_ring", "dugout_box", "style_named", "length_of", "resample", "dense", "ok_runs"],
 	"world/wall_net.gd": ["can_place", "raise_wall", "demolish", "has"],
+	"world/wire_line.gd": ["layout", "check"],
+	"world/trap_line.gd": ["layout", "check"],
+	"world/net_line.gd": ["layout", "check"],
 	"world/ditch_line.gd": [],
+	"world/sandbag_parapet.gd": ["release"],
 	"world/arena.gd": ["boxes", "buildings", "frames", "blocks", "craters", "half", "next_house_look", "_no_build", "way", "upper_slots",
 		"_spawn_building", "raise_block", "fit_refusal", "ground_free", "building_at", "box_indices_in", "remove_box", "index_now",
 		"_recull_planting_within"],
+	"world/building.gd:Building": ["centre", "rect", "fallen", "wings", "upper_slots", "is_church", "is_barn"],
+	"world/panel_block.gd": ["building", "layout", "storeys", "damage"],
+	"world/panel_layout.gd": ["sections"],
+	"world/way_field.gd": ["keep"],
 	"world/village_house.gd": ["deal", "orient"],
 	"world/building_frame.gd": ["state"],
 	"world/panel_damage.gd": ["fall_now"],
@@ -292,8 +302,8 @@ func _lay(id: String, entry: Dictionary) -> void:
 				call("_lay_" + kind, b, entry)
 
 
-# The checker has looked at every scenario that is played. But one that is just being made may have anything
-# in it, and the game believes whatever it is handed.
+# The checker has looked at every scenario that is played, but one that is just being made may have anything in
+# it. So every value is checked here once more.
 func _wrong(layer: String, entry: Dictionary) -> String:
 	var kinds: Array = map_data.kinds(layer)
 	if not kinds.is_empty() and not entry.get("kind") in kinds:

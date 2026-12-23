@@ -1195,6 +1195,23 @@ func _inner(at: String, steps, name := "", kind := "", loop := false) -> void:
 	_in_loop = before[1]
 
 
+## Whether one of these steps may take time, or leave the round early.
+func _rests(steps) -> bool:
+	return _all_steps(steps).any(func(x): return ["wait", "wait_until", "while", "talk", "send", "use", "break", "return", "end"].any(func(word): return x.has(word)) or _is(x.get("and_wait"), true))
+
+
+## How many steps these are at least when nothing holds them up, counted as the engine does: the end of a round is one, too.
+func _at_once(steps) -> int:
+	var sum := 0
+	for x in steps if steps is Array else []:
+		if x is Dictionary and x.keys() != [COMMENT]:
+			sum += 1
+			if x.has("repeat") and _is_number(x.get("times")):
+				sum += int(clampf(x.times, 0, 100)) * (_at_once(x.repeat) + 1)
+			sum = mini(sum, 1000000)
+	return sum
+
+
 ## A name for a result or a counter. "" if it can't be used.
 func _new_name(at: String, name) -> String:
 	if not r.is_name(name) or name in TAKEN:
@@ -1232,6 +1249,10 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 				_within(at + ".times", "times", step.times, about)
 				if _is_number(step.times) and not _is_whole(step.times):
 					_say("error", at + ".times", "This has to be a whole number.")
+				elif _is_number(step.times) and step.repeat is Array and not _rests(step.repeat):
+					var most: int = r.limit("steps_in_moment", 500)
+					if _at_once([step]) > most:
+						_say("warning", at, "These rounds run without a pause, and that makes more than %d steps in one moment. Then all events are stopped. Put a \"wait\" among the steps, or take fewer rounds." % most)
 			_inner(at + ".repeat", step.repeat, _new_name(at + ".as", step["as"]) if step.has("as") else "", "number", true)
 		"each":
 			var name := _new_name(at + ".as", step.get("as")) if step.has("as") else ""

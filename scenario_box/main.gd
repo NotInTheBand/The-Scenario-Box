@@ -283,7 +283,8 @@ func _edit_said(message: Dictionary) -> void:
 
 
 func _walk_told(message: Dictionary) -> void:
-	if message.m == "left" and editor.is_open():
+	# After a map that couldn't be built the game's menu is back, too.
+	if message.m in ["left", "problem"] and editor.is_open():
 		menu.hide_new()
 	editor.hear(message)
 

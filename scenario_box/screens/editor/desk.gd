@@ -48,6 +48,8 @@ var grid := 5.0
 var pointer_inside := false
 
 var make_edits: Callable
+## Called before something else is chosen: a field that is still being filled in belongs to what was chosen until now.
+var before_choosing: Callable
 ## Turns "@bridge.title" into words. May be empty.
 var words_of: Callable
 ## Pixels for a metre, as the map is shown now.
@@ -272,6 +274,9 @@ func choose(which: Array) -> void:
 	var now := which.filter(func(id: String) -> bool: return entry(id) != null)
 	if now == chosen:
 		return
+	if before_choosing.is_valid():
+		before_choosing.call()
+		now = now.filter(func(id: String) -> bool: return entry(id) != null)
 	chosen = now
 	spots = []
 	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return row_of(id) == layer):
@@ -321,8 +326,13 @@ func chosen_locked() -> bool:
 	return chosen.any(is_locked)
 
 
+## What can be taken elsewhere. A ruin stays with its building, because that comes from the map.
+func movable() -> Array:
+	return chosen.filter(func(id: String) -> bool: return layer_of(id) != "changes")
+
+
 func can_turn() -> bool:
-	if chosen.is_empty() or chosen_locked() or not chosen.any(func(id: String) -> bool: return not points_of(id).is_empty()):
+	if movable().is_empty() or chosen_locked() or not chosen.any(func(id: String) -> bool: return not points_of(id).is_empty()):
 		return false
 	return chosen.size() > 1 or layer_of(chosen[0]) == "groups" or shape_of(chosen[0]) in ["line", "area", "box"] or map_data.fields_of(layer_of(chosen[0]), entry(chosen[0])).has("facing")
 
@@ -452,7 +462,8 @@ func add_with_tool(at: Vector2) -> String:
 		return ""
 	if is_mission(tool.layer):
 		return _add_to_mission(entry_with_tool(PackedVector2Array([at])))
-	own(tool.layer)
+	if not own(tool.layer):
+		return ""
 	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
 
 
@@ -471,7 +482,9 @@ func add_line_with_tool(line: PackedVector2Array) -> void:
 		return
 	var made := entry_with_tool(line)
 	edits.begin(say("do.add", {"what": kind_name(tool.layer, tool.kind)}))
-	own(tool.layer)
+	if not own(tool.layer):
+		edits.cancel()
+		return
 	var id: String = _add_to_mission(made) if is_mission(tool.layer) else edits.add(tool.layer, made)
 	if id == "":
 		tell(edits.why)
@@ -521,12 +534,18 @@ func change_house(house: Dictionary) -> void:
 # --- Changing ------------------------------------------------------------------------------------
 
 ## Land that comes from the code can't be changed there. So the first change copies its layer into the scenario.
-func own(which: String) -> void:
+## False while nobody knows what the map's own land looks like, because then the copy would be empty and all of it gone.
+func own(which: String) -> bool:
 	if is_drawn(which) or is_mission(which):
-		return
+		return true
 	var n := which.substr(LAND.length())
+	if not code_land.has(n) and str(edits.scenario.get("map", {}).get("code", "")) != "":
+		edits.why = ""
+		tell(say("hint.land_unknown"))
+		return false
 	edits.take_over(which, {"country": {n: code_land.get(n, {})}})
 	tell(say("hint.now_yours", {"layer": say("layer." + which)}))
+	return true
 
 
 ## Land from the code gives way to what is drawn: a new river makes the game lay the roads anew. Who wants
@@ -602,19 +621,29 @@ func remove() -> void:
 
 
 func turn(degrees: float) -> void:
-	do(say("do.turn"), func(all: Array) -> void:
+	_do_moving(say("do.turn"), func(all: Array) -> void:
 		loosen_chosen(true)
 		edits.turn(all, degrees, bounds_of_chosen().get_center()))
 
 
 func mirror() -> void:
-	do(say("do.mirror"), func(all: Array) -> void:
+	_do_moving(say("do.mirror"), func(all: Array) -> void:
 		loosen_chosen()
 		edits.mirror(all, bounds_of_chosen().get_center()))
 
 
+# As `do`, for what takes things elsewhere.
+func _do_moving(text: String, how: Callable) -> void:
+	if chosen.is_empty():
+		return
+	if movable().is_empty():
+		tell(say("hint.ruin_stays"))
+		return
+	do(text, func(_all: Array) -> void: how.call(movable()))
+
+
 func nudge(by: Vector2) -> void:
-	do(say("do.move", {"count": chosen.size()}), func(all: Array) -> void:
+	_do_moving(say("do.move", {"count": movable().size()}), func(all: Array) -> void:
 		loosen_chosen()
 		edits.move(all, by))
 
@@ -721,12 +750,13 @@ func give_back(which: String) -> void:
 func copy() -> Dictionary:
 	if chosen.is_empty():
 		return {}
-	var from: Array = chosen.filter(func(id: String) -> bool: return edits.entry(id) != null)
-	if from.size() < chosen.size():
-		# A copy of something that comes from the code: take it from a scenario of its own.
-		var other = make_edits.call({"map": {"country": code_land.duplicate(true)}, "sides": edits.scenario.get("sides", {})})
-		return other.copy(chosen.filter(func(id: String) -> bool: return edits.entry(id) == null))
-	return edits.copy(from)
+	if chosen.all(func(id: String) -> bool: return edits.entry(id) != null):
+		return edits.copy(chosen)
+	# Some of it comes from the code: take it from a scenario of its own in which that land is drawn, too.
+	var map: Dictionary = edits.scenario.get("map", {}).duplicate()
+	map["country"] = code_land.duplicate()
+	map.country.merge(edits.scenario.map.country if edits.scenario.map.get("country") is Dictionary else {}, true)
+	return make_edits.call({"map": map, "sides": edits.scenario.get("sides", {})}).copy(chosen)
 
 
 func sides_for_piece() -> Dictionary:
@@ -751,8 +781,9 @@ func place_piece(piece: Dictionary, at: Vector2, degrees: int, mirrored: bool) -
 			return []
 	edits.begin(say("do.place", {"what": look.plain(piece.get("name", ""), 40)}))
 	for part in piece.get("country", {}) if piece.get("country") is Dictionary else {}:
-		if not piece.country[part].is_empty():
-			own(LAND + part)
+		if not piece.country[part].is_empty() and not own(LAND + part):
+			edits.cancel()
+			return []
 	var made: Array = edits.place(piece, at, degrees, mirrored, sides_for_piece())
 	if made.is_empty():
 		edits.cancel()

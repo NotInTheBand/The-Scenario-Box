@@ -92,6 +92,9 @@ func _order() -> void:
 	_check("towns show their names", got.towns.old_mill.shown == "Old Mill" and got.towns.ford.shown == "The Ford" and got.towns.hill.shown == "Hill")
 	m.free()
 	_check("the scenario itself isn't changed", country.starts.keys() == ["a", "b", "c"] and not country.towns.ford.has("shown"))
+	# The players' side is the game's first one, also when it stands second in the scenario.
+	_check("the players' side comes first", m.first_first({"east": {"led_by": "ai"}, "west": {"led_by": "players"}}) == ["west", "east"])
+	_check("otherwise the order stays", m.first_first({"a": {"led_by": "ai"}, "b": {}}) == ["a", "b"] and m.first_first(null) == [])
 
 
 func _half_done() -> void:

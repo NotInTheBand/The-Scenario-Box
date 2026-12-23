@@ -407,30 +407,61 @@ func _blanks(e: Dictionary) -> void:
 	_tall(say("own.blanks"), made)
 
 
-# Its steps name it with a $, so they change with it.
+# Its steps name it with a $ or in a sum, and whoever uses the step names it as a field. All of them change with it.
 func _rename_blank(from: String, text: String) -> void:
 	var to := ""
 	for c in text.strip_edges().to_lower().replace(" ", "_").left(30):
 		to += c if c in "abcdefghijklmnopqrstuvwxyz0123456789_" else ""
 	var e: Dictionary = mission.entry(_id)
-	if to == "" or to[0] in "0123456789_" or e.blanks.has(to):
+	if to == "" or to[0] in "0123456789_" or e.blanks.has(to) or mission.all_of("values").has(to):
 		window._details.fill()
 		return
 	var blanks := {}
 	for n in e.blanks:
 		blanks[to if n == from else n] = e.blanks[n]
-	_change({"blanks": blanks, "do": _replaced(e.get("do", []), "$" + from, "$" + to)})
+	if desk.chosen_locked():
+		desk.tell(say("hint.locked"))
+		return
+	var step: String = mission.name_of(_id)
+	mission._as_one(say("do.change_one", {"what": mission.title(_id)}), func() -> void:
+		mission.change(_id, {"blanks": blanks, "do": _renamed(e.get("do", []), from, to)})
+		for part in ["events", "own_steps"]:
+			for n in mission.all_of(part):
+				var user: Variant = mission.entry("%s.%s" % [part, n])
+				var now: Variant = _filled_as(user, step, from, to)
+				if user != null and JSON.stringify(now) != JSON.stringify(user):
+					mission.put("%s.%s" % [part, n], now))
 
 
-static func _replaced(value: Variant, from: String, to: String) -> Variant:
+static func _renamed(value: Variant, from: String, to: String) -> Variant:
 	if value is Array:
-		return value.map(func(one: Variant) -> Variant: return _replaced(one, from, to))
+		return value.map(func(one: Variant) -> Variant: return _renamed(one, from, to))
 	if value is Dictionary:
 		var out := {}
 		for key in value:
-			out[key] = _replaced(value[key], from, to)
+			out[key] = _renamed(value[key], from, to)
 		return out
-	return to if value is String and value == from else value
+	if value is String and value.begins_with("="):
+		# Every second piece stands between quotes, so it is a text or a name.
+		var pieces: PackedStringArray = value.split("\"")
+		var name := RegEx.create_from_string("(?<![\\w.])%s(?!\\w|\\s*\\()" % from)
+		for i in range(0, pieces.size(), 2):
+			pieces[i] = name.sub(pieces[i], to, true)
+		return "\"".join(pieces)
+	return "$" + to if value is String and value == "$" + from else value
+
+
+# The same with another name for one blank wherever this own step is used.
+static func _filled_as(value: Variant, step: String, from: String, to: String) -> Variant:
+	if value is Array:
+		return value.map(func(one: Variant) -> Variant: return _filled_as(one, step, from, to))
+	if value is Dictionary:
+		var out := {}
+		var uses: bool = value.get("use") is String and value.use == step
+		for key in value:
+			out[to if uses and key is String and key == from else key] = _filled_as(value[key], step, from, to)
+		return out
+	return value
 
 
 # --- A step or a condition -----------------------------------------------------------------------

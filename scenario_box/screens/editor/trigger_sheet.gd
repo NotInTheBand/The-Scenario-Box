@@ -105,6 +105,18 @@ func hint() -> String:
 	return now().hint()
 
 
+## What was typed as a script a moment ago counts now.
+func settle() -> void:
+	if _views.has("script"):
+		_views.script.settle()
+
+
+## Another mission is open now.
+func forget() -> void:
+	if _views.has("script"):
+		_views.script.forget()
+
+
 ## Mistakes at this spot or inside it, the worst first. Inside a step, those of the steps in it belong to them.
 func problems_at(spot: String, whole := false) -> Array:
 	return window.found.filter(func(f: Dictionary) -> bool:
@@ -477,15 +489,13 @@ func set_aside(spot: String) -> void:
 func as_text(steps: Array) -> String:
 	if window.script_text == null:
 		return JSON.stringify(steps, "  ")
-	window.script_text.know(desk.edits.scenario)
-	return window.script_text.write({"own_steps": {"copied": {"blanks": {}, "do": steps}}})
+	return window.script_now().write({"own_steps": {"copied": {"blanks": {}, "do": steps}}})
 
 
 func paste(text: String) -> void:
 	var steps := []
 	if window.script_text != null and text.length() < 100000:
-		window.script_text.know(desk.edits.scenario)
-		var got: Dictionary = window.script_text.read(text)
+		var got: Dictionary = window.script_now().read(text)
 		if got.found.is_empty():
 			for one in got.own_steps.values() + got.events.values():
 				steps.append_array(one.get("do", []))

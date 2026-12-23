@@ -264,7 +264,7 @@ func order_for(before: Dictionary, now: String) -> Dictionary:
 
 func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
 	var about: Dictionary = mission.words.get("orders", {}).get(str(order.get("do")), {})
-	var kinds: Dictionary = tell.fields("order", "steps")
+	var kinds: Dictionary = tell.fields("order", "steps", order)
 	var needs: Array = about.get("needs", [])
 	for key in needs + about.get("may", []):
 		if not kinds.has(key):

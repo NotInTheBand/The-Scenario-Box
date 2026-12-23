@@ -1057,7 +1057,7 @@ resume("patrol")
 
 #### `nearest`
 
-Finds the group of these that is closest to the place. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`.
+Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1358,7 +1358,7 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 | `at` | [x, z] | The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south. |
 | `radius` | number | How far it reaches, in metres. |
 | `path` | [[x, z], ...] | The points of a path. |
-| `around` | who | Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard. |
+| `around` | who | Instead of `at`: goes where this group or person goes, and stays where they fell. With `hold` it makes a bodyguard. |
 | `seen_by` | group | Instead of `at`: where this group last noticed an enemy. Doesn't exist before that. |
 
 ```json
@@ -1395,9 +1395,9 @@ The `do` of an order.
 
 | Word | Meaning | Needs |
 | --- | --- | --- |
-| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. | `place` or `along` |
+| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Stay in the place and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `hold` | Go to the place, stay there and fight from it. `spread` is how far they may go, in metres. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

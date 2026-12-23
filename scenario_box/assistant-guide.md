@@ -1,9 +1,9 @@
 <!-- Made by dev/assistant_guide.py from dev/guide.md and format/words.json. Don't change it here. -->
 # Write a scenario for The Scenario Box: guide for AI assistants
 
-You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page.
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game.
 
-**If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then. This page still tells you what a mission can hold.
+**If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then.
 
 **The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check here still has to be tried in the game, because you can't see the map or judge a fight.
 
@@ -31,7 +31,7 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
-The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. You decide the plan, not the footsteps. So write events that react to what happened, not to the second in which you hope it will happen.
+The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. So write events that react to what happened, not to the second in which you hope it will happen.
 
 ## How to work
 
@@ -217,7 +217,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 
 - `all`, `any` and `not` can be put inside each other.
 - **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
-- **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break ("the enemy has held the farm for 30 seconds"). The step `wait`: it has happened, now give it a moment.
+- **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break. The step `wait`: it has happened, now give it a moment.
 - **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, and neither does an order for a group that isn't on the field.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
 - **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.

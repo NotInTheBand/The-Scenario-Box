@@ -252,6 +252,22 @@ class Mark extends Control:
 				draw_arc(c, s * 0.5 - 1.0, 0, TAU, 28, colour, 1.6, true)
 
 
+## How long a scenario takes and for how many it is, in one line. `entry` as on the page.
+func facts(entry: Dictionary) -> String:
+	var out := PackedStringArray()
+	if int(entry.get("minutes", 0)) > 0:
+		out.append(say("page.minutes", {count = int(entry.minutes)}))
+	var players: Array = entry.get("players", [])
+	if players.size() > 0:
+		var most := int(players.max())
+		if most <= 1:
+			out.append(say("page.one_player"))
+		else:
+			var least := int(players.min())
+			out.append(say("page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
+	return "   ·   ".join(out)
+
+
 static func clock(seconds: float) -> String:
 	var whole := maxi(ceili(seconds), 0)
 	if whole >= 3600:

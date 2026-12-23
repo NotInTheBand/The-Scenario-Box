@@ -102,9 +102,11 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
 6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
-7. "Play again" leads back to the lobby, for the host to start once more.
+7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 
-If the host leaves, the lobby closes for all: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.
+While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
+
+If the host leaves, the lobby closes for all, so the window asks first when others are there: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.
 
 ## Between window and `online.gd`
 

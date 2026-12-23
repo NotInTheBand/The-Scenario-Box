@@ -9,6 +9,7 @@ extends CanvasLayer
 ##   mods               names of other mods it needs
 ##   problems           why it can't be played; empty when it can
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
+##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, endings: [{title, seen}]}, may be missing
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
@@ -160,7 +161,7 @@ func _row(entry: Dictionary, i: int) -> Button:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	both.add_child(title)
 	var bad := not (entry.get("problems", []) as Array).is_empty()
-	var state: Label = look.label(_state(entry), 13, look.WARN if bad else look.FAINT, 480)
+	var state: Label = look.label(_state(entry), 13, look.WARN if bad or entry.has("stopped") else look.FAINT, 480)
 	state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	both.add_child(state)
 	if not bad and _progress(entry).get("won", false):
@@ -186,7 +187,9 @@ func _was_double(i: int) -> bool:
 
 func _state(entry: Dictionary) -> String:
 	if not (entry.get("problems", []) as Array).is_empty():
-		return look.say("state.problem")
+		return look.say("state.problem" if (entry.get("lacks", []) as Array).is_empty() else "state.lacks")
+	if entry.has("stopped"):
+		return look.say("state.stopped")
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
@@ -258,7 +261,7 @@ func _sheet(entry: Dictionary) -> Control:
 	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(story)
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
-	story.add_child(look.label(_facts(entry), 14, look.GOLD, 520))
+	story.add_child(look.label(look.facts(entry), 14, look.GOLD, 520))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
 
@@ -266,7 +269,11 @@ func _sheet(entry: Dictionary) -> Control:
 	var side: VBoxContainer = look.column(8)
 	side.custom_minimum_size.x = 270
 	halves.add_child(side)
-	if problems.is_empty():
+	if problems.is_empty() and entry.has("stopped"):
+		side.custom_minimum_size.x = 380
+		side.add_child(look.heading(look.say("page.stopped"), look.WARN))
+		side.add_child(look.paragraph(entry.stopped, 6, 14, look.INK))
+	elif problems.is_empty():
 		_add_progress(side, _progress(entry))
 	else:
 		side.custom_minimum_size.x = 380
@@ -303,21 +310,6 @@ func _sheet(entry: Dictionary) -> Control:
 	go.pressed.connect(_play)
 	foot.add_child(go)
 	return sheet
-
-
-func _facts(entry: Dictionary) -> String:
-	var out := PackedStringArray()
-	if int(entry.get("minutes", 0)) > 0:
-		out.append(look.say("page.minutes", {count = int(entry.minutes)}))
-	var players: Array = entry.get("players", [])
-	if players.size() > 0:
-		var most := int(players.max())
-		if most <= 1:
-			out.append(look.say("page.one_player"))
-		else:
-			var least := int(players.min())
-			out.append(look.say("page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
-	return "   ·   ".join(out)
 
 
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
@@ -390,6 +382,7 @@ func _show_empty() -> void:
 func _play() -> void:
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
+		entry.erase("stopped")
 		play.emit(entry.pack, entry.scenario)
 
 

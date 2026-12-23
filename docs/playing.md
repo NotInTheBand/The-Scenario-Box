@@ -1,0 +1,67 @@
+# What a player goes through
+
+Every way through the player's half of the Box, step by step, for people who change it. The editor isn't here. The messages behind the steps are in [messages.md](messages.md), playing together in [together.md](together.md).
+
+**Not tried in the real game yet (December 2026).** The screens and the whole way were tried with made-up scenarios, lobbies and battles.
+
+## What holds everywhere
+
+- **Never a dead end.** Each screen has a button that leads on or back, for guests too, and Esc goes one step back.
+- **Never silence.** Whatever takes longer than a moment says what it waits for.
+- **Name the reason where the player looks.** What went wrong stands beside the scenario that it's about, in words that say what to do next.
+- **Keep the player's place.** Whoever comes back finds the same scenario chosen.
+- **Ask only before something is lost** or others are affected, and only once.
+
+## 1. Choose
+
+1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
+2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
+3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
+4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
+5. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
+
+## 2. Start
+
+1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
+3. The line goes with the first message of the story, or once the battle has run for a second.
+4. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+
+## 3. In battle
+
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people.
+2. A choice shows its answers, how long there is, and what counts if nobody answers.
+3. The game's own pause menu leads to the main menu.
+
+Still rough: a missed talk can't be read again, and nothing leads from the pause back to the page or to the start of the mission.
+
+## 4. The end
+
+1. Won or lost, the text of the ending, goals, time and losses.
+2. Alone: Scenarios, Play again, Main menu. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
+3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
+
+Still rough: best times and endings found earlier are missing here. Campaigns can be written, but nothing leads from one mission to the next yet.
+
+## 5. Find a lobby and join
+
+1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
+2. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
+3. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
+4. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host.
+
+## 6. Host
+
+1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
+2. The lobby shows roles taken, and how many are ready. The host can start at any time.
+3. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+
+## 7. Leave a battle and come back
+
+1. A guest who leaves is back in the lobby and finds **Join the battle** there, with the same role.
+2. If the host leaves, the lobby closes for everybody, because only the host's computer has the story.
+3. A scenario that came from another player is on the page afterwards, with **Keep** and **Delete**. If it isn't kept, it goes by itself after some days.
+
+## Trying it
+
+`dev/screens` goes through these screens without the game (`main.tscn` alone, `together.tscn` with others) and saves pictures. After a change to a step here, change its try there as well.

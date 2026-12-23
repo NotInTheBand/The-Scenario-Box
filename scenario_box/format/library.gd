@@ -96,6 +96,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 		e["minutes"] = int(s.minutes)
 	if s.has("tried_with"):
 		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
+	e["seats"] = s.get("seats", {}).size()
 	e["plan"] = {"id": place.name + "/" + n, "places": s.get("places", {}), "groups": s.get("groups", {}), "side": _side(s), "goals": _goal_places(s)}
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():

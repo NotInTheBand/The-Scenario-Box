@@ -123,6 +123,7 @@ What to know before changing them:
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
 - "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. What `carry` in a campaign says about people isn't followed yet.
+- `format/campaign.gd` keeps how far a campaign has come, in `user://scenario_box/campaigns.json`. Nothing in that file is trusted. Only the mission at which the campaign stands takes it further, so that playing an old one again costs nobody their place.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.

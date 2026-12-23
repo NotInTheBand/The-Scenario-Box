@@ -4,7 +4,7 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
-##   next (title of the next mission) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" begins it anew) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
 
 signal chosen(what: String)
@@ -108,6 +108,9 @@ func _ready() -> void:
 		all.add_child(tips.line("war"))
 
 	all.add_child(look.gap(36))
+	if ending.has("anew"):
+		all.add_child(look.paragraph(look.say("end.anew", {title = ending.anew}), 2, 14, look.SOFT))
+		all.add_child(look.gap(12))
 	var foot: HBoxContainer = look.row(12)
 	all.add_child(foot)
 	if not ending.get("may", true):

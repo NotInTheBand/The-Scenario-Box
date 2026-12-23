@@ -55,6 +55,7 @@ func library() -> RefCounted:
 	lib.load_part = func(path): return load(HOME + path)
 	lib.words_list = words
 	lib.progress_file = HERE + "/progress.json"
+	lib.campaign_file = HERE + "/campaigns.json"
 	return lib
 
 
@@ -292,6 +293,47 @@ func test_next_mission() -> void:
 	list[1].erase("ours")
 	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "last", "the next of the same mod")
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
+
+
+func test_campaign_is_kept() -> void:
+	var lib := library()
+	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"
+	var reader = lib.reader_for(pack)
+	var id := "night_bridge"
+	var c = lib.campaign()
+	var ends := func(scenario: String, won: bool, remember: Dictionary) -> void:
+		var playing: Dictionary = {"pack": pack, "scenario": scenario}.merged(c.start_of(id, reader, scenario))
+		c.ended(id, reader, c.leads(playing, reader, "won" if won else "lost", won, remember), remember)
+	same(c.start_of(id, reader, "bridge"), {}, "before the first mission")
+	ends.call("long_way", true, {})
+	same(read(c.file) if FileAccess.file_exists(c.file) else null, null, "a later mission played by itself begins no campaign")
+	ends.call("bridge", false, {"trucks_saved": 1.0})
+	same(c.where(id, reader), {}, "after a defeat that has to be tried again")
+	ends.call("bridge", true, {"bridge_blown": true, "trucks_saved": 3.0})
+	same(library().campaign().start_of(id, reader, "long_way"), {"campaign": "night_bridge", "mission": "long_way", "remember": {"bridge_blown": true, "trucks_saved": 3.0}}, "what the next game knows")
+	var page: Array = lib.entries([{"folder": pack, "name": "x"}], [])
+	same(page.filter(func(e): return e.has("campaign")).map(func(e): return e.scenario), ["long_way"], "where the page shows it")
+	var step: Dictionary = c.leads({"pack": pack, "scenario": "bridge"}, reader, "won", true, {})
+	same(c.anew(id, reader, step), "long_way", "what the first mission again would leave")
+	ends.call("bridge", true, {"bridge_blown": false})
+	same(c.where(id, reader)["night_bridge"].remember.bridge_blown, true, "after the first mission again")
+	ends.call("long_way", false, {"bridge_blown": false})
+	same(c.where(id, reader)["night_bridge"].remember.bridge_blown, true, "after a defeat in the second")
+	ends.call("long_way", true, {})
+	same(c.where(id, reader), {}, "after the last mission")
+	# Older or damaged: harmless, and the next victory writes it anew.
+	var good := {"mission": "long_way", "remember": {}, "last": 5.0}
+	for odd in ["", "{", "[]", "null", "7", JSON.stringify({"night_bridge/night_bridge": 3}), JSON.stringify({"night_bridge/night_bridge": {"mission": 3, "remember": {}}}),
+			JSON.stringify({"night_bridge/night_bridge": good.merged({"mission": "gone"}, true)}), JSON.stringify({"night_bridge/night_bridge": good.merged({"remember": []}, true)})]:
+		put(c.file, odd)
+		same(c.where(id, reader), {}, "with %s in the file" % odd)
+	ends.call("bridge", true, {})
+	same(c.where(id, reader).keys(), ["night_bridge"], "a damaged file is written anew")
+	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "last": "x", "remember": {"bridge_blown": 1, "trucks_saved": 99, "strange": true}}, "other/one": 5}')
+	same(c.where(id, reader)["night_bridge"], {"mission": "long_way", "scenario": "long_way", "remember": {"trucks_saved": 5.0}, "last": 0.0}, "values that don't fit")
+	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "remember": {"trucks_saved": 1e999}}}')
+	same(c.where(id, reader)["night_bridge"].remember, {}, "a number without end")
+	catcher.errors.clear()          # Godot itself complains about that number
 
 
 ## On a full disk nothing is lost, and the player hears of it.

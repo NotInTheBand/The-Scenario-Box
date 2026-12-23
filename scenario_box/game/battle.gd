@@ -765,17 +765,17 @@ func _order(n: String, message: Dictionary) -> void:
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
+	if what == "stop":
+		if _groups[n].owner in ["ai", "frozen"]:
+			_set_owner(n, "story", "")
+		field.stay(_units(n))
+		return _done(o.id)
 	if what == "ride" and (not _groups.has(o.vehicle) or field.able(_groups[o.vehicle].vehicles).is_empty()):
 		return _failed(o.id, "no_room", "The vehicle isn't there.")
 	if message.has("along"):
 		for p in _s.places[message.along].path:
 			o.way.append(Vector3(p[0], 0.0, p[1]))
-		# Begin with the point after the nearest one, instead of walking back to the start.
-		var here: Vector3 = field.middle(on)
-		for i in o.way.size():
-			if here.distance_to(o.way[i]) < here.distance_to(o.way[o.leg]):
-				o.leg = i
-		o.leg = mini(o.leg + (1 if here.distance_to(o.way[o.leg]) < NEAR else 0), o.way.size() - 1)
+		o.leg = _next_point(o.way, field.middle(on))
 	elif not what in ["ride", "unload"]:
 		var aim := _aim(message)
 		if aim.is_empty():
@@ -793,6 +793,21 @@ func _order(n: String, message: Dictionary) -> void:
 	_orders[n] = o
 	o.out_first = what != "ride" and what != "unload" and not field.aboard(_groups[n].men).is_empty()
 	_give(n, o)
+
+
+# Where on a path to begin: the end of the stretch they are nearest to, instead of walking back.
+# Whoever is before its first point goes there first.
+static func _next_point(way: Array, here: Vector3) -> int:
+	var at := Vector2(here.x, here.z)
+	var flat := func(i: int) -> Vector2: return Vector2(way[i].x, way[i].z)
+	var leg := 0
+	var least := INF
+	for i in way.size() - 1:
+		var on_it := Geometry2D.get_closest_point_to_segment(at, flat.call(i), flat.call(i + 1))
+		if at.distance_to(on_it) < least - 0.01:
+			least = at.distance_to(on_it)
+			leg = i if on_it.is_equal_approx(flat.call(i)) else i + 1
+	return leg + 1 if leg < way.size() - 1 and at.distance_to(flat.call(leg)) < NEAR else leg
 
 
 # Gives the order for the leg that is next, or once more.

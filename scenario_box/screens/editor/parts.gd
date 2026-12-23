@@ -353,6 +353,8 @@ class Sign extends Control:
 			"good":
 				draw_arc(Vector2(9, 9), 7, 0, TAU, 28, colour, 1.4, true)
 				_line([[5.6, 9.2], [8, 11.6], [12.6, 6.6]])
+			"open":
+				draw_arc(Vector2(9, 9), 7, 0, TAU, 28, colour, 1.4, true)
 			"fit":
 				_line([[2, 6], [2, 2], [6, 2]]); _line([[12, 2], [16, 2], [16, 6]])
 				_line([[16, 12], [16, 16], [12, 16]]); _line([[6, 16], [2, 16], [2, 12]])

@@ -321,14 +321,23 @@ func as_pack(scenario: Dictionary) -> RefCounted:
 	return made
 
 
-## What the checker for whole packs says about the open scenario: {"reader", "found"}. The window and an assistant share it.
+## What the checker for whole packs says about the open scenario: {"reader", "checker", "found"}. The window and an assistant share it.
 func check_all(scenario: Dictionary) -> Dictionary:
 	var reader := as_pack(scenario)
 	var checker: RefCounted = load_part.call("format/checker.gd").new()
 	checker.setup(reader, load_part)
 	checker.check()
 	var file := "scenarios/%s.json" % check_name()
-	return {"reader": reader, "found": reader.found.filter(func(f: Dictionary) -> bool: return f.file == file)}
+	return {"reader": reader, "checker": checker, "found": reader.found.filter(func(f: Dictionary) -> bool: return f.file == file)}
+
+
+## The open scenario, ready to be played as it is, without a file: {"reader", "wrong"}, where `wrong` holds what stops it.
+## Written and read once, so that a battle gets the same as from a file.
+func to_play(scenario: Dictionary) -> Dictionary:
+	var as_read: Variant = JSON.parse_string(writer.to_text(scenario))
+	var made := check_all(as_read if as_read is Dictionary else {})
+	# A campaign of the pack names scenarios that aren't open here.
+	return {"reader": made.reader, "wrong": made.checker.stops(check_name()).filter(func(f: Dictionary) -> bool: return not f.file.begins_with("campaigns/"))}
 
 
 ## How many of these a scenario may have.

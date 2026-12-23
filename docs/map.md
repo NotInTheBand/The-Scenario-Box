@@ -133,6 +133,7 @@ From the map window to the game layer:
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
 | `survey` | `ask` (a number), `map` | Look at this map without building it. A newer `ask` replaces an older one |
+| `play` | `reader`, `scenario` | Start this battle. The window has checked it, and waits behind it (`step_aside`, `come_back` in `editor.gd`) |
 | `settings` | | Which settings a new map can have |
 | `roll` | `ask`, `settings`, perhaps `code` | Make a map from settings, or look for the one that a typed code really gives |
 
@@ -145,6 +146,7 @@ From the game layer to the map window:
 | `rolled` | `ask`, `code`, `survey` | `code` is the one to keep |
 | `loading` | `part`, `share` | As for a battle |
 | `problem` | `ask`, `text` | It didn't work, in words for the player |
+| `played` | `text`, or `ended`, `won`, `seconds`, `never_ran` | Back from `play`. With a `text`, it says why the battle didn't start or stopped |
 
 What the walk view and the map window say to each other is on a page of its own, [walk-view.md](walk-view.md).
 

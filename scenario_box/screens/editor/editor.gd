@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "first_steps"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -128,6 +128,19 @@ func open() -> void:
 		close()
 		closed.emit())
 	add_child(window)
+
+
+## A battle is tried. The window stays as it is behind it, and hears and shows nothing until `come_back`.
+func step_aside() -> void:
+	if window != null:
+		window.visible = false
+		window.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func come_back() -> void:
+	if window != null:
+		window.process_mode = Node.PROCESS_MODE_ALWAYS
+		window.visible = true
 
 
 func hear(message: Dictionary) -> void:

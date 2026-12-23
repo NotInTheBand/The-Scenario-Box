@@ -16,6 +16,8 @@ Main menu, **Scenarios**, **Build your own**.
 
 **Still open:** the list shows only names, so an example doesn't say what it teaches. A scenario of one's own can't be copied, thrown away or shown in its folder from here.
 
+In a new mission a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
+
 ## 2. The map
 
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
@@ -24,8 +26,6 @@ Main menu, **Scenarios**, **Build your own**.
 4. **Walk through it** builds the map in the game in about half a minute. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
-
-**Still open:** the editor opens with trenches, although most people want to place soldiers next. Nothing says that the switch **Mission** comes now.
 
 ## 3. Who is there
 
@@ -65,13 +65,16 @@ The list of problems at the lower right follows every change. A click leads to t
 
 **Still open:** what triggers do can be tried without a battle (a dry run), but only by Claude and with the command in [`box.gd`](../scenario_box/box.gd), not in the window.
 
-## 8. Save and play
+## 8. Play and save
 
-1. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
-2. **Scenarios**, **Back to Scenarios**, look for it under "Made by you", Play, about half a minute of loading.
-3. Back from the battle, they are on the Scenarios page. Build your own, find the scenario, find the place where they were.
+1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead.
+2. In the battle, a bar at the top has **Start again** and **Back to the editor**. The closing screen offers the same two. Leaving through the game's own menu leads back, too.
+3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran.
+4. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
 
-**Still open:** this round is what a maker does most often, and it takes six clicks and two loads each time. A **Play it** in the editor that leads back to it is the largest gap.
+A try doesn't count as progress on the Scenarios page.
+
+**Still open:** every try loads the map again, also if only a trigger was changed. A try always begins at the start, so a late part of a long mission takes long to reach.
 
 ## 9. Share
 

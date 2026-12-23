@@ -254,6 +254,7 @@ func _battle() -> void:
 	_check("after a defeat it is Again", said == [{m = "again"}])
 	screens.end_scenario()
 	await _end_with_others(data)
+	await _tried_from_the_editor(data)
 	await _left_in_the_middle()
 
 
@@ -268,6 +269,33 @@ func _end_with_others(data: Dictionary) -> void:
 		await _key(KEY_ENTER)
 		_check("one button, back to the lobby (host: %s)" % host, screens._ending._buttons.size() == 1 and said == [{m = "leave", then = "page"}])
 		screens.end_scenario()
+
+
+# A battle that the maker started from the editor: a bar with the way back, also at the end.
+func _tried_from_the_editor(data: Dictionary) -> void:
+	screens.begin_scenario({data = data, people = {}, seat = "first", testing = true})
+	screens.show({m = "line", t = 60, talk = "x", line = 1, who = "voice", say = "You have ten minutes to leave our bridge.", by = "radio", seconds = 4.0})
+	screens.tick(75.0)
+	await _wait(0.4)
+	await _shot("11h-trying-it")
+	var buttons: Array = screens._testing._buttons
+	said.clear()
+	await _click(buttons[0].get_global_rect().get_center())
+	_check("while trying it, it can be started again", said == [{m = "again"}] and buttons.all(func(b: Button) -> bool: return b.disabled))
+	screens.end_scenario()
+	screens.begin_scenario({data = data, people = {}, seat = "first", testing = true})
+	await _wait(0.2)
+	said.clear()
+	await _click(screens._testing._buttons[1].get_global_rect().get_center())
+	_check("and left for the editor", said == [{m = "leave", then = "editor"}])
+	screens.show({m = "end", t = 192, result = "won", ending = "won", seconds = 192, goals = {take = "done"}})
+	await _wait(0.7)
+	await _shot("11i-end-of-a-try")
+	_check("the closing screen takes the bar's place", screens._testing == null and screens._ending._buttons.size() == 2)
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("its first button leads to the editor", said == [{m = "leave", then = "editor"}])
+	screens.end_scenario()
 
 
 func _waits() -> String:

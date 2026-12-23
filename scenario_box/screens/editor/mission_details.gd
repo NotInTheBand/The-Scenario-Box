@@ -180,6 +180,9 @@ func _mission() -> void:
 	if saved:
 		_all.add_child(parts.button(say("share.folder"), func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(window.files.folder), true)))
 	_all.add_child(look.gap(4))
+	if window.first_steps.hidden or window.played:
+		_all.add_child(parts.button(say("next.show"), window.first_steps.hide.bind(false)))
+		_all.add_child(look.gap(4))
 	_heading(say("info.keys"))
 	for i in range(1, 9):
 		window._details.key_line(say("mission.key_%d" % i))

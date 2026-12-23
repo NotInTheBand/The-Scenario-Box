@@ -200,7 +200,7 @@ the_well/
 
 - The folder's name and `id` in `mod.json` are the same.
 - Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
-- **Names** are small letters, digits and `_`, and begin with a letter. A group, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
+- **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
 - JSON has no comments. Any entry may have a `"note"` for yourself. Other people who get the scenario can read it.
@@ -406,11 +406,13 @@ A group is one or more units that you name and order together. Every group has o
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
+- **To stop somebody on the way,** order `stop`, and `resume` when they may go on. They then take up the order from before, along a path from where they are. `hold` would count as an arrival, `stop` doesn't. See the recipe "Stop under fire".
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
 - **Riding:** `"rides": "carrier"` puts a group into the vehicle group `carrier` at the start. Order the vehicles to move, later order the men to `unload`.
   Nothing tells you whether a group is aboard. Ask where it is. A player gets their men into vehicles with the game's own controls.
 - **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`. When a whole side is asked for, as in `enters`, crews count as men.
 - **A named driver isn't at the wheel.** Someone with a `class` stands beside the truck, so it isn't lost with them. If the real driver is shot, the truck stops, and a rifleman close by may take over.
+- **Several groups under one name:** `"lists": { "trucks": ["truck_1", "truck_2"] }`. Where the lists of words say "or list", its name can stand like that of a group: `{ "vehicles": "trucks", "at_least": 2 }`, `{ "shot_at": "trucks" }`. An order goes to one group at a time, so go through the list: `{ "each": { "list": "trucks" }, "as": "g", "do": [{ "order": "$g", "do": "stop" }] }`, in the script `for _, g in ipairs(groups_in("trucks")) do`. That leaves out groups without anybody left. `gone` for a list doesn't wait for groups that are still to come.
 - **There are no broken, burning or empty vehicles.** For a truck that has broken down, take a `truck` that is `frozen`, let somebody say so, and put its people beside it.
 
 **How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
@@ -582,6 +584,7 @@ These hold named entries, each with:
 | `seats` | `side`, `name`, `if_empty` |
 | `places` | `at` and `radius`, or `path`; `name` |
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name` |
+| `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
@@ -628,7 +631,7 @@ These hold named entries, each with:
 9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
 10. **Going on although nothing changed.** After a `wait_until` with `give_up`, ask again with `if`: perhaps only the time ran out, and they are still under fire.
 11. **A line that is out of date.** A `story` talk waits its turn, and what you asked before it isn't asked again. Wait for the talk before it with `wait_until` and `said`, then ask, then talk.
-12. **A stop that counts as an arrival.** `arrived` is about the last order, also when that was a `hold` on the way. To know whether they are at the bridge, ask `enters`.
+12. **A stop that counts as an arrival.** `arrived` is about the last order, also when that was a `hold` on the way. Use `stop`, or ask `enters` for the place.
 
 ## Before you hand it over
 

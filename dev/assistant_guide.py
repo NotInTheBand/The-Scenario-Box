@@ -69,11 +69,11 @@ def short_list(words):
             if n == "aside":        # only for the editor
                 continue
             fields = [(f, k, "") for f, k in w.get("with", {}).items()] + [(f, k, "?") for f, k in w.get("may", {}).items()]
-            told = ", ".join(f"`{f}`{q} ({' or '.join(k.split('|')).replace('_', ' ')}{': ' + words_page.limits_of(w, f) if words_page.limits_of(w, f) else ''})" for f, k, q in fields)
+            told = ", ".join(f"`{f}`{q} ({' or '.join(k.split('|')).replace('_', ' ')}{' or list' if f in w.get('lists', []) else ''}{': ' + words_page.limits_of(w, f) if words_page.limits_of(w, f) else ''})" for f, k, q in fields)
             script = words_page.SCRIPTS[part][n]
             show = script if "\n" not in script else json.dumps(w["example"], ensure_ascii=False)
             limit = words_page.limits_of(w, n)
-            out.append(f"- **`{n}`** ({w['takes'].replace('_', ' ')}{': ' + limit if limit else ''}{', ' + told if told else ''}) {w['says']} `{show}`")
+            out.append(f"- **`{n}`** ({w['takes'].replace('_', ' ')}{' or list' if n in w.get('lists', []) else ''}{': ' + limit if limit else ''}{', ' + told if told else ''}) {w['says']} `{show}`")
         out.append("")
     out += ["### What goes in", "", *(f"- {n.replace('_', ' ')}: {s}" for n, s in words["kinds"].items() if n in used_kinds(words)), ""]
     if "is" in words["conditions"]:
@@ -113,7 +113,7 @@ def used_kinds(words):
     for part in ("conditions", "steps"):
         for w in words[part].values():
             used |= {w["takes"], *w.get("with", {}).values(), *w.get("may", {}).values()}
-    return used - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
+    return used | {"list"} - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
 
 
 def fields(words, part):

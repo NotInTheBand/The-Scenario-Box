@@ -32,5 +32,6 @@ Orders and goals have `says`, `sentence` and `menu`, too. The step `order` is to
 - `{what|an enemy}`: the text after the line stands there when the field is left out. It may be empty.
 - `[, at least {at_least} of them]`: what is in `[ ]` is left out when none of its fields is there.
 - **Several patterns:** `sentence` and `sentence_not` can be a list. The first pattern counts whose fields are all there, apart from those in `[ ]` and those with a text after the line. So the one that needs the least stands last.
+- `lists` on a word names its fields that also take one of the scenario's `lists`. The pages then say "or list".
 - `shown` says how the choices of a field read: `{"how": {"seen": "sees", "heard": "hears or sees"}}`. `true` and `false` are written as text.
 - Two spaces next to each other become one.

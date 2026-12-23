@@ -130,12 +130,56 @@
      ]
     ]
    },
+   "supply_road": {
+    "path": [
+     [
+      0,
+      300
+     ],
+     [
+      -60,
+      180
+     ],
+     [
+      -100,
+      40
+     ]
+    ]
+   },
    "riker_spot": {
     "around": "riker",
     "radius": 30
    }
   },
+  "lists": {
+   "trucks": [
+    "truck_1",
+    "truck_2"
+   ]
+  },
   "groups": {
+   "truck_1": {
+    "side": "west",
+    "units": [
+     "truck"
+    ],
+    "at": "start",
+    "order": {
+     "do": "move",
+     "along": "supply_road"
+    }
+   },
+   "truck_2": {
+    "side": "west",
+    "units": [
+     "truck"
+    ],
+    "at": "start",
+    "order": {
+     "do": "move",
+     "along": "supply_road"
+    }
+   },
    "platoon": {
     "side": "west",
     "units": [
@@ -388,6 +432,11 @@
   "minutes": 20,
   "travel": "0:30",
   "then": [
+   {
+    "at": "0:10",
+    "shoot_at": "truck_1",
+    "for": "0:20"
+   },
    {
     "at": "1:00",
     "put": "platoon",

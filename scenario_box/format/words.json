@@ -2,7 +2,8 @@
   "about": "The one list of words a scenario may use. The checker reads it, the story engine is tested against it, and docs/words.md, the assistant guide, the sentences and the script are made from it. Fields under \"with\" are needed, those under \"may\" can be left out. \"soon\" is on what isn't built yet, \"soon_fields\" on fields: the checker refuses them. How the entries are written is in docs/word-list.md.",
   "kinds": {
     "group": "The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.",
-    "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side.",
+    "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side, and `{\"list\": \"trucks\"}` for one of `lists`.",
+    "list": "The name of one of `lists`: several groups under one name.",
     "who": "A group, a side or a person.",
     "person": "The short name of a person, from `people`.",
     "post": "The name of a post, from `posts`.",
@@ -318,7 +319,7 @@
       "says": "This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.",
       "fields": {
         "notices": "Who notices: a group, a side or a person.",
-        "what": "Who is noticed: a group, side or person. Left out: any enemy.",
+        "what": "Who is noticed: a group, side or person. Left out: any enemy. With one of `lists`, those count that the one group sees that sees the most.",
         "how": "`seen` (the usual) or `heard`, which counts what was seen as well.",
         "at_least": "How many different enemies they know of. Usually 1.",
         "kind": "`men`, `vehicles` or `any` (the usual)."

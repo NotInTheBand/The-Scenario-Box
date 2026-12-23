@@ -24,6 +24,11 @@ def kind(k):
     return " or ".join(f"`{x}`" for x in k.split("|")) if "|" in k else k.replace("_", " ")
 
 
+def takes(w, f, k):
+    """What goes into a field of a word, with "or a list" where one of `lists` can stand, too."""
+    return kind(k) + (" or list" if f in w.get("lists", []) else "")
+
+
 def in_full(words, part):
     """Every word with all its fields, under its headings."""
     out = []
@@ -36,7 +41,7 @@ def in_full(words, part):
             for f, k in kinds.items():
                 usual = w.get("usual", {}).get(f)
                 more = [x for x in (limits_of(w, f), f"usually {code(usual)}" if usual is not None else "") if x]
-                out.append(f"| `{f}`{'?' if f in w.get('may', {}) else ''} | {kind(k)}{' (' + ', '.join(more) + ')' if more else ''} | {'Not built yet. ' if f in w.get('soon_fields', []) else ''}{w['fields'][f]} |")
+                out.append(f"| `{f}`{'?' if f in w.get('may', {}) else ''} | {takes(w, f, k)}{' (' + ', '.join(more) + ')' if more else ''} | {'Not built yet. ' if f in w.get('soon_fields', []) else ''}{w['fields'][f]} |")
             out += ["", "```json", json.dumps(w["example"], ensure_ascii=False), "```", "```lua", SCRIPTS[part][n], "```", ""]
             if "wakes" in w:
                 out += [f"Noticed: {w['wakes'][0].lower() + w['wakes'][1:]}", ""]

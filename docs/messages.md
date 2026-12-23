@@ -102,10 +102,13 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `move`, `withdraw` | Most of the group is in the place, or at the end of the path |
 | `attack` | Most are there, and no enemy who can fight is |
 | `hold` | They have reached it. They go on holding |
+| `stop` | At once. They stop where they are and defend themselves. Whoever rides in a vehicle stays aboard; the vehicle is a group of its own |
 | `ride` | Everyone who can is aboard `vehicle` (a group) |
 | `unload` | Everyone is out |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
 | `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
+
+An order with `along` begins at the stretch of the path that the group is nearest to, so the same order given again after a `stop` goes on from there.
 
 In place of `place`, a message may have a point: `at`: `[x, z]`, with `radius`. A place that moves is followed: when it is more than 15 m from where the group was sent, the order is given again, at most every 3 seconds. A group that holds such a place says `done` once and goes on following. Where nobody was seen yet, such a place is nowhere, and an order to it is answered with `failed`.
 

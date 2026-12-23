@@ -116,8 +116,75 @@ func _menu_and_page() -> void:
 	await _shot("5-page-empty")
 	_check("a tip about the mod manager on an empty page", _shows(words["tip.empty"]))
 	screens.close_page()
+	await _finding()
 	await _manager()
 	tester_menu.queue_free()
+
+
+# Search, filters and what was played last.
+func _finding() -> void:
+	var many := _entries()
+	many[0]["seats"] = 2
+	many[1].progress["last"] = 100.0
+	many[2].progress["last"] = 200.0
+	many.append({pack = "own", scenario = "hill", group = "Made by you", title = "Hill 60", about = "", mine = true})
+	screens._last = []
+	screens.show_page(many)
+	await _wait(0.1)
+	var page = screens._page
+	var titles := func() -> Array: return page._shown.map(func(i: int) -> String: return many[i].title)
+	var filter := func(which: String) -> void:
+		for b in page._chips.get_children():
+			if b.get_meta("filter") == which:
+				b.pressed.emit()
+	_check("what was played last comes first and is chosen", titles.call()[0] == "Last stand" and titles.call().size() == 7 and page._at == 0 and page._rows[0].has_focus())
+	await _shot("2b-page-last")
+	await _key(KEY_DOWN)
+	_check("down goes on to the next row", page._at == 1 and page._chosen == 0)
+	await _key(KEY_F, 0, true)
+	_check("Ctrl+F leads to the search", page._search.has_focus())
+	for letter in "was":
+		await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0))
+	_check("letters go into the search, also those that move the list", page._search.text == "was" and page._search.has_focus())
+	page._search.text = "TRUCK first"
+	page.fill()
+	_check("every word counts, in any order", titles.call() == ["Ambush"] and page._chosen == 1)
+	await _shot("2c-page-search")
+	await _key(KEY_ENTER)
+	_check("Enter leads to the list and starts nothing", page._rows[0].has_focus() and page._search.text != "")
+	await _key(KEY_F, 0, true)
+	page._search.text = "nowhere"
+	page.fill()
+	await _shot("2d-page-nothing")
+	said.clear()
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_check("nothing found leads back to everything", titles.call().size() == 7 and page._search.text == "" and said.is_empty())
+	await _wait(0.1)
+	filter.call("mine")
+	_check("mine", titles.call() == ["Hill 60"] and page._chosen == 5)
+	filter.call("several")
+	_check("for several", titles.call() == ["The Crossing"])
+	filter.call("new")
+	_check("new", titles.call() == ["The Crossing", "Convoy", "Night Bridge", "Hill 60"])
+	screens.choose("box_examples", "ambush")
+	_check("one that a filter hides can be chosen from outside", page._chosen == 1 and page._filter == "all")
+	await _key(KEY_F, 0, true)
+	page._search.text = "hill"
+	page.fill()
+	await _key(KEY_ESCAPE)
+	_check("Escape clears the search first and keeps the place", page._search.text == "" and page._chosen == 5 and said.is_empty() and page._rows[page._at].has_focus())
+	filter.call("mine")
+	many.pop_back()
+	screens.show_page(many)
+	_check("a filter that ran out shows everything", page._filter == "all" and page._chosen >= 0 and page._chips.get_children().all(func(b: Button) -> bool: return b.get_meta("filter") != "mine"))
+	screens.close_page()
+	many[2].progress.won = true
+	screens._last = []
+	screens.show_page(many)
+	await _wait(0.1)
+	_check("if the last one is won, the first unfinished one is chosen", screens._page._chosen == 0)
+	screens.close_page()
 
 
 # The tips about our mod manager and the sheet behind them.
@@ -657,11 +724,13 @@ func _first_choice() -> Vector2:
 	return Vector2.ZERO
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, letter := 0, ctrl := false) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = code
 		event.physical_keycode = code
+		event.unicode = letter
+		event.ctrl_pressed = ctrl
 		event.pressed = down
 		Input.parse_input_event(event)
 		await _wait(0.05)

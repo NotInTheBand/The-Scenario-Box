@@ -10,7 +10,9 @@ extends CanvasLayer
 ##   problems           why it can't be played; empty when it can
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
-##   progress           {won, times, best, endings: [{title, seen}]}, may be missing
+##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   seats              how many people it has places for
+##   mine               the player made it, may be missing
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
 signal play(pack: String, scenario: String)
@@ -26,6 +28,7 @@ signal delete(pack: String)
 signal manager
 
 const LIST_WIDE := 400.0
+const FILTERS := ["all", "new", "several", "mine"]
 
 var look: RefCounted
 var plan_script: GDScript
@@ -38,8 +41,13 @@ var _root: Control
 var _list: VBoxContainer
 var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
+var _search: LineEdit
+var _chips: HBoxContainer
+var _filter := "all"
 var _rows: Array[Button] = []
-var _chosen := -1
+var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
+var _chosen := -1           # which of `entries`
+var _at := -1               # which row
 var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
@@ -66,11 +74,20 @@ func _ready() -> void:
 	var middle: HBoxContainer = look.row(48)
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(middle)
+	var left: VBoxContainer = look.column(10)
+	middle.add_child(left)
+	_search = look.field("", 60)
+	_search.text_changed.connect(func(_text: String) -> void: fill())
+	left.add_child(_search)
+	_chips = look.row(6)
+	left.add_child(_chips)
+	left.add_child(look.gap(4))
 	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size.x = LIST_WIDE
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	middle.add_child(scroll)
+	left.add_child(scroll)
 	_list = look.column(2)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
@@ -102,20 +119,35 @@ func _ready() -> void:
 	fill()
 
 
-## Shows `entries` anew and keeps the chosen one. If it is gone, its neighbour, and at first the one that isn't finished.
+## Shows `entries` anew and keeps the chosen one. If it is gone, its neighbour, and at first the one played last if it
+## isn't finished, or else the first that isn't.
 func fill() -> void:
 	var before := _chosen
+	var row_before := _at
 	var name_before := _chosen_name
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
 	_rows.clear()
+	_shown.clear()
 	_chosen = -1
+	_at = -1
+	_search.visible = not entries.is_empty()
+	_search.placeholder_text = look.say("page.search_one") if entries.size() == 1 else look.say("page.search", {count = entries.size()})
+	_fill_chips()
 	if entries.is_empty():
 		_show_empty()
 		return
+	var last := _played_last()
+	if last >= 0 and entries.size() > 1 and _filter == "all" and _words().is_empty():
+		_list.add_child(look.heading(look.say("page.last"), look.GOLD.lerp(look.FAINT, 0.35)))
+		_list.add_child(look.gap(6))
+		_add_row(last)
+		_list.add_child(look.gap(20))
 	var group = null
 	for i in entries.size():
+		if not _fits(entries[i], _filter) or not _is_found(entries[i]):
+			continue
 		var entry: Dictionary = entries[i]
 		if entry.get("group", "") != group:
 			if group != null:
@@ -125,18 +157,108 @@ func fill() -> void:
 			name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_list.add_child(name)
 			_list.add_child(look.gap(6))
-		var made := _row(entry, i)
-		_rows.append(made)
-		_list.add_child(made)
-	var first := -1
+		_add_row(i)
+	if _rows.is_empty():
+		_show_nothing_found()
+		return
+	var same := -1
+	var unfinished := -1
+	for row in _rows.size():
+		var entry: Dictionary = entries[_shown[row]]
+		if [entry.pack, entry.scenario] == name_before and (same < 0 or row == row_before):
+			same = row
+		if unfinished < 0 and not _progress(entry).get("won", false):
+			unfinished = row
+	if same >= 0:
+		_choose_row(same)
+	elif before >= 0 and _filter == "all" and _words().is_empty():
+		_choose_row(maxi(0, _shown.rfind(clampi(before, 0, entries.size() - 1))))
+	else:
+		_choose_row(maxi(0, unfinished))
+
+
+func _add_row(i: int) -> void:
+	var made := _row(entries[i], i, _rows.size())
+	_rows.append(made)
+	_shown.append(i)
+	_list.add_child(made)
+
+
+func _played_last() -> int:
+	var out := -1
+	var when := 0.0
 	for i in entries.size():
-		var same: bool = [entries[i].pack, entries[i].scenario] == name_before
-		if same or (first < 0 and before < 0 and not _progress(entries[i]).get("won", false)):
-			first = i
-	choose(first if first >= 0 else clampi(before, 0, entries.size() - 1))
+		var at := float(_progress(entries[i]).get("last", 0.0))
+		if at > when:
+			out = i
+			when = at
+	return out
 
 
-func _row(entry: Dictionary, i: int) -> Button:
+static func _fits(entry: Dictionary, filter: String) -> bool:
+	match filter:
+		"new":
+			return _progress(entry).is_empty()
+		"several":
+			return int(entry.get("seats", 1)) > 1
+		"mine":
+			return entry.get("mine", false)
+	return true
+
+
+func _words() -> PackedStringArray:
+	return _search.text.to_lower().split(" ", false)
+
+
+# Every word has to be in there somewhere, in any order.
+func _is_found(entry: Dictionary) -> bool:
+	var text := ("%s\n%s\n%s" % [entry.title, entry.get("about", ""), entry.get("group", "")]).to_lower()
+	for word in _words():
+		if not word in text:
+			return false
+	return true
+
+
+# A filter that would show nothing isn't offered. If the one in use has run out, everything is shown again.
+func _fill_chips() -> void:
+	for child in _chips.get_children():
+		_chips.remove_child(child)
+		child.queue_free()
+	var good := FILTERS.filter(func(f: String) -> bool: return entries.any(func(e: Dictionary) -> bool: return _fits(e, f)))
+	if not _filter in good:
+		_filter = "all"
+	_chips.visible = good.size() > 1
+	for f in good:
+		var made: Button = look.button(("✓  " if f == _filter else "") + look.say("filter." + f))
+		made.add_theme_font_size_override("font_size", 12)
+		var plain: StyleBox = look.box(Color(1, 1, 1, 0.16 if f == _filter else 0.06), 12, 7)
+		for state in ["normal", "pressed"]:
+			made.add_theme_stylebox_override(state, plain)
+		made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.2), 12, 7))
+		made.set_meta("filter", f)
+		made.pressed.connect(func() -> void:
+			_filter = f
+			fill())
+		_chips.add_child(made)
+
+
+func _show_all() -> void:
+	_filter = "all"
+	_search.text = ""
+	fill()
+
+
+func _show_nothing_found() -> void:
+	_empty_detail()
+	_list.add_child(look.label(look.say("page.nothing_found"), 19, look.INK, 560))
+	_list.add_child(look.gap(12))
+	var all: Button = look.button(look.say("page.show_all"))
+	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	all.pressed.connect(_show_all)
+	_list.add_child(all)
+
+
+func _row(entry: Dictionary, i: int, row: int) -> Button:
 	var made := Button.new()
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	made.custom_minimum_size.y = 62
@@ -168,9 +290,9 @@ func _row(entry: Dictionary, i: int) -> Button:
 		var tick: Control = look.mark("done", look.GOOD, 20)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		inside.add_child(tick)
-	made.focus_entered.connect(choose.bind(i))
+	made.focus_entered.connect(_choose_row.bind(row))
 	made.pressed.connect(func() -> void:
-		choose(i)
+		_choose_row(row)
 		if _was_double(i):
 			_play())
 	return made
@@ -193,7 +315,7 @@ func _state(entry: Dictionary) -> String:
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
-	return look.say("state.tried") if int(progress.get("times", 0)) > 0 else look.say("state.new")
+	return look.say("state.new") if progress.is_empty() else look.say("state.tried")
 
 
 static func _progress(entry: Dictionary) -> Dictionary:
@@ -207,19 +329,37 @@ func _focus(row: Variant) -> void:
 		row.grab_focus()
 
 
+## One of `entries`. If the search or a filter hides it, everything is shown again.
 func choose(i: int) -> void:
 	if i == _chosen or i < 0 or i >= entries.size():
 		return
+	if not i in _shown:
+		_show_all()
+	_choose_row(_shown.find(i))
+
+
+func _choose_row(row: int) -> void:
+	if row == _at or row < 0 or row >= _rows.size():
+		return
+	_at = row
+	# Whoever is writing in the search goes on writing.
+	if not _rows[row].has_focus() and not _search.has_focus():
+		_focus.call_deferred(_rows[row])
+	var i := _shown[row]
+	if i == _chosen:
+		return
 	_chosen = i
 	_chosen_name = [entries[i].pack, entries[i].scenario]
-	if not _rows[i].has_focus():
-		_focus.call_deferred(_rows[i])
-	for child in _detail.get_children():
-		_detail.remove_child(child)
-		child.queue_free()
+	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
 	tips.rest(_tip, not (entries[i].get("lacks", []) as Array).is_empty())
+
+
+func _empty_detail() -> void:
+	for child in _detail.get_children():
+		_detail.remove_child(child)
+		child.queue_free()
 
 
 func _sheet(entry: Dictionary) -> Control:
@@ -315,7 +455,7 @@ func _sheet(entry: Dictionary) -> Control:
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 	into.add_child(look.heading(look.say("page.progress")))
 	if int(progress.get("times", 0)) == 0:
-		into.add_child(look.label(look.say("page.not_played"), 15, look.SOFT))
+		into.add_child(look.label(look.say("page.not_played" if progress.is_empty() else "state.tried"), 15, look.SOFT))
 		return
 	if progress.has("best"):
 		into.add_child(look.label(look.say("page.best", {time = look.clock(progress.best)}), 15, look.INK))
@@ -368,9 +508,7 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 
 
 func _show_empty() -> void:
-	for child in _detail.get_children():
-		_detail.remove_child(child)
-		child.queue_free()
+	_empty_detail()
 	_list.add_child(look.label(look.say("page.empty"), 19, look.INK, 560))
 	_list.add_child(look.gap(6))
 	_list.add_child(look.paragraph(look.say("page.empty_help"), 6, 15, look.SOFT))
@@ -380,6 +518,8 @@ func _show_empty() -> void:
 
 
 func _play() -> void:
+	if _chosen < 0:
+		return
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
 		entry.erase("stopped")
@@ -395,6 +535,25 @@ func _input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
 		return
 	var used := true
+	if _search.has_focus():
+		match event.keycode:
+			KEY_ESCAPE:
+				if _search.text != "":
+					_search.text = ""
+					fill()
+				_leave_search()
+			KEY_DOWN, KEY_UP, KEY_ENTER, KEY_KP_ENTER:
+				_leave_search()
+			_:
+				return
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_F and event.is_command_or_control_pressed() and _search.visible:
+		_search.grab_focus()
+		_search.select_all()
+		get_viewport().set_input_as_handled()
+		return
 	match event.keycode:
 		KEY_ESCAPE:
 			close()
@@ -404,7 +563,7 @@ func _input(event: InputEvent) -> void:
 			_step(1)
 		KEY_ENTER, KEY_KP_ENTER:
 			# On a row, Enter plays. Elsewhere it presses the button that has the focus.
-			used = _chosen >= 0 and _rows[_chosen].has_focus()
+			used = _at >= 0 and _rows[_at].has_focus()
 			if used and not event.echo:
 				_play()
 		_:
@@ -414,10 +573,18 @@ func _input(event: InputEvent) -> void:
 
 
 func take_focus() -> void:
-	if _chosen >= 0 and _chosen < _rows.size():
-		_rows[_chosen].grab_focus()
+	if _at >= 0 and _at < _rows.size():
+		_rows[_at].grab_focus()
+
+
+# To the list, or to the button that shows everything if nothing was found.
+func _leave_search() -> void:
+	if _rows.is_empty():
+		_list.get_child(-1).grab_focus()
+	else:
+		take_focus()
 
 
 func _step(by: int) -> void:
 	if not _rows.is_empty():
-		_rows[wrapi(_chosen + by, 0, _rows.size())].grab_focus()
+		_rows[wrapi(_at + by, 0, _rows.size())].grab_focus()

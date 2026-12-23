@@ -29,18 +29,29 @@ func reader_for(folder: String, absent := []) -> RefCounted:
 	return reader if reader.open(folder) and _speak(reader) else null
 
 
+## When a battle begins, so that the page can show what was played last, also if it was left before its end.
+func began(id: String, scenario: String) -> bool:
+	return _change(id, scenario, func(_p: Dictionary) -> void: pass)
+
+
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
 func remember(id: String, scenario: String, ending: String, won: bool, seconds: float) -> bool:
+	return _change(id, scenario, func(p: Dictionary) -> void:
+		p.times = int(p.times) + 1
+		if not ending in p.endings:
+			p.endings.append(ending)
+		if won:
+			p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
+			p.won = true)
+
+
+func _change(id: String, scenario: String, how: Callable) -> bool:
 	_read_progress()
 	var key := id + "/" + scenario
 	var p: Dictionary = _progress.get(key, {"times": 0, "won": false, "best": 0.0, "endings": []})
-	p.times = int(p.times) + 1
-	if not ending in p.endings:
-		p.endings.append(ending)
-	if won:
-		p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
-		p.won = true
+	p["last"] = Time.get_unix_time_from_system()
+	how.call(p)
 	_progress[key] = p
 	# The writer swaps the file only when the new one is whole, so a full disk doesn't cost what was there.
 	return load_part.call("format/writer.gd").new().save(progress_file, _progress)
@@ -88,6 +99,8 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
 	if place.has("received"):
 		e["received"] = place.received
+	if place.get("mine", false):
+		e["mine"] = true
 	if not problems.is_empty() and not _is_whole(s):
 		return e
 	e.title = reader.words(s.get("title", n))
@@ -100,7 +113,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():
-		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "endings": _endings(s, reader, p.endings)}
+		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 	return e
 
 

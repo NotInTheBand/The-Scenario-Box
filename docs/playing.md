@@ -16,6 +16,9 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
+   - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
+   - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
 5. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.

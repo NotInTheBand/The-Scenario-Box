@@ -177,6 +177,25 @@ func button(text: String, main := false) -> Button:
 	return made
 
 
+## A line to write in.
+func field(hint: String, most: int) -> LineEdit:
+	var made := LineEdit.new()
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.placeholder_text = hint
+	made.max_length = most
+	made.context_menu_enabled = false
+	made.add_theme_font_override("font", font())
+	made.add_theme_font_size_override("font_size", 16)
+	made.add_theme_color_override("font_color", INK)
+	made.add_theme_color_override("font_placeholder_color", FAINT)
+	made.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.06), 14, 11))
+	var focus: StyleBoxFlat = box(Color.TRANSPARENT, 14, 11)
+	focus.set_border_width_all(1)
+	focus.border_color = GOLD
+	made.add_theme_stylebox_override("focus", focus)
+	return made
+
+
 ## A dark sheet with one cut corner. `mark` colours the short line at its top.
 func pane(padding := 20.0, mark := Color.TRANSPARENT, fill := GLASS) -> PanelContainer:
 	var made := Pane.new()

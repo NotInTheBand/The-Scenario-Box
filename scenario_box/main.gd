@@ -227,7 +227,7 @@ func _folders() -> Array:
 	var out := []
 	if DirAccess.dir_exists_absolute(MINE):
 		for n in DirAccess.get_directories_at(MINE):
-			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours")})
+			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours"), "mine": true})
 	var examples: String = api.mod_dir.path_join("examples")
 	for n in DirAccess.get_directories_at(examples):
 		out.append({"folder": examples.path_join(n), "name": _name_of(examples.path_join(n), n)})
@@ -411,6 +411,9 @@ func _start(message: Dictionary) -> void:
 
 
 func _told(message: Dictionary) -> void:
+	# A try from the editor is no progress.
+	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
+		library.began(library.id_of(_playing.pack), _playing.scenario)
 	match message.m:
 		"loading":
 			# The checks are behind us: now the page can go.
@@ -422,12 +425,9 @@ func _told(message: Dictionary) -> void:
 			if message.part == "placing":
 				_begin_screens(not _playing.has("others"))
 		"end":
-			# A try from the editor is no progress.
-			if _playing.has("test"):
-				return
-			var mine: Array = screens.how_it_ended(message)
-			if not library.remember(library.id_of(_playing.pack), _playing.scenario, mine[0], mine[1], float(message.seconds)):
-				api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+			# A try from the editor is no progress. The closing screen comes all the same.
+			if not _playing.has("test"):
+				_remember(message)
 		"left":
 			_left(message)
 		"problem":
@@ -438,6 +438,12 @@ func _told(message: Dictionary) -> void:
 	if not screens.show(message) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		api.log_info("The screens don't know the message \"%s\"." % message.m)
+
+
+func _remember(message: Dictionary) -> void:
+	var mine: Array = screens.how_it_ended(message)
+	if not library.remember(library.id_of(_playing.pack), _playing.scenario, mine[0], mine[1], float(message.seconds)):
+		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 
 
 func _begin_screens(alone := true, host := true) -> void:

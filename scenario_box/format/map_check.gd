@@ -18,17 +18,19 @@ const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
 const TO_START := 8.0
 const TO_TRENCH := 3.4              # sandbags and nets catch a trench this close
-const JOINS := 30.0                 # the end of a road this close to another road, or to the middle of a town, joins it
+const JOINS := 30.0                 # the end of a road this close to another road joins it
+const TO_VILLAGE_STREET := 50.0     # a road this close to a town: the street of the town leads out to it
 const TOWN_TO_EDGE := 60.0
 const TOWN_TO_WATER := 20.0
 const START_TO_EDGE := 60.0
 const START_TO_WATER := 90.0
 const START_TO_HILL := 40.0
-const HILL_TO_ROAD := 14.0
+const HILL_TO_ROAD := 9.0           # from the middle of the road
 const HILL_TO_WATER := 26.0
 const BRIDGE_TO_FORK := 75.0      # where two rivers meet
-const LEVELS_APART := 30.0        # from the edge of a plateau to the edge of the one it lies on
-const NARROW_RAMP := 14.0        # the widest one between level 1 and 2
+const LEVELS_APART := 28.0        # from the edge of a plateau to the edge of the one it lies on
+const TOUCHING := 0.1            # two plateaus that share less than this part of the smaller one only touch
+const NARROW_RAMP := 30.0        # the widest one between level 1 and 2
 const STARTS_APART := 400.0
 const ON_OUTLINE := 4.0
 const MOST_BRIDGES := 12           # one road over one river
@@ -195,7 +197,7 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	var points: PackedVector2Array = _d._points(list)
 	if closed:
 		if _crosses_itself(points):
-			_say("error", id, "The outline crosses itself.")
+			_say("warning" if layer == "country.woods" else "error", id, "The outline crosses itself.")
 		elif absf(_area(points)) < 25.0:
 			_say("error", id, "This is too small to be anything.")
 		return points.size()
@@ -595,7 +597,7 @@ func _rivers() -> void:
 			for x in _crossings(a, b):
 				var room: float = maxf(_d.width_of("country.rivers", rivers[names[i]]), _d.width_of("country.rivers", rivers[names[k]]))
 				if minf(minf(x.distance_to(a[0]), x.distance_to(a[-1])), minf(x.distance_to(b[0]), x.distance_to(b[-1]))) > room:
-					_about_land("error", ["country.rivers." + str(names[i])], "\"%s\" and \"%s\" cross. One river can only end in another." % [names[i], names[k]], [x.x, x.y])
+					_about_land("warning", ["country.rivers." + str(names[i])], "\"%s\" and \"%s\" cross. One river can only end in another." % [names[i], names[k]], [x.x, x.y])
 					break
 
 
@@ -616,11 +618,14 @@ func _plateaus() -> void:
 			var other: PackedVector2Array = _d.points_of("country.plateaus", all[names[k]])
 			var other_level := int(_number_or(all[names[k]].get("level"), 1))
 			var cut := _outlines_cross(outline, other)
-			if other_level == level - 1 and not cut and Geometry2D.is_point_in_polygon(outline[0], other):
+			if other_level == level - 1 and not cut and _lies_in(outline, other):
 				carried = true
 				if _nearest(outline, other) < LEVELS_APART:
 					_about_land("warning", [id], "The edge of \"%s\" is too close to the edge of \"%s\" below it. It needs %d m, or the game cuts it back." % [names[i], names[k], LEVELS_APART])
-			elif other_level == level and k > i and (cut or Geometry2D.is_point_in_polygon(outline[0], other) or Geometry2D.is_point_in_polygon(other[0], outline)):
+			elif other_level == level and k > i and (cut or _lies_in(outline, other) or _lies_in(other, outline)):
+				if cut and _shared(outline, other) < TOUCHING * minf(absf(_area(outline)), absf(_area(other))):
+					_about_land("warning", [id], "\"%s\" and \"%s\" touch each other." % [names[i], names[k]])
+					continue
 				_about_land("error", [id], "\"%s\" and \"%s\" lie on each other. Make one of them, or give the upper one the level 2." % [names[i], names[k]])
 		if not carried:
 			_about_land("error", [id], "A plateau of level %d has to lie on one of level %d, with its whole outline." % [level, level - 1])
@@ -644,7 +649,7 @@ func _along_hill(id: String, name: String, outline: PackedVector2Array, ground: 
 				continue
 			var x = Geometry2D.segment_intersects_segment(a, b, s[0], s[1])
 			var close := Geometry2D.get_closest_points_between_segments(a, b, s[0], s[1])
-			var far: float = 0.0 if x != null else maxf(0.1, close[0].distance_to(close[1]) - s[2])
+			var far: float = 0.0 if x != null else maxf(0.1, close[0].distance_to(close[1]) - (s[2] if layer == "rivers" else 0.0))
 			if far < room and (not worst.has(s[3]) or far < worst[s[3]][0]):
 				worst[s[3]] = [far, x if x != null else close[0]]
 	for n in worst:
@@ -693,7 +698,7 @@ func _road_net() -> void:
 	var names := roads.keys()
 	var places := []            # [id, middle, radius, what people call it]
 	for n in _all_of("towns"):
-		places.append(["country.towns." + str(n), _d.middle_of("country.towns", _land.towns[n]), JOINS, "town"])
+		places.append(["country.towns." + str(n), _d.middle_of("country.towns", _land.towns[n]), _d.width_of("country.towns", _land.towns[n]) * 0.5 + TO_VILLAGE_STREET, "town"])
 	for n in _all_of("starts"):
 		places.append(["country.starts." + str(n), _d.middle_of("country.starts", _land.starts[n]), 60.0, "starting place"])
 	if places.is_empty() and names.is_empty() or not _survey.has("country") and not (_d.is_drawn(_map, "roads") and _d.is_drawn(_map, "towns")):
@@ -819,6 +824,22 @@ static func _closed(outline: PackedVector2Array) -> PackedVector2Array:
 
 static func _outlines_cross(a: PackedVector2Array, b: PackedVector2Array) -> bool:
 	return not _crossings(_closed(a), _closed(b)).is_empty()
+
+
+# Most corners count, because a single one on the edge, or in line with a corner of the other, can be told wrongly.
+static func _lies_in(inner: PackedVector2Array, outer: PackedVector2Array) -> bool:
+	var inside := 0
+	for p in inner:
+		inside += int(Geometry2D.is_point_in_polygon(p, outer))
+	return inside * 2 > inner.size()
+
+
+# How many square metres two outlines have in common.
+static func _shared(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var sum := 0.0
+	for part in Geometry2D.intersect_polygons(a, b):
+		sum += absf(_area(part))
+	return sum
 
 
 static func _crosses_itself(points: PackedVector2Array, closed := true) -> bool:

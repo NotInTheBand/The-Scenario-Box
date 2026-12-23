@@ -137,7 +137,7 @@
       "name": { "type": "text", "text": "Name" },
       "density": { "type": "percent", "text": "Density", "least": 20, "most": 100, "step": 5, "usual": 70 },
       "level": { "type": "number", "text": "Level", "least": 1, "most": 2, "step": 1, "usual": 1 },
-      "ramps": { "type": "ramps", "text": "Ramps", "least": 8, "most": 30, "step": 1, "usual": 14 }
+      "ramps": { "type": "ramps", "text": "Ramps", "least": 8, "most": 40, "step": 1, "usual": 14 }
     },
     "starts": [2, 6]
   },

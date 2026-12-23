@@ -510,6 +510,15 @@ func test_mistakes_in_the_land() -> void:
 	finds(with.call(func(c): c.starts.south.at = [250, -300]), "only 206 m apart")
 	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]), "leads nowhere")
 	finds(with.call(func(c): c.roads.erase("road_1")), "No road leads from the")
+	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")
+	fine(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-290, -200], [-290, -800]]}), {}, "a road 10 m from a plateau")
+	fine(with.call(func(c): c.plateaus["p"] = {"outline": [[-471, -450], [-400, -471], [-350, -450], [-350, -350]], "level": 2, "ramps": [{"at": [-350, -400], "width": 30}]}), {}, "29 m between two levels")
+	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-302, -400], [-200, -400], [-200, -320], [-302, -320]], "level": 1, "ramps": [{"at": [-250, -400], "width": 40}]}), "touch each other")
+	# Corners in line with corners of the lower one.
+	fine(with.call(func(c):
+		c.plateaus.hill.outline = [[-500, -500], [-300, -500], [-280, -400], [-300, -300], [-500, -300], [-520, -400]]
+		c.plateaus.hill.ramps = [{"at": [-400, -300], "width": 14}]
+		c.plateaus["p"] = {"outline": [[-440, -400], [-400, -440], [-360, -400], [-400, -360]], "level": 2, "ramps": [{"at": [-380, -380], "width": 14}]}), {}, "corners in line")
 	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 190], [20, 260]]), "twice in a short")
 	finds(with.call(func(c): c.starts.south.at = [-280, -400]), "too close to the plateau")
 	finds(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-350, -400]]}), "runs over the edge of the plateau")

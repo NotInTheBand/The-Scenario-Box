@@ -617,7 +617,7 @@ How they work is in [Places and the map](#places-and-the-map). Metres, and degre
 | `country.roads` |  | Road | `points` |
 | `country.rivers` |  | River | `points`, `width` (12 to 26) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
-| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 30 m wide) |
+| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 
 ### Short lists
 

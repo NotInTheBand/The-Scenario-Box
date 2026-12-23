@@ -460,7 +460,12 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	if line.is_empty():
 		return {}
 	match tool.layer:
-		"groups": return {"side": side, "units": [tool.kind], "at": map_data.to_data(line[0])}
+		"groups":
+			var group := {"side": side, "units": [tool.kind], "at": map_data.to_data(line[0])}
+			var seat: String = mission.first_seat(side)
+			if seat != "":
+				group["seat"] = seat
+			return group
 		"areas": return map_data.fresh("places", "", line[0])
 		"routes": return {"path": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}
 	var made: Dictionary = map_data.fresh(tool.layer, tool.kind, line[0])

@@ -80,6 +80,35 @@ func _name(e: Dictionary, key := "name") -> void:
 	_all.add_child(name_field)
 
 
+## For what has only the name in the file. Everything that uses it gets the new one.
+func _short_name() -> void:
+	var before: String = mission.title(_id)
+	name_field = parts.field(before, func(text: String) -> void:
+		text = text.strip_edges()
+		if text == "" or text == before:
+			return
+		var now: String = desk.edits.rename(_id, short_name(text))
+		if now == "":
+			desk.tell(desk.edits.why)
+			window._details.fill.call_deferred()
+		else:
+			desk.choose.call_deferred([now]), "", 48)
+	name_field.add_theme_font_override("font", look.font(600))
+	name_field.add_theme_font_size_override("font_size", 16)
+	name_field.tooltip_text = say("one.short_name", {"name": mission.name_of(_id)})
+	_all.add_child(name_field)
+
+
+## "Bridge is taken!" becomes bridge_is_taken.
+static func short_name(text: String) -> String:
+	var out := ""
+	for c in text.to_lower():
+		out += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
+	while out.contains("__"):
+		out = out.replace("__", "_")
+	return out.trim_prefix("_").trim_suffix("_")
+
+
 func _note(e: Dictionary) -> void:
 	_all.add_child(look.gap(2))
 	_all.add_child(parts.field(str(e.get("note", "")), func(text: String) -> void: _change({"note": text if text != "" else null}), say("one.note"), 200))
@@ -144,6 +173,16 @@ func _mission() -> void:
 			men += mission.men_in(unit)
 	var limits: Dictionary = mission.words.get("limits", {})
 	_all.add_child(look.paragraph(say("mission.counts", {"men": men, "most_men": int(limits.get("men", 600)), "groups": mission.all_of("groups").size(), "most_groups": int(limits.get("groups", 200))}), 3, 13, look.SOFT))
+	_all.add_child(look.gap(4))
+	_heading(say("share.title"))
+	var saved: bool = window.files.is_mine()
+	_all.add_child(look.paragraph(say("share.about" if saved else "share.save_first"), 6, 13, look.SOFT))
+	if saved:
+		_all.add_child(parts.button(say("share.folder"), func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(window.files.folder), true)))
+	_all.add_child(look.gap(4))
+	_heading(say("info.keys"))
+	for i in range(1, 9):
+		window._details.key_line(say("mission.key_%d" % i))
 
 
 func _several() -> void:
@@ -590,7 +629,7 @@ func _goal(e: Dictionary) -> void:
 	_name(e, "text")
 	var goals: Dictionary = mission.words.get("goals", {})
 	var word: Variant = e.get("do")
-	var pick: OptionButton = parts.chooser(goals.keys().map(func(k: String) -> Array: return [k, str(goals[k].get("menu", mission.readable(k)))]), word, func(now: String) -> void:
+	var pick: OptionButton = parts.chooser(goals.keys().map(func(k: String) -> Array: return [k, say("goal.story_decides") if k == "story" else str(goals[k].get("menu", mission.readable(k)))]), word, func(now: String) -> void:
 		var fields := {"do": now}
 		var old: Dictionary = tell.fields(str(word), "goals")
 		var new: Dictionary = tell.fields(now, "goals")
@@ -607,7 +646,7 @@ func _goal(e: Dictionary) -> void:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change({key: now}), known)
 	if mission.led_by_players().size() > 1:
 		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
-	_yes_no(say("goal.optional"), mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}))
+	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	_blank(say("goal.after"), "goal", e.get("after"), func(now: Variant) -> void: _change({"after": now}), true, say("goal.no_after"))
 	_note(e)
@@ -617,7 +656,7 @@ func _goal(e: Dictionary) -> void:
 
 func _value(e: Dictionary) -> void:
 	_heading(say("one.value"))
-	_all.add_child(look.paragraph(mission.title(_id), 2, 19, look.INK, 640))
+	_short_name()
 	var type: Variant = e.get("type")
 	_tall(say("value.type"), parts.choice([["switch", say("value.switch")], ["number", say("value.number")], ["word", say("value.word")]], type, func(now: String) -> void:
 		_change({"type": now, "start": {"switch": false, "number": 0, "word": ""}[now], "least": null, "most": null, "of": null}), true))
@@ -636,7 +675,7 @@ func _value(e: Dictionary) -> void:
 
 func _talk(e: Dictionary) -> void:
 	_heading(say("one.talk"))
-	_all.add_child(look.paragraph(mission.title(_id), 2, 19, look.INK, 640))
+	_short_name()
 	_tall(say("talk.kind"), parts.choice([["story", say("talk.story")], ["battle", say("talk.battle")], ["chatter", say("talk.chatter")]], e.get("kind"), func(now: String) -> void: _change({"kind": now})))
 	_all.add_child(look.paragraph(say("talk.about_kind"), 6, 13, look.FAINT))
 	_blank(say("talk.heard_by"), "side", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now}), true, say("talk.everyone"))

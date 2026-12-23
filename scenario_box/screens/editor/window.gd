@@ -32,8 +32,33 @@ func _mission_found() -> Array:
 		if way.size() > 1:
 			made["id"] = way[0] + "." + way[1]
 			made["spot"] = ".".join(way.slice(2))
+		made["text"] = _in_our_words(str(f.text))
 		out.append(made)
 	return out
+
+
+# The checker speaks to people who write the file. Here an event is called a trigger, and fields have other names.
+func _in_our_words(text: String) -> String:
+	if SAID_HERE.has(text):
+		return _say(SAID_HERE[text])
+	# Every second piece stands between quotes, so it is a name.
+	var pieces: PackedStringArray = text.split("\"")
+	for i in range(0, pieces.size(), 2):
+		for pair in [["\\bAn event\\b", "A trigger"], ["\\ban event\\b", "a trigger"], ["\\bevent(s?)\\b", "trigger$1"], ["\\bEvent(s?)\\b", "Trigger$1"]]:
+			pieces[i] = RegEx.create_from_string(pair[0]).sub(pieces[i], pair[1], true)
+	return "\"".join(pieces)
+
+const SAID_HERE := {
+	"This event has no condition. Add \"when\".": "problem.no_when",
+	"An event sends this group, but it is there from the start. Add \"waits\": true.": "problem.not_waiting",
+	"A repeating event needs \"rest\", the time between two runs.": "problem.no_rest",
+	"No event ever finishes or fails this goal.": "problem.goal_open",
+	"This seat has no group, so its player has nobody to lead.": "problem.no_group",
+	"Nothing can end this scenario: it has no goal that counts, and no event that ends it.": "problem.no_end",
+	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
+}
+## Where to look for something that is no single thing on the left.
+const WHERE_ELSE := {"seats": "groups", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -110,6 +135,7 @@ var _wait_survey := -1.0
 var _wait_look := 0.0
 var _since_kept := 0.0
 var _unkept := false
+var _mission_errors := -1          # how many mistakes keep the mission from being played. -1: has to be counted again
 var _never_saved := false
 var _ask := 0
 var _waiting_survey := false
@@ -408,6 +434,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	_fill_helper()
 	_never_saved = not saved
 	_unkept = not saved
+	_mission_errors = -1
 	_built = {}
 	view.survey = {}
 	view.half = desk.map_data.half_of(_table(scenario.get("map")))
@@ -492,6 +519,8 @@ func _changed(ids: Array) -> void:
 	_arrows_known = false
 	_things_dirty = true
 	_unkept = true
+	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "craters", "country"]):
+		_mission_errors = -1
 	_wait_check = CHECK_AFTER
 	for id in ids:
 		if str(id).begins_with("country"):
@@ -596,13 +625,21 @@ func check() -> void:
 		if _built[id].state == "refused" and desk.entry(id) != null:
 			found.push_front({"level": "error", "id": id, "text": str(_built[id].get("why", ""))})
 	if desk.work == "mission":
-		found.append_array(_mission_found())
+		var more := _mission_found()
+		_mission_errors = _errors_in(more)
+		found.append_array(more)
 		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return LEVELS.find(a.level) < LEVELS.find(b.level))
+	elif _mission_errors < 0:
+		_mission_errors = _errors_in(_mission_found())
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
 	_fill_problems()
 	_fill_top()
+
+
+static func _errors_in(list: Array) -> int:
+	return list.filter(func(f: Dictionary) -> bool: return f.level == "error").size()
 
 
 ## The triggers whose script the maker is still writing: {"events.x": true}.
@@ -640,7 +677,13 @@ func _save_now(then: Callable) -> void:
 		if files.too_much != "":
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
-			toast(_say("saved.done"))
+			# The Scenarios page refuses a mission with a mistake in it, so nobody is sent there for nothing.
+			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+			_mission_errors = wrong.size()
+			if wrong.is_empty():
+				toast(_say("saved.done"))
+			else:
+				toast(_say("saved.not_ready_one" if wrong.size() == 1 else "saved.not_ready", {"count": wrong.size(), "what": wrong[0].text}), 7.0)
 			if then.is_valid():
 				then.call()
 	else:
@@ -808,7 +851,9 @@ func _fill_top() -> void:
 	for b in [_undo, _redo]:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
 	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	_count.text = _say("problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
+	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
+	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
+	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
 	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
 	_count.get_meta("sign").colour = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
@@ -1047,7 +1092,7 @@ func _fill_list() -> void:
 	for id in all.slice(0, MOST_ROWS):
 		_list.add_child(_thing_row(id))
 	if all.is_empty():
-		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else "list.empty"), 4, 13, look.FAINT), 8, 6))
+		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else ("list.empty_story" if desk.has_sheet(desk.layer) or desk.layer == "people" else "list.empty")), 4, 13, look.FAINT), 8, 6))
 	elif all.size() > MOST_ROWS:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
 
@@ -1459,6 +1504,8 @@ func _fill_problems() -> void:
 	parts.clear(_problems)
 	for f in found.slice(0, 60):
 		_problems.add_child(_problem_row(f))
+	if desk.work == "map" and _mission_errors > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
 	if found.is_empty():
 		_problems.add_child(parts.padded(look.paragraph(_say("problems.good"), 3, 13, look.FAINT), 8, 2))
 
@@ -1484,11 +1531,12 @@ func _problem_row(f: Dictionary) -> Control:
 	if id != "" and desk.entry(id) != null:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
-		words.add_child(look.label(str(f.where), 13, look.SOFT, 560))
+		var row_there: String = _row_for(f)
+		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else str(f.where), 13, look.SOFT, 560))
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
-	if id != "" or f.get("at") is Array:
+	if id != "" or f.get("at") is Array or _row_for(f) != "":
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
 		row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
@@ -1498,9 +1546,21 @@ func _problem_row(f: Dictionary) -> Control:
 	return row
 
 
+# What is wrong with a mission as a whole, or with a seat, has no place of its own: the list where it can be mended.
+func _row_for(f: Dictionary) -> String:
+	var part := str(f.get("where", "")).get_slice(".", 0).get_slice("[", 0)
+	return WHERE_ELSE.get(part, "") if desk.work == "mission" else ""
+
+
 func _go_to_problem(f: Dictionary) -> void:
 	var id := str(f.get("id", ""))
-	if id != "" and desk.entry(id) != null:
+	var known: bool = id != "" and desk.entry(id) != null and not id.begins_with("seats.")
+	if not known and _row_for(f) != "":
+		_let_go()
+		desk.take_tool("", "")
+		desk.choose([])
+		desk.take_layer(_row_for(f))
+	elif id != "" and desk.entry(id) != null:
 		var which: String = desk.row_of(id)
 		if desk.hidden.has(which):
 			desk.show_layer(which, true)

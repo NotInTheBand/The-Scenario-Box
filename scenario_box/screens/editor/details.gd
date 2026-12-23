@@ -79,14 +79,18 @@ func _map() -> void:
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
 	for i in range(1, 10):
-		var line: String = desk.say("info.key_%d" % i)
-		var both: HBoxContainer = look.row(10)
-		var key: Label = look.label(line.get_slice("|", 0), 13, look.SOFT, 560)
-		key.custom_minimum_size.x = 104
-		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		both.add_child(key)
-		both.add_child(look.paragraph(line.get_slice("|", 1), 2, 13, look.FAINT))
-		_all.add_child(both)
+		key_line(desk.say("info.key_%d" % i))
+
+
+## "R|Turn": the key on the left, what it does on the right.
+func key_line(line: String) -> void:
+	var both: HBoxContainer = look.row(10)
+	var key: Label = look.label(line.get_slice("|", 0), 13, look.SOFT, 560)
+	key.custom_minimum_size.x = 104
+	key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	both.add_child(key)
+	both.add_child(look.paragraph(line.get_slice("|", 1), 2, 13, look.FAINT))
+	_all.add_child(both)
 
 
 # --- One thing -----------------------------------------------------------------------------------

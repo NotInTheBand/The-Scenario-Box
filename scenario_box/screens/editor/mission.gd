@@ -144,6 +144,15 @@ func leader(e: Dictionary) -> String:
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
 
 
+## The first player who can lead groups of this side, or "" if none can.
+func first_seat(side: String) -> String:
+	for n in all_of("seats"):
+		var seat: Variant = all_of("seats")[n]
+		if seat is Dictionary and seat.get("side") is String and seat.side == side:
+			return n
+	return ""
+
+
 ## The group that a person is in, or "".
 func group_with(person: String) -> String:
 	var groups := all_of("groups")

@@ -7,18 +7,21 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together"]
 
 var look: RefCounted
 
 var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
+var _signs: CanvasLayer
 var _ending: CanvasLayer
 var _sheet: CanvasLayer
+var _together: CanvasLayer
 var _entries := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
-## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null).
+## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
+## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer).
 var _play := {}
 
 
@@ -45,6 +48,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.entries = entries
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
+		_page.together.connect(func() -> void: said.emit({m = "together"}))
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
@@ -66,6 +70,41 @@ func page_is_open() -> bool:
 	return _page != null
 
 
+## The window for playing together (together.gd). `blocked`: why that isn't possible.
+func show_together(entries: Array, blocked := "") -> void:
+	close_together()
+	_together = _scripts.together.new()
+	_together.look = look
+	_together.entries = entries
+	_together.blocked = blocked
+	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	add_child(_together)
+
+
+func close_together() -> void:
+	_remove(_together)
+	_together = null
+
+
+func together_is_open() -> bool:
+	return _together != null
+
+
+## What the window shows: lobbies, room, out, note. Without a window, nothing happens.
+func tell_together(message: Dictionary) -> void:
+	if _together == null:
+		return
+	match message.m:
+		"lobbies":
+			_together.lobbies(message.list)
+		"room":
+			_together.room(message.view)
+		"out":
+			_together.out(message.text)
+		"note":
+			_together.note(message.text)
+
+
 func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
@@ -80,12 +119,18 @@ func begin_scenario(play: Dictionary) -> void:
 		else:
 			_talk.end_line())
 	add_child(_talk)
+	_signs = _scripts.signs.new()
+	_signs.look = look
+	_signs.where = play.get("where", Callable())
+	add_child(_signs)
 
 
 ## Takes away everything that belongs to a battle.
 func end_scenario() -> void:
 	_remove(_talk)
 	_talk = null
+	_remove(_signs)
+	_signs = null
 	_remove(_ending)
 	_ending = null
 	_play = {}
@@ -129,6 +174,8 @@ func show(message: Dictionary) -> bool:
 			_talk.close_ask()
 		"goal":
 			_talk.show_goal(_goal(message))
+		"sign":
+			_sign(message)
 		"mark":
 			_talk.show_notice(_words(message.get("text", "")), look.GOLD)
 		"trouble":
@@ -150,6 +197,20 @@ func _line(message: Dictionary) -> Dictionary:
 		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
 		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
 	}
+
+
+# Without `to` it is meant for this player: whoever sent it has looked already.
+func _sign(message: Dictionary) -> void:
+	var to := str(message.get("to", ""))
+	if _signs == null or not to in ["", "everyone", _side(), str(_play.get("seat", ""))]:
+		return
+	var who := str(message.get("who", ""))
+	if message.get("on") != true:
+		return _signs.turn_off(who, to)
+	var person := _table(_table(_play.get("people")).get(who))
+	var name := _words(person.get("name", who)).left(48)
+	if name != "":
+		_signs.turn_on(who, name, _colour(person.get("side", "")), to)
 
 
 func _ask(message: Dictionary) -> void:
@@ -207,6 +268,8 @@ func _end(message: Dictionary) -> void:
 	if message.get("warning", "") != "":
 		shown.warning = str(message.warning)
 	_talk.clear()
+	_remove(_signs)
+	_signs = null
 	_remove(_ending)
 	_ending = _scripts.ending.new()
 	_ending.look = look

@@ -114,6 +114,7 @@ func _press(event: InputEventMouseButton) -> void:
 		_turned = 0.0
 		desk.edits.begin(desk.say("do.turn"))
 		desk.own_chosen()
+		desk.loosen_chosen(true)
 		return
 	if handle.begins_with("point:"):
 		point = int(handle.get_slice(":", 1))
@@ -212,6 +213,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 		doing = "move"
 		desk.edits.begin(desk.say("do.move_one" if desk.chosen.size() == 1 else "do.move", {"count": desk.chosen.size()}))
 		desk.own_chosen()
+		desk.loosen_chosen()
 	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
 		doing = "point"
 		point = _between

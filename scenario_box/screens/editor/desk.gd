@@ -16,13 +16,18 @@ const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
 const ORDER := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads",
-	"places", "craters", "changes", "buildings", "works", "country.starts"]
+	"craters", "changes", "buildings", "works", "country.starts"]
+const FIRST_ROW := {"map": "works", "mission": "groups"}
 
 var look: RefCounted
 var map_data: RefCounted
 var edits: RefCounted
 var pieces: RefCounted
 var symbols: RefCounted
+## What is in the mission: groups, areas, triggers and so on.
+var mission: RefCounted
+## "map" or "mission": what can be chosen and changed now. The other one is shown pale.
+var work := "map"
 ## What the map looks like, from the game. It never goes into the scenario by itself.
 var survey := {}
 ## The land that comes from the code, layer by layer. A survey shows what is drawn instead of it, so what
@@ -30,6 +35,8 @@ var survey := {}
 var code_land := {}
 
 var chosen := []
+## Inside the one chosen thing: steps of a trigger, such as "do.1.then.0".
+var spots := []
 var layer := "works"
 var tool := {"layer": "", "kind": ""}
 var side := ""
@@ -43,6 +50,8 @@ var pointer_inside := false
 var make_edits: Callable
 ## Turns "@bridge.title" into words. May be empty.
 var words_of: Callable
+## Pixels for a metre, as the map is shown now.
+var zoom_of: Callable
 var _things := []
 var _things_known := false
 
@@ -62,12 +71,41 @@ func pointer_moved(p: Vector2) -> void:
 
 # --- Things --------------------------------------------------------------------------------------
 
+## The part of the file a thing is in: "works", "country.roads", "places".
 static func layer_of(id: String) -> String:
 	return id.left(id.rfind("."))
 
 
 static func name_of(id: String) -> String:
 	return id.substr(id.rfind(".") + 1)
+
+
+## The row on the left that shows it. For the map's own things that's their layer.
+func row_of(id: String) -> String:
+	var row: String = mission.row_of(id)
+	return row if row != "" else layer_of(id)
+
+
+func is_mission(row: String) -> bool:
+	return mission.PARTS.has(row)
+
+
+## Does this row belong to a sheet instead of the map?
+func has_sheet(row: String) -> bool:
+	return row in mission.SHEETS
+
+
+func set_work(now: String) -> void:
+	if now == work:
+		return
+	take_tool("", "")
+	choose([])
+	_last_row[work] = layer
+	work = now
+	layer = _last_row.get(now, FIRST_ROW[now])
+	layer_changed.emit()
+
+var _last_row := {}
 
 
 static func is_land(which: String) -> bool:
@@ -97,13 +135,27 @@ func take_survey(now: Dictionary) -> void:
 
 ## A thing by its id, also when it is part of the land that still comes from the code.
 func entry(id: String) -> Variant:
+	if mission.part_of(id) != "":
+		return mission.entry(id)
 	var found = edits.entry(id)
 	if found == null:
 		found = _surveyed(layer_of(id)).get(name_of(id))
 	return found
 
 
+## As the map shows it: a group that stands in a place gets a point of its own.
+func drawn(id: String) -> Dictionary:
+	if mission.part_of(id) != "groups":
+		return entry(id)
+	for thing in things():
+		if thing[0] == id:
+			return thing[2]
+	return mission.drawn(id)
+
+
 func ids(which: String) -> Array:
+	if is_mission(which):
+		return mission.ids(which)
 	if is_drawn(which):
 		return edits.ids(which)
 	return _surveyed(which).keys().map(func(n: String) -> String: return which + "." + n)
@@ -120,6 +172,7 @@ func things() -> Array:
 				var found = entry(id)
 				if found is Dictionary and not map_data.points_of(which, found).is_empty():
 					_things.append([id, which, found])
+		_things.append_array(mission.things(mission.ON_MAP.filter(func(row: String) -> bool: return not hidden.has(row))))
 		_things_known = true
 	return _things
 
@@ -128,16 +181,18 @@ func things() -> Array:
 func forget() -> void:
 	_things_known = false
 	chosen = chosen.filter(func(id: String) -> bool: return entry(id) != null)
+	if spots.any(func(spot: String) -> bool: return chosen.size() != 1 or mission.at_spot(entry(chosen[0]), spot) == null):
+		spots = []
 
 
 func points_of(id: String) -> PackedVector2Array:
-	return map_data.points_of(layer_of(id), entry(id))
+	return map_data.points_of(layer_of(id), drawn(id))
 
 
 ## The point by which a thing is held while it moves: for a line its first point, so that it clicks into the grid.
 func hold_of(id: String) -> Vector2:
 	var line := points_of(id)
-	return line[0] if shape_of(id) in ["line", "area"] and not line.is_empty() else map_data.middle_of(layer_of(id), entry(id))
+	return line[0] if shape_of(id) in ["line", "area"] and not line.is_empty() else map_data.middle_of(layer_of(id), drawn(id))
 
 
 func shape_of(id: String) -> String:
@@ -146,18 +201,20 @@ func shape_of(id: String) -> String:
 
 func is_locked(id: String) -> bool:
 	var found = entry(id)
-	return locked.has(layer_of(id)) or (found is Dictionary and found.get("locked") == true)
+	return locked.has(row_of(id)) or (found is Dictionary and found.get("locked") == true)
 
 
 ## The topmost thing at `p`. The layer in hand comes first. The land is only chosen while a layer of the
 ## land is in hand, because otherwise every click would find a wood.
 func thing_at(p: Vector2, room: float) -> String:
+	if work == "mission":
+		return _mission_at(p, room)
 	var found := ""
 	var all := things()
 	for i in range(all.size() - 1, -1, -1):
 		var thing: Array = all[i]
 		var land := is_land(thing[1])
-		if is_locked(thing[0]) or (land and not is_land(layer)) or (thing[1] == "places" and layer != "places"):
+		if mission.part_of(thing[0]) != "" or is_locked(thing[0]) or (land and not is_land(layer)):
 			continue
 		if _is_hit(thing, p, room):
 			if thing[1] == layer:
@@ -165,6 +222,35 @@ func thing_at(p: Vector2, room: float) -> String:
 			if found == "":
 				found = thing[0]
 	return found
+
+
+## Groups come first. An area is taken by its edge, so that a click inside it can begin a frame around several groups,
+## or anywhere in it while areas are in hand.
+func _mission_at(p: Vector2, room: float) -> String:
+	var found := ""
+	var all := things()
+	for i in range(all.size() - 1, -1, -1):
+		var thing: Array = all[i]
+		if mission.part_of(thing[0]) == "" or is_locked(thing[0]):
+			continue
+		var row := row_of(thing[0])
+		var hit := false
+		match row:
+			"groups": hit = symbols.group_box(thing[2], zoom()).has_point((p - map_data.point(thing[2].at)) * zoom())
+			"areas":
+				var far: float = p.distance_to(map_data.point(thing[2].at))
+				var r: float = map_data.width_of("places", thing[2]) * 0.5
+				hit = far <= r + room and (layer == "areas" or far >= r - room)
+			_: hit = map_data.is_hit("places", thing[2], p, room)
+		if hit and row == layer:
+			return thing[0]
+		if hit and found == "":
+			found = thing[0]
+	return found
+
+
+func zoom() -> float:
+	return zoom_of.call() if zoom_of.is_valid() else 1.0
 
 
 func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
@@ -187,8 +273,9 @@ func choose(which: Array) -> void:
 	if now == chosen:
 		return
 	chosen = now
-	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return layer_of(id) == layer):
-		layer = layer_of(chosen[0])
+	spots = []
+	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return row_of(id) == layer):
+		layer = row_of(chosen[0])
 		layer_changed.emit()
 	chosen_changed.emit()
 
@@ -211,7 +298,7 @@ func choose_in(area: Rect2, before: Array) -> void:
 	var now := before.duplicate()
 	for thing in things():
 		var land := is_land(thing[1])
-		if is_locked(thing[0]) or land != is_land(layer) or (land and thing[1] != layer) or (thing[1] == "places") != (layer == "places"):
+		if is_locked(thing[0]) or (mission.part_of(thing[0]) != "") != (work == "mission") or land != is_land(layer) or (land and thing[1] != layer):
 			continue
 		if not thing[0] in now and area.encloses(map_data.bounds_of(thing[1], thing[2])):
 			now.append(thing[0])
@@ -225,7 +312,7 @@ func choose_all() -> void:
 func bounds_of_chosen() -> Rect2:
 	var out := Rect2()
 	for id in chosen:
-		var one: Rect2 = map_data.bounds_of(layer_of(id), entry(id))
+		var one: Rect2 = map_data.bounds_of(layer_of(id), drawn(id))
 		out = one if id == chosen[0] else out.merge(one)
 	return out
 
@@ -235,9 +322,9 @@ func chosen_locked() -> bool:
 
 
 func can_turn() -> bool:
-	if chosen.is_empty() or chosen_locked():
+	if chosen.is_empty() or chosen_locked() or not chosen.any(func(id: String) -> bool: return not points_of(id).is_empty()):
 		return false
-	return chosen.size() > 1 or shape_of(chosen[0]) in ["line", "area", "box"] or map_data.fields_of(layer_of(chosen[0]), entry(chosen[0])).has("facing")
+	return chosen.size() > 1 or layer_of(chosen[0]) == "groups" or shape_of(chosen[0]) in ["line", "area", "box"] or map_data.fields_of(layer_of(chosen[0]), entry(chosen[0])).has("facing")
 
 
 # --- Layers and tools ----------------------------------------------------------------------------
@@ -248,7 +335,7 @@ func take_layer(which: String) -> void:
 	layer = which
 	if tool.layer != "":
 		take_tool("", "")
-	if chosen.any(func(id: String) -> bool: return layer_of(id) != which):
+	if chosen.any(func(id: String) -> bool: return row_of(id) != which):
 		choose([])
 	layer_changed.emit()
 
@@ -272,7 +359,7 @@ func show_layer(which: String, on: bool) -> void:
 		hidden.erase(which)
 	else:
 		hidden[which] = true
-		choose(chosen.filter(func(id: String) -> bool: return layer_of(id) != which))
+		choose(chosen.filter(func(id: String) -> bool: return row_of(id) != which))
 	_things_known = false
 	seen_changed.emit()
 
@@ -280,7 +367,7 @@ func show_layer(which: String, on: bool) -> void:
 func lock_layer(which: String, on: bool) -> void:
 	if on:
 		locked[which] = true
-		choose(chosen.filter(func(id: String) -> bool: return layer_of(id) != which))
+		choose(chosen.filter(func(id: String) -> bool: return row_of(id) != which))
 	else:
 		locked.erase(which)
 	seen_changed.emit()
@@ -288,16 +375,27 @@ func lock_layer(which: String, on: bool) -> void:
 
 ## [""] for a layer that has only one kind.
 func kinds(which: String) -> Array:
+	match which:
+		"groups": return mission.all_units().keys()
+		"areas", "routes": return [""]
+	if is_mission(which):
+		return []
 	var all: Array = map_data.kinds(which)
 	return all if not all.is_empty() else ([""] if map_data.about(which).has("one") else [])
 
 
 func kind_name(which: String, kind: String) -> String:
+	if which == "groups" and kind != "":
+		return mission.unit_name(kind)
+	if is_mission(which) or mission.ONES.has(which):
+		return say("one." + mission.ONES.get(which, which.trim_suffix("s")))
 	return str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which)))
 
 
 ## The name of a thing for people: its own, or its kind and number.
 func title_of(id: String) -> String:
+	if mission.part_of(id) != "":
+		return mission.title(id)
 	var found = entry(id)
 	if found is Dictionary and found.get("name") is String and found.name != "":
 		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
@@ -306,8 +404,11 @@ func title_of(id: String) -> String:
 
 
 func tool_shape() -> String:
-	if tool.layer == "":
-		return ""
+	match tool.layer:
+		"": return ""
+		"groups": return "spot"
+		"areas": return "circle"
+		"routes": return "line"
 	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
 
 
@@ -315,6 +416,10 @@ func tool_shape() -> String:
 func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	if line.is_empty():
 		return {}
+	match tool.layer:
+		"groups": return {"side": side, "units": [tool.kind], "at": map_data.to_data(line[0])}
+		"areas": return map_data.fresh("places", "", line[0])
+		"routes": return {"path": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}
 	var made: Dictionary = map_data.fresh(tool.layer, tool.kind, line[0])
 	if made.is_empty():
 		return {}
@@ -331,6 +436,8 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 
 ## Says so and gives false when a layer can't hold that much more.
 func has_room(which: String, more := 1) -> bool:
+	if is_mission(which):
+		return true         # `mission.add` counts for itself
 	var n := which.trim_prefix(LAND)
 	var most := int(map_data.w.starts[1]) if n == "starts" else int(map_data.limits.get(n, 100))
 	if ids(which).size() + more <= most:
@@ -343,8 +450,20 @@ func has_room(which: String, more := 1) -> bool:
 func add_with_tool(at: Vector2) -> String:
 	if not has_room(tool.layer):
 		return ""
+	if is_mission(tool.layer):
+		return _add_to_mission(entry_with_tool(PackedVector2Array([at])))
 	own(tool.layer)
 	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
+
+
+# A group is called after its unit, with a number from the second one on.
+func _add_to_mission(made: Dictionary) -> String:
+	if tool.layer != "groups":
+		return mission.add("places", made, say("one.area" if tool.layer == "areas" else "one.route"))
+	var called: String = mission.unit_name(tool.kind)
+	var after: String = mission.free_name("groups", called).trim_prefix(called.to_lower().replace(" ", "_").replace("-", "_"))
+	made["name"] = called + after.replace("_", " ")
+	return mission.add("groups", made, called)
 
 
 func add_line_with_tool(line: PackedVector2Array) -> void:
@@ -353,7 +472,7 @@ func add_line_with_tool(line: PackedVector2Array) -> void:
 	var made := entry_with_tool(line)
 	edits.begin(say("do.add", {"what": kind_name(tool.layer, tool.kind)}))
 	own(tool.layer)
-	var id: String = edits.add(tool.layer, made)
+	var id: String = _add_to_mission(made) if is_mission(tool.layer) else edits.add(tool.layer, made)
 	if id == "":
 		tell(edits.why)
 		edits.cancel()
@@ -373,6 +492,8 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 	if found.has("radius"):
 		var about: Dictionary = map_data.fields_of(which, found).get("radius", {"least": 1, "most": 300})
 		edits.change(id, {"radius": clampf(snappedf(way.length(), float(about.get("step", 1))), about.least, about.most)})
+	elif which == "groups":
+		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 15.0)), 360)})
 	elif which == "buildings":
 		edits.change(id, {"facing": posmod(roundi((rad_to_deg(way.angle()) + 90.0) / 90.0) * 90, 360)})
 	elif which == "works" and map_data.fields_of(which, found).has("facing"):
@@ -401,7 +522,7 @@ func change_house(house: Dictionary) -> void:
 
 ## Land that comes from the code can't be changed there. So the first change copies its layer into the scenario.
 func own(which: String) -> void:
-	if is_drawn(which):
+	if is_drawn(which) or is_mission(which):
 		return
 	var n := which.substr(LAND.length())
 	edits.take_over(which, {"country": {n: code_land.get(n, {})}})
@@ -428,6 +549,26 @@ func own_chosen() -> void:
 		own(layer_of(id))
 
 
+## A group that stands in a place, or beside others, gets a point of its own before it is moved. So nothing jumps.
+func loosen_chosen(turning := false) -> void:
+	for id in chosen:
+		if layer_of(id) != "groups":
+			continue
+		var e := drawn(id)
+		if e.get("rides", false):
+			tell(say("hint.rides"))
+		if not e.has("at") or e.rides:
+			continue
+		var fields := {}
+		if turning and not e.has("facing"):
+			fields["facing"] = 0
+		if int(e.slot) > 0 or not map_data.is_point(entry(id).get("at")):
+			fields["at"] = map_data.to_data(map_data.point(e.at) + symbols.beside(e) / zoom())
+		if not fields.is_empty():
+			edits.change(id, fields)
+			_things_known = false
+
+
 ## One step for undo: `how` gets the ids and does the work.
 func do(text: String, how: Callable) -> void:
 	if chosen.is_empty():
@@ -451,19 +592,31 @@ func set_fields(fields: Dictionary, only := "") -> void:
 
 
 func remove() -> void:
+	if work == "mission":
+		if chosen_locked():
+			tell(say("hint.locked"))
+		elif not chosen.is_empty():
+			mission.remove(chosen)
+		return
 	do(say("do.remove", {"count": chosen.size()}), func(all: Array) -> void: edits.remove(all))
 
 
 func turn(degrees: float) -> void:
-	do(say("do.turn"), func(all: Array) -> void: edits.turn(all, degrees, bounds_of_chosen().get_center()))
+	do(say("do.turn"), func(all: Array) -> void:
+		loosen_chosen(true)
+		edits.turn(all, degrees, bounds_of_chosen().get_center()))
 
 
 func mirror() -> void:
-	do(say("do.mirror"), func(all: Array) -> void: edits.mirror(all, bounds_of_chosen().get_center()))
+	do(say("do.mirror"), func(all: Array) -> void:
+		loosen_chosen()
+		edits.mirror(all, bounds_of_chosen().get_center()))
 
 
 func nudge(by: Vector2) -> void:
-	do(say("do.move", {"count": chosen.size()}), func(all: Array) -> void: edits.move(all, by))
+	do(say("do.move", {"count": chosen.size()}), func(all: Array) -> void:
+		loosen_chosen()
+		edits.move(all, by))
 
 
 ## The enemy is on the other side: turns what a line or spot looks at by half a circle.

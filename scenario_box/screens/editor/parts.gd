@@ -362,6 +362,10 @@ class Sign extends Control:
 			"turn":
 				draw_arc(Vector2(9, 9.5), 5.8, -0.6, TAU - 1.7, 24, colour, 1.6, true)
 				_line([[9.6, 0.8], [9.0, 4.0], [12.4, 4.8]])
+			"left":
+				_line([[11, 5], [6.6, 9], [11, 13]])
+			"right":
+				_line([[7, 5], [11.4, 9], [7, 13]])
 			"down":
 				_line([[5, 7], [9, 11.4], [13, 7]])
 			_:

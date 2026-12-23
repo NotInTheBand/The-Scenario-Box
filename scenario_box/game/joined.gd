@@ -1,0 +1,112 @@
+extends Node
+## A battle on somebody else's computer, seen from here: into the host's match by the game's own way, and out again.
+## The game brings the map, the units and what they do. Of ours there are only a drawn map, which has to be the same on
+## both sides, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
+
+signal told(message: Dictionary)     # as from battle.gd: loading, in, left, problem
+signal log_line(text: String)
+
+const MOST := 1000                   # people with a sign. The host is another computer, so there is an end to it
+const NEEDS := {"units/veterancy.gd": ["book"]}    # for the names above people. Without it there are none
+
+enum Is { IDLE, GOING, IN }
+const PATIENCE := 240.0              # seconds until going in counts as failed. The other computers build the map, too
+
+var field
+var war
+var maps
+var lobby                            # lobby.gd
+var is_ := Is.IDLE
+
+var _wait := 0.0
+var _soldiers := {}                   # person -> the number the game gave this man on every computer
+var _finds := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## `scenario` as from reader.for_play. `say`: "@text" to words.
+func go(scenario: Dictionary, say: Callable) -> void:
+	if is_ != Is.IDLE:
+		return
+	if not field.menu_is_up():
+		return _no("A match can only be joined from the main menu.")
+	if not war.remember():
+		return _no("Your saved war couldn't be copied first, so nothing was started.")
+	var why: String = maps.begin(scenario, say)
+	if why != "":
+		return _no(why)
+	is_ = Is.GOING
+	_soldiers = {}
+	_finds = field.missing(NEEDS, {}, []).is_empty()
+	if not _finds:
+		log_line.emit("Names above people of the story can't be shown here. This version of the game lacks what they need.")
+	_wait = PATIENCE
+	field.own_ending(true)
+	told.emit({"m": "loading", "part": "map", "share": 0.1})
+	lobby.go_in()
+
+
+func leave() -> void:
+	if is_ != Is.IDLE:
+		field.leave()
+		_over()
+
+
+## What the host tells the screens. Signs say which soldier a person is.
+func hear(message: Dictionary) -> void:
+	if message.get("m") == "sign" and message.get("on") == true and message.has("who") and message.has("soldier") and _soldiers.size() < MOST:
+		_soldiers[message.who] = int(message.soldier)
+
+
+## As in battle.gd, for people with a sign. Other things aren't known here: null.
+func where(what: String, n: String):
+	if is_ != Is.IN or not _finds or what != "person" or not _soldiers.has(n):
+		return null
+	var book = field.script("units/veterancy.gd").book(field.game())
+	var man = book.bodies.get(_soldiers[n]) if book != null and "bodies" in book else null
+	if not is_instance_valid(man) or not man.is_inside_tree():
+		return null
+	var at: Vector3 = man.global_position
+	return [at.x, at.y, at.z]
+
+
+func _process(seconds: float) -> void:
+	if is_ == Is.GOING:
+		_wait -= seconds
+		if lobby.is_in():
+			is_ = Is.IN
+			field.hide_tools()
+			# On other land than the host's, the game itself says so and doesn't let anybody in.
+			if not maps.end():
+				log_line.emit("The drawn land of this map wasn't built here.")
+			told.emit({"m": "in"})
+		elif _wait <= 0.0 or lobby.ours == 0:
+			_give_back()
+			if not field.menu_is_up():
+				field.leave()
+			told.emit({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again."})
+	elif is_ == Is.IN and field.menu_is_up():
+		_over()
+
+
+func _over() -> void:
+	_give_back()
+	var message := {"m": "left", "then": "together"}
+	if war.can_put_back():
+		message["warning"] = "Your saved war isn't what it was before this scenario. A copy is in %s." % ProjectSettings.globalize_path(war.copies)
+		log_line.emit(message.warning)
+	told.emit(message)
+
+
+func _give_back() -> void:
+	is_ = Is.IDLE
+	_soldiers = {}
+	maps.end()
+	field.give_back()
+
+
+func _no(why: String) -> void:
+	told.emit({"m": "problem", "text": why})

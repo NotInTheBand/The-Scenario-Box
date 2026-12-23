@@ -22,7 +22,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
-- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `assistant_guide.py` puts the same list into `scenario_box/assistant-guide.md`, so run that too. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
+- `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. After every change to that list run `script_examples.gd` (in Godot), then `words_page.py`, then `assistant_guide.py`, which makes `scenario_box/assistant-guide.md` from `dev/guide.md`, the list and `dev/recipes/`. Change the guide in `dev/guide.md`. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names.
 - `docs/`: what several parts have to agree on. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
@@ -33,9 +33,9 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
-- `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle.
+- `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
 - `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs.
-- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack.
+- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers.
 
 ```
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
@@ -52,6 +52,12 @@ What to know before changing them:
 
 - The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
+- `setup` makes a copy of the events in which sums are read and comments are empty entries, so every step keeps its place. A run remembers its place in nested steps as `in`: `[[2, "then"], [0, "do"]]`. The checker reads every sum and hands the trees on through the reader (`sums`), and it works out the kind of each result, so the engine never meets a wrong one.
+- An event sleeps until something it asks about has changed or a time has come. So whoever changes something in `_m` that a condition reads calls `_wake` with its key, and a new condition gets its keys in `_asked_by`, and in `_next_after` if it depends on the time. `test_sleeping_changes_nothing` plays random battles with and without sleeping: put every new condition and step into it, because a forgotten key means an event that never runs.
+- Posts are worked out once a lap in `_posts`, not by events. A ready-made step comes into a scenario through `ready_steps` in the reader, only if it is used.
+- What only a watching game layer can tell (`notices`, `shot_at`, `captured`, `where`) gives `null` without one, and the condition counts as not met. `_cause` works out `$it`, `$seen` and `$seen_at` once, when an event begins. A step may get a point `[x, z]` where it wants a place: send it with `_put_place`.
+- `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The budget is 0.1 ms a tick on average.
+- A word that isn't built yet has `"soon": true` in `words.json`: the checker refuses it and the guide keeps quiet about it. Take that away in the pull request that builds it. How an entry is written is in `docs/word-list.md`, and `dev/tests/words.gd` tests that each is explained in full.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
@@ -99,10 +105,16 @@ What to know before changing them:
 
 - `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.
 - `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- `signs.gd` puts names above people. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
 - The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
+- The editor's mission side (the switch Map | Mission): `mission.gd` makes every change of a trigger, group, person, talk, goal or value, through `edits`. `mission_details.gd` is the panel on the right, `sheets.gd` the lists of talks, goals and values, `trigger_sheet.gd` the frame around one trigger, `blank.gd` the coloured blanks and the searchable list.
+- A trigger is stored once and shown three ways: `trigger_lines.gd`, `trigger_nodes.gd` and `trigger_script.gd` only read it and change it through `mission.gd`. So none of them may keep anything of its own, apart from script text with a mistake in it, which changes nothing until it's right. Where a node lies is in `desk` in the scenario, and `_put_moved` lets it follow its step.
+- Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
+- Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
+- Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.
 - The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
@@ -111,13 +123,22 @@ What to know before changing them:
 
 ## Sending a scenario to joining players
 
-- `docs/sending.md` has the messages, limits and what the lobby has to do. Nothing in `scenario_box/send/` is started by `main.gd` yet.
+- `docs/sending.md` has the messages and limits. `online/room.gd` starts and stops all of it.
 - `parcel.gd`, `letters.gd`, `giver.gd`, `taker.gd` and `store.gd` know neither Steam nor the game. `steam_line.gd` is the only one that knows Steam, and was only tried with a made-up one (December 2026).
 - **Only relayed.** Our connections ask Steam to share no internet address, and nothing is sent over one that Steam doesn't call relayed. Make that setting only for our own connections, never for all of Steam.
 - Only data is sent. A new part of a scenario goes into the `.json` files, never into a new kind of file or folder, and its numbers get limits in the checker, because the receiver trusts nothing else.
 - What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
+
+## Playing together
+
+- `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.
+- `game/lobby.gd` is the only file that touches the game's lobby. The game doesn't hear of our lobby until it has our label. Everything switched for that goes through `_hold`, so that `_give_back` finds it again. A normal lobby afterwards has to be exactly as without the mod: the tries compare values and connections.
+- Never answer a password, a removal, a block or a version check in our own code. The window leads to the game's own page.
+- `room.gd`, `story.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
+- The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
+- After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 
 ## Rules for the mod
 

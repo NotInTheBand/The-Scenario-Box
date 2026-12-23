@@ -1,0 +1,1 @@
+{ "scenario": "waves", "seed": 1, "minutes": 10, "travel": "0:20", "then": [{ "at": "0:40", "kill": "first" }, { "at": "1:30", "kill": "second" }], "expect": { "ending": "won", "ran": ["they_come", "all_quiet"], "done": ["hold"] } }

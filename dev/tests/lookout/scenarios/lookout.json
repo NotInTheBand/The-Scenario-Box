@@ -1,0 +1,56 @@
+{
+  "format": 1, "version": "1.0", "title": "@lookout.title", "minutes": 15,
+  "map": { "code": "MADE-UP-CODE" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "leader": { "side": "west", "name": "Leader" } },
+  "places": {
+    "start": { "at": [0, 0], "radius": 50 },
+    "post": { "at": [400, 0], "radius": 50 },
+    "camp": { "at": [800, 0], "radius": 60 },
+    "round": { "path": [[400, 0], [450, 80], [500, 0]] },
+    "riker_spot": { "around": "riker", "radius": 30 },
+    "contact": { "seen_by": "lookout", "radius": 40 }
+  },
+  "groups": {
+    "squad": { "side": "west", "units": ["rifles"], "at": "start", "seat": "leader" },
+    "lookout": { "side": "east", "units": ["mg"], "at": "post", "order": { "do": "patrol", "along": "round" } },
+    "staff": { "side": "east", "units": ["rifles"], "at": "camp", "people": ["riker", "voss"] },
+    "guard": { "side": "east", "units": ["mg"], "at": "camp", "order": { "do": "hold", "place": "riker_spot" } },
+    "reserve": { "side": "east", "units": ["rifles"], "at": "camp" }
+  },
+  "posts": { "command": { "side": "east", "held_by": ["riker", "voss"], "takes": "0:03", "leads": ["reserve"], "while_vacant": "hold" } },
+  "values": { "known": { "type": "number", "start": 0 } },
+  "goals": { "take_riker": { "do": "story", "text": "@lookout.riker" } },
+  "talks": { "over": { "lines": [{ "who": "hale", "say": "@lookout.over" }] } },
+  "own_steps": {
+    "look": {
+      "blanks": { "who": "group", "at": "place", "whom": "group" },
+      "do": [
+        { "warn": ["$who"], "about": "$whom" },
+        { "order": "$who", "do": "search", "place": "$at", "for": "0:20", "and_wait": true, "give_up": "2:00" },
+        { "if": { "not": { "notices": "$who", "how": "heard" } }, "then": [{ "resume": "$who" }] }
+      ]
+    }
+  },
+  "events": {
+    "seen": {
+      "when": { "notices": "lookout", "what": "west", "at_least": 2 },
+      "do": [
+        { "set": "known", "to": "=notices(\"lookout\", \"west\")" },
+        { "mark": "@lookout.seen", "place": "$seen_at" },
+        { "wait": "0:02" },
+        { "if": { "alive": "$it" }, "then": [
+          { "warn": ["guard", "reserve"], "about": "$seen" },
+          { "nearest": ["guard", "reserve"], "to": "contact", "at_least": 4, "calm": true, "as": "helper" },
+          { "if": { "is": "=helper" }, "then": [{ "use": "look", "who": "$helper", "at": "$seen_at", "whom": "$seen" }] }
+        ] }
+      ]
+    },
+    "warned": { "when": { "all": [{ "warned": "guard" }, { "notices": "guard", "how": "heard" }] }, "do": [{ "protect": "riker", "how": "no" }, { "smoke": "riker_spot" }] },
+    "under_fire": { "when": { "any": [{ "shot_at": "riker" }, { "shot_at": "staff" }] }, "do": [{ "order": "staff", "do": "withdraw", "place": "post" }, { "wait": "0:20" }, { "resume": "staff" }] },
+    "takes_over": { "when": { "held": "command", "by": "voss" }, "do": [{ "owner": "reserve", "to": "ai", "place": "camp" }] },
+    "nobody": { "when": { "vacant": "command" }, "stays_true": "0:10", "do": [{ "remove": "reserve" }] },
+    "hurt": { "when": { "wounded": "riker" }, "stays_true": "0:20", "do": [{ "surrender": "staff" }] },
+    "taken": { "when": { "all": [{ "captured": "staff" }, { "not": { "notices": "squad", "what": "guard", "how": "seen" } }] }, "do": [{ "kill": "riker" }, { "order": "guard", "do": "patrol", "along": "round", "rounds": 2, "and_wait": true, "give_up": "3:00" }, { "talk": "over" }, { "finish": "take_riker" }] }
+  }
+}

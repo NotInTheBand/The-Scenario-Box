@@ -3,6 +3,9 @@ extends RefCounted
 # they are ordered after a while, and nobody fights, so the file says who dies and when. See docs/format.md.
 
 const STEP := 0.1
+const HEARD := 9.0         # seconds until they forget what a warning told them
+const UNDER_FIRE := 3.0
+const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at"]
 
 var s := {}
 var units := {}
@@ -10,18 +13,29 @@ var engine
 var t := 0.0
 var groups := {}            # name -> {men, vehicles, men_at_start, vehicles_at_start, at: [x, z], in: group or ""}
 var dead := {}              # people
+var wounded := {}
+var captured := {}          # people and groups
+var protected := {}         # people nothing can hurt
+var _noticed := []          # {who, what, how, count, until, at}: what each group knows, the newest last
+var _last_seen := {}        # group -> where it last saw an enemy
+var _shot := {}             # group or person -> until when
+var _follows := {}          # group -> the moving place it holds
+var _watch := []            # what the engine wants to be told about
+var _watched_last := []
 var told := []              # {t, text}
 var _due := []              # orders under way: {at, message}
 var _shown := []
 
 
 ## Checks the shape of a dry run. A list of what is wrong, empty if it can be played.
-static func mistakes(plan: Dictionary, scenarios: Dictionary) -> Array:
+## `everybody`: the people of the pack.
+static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -> Array:
 	var wrong := []
 	var is_time := func(x) -> bool: return x is String and RegEx.create_from_string("^\\d{1,3}:[0-5]\\d$").search(x) != null
 	if not scenarios.has(plan.get("scenario")):
 		return ["\"scenario\" has to name a scenario of this pack, not %s. It can be \"%s\"." % [JSON.stringify(plan.get("scenario")).left(60), "\" or \"".join(scenarios.keys())]]
 	var s_: Dictionary = scenarios[plan.scenario]
+	var people: Dictionary = everybody.merged(s_.get("people", {}))
 	for key in plan:
 		if not key in ["scenario", "seed", "minutes", "travel", "seats", "then", "answers", "expect", "note"]:
 			wrong.append("\"%s\" isn't known here." % str(key))
@@ -42,14 +56,30 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary) -> Array:
 		if not x is Dictionary or not is_time.call(x.get("at")):
 			wrong.append(at + "It needs \"at\", a time like \"3:00\".")
 			continue
-		var words: Array = x.keys().filter(func(k): return k in ["kill", "put", "die"])
+		var words: Array = x.keys().filter(func(k): return k in HAPPENS)
 		if words.size() != 1:
-			wrong.append(at + "It needs one of \"kill\", \"put\" and \"die\".")
-		elif words[0] == "die":
-			if not x.die is String:
-				wrong.append(at + "\"die\" names a person.")
+			wrong.append(at + "It needs one of \"%s\"." % "\", \"".join(HAPPENS))
+			continue
+		for key in x:
+			if not key in ["at", "note", words[0]] + {"kill": ["leave"], "put": ["place"], "notice": ["what", "how", "count"], "shoot_at": ["for"]}.get(words[0], []):
+				wrong.append(at + "\"%s\" isn't known here." % str(key))
+		if words[0] in ["die", "wound"]:
+			if not people.has(x[words[0]]):
+				wrong.append(at + "There is no person called \"%s\" in this scenario." % str(x[words[0]]))
+		elif words[0] in ["capture", "shoot_at"]:
+			if not people.has(x[words[0]]) and not s_.get("groups", {}).has(x[words[0]]):
+				wrong.append(at + "There is no group or person called \"%s\"." % str(x[words[0]]))
+			if x.has("for") and not is_time.call(x["for"]):
+				wrong.append(at + "\"for\" is a time, like \"0:10\".")
 		elif not s_.get("groups", {}).has(x[words[0]]):
 			wrong.append(at + "There is no group called \"%s\"." % str(x[words[0]]))
+		if x.has("notice"):
+			if not s_.get("groups", {}).has(x.get("what")):
+				wrong.append(at + "\"what\" is the group that is noticed. There is none called \"%s\"." % str(x.get("what")))
+			if not x.get("how", "seen") in ["seen", "heard", "no"]:
+				wrong.append(at + "\"how\" is \"seen\", \"heard\" or \"no\".")
+			if x.has("count") and not (x["count"] is float or x["count"] is int):
+				wrong.append(at + "\"count\" is a number of men or vehicles.")
 		if x.has("leave") and not (x.leave is float or x.leave is int):
 			wrong.append(at + "\"leave\" is a number.")
 		if x.has("put") and not s_.get("places", {}).has(x.get("place")):
@@ -81,6 +111,10 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 	s = scenario
 	engine = new_engine
 	units = scenario.get("unit_types", {}).merged(words_list.get("units", {}), true)
+	for p in s.get("people", {}):
+		var how = "full" if s.people[p].get("if_dead") == "protected" else s.people[p].get("protected", "no")
+		if how != "no":
+			protected[p] = how
 	for n in s.get("groups", {}):
 		if s.groups[n].get("waits", false) != true:
 			_place(n)
@@ -99,6 +133,7 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 			_happens(then.pop_front())
 		_walk()
 		_carry_out()
+		_tell_changes()
 		engine.tick(STEP)
 		t += STEP
 		var orders: Array = engine.for_game()
@@ -122,12 +157,47 @@ func group(n: String):
 	return groups[n]
 
 
+func watch(list: Array) -> void:
+	_watch = list
+	_watched_last = list.map(func(_q): return null)
+
+
+func watched(i: int):
+	var q: Dictionary = _watch[i]
+	match q.what:
+		"group":
+			return group(q.who)
+		"person":
+			return person(q.who)
+		"inside":
+			return side_inside(q.who, q.place) if s.sides.has(q.who) and not s.groups.has(q.who) else inside(q.who, q.place)
+		"shot_at":
+			return [q.who, _group_of(q.who)].any(func(n): return _shot.get(n, -1.0) > t)
+		"captured":
+			return captured.has(q.who)
+		"notices":
+			return _notices(q)
+	return null
+
+
+## Where a group, person or place is. null if it is nowhere.
+func where(n: String):
+	if s.get("places", {}).has(n):
+		return _middle(n)
+	var g := n if s.get("groups", {}).has(n) else _group_of(n)
+	return _where(g) if groups.has(g) else null
+
+
 func inside(n: String, place: String) -> int:
 	var p: Dictionary = s.places[place]
-	if not groups.has(n) or not p.has("at"):
+	if not s.groups.has(n) and s.get("people", {}).has(n):
+		for g in groups:
+			if n in s.groups[g].get("people", []):
+				return int(person(n) == "well" and inside(g, place) > 0)
+	var middle = _middle(place)
+	if not groups.has(n) or p.has("path") or middle == null:
 		return 0
-	var at := _where(n)
-	if Vector2(at[0], at[1]).distance_to(Vector2(p.at[0], p.at[1])) > p.get("radius", 30):
+	if _apart(_where(n), middle) > p.get("radius", 30):
 		return 0
 	return groups[n].vehicles if s.groups[n].get("counted_in") == "vehicles" else groups[n].men
 
@@ -143,13 +213,68 @@ func side_inside(side: String, place: String) -> int:
 func person(n: String) -> String:
 	if dead.has(n):
 		return "dead"
+	if wounded.has(n):
+		return "wounded"
 	for g in groups:
 		if n in s.groups[g].get("people", []):
 			return "well"
 	return "away"
 
 
+func _notices(q: Dictionary) -> Dictionary:
+	var most := {}
+	var last := {}
+	for x in _noticed:
+		if not groups.has(x.what) or x.until < t or not groups.has(x.who) or groups[x.who].men + groups[x.who].vehicles == 0:
+			continue
+		if q.how == "seen" and x.how != "seen" or not q.who in [x.who, s.groups[x.who].side] + s.groups[x.who].get("people", []):
+			continue
+		if q.has("of") and not q.of in [x.what, s.groups[x.what].side] + s.groups[x.what].get("people", []):
+			continue
+		var g: Dictionary = groups[x.what]
+		var rides: bool = s.groups[x.what].get("counted_in") == "vehicles"
+		var there: int = {"men": 0 if rides else g.men, "vehicles": g.vehicles, "any": g.vehicles if rides else g.men}[q.kind]
+		var known := mini(there, int(x["count"]))
+		if known > 0:
+			most[x.what] = maxi(most.get(x.what, 0), known)
+			last = {"by": x.who, "seen": x.what, "at": x.at}
+	return {"count": most.values().reduce(func(a, b): return a + b, 0)}.merged(last)
+
+
+## The game layer says so when an answer has changed, so the stand-in does as well.
+func _tell_changes() -> void:
+	for x in _noticed:
+		if x.how == "seen" and groups.has(x.what) and groups[x.what].men + groups[x.what].vehicles > 0:
+			x.at = _where(x.what).duplicate()
+			_last_seen[x.who] = x.at
+	for i in _watch.size():
+		var now = watched(i)
+		var tells = now.count if _watch[i].what == "notices" else now
+		if tells is Dictionary:
+			tells = [now.men, now.vehicles, now.men_at_start, now.vehicles_at_start]
+		if typeof(tells) != typeof(_watched_last[i]) or tells != _watched_last[i]:
+			_watched_last[i] = tells
+			engine.hear({"m": "changed", "watch": i})
+
+
 # --- The stand-in battle
+
+func _group_of(person_: String) -> String:
+	for g in s.get("groups", {}):
+		if person_ in s.groups[g].get("people", []):
+			return g
+	return ""
+
+
+## The middle of a place, also of one that moves. null while it is nowhere.
+func _middle(place: String):
+	var p: Dictionary = s.places[place]
+	if p.has("around"):
+		return where(p.around)
+	if p.has("seen_by"):
+		return _last_seen.get(p.seen_by)
+	return p.at if p.has("at") else p.path[-1]
+
 
 func _place(n: String) -> void:
 	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", ""), "at": _spot(s.groups[n].get("at", ""), true)}
@@ -167,9 +292,13 @@ func _place(n: String) -> void:
 	groups[n] = g
 
 
-func _spot(place: String, first := false) -> Array:
-	var p: Dictionary = s.places.get(place, {})
-	return p.get("at", (p.path[0] if first else p.path[-1]) if p.has("path") else [1e6, 1e6])
+func _spot(place, first := false) -> Array:
+	if place is Array:
+		return place
+	if not s.places.has(place):
+		return [1e6, 1e6]
+	var middle = s.places[place].path[0] if first and s.places[place].has("path") else _middle(place)
+	return middle if middle != null else [1e6, 1e6]
 
 
 func _where(n: String) -> Array:
@@ -179,11 +308,26 @@ func _where(n: String) -> Array:
 
 func _happens(x: Dictionary) -> void:
 	if x.has("die"):
-		dead[x.die] = true
-		_tell("(%s dies)" % x.die)
-		for g in groups:
-			if x.die in s.groups[g].get("people", []):
-				groups[g].men = maxi(0, groups[g].men - 1)
+		if protected.has(x.die):
+			_tell("(%s is protected and lives)" % x.die)
+		else:
+			_falls(x.die, dead, "dies")
+		return
+	if x.has("wound"):
+		if protected.has(x.wound) and protected[x.wound] == "full":
+			_tell("(%s is protected and isn't hurt)" % x.wound)
+		else:
+			_falls(x.wound, wounded, "is badly wounded")
+		return
+	if x.has("capture"):
+		_gives_up(x.capture)
+		return
+	if x.has("shoot_at"):
+		_shot[x.shoot_at] = t + _seconds(x.get("for", "0:00")) + UNDER_FIRE
+		_tell("(%s is being shot at)" % x.shoot_at)
+		return
+	if x.has("notice"):
+		_learns(x.notice, x.what, x.get("how", "seen"), int(x.get("count", 1000)) if x.get("how") != "no" else 0, INF)
 		return
 	var n: String = x.get("kill", x.get("put", ""))
 	if not groups.has(n):
@@ -191,6 +335,7 @@ func _happens(x: Dictionary) -> void:
 	elif x.has("put"):
 		groups[n].at = _spot(x.place)
 		groups[n]["in"] = ""
+		_follows.erase(n)
 		for d in _due:
 			if d.message.get("group") == n:
 				d.erase("way")
@@ -211,6 +356,54 @@ func _happens(x: Dictionary) -> void:
 		_tell("(%s: %s)" % [n, "nobody is left" if leave == 0 else "%d left" % leave])
 
 
+func _falls(who: String, how: Dictionary, text: String) -> void:
+	if dead.has(who) or how.has(who):
+		return
+	_tell("(%s %s)" % [who, text])
+	var g := _group_of(who)
+	if groups.has(g) and not wounded.has(who) and not captured.has(who):
+		groups[g].men = maxi(0, groups[g].men - 1)
+	wounded.erase(who)
+	captured.erase(who)
+	how[who] = true
+
+
+## False if there is nobody who could.
+func _gives_up(who: String) -> bool:
+	if s.groups.has(who):
+		if not groups.has(who) or groups[who].men == 0 or groups[who].vehicles > 0:
+			return false
+		groups[who].men = 0
+		captured[who] = true
+		for p in s.groups[who].get("people", []):
+			if person(p) == "well":
+				captured[p] = true
+	else:
+		var g := _group_of(who)
+		if not groups.has(g) or person(who) != "well" or captured.has(who):
+			return false
+		groups[g].men = maxi(0, groups[g].men - 1)
+		captured[who] = true
+		if groups[g].men == 0:
+			captured[g] = true
+	_tell("(%s: gives up)" % who)
+	return true
+
+
+func _learns(who: String, what: String, how: String, number: int, until: float) -> void:
+	if not groups.has(who) or not groups.has(what):
+		_tell("(%s can't notice %s, because one of them isn't on the field)" % [who, what])
+		return
+	_noticed = _noticed.filter(func(x): return x.who != who or x.what != what or how == "heard" and x.how == "seen" and number > 0)
+	if number > 0:
+		_noticed.append({"who": who, "what": what, "how": how, "count": number, "until": until, "at": _where(what).duplicate()})
+	_tell("(%s %s %s)" % [who, "sees" if how == "seen" else "hears of", what] if number > 0 else "(%s knows nothing of %s any more)" % [who, what])
+
+
+func _sees_enemy(n: String) -> bool:
+	return _notices({"who": n, "how": "seen", "kind": "any"}).count > 0
+
+
 func _ordered(message: Dictionary, travel: float) -> void:
 	var n: String = message.get("group", "")
 	match message.m:
@@ -219,10 +412,24 @@ func _ordered(message: Dictionary, travel: float) -> void:
 				if d.message.m == "order" and d.message.group == n:
 					_due.erase(d)
 					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
-			_tell("%s: %s %s" % [n, message["do"], message.get("place", message.get("along", message.get("vehicle", "")))])
+			_follows.erase(n)
+			_tell("%s: %s %s" % [n, message["do"], message.get("along", message.get("vehicle", _place_text(message)))])
+			if message.has("place") and _middle(message.place) == null:
+				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't anywhere yet." % message.place})
+				return
 			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
 			if groups.has(n) and not message["do"] in ["ride", "unload"]:
-				d["way"] = [_where(n)] + (s.places[message.along].path if message.has("along") else [_spot(message.place)])
+				d["way"] = [_where(n)] + (s.places[message.along].path if message.has("along") else [_spot(message.get("place", message.get("at")))])
+				if message["do"] == "patrol":
+					var back: Array = s.places[message.along].path.duplicate()
+					back.reverse()
+					var rounds := int(message.get("rounds", 0))
+					for i in maxi(1, rounds):
+						d.way += back.slice(1) + (s.places[message.along].path.slice(1) if i < rounds - 1 else [])
+					d["again"] = rounds == 0
+					d.at = t + travel * 2.0 * maxi(1, rounds)
+				elif message["do"] == "search":
+					d["look_for"] = message.seconds
 				d["from"] = t
 				groups[n]["at"] = d.way[0]
 				groups[n]["in"] = ""
@@ -236,10 +443,30 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_tell("%s leaves the field" % n)
 		"owner":
 			_tell("%s is led by: %s" % [n, message.who])
+		"warn":
+			var knows := _noticed.filter(func(x): return x.who == message.from and x.until > t and message.about in [x.what, s.groups[x.what].side] + s.groups[x.what].get("people", []))
+			for x in knows:
+				_learns(n, x.what, "heard", x["count"], t + HEARD)
+			if knows.is_empty():
+				_tell("(%s is warned, but %s knows nothing of %s any more)" % [n, message.from, message.about])
+		"protect":
+			_tell("%s is protected: %s" % [message.who, message.how])
+			protected.erase(message.who)
+			if message.how != "no":
+				protected[message.who] = message.how
+		"kill":
+			if person(message.who) in ["dead", "away"]:
+				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't on the field." % message.who})
+				return
+			_falls(message.who, dead, "dies")
+		"surrender":
+			if not _gives_up(message.who):
+				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" can't do that now." % message.who})
+				return
 		"end":
 			return
 		_:
-			_tell("%s at %s" % [message.m, message.place])
+			_tell("%s at %s" % [message.m, _place_text(message)])
 			_due.append({"at": t + message.seconds, "message": message})
 			return
 	engine.hear({"m": "done", "id": message.id})
@@ -247,6 +474,9 @@ func _ordered(message: Dictionary, travel: float) -> void:
 
 ## Groups under way move evenly along their way, so they also pass the places in between.
 func _walk() -> void:
+	for n in _follows:
+		if groups.has(n) and _middle(_follows[n]) != null:
+			groups[n].at = _middle(_follows[n]).duplicate()
 	for d in _due:
 		if not d.has("way") or not groups.has(d.message.group):
 			continue
@@ -277,6 +507,18 @@ func _carry_out() -> void:
 				_due.erase(d)
 				engine.hear({"m": "failed", "id": m.id, "why": "group_gone"})
 				continue
+			if d.get("again", false):        # the patrol goes on. The way back ends where the path begins
+				var length: float = d.at - d.from
+				if not d.has("begun"):
+					d.way = d.way.slice(1)
+					d["begun"] = true
+				d.from = d.at
+				d.at += length
+				continue
+			if d.has("look_for") and not _sees_enemy(m.group) and t < d.at + d.look_for:
+				continue
+			if m["do"] == "hold" and m.has("place") and (s.places[m.place].has("around") or s.places[m.place].has("seen_by")):
+				_follows[m.group] = m.place
 			match m["do"]:
 				"ride":
 					if not groups.has(m.vehicle) or groups[m.vehicle].vehicles == 0:
@@ -287,7 +529,7 @@ func _carry_out() -> void:
 				"unload":
 					g.at = _where(m.group)
 					g["in"] = ""
-			if m["do"] == "attack" and _enemies_at(m.group, m.place):
+			if m["do"] == "attack" and m.has("place") and _enemies_at(m.group, m.place):
 				continue
 		_due.erase(d)
 		engine.hear({"m": "done", "id": m.id})
@@ -320,13 +562,17 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 				_shown.append(now)
 				_tell("GOAL %s: %s" % [m.state, words.call(m.text)])
 		"mark":
-			_tell("MAP  \"%s\" at %s" % [words.call(m.text), m.place])
+			_tell("MAP  \"%s\" at %s" % [words.call(m.text), _place_text(m)])
 		"look":
-			_tell("LOOK  %s" % m.place)
+			_tell("LOOK  %s" % _place_text(m))
 		"trouble":
 			_tell("TROUBLE in %s: %s" % [m.event, m.text])
 		"end":
 			_tell("END  %s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else ""])
+
+
+static func _place_text(m: Dictionary) -> String:
+	return str(m.get("place", "%d, %d" % m.at if m.has("at") else ""))
 
 
 func _tell(text: String) -> void:

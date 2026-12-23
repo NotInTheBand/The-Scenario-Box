@@ -17,6 +17,8 @@ const FIELDS := {
 	"talks": {"heard_by": "hearer"},
 	"people": {"side": "side", "if_dead": "person", "class": "unit"},
 	"unit_types": {"from": "unit"},
+	"posts": {"side": "side", "held_by": "person", "leads": "group"},
+	"places": {"around": "who", "seen_by": "group"},
 }
 const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
@@ -100,6 +102,8 @@ func _steps(list: Variant, at: String, deep: int) -> void:
 		if step.get("use") is String:
 			_see("own_step", step.use, "%s.%d.use" % [at, i], deep)
 			var own = _data.layer_in(_s, "own_steps").get(step.use)
+			if own == null:
+				own = _w.get("ready", {}).get("own_steps", {}).get(step.use)
 			if own is Dictionary and own.get("blanks") is Dictionary:
 				_fields(own.blanks, step, "%s.%d" % [at, i])
 			continue

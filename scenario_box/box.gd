@@ -34,7 +34,7 @@ func _run(args: PackedStringArray) -> int:
 		for path in reader.files:
 			if path.get_base_dir() == "dry" and path.get_extension() == "json":
 				var plan = reader._read(path)
-				for text in load(home + "/story/dry_run.gd").mistakes(plan, reader.scenarios) if plan != null else []:
+				for text in load(home + "/story/dry_run.gd").mistakes(plan, reader.scenarios, reader.pack.get("people", {})) if plan != null else []:
 					reader.say("error", path, "", text)
 	if plain[0] == "map":
 		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
@@ -130,7 +130,7 @@ func _dry(home: String, reader, only: String, as_json: bool) -> int:
 			report = {"wrong": [reader.found.back().text]}
 		else:
 			var dry = load(home + "/story/dry_run.gd").new()
-			var wrong: Array = dry.mistakes(plan, reader.scenarios)
+			var wrong: Array = dry.mistakes(plan, reader.scenarios, reader.pack.get("people", {}))
 			report = {"wrong": wrong} if not wrong.is_empty() else dry.play(load(home + "/story/engine.gd").new(), reader.for_play(plan.scenario), plan,
 				reader.words_list, reader.words)
 		bad += int(not report.wrong.is_empty())

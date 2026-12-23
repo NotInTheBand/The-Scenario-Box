@@ -10,6 +10,8 @@ signal camera_moved
 const SPARE := 260.0
 const LEAST_ZOOM := 0.12
 const MOST_ZOOM := 12.0
+const MISSION := ["places", "groups"]
+const NAMED := ["country.starts", "places", "groups"]
 const LAND := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads"]
 
 var look: RefCounted
@@ -29,12 +31,17 @@ var names_of: Callable
 var stale := false
 ## For small previews: no grid, no numbers.
 var plain := false
+## What is being worked on: "map" or "mission". The other one is pale.
+var work := "map"
+## Called with the sheet above the things, for the arrows that show what triggers do.
+var draw_arrows: Callable
 
 var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
 var _upon: Control
+var _mission: Control
 var _over: Control
 var _drawn_at := {}
 
@@ -42,7 +49,8 @@ var _drawn_at := {}
 func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
-	_upon = _layer(_draw_things)
+	_upon = _layer(_draw_things.bind(false))
+	_mission = _layer(_draw_things.bind(true))
 	_over = _layer(func() -> void:
 		if draw_over.is_valid():
 			draw_over.call(_over))
@@ -113,7 +121,7 @@ func whole() -> Rect2:
 ## Something changed: draw it all anew with the next picture.
 func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
-	for sheet in [_land, _upon, _over]:
+	for sheet in [_land, _upon, _mission, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -133,6 +141,7 @@ func _shift() -> void:
 		return
 	_land.position = by
 	_upon.position = by
+	_mission.position = by
 	_over.queue_redraw()
 
 
@@ -150,6 +159,8 @@ func _draw_land() -> void:
 			if thing[1] == "country.towns" or thing[1] == "country.plateaus":
 				late.append(thing)
 	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
+	if work == "mission":
+		_land.draw_rect(area, Color(symbols.PAPER, 0.4))
 	if not plain:
 		_grid(area, to)
 		for thing in late:
@@ -157,14 +168,18 @@ func _draw_land() -> void:
 	_frame(area, to)
 
 
-func _draw_things() -> void:
+func _draw_things(mission: bool) -> void:
+	var sheet := _mission if mission else _upon
+	sheet.modulate.a = 1.0 if mission == (work == "mission") or plain else 0.42
+	if mission and draw_arrows.is_valid() and not plain:
+		draw_arrows.call(sheet)
 	var to := put()
 	var view := seen(SPARE)
 	for thing in things.call() if things.is_valid() else []:
-		if not thing[1] in LAND and _is_seen(thing, view):
-			_draw_one(_upon, thing, to)
-			if thing[1] in ["country.starts", "places"] and not plain:
-				_name(_upon, thing, to)
+		if not thing[1] in LAND and (thing[1] in MISSION) == mission and _is_seen(thing, view):
+			_draw_one(sheet, thing, to)
+			if thing[1] in NAMED and not plain:
+				_name(sheet, thing, to)
 
 
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
@@ -174,16 +189,22 @@ func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:
-	return view.intersects(map_data.bounds_of(thing[1], thing[2]).grow(12.0 / zoom + 1.0), true)
+	return view.intersects(map_data.bounds_of(thing[1], thing[2]).grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
 
 
 func _name(on: Control, thing: Array, to: Transform2D) -> void:
 	var text: String = names_of.call(thing[0]) if names_of.is_valid() else ""
-	if text == "" or (zoom < 0.3 and thing[1] == "places"):
+	if text == "" or (zoom < 0.3 and thing[1] in MISSION and not chosen.has(thing[0])):
 		return
 	var at: Vector2 = to * map_data.middle_of(thing[1], thing[2])
 	if thing[1] == "country.starts":
 		at += Vector2(0, 16)
+	elif thing[1] == "groups":
+		var box: Rect2 = symbols.group_box(thing[2], zoom)
+		write(on, at + Vector2(box.get_center().x, box.end.y + 10.0), text, 13, symbols.INK, 560)
+		return
+	elif thing[1] == "places" and not thing[2].has("path"):
+		at.y -= maxf(map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, 5.0) + 11.0
 	elif thing[1] == "country.towns":
 		# Above the town, so that its houses stay in view.
 		at.y -= map_data.width_of(thing[1], thing[2]) * 0.5 * zoom + 11.0

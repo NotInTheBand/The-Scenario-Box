@@ -5,7 +5,8 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window"]
+const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window",
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -20,6 +21,7 @@ var _load: Callable
 var _scripts := {}
 var _words_list := {}
 var _map_data: RefCounted
+var _script: Variant
 
 
 ## `load_part` gets a path such as "format/map_data.gd" and returns the script.
@@ -30,10 +32,13 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 	for file in FILES:
 		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
 	for path in ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd",
-			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd"]:
+			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd",
+			"story/tell.gd", "story/links.gd"]:
 		_scripts[path] = load_part.call(path)
 	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
 		return false
+	# Without it, triggers can still be made as sentences and as nodes.
+	_script = load_part.call("format/script.gd")
 	_map_data = _scripts["format/map_data.gd"].new()
 	_map_data.setup(words_list)
 	return true
@@ -72,7 +77,18 @@ func open() -> void:
 	files.writer = writer
 	files.mine = folders.get("mine", files.mine)
 	files.kept = folders.get("kept", files.kept)
+	var tell = _scripts["story/tell.gd"].new()
+	tell.setup(_words_list)
+	var links = _scripts["story/links.gd"].new()
+	links.setup(_words_list, tell)
+	var mission = _scripts.mission.new()
+	mission.look = look
+	mission.words = _words_list
+	mission.tell = tell
+	mission.map_data = _map_data
+	tell.names = mission.shown
 	var desk = _scripts.desk.new()
+	desk.mission = mission
 	desk.look = look
 	desk.symbols = symbols
 	desk.map_data = _map_data
@@ -91,6 +107,14 @@ func open() -> void:
 	window.desk = desk
 	window.files = files
 	window.checker = checker
+	window.mission = mission
+	window.tell = tell
+	window.links = links
+	if _script is GDScript:
+		window.script_text = _script.new()
+		window.script_text.setup(_words_list)
+	window.blank = _scripts.blank.new()
+	window.blank.window = window
 	window.scripts = _scripts
 	window.examples = examples
 	window.pieces_folder = folders.get("pieces", window.pieces_folder)

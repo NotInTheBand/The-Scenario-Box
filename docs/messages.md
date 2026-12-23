@@ -59,7 +59,7 @@ The engine only fills its two lists. It never calls the game layer or a screen, 
 
 ### Watching instead of asking
 
-The engine can say once, in `setup`, what it wants to know. The game layer looks at those things about four times a second, spread over the ticks, and speaks up when an answer is another one. Noticing an enemy exists only this way.
+Asking for everything four times a second costs time in a big battle. So the engine says once, in `setup`, what it wants to know. The game layer looks at those things about four times a second, spread over the ticks, and speaks up when an answer is another one. Noticing an enemy exists only this way.
 
 | Function | |
 | --- | --- |
@@ -75,6 +75,8 @@ The engine can say once, in `setup`, what it wants to know. The game layer looks
 | `{"what": "group", "who"}`, `{"what": "person", "who"}` | As from `group` and `person` |
 
 `who` and `of` are a group, a person or a side. Anything else gets `null`. `changed` for `notices` comes when the count changes, not when they only move. What isn't 0 or false at the start is told once.
+
+The message is `{ "m": "changed", "watch": 4 }`, with `hear`. The engine then forgets the old answer and looks at the events that ask about it, so a change that isn't told is never noticed. A game layer without `watch` still works: the engine then asks `group`, `inside`, `side_inside` and `person` itself, and nobody notices anything.
 
 Whether a side *holds* a place, for how long, and what "half of them" means is worked out by the engine.
 
@@ -134,8 +136,8 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
-| `mark` | `mark` (a number), `text`, `place`, `ink` | Words on the map |
-| `look` | `place`, `text` | Marker, and a key to look there. The camera stays with the player |
+| `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words on the map |
+| `look` | `place` (or a point: `at` with `radius`), `text` | Marker, and a key to look there. The camera stays with the player |
 | `end` | `result`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 
@@ -144,7 +146,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
 
-From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. Where they are, the screens ask with `where("person", who)`.
+From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. `to` is a side, a seat or `"everyone"`, and the same person can have one sign for each. Without `to` it is for the player at this computer. `soldier` is the number the game gave this man, which is the same on every computer in a match. Where they are, the screens ask in every frame with `where("person", who)`, which `begin_scenario` gets.
 
 ## Screens to engine: what a player does
 
@@ -159,11 +161,12 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
 | `leave` | `then`: `"page"`, `"menu"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
+| `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
 | `keep` | `pack`, `on`: a scenario that came from another player stays, or no longer | | The page is shown anew |
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |

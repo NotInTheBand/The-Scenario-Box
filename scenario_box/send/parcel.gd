@@ -49,6 +49,13 @@ static func list_of(reader, scenario: String) -> Dictionary:
 static func why_not_send(reader, p: Dictionary) -> String:
 	if reader.pack.get("sending") is String and reader.pack.sending == "no":
 		return "its maker doesn't want it to be sent"
+	# The receiver's checker would miss a file that isn't on the list.
+	var named := {}
+	_media_in(reader.scenarios.get(p.scenario, {}), named, "")
+	_media_in(reader.pack.get("people", {}), named, "")
+	for path in named:
+		if reader.files.has(path) and path.get_extension() in ["ogg", "png"] and not path.begins_with("media/"):
+			return "%s isn't in the folder \"media\"" % path
 	return why_not(p)
 
 
@@ -137,14 +144,14 @@ static func _is_data(path: String) -> bool:
 	return path == "pack.json" or path.get_extension() == "json" and path.count("/") == 1 and path.get_slice("/", 0) in FOLDERS
 
 
-static func _media_in(x, named: Dictionary) -> void:
+static func _media_in(x, named: Dictionary, under := "media/") -> void:
 	if x is Dictionary:
 		for v in x.values():
-			_media_in(v, named)
+			_media_in(v, named, under)
 	elif x is Array:
 		for v in x:
-			_media_in(v, named)
-	elif x is String and x.begins_with("media/"):
+			_media_in(v, named, under)
+	elif x is String and x.begins_with(under):
 		named[x] = true
 
 

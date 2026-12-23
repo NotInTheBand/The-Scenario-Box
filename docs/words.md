@@ -6,60 +6,1374 @@ A `?` marks what can be left out.
 
 ## Conditions
 
-Used in `when`, `wait_until` and `expect`.
+Used in `when`, `wait_until`, `if`, `while` and `expect`.
 
-| Word | Meaning | Also in it | Example |
-| --- | --- | --- | --- |
-| `after` | This much battle time has passed since the start, or since an event last ran. | `since`? | `{"after": "0:30", "since": "ambush"}` |
-| `enters` | Men of a group or side are in the place. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. | `who`, `share`?, `at_least`? | `{"enters": "bridge", "who": "column", "share": "half"}` |
-| `holds` | This side has men in the place and no other side does. | `side` | `{"holds": "bridge", "side": "west"}` |
-| `gone` | The group was on the field and has nobody left who can fight. |  | `{"gone": "guards"}` |
-| `half` | Half of the group or less is left. |  | `{"half": "column"}` |
-| `alive` | The group is on the field and has somebody left. |  | `{"alive": "column"}` |
-| `men` | The group is on the field and has this many men who can fight. | `at_least`?, `at_most`? | `{"men": "platoon", "at_most": 6}` |
-| `vehicles` | The group is on the field and has this many vehicles that work. | `at_least`?, `at_most`? | `{"vehicles": "trucks", "at_least": 3}` |
-| `dead` | This person has died. |  | `{"dead": "orlov"}` |
-| `arrived` | The group has carried out the last order it got. |  | `{"arrived": "column"}` |
-| `gave_up` | The group couldn't carry out the last order it got. |  | `{"gave_up": "column"}` |
-| `started` | The goal was opened. |  | `{"started": "hold_bridge"}` |
-| `done` | The goal is done. |  | `{"done": "take_bridge"}` |
-| `failed` | The goal has failed. |  | `{"failed": "save_orlov"}` |
-| `said` | The talk is over, with the answer to its question. |  | `{"said": "bridge_taken"}` |
-| `value` | A switch is on, or a number or word is what you ask for. | `equals`?, `at_least`?, `at_most`? | `{"value": "waves", "at_least": 2}` |
-| `chance` | True this many times out of a hundred. The dice are thrown once for each run of the event. |  | `{"chance": 30}` |
-| `all` | Every one of these is true. |  | `{"all": [{"gone": "guards"}, {"after": "2:00"}]}` |
-| `any` | At least one of these is true. |  | `{"any": [{"gone": "guards"}, {"after": "2:00"}]}` |
-| `not` | This isn't true. |  | `{"not": {"gone": "platoon"}}` |
+### Time
+
+#### `after`
+
+This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `after` | time | How much battle time. A pause doesn't count. |
+| `since`? | event | The event from whose last run the time counts. Left out: from the start of the battle. |
+
+```json
+{"after": "0:30", "since": "ambush"}
+```
+```lua
+after(30, "ambush")
+```
+
+Noticed: exactly when the time has come.
+
+- **Not:** `after` in the steps, to pause between two of them. **But:** The step `wait`. `after` is a question, not a pause.
+
+### Places
+
+#### `enters`
+
+Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `enters` | place | The place. |
+| `who` | who | The group, side or person. |
+| `share`? | `any` or `half` or `all` (usually `"any"`) | How much of the group has to be there: `any` (one man, the usual), `half` or `all`. Only for a group. |
+| `at_least`? | number (1 to 600, usually `1`) | How many men have to be there, instead of `share`. |
+
+```json
+{"enters": "bridge", "who": "column", "share": "half"}
+```
+```lua
+enters("bridge", "column", "half")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** `share` with a side. **But:** `at_least` with a number: nobody knows how many a side will still get.
+- **Not:** A place with a radius under 15 metres. **But:** 30 to 60 metres. In a small one, men may never quite stand inside.
+
+#### `holds`
+
+This side has men in the place and no other side does.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `holds` | place | The place. |
+| `side` | side | The side that has it to itself. |
+
+```json
+{"holds": "bridge", "side": "west"}
+```
+```lua
+holds("bridge", "west")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** Only `holds`, for a place that was fought over. **But:** Add `stays_true` beside `when`, such as `"0:15"`. Otherwise one man running through is enough.
+
+### Groups
+
+#### `gone`
+
+The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `gone` | group | The group. |
+
+```json
+{"gone": "guards"}
+```
+```lua
+gone("guards")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** The story only goes on when a big group is `gone`. **But:** `half`, or `men` with `at_most`. A single man who hides would hold everything up.
+
+#### `half`
+
+Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `half` | group | The group. |
+
+```json
+{"half": "column"}
+```
+```lua
+half("column")
+```
+
+Noticed: within a quarter of a second.
+
+#### `alive`
+
+The group is on the field and has somebody left.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `alive` | group | The group. A person's death is asked with `dead`. |
+
+```json
+{"alive": "column"}
+```
+```lua
+alive("column")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** `alive` with a person. **But:** `{"not": {"dead": "riker"}}`, in the script `not dead("riker")`.
+
+#### `men`
+
+The group is on the field and has this many men who can fight.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `men` | group | The group. |
+| `at_least`? | number (0 to 600) | This many or more. |
+| `at_most`? | number (0 to 600) | This many or fewer. |
+
+```json
+{"men": "platoon", "at_most": 6}
+```
+```lua
+men("platoon") <= 6
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** `at_most`: 0 for a group that was never sent. **But:** It isn't true for a group that isn't on the field. Ask for `gone` after sending it.
+
+#### `vehicles`
+
+The group is on the field and has this many vehicles that work.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `vehicles` | group | The group. |
+| `at_least`? | number (0 to 600) | This many or more. |
+| `at_most`? | number (0 to 600) | This many or fewer. |
+
+```json
+{"vehicles": "trucks", "at_least": 3}
+```
+```lua
+vehicles("trucks") >= 3
+```
+
+Noticed: within a quarter of a second.
+
+#### `arrived`
+
+The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `arrived` | group | The group. |
+
+```json
+{"arrived": "column"}
+```
+```lua
+arrived("column")
+```
+
+Noticed: at once.
+
+- **Not:** `arrived` for a player's group. **But:** `enters`. Players go where they like, without orders of yours.
+
+#### `gave_up`
+
+The group couldn't carry out the last order it got. It found no way, took too long, or nobody was left.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `gave_up` | group | The group. |
+
+```json
+{"gave_up": "column"}
+```
+```lua
+gave_up("column")
+```
+
+Noticed: at once.
+
+#### `notices`
+
+This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `notices` | who | Who notices: a group, a side or a person. |
+| `what`? | who | Who is noticed: a group, side or person. Left out: any enemy. |
+| `how`? | `heard` or `seen` (usually `"seen"`) | `seen` (the usual) or `heard`, which counts what was seen as well. |
+| `at_least`? | number (1 to 20, usually `1`) | How many different enemies they know of. Usually 1. |
+| `kind`? | `any` or `men` or `vehicles` (usually `"any"`) | `men`, `vehicles` or `any` (the usual). |
+
+```json
+{"notices": "lookout", "what": "west", "how": "seen", "at_least": 3}
+```
+```lua
+notices("lookout", "west", { how = "seen" }) >= 3
+```
+
+Noticed: when what they know has changed: usually within a quarter of a second, up to about 1.5 seconds in a very big fight. Seconds of silence make them forget.
+
+- **Not:** `notices` with the enemy's name first. **But:** First who notices, then who is noticed: `notices("lookout", "west")`.
+- **Not:** A lookout far from where the enemy comes by. **But:** Soldiers don't see across the map, and walls, woods, smoke and darkness hide people. Put them close.
+- **Not:** `notices` for a `frozen` group. **But:** They don't look around. Give it to the story, with the order `hold`.
+
+#### `shot_at`
+
+Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `shot_at` | who | A group or a person. |
+
+```json
+{"shot_at": "patrol"}
+```
+```lua
+shot_at("patrol")
+```
+
+Noticed: usually within a quarter of a second, and again 3 seconds after the last shot.
+
+- **Not:** `shot_at` to find out who shoots. **But:** `notices` tells that, with `$seen`.
+
+#### `warned`
+
+A `warn` step has reached this group. Stays true.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `warned` | group | The group. |
+
+```json
+{"warned": "reserve"}
+```
+```lua
+warned("reserve")
+```
+
+Noticed: at once.
+
+#### `low_ammo`
+
+**Not built yet.** The group has less than a quarter of its ammunition left.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `low_ammo` | group | The group. |
+
+```json
+{"low_ammo": "platoon"}
+```
+```lua
+low_ammo("platoon")
+```
+
+Noticed: at most 2 seconds late.
+
+### People
+
+#### `dead`
+
+This person has died. Somebody who lies wounded isn't dead yet.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `dead` | person | The person. They need `soldier`: true and a place in a group's `people`. |
+
+```json
+{"dead": "orlov"}
+```
+```lua
+dead("orlov")
+```
+
+Noticed: at once.
+
+- **Not:** `dead` with a group. **But:** `gone`.
+- **Not:** `dead` for somebody who is only a voice. **But:** They can't die. Make them a soldier in a group.
+
+#### `wounded`
+
+This person lies on the ground badly wounded. A medic can bring them back; without help they die.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `wounded` | person | The person. |
+
+```json
+{"wounded": "riker"}
+```
+```lua
+wounded("riker")
+```
+
+Noticed: at once.
+
+#### `captured`
+
+This person has given up, or everybody who is left of the group has.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `captured` | who | A person or a group. |
+
+```json
+{"captured": "riker"}
+```
+```lua
+captured("riker")
+```
+
+Noticed: usually within a quarter of a second.
+
+#### `vacant`
+
+Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `vacant` | post | The post, from `posts`. |
+
+```json
+{"vacant": "east_command"}
+```
+```lua
+vacant("east_command")
+```
+
+Noticed: at once.
+
+- **Not:** `vacant` for "the commander is dead". **But:** `dead` with the person. `vacant` ends as soon as the next one takes over.
+
+#### `held`
+
+Somebody holds this post, or this person does.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `held` | post | The post, from `posts`. |
+| `by`? | person | Who holds it. Left out: anybody. |
+
+```json
+{"held": "east_command", "by": "voss"}
+```
+```lua
+held("east_command", "voss")
+```
+
+Noticed: at once.
+
+### Goals
+
+#### `started`
+
+The goal was opened. Stays true after it is done or has failed.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `started` | goal | The goal. |
+
+```json
+{"started": "hold_bridge"}
+```
+```lua
+started("hold_bridge")
+```
+
+Noticed: at once.
+
+- **Not:** `started` for "open and not done yet". **But:** `all` of `started` and not `done`.
+
+#### `done`
+
+The goal is done.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `done` | goal | The goal. |
+
+```json
+{"done": "take_bridge"}
+```
+```lua
+done("take_bridge")
+```
+
+Noticed: at once.
+
+#### `failed`
+
+The goal has failed.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `failed` | goal | The goal. |
+
+```json
+{"failed": "save_orlov"}
+```
+```lua
+failed("save_orlov")
+```
+
+Noticed: at once.
+
+### Talks
+
+#### `said`
+
+The talk is over, with the answer to its question. Which answer it was stands in the switches that the choices set.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `said` | talk | The talk. |
+
+```json
+{"said": "bridge_taken"}
+```
+```lua
+said("bridge_taken")
+```
+
+Noticed: at once.
+
+- **Not:** `said` with the answer that was given. **But:** Give each choice a `set` of its own, and ask for that switch with `value`.
+
+### Switches
+
+#### `value`
+
+A switch is on, or a number or word is what you ask for.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `value` | value | The name of the switch, number or word, from `values`. |
+| `equals`? | anything | Exactly this. For a switch, leave it out to ask whether it is on. |
+| `at_least`? | number | This number or more. |
+| `at_most`? | number | This number or less. |
+
+```json
+{"value": "waves", "at_least": 2}
+```
+```lua
+waves >= 2
+```
+
+Noticed: at once.
+
+- **Not:** An event on a switch being off, when it is off from the start. **But:** It would run at once. Use a second switch, or join it with something that happens later.
+
+#### `is`
+
+A sum or comparison comes true, or a step before gave a result. For what can stand in it, see Sums. 0, `false` and an empty result count as no.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `is` | sum | The sum, as text that begins with `=`. |
+
+```json
+{"is": "=men(\"platoon\") > waves + 1"}
+```
+```lua
+men("platoon") > waves + 1
+```
+
+Noticed: when a value or group in it changes.
+
+- **Not:** A number alone, such as `"=waves"`. **But:** `"=waves > 0"`.
+
+### Together
+
+#### `chance`
+
+True this many times out of a hundred. The dice are thrown once for each run of the event.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `chance` | percent (0 to 100) | 0 is never, 100 is always. |
+
+```json
+{"chance": 30}
+```
+```lua
+chance(30)
+```
+
+Noticed: doesn't change by itself. It counts when something beside it does.
+
+- **Not:** `chance` alone in `when`. **But:** It is thrown once, at the start. Join it with what has to happen first, in an `all`.
+
+#### `all`
+
+Every one of these is true.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `all` | conditions | A list of conditions. |
+
+```json
+{"all": [{"gone": "guards"}, {"after": "2:00"}]}
+```
+```lua
+gone("guards") and after(120)
+```
+
+Noticed: when one of them does.
+
+#### `any`
+
+At least one of these is true.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `any` | conditions | A list of conditions. |
+
+```json
+{"any": [{"gone": "guards"}, {"after": "2:00"}]}
+```
+```lua
+gone("guards") or after(120)
+```
+
+Noticed: when one of them does.
+
+#### `not`
+
+This isn't true.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `not` | condition | One condition. |
+
+```json
+{"not": {"gone": "platoon"}}
+```
+```lua
+not gone("platoon")
+```
+
+Noticed: when it does.
+
+- **Not:** An event on something that isn't so at the start, such as "no enemy in the farm". **But:** It runs at once. Join it with a goal, a switch or `after`.
 
 ## Steps
 
 Used in `do`, one after the other. `"meanwhile": true` lets the next step begin without waiting for this one.
 
-| Word | Meaning | Also in it | Example |
-| --- | --- | --- | --- |
-| `wait` | Wait before the next step. With `up_to`, a random time between the two. | `up_to`? | `{"wait": "0:05", "up_to": "0:10"}` |
-| `wait_until` | Wait until this is true, or until `give_up` has passed. | `give_up`? | `{"wait_until": {"gone": "guards"}, "give_up": "2:00"}` |
-| `talk` | People speak. The next step waits until they are finished. |  | `{"talk": "bridge_taken"}` |
-| `card` | A title across the screen, for 5 seconds unless you say otherwise. | `sub`?, `for`? | `{"card": "@bridge.title", "sub": "@bridge.time"}` |
-| `mark` | Words on the map, at a place. | `place`, `ink`? | `{"mark": "@mark.column", "place": "ridge", "ink": "red"}` |
-| `look` | A marker, and a key to look there. The camera stays with the player. | `text`? | `{"look": "ridge"}` |
-| `send` | A group that waits comes onto the field, and its first order begins. | `by`? | `{"send": "column"}` |
-| `order` | Give an order. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed, at most `give_up` (3 minutes unless you say otherwise). | `do`, `place`?, `along`?, `vehicle`?, `forced`?, `spread`?, `and_wait`?, `give_up`? | `{"order": "column", "do": "attack", "place": "bridge"}` |
-| `owner` | Hand the group to the story, the AI, its player, or freeze it. For the AI, `place` is what it should take. | `to`, `place`? | `{"owner": "column", "to": "ai", "place": "bridge"}` |
-| `remove` | Take the group off the field. Nobody counts as dead. |  | `{"remove": "column"}` |
-| `explode` | One explosion. | `size`? | `{"explode": "bridge", "size": "large"}` |
-| `fire` | Artillery on the place, for 20 seconds unless you say otherwise. | `size`?, `for`? | `{"fire": "bridge", "for": "0:30"}` |
-| `smoke` | Smoke on the place. | `for`? | `{"smoke": "ridge"}` |
-| `start` | Open a goal that waits. |  | `{"start": "hold_bridge"}` |
-| `finish` | The goal is done. |  | `{"finish": "warn_hale"}` |
-| `fail` | The goal has failed. |  | `{"fail": "warn_hale"}` |
-| `set` | Set a switch, number or word. | `to` | `{"set": "alarm", "to": true}` |
-| `add` | Add to a number. It stays within its limits. | `by` | `{"add": "waves", "by": 1}` |
-| `event` | Turn another event on or off. | `on` | `{"event": "pressure", "on": false}` |
-| `stage` | Go to another stage. Events of the old one stop listening; steps that are under way go on. |  | `{"stage": "attack"}` |
-| `use` | Run one of your own steps, with its blanks filled in. |  | `{"use": "fall_back", "who": "column", "to": "ridge"}` |
-| `expect` | Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. | `within`? | `{"expect": {"alive": "column"}, "within": "0:20"}` |
-| `end` | The battle is over. | `why`? | `{"end": "won_at_a_price", "why": "@end.price"}` |
+### On the way
+
+#### `wait`
+
+Waits before the next step. With `up_to`, a random time between the two.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `wait` | time | How long. |
+| `up_to`? | time | The longest, for a random time. |
+
+```json
+{"wait": "0:05", "up_to": "0:10"}
+```
+```lua
+wait(5, 10)
+```
+
+- **Not:** `{"wait": 40}`. **But:** `{"wait": "0:40"}`. In the script it is `wait(40)`.
+
+#### `wait_until`
+
+Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `wait_until` | condition | The condition. |
+| `give_up`? | time | The longest wait. Left out: for ever. |
+
+```json
+{"wait_until": {"gone": "guards"}, "give_up": "2:00"}
+```
+```lua
+wait_until(gone("guards"), 120)
+```
+
+- **Not:** No `give_up` when something can go wrong. **But:** Give it one, or the event may hang for the rest of the battle.
+
+#### `event`
+
+Turns another event on or off. One that is under way goes on.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `event` | event | The event. |
+| `on` | yes no | `true` or `false`. |
+
+```json
+{"event": "pressure", "on": false}
+```
+```lua
+switch_event("pressure", false)
+```
+
+- **Not:** `event` to start another event. **But:** It only lets it listen. For steps you need in two places, make an own step and `use` it.
+
+#### `stage`
+
+Goes to another stage. Events of the old one stop listening; steps that are under way go on.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `stage` | stage | The stage, from `stages`. |
+
+```json
+{"stage": "attack"}
+```
+```lua
+stage("attack")
+```
+
+#### `expect`
+
+Only counts in a test: passes if this becomes true in time. It changes nothing in the battle.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `expect` | condition | The condition. |
+| `within`? | time (usually `"0:00"`) | The time it has. Left out: it has to be true now. |
+
+```json
+{"expect": {"alive": "column"}, "within": "0:20"}
+```
+```lua
+expect(alive("column"), 20)
+```
+
+#### `end`
+
+The battle is over.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `end` | ending | `won`, `lost` or one of your `endings`. |
+| `why`? | text | One sentence for the closing screen. |
+
+```json
+{"end": "won_at_a_price", "why": "@end.price"}
+```
+```lua
+end_battle("won_at_a_price", "@end.price")
+```
+
+- **Not:** `end` right after a `card` or a `mark`. **But:** They don't hold up the next step. Put a `wait` between them. After a `talk` none is needed.
+
+#### `if`
+
+Goes one way or the other, once, now. It doesn't wait.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `if` | condition | The condition. |
+| `then` | steps | The steps if it is true. |
+| `else`? | steps | The steps if it isn't. Left out: nothing. |
+
+```json
+{"if": {"alive": "lookout"}, "then": [{"set": "alarm", "to": true}], "else": [{"wait": "0:30"}]}
+```
+```lua
+if alive("lookout") then
+  alarm = true
+else
+  wait(30)
+end
+```
+
+- **Not:** `if` for something that happens later. **But:** An event of its own, or `wait_until` before it.
+
+#### `repeat`
+
+Does these steps this many times. With `as`, the steps can use the number of the round, from 1.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `repeat` | steps | The steps. |
+| `times` | number (0 to 100) | How often. May be a sum. |
+| `as`? | name | A name for the number of the round: with `"as": "i"` it is `$i`. |
+
+```json
+{"repeat": [{"add": "waves", "by": 1}, {"wait": "1:00"}], "times": 5}
+```
+```lua
+for _ = 1, 5 do
+  waves = waves + 1
+  wait(60)
+end
+```
+
+- **Not:** `repeat` in the steps, for an event that should run again. **But:** The `repeat` beside `when`, in the script `again`.
+
+#### `each`
+
+Does these steps for each group in turn.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `each` | groups | A list of groups, or `{"of": "east"}` for all groups of a side. |
+| `as` | name | The name for the group it is about: with `"as": "g"` it is `$g`. |
+| `do` | steps | The steps. |
+
+```json
+{"each": ["guards", "reserve"], "as": "g", "do": [{"order": "$g", "do": "withdraw", "place": "forest_road"}]}
+```
+```lua
+for _, g in ipairs({ "guards", "reserve" }) do
+  order(g, "withdraw", "forest_road")
+end
+```
+
+#### `while`
+
+Does these steps again and again as long as this is true. It rests at least a quarter of a second between two rounds, and ends after 1,000.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `while` | condition | The condition, asked before each round. |
+| `do` | steps | The steps. Put a `wait` among them. |
+
+```json
+{"while": {"alive": "guards"}, "do": [{"fire": "bridge"}, {"wait": "1:00"}]}
+```
+```lua
+while alive("guards") do
+  fire("bridge")
+  wait(60)
+end
+```
+
+- **Not:** `while` to wait for something. **But:** `wait_until`.
+
+#### `return`
+
+Leaves this event or own step. No step stands after it.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `return` | yes no | Always `true`. |
+
+```json
+{"return": true}
+```
+```lua
+return
+```
+
+#### `break`
+
+Leaves the nearest `repeat`, `each` or `while`. No step stands after it.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `break` | yes no | Always `true`. |
+
+```json
+{"break": true}
+```
+```lua
+break
+```
+
+#### `aside`
+
+Steps that are set aside. They never run.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `aside` | steps | The steps. |
+
+```json
+{"aside": [{"smoke": "ridge"}]}
+```
+```lua
+if false then
+  smoke("ridge")
+end
+```
+
+### People speak
+
+#### `talk`
+
+People speak. The next step waits until they are finished, and until a question at the end is answered.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `talk` | talk | The talk, from `talks`. |
+
+```json
+{"talk": "bridge_taken"}
+```
+```lua
+talk("bridge_taken")
+```
+
+- **Not:** The line itself in `talk`. **But:** Its name. The lines stand in `talks`.
+- **Not:** A step `ask`. **But:** There is none. A question is the `then_ask` of a talk, and each answer sets a switch.
+
+### On the map
+
+#### `card`
+
+A title across the screen, for 5 seconds unless you say otherwise.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `card` | text | The title, such as `"@bridge.title"`. |
+| `sub`? | text | A smaller line below it. |
+| `for`? | time (usually `"0:05"`) | How long it stays. |
+
+```json
+{"card": "@bridge.title", "sub": "@bridge.time"}
+```
+```lua
+card("@bridge.title", "@bridge.time")
+```
+
+#### `mark`
+
+Words on the map, at a place. They stay. Only the players see them.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `mark` | text | The words. |
+| `place` | place | Where. |
+| `ink`? | ink (usually `"blue"`) | `blue` (the usual), `red` or `black`. |
+
+```json
+{"mark": "@mark.column", "place": "ridge", "ink": "red"}
+```
+```lua
+mark("@mark.column", "ridge", "red")
+```
+
+#### `look`
+
+A marker, and a key to look there. The camera stays with the player.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `look` | place | The place. |
+| `text`? | text | A few words at the marker. |
+
+```json
+{"look": "ridge"}
+```
+```lua
+look("ridge")
+```
+
+#### `explode`
+
+One explosion.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `explode` | place | The place. |
+| `size`? | size (usually `"medium"`) | `small`, `medium` (the usual) or `large`. |
+
+```json
+{"explode": "bridge", "size": "large"}
+```
+```lua
+explode("bridge", "large")
+```
+
+#### `fire`
+
+Artillery on the place, for 20 seconds unless you say otherwise.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `fire` | place | The place. |
+| `size`? | size (usually `"medium"`) | `small`, `medium` (the usual) or `large`. |
+| `for`? | time (usually `"0:20"`) | How long. |
+
+```json
+{"fire": "bridge", "for": "0:30"}
+```
+```lua
+fire("bridge", { seconds = 30 })
+```
+
+#### `smoke`
+
+Smoke on the place. Soldiers don't see through it.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `smoke` | place | The place. |
+| `for`? | time (usually `"0:20"`) | How long new smoke comes. |
+
+```json
+{"smoke": "ridge"}
+```
+```lua
+smoke("ridge")
+```
+
+### Groups
+
+#### `send`
+
+A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `send` | group | The group. It needs `"waits": true`. |
+| `by`? | `appear` or `walk` (usually `"appear"`) | `appear` (the usual) or `walk`. |
+
+```json
+{"send": "column"}
+```
+```lua
+send("column")
+```
+
+- **Not:** `send` to move a group that is on the field. **But:** `order` with `move`.
+- **Not:** The first order as a step after `send`. **But:** The `order` of the group itself. A step would replace it.
+
+#### `order`
+
+Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `order` | group | The group. |
+| `do` | order | What to do, see Orders. |
+| `place`? | place | Where. |
+| `along`? | path | A path instead of a place. |
+| `vehicle`? | group | For `ride`: the group with the vehicles. |
+| `forced`? | yes no (usually `false`) | Don't stop to fight. |
+| `spread`? | number (0 to 1000) | For `hold`: how far they may go from the middle, in metres. |
+| `and_wait`? | yes no (usually `false`) | Wait for the end of the order. Its result is then true if it was done. |
+| `give_up`? | time (usually `"3:00"`) | The longest wait with `and_wait`. |
+| `for`? | time (usually `"0:45"`) | For `search`: how long they look around. |
+| `rounds`? | number (1 to 100) | For `patrol`: how often. Left out: without end. |
+| `quiet`? | yes no (usually `false`) | Not built yet. For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet. |
+
+```json
+{"order": "column", "do": "attack", "place": "bridge"}
+```
+```lua
+order("column", "attack", "bridge")
+```
+
+Gives a result: yes no. `as` names it.
+
+- **Not:** An order to a group with the owner `ai` or `player`. **But:** First `owner` with `story`, then the order.
+- **Not:** Two orders one after the other. **But:** The second replaces the first at once. Give the first one `and_wait`.
+- **Not:** `order_and_wait(...)`. **But:** `order("a", "move", "mill", { and_wait = true })`.
+
+#### `owner`
+
+Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `owner` | group | The group. |
+| `to` | owner | `story`, `ai`, `player` or `frozen`. |
+| `place`? | place | For the AI: what it should take. |
+
+```json
+{"owner": "column", "to": "ai", "place": "bridge"}
+```
+```lua
+owner("column", "ai", "bridge")
+```
+
+- **Not:** `player` for a group without a seat. **But:** Give the group a `seat` first, and start it with `"owner": "story"`.
+
+#### `remove`
+
+Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `remove` | group | The group. |
+
+```json
+{"remove": "column"}
+```
+```lua
+remove("column")
+```
+
+#### `warn`
+
+Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `warn` | groups | The groups that are told. |
+| `about` | who | The enemy. Usually `$seen`. |
+
+```json
+{"warn": ["guards", "reserve"], "about": "$seen"}
+```
+```lua
+warn({ "guards", "reserve" }, e.seen)
+```
+
+- **Not:** `warn` alone, to make them come. **But:** They only turn to the enemy. Give them an `order` too.
+- **Not:** The one who saw it warns although dead by then. **But:** `wait` a few seconds, then `if` they are `alive`, `warn`.
+
+#### `resume`
+
+Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `resume` | group | The group. |
+
+```json
+{"resume": "patrol"}
+```
+```lua
+resume("patrol")
+```
+
+#### `nearest`
+
+Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `nearest` | groups | The groups to choose from. Only those on the field count. |
+| `to` | place | The place. |
+| `at_least`? | number (1 to 600, usually `1`) | How many men it must still have. |
+| `calm`? | yes no (usually `false`) | Only one that isn't being shot at. |
+
+```json
+{"nearest": ["reserve_1", "reserve_2"], "to": "bridge", "at_least": 6, "calm": true, "as": "helper"}
+```
+```lua
+local helper = nearest({ "reserve_1", "reserve_2" }, "bridge", 6, { calm = true })
+```
+
+Gives a result: group. `as` names it.
+
+- **Not:** Using the result without asking whether there is one. **But:** `if` with `{"is": "=helper"}`, in the script `if helper then`.
+
+#### `protect`
+
+Changes how well this person is protected.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `protect` | person | The person. |
+| `how` | protection | `no`, `wounded_only` or `full`, see People. |
+
+```json
+{"protect": "riker", "how": "no"}
+```
+```lua
+protect("riker", "no")
+```
+
+#### `surrender`
+
+They give up. Does nothing for vehicles, and for a person who lies badly wounded.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `surrender` | who | A person or a group. |
+
+```json
+{"surrender": "riker"}
+```
+```lua
+surrender("riker")
+```
+
+- **Not:** `surrender` when somebody is `wounded`. **But:** They can't any more. Ask for `not` `wounded` first.
+
+#### `kill`
+
+This person dies now, protected or not.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `kill` | person | The person. |
+
+```json
+{"kill": "riker"}
+```
+```lua
+kill("riker")
+```
+
+### Goals
+
+#### `start`
+
+Opens a goal that waits. Does nothing if it is open already.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `start` | goal | The goal. It needs `"waits": true`. |
+
+```json
+{"start": "hold_bridge"}
+```
+```lua
+start("hold_bridge")
+```
+
+#### `finish`
+
+The goal is done. Does nothing if it is done or has failed already.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `finish` | goal | The goal. |
+
+```json
+{"finish": "warn_hale"}
+```
+```lua
+finish("warn_hale")
+```
+
+#### `fail`
+
+The goal has failed. Does nothing if it is done or has failed already.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `fail` | goal | The goal. |
+
+```json
+{"fail": "warn_hale"}
+```
+```lua
+fail("warn_hale")
+```
+
+### Switches
+
+#### `set`
+
+Set a switch, number or word.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `set` | value | The name, from `values`. |
+| `to` | anything | `true` or `false` for a switch, or a number, or one of its words. |
+
+```json
+{"set": "alarm", "to": true}
+```
+```lua
+alarm = true
+```
+
+#### `add`
+
+Add to a number. It stays within its limits.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `add` | value | The name of a number, from `values`. |
+| `by` | number | How much. A number below 0 takes away. |
+
+```json
+{"add": "waves", "by": 1}
+```
+```lua
+waves = waves + 1
+```
+
+- **Not:** `{"set": "waves", "to": "+1"}`. **But:** `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
+
+#### `let`
+
+Notes a result for the steps after it. It can't be changed later, and other events don't see it.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `let` | name | The name: with `"let": "left"` it is `$left`. |
+| `to` | anything | What it is, usually a sum. |
+
+```json
+{"let": "left", "to": "=3 - lost_posts"}
+```
+```lua
+local left = 3 - lost_posts
+```
+
+- **Not:** `let` for something that changes or that other events need. **But:** A number or switch in `values`.
+
+### Your own steps
+
+#### `use`
+
+Runs one of your own steps, with its blanks filled in. The next step waits until it is through.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `use` | own step | The own step. Each of its blanks is a field here. |
+
+```json
+{"use": "fall_back", "who": "column", "to": "ridge"}
+```
+```lua
+fall_back("column", "ridge")
+```
+
+## Kinds
+
+What goes into a field.
+
+| Kind | |
+| --- | --- |
+| group | The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group. |
+| groups | A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side. |
+| who | A group, a side or a person. |
+| person | The short name of a person, from `people`. |
+| post | The name of a post, from `posts`. |
+| side | `west` or `east`, or what the scenario calls its sides. |
+| place | The name of a place with a middle, from `places`. Also `$seen_at`. |
+| path | The name of a place that is a path. |
+| time | Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`. |
+| text | What players read. `"@bridge.title"` is looked up in `text/en.json`. |
+| number | A number, or a sum such as `"=waves + 1"`. |
+| percent | A number from 0 to 100. |
+| yes no | `true` or `false`, without quotes. |
+| anything | `true`, `false`, a number or a word, or a sum. |
+| sum | Text that begins with `=`, see Sums. |
+| name | A name of your own for a result, in small letters. Used later with `$` before it. |
+| value | The name of a switch, number or word, from `values` or the campaign's `remember`. |
+| event | The name of an event. |
+| goal | The name of a goal. |
+| talk | The name of a talk. |
+| stage | One of `stages`. |
+| ending | `won`, `lost` or the name of one of `endings`. |
+| own step | The name of one of `own_steps`. |
+| condition | One condition, `{ ... }`. |
+| conditions | A list of conditions, `[ ... ]`. |
+| steps | A list of steps, `[ ... ]`. |
+| order | One of the orders. |
+| owner | One of the owners. |
+| size | One of the sizes. |
+| ink | One of the inks. |
+| protection | One of the protections. |
+| skill | One of the skills. |
+| temper | One of the tempers. |
+| sign | One of the signs. |
+| people | A list of short names of people: `["riker", "voss"]`. |
+
+## Sums
+
+A text that begins with `=` can stand wherever a number, a time or true/false is expected. In the script it is written without quotes and `=`.
+
+| | |
+| --- | --- |
+| `1.5` | Numbers, texts in quotes, `true` and `false`. |
+| `waves` | The name of a value. A result of a step or a counter as well, without `$`. |
+| `+ - * / %` | Dividing by zero gives 0. |
+| `== ~= < <= > >=` | Comparing. `~=` is "not the same". |
+| `and or not` | Joining. |
+| `men("platoon")` | How many men the group has. 0 if it isn't on the field. |
+| `vehicles("trucks")` | How many vehicles. |
+| `notices("lookout", "west")` | How many enemies they have in sight. |
+| `math.min(a, b)` | The smaller one. |
+| `math.max(a, b)` | The bigger one. |
+| `math.floor(a)` | Rounded down. |
+| `math.abs(a)` | Without a minus. |
+| `math.random(1, 6)` | By chance, a whole number from the first to the second. |
+
+- **Not:** Names put together, such as `"wave_" .. i`. **But:** Write the names out in a list and go through it with `each`. The checker has to know every name.
+
+## Blanks that are filled in for you
+
+- `$it`: The group that set the event off. For `notices`, the one that noticed. Empty if it was no group.
+- `$seen`: The group that was noticed. Only in an event with `notices`.
+- `$seen_at`: Where it was noticed. This place stays where it is, also when they move on. Only in an event with `notices`.
+
+## People
+
+In `people`, of the pack or of one scenario. Someone who is only heard needs nothing but `name` and `side`.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `name` | text | What players read, up to 48 letters, with the rank as you like it. For a soldier only letters, digits, spaces, dots, hyphens and apostrophes. |
+| `side` | side | Whose side they are on. |
+| `soldier` | yes no, usually `false` | A man on the field is this person. Name them in the `people` of a group. |
+| `class` | text | A unit type of your own or a word from the list of units: the first man of that type. Left out: one of the men in the group's `units`. |
+| `if_dead` | person | Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `"protected": "full"`. |
+| `voice` | text | Not used yet. The sound of a line stands in the line itself. |
+| `picture` | text | A picture from `media/` for the talks. Goes before `face`. |
+| `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
+| `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |
+| `temper` | temper | What they are like in a fight. Left out: by chance. |
+| `protected` | protection, usually `"no"` | Whether they can be killed. |
+| `leader` | yes no, usually `false` | Leads their squad from the start. One in each group. |
+| `sign` | sign, usually `"own_side"` | Who sees their name above them. |
+
+## Posts
+
+In `posts` of a scenario. A post is a command that somebody takes over when its holder is out.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `side` | side | Whose command it is. |
+| `held_by` | people | The people who can hold it, in order. The first one who can has it at the start. Nobody gets it back. |
+| `takes` | time, usually `"0:20"` | How long until the next one has taken over. Also how long somebody may lie wounded before they are out. |
+| `leads` | groups | The groups under this command. Can be left out. |
+| `while_vacant` | `go_on` or `hold`, usually `"go_on"` | `go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over. Those that the story leads take no notice. |
+
+```json
+{"east_command": {"side": "east", "held_by": ["riker", "voss"], "takes": "0:20", "leads": ["guards", "reserve"], "while_vacant": "hold"}}
+```
+
+## Places
+
+In `places`. A place has `at` and `radius`, or `path`, or it moves.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `at` | [x, z] | The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south. |
+| `radius` | number | How far it reaches, in metres. |
+| `path` | [[x, z], ...] | The points of a path. |
+| `around` | who | Instead of `at`: goes where this group or person goes, and stays where they fell. With `hold` it makes a bodyguard. |
+| `seen_by` | group | Instead of `at`: where this group last noticed an enemy. Doesn't exist before that. |
+
+```json
+{"riker_spot": {"around": "riker", "radius": 30}, "contact": {"seen_by": "lookout", "radius": 40}}
+```
+
+## Ready-made steps
+
+Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.
+
+- `take_a_look` with `who` (group), `at` (place): They go and look, and return to what they did if they find nobody.
+- `fall_back` with `who` (group), `to` (place): Smoke, back to the place, and hold it.
+- `raise_alarm` with `who` (group), `other` (group), `enemy` (group), `after` (time): After some seconds the one who saw it warns another group, if still alive.
+- `counter_attack` with `first` (group), `second` (group), `at` (place): The nearer of two groups that isn't under fire attacks the place, and holds it.
+- `guard_person` with `who` (group), `near` (place): They stay around somebody, wherever that person goes. The place has to be one with `around`.
 
 ## Goals
 
@@ -81,12 +1395,14 @@ The `do` of an order.
 
 | Word | Meaning | Needs |
 | --- | --- | --- |
-| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. | `place` or `along` |
+| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Stay in the place and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `hold` | Go to the place, stay there and fight from it. `spread` is how far they may go, in metres. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
+| `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
+| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
 
 ## Units
 
@@ -178,6 +1494,10 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 
 ## Short lists
 
+- **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.
+- **Skill:** `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
+- **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
+- **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
@@ -190,8 +1510,6 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | What | At most |
 | --- | --- |
 | file kb | 2048 |
-| unit types | 60 |
-| men in type | 12 |
 | text letters | 600 |
 | name letters | 48 |
 | groups | 200 |
@@ -224,3 +1542,15 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | woods | 500 |
 | plateaus | 24 |
 | pieces | 100 |
+| step depth | 8 |
+| times | 100 |
+| while rounds | 1000 |
+| groups in list | 40 |
+| watched groups | 60 |
+| sum letters | 1000 |
+| people on field | 40 |
+| posts | 20 |
+| people in post | 6 |
+| desk positions | 2000 |
+| unit types | 60 |
+| men in type | 12 |

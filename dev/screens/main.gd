@@ -85,6 +85,14 @@ func _menu_and_page() -> void:
 	await _wait(0.1)
 	_check("a refused scenario isn't called free of code", not _shows(words["page.data_only"]))
 	_check("a problem shows on the page", screens._page.entries[3].problems.size() == 1 and screens._page._chosen == 3)
+	screens.choose("box_examples", "ambush")
+	screens.show({m = "problem", pack = "box_examples", scenario = "stand", text = "Leave the lobby or match first."})
+	await _wait(0.1)
+	_check("what only didn't start is chosen, says why, and can be tried again", screens._page._chosen == 2 and _shows("Leave the lobby or match first.") and not _button("page.play").disabled)
+	await _shot("4b-page-stopped")
+	said.clear()
+	await _press("page.play")
+	_check("trying again", said == [{m = "start", pack = "box_examples", scenario = "stand"}] and not screens._entries[2].has("stopped"))
 	said.clear()
 	await _key(KEY_ESCAPE)
 	_check("Escape asks to go back", said == [{m = "page_closed"}])
@@ -99,6 +107,10 @@ func _menu_and_page() -> void:
 	add_child(tester_menu)
 	await _wait(0.7)
 	_check("a new menu gets the button again", tester_menu._buttons.size() == 9)
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("the page comes back with the same one chosen", screens._page._chosen == 2)
+	screens.close_page()
 	screens.show_page([])
 	tester_menu.hide()
 	await _shot("5-page-empty")
@@ -156,8 +168,23 @@ func _battle() -> void:
 		people = {orlov = {name = "Sgt. Orlov", side = "west", soldier = true}, hale = {name = "Capt. Hale", side = "west"}, voice = {name = "Unknown voice", side = "east"}},
 		words = func(text: String) -> String: return text,
 	})
+	for part in ["players", "works", "placing", "host"]:
+		screens.show({m = "loading", part = part, share = 0.5})
+		_check("a word while waiting: " + part, _waits() == words["wait." + part])
+		if part == "players":
+			await _shot("5d-waiting")
+	screens.show({m = "loading", part = "map", share = 0.1})
+	_check("the game has a picture of its own while a map loads", _waits() == "")
+	screens.show({m = "loading", part = "host"})
+	screens.tick(50.0)
+	screens.tick(50.5)
+	_check("the same time as before says nothing", _waits() != "")
+	screens.tick(51.5)
+	_check("a battle that goes on does", _waits() == "")
+	screens.show({m = "loading", part = "placing", share = 0.8})
 	said.clear()
 	screens.show({m = "ready"})
+	_check("then the line is gone", _waits() == "")
 	_check("the battle may begin once everything stands", said == [{m = "begin"}])
 	screens.tick(0.0)
 	screens.show({m = "card", t = 0, text = "The Crossing", sub = "04:10, east bank", seconds = 5})
@@ -226,7 +253,25 @@ func _battle() -> void:
 	await _key(KEY_ENTER)
 	_check("after a defeat it is Again", said == [{m = "again"}])
 	screens.end_scenario()
+	await _end_with_others(data)
 	await _left_in_the_middle()
+
+
+# All ways lead back to the lobby, for the host and for those who joined.
+func _end_with_others(data: Dictionary) -> void:
+	for host in [true, false]:
+		screens.begin_scenario({data = data, people = {}, seat = "first", alone = false, host = host})
+		screens.show({m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge.", seconds = 412, goals = {take = "failed"}})
+		await _wait(0.7)
+		await _shot("11f-end-host" if host else "11g-end-guest")
+		said.clear()
+		await _key(KEY_ENTER)
+		_check("one button, back to the lobby (host: %s)" % host, screens._ending._buttons.size() == 1 and said == [{m = "leave", then = "page"}])
+		screens.end_scenario()
+
+
+func _waits() -> String:
+	return screens._wait.find_children("*", "Label", true, false)[0].text if screens._wait != null else ""
 
 
 func _from_others() -> void:

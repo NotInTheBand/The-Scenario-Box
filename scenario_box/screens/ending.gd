@@ -3,7 +3,8 @@ extends CanvasLayer
 ##
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
-##   next (title of the next mission) or missing, warning (about the saved war) or missing, may (false: the host decides)
+##   next (title of the next mission) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   together (true: played with others, so all ways lead back to the lobby)
 
 signal chosen(what: String)
 
@@ -100,14 +101,15 @@ func _ready() -> void:
 	var foot: HBoxContainer = look.row(12)
 	all.add_child(foot)
 	if not ending.get("may", true):
-		foot.add_child(look.label(look.say("end.host_decides"), 15, look.SOFT))
-		return
+		foot.add_theme_constant_override("separation", 20)
 	# The likeliest wish comes first and has the focus.
 	var choices := ["again", "page", "menu"]
 	if ending.has("next"):
 		choices.push_front("next")
 	elif won:
 		choices = ["page", "again", "menu"]
+	if ending.get("together", false):
+		choices = ["lobby"]
 	for i in choices.size():
 		var made: Button = look.button(look.say("end." + choices[i]), i == 0)
 		made.pressed.connect(func() -> void:
@@ -116,6 +118,10 @@ func _ready() -> void:
 			chosen.emit(choices[i]))
 		_buttons.append(made)
 		foot.add_child(made)
+	if not ending.get("may", true):
+		var words: Label = look.label(look.say("end.host_decides"), 15, look.SOFT)
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		foot.add_child(words)
 	_buttons[0].grab_focus.call_deferred()
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.5)

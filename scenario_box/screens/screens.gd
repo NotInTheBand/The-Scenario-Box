@@ -24,7 +24,11 @@ var _ending: CanvasLayer
 var _sheet: CanvasLayer
 var _together: CanvasLayer
 var _manager: CanvasLayer
+var _wait: CanvasLayer        # one line while a battle is being made ready
+var _wait_from := -1.0
 var _entries := []
+## Pack and scenario that were chosen on the page last. It is there again when the page comes back, and in "Open a lobby".
+var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
 ## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer).
@@ -89,6 +93,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.tips = tips
 		_page.manager.connect(show_manager)
 		_page.entries = entries
+		_page._chosen_name = _last
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
 		_page.together.connect(func() -> void: said.emit({m = "together"}))
@@ -106,6 +111,8 @@ func show_page(entries: Array, blocked := "") -> void:
 
 func close_page() -> void:
 	close_manager()
+	if _page != null and not _page._chosen_name.is_empty():
+		_last = _page._chosen_name
 	_remove(_page)
 	_page = null
 
@@ -123,6 +130,11 @@ func page_is_open() -> bool:
 	return _page != null
 
 
+## Nothing of ours lies over the page.
+func page_is_in_front() -> bool:
+	return _page != null and _sheet == null and _manager == null
+
+
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
 ## the scenario in the lobby -> Texture2D or null.
 func show_together(entries: Array, blocked := "", picture := Callable()) -> void:
@@ -136,6 +148,7 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.roles.picture = picture
 	_together.roles.win = _together
 	_together.entries = entries
+	_together.wanted = _last
 	_together.blocked = blocked
 	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
 	add_child(_together)
@@ -188,6 +201,7 @@ func begin_scenario(play: Dictionary) -> void:
 
 ## Takes away everything that belongs to a battle.
 func end_scenario() -> void:
+	_waiting("")
 	_remove(_talk)
 	_talk = null
 	_remove(_signs)
@@ -198,6 +212,11 @@ func end_scenario() -> void:
 
 
 func tick(battle_time: float) -> void:
+	# A story may begin with nothing to show. Then the clock says that the battle goes on.
+	if _wait != null:
+		_wait_from = battle_time if _wait_from < 0.0 else _wait_from
+		if battle_time > _wait_from + 1.0:
+			_waiting("")
 	if _talk != null:
 		_talk.tick(battle_time)
 
@@ -205,6 +224,12 @@ func tick(battle_time: float) -> void:
 ## Returns false for a message we don't know, so that the caller can log it once.
 func show(message: Dictionary) -> bool:
 	var kind := str(message.get("m", ""))
+	if kind == "loading":
+		var part := str(message.get("part", ""))
+		_waiting("wait." + part if look.words.has("wait." + part) else "")
+		return true
+	if not kind in ["paused", "war_back"]:
+		_waiting("")
 	if kind == "problem":
 		return _problem(message)
 	if kind == "ready":
@@ -221,7 +246,7 @@ func show(message: Dictionary) -> bool:
 				shown.answer(message.get("good") == true, str(message.get("text", "")))
 		return true
 	if _talk == null:
-		return kind in ["loading", "paused"]
+		return kind == "paused"
 	match kind:
 		"card":
 			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
@@ -243,7 +268,7 @@ func show(message: Dictionary) -> bool:
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"end":
 			_end(message)
-		"stage", "look", "loading", "paused":
+		"stage", "look", "paused":
 			pass
 		_:
 			return false
@@ -329,6 +354,7 @@ func _end(message: Dictionary) -> void:
 		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
+		together = not _play.get("alone", true),
 	}
 	var losses := _table(message.get("losses"))
 	var side := _side()
@@ -351,6 +377,8 @@ func _end(message: Dictionary) -> void:
 	_ending.tips = tips
 	_ending.ending = shown
 	_ending.chosen.connect(func(what: String) -> void:
+		if what == "lobby":
+			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
 	add_child(_ending)
@@ -386,13 +414,37 @@ func _problem(message: Dictionary) -> bool:
 	var found := []
 	for problem in message.get("found", []):
 		found.append(str(problem.get("text", problem) if problem is Dictionary else problem))
-	if found.is_empty():
-		found = [str(message.get("text", ""))]
 	for entry in _entries:
 		if entry.pack == message.get("pack") and entry.scenario == message.get("scenario"):
-			entry.problems = found
+			# Mistakes in the files stay. Anything else may be over in a moment, so it can be tried again.
+			if found.is_empty():
+				entry["stopped"] = str(message.get("text", ""))
+			else:
+				entry.problems = found
+			_page._chosen_name = [entry.pack, entry.scenario]
 	_page.fill()
 	return true
+
+
+## One line at the top while there is nothing else to see. `key` in text/en.json, "" takes it away.
+func _waiting(key: String) -> void:
+	_remove(_wait)
+	_wait = null
+	_wait_from = -1.0
+	if key == "":
+		return
+	_wait = CanvasLayer.new()
+	_wait.layer = 13
+	_wait.process_mode = Node.PROCESS_MODE_ALWAYS
+	var pane: PanelContainer = look.pane(14, look.GOLD)
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pane.offset_top = 108
+	pane.custom_minimum_size.x = 420
+	pane.add_child(look.paragraph(look.say(key), 2, 15, look.INK, 500))
+	_wait.add_child(pane)
+	add_child(_wait)
 
 
 func _side() -> String:

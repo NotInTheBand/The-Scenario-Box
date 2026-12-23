@@ -22,6 +22,7 @@ var _playing := {}         # the entry that is being played
 var _reader: RefCounted
 var _unknown := {}
 var _next_wish := 0.0
+var _page_is := 0          # what the folders held when the page was filled
 var _was_online := false   # a lobby was already there when our page or the editor opened
 
 
@@ -181,6 +182,9 @@ func _online_window(message: Dictionary) -> void:
 # --- The page ----------------------------------------------------------------------------------
 
 func _open_page() -> void:
+	# From the game's own lobby page back into our lobby, not to the page in front of it.
+	if online.is_in() and not online.is_playing():
+		return _open_together()
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
 	_was_online = api.is_online_mp()
@@ -191,9 +195,30 @@ func _open_page() -> void:
 
 
 func _show_page() -> void:
+	_page_is = _folders_now()
 	var gone: Array = battle.field.missing()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+
+
+# Somebody who comes back to the game may have put a scenario into the mods folder or mended one.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_processing() and screens.page_is_in_front() and _folders_now() != _page_is:
+		_show_page()
+
+
+# A number that changes when a pack comes, goes or is saved anew. It goes by when files were written, so it is quick.
+func _folders_now() -> int:
+	var out := []
+	for place in _folders() + _received():
+		var files := [place.folder.path_join("pack.json"), place.folder.path_join("mod.json")]
+		if FileAccess.file_exists(files[0]):
+			for part in ["scenarios", "text", "campaigns"]:
+				var inside: String = place.folder.path_join(part)
+				for f in DirAccess.get_files_at(inside) if DirAccess.dir_exists_absolute(inside) else PackedStringArray():
+					files.append(inside.path_join(f))
+			out.append_array(files.map(func(f): return [f, FileAccess.get_modified_time(f)]))
+	return hash(out)
 
 
 # What the player made, our own examples, and every mod with a pack in it.
@@ -463,6 +488,7 @@ func _joined(message: Dictionary) -> void:
 			screens.close_together()
 		"in":
 			_begin_screens(false, false)
+			screens.show({"m": "loading", "part": "host"})
 		"left":
 			screens.end_scenario()
 			screens.show(message)

@@ -58,6 +58,21 @@ func _list() -> void:
 	_press_on("join")
 	_check("joining, once", said == [{"m": "join", "lobby": 2}])
 	screens.tell_together({"m": "out", "text": "The lobby is full."})
+	said.clear()
+	_button("row1").grab_focus()
+	await _wait(0.1)
+	await _key(KEY_ENTER)
+	_check("Enter on a lobby joins it", said == [{"m": "join", "lobby": 1}])
+	screens.tell_together({"m": "out", "text": ""})
+	said.clear()
+	await _double("row2")
+	_check("so does a double click", said == [{"m": "join", "lobby": 2}])
+	screens.tell_together({"m": "out", "text": ""})
+	_press_on("together.refresh")
+	await _wait(0.1)
+	_check("searching again says so, and the list stays", _shows(words["together.searching"]) and _button("row1") != null)
+	screens.tell_together({"m": "out", "text": "The lobby is full."})
+	screens.tell_together({"m": "lobbies", "list": screens._together._list})
 	await _wait(0.1)
 	_check("why it didn't work", _shows("The lobby is full."))
 	_press_on("row4")
@@ -95,11 +110,28 @@ func _list() -> void:
 	_check("then the window", said == [{"m": "together_closed"}])
 
 
+# Two quick clicks. The first one builds the list anew.
+func _double(id: String) -> void:
+	for i in 2:
+		for down in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.double_click = down and i == 1
+			event.position = get_window().get_final_transform() * _button(id).get_global_rect().get_center()
+			event.global_position = event.position
+			Input.parse_input_event(event)
+			await _wait(0.05)
+
+
 func _pick() -> void:
 	_press_on("together.open")
 	await _wait(0.2)
-	_check("only what can be played", _button("row1") != null and _button("row2") == null)
+	_check("only what can be played, and that there is more", _button("row1") != null and _button("row2") == null and _shows(words["together.cant_one"]))
+	_check("a scenario for one says so", _shows(words["together.one_role"]))
+	await _shot("4a-pick-for-one")
 	await _key(KEY_DOWN)
+	_check("and one for several doesn't", not _shows(words["together.one_role"]))
 	await _shot("4-pick")
 	said.clear()
 	_press_on("together.open_now")
@@ -142,6 +174,13 @@ func _host() -> void:
 	said.clear()
 	_press_on("done")
 	await _roles_of_others(v)
+	_press_on("together.leave")
+	await _wait(0.1)
+	_check("the host's Leave asks first", said.is_empty() and _shows_button(words["together.leave_sure"]))
+	await _shot("5e-leave-asked")
+	_press_on("together.leave")
+	_check("then the lobby closes", said == [{"m": "leave_lobby"}])
+	said.clear()
 	_press_on("sit_scouts")
 	_press_on("start")
 	_check("a free role, and starting", said == [{"m": "sit", "seat": "scouts", "picks": {}}, {"m": "start_together"}])
@@ -335,8 +374,8 @@ func _hostile() -> void:
 # --- Made up ------------------------------------------------------------------------------------------------------
 
 func _entries() -> Array:
-	return [{"pack": "a", "scenario": "bridge", "title": "Night Bridge", "about": "Take the bridge before the column gets there.", "group": "Night Bridge", "problems": []},
-		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "problems": []},
+	return [{"pack": "a", "scenario": "bridge", "title": "Night Bridge", "about": "Take the bridge before the column gets there.", "group": "Night Bridge", "minutes": 12, "players": [1, 2], "seats": 1, "problems": []},
+		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "minutes": 15, "players": [2, 3], "seats": 4, "problems": []},
 		{"pack": "b", "scenario": "x", "title": "Broken", "about": "", "group": "Examples", "problems": ["no"]}]
 
 

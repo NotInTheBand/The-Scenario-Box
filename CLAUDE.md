@@ -110,6 +110,8 @@ What to know before changing them:
 ## Screens
 
 - `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.
+- `docs/playing.md` has every way a player goes through these screens, and what holds everywhere. Keep it true.
+- The page remembers what was chosen in `_last` in `screens.gd`, also for "Open a lobby". `main.gd` looks for new packs when the window gets the focus back, but only while the page is in front.
 - `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
 - `signs.gd` puts names above people. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.

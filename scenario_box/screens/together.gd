@@ -16,6 +16,7 @@ var look: RefCounted
 var tips: RefCounted                 # about our mod manager
 var roles: RefCounted                # roles.gd
 var entries := []                    # what can be played, as on the Scenarios page
+var wanted := []                     # pack and scenario that were chosen on the page
 var blocked := ""                    # why there is no playing together at all
 
 var _all: VBoxContainer
@@ -37,6 +38,7 @@ var _role := ""                      # whose page is open
 var _over: Control                   # the sheet on which the host changes what somebody has
 var _person := -1                    # and whose it is
 var _opening := false
+var _leaving := false               # the host's second press on Leave is awaited
 var _note: Label
 var _write: LineEdit
 
@@ -97,9 +99,11 @@ func out(why: String) -> void:
 	note(why)
 
 
-func note(text: String) -> void:
+## `calm`: it only says what is going on. Everything else is something that didn't work.
+func note(text: String, calm := false) -> void:
 	if _note != null:
 		_note.text = look.plain(text)
+		_note.add_theme_color_override("font_color", look.SOFT if calm else look.WARN)
 
 
 # --- The list -------------------------------------------------------------------------------------------
@@ -116,6 +120,7 @@ func show_list() -> void:
 		_fill_list())
 	tools.add_child(find)
 	var again: Button = look.button(look.say("together.refresh"))
+	_name(again, "together.refresh")
 	again.pressed.connect(_search)
 	tools.add_child(again)
 	var count: Label = look.label("", 14, look.FAINT)
@@ -178,7 +183,7 @@ func _shown() -> Array:
 
 func _fill_list() -> void:
 	var rows := _shown()
-	_parts.count[0].text = "" if _list.is_empty() else look.say("together.shown", {"shown": rows.size(), "all": _list.size()})
+	_parts.count[0].text = look.say("together.searching") if _searching and not _list.is_empty() else "" if _list.is_empty() else look.say("together.shown", {"shown": rows.size(), "all": _list.size()})
 	if not rows.any(func(l): return l.lobby == _chosen):
 		_chosen = rows[0].lobby if not rows.is_empty() else 0
 	_put("rows", [rows, _searching and _list.is_empty(), _chosen], func(box: Control) -> void:
@@ -200,6 +205,9 @@ func _fill_list() -> void:
 				made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.07)))
 			made.focus_entered.connect(func() -> void: _choose(l.lobby))
 			made.pressed.connect(func() -> void: _choose(l.lobby))
+			_on_double(made, func() -> void:
+				_choose(l.lobby)
+				_join())
 			box.add_child(made))
 	var now := {}
 	for l in rows:
@@ -260,7 +268,7 @@ func _lobby(box: Control, l: Dictionary) -> void:
 func _join() -> void:
 	if _chosen != 0 and not _opening:
 		_opening = true
-		note(look.say("together.joining"))
+		note(look.say("together.joining"), true)
 		said.emit({"m": "join", "lobby": _chosen})
 
 
@@ -277,6 +285,9 @@ func _show_pick() -> void:
 		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
 	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+	for i in can.size():
+		if _picked < 0 and [can[i].pack, can[i].scenario] == wanted:
+			_picked = i
 	_picked = clampi(_picked, 0, can.size() - 1)
 	_put("rows", can.size(), func(box: Control) -> void:
 		if can.is_empty():
@@ -286,7 +297,14 @@ func _show_pick() -> void:
 			_name(made, "row%d" % i)
 			made.focus_entered.connect(func() -> void: _pick(can, i))
 			made.pressed.connect(func() -> void: _pick(can, i))
-			box.add_child(made))
+			_on_double(made, func() -> void:
+				_pick(can, i)
+				_open())
+			box.add_child(made)
+		var others := entries.size() - can.size()
+		if others > 0:
+			box.add_child(look.gap(10))
+			box.add_child(look.paragraph(look.say("together.cant_one" if others == 1 else "together.cant", {"count": others}), 2, 14, look.FAINT)))
 	_pick(can, _picked)
 	if _picked >= 0:
 		_parts.rows[0].get_child(_picked).grab_focus.call_deferred()
@@ -299,7 +317,14 @@ func _pick(can: Array, i: int) -> void:
 			return
 		box.add_child(look.paragraph(can[i].title, 2, 28, look.INK, 660))
 		box.add_child(look.gap(6))
+		var facts: String = look.facts(can[i])
+		if facts != "":
+			box.add_child(look.label(facts, 14, look.GOLD, 520))
+			box.add_child(look.gap(6))
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
+		if can[i].get("seats", 0) == 1:
+			box.add_child(look.gap(14))
+			box.add_child(look.paragraph(look.say("together.one_role"), 3, 14, look.WARN))
 		box.add_child(look.gap(14))
 		box.add_child(look.paragraph(look.say("together.others_get_it"), 4, 14, look.FAINT)))
 
@@ -322,7 +347,7 @@ func _open() -> void:
 		_unpick()
 		return
 	_opening = true
-	note(look.say("together.opening"))
+	note(look.say("together.opening"), true)
 	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind})
 
 
@@ -352,7 +377,8 @@ func _show_room() -> void:
 			said.emit({"m": "say", "text": t.strip_edges()}))
 	left.add_child(_write)
 	_box("side", _side(middle))
-	_foot_button(foot, "together.leave", func() -> void: said.emit({"m": "leave_lobby"}))
+	_leaving = false
+	_foot_button(foot, "together.leave", _leave)
 	_foot_button(foot, "together.invite", func() -> void: said.emit({"m": "invite"}))
 	_foot_button(foot, "together.game_page", func() -> void: said.emit({"m": "game_page"})).tooltip_text = look.say("together.game_page_help")
 	_note_in(foot)
@@ -364,7 +390,13 @@ func _show_room() -> void:
 func _fill_room() -> void:
 	var v := _view
 	_parts.title[0].text = look.plain(v.title)
-	_parts.corner[0].text = look.say("together.roles_taken", {"taken": v.seats.filter(func(s): return not s.free).size(), "all": v.seats.size()}) if not v.seats.is_empty() else ""
+	var counts := PackedStringArray()
+	if not v.seats.is_empty():
+		counts.append(look.say("together.roles_taken", {"taken": v.seats.filter(func(s): return not s.free).size(), "all": v.seats.size()}))
+	var guests: Array = v.people.filter(func(p): return not p.state in ["host", "no_box"])
+	if not guests.is_empty() and not v.running:
+		counts.append(look.say("together.are_ready", {"ready": guests.filter(func(p): return p.ready and p.state == "ready").size(), "all": guests.size()}))
+	_parts.corner[0].text = "   ·   ".join(counts)
 	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("lines", v.lines, func(box: Control) -> void:
 		for l in v.lines.slice(-LINES):
@@ -423,6 +455,24 @@ func _people(box: Control, v: Dictionary) -> void:
 			box.add_child(look.heading(look.say("together.no_seat"), look.FAINT))
 		for p in others:
 			box.add_child(roles.without(v, p))
+
+
+# If the host goes, the lobby closes for everyone in it. So then it takes a second press.
+func _leave() -> void:
+	if _leaving or _view.get("role") != "host" or _view.people.size() < 2:
+		said.emit({"m": "leave_lobby"})
+		return
+	_say_leave(true)
+	get_tree().create_timer(SURE).timeout.connect(func() -> void:
+		if is_inside_tree() and _leaving:
+			_say_leave(false))
+
+
+func _say_leave(sure: bool) -> void:
+	_leaving = sure
+	for b in _all.find_children("*", "Button", true, false):
+		if b.get_meta("id", "") == "together.leave":
+			b.text = look.say("together.leave_sure" if sure else "together.leave").to_upper()
 
 
 # --- A role in full, and the host's sheet ---------------------------------------------------------------------
@@ -777,6 +827,13 @@ func _row(title: String, under: String, colour: Color, sign_ := "") -> Button:
 	return made
 
 
+# On the press itself, because choosing a row builds the list anew between two clicks.
+func _on_double(row: Button, does: Callable) -> void:
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
+			does.call_deferred())
+
+
 func _field(hint: String, most: int) -> LineEdit:
 	var made := LineEdit.new()
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -857,10 +914,21 @@ static func _size(bytes: int) -> String:
 # --- Keys ----------------------------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.pressed or event.keycode != KEY_ESCAPE:
+	if not visible or not event is InputEventKey or not event.pressed:
+		return
+	var at := get_viewport().gui_get_focus_owner()
+	# As on the page: Enter on a row takes it.
+	if event.keycode in [KEY_ENTER, KEY_KP_ENTER] and at is Button and str(at.get_meta("id", "")).begins_with("row") and _where in ["list", "pick"]:
+		get_viewport().set_input_as_handled()
+		if not event.echo:
+			if _where == "list":
+				_join()
+			else:
+				_open()
+		return
+	if event.keycode != KEY_ESCAPE:
 		return
 	get_viewport().set_input_as_handled()
-	var at := get_viewport().gui_get_focus_owner()
 	if at is LineEdit:
 		_focus_first()
 	elif _over != null:

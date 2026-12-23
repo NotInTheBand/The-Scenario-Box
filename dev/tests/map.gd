@@ -7,6 +7,7 @@ const HOME := "res://scenario_box/"
 
 var words: Dictionary
 var data                    # map_data.gd
+var checker                 # map_check.gd
 var bad := 0
 var ran := 0
 var catcher := Catcher.new()
@@ -20,9 +21,12 @@ class Catcher extends Logger:
 
 func _init() -> void:
 	OS.add_logger(catcher)
+	quit(2)                 # a part that can't be loaded stops this function, and then this counts
 	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
 	data = load(HOME + "format/map_data.gd").new()
 	data.setup(words)
+	checker = load(HOME + "format/map_check.gd").new()
+	checker.setup(data)
 	var only := OS.get_cmdline_user_args()
 	for m in get_method_list():
 		if m.name.begins_with("test_") and (only.is_empty() or m.name.contains(only[0])):
@@ -74,7 +78,7 @@ func survey() -> Dictionary:
 		"code": "W2-1C4T-R1H1W1-F-ABC", "game": "0.1", "half": 726.4,
 		"country": {
 			"towns": {"mill": {"kind": "town", "at": [300, 0], "radius": 64}, "ford": {"kind": "town", "at": [-300, 0], "radius": 64}},
-			"roads": {"road_1": {"points": [[300, 0], [-300, 0.04]]}, "road_2": {"points": [[0, 500], [0, 0]]}, "road_3": {"points": [[300, 0], [300, -500]]}},
+			"roads": {"road_1": {"points": [[300, 0], [150, 0], [90, -90], [-90, -90], [-150, 0], [-300, 0.04]]}, "road_2": {"points": [[0, 500], [-70, 440], [-70, -90]]}, "road_3": {"points": [[300, 0], [300, -500]]}},
 			"rivers": {"river_1": {"points": [[-800, 200], [800, 210]], "width": 20}},
 			"woods": {"wood_1": {"outline": [[400, 400], [500, 400], [450, 500]], "density": 70}},
 			"plateaus": {"hill": {"outline": [[-500, -500], [-300, -500], [-300, -300], [-500, -300]], "level": 1, "ramps": [{"at": [-300, -400], "width": 14}]}},
@@ -270,7 +274,7 @@ func test_layers_of_the_land() -> void:
 	var id: String = e.add("country.roads", {"points": [[0, 0], [90, 90]]})
 	e.finish()
 	same(e.ids("country.roads").size(), 4, "three from the map and one of our own")
-	same(e.entry("country.roads.road_1").points[1], [-300, 0], "neatly")
+	same(e.entry("country.roads.road_1").points[-1], [-300, 0], "neatly")
 	same(id, "country.roads.road_4", "its name")
 	var ids: Array = e.undo()
 	same(e.scenario, before, "one step back, and the land comes from the code")
@@ -381,3 +385,206 @@ func test_long_random_work() -> void:
 		while e.can_redo():
 			e.redo()
 		same(JSON.stringify(e.scenario, "", false).length(), states[-1].length(), "and forward again")
+
+
+# --- Checks
+
+## Damages the scenario with `how`, and looks for a find with these words in it.
+func finds(how: Callable, text: String, survey := {}, id := "") -> void:
+	var s := scenario()
+	how.call(s)
+	var found: Array = checker.check(s, survey)
+	var hit := found.filter(func(f): return f.text.contains(text) and (id == "" or f.get("id", "") == id))
+	check(not hit.is_empty(), "missed \"%s\" %s: %s" % [text, id, str(found.map(func(f): return [f.get("id", ""), f.text]))])
+
+
+func fine(how: Callable, survey := {}, what := "") -> void:
+	var s := scenario()
+	how.call(s)
+	var found: Array = checker.check(s, survey).filter(func(f): return f.level != "note")
+	check(found.is_empty(), "nothing wrong %s: %s" % [what, str(found)])
+
+
+func test_a_good_map_has_no_mistakes() -> void:
+	fine(func(_s): pass)
+	fine(func(_s): pass, survey(), "with a survey")
+	fine(func(s): s.map = {"code": "X"}, {}, "only a code")
+	fine(func(s): s.map["country"] = null, survey(), "no land")
+	fine(func(s): s.map["country"] = survey().country, survey(), "all of it drawn, the same as before")
+	fine(func(s): s.map["country"] = survey().country, {}, "and without a survey")
+	fine(func(s): s.map["land"] = data.fingerprint(survey()), survey(), "the same land")
+
+
+func test_mistakes_in_one_thing() -> void:
+	finds(func(s): s.map.works.trench_1.kind = "trnch", "no kind called", {}, "works.trench_1")
+	finds(func(s): s.map.works.trench_1.erase("kind"), "kind is missing")
+	finds(func(s): s.map.works.trench_1.points = [[0, 0]], "It has 1 points")
+	finds(func(s): s.map.works.trench_1.points[1] = [0, "x"], "Point 2 isn't a position")
+	finds(func(s): s.map.works.trench_1.points = [[0, 0], [1, 1]], "only 1.4 m long")
+	finds(func(s): s.map.works.trench_1.points[0] = [-900, 0], "outside the map")
+	finds(func(s): s.map.works.trench_1.side = "wset", "no side called")
+	finds(func(s): s.map.works.nest.erase("side"), "needs \"side\"")
+	finds(func(s): s.map.works.trench_1["shape"] = "round", "can be \"as_drawn\"")
+	finds(func(s): s.map.works.trench_1["fcing"] = 5, "isn't known here")
+	finds(func(s): s.map.works["Bad"] = {}, "isn't a name")
+	finds(func(s): s.map.works.nest.facing = 400, "\"facing\" is 400")
+	finds(func(s): s.map.works["m"] = {"kind": "mines", "side": "east", "points": [[0, 90], [20, 90]], "rows": 2.5}, "whole number")
+	finds(func(s): s.map.works.nest["locked"] = 1, "true or false")
+	finds(func(s): s.map.buildings.farmhouse.facing = 45, "stand square")
+	finds(func(s): s.map.buildings.farmhouse.size = [50, 8], "The front can be")
+	finds(func(s): s.map.buildings.farmhouse["damage"] = 50, "Only a block")
+	finds(func(s): s.map.craters.hole.radius = 40, "can be 1 to 12")
+	finds(func(s): s.map.craters.hole.erase("at"), "needs \"at\"")
+	finds(func(s): s.map["wroks"] = {}, "isn't known here")
+	finds(func(s): s.map.works = [], "entries with names")
+	finds(func(s): s.map["country"] = {"hills": {}}, "no layer of the land")
+	finds(func(s): s.map["country"] = {"woods": {"w": {"outline": [[0, 0], [90, 90], [90, 0], [0, 90]]}}}, "crosses itself")
+	finds(func(s): s.map["country"] = {"plateaus": {"p": {"outline": [[0, 0], [90, 0], [90, 90]], "level": 1, "ramps": [{"at": [45, 45], "width": 14}, {"at": [70, 10], "width": 14}]}}}, "Ramp 2 isn't on the edge")
+	finds(func(s):
+		for i in 600: s.map.craters["c%d" % i] = {"at": [i, 0], "radius": 2}, "at most 500")
+
+
+func test_things_in_each_others_way() -> void:
+	finds(func(s): s.map.buildings["b"] = {"kind": "house", "at": [103, 103], "size": [10, 8], "facing": 0}, "stands in \"farmhouse\"", {}, "buildings.b")
+	finds(func(s): s.map.buildings["b"] = {"kind": "house", "at": [109.5, 100], "size": [10, 8], "facing": 0}, "too close to")
+	finds(func(s): s.map.works.wire_1.points = [[80, 100], [130, 100]], "through a building")
+	finds(func(s): s.map.craters.hole.at = [100, 100], "under a building")
+	finds(func(s): s.map.works["bags"] = {"kind": "sandbags", "at": [0, 60]}, "only holds on a fire trench")
+	fine(func(s): s.map.works["bags"] = {"kind": "sandbags", "at": [0, 3]}, {}, "bags on the trench")
+	finds(func(s): s.map.works["t"] = {"kind": "trench", "points": [[-20, 0.5], [30, 0.5]]}, "along another trench")
+	fine(func(s): s.map.works["t"] = {"kind": "trench", "points": [[-20, -20], [30, 30]]}, {}, "trenches that cross")
+	fine(func(s): s.map.works["t"] = {"kind": "trench", "points": [[40, 0], [90, 10]]}, {}, "trenches that meet")
+
+
+func test_against_the_land_that_is_there() -> void:
+	var v := survey()
+	finds(func(s): s.map.buildings.farmhouse.at = [150, 6], "stands on a road", v)
+	finds(func(s): s.map.buildings.farmhouse.at = [305, 30], "stands on a road", v)
+	finds(func(s): s.map.buildings.farmhouse.at = [322, 22], "another building", v)
+	finds(func(s): s.map.buildings.farmhouse.at = [100, 205], "in the water", v)
+	finds(func(s): s.map.buildings.farmhouse.at = [-300, -350], "edge of a plateau", v)
+	finds(func(s): s.map.buildings.farmhouse.at = [12, 500], "starting place \"south\"", v)
+	finds(func(s): s.map.works.trench_1.points = [[50, 180], [50, 230]], "in the water", v)
+	finds(func(s): s.map.works.trench_1.points = [[-320, -350], [-280, -350]], "crosses the edge", v)
+	finds(func(s): s.map.works.trench_1.points = [[150, -20], [150, 20]], "cuts through a road", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [0, 100], "damage": 100}}, "no building here", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 40}}, "Only a block", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "church"}}}, "Another building", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100}, "d": {"at": [321, 20], "damage": 0}}, "already changes", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [100, 100], "damage": 100}}, "you added yourself")
+	fine(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}, v, "a good change")
+	finds(func(s): s.map["land"] = "0123", "looks different", v)
+
+
+func test_mistakes_in_the_land() -> void:
+	var with := func(change: Callable) -> Callable:
+		return func(s):
+			s.map["country"] = survey().country
+			change.call(s.map.country)
+	finds(with.call(func(c): c.towns.mill.at = [700, 0]), "too close to the edge")
+	finds(with.call(func(c): c.towns.mill.at = [-100, 0]), "They need at least 270")
+	finds(with.call(func(c): c.towns.mill.at = [300, 150]), "runs through the town")
+	finds(with.call(func(c): c.towns.ford.at = [-300, -300]), "Towns lie on low ground")
+	finds(with.call(func(c): c.rivers.river_1.points[1] = [0, 200]), "ends in the middle")
+	finds(with.call(func(c): c.rivers["r"] = {"points": [[-200, -800], [-200, 800]], "width": 20}), "cross. One river")
+	fine(with.call(func(c): c.rivers["r"] = {"points": [[-450, 800], [-450, 203]], "width": 20}), {}, "a river that ends in another")
+	finds(with.call(func(c): c.plateaus.hill.ramps = []), "nobody can get up")
+	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 1, "ramps": [{"at": [-250, -350], "width": 14}]}), "lie on each other")
+	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 2, "ramps": [{"at": [-250, -350], "width": 14}]}), "has to lie on one of level 1")
+	fine(with.call(func(c): c.plateaus["p"] = {"outline": [[-450, -450], [-350, -450], [-350, -350]], "level": 2, "ramps": [{"at": [-400, -450], "width": 14}]}), {}, "one on top of the other")
+	finds(with.call(func(c): c.starts.erase("south")), "at least 2")
+	finds(with.call(func(c): c.starts.south.at = [0, 209]), "is in the river")
+	finds(with.call(func(c): c.starts.south.at = [0, 280]), "too close to the river")
+	finds(with.call(func(c): c.starts.south.at = [0, 700]), "too close to the edge")
+	finds(with.call(func(c): c.starts.south.at = [250, -300]), "only 206 m apart")
+	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]), "leads nowhere")
+	finds(with.call(func(c): c.roads.erase("road_1")), "No road leads from the")
+	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 190], [20, 260]]), "twice in a short")
+	finds(with.call(func(c): c.starts.south.at = [-280, -400]), "too close to the plateau")
+	finds(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-350, -400]]}), "runs over the edge of the plateau")
+	finds(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-290, -720]]}), "too close to the plateau")
+	finds(with.call(func(c): c.rivers["r"] = {"points": [[30, 800], [30, 203]], "width": 20}; c.roads.road_2.points = [[-90, 500], [0, 240], [80, 0]]), "where it meets another")
+	finds(with.call(func(c): c.towns["a"] = {"kind": "town", "at": [0, 0], "radius": 64}; c.towns["b"] = {"kind": "town", "at": [20, 0], "radius": 64}), "Only one town")
+	# Only one layer drawn, the others from the code: complaints are pinned to what was drawn.
+	finds(func(s): s.map["country"] = {"rivers": {"r": {"points": [[-800, 0], [800, 0]], "width": 20}}}, "runs through the town", survey(), "country.rivers.r")
+
+
+## Whatever shape the data has, looking at it may not fail.
+func test_damaged_maps_break_nothing() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var odd := [null, true, 0, -1, 2.5, 1e300, "", "x", "trench", "block", "west", [], {}, [1], [0, 0], [[]], [[0, 0], [1, 1]], {"a": 1}, {"at": [0, 0]}, -1e300]
+	var e = load(HOME + "edit/edits.gd").new()
+	for i in 3000:
+		var s := scenario()
+		s.map["country"] = survey().country
+		s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}
+		for k in dice.randi_range(1, 4):
+			damage(s.map if s.get("map") is Dictionary and dice.randf() < 0.95 else s, dice, odd)
+		checker.check(s, survey() if i % 2 == 0 else {})
+		for layer in data.layers():
+			for n in data.layer_in(s, layer):
+				if data.layer_in(s, layer)[n] is Dictionary:
+					data.is_hit(layer, data.layer_in(s, layer)[n], Vector2.ZERO, 1.0)
+					data.bounds_of(layer, data.layer_in(s, layer)[n])
+		data.snap(Vector2.ZERO, s, survey(), {"to": ["point", "trench", "road", "edge", "grid"]})
+		e.setup(data, s)
+		var some: Array = e.ids()
+		e.move(some, Vector2.ONE)
+		e.turn(some, 10, Vector2.ZERO)
+		e.mirror(some, Vector2.ZERO)
+		e.place(e.copy(some), Vector2.ZERO)
+		e.with_parts(some)
+		e.remove(some)
+		while e.can_undo():
+			e.undo()
+		if not catcher.errors.is_empty():
+			return check(false, "damage %d: %s" % [i, str(s)])
+	check(true, "all of them")
+
+
+func damage(from, dice: RandomNumberGenerator, odd: Array) -> void:
+	while from is Dictionary or from is Array:
+		if from.is_empty():
+			return
+		var key = from.keys()[dice.randi() % from.size()] if from is Dictionary else dice.randi() % from.size()
+		if (from[key] is Dictionary or from[key] is Array) and not from[key].is_empty() and dice.randf() < 0.85:
+			from = from[key]
+			continue
+		var value = odd[dice.randi() % odd.size()]
+		if from is Dictionary and dice.randf() < 0.3:
+			from.erase(key)
+		else:
+			from[key] = value.duplicate(true) if value is Array or value is Dictionary else value
+		return
+
+
+## The largest map the limits allow, with everything in one heap: a stranger's file may not stop the game for long.
+func test_cost() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	for heap in [600.0, 40.0]:
+		var spot := func(): return [dice.randf_range(-heap, heap), dice.randf_range(-heap, heap)]
+		var s := scenario()
+		s.map["country"] = {"roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "towns": {}, "starts": {}}
+		for i in 500:
+			var a: Array = spot.call()
+			s.map.works["w%d" % i] = {"kind": "trench", "points": [a, [a[0] + 20, a[1] + 5], [a[0] + 40, a[1]]]}
+			s.map.craters["c%d" % i] = {"at": a, "radius": 3}
+		s.map.craters.erase("hole")
+		for n in ["trench_1", "wire_1", "nest"]: s.map.works.erase(n)
+		s.map.buildings.clear()
+		for i in 200:
+			s.map.buildings["b%d" % i] = {"kind": "house", "at": spot.call(), "size": [10, 8], "facing": 0}
+		for i in 80:
+			s.map.country.roads["r%d" % i] = {"points": range(50).map(func(_k): return spot.call())}
+		for i in 4:
+			s.map.country.rivers["r%d" % i] = {"points": range(60).map(func(_k): return spot.call()), "width": 20}
+		for i in 24:
+			var a: Array = spot.call()
+			s.map.country.plateaus["p%d" % i] = {"outline": range(30).map(func(k): return [a[0] + 60 * sin(k * TAU / 30), a[1] + 60 * cos(k * TAU / 30)]), "level": 1, "ramps": []}
+		var from := Time.get_ticks_msec()
+		var found: Array = checker.check(s, {})
+		var took := Time.get_ticks_msec() - from
+		print("  %d m, %d finds: %d ms" % [heap, found.size(), took])
+		check(took < 4000, "a heap of %d m took %d ms" % [heap, took])

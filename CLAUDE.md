@@ -68,10 +68,14 @@ What to know before changing them:
 
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
-- `game/field.gd` is the only file that calls the game during a battle. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
+- `game/field.gd` calls the game during a battle, apart from `types.gd`, `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
 - `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.
 - A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
+- `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
+- `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
+- Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
+- The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.

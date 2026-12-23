@@ -191,6 +191,20 @@ func shown(folder: String) -> Dictionary:
 
 
 ## The page checks every pack when it opens, also a stranger's. So none may keep it busy for long.
+# The sketch may not give away what is only found out during the battle.
+func test_the_sketch_keeps_secrets() -> void:
+	var lib := library()
+	var s := {"seats": {"one": {"side": "west"}}, "places": {"camp": {"at": [0, 0]}, "hill": {"at": [9, 9]}, "wood": {"at": [5, 5]}, "ambush": {"at": [7, 7]}, "later": {"at": [3, 3]}, "road": {"path": [[0, 0], [9, 9]]}},
+		"groups": {"a": {"side": "west", "at": "camp"}, "b": {"side": "east", "at": "ambush"}, "c": {"side": "west", "at": "later", "waits": true}},
+		"goals": {"take": {"place": "hill"}, "then": {"place": "later", "after": "take"}, "more": {"place": "later", "waits": true}, "theirs": {"place": "ambush", "side": "east"}}}
+	var plan: Dictionary = lib.plan_of("x", s, "one")
+	same(plan.places.keys(), ["camp", "hill"], "where they start and where they have to go")
+	same(plan.goals, ["hill"], "goals from the start")
+	s["briefing"] = [{"say": "x", "look": "wood"}, {"draw": "arrow", "from": "camp", "to": "road"}, 5, {"look": [1]}]
+	same(lib.plan_of("x", s, "one").places.keys(), ["camp", "hill", "wood", "road"], "and what the briefing speaks of")
+	same(lib.plan_of("x", {}, "").places, {}, "a scenario without anything")
+
+
 func test_huge_packs_are_quick() -> void:
 	var many := {}
 	for i in 20000:

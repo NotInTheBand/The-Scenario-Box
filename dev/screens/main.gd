@@ -253,9 +253,66 @@ func _battle() -> void:
 	await _key(KEY_ENTER)
 	_check("after a defeat it is Again", said == [{m = "again"}])
 	screens.end_scenario()
+	await _briefing(data)
 	await _end_with_others(data)
 	await _tried_from_the_editor(data)
 	await _left_in_the_middle()
+
+
+func _briefing(data: Dictionary) -> void:
+	data = data.duplicate(true)
+	data.minutes = 15
+	data.goals.ridge = {text = "Take the ridge", waits = true}
+	data.goals.home = {text = "Bring them home", after = "take"}
+	data.groups = {a = {side = "west", seat = "first", units = ["rifles", "rifles", "mg:3"]}, b = {side = "west", seat = "first", units = ["rifles", "guard"]},
+		c = {side = "west", seat = "first", units = ["tank"], waits = true}, d = {side = "east", units = ["tank"]}, e = {side = "west", seat = "first", owner = "story", units = ["truck"]}}
+	data.unit_types = {guard = {name = "Bridge guard"}}
+	data.briefing = [
+		{say = "This is the only crossing for twenty kilometres. A squad guards it. A convoy with wounded men has to be across before it gets light.", who = "hale", look = "bridge"},
+		{say = "They will come back over the ridge. Be dug in by then.", who = "hale", look = "ridge"}, {say = "And the farm?", who = "orlov"},
+		{draw = "arrow", from = "farm", to = "bridge", ink = "blue", text = "First platoon"}, {draw = "circle", at = "ridge", ink = "red", text = "Reserve"}, {draw = "cross", at = "bridge", ink = "black"}, {draw = "arrow", from = "nowhere", to = "bridge"}]
+	var play := {data = data, seat = "first", alone = true, plan = _entries()[0].plan, units = {rifles = "Rifle squad", mg = "Machine gun team", tank = "Tank"},
+		people = {orlov = {name = "Sgt. Orlov", side = "west"}, hale = {name = "Capt. Hale", side = "west"}}}
+	screens.begin_scenario(play)
+	screens.show({m = "loading", part = "placing"})
+	said.clear()
+	screens.show({m = "ready"})
+	await _shot("11h-briefing")
+	var seen: Array = screens._briefing.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	_check("the briefing waits for the player", said.is_empty() and _waits() == "")
+	_check("it says what they lead", "Rifle squad × 3, Machine gun team, Bridge guard" in seen)
+	_check("and their goals, but none that comes later", "Take the bridge" in seen and not "Take the ridge" in seen and not "Bring them home" in seen)
+	await _key(KEY_P)
+	await _key(KEY_DOWN)
+	_check("other keys do nothing", said.is_empty())
+	await _key(KEY_ENTER)
+	_check("Enter begins the battle, once", said == [{m = "begin"}] and screens._briefing == null)
+	screens.end_scenario()
+	screens.show({m = "left", then = "again"})
+	said.clear()
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	_check("who starts over doesn't read it again", said == [{m = "begin"}] and screens._briefing == null)
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	said.clear()
+	await _key(KEY_ESCAPE)
+	_check("Escape leads back to the page", said == [{m = "leave", then = "page"}])
+	for i in 12:
+		data.briefing.append({say = "A long story that somebody wrote because they had so much to say about this bridge, and it goes on and on. ".repeat(5), who = "hale"})
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	await _key(KEY_DOWN)
+	_check("a long one can be scrolled with the keys", screens._briefing._scroll.scroll_vertical > 0 and get_viewport().get_visible_rect().encloses(screens._briefing._go.get_global_rect()))
+	await _shot("11i-briefing-long")
+	play.alone = false
+	said.clear()
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	_check("with others nobody is kept waiting", said == [{m = "begin"}])
+	screens.end_scenario()
 
 
 # All ways lead back to the lobby, for the host and for those who joined.

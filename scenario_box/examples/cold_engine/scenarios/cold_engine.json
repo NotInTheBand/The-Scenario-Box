@@ -87,6 +87,14 @@
     "empty_hands": { "result": "won", "title": "@end.empty.title", "text": "@end.empty" },
     "one_seat": { "result": "won", "title": "@end.one.title", "text": "@end.one" }
   },
+  "briefing": [
+    { "say": "@brief.1", "who": "base", "look": "wreck" },
+    { "say": "@brief.2", "who": "base", "look": "crossing" },
+    { "say": "@brief.3", "who": "base" },
+    { "draw": "arrow", "from": "home", "to": "crossing", "ink": "blue" },
+    { "draw": "arrow", "from": "crossing", "to": "wreck", "ink": "blue" },
+    { "draw": "cross", "at": "crossing", "ink": "red" }
+  ],
   "events": {
     "opening": {
       "when": { "after": "0:03" },

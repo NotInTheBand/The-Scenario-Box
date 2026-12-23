@@ -9,6 +9,7 @@ const STEP := 16.0
 
 var look: RefCounted
 ## `id` (text), `places` and `groups` as in a scenario file, `side` (the player's), `goals` (names of places).
+## From a briefing: `drawings` as in the file, with `text` ready to show, and `spots` (names of places that get a number, in order).
 var content := {}:
 	set(value):
 		content = value
@@ -100,6 +101,52 @@ func _draw_places() -> void:
 		for i in count:
 			var in_row := mini(count - i / 3 * 3, 3)
 			_group(put.call(spots[place].at) + Vector2((i % 3 - (in_row - 1) * 0.5) * 42.0, i / 3 * 30))
+	for raw in _list(content.get("drawings")):
+		_drawing(_table(raw), spots, put, scale_by)
+	var numbers := _list(content.get("spots"))
+	for i in numbers.size():
+		if spots.has(numbers[i]):
+			var up := clampf(spots[numbers[i]].wide * scale_by, 14.0, 400.0) + 16.0
+			var at: Vector2 = put.call(spots[numbers[i]].at) - Vector2(0, up)
+			draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
+			draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
+			draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
+
+
+func _drawing(what: Dictionary, spots: Dictionary, put: Callable, scale_by: float) -> void:
+	var tone: Color = {"blue": look.OURS, "red": look.THEIRS}.get(what.get("ink"), look.INK)
+	var under := Vector2.ZERO
+	var kind := str(what.get("draw", ""))
+	if kind == "arrow":
+		if not spots.has(what.get("from")) or not spots.has(what.get("to")):
+			return
+		var from: Vector2 = put.call(spots[what.from].at)
+		var to: Vector2 = put.call(spots[what.to].at)
+		var along := (to - from).normalized()
+		# From edge to edge, so that it hides neither the place nor who stands there.
+		if along == Vector2.ZERO:
+			return
+		if from.distance_to(to) > 90.0:
+			from += along * minf(maxf(spots[what.from].wide * scale_by, 26.0), from.distance_to(to) * 0.3)
+			to -= along * minf(maxf(spots[what.to].wide * scale_by, 14.0), from.distance_to(to) * 0.3)
+		draw_line(from, to - along * 10.0, tone, 4.0, true)
+		draw_colored_polygon(PackedVector2Array([to, to - along * 20.0 + along.orthogonal() * 9.0, to - along * 20.0 - along.orthogonal() * 9.0]), tone)
+		under = (from + to) * 0.5
+	elif spots.has(what.get("at")):
+		under = put.call(spots[what.at].at)
+		var wide := maxf(spots[what.at].wide * scale_by, 16.0)
+		if kind == "circle":
+			draw_arc(under, wide + 5.0, 0, TAU, 64, tone, 3.0, true)
+		else:
+			for d in [Vector2(14, 14), Vector2(14, -14)]:
+				draw_line(under - d, under + d, tone, 4.0, true)
+		under.y += wide
+	else:
+		return
+	if str(what.get("text", "")) != "":
+		var from := under + Vector2(-150, 28)
+		draw_string_outline(look.font(600), from, str(what.text).left(60), HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 8, PAPER)
+		draw_string(look.font(600), from, str(what.text).left(60), HORIZONTAL_ALIGNMENT_CENTER, 300, 15, tone)
 
 
 func _dashes(at: Vector2, wide: float, colour: Color) -> void:

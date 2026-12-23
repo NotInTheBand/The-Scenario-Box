@@ -249,6 +249,50 @@ func test_progress() -> void:
 	check(p["p/a"].last >= p["p/c"].last and p["p/c"].last > 0.0, "which was played last")
 
 
+# What the closing screen says about this time and the times before.
+func test_record() -> void:
+	var lib := library()
+	var reader = lib.reader_for(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge")
+	reader.scenarios.bridge["endings"] = {"clean": {"result": "won"}, "price": {"result": "won"}}
+	var names: Array = reader.scenarios.bridge.endings.keys()
+	var first: Dictionary = lib.record("night_bridge", "bridge", reader, names[0], false, 50.0)
+	check(not first.has("best") and not first.new_best, "no best time without a victory")
+	same(first.endings.map(func(e): return [e.seen, e.new]), names.map(func(n): return [n == names[0], n == names[0]]), "the endings")
+	lib.remember("night_bridge", "bridge", names[0], true, 100.0)
+	var slower: Dictionary = lib.record("night_bridge", "bridge", reader, names[0], true, 120.0)
+	same([slower.best, slower.before, slower.new_best, slower.endings[0].new], [100.0, 100.0, false, false], "a slower victory")
+	var faster: Dictionary = lib.record("night_bridge", "bridge", reader, "won", true, 80.0)
+	same([faster.best, faster.before, faster.new_best], [80.0, 100.0, true], "a faster one")
+
+
+func test_next_mission() -> void:
+	var lib := library()
+	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"
+	var reader = lib.reader_for(pack)
+	var here := {"pack": pack, "scenario": "bridge"}
+	var to: Dictionary = lib.next_mission(here, reader, "won", true, {"bridge_blown": true, "trucks_saved": 3.0}, [])
+	same([to.scenario, to.campaign, to.mission, to.remember], ["long_way", "night_bridge", "long_way", {"bridge_blown": true, "trucks_saved": 3.0}], "after the first mission of a campaign")
+	same(lib.next_mission(here, reader, "lost", false, {}, []), {}, "after a defeat that has to be tried again")
+	same(lib.next_mission(to, reader, "won", true, {}, []), {}, "after the last mission")
+	# Ways with a condition, and one for an ending of its own.
+	reader.campaigns.night_bridge.missions.bridge.next = [{"ended": "won", "if": {"value": "trucks_saved", "at_least": 3.0}, "to": "long_way"}, {"ended": "won", "to": "end"},
+		{"ended": "price", "if": {"value": "bridge_blown"}, "to": "long_way"}, {"ended": "lost", "to": "retry"}]
+	var leads := func(ending: String, remember: Dictionary) -> bool: return not lib.next_mission(here, reader, ending, true, remember, []).is_empty()
+	same([leads.call("won", {"trucks_saved": 3.0}), leads.call("won", {"trucks_saved": 2.0}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": true}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": false})],
+		[true, false, true, false], "where the ways with a condition lead")
+	for odd in [null, 3, [], {}, {"scenario": "bridge"}, {"scenario": "bridge", "next": 1}, {"scenario": "bridge", "next": [1]}, {"scenario": "bridge", "next": [{"if": 2}]}, {"scenario": "bridge", "next": [{"ended": "won", "to": "nowhere"}]}]:
+		reader.campaigns.night_bridge.missions = {"odd": odd}
+		same(lib.next_mission(here, reader, "won", true, {}, []), {}, "a mission that is %s" % [odd])
+	# Without a campaign: the next in the list, from the same mod or from ours.
+	reader.campaigns = {}
+	var entry := func(pack_: String, n: String, more := {}) -> Dictionary: return {"pack": pack_, "scenario": n, "title": n, "problems": []}.merged(more, true)
+	var list := [entry.call("x", "before"), entry.call(pack, "bridge", {"ours": true}), entry.call(pack, "won", {"progress": {"won": true}}), entry.call(pack, "broken", {"problems": ["?"]}), entry.call("x", "strange"), entry.call("y", "ours", {"ours": true}), entry.call(pack, "last")]
+	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "ours", "the next of ours")
+	list[1].erase("ours")
+	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "last", "the next of the same mod")
+	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
+
+
 ## On a full disk nothing is lost, and the player hears of it.
 func test_progress_on_a_full_disk() -> void:
 	if OS.get_name() != "Linux":

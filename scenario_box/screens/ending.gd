@@ -3,6 +3,7 @@ extends CanvasLayer
 ##
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
+##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   next (title of the next mission) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
 
@@ -52,8 +53,15 @@ func _ready() -> void:
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))
 
+	# Long lists scroll, so that the buttons below never leave the window.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	all.add_child(scroll)
+	var inside: VBoxContainer = look.column()
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inside)
 	var halves: HBoxContainer = look.row(56)
-	all.add_child(halves)
+	inside.add_child(halves)
 	var goals: VBoxContainer = look.column(12)
 	goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(goals)
@@ -87,6 +95,8 @@ func _ready() -> void:
 		if losses.has(side) and int(losses[side].get("vehicles", 0)) > 0:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
+	_add_record(inside, ending.get("record", {}))
+
 	if ending.get("warning", "") != "":
 		all.add_child(look.gap(24))
 		note = saved_war_script.new()
@@ -113,7 +123,11 @@ func _ready() -> void:
 	elif ending.get("testing", false):
 		choices = ["editor", "again"]
 	for i in choices.size():
-		var made: Button = look.button(look.say("end." + choices[i]), i == 0)
+		var words: String = look.say("end." + choices[i])
+		if choices[i] == "next":
+			var name := str(ending.next)
+			words = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"})
+		var made: Button = look.button(words, i == 0)
 		made.pressed.connect(func() -> void:
 			for b in _buttons:
 				b.disabled = true
@@ -127,6 +141,64 @@ func _ready() -> void:
 	_buttons[0].grab_focus.call_deferred()
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.5)
+	# How high texts are is known only once they were laid out.
+	for i in 2:
+		await get_tree().process_frame
+	var room := get_viewport().get_visible_rect().size.y - 40.0 - sheet.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
+
+
+# Which endings were found, and the best time.
+func _add_record(into: VBoxContainer, record: Dictionary) -> void:
+	var endings: Array = record.get("endings", [])
+	if endings.size() < 2 and not record.has("best"):
+		return
+	into.add_child(look.gap(26))
+	var halves: HBoxContainer = look.row(56)
+	into.add_child(halves)
+	var left: VBoxContainer = look.column(10)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	halves.add_child(left)
+	if endings.size() > 1:
+		var found := endings.filter(func(e: Dictionary) -> bool: return e.seen)
+		left.add_child(look.heading(look.say("end.endings", {found = found.size(), all = endings.size()})))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 24)
+		grid.add_theme_constant_override("v_separation", 6)
+		left.add_child(grid)
+		# Those that were found first, the new one before all others.
+		var fresh := found.filter(func(e: Dictionary) -> bool: return e.new)
+		var known := found.filter(func(e: Dictionary) -> bool: return not e.new)
+		var unseen := endings.filter(func(e: Dictionary) -> bool: return not e.seen)
+		for e in (fresh + known + unseen).slice(0, 6):
+			grid.add_child(_ending_line(e))
+		if endings.size() > 6:
+			left.add_child(look.label(look.say("page.more_problems", {count = endings.size() - 6}), 14, look.FAINT))
+	var right: VBoxContainer = look.column(8)
+	right.custom_minimum_size.x = 330
+	halves.add_child(right)
+	if record.has("best"):
+		right.add_child(look.heading(look.say("end.best")))
+		var best: String = look.clock(record.best)
+		if record.new_best:
+			right.add_child(look.label(look.say("end.new_best", {time = best}), 16, look.GOLD, 620))
+			right.add_child(look.label(look.say("end.before", {time = look.clock(record.before)}), 15, look.SOFT))
+		else:
+			right.add_child(look.label(best, 16, look.INK, 620))
+
+
+func _ending_line(e: Dictionary) -> HBoxContainer:
+	var line: HBoxContainer = look.row(10)
+	line.custom_minimum_size.x = 236
+	line.add_child(look.mark("done" if e.seen else "open", look.GOOD if e.seen else look.FAINT, 18))
+	var name: Label = look.label(e.title if e.seen else look.say("page.unseen"), 15, look.INK if e.seen else look.FAINT)
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(name)
+	if e.new:
+		line.add_child(look.label(look.say("end.new"), 14, look.GOLD, 620))
+	return line
 
 
 ## What came of putting the saved war back.

@@ -173,7 +173,7 @@ The engine has no part in these.
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
-| `leave` | `then`: `"page"`, `"menu"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
+| `leave` | `then`: `"page"`, `"menu"`, `"next"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
 | `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
 | `tips` | `on`: whether the player wants to see the lines about our mod manager ([manager.md](manager.md)) | | |
@@ -186,6 +186,8 @@ The engine has no part in these.
 The screens turn `loading` with `players`, `works` or `placing` into a line at the top, so that nobody waits in silence. The next message of the story takes it away, or the first second of battle. `main.gd` itself sends the part `host` to a guest who is in and has heard nothing from the host yet.
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
+
+To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well.
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 

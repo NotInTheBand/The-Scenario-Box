@@ -292,14 +292,15 @@ func _battle() -> void:
 	await _shot("9-line-enemy-and-note")
 	_check("an unknown message is reported", not screens.show({m = "something_new"}))
 	screens.show({
-		m = "end", t = 1102, result = "won", ending = "won_at_a_price", why = "", seconds = 1102,
+		m = "end", t = 1102, result = "won", ending = "won_at_a_price", why = "", seconds = 1102, next = "Ambush",
+		record = {best = 1102.0, before = 1265.0, new_best = true, endings = [{title = "The bridge is lost", seen = true, new = false}, {title = "Won at a price", seen = true, new = true}, {title = "?", seen = false, new = false}, {title = "?", seen = false, new = false}]},
 		goals = {take = "done", hold = "done", orlov = "failed"}, losses = {west = {men = 11, vehicles = 1}, east = {men = 34, vehicles = 2}},
 	})
 	await _wait(0.8)
 	await _shot("10-end-won")
 	said.clear()
 	await _key(KEY_ENTER)
-	_check("the first button leads to the page", said == [{m = "leave", then = "page"}])
+	_check("the first button leads to the next mission", said == [{m = "leave", then = "next"}])
 	screens.show({
 		m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge, and the convoy has turned back.", seconds = 412,
 		goals = {take = "done", hold = "failed"}, losses = {west = {men = 19}, east = {men = 22}},
@@ -675,6 +676,22 @@ func _hostile() -> void:
 	screens.show({m = "end", result = "?", why = long, goals = {a = "done"}})
 	await _wait(0.7)
 	await _shot("14-hostile-end")
+	screens.end_scenario()
+	# As much as a closing screen can hold.
+	var goals := {}
+	var states := {}
+	var endings := []
+	for i in 9:
+		goals["g%d" % i] = {text = "A goal with a rather long name, number %d" % i, optional = true}
+		states["g%d" % i] = "done"
+		endings.append({title = "An ending with a rather long name, number %d" % i, seen = i % 2 == 0, new = i == 8})
+	screens.begin_scenario({data = {title = "Full", goals = goals}, seat = "", people = {}})
+	screens.show({m = "end", result = "won", ending = "won", why = "Word ".repeat(80), seconds = 5000, goals = states, warning = "Your saved war isn't what it was before.",
+		record = {best = 5000.0, before = 6000.0, new_best = true, endings = endings}, next = "The next mission has a very long name"})
+	await _wait(0.7)
+	await _shot("14b-full-end")
+	var lowest: Control = screens._ending._buttons[0]
+	_check("the buttons stay in the window", lowest.get_global_rect().end.y < get_viewport().get_visible_rect().size.y - 10.0)
 	screens.end_scenario()
 
 

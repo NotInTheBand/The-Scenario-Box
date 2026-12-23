@@ -95,6 +95,7 @@ class FakeLobby:
 		if i_am_host(): m.data[key] = value
 	func mark_of(id, key): return m.members.get(id, {}).get("marks", {}).get(key, "")
 	func set_my_mark(key, value):
+		if not m.members.has(my): return
 		if mark_of(my, key) != value: writes += 1
 		m.members[my].marks[key] = value
 	func seats(): return ["w1", "w2", "w3", "e1", "e2", "e3"]
@@ -146,6 +147,7 @@ class Computer:
 	var lobby: FakeLobby
 	var steam: FakeSteam
 	var said := []
+	var times := []
 	var packs := []          # folders of installed packs
 
 
@@ -180,6 +182,7 @@ func computer(id: int, name_: String, mods := []) -> Computer:
 	r.giver = part("send/giver.gd").new(); r.giver.letters = r.letters
 	r.taker = part("send/taker.gd").new(); r.taker.letters = r.letters; r.taker.parcels = r.parcels; r.taker.check = check
 	r.taker.store = part("send/store.gd").new(); r.taker.store.parcels = r.parcels; r.taker.store.home = home + "/%d" % id
+	r.notes = part("online/notes.gd").new(); r.notes.lobby = c.lobby; r.notes.letters = r.letters; r.notes.clock = func(t, speed): c.times.append([t, speed])
 	r.same = part("online/same.gd").new(); r.same.begin(mods)
 	r.open_pack = open_pack
 	r.mine_with = func(pack_id): return c.packs.filter(func(f): return f.get_file() == pack_id)
@@ -250,10 +253,135 @@ func test_late_and_not_ready() -> void:
 	is_true(h.room.start() == "" and h.lobby.waited == 0 and h.said.back().seats.is_empty(), "nobody can hold the host up, and nobody is waited for")
 	meeting.state = "ready"; g.room.match_open(); pass_time(3.0)
 	is_true(g.said.is_empty(), "Bo doesn't go in without the scenario")
-	h.room.tick(STEP, true)
-	g.room.taker.yes(); pass_time(10.0)
-	is_true(g.said.back().m == "play_guest", "but as soon as it is there")
-	g.room.taker.leave()
+	g.room.taker.yes(); pass_time(30.0)
+	is_true(g.said.is_empty() and no_line(h) and no_line(g), "and nothing is sent during the match")
+	is_true(g.room.taker.state == "getting" and g.room.view().advice.any(func(a): return a[0] == "together.advice.after_match"), "Bo is told when it comes: %s" % [g.room.view().advice])
+	h.room.match_over(); g.room._match_open = false; pass_time(12.0)
+	is_true(g.room.taker.state == "ready", "and it comes by itself afterwards: " + g.room.taker.state)
+
+
+func test_late_with_the_scenario() -> void:
+	var h := hosted()
+	h.room.start(); meeting.state = "ready"
+	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "Bo"); g.room.match_open(); pass_time(2.0)
+	is_true(g.said.back().get("m") == "play_guest" and g.said.back().scenario == "bridge" and no_line(g) and no_line(h), "who has it already comes into the running match, without a connection of ours")
+
+
+func no_line(c: Computer) -> bool:
+	return c.steam.ends.is_empty() and c.steam.listens.is_empty() and c.steam.network_connection_status_changed.get_connections().is_empty()
+
+
+# Two computers in a match.
+func in_a_match() -> Array:
+	var h := hosted()
+	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "Bo"); pass_time(5.0)
+	is_true(not no_line(h) and not no_line(g), "a connection while everybody is in the lobby")
+	h.room.start()
+	is_true(no_line(h), "the host closes it before the match")
+	meeting.state = "ready"; pass_time(1.0)
+	is_true(no_line(g), "and the guest before going in")
+	g.room.match_open(); pass_time(2.0)
+	h.said.clear(); g.said.clear()
+	return [h, g]
+
+
+func test_no_line_in_a_match() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	h.room.match_over(); pass_time(10.0)
+	is_true(h.steam.ends.is_empty() and no_line(g), "the host is back, but doesn't call somebody who is still in the match")
+	g.room.match_over(); pass_time(2.0)
+	is_true(no_line(g), "nor right after it")
+	pass_time(8.0)
+	is_true(g.room.line._lines.get(HOST, {}).get("open", false) and h.room.line._lines[2].open, "then it opens again")
+	h.lobby.start_match(0); pass_time(1.0)
+	is_true(no_line(h) and no_line(g), "a match that began in another way closes it as well")
+
+
+func test_a_broken_off_scenario_goes_on() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0)
+	g.room.taker.yes(); g.room.tick(STEP); h.room.tick(STEP)
+	is_true(g.room.taker.state == "getting", "on its way")
+	h.room.start(); pass_time(100.0)
+	is_true(g.room.taker.state == "getting", "a long match is no reason to give up")
+	h.room.match_over(); pass_time(10.0)
+	is_true(g.room.taker.state == "ready", "the rest comes afterwards: " + g.room.taker.state)
+
+
+func heard(c: Computer) -> Array:
+	return c.said.filter(func(m): return m.m == "heard").map(func(m): return m.message)
+
+
+func test_notes() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	var long := {"m": "story", "show": {"m": "ask", "choices": range(40).map(func(k): return "\u6f22\n\"%d " % k + "\u6f22".repeat(500))}}
+	var sent := []
+	for k in 300:
+		var message: Dictionary = {"m": "story", "show": {"m": "card", "text": "Nr. %d \u00e4" % k}} if k != 150 else long
+		while not h.room.notes.post(2, message): pass_time(STEP)
+		sent.append(message)
+		if k == 100: is_true(g.room.notes.post(HOST, {"m": "answer", "do": "choice", "ask": 1, "choice": 2}), "an answer in between")
+	pass_time(10.0)
+	is_true(heard(g) == sent, "everything arrives, once and in order: %d" % heard(g).size())
+	is_true(heard(h) == [{"m": "answer", "do": "choice", "ask": 1.0, "choice": 2.0}] and h.said.back().from == 2, "answers too")
+	is_true(meeting.members.values().all(func(p): return p.marks.values().all(func(v): return v.to_utf8_buffer().size() < 8192)), "no note is longer than Steam takes")
+	var before := [h.lobby.writes, g.lobby.writes]; pass_time(8.0)
+	is_true(before == [h.lobby.writes, g.lobby.writes], "nothing is written when nothing is new")
+	for k in 200: h.room.notes.post(2, {"m": "story", "show": {"m": "card", "text": str(k)}}); pass_time(STEP)
+	is_true(h.lobby.writes - before[0] <= 22, "at most two versions a second: %d in ten" % (h.lobby.writes - before[0]))
+	# In again, in the same match.
+	g.room.match_over(); g.said.clear(); g.room.match_open(); pass_time(2.0)
+	h.said.clear(); pass_time(2.0); g.said.clear()
+	g.room.notes.post(HOST, {"m": "answer", "do": "here"}); h.room.notes.post(2, {"m": "story", "show": {"m": "card", "text": "anew"}}); pass_time(2.0)
+	is_true(heard(g).size() == 1 and heard(g)[0].show.text == "anew" and heard(h) == [{"m": "answer", "do": "here"}], "whoever comes in again begins anew: %s %s" % [heard(g), heard(h)])
+	# The last words still arrive, and nothing of this match counts in the next one.
+	h.room.notes.post(2, {"m": "story", "show": {"m": "end", "result": "won"}}); h.room.match_over(); pass_time(1.0)
+	is_true(heard(g).back().show.m == "end", "the end arrives although the host is out already")
+	g.room.match_over(); pass_time(8.0); h.said.clear(); g.said.clear()
+	h.room.start(); meeting.state = "ready"; g.room.match_open(); pass_time(3.0)
+	is_true(heard(g).is_empty() and heard(h).is_empty() and h.room.notes._lines.has(2), "an old note says nothing in a new match")
+	meeting.members.erase(2); pass_time(1.0)
+	is_true(not h.room.notes.post(2, {"m": "story"}), "nothing for somebody who left")
+
+
+func test_clock() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	var state := [0.0, 0.0, 0.0]     # time, what the guest shows, largest difference
+	var go := func(seconds: float, speed: float) -> void:
+		for k in int(seconds / STEP):
+			state[0] += STEP * speed; h.room.notes.set_time(state[0]); g.times.clear()
+			pass_time(STEP)
+			if not g.times.is_empty(): state[1] = g.times.back()[0]; g.set_meta("speed", g.times.back()[1])
+			else: state[1] += STEP * g.get_meta("speed", 0.0)
+			state[2] = maxf(state[2], absf(state[0] - state[1]))
+	go.call(5.0, 1.0); state[2] = 0.0
+	var before := h.lobby.writes
+	go.call(30.0, 1.0)
+	is_true(h.lobby.writes - before <= 4 and state[2] < 0.6, "a steady clock needs few words: %d, %.2f" % [h.lobby.writes - before, state[2]])
+	for speed in [0.0, 1.0, 0.4, 3.0, 0.0]: go.call(8.0, speed)
+	is_true(state[2] < 3.2 and absf(state[0] - state[1]) < 0.6, "pause, slow and fast: at most %.2f wrong, and right again" % state[2])
+
+
+func test_hostile_notes() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	var name: String = h.room.notes._lines[2].name
+	var key := "sbx_note2"
+	for text in ["x", name, name + " 0", name + " 0 1", name + " -1 -5\n.{}", name + " 999999999 1", name + " 0 1\n.{\"m\":5}", name + " 0 1\n.[[[[[[[[[[[[", name + " 0 5\n.{\"m\":\"story\"}",
+			name + " 0 99999999999999999999\n.{\"m\":\"story\"}", name + " 0 1\n" + "+".repeat(9000), "\n\n\n", name + " 0 2\n.{\"m\":\"mods\",\"list\":[]}"]:
+		for k in 3:
+			meeting.members[HOST].marks[key] = text; g.room.notes.tick(STEP, [HOST])
+			meeting.members[2].marks["sbx_note"] = text; h.room.notes.tick(STEP, [2])
+	is_true(heard(g).is_empty() and heard(h).is_empty(), "nonsense says nothing: %s %s" % [heard(g), heard(h)])
+	for k in range(3, 400):
+		meeting.members[HOST].marks[key] = "%s 0 %d\n+%s" % [name, k, "x".repeat(6000)]; g.room.notes.tick(STEP, [HOST])
+	is_true(g.room.notes._lines[HOST].part.length() <= 128 * 1024, "a message without an end doesn't fill the memory")
+	for text in ["x", "%s nan 1" % h.room.notes._run, "%s 1e30 1" % h.room.notes._run, "%s 5" % h.room.notes._run, "0 5 1"]:
+		g.times.clear(); meeting.members[HOST].marks["sbx_clock"] = text; g.room.notes.tick(STEP, [HOST])
+		is_true(g.times.is_empty(), "no such time: " + text)
+	var x := computer(3, "Eve"); come_in(x, "Eve"); g.said.clear()
+	meeting.members[3].marks["sbx_note2"] = name + " 0 1\n.{\"m\":\"story\"}"; meeting.members[3].marks["sbx_note"] = name + " 0 1\n.{\"m\":\"story\"}"
+	pass_time(1.0)
+	is_true(heard(g).is_empty(), "another guest can't tell the story")
 
 
 func test_no_box() -> void:
@@ -391,13 +519,13 @@ func a_story(host := 0):
 
 
 func test_story() -> void:
-	var sent := []; var engine := []; var seen := []; var times := []
+	var sent := []; var engine := []; var seen := []
 	var h = a_story(); var g = a_story(HOST)
 	h.seat_of = func(id): return {2: "right", 3: "foe"}.get(id, "")
 	h.picture = func(): return [{"m": "stage", "to": "everyone", "stage": "one"}, {"m": "goal", "to": "west", "goal": "hold", "state": "open", "text": "@x"}]
 	h.post = func(to, m): sent.append([to, m]); return true
 	h.answer.connect(func(m): engine.append(m))
-	g.show.connect(func(m): seen.append(m)); g.clock.connect(func(t): times.append(t))
+	g.show.connect(func(m): seen.append(m))
 	h.expected = ["right"]
 	h.pass_on({"m": "card", "to": "everyone", "text": "x"})
 	is_true(sent.is_empty(), "nothing before somebody is there")
@@ -413,7 +541,7 @@ func test_story() -> void:
 	is_true(got.call(2) == ["end"] and got.call(3) == ["end", "line"], "later ones too")
 	is_true(not JSON.stringify(sent).contains("Users") and not JSON.stringify(sent).contains("secret"), "nothing of the host's computer goes along")
 	for x in sent.filter(func(x): return x[0] == 2): g.hear(HOST, JSON.parse_string(JSON.stringify(x[1])))
-	is_true(seen.size() == 1 and seen[0].result == "won" and times == [6.0], "and arrives")
+	is_true(seen.size() == 1 and seen[0].result == "won", "and arrives")
 	sent.clear()
 	for x in [["orlov", true, "west"], ["hale", true, "west"], ["hale", false, "west"]]: h.pass_on({"m": "sign", "who": x[0], "on": x[1], "to": x[2], "soldier": 7})
 	h.tick_host(3.0, 6.5, [2, 3, 4]); sent.clear()
@@ -430,8 +558,8 @@ func test_story() -> void:
 
 
 func test_story_from_strangers() -> void:
-	var g = a_story(HOST); var seen := []; var times := []
-	g.show.connect(func(m): seen.append(m)); g.clock.connect(func(t): times.append(t))
+	var g = a_story(HOST); var seen := []
+	g.show.connect(func(m): seen.append(m))
 	for d in [{}, {"m": "nonsense"}, {"m": "problem", "text": "x"}, {"m": "war_back", "good": true}, {"m": "left"}, [], null, 5, {"m": 5}]:
 		g.hear(HOST, {"m": "story", "show": d})
 	is_true(seen.is_empty(), "only what belongs to the story: %s" % [seen])
@@ -439,8 +567,8 @@ func test_story_from_strangers() -> void:
 	is_true(seen == [{"m": "ask", "text": "x".repeat(600)}], "wrong kinds are left out")
 	g.hear(HOST, {"m": "story", "show": {"m": "end", "losses": {"west": {"men": []}}, "goals": {"a": 5}, "result": "won"}})
 	is_true(seen.back() == {"m": "end", "result": "won"}, "deep down too: %s" % [seen.back()])
-	g.hear(HOST, {"m": "story", "time": "x"}); g.hear(HOST, {"m": "story", "time": 1e30}); g.hear(3, {"m": "story", "time": 5}); g.hear(HOST, {"m": "answer", "do": "here"})
-	is_true(times.is_empty(), "the time as well, and only from the host")
+	seen.clear(); g.hear(3, {"m": "story", "show": {"m": "card", "text": "x"}}); g.hear(HOST, {"m": "answer", "do": "here"})
+	is_true(seen.is_empty(), "and only from the host")
 	var h = a_story(); var sent := [0]
 	h.seat_of = func(_id): return "left"
 	h.picture = func(): sent[0] += 1; return []

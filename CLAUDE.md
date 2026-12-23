@@ -138,7 +138,8 @@ What to know before changing them:
 - `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.
 - `game/lobby.gd` is the only file that touches the game's lobby. The game doesn't hear of our lobby until it has our label. Everything switched for that goes through `_hold`, so that `_give_back` finds it again. A normal lobby afterwards has to be exactly as without the mod: the tries compare values and connections.
 - Never answer a password, a removal, a block or a version check in our own code. The window leads to the game's own page.
-- `room.gd`, `story.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
+- Our own connection (`send/steam_line.gd`) is never open during a match, on any computer. `_keep_line` in `room.gd` sees to that. Whatever has to be said during a match goes through `notes.gd`.
+- `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 

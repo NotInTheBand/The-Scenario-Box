@@ -3,7 +3,6 @@ extends RefCounted
 ## only their answers. Knows neither the game nor Steam. What comes in was written by another computer: `clean` lets only
 ## known messages through, with values of the right kind.
 
-const TIME_EVERY := 0.5              # seconds between two looks at the host's clock
 const LATE := 30.0                   # seconds of battle until an expected player's seat counts as empty
 const HERE_EVERY := 2.0              # nobody gets the whole picture more often than that
 const TEXT := 600
@@ -21,7 +20,6 @@ const KINDS := {
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens
-signal clock(time: float)            # on a guest
 signal answer(message: Dictionary)   # on the host: for the engine, with the seat filled in
 
 var post: Callable                   # (to, Dictionary) -> bool
@@ -33,7 +31,6 @@ var expected := []                   # seats whose players should be here soon, 
 
 var _here := {}                      # id -> {"seat", "wait", "queue"}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
-var _next := 0.0
 var _running := false
 
 
@@ -52,7 +49,6 @@ func end() -> void:
 	expected = []
 	_here = {}
 	_signs = {}
-	_next = 0.0
 
 
 ## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
@@ -79,7 +75,6 @@ func pass_on(message: Dictionary) -> void:
 
 ## `present`: everybody who may talk to us now.
 func tick_host(seconds: float, time: float, present: Array) -> void:
-	_next -= seconds
 	for id in _here.keys():
 		var g: Dictionary = _here[id]
 		if not id in present:
@@ -94,11 +89,6 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 		for seat in expected:
 			answer.emit({"m": "seat", "seat": seat, "state": "empty"})
 		expected = []
-	if _next <= 0.0:
-		_next = TIME_EVERY
-		for id in _here:
-			if _here[id].queue.is_empty():
-				post.call(id, {"m": "story", "time": time})
 
 
 # A slow line loses nothing of the story, but it can't fill the memory either: then the whole picture comes anew.
@@ -125,12 +115,9 @@ func hear(from: int, d: Dictionary) -> void:
 	if host != 0:
 		if from != host or d.m != "story":
 			return
-		if d.has("show"):
-			var message := clean(d.show)
-			if not message.is_empty():
-				show.emit(message)
-		elif _is_number(d.get("time")):
-			clock.emit(float(d.time))
+		var message := clean(d.get("show"))
+		if not message.is_empty():
+			show.emit(message)
 		return
 	if d.m != "answer":
 		return

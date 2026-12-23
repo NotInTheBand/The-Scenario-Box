@@ -32,6 +32,7 @@ const DEEP := 60
 const CHAIN := 150          # parts of 1 + 1 + 1 ..., and how deep an entry may be to be written as a script
 const MISTAKES := 100       # then the reader stops
 const MOST_LETTERS := 1000000
+const MOST_WORDS := 200000   # words and signs, about 14,000 lines. Each costs far more time than a letter
 const WIDE := 110
 
 var words := {}             # words.json
@@ -230,6 +231,9 @@ func _split(text: String) -> bool:
 		fresh = false
 		last_line = line
 		_t.append(tok)
+		if _t.size() > MOST_WORDS:
+			_say(line, "This script is too long.", "At most %d words and signs can be read at once. Read it in parts." % MOST_WORDS)
+			return false
 	_t.append({"k": "eof", "v": "", "line": line, "c": comments, "gap": true, "first": true, "at": at, "to": at, "col": 0})
 	return true
 

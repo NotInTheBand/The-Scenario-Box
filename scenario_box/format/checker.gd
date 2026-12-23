@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET", "MADE-UP-CODE"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead"]
 const PARTS := {
 	"sides": ["led_by", "name"],
@@ -22,8 +22,15 @@ const PARTS := {
 	"endings": ["result", "title", "text"],
 	"people": PEOPLE,
 }
+const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
 const LINE := ["who", "say", "by", "look", "voice"]
 const KINDS_OF_TALK := ["story", "battle", "chatter"]
+# What a host can send to a joining player. The same numbers as in send/parcel.gd, which a test compares.
+const SEND_DATA_FILES := 200
+const SEND_MEDIA_FILES := 300
+const SEND_DATA := 4 * 1024 * 1024
+const SEND_MEDIA := 32 * 1024 * 1024
+const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const HOW := ["radio", "near", "shout", "thought"]
 
 var r                       # the reader
@@ -39,6 +46,7 @@ var _s := {}                # the scenario being checked
 var _file := ""
 var _used := {}             # text keys
 var _people := {}
+var _units := {}            # every word a group may use, see `units_for` in reader.gd
 var _remember := {}
 var _blanks := {}           # blanks of the own step being checked
 var _it := false            # whether "$it" means something here
@@ -63,7 +71,9 @@ func check() -> bool:
 	_complained = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "harmless_mods", "name"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending"])
+	if r.pack.has("sending"):
+		_known("sending", r.pack.sending, _as_set(["yes", "no"]), "answer")
 	if r.files.has("mod.json"):
 		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8())
 		var needs = mod.get("depends", []) if mod is Dictionary else []
@@ -77,6 +87,7 @@ func check() -> bool:
 	_people = _dict(r.pack, "people", "people")
 	for n in _people:
 		_person(n, _people, "people." + n)
+	_unit_types(_dict(r.pack, "unit_types", "unit_types"), {})
 	for lang in r.texts:
 		_file = "text/%s.json" % lang
 		for key in r.texts[lang]:
@@ -100,7 +111,50 @@ func check() -> bool:
 			if size.x < 1 or size.y < 1 or size.x > r.MOST_PIXELS or size.y > r.MOST_PIXELS:
 				_file = path
 				_say("error", "", "This picture can't be read, or is larger than %d x %d." % [r.MOST_PIXELS, r.MOST_PIXELS])
+	if r.absent.is_empty() and not _is(r.pack.get("sending"), "no"):
+		_can_be_sent()
 	return errors() == 0
+
+
+# A joining player gets the scenario from the host. One that is too large can still be played, so these are only warnings.
+func _can_be_sent() -> void:
+	var data := []
+	for path in r.files:
+		if path == "pack.json" or path.get_extension() == "json" and path.count("/") == 1 and path.get_slice("/", 0) in ["campaigns", "scenarios", "text"]:
+			data.append(path)
+	_file = "pack.json"
+	_too_much("text files (.json)", data, SEND_DATA_FILES, SEND_DATA)
+	var people := {}
+	_media_in(r.pack.get("people", {}), people)
+	for n in r.scenarios:
+		var named := people.duplicate()
+		_media_in(r.scenarios[n], named)
+		_file = "scenarios/%s.json" % n
+		_too_much("voices and pictures", named.keys(), SEND_MEDIA_FILES, SEND_MEDIA)
+
+
+func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
+	var sum := 0
+	for path in paths:
+		sum += r.files[path]
+		var each: int = SEND_EACH[path.get_extension()]
+		if r.files[path] > each:
+			_say("warning", "", "Too large to send to joining players: %s has %.1f MB, at most %d." % [path, r.files[path] / 1048576.0, each / 1048576])
+	if sum > most:
+		_say("warning", "", "Too large to send to joining players: %.1f MB of %s, at most %d." % [sum / 1048576.0, what, most / 1048576])
+	if paths.size() > most_files:
+		_say("warning", "", "Too much to send to joining players: %d %s, at most %d." % [paths.size(), what, most_files])
+
+
+func _media_in(x, named: Dictionary) -> void:
+	if x is Dictionary:
+		for v in x.values():
+			_media_in(v, named)
+	elif x is Array:
+		for v in x:
+			_media_in(v, named)
+	elif x is String and x.begins_with("media/") and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
+		named[x] = true
 
 
 func errors() -> int:
@@ -215,6 +269,8 @@ func _scenario(n: String) -> void:
 				_say("error", "%s.%s" % [part, e], "This has to be an entry with { }.")
 	for e in _part("people"):
 		_person(e, _people, "people." + e)
+	_unit_types(_part("unit_types"), _s)
+	_units = r.units_for(r.unit_types(_s))
 	_several("groups", "groups")
 	_several("places", "places")
 	_several("events", "events")
@@ -452,14 +508,97 @@ func _groups() -> void:
 			_say("warning", _seen["speaks:" + p], "\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out." % p)
 
 
+## Unit types of the pack, or of the scenario `s`, which can also build on those of the pack.
+func _unit_types(own: Dictionary, s: Dictionary) -> void:
+	var about: Dictionary = w.unit_types
+	var known: Array = TYPE + about.fields.keys()
+	var ready: Dictionary = r.unit_types(s)
+	var all: Dictionary = r.pack.unit_types.duplicate() if r.pack.get("unit_types") is Dictionary else {}
+	all.merge(own, true)
+	if all.size() > r.limit("unit_types", 60):
+		_say("error", "unit_types", "There are %d unit types, at most %d." % [all.size(), r.limit("unit_types", 60)])
+		return
+	for n in own:
+		var at := "unit_types.%s" % str(n).left(60)
+		if not r.is_name(n):
+			_say("error", at, "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % str(n).left(60))
+			continue
+		if w.units.has(n):
+			_say("error", at, "The unit \"%s\" comes with the Box. Give yours another name." % n)
+			continue
+		var t := _entry(own, n, at)
+		_unknown(at, t, known)
+		if t.has("about"):
+			_text(at + ".about", t.about)
+		if t.has("name"):
+			_text(at + ".name", t.name)
+		elif not _named_above(t, all):
+			_say("error", at + ".name", "Text is missing here.")
+		if not _known(at + ".from", t.get("from"), _both_of(w.units, all), "unit"):
+			continue
+		if not ready.has(n):
+			_say("error", at + ".from", "This doesn't lead to a unit of the Box. Either it goes in a circle, or there are more than %d steps, or a unit on the way has a mistake." % about.deep)
+			continue
+		for f in about.fields:
+			if t.has(f):
+				_type_field("%s.%s" % [at, f], t[f], f, ready[n])
+		if t.has("rockets") and not _has_launcher(ready[n]):
+			_say("warning", at + ".rockets", "Nobody in this unit has a launcher, so this does nothing.")
+
+
+func _named_above(t: Dictionary, all: Dictionary) -> bool:
+	for i in int(w.unit_types.deep):
+		t = _entry(all, t.get("from"))
+		if t.has("name"):
+			return true
+	return false
+
+
+func _type_field(at: String, value, field: String, type: Dictionary) -> void:
+	var f: Dictionary = w.unit_types.fields[field]
+	if not ("vehicles" if type.vehicle else "men") in f["for"]:
+		_say("error", at, "Only %s can have this." % ("men" if type.vehicle else "vehicles"))
+		return
+	match f.type:
+		"percent", "number":
+			if not _is_number(value) or value < f.least or value > f.most or (f.type == "number" and not _is_whole(value)):
+				_say("error", at, "This has to be a %s from %d to %d.%s" % ["number" if f.type == "percent" else "whole number", f.least, f.most,
+					" It is a percentage: 100 is the normal unit." if f.type == "percent" else ""])
+		"skill":
+			_known(at, value, w.skills, "skill")
+		"yes_no":
+			_yes_no(at, value)
+		"mark":
+			_known(at, value, _as_set(w.unit_types.marks), "mark")
+		"model":
+			if _known(at, value, w.unit_types.models, "vehicle") and w.unit_types.models[value] != type.unit:
+				_say("error", at, "This vehicle is made from \"%s\", so \"from\" has to lead there." % w.unit_types.models[value])
+		"roles":
+			var men := 0
+			var good := value is Array
+			for role in _list(value, at):
+				if not _known(at, role, w.unit_types.roles, "role"):
+					good = false
+				else:
+					men += int(w.unit_types.roles[role].men)
+			if good and (men < 1 or men > r.limit("men_in_type", 12)):
+				_say("error", at, "A unit has between 1 and %d men, and these are %d." % [r.limit("men_in_type", 12), men])
+
+
+func _has_launcher(type: Dictionary) -> bool:
+	if not type.has("roles"):
+		return type.unit == "at"
+	return type.roles is Array and type.roles.any(func(role): return role is String and w.unit_types.roles.get(role, {}).get("launcher", false))
+
+
 func _unit(at: String, u) -> int:
 	if not u is String:
 		_say("error", at, "A unit is written as \"rifles\" or \"rifles:6\".")
 		return 0
 	var kind: String = u.get_slice(":", 0)
-	if not _known(at, kind, w.units, "unit"):
+	if not _known(at, kind, _units, "unit"):
 		return 0
-	var unit: Dictionary = w.units[kind]
+	var unit: Dictionary = _units[kind]
 	if u.contains(":"):
 		var count: String = u.get_slice(":", 1)
 		if unit.get("vehicle", false):
@@ -472,7 +611,7 @@ func _unit(at: String, u) -> int:
 
 
 func _has_vehicle(g: Dictionary) -> bool:
-	return g.get("units") is Array and g.units.any(func(u): return u is String and w.units.get(u, {}).get("vehicle", false))
+	return g.get("units") is Array and g.units.any(func(u): return u is String and _units.get(u, {}).get("vehicle", false))
 
 
 func _talk(at: String, t: Dictionary) -> void:
@@ -526,7 +665,7 @@ func _line(at: String, line) -> void:
 		_known(at + ".by", line.by, _as_set(HOW), "way to speak")
 	if line.has("look"):
 		_known(at + ".look", line.look, _part("places"), "place")
-	if line.has("voice"):
+	if line.has("voice") and not line.voice in r.absent:
 		if not r.has_file(line.voice, "ogg"):
 			_say("error", at + ".voice", "There is no sound file %s in this pack." % JSON.stringify(line.voice).left(80))
 		elif r.ogg_seconds(line.voice) <= 0.0:
@@ -938,7 +1077,7 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 	_text(at + ".name", p.get("name"))
 	if p.has("soldier"):
 		_yes_no(at + ".soldier", p.soldier)
-	if p.has("picture") and not r.has_file(p.picture, "png"):
+	if p.has("picture") and not p.picture in r.absent and not r.has_file(p.picture, "png"):
 		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(p.picture).left(80))
 	if p.has("if_dead") and not (p.if_dead is String and p.if_dead in ["nobody", "protected"]):
 		if _known(at + ".if_dead", p.if_dead, among, "person") and p.if_dead == n:

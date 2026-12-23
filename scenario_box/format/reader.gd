@@ -19,6 +19,7 @@ var scenarios := {}
 var pieces := {}                    # reusable pieces of a map
 var with_pieces := false            # read them, too. Only for the editor and the checks outside the game: a battle never needs them
 var texts := {}                     # language -> key -> text
+var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
 var found := []                     # what is wrong: {level, file, where, text, near}
 
@@ -162,6 +163,7 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	var people: Dictionary = pack.get("people", {}).duplicate(true)
 	people.merge(s.get("people", {}), true)
 	s["people"] = people
+	s["unit_types"] = unit_types(s)
 	s["remember"] = {}
 	for n in campaigns:
 		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):
@@ -169,8 +171,9 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
 			line["seconds"] = line_seconds(line)
+	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
-		g["counted_in"] = "vehicles" if _only_vehicles(g) else "men"
+		g["counted_in"] = "vehicles" if _only_vehicles(g, units) else "men"
 	return s
 
 
@@ -197,9 +200,65 @@ func _uses(campaign: Dictionary, scenario: String) -> bool:
 	return false
 
 
-func _only_vehicles(group: Dictionary) -> bool:
+## The names of what the campaigns with this scenario remember.
+func remembered(scenario: String) -> Array:
+	var names := {}
+	for c in campaigns.values():
+		if _uses(c, scenario) and c.get("remember") is Dictionary:
+			names.merge(c.remember)
+	return names.keys()
+
+
+## The unit types a scenario can use, finished: nobody else has to follow "from". Those with a mistake that matters
+## are left out, because the checker asks too. In each: "unit" (the word it began with), "vehicle", "says",
+## "men" (how many a whole one has), "roles" if its men were chosen, and what it changes, under "with".
+func unit_types(s: Dictionary) -> Dictionary:
+	var all := {}
+	for part in [pack.get("unit_types"), s.get("unit_types")]:
+		if part is Dictionary:
+			all.merge(part, true)
+	if all.size() > limit("unit_types", 60):      # the checker says so. Following them all could take minutes
+		return {}
+	var about: Dictionary = words_list.get("unit_types", {})
+	var units: Dictionary = words_list.get("units", {})
+	var out := {}
+	for n in all:
+		var chain := []
+		var at = n
+		while at is String and not units.has(at) and all.get(at) is Dictionary and chain.size() < about.get("deep", 8):
+			chain.push_front(all[at])
+			at = all[at].get("from")
+		if not at is String or not units.has(at) or units.has(n):
+			continue
+		var unit: Dictionary = units[at]
+		var with := {}
+		var full := {"unit": at, "vehicle": unit.get("vehicle", false), "says": unit.says, "men": int(unit.get("men", 1)), "with": with}
+		for step in chain:
+			if step.get("name") is String:
+				full.says = step.name
+			for f in about.get("fields", {}):
+				if step.has(f):
+					with[f] = step[f]
+		if with.get("men") is Array and not full.vehicle:
+			full["roles"] = with.men
+			full.men = 0
+			for role in with.men:
+				full.men += int(about.roles[role].men) if role is String and about.roles.has(role) else 1
+		with.erase("men")
+		out[n] = full
+	return out
+
+
+## Every word a group may have under "units", with what `unit_types` gave.
+func units_for(types: Dictionary) -> Dictionary:
+	var out: Dictionary = types.duplicate()
+	out.merge(words_list.get("units", {}), true)
+	return out
+
+
+func _only_vehicles(group: Dictionary, units: Dictionary) -> bool:
 	for u in group.get("units", []):
-		if not words_list.get("units", {}).get(String(u).get_slice(":", 0), {}).get("vehicle", false):
+		if not units.get(String(u).get_slice(":", 0), {}).get("vehicle", false):
 			return false
 	return true
 

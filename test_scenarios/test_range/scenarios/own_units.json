@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@own.title",
+  "about": "@own.about",
+  "minutes": 4,
+  "tried_with": [],
+  "needs": [],
+  "note": "The map needs open ground, about 450 by 700 metres, without hills between the two sides. In each duel, the men of the west are the changed ones and those of the east are normal.",
+  "map": {"code": "NOT-CHOSEN-YET", "game": "0.1.261"},
+  "sides": {"west": {"led_by": "story"}, "east": {"led_by": "story"}},
+  "seats": {"watcher": {"side": "west", "name": "@seat.watcher"}},
+  "unit_types": {
+    "uniform_1": {"from": "rifles", "name": "Uniform 1", "men": ["rifleman", "rifleman"], "uniform": 1},
+    "uniform_2": {"from": "rifles", "name": "Uniform 2", "men": ["rifleman", "rifleman"], "uniform": 2},
+    "uniform_3": {"from": "rifles", "name": "Uniform 3", "men": ["rifleman", "rifleman"], "uniform": 3},
+    "uniform_4": {"from": "rifles", "name": "Uniform 4", "men": ["rifleman", "rifleman"], "uniform": 4},
+    "uniform_5": {"from": "rifles", "name": "Uniform 5", "men": ["rifleman", "rifleman"], "uniform": 5},
+    "tough": {"from": "rifles", "name": "Tough", "health": 250, "nerve": 300},
+    "sharp": {"from": "rifles", "name": "Sharp", "accuracy": 400, "reaction": 300, "sight": 150},
+    "old": {"from": "rifles", "name": "Elite", "skill": "elite"},
+    "elite": {"from": "rifles", "name": "Special forces", "special": true, "mark": "recon"},
+    "fast_tank": {"from": "tank", "name": "Fast tank", "speed": 140, "health": 200, "skill": "elite"}
+  },
+  "places": {
+    "west_line_1": {"at": [-80, -16], "radius": 6},
+    "west_line_2": {"at": [-80, -8], "radius": 6},
+    "west_line_3": {"at": [-80, 0], "radius": 6},
+    "west_line_4": {"at": [-80, 8], "radius": 6},
+    "west_line_5": {"at": [-80, 16], "radius": 6},
+    "east_line_1": {"at": [-50, -16], "radius": 6},
+    "east_line_2": {"at": [-50, -8], "radius": 6},
+    "east_line_3": {"at": [-50, 0], "radius": 6},
+    "east_line_4": {"at": [-50, 8], "radius": 6},
+    "east_line_5": {"at": [-50, 16], "radius": 6},
+    "normal_west": {"at": [60, -300], "radius": 14},
+    "normal_east": {"at": [130, -300], "radius": 14},
+    "tough_west": {"at": [60, -150], "radius": 14},
+    "tough_east": {"at": [130, -150], "radius": 14},
+    "sharp_west": {"at": [60, 0], "radius": 14},
+    "sharp_east": {"at": [130, 0], "radius": 14},
+    "old_west": {"at": [60, 150], "radius": 14},
+    "old_east": {"at": [130, 150], "radius": 14},
+    "elite_west": {"at": [60, 300], "radius": 14},
+    "elite_east": {"at": [130, 300], "radius": 14},
+    "race_1": {"at": [-180, -120], "radius": 14},
+    "race_2": {"at": [-160, -120], "radius": 14},
+    "race_end_1": {"at": [-180, 140], "radius": 20},
+    "race_end_2": {"at": [-160, 140], "radius": 20},
+    "watch_post": {"at": [-230, 0], "radius": 15}
+  },
+  "groups": {
+    "west_uniform_1": {"side": "west", "units": ["uniform_1"], "at": "west_line_1", "owner": "frozen"},
+    "west_uniform_2": {"side": "west", "units": ["uniform_2"], "at": "west_line_2", "owner": "frozen"},
+    "west_uniform_3": {"side": "west", "units": ["uniform_3"], "at": "west_line_3", "owner": "frozen"},
+    "west_uniform_4": {"side": "west", "units": ["uniform_4"], "at": "west_line_4", "owner": "frozen"},
+    "west_uniform_5": {"side": "west", "units": ["uniform_5"], "at": "west_line_5", "owner": "frozen"},
+    "east_uniform_1": {"side": "east", "units": ["uniform_1"], "at": "east_line_1", "owner": "frozen"},
+    "east_uniform_2": {"side": "east", "units": ["uniform_2"], "at": "east_line_2", "owner": "frozen"},
+    "east_uniform_3": {"side": "east", "units": ["uniform_3"], "at": "east_line_3", "owner": "frozen"},
+    "east_uniform_4": {"side": "east", "units": ["uniform_4"], "at": "east_line_4", "owner": "frozen"},
+    "east_uniform_5": {"side": "east", "units": ["uniform_5"], "at": "east_line_5", "owner": "frozen"},
+    "normal_us": {"side": "west", "units": ["rifles"], "at": "normal_west", "owner": "frozen"},
+    "normal_them": {"side": "east", "units": ["rifles"], "at": "normal_east", "owner": "frozen"},
+    "tough_us": {"side": "west", "units": ["tough"], "at": "tough_west", "owner": "frozen"},
+    "tough_them": {"side": "east", "units": ["rifles"], "at": "tough_east", "owner": "frozen"},
+    "sharp_us": {"side": "west", "units": ["sharp"], "at": "sharp_west", "owner": "frozen"},
+    "sharp_them": {"side": "east", "units": ["rifles"], "at": "sharp_east", "owner": "frozen"},
+    "old_us": {"side": "west", "units": ["old"], "at": "old_west", "owner": "frozen"},
+    "old_them": {"side": "east", "units": ["rifles"], "at": "old_east", "owner": "frozen"},
+    "elite_us": {"side": "west", "units": ["elite"], "at": "elite_west", "owner": "frozen"},
+    "elite_them": {"side": "east", "units": ["rifles"], "at": "elite_east", "owner": "frozen"},
+    "fast": {"side": "west", "units": ["fast_tank"], "at": "race_1", "owner": "frozen"},
+    "usual": {"side": "west", "units": ["tank"], "at": "race_2", "owner": "frozen"},
+    "watcher_man": {"side": "west", "units": ["rifles:1"], "at": "watch_post", "seat": "watcher", "owner": "frozen"}
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "part_1_look": {
+      "when": {"after": "0:03"},
+      "do": [
+        {"card": "@own.title", "sub": "@own.look"},
+        {"expect": {"alive": "west_uniform_1"}, "within": "0:20", "meanwhile": true},
+        {"expect": {"alive": "east_uniform_5"}, "within": "0:20", "meanwhile": true},
+        {"expect": {"alive": "elite_us"}, "within": "0:20", "meanwhile": true},
+        {"expect": {"alive": "fast"}, "within": "0:20", "meanwhile": true}
+      ]
+    },
+    "part_2_race": {
+      "when": {"after": "0:40"},
+      "do": [
+        {"card": "@own.race", "meanwhile": true},
+        {"owner": "fast", "to": "story"},
+        {"owner": "usual", "to": "story"},
+        {"order": "fast", "do": "move", "place": "race_end_1"},
+        {"order": "usual", "do": "move", "place": "race_end_2"},
+        {"expect": {"arrived": "fast"}, "within": "1:15", "meanwhile": true}
+      ]
+    },
+    "part_3_duels": {
+      "when": {"after": "2:00"},
+      "do": [
+        {"card": "@own.duels", "meanwhile": true},
+        {"owner": "normal_us", "to": "story"},
+        {"owner": "normal_them", "to": "story"},
+        {"owner": "tough_us", "to": "story"},
+        {"owner": "tough_them", "to": "story"},
+        {"owner": "sharp_us", "to": "story"},
+        {"owner": "sharp_them", "to": "story"},
+        {"owner": "old_us", "to": "story"},
+        {"owner": "old_them", "to": "story"},
+        {"owner": "elite_us", "to": "story"},
+        {"owner": "elite_them", "to": "story"}
+      ]
+    },
+    "over": {"when": {"after": "4:00"}, "do": [{"end": "won", "why": "@own.done"}]}
+  }
+}

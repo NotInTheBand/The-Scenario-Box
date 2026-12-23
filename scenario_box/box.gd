@@ -3,6 +3,8 @@ extends SceneTree
 #   godot --headless --no-header --script scenario_box/box.gd -- check <pack folder> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name of a dry run] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
+#   godot --headless --no-header --script scenario_box/box.gd -- script <pack folder> [scenario [event]]
+#   godot --headless --no-header --script scenario_box/box.gd -- read <pack folder> <scenario> <text file> [--json]
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
@@ -13,8 +15,9 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "map"]:
-		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]")
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read"]:
+		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]\n"
+			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]")
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
 	var reader = load(home + "/format/reader.gd").new()
@@ -35,6 +38,8 @@ func _run(args: PackedStringArray) -> int:
 					reader.say("error", path, "", text)
 	if plain[0] == "map":
 		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
+	if plain[0] in ["script", "read"]:
+		return _script(home, reader, plain.slice(2), plain[0] == "read", as_json) if good else 1
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
@@ -74,6 +79,37 @@ func _map(home: String, reader, only: String, as_json: bool) -> int:
 	if as_json:
 		print(JSON.stringify(all, "  "))
 	return 1 if bad > 0 else 0
+
+
+# The triggers of a scenario as a script, or what a script would become. Neither changes a file.
+func _script(home: String, reader, args: Array, reads: bool, as_json: bool) -> int:
+	var known: Dictionary = reader.scenarios
+	if not args.is_empty() and not known.has(args[0]):
+		printerr("There is no scenario called \"%s\" in this pack." % args[0])
+		return 2
+	if reads and (args.size() < 2 or not FileAccess.file_exists(args[1])):
+		printerr("Name the scenario and the file with the script.")
+		return 2
+	for n in known if args.is_empty() else [args[0]]:
+		var s: Dictionary = known[n]
+		var script = load(home + "/format/script.gd").new()
+		script.setup(reader.words_list)
+		script.know(s, reader.remembered(n))
+		if reads:
+			var got: Dictionary = script.read(FileAccess.get_file_as_string(args[1]))
+			if as_json or got.found.is_empty():
+				print(JSON.stringify(got, "  ", false))
+			else:
+				for f in got.found:
+					print("line %d: %s %s" % [f.line, f.text, f.fix])
+			return 0 if got.found.is_empty() else 1
+		if args.size() > 1 and (not s.get("events") is Dictionary or not s.events.has(args[1])):
+			printerr("There is no event called \"%s\" in this scenario." % args[1])
+			return 2
+		if args.is_empty():
+			print("-- %s\n" % n)
+		print(script.write({"events": {args[1]: s.events[args[1]]}} if args.size() > 1 else s))
+	return 0
 
 
 func _dry(home: String, reader, only: String, as_json: bool) -> int:

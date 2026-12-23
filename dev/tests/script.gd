@@ -1,0 +1,291 @@
+extends SceneTree
+# Tests of the mission script: format/script.gd. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/script.gd [-- a part of a test's name, and a number for other dice]
+# The main promise: whatever a scenario holds comes back from the script exactly as it was. Any script error counts as a failure.
+
+const HOME := "res://scenario_box/"
+const ODD := ["a", "bridge", "end", "men", "it", "x y", "", "7up", "@t.a", "$who", "$it", "$i", "=waves * 2", "=waves*2", "=(", "0:40", "90", "1:75",
+	"\"q\"", "back\\slash", "line\nbreak", "rifles:6", "é", "true", "nil", "waves", "alarm", "found"]
+const REST := {"values": {"waves": {"type": "number", "start": 0}, "alarm": {"type": "switch", "start": false}},
+	"own_steps": {"fall_back": {"blanks": {"who": "group", "to": "place"}, "do": []}}}
+
+# What a maker or an assistant may write by mistake, and a part of what the reader has to say
+const MISTAKES := [
+	["event(\"a\", { when = dead(\"riker\") })", "needs both"],
+	["event(\"a\", { when = dead(riker), run = function(e) end })", "Names of groups, places and people stand in quotes"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) sned(\"b\") end })", "Did you mean send?"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) dead(\"b\") end })", "a condition, not a step"],
+	["event(\"a\", { when = send(\"b\"), run = function(e) end })", "a step, not a condition"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) x = 1 end })", "Declare it at the top"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) local x = 1 x = 2 end })", "can't be changed"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) talk(\"a\" .. \"b\") end })", "can't be put together"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) repeat send(\"b\") until true end })", "while not"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) for i = 2, 5 do end end })", "begins at 1"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) if alive(\"b\") then send(\"b\") end })", "\"end\" missing"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) send(e.whom) end })", "e.who"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) require(\"x\") end })", "small part of Lua"],
+	["event(\"a\", { when = men(\"b\"), run = function(e) wait(\"x) end })", "has no end"],
+	["send(\"b\")", "Steps belong into an event"],
+	["if alive(\"b\") then send(\"b\") end", "Only events, own steps and values"],
+	["event(\"a\", { when = 5, run = function(e) end })", "neither true nor false"],
+	["function send(x) end", "word of the Box already"],
+]
+
+const SAMPLE := """alarm = false
+waves = number(0, { least = 0, most = 5 })
+
+---@param who group
+---@param to place
+function fall_back(who, to)
+  smoke(to)
+  order(who, "withdraw", to)
+end
+
+-- The lookout calls it in, if they live long enough
+event("lookout_sees_them", {
+  when = notices("lookout", "west"),
+  run = function(e)
+    order("patrol", "move", e.seen_at)
+    wait(4)
+    if alive("lookout") then
+      warn({ "guards", "reserve" }, e.seen)
+      alarm = true
+    end
+  end,
+})
+
+event("riker_is_dead", {
+  when = dead("riker") and not alarm,
+  stays_true = 2,
+  again = { most = 3, rest = 60 },
+  run = function(e)
+    local helper = nearest({ "reserve_1", "reserve_2" }, "mill", { calm = true })
+    if helper then
+      order(helper, "attack", "mill")
+    end
+    for i = 1, 3 do
+      waves = waves + i
+      wait(30 + 10 * waves)
+    end
+  end,
+})
+"""
+
+var script_file
+var words: Dictionary
+var dice := RandomNumberGenerator.new()
+var bad := 0
+var ran := 0
+var catcher := Catcher.new()
+
+
+class Catcher extends Logger:
+	var errors := []
+	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+func _init() -> void:
+	OS.add_logger(catcher)
+	quit(2)                 # a part that can't be loaded stops this function, and then this counts
+	script_file = load(HOME + "format/script.gd")
+	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	# Until these words are in the list
+	words.conditions.merge({"notices": {"takes": "who", "may": {"what": "who", "how": "heard|seen", "at_least": "number"}}, "is": {"takes": "sum"}})
+	words.steps.merge({"warn": {"takes": "groups", "with": {"about": "who"}}, "nearest": {"takes": "groups", "with": {"to": "place"}, "may": {"at_least": "number", "calm": "yes_no"}, "gives": "group"}})
+	var only := OS.get_cmdline_user_args()
+	dice.seed = int(only[1]) if only.size() > 1 else 1
+	for m in get_method_list():
+		if m.name.begins_with("test_") and (only.is_empty() or m.name.contains(only[0])):
+			catcher.errors.clear()
+			var before := bad
+			call(m.name)
+			for text in catcher.errors.slice(0, 5):
+				check(false, "script error: " + text)
+			print("%-5s %s" % ["ok" if bad == before else "FAIL", m.name.trim_prefix("test_").replace("_", " ")])
+	OS.remove_logger(catcher)
+	print("%d checks, %d failed" % [ran, bad])
+	quit(1 if bad > 0 else 0)
+
+
+func check(good: bool, what: String) -> void:
+	ran += 1
+	if not good:
+		bad += 1
+		print("  FAIL: " + what)
+
+
+func scripter(rest := {}, remembered := []):
+	var x = script_file.new()
+	x.setup(words)
+	x.know(rest, remembered)
+	return x
+
+
+# --- Tests
+
+func test_a_script_comes_back_letter_by_letter() -> void:
+	var x = scripter()
+	var got: Dictionary = x.read(SAMPLE)
+	check(got.found.is_empty(), str(got.found))
+	check(got.events.riker_is_dead == {"when": {"all": [{"dead": "riker"}, {"not": {"value": "alarm"}}]}, "stays_true": "0:02", "repeat": {"most": 3, "rest": "1:00"}, "do": [
+		{"nearest": ["reserve_1", "reserve_2"], "to": "mill", "calm": true, "as": "helper"},
+		{"if": {"is": "=helper"}, "then": [{"order": "$helper", "do": "attack", "place": "mill"}]},
+		{"repeat": [{"add": "waves", "by": "$i"}, {"wait": "=30 + 10 * waves"}], "times": 3, "as": "i"}]}, str(got.events.riker_is_dead))
+	check(x.write(got) == SAMPLE, x.write(got))
+
+
+func test_lines_lead_to_the_steps() -> void:
+	var got: Dictionary = scripter().read(SAMPLE)
+	var lines := SAMPLE.split("\n")
+	for spot in {"events.lookout_sees_them.do.2.then.0": "warn(", "events.riker_is_dead.do.1.then.0": "order(helper", "events.riker_is_dead.do.2.repeat.1": "wait(30", "own_steps.fall_back.do.1": "order(who", "values.waves": "waves ="}.keys():
+		check(got.lines.has(spot), "no line for " + spot)
+	check(lines[got.lines["events.riker_is_dead.do.1.then.0"] - 1].contains("order(helper"), "the right line")
+
+
+func test_every_mission_comes_back_as_it_was() -> void:
+	var some := 0
+	for folder in ["scenario_box/examples", "test_scenarios", "dev/tests"]:
+		for path in files_in("res://" + folder):
+			var s = JSON.parse_string(FileAccess.get_file_as_string(path))
+			var known := ["bridge_blown", "trucks_saved"]
+			var got: Dictionary = scripter({}, known).read(scripter({}, known).write(s))
+			check(got.found.is_empty(), "%s: %s" % [path, got.found])
+			for part in ["events", "own_steps", "values"]:
+				for n in s.get(part, {}):
+					some += 1
+					check(script_file._same(got[part].get(n), s[part][n]), "%s: %s.%s" % [path, part, n])
+	check(some > 80, "only %d entries were tried" % some)
+
+
+func files_in(folder: String) -> Array:
+	var out := []
+	for d in DirAccess.get_directories_at(folder):
+		out += files_in(folder + "/" + d)
+	if folder.ends_with("/scenarios"):
+		for f in DirAccess.get_files_at(folder):
+			if f.ends_with(".json"):
+				out.append(folder + "/" + f)
+	return out
+
+
+func test_mistakes_are_explained() -> void:
+	for m in MISTAKES:
+		var found: Array = scripter().read(m[0]).found
+		check(not found.is_empty(), "accepted: " + m[0])
+		if not found.is_empty():
+			check((found[0].text + " " + found[0].fix).contains(m[1]), "%s\n    says: %s %s" % [m[0], found[0].text, found[0].fix])
+
+
+func test_one_mistake_doesnt_hide_the_next_event() -> void:
+	var got: Dictionary = scripter().read("event(\"a\", { when = dead(x), run = function(e) end })\nevent(\"b\", { when = dead(y), run = function(e) end })\nevent(\"c\", { when = dead(\"z\"), run = function(e) wait(1) end })")
+	check(got.found.map(func(f): return f.line) == [1, 2], str(got.found))
+	check(got.events.keys() == ["c"], str(got.events.keys()))
+
+
+func test_sums() -> void:
+	var x = scripter()
+	for good in ["=1", "=waves * 2 + 1", "=math.max(1, men(\"a\"))", "=men(g) > 3 and not alarm", "=way == \"north\"", "=-(a + b) % 3", "=math.random(1, 6)", "=math.abs(-3)"]:
+		check(not x.sum(good).is_empty(), "refused: " + good)
+	for wrong in ["", "=", "1", "=1 +", "=(1", "=1 2", "={1}", "=nil", "=send(\"a\")", "=math.max(1)", "=math.huge(1)", "=men(1 + 2)", "=men(\"a\", 2)", "=os.exit()", "=a.b", "=1 .. 2", "=" + "(".repeat(300), "=" + "1+".repeat(900) + "1"]:
+		check(x.sum(wrong).is_empty(), "accepted: " + wrong.left(40))
+
+
+func test_random_events_come_back() -> void:
+	var texts := []
+	var raw := 0
+	for i in 2500:
+		var e := {"when": a_condition(), "do": some_steps()}
+		if dice.randi() % 3 == 0: e["note"] = "hello\nthere"
+		if dice.randi() % 3 == 0: e["repeat"] = {"most": 3, "rest": "1:30"}
+		if dice.randi() % 5 == 0: e["for"] = something()
+		var text: String = scripter(REST).write({"events": {"ev": e}})
+		texts.append(text)
+		raw += int(text.begins_with("event_json"))
+		var got: Dictionary = scripter(REST).read(text)
+		if not got.found.is_empty() or not script_file._same(got.events.get("ev"), e):
+			check(false, "lost: %s\n%s\n%s" % [JSON.stringify(e), text, got.found])
+			return
+	check(raw < 1500, "%d of 2500 have no form of their own" % raw)
+	for i in 5000:              # damaged texts may only bring complaints
+		var t: String = texts[dice.randi() % texts.size()]
+		for k in 1 + dice.randi() % 3:
+			var at := dice.randi() % maxi(1, t.length())
+			t = t.left(at) + ["", "(", "end", "\"", "{", ",", "--", "..", "=", "function"][dice.randi() % 10] + t.substr(at + (dice.randi() % 12 if dice.randi() % 2 else 0))
+		scripter(REST).read(t)
+
+
+func test_speed() -> void:
+	var mission = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/examples/last_truck/scenarios/last_truck.json"))
+	var many := {}
+	while many.size() < 200:
+		for n in mission.events:
+			many["%s_%d" % [n, many.size()]] = mission.events[n]
+	var from := Time.get_ticks_usec()
+	var text: String = scripter(mission).write({"events": many})
+	var between := Time.get_ticks_usec()
+	scripter(mission).read(text)
+	var end := Time.get_ticks_usec()
+	print("  %d events, %d lines: written in %d ms, read in %d ms" % [many.size(), text.count("\n"), (between - from) / 1000, (end - between) / 1000])
+	check(end - from < 2000000, "too slow")
+
+
+# --- Nonsense
+
+func something(deep := 0):
+	match dice.randi() % (9 if deep < 2 else 6):
+		0, 1, 2: return ODD[dice.randi() % ODD.size()]
+		3: return dice.randi_range(-5, 99)
+		4: return dice.randf() * 10
+		5: return dice.randi() % 2 == 0
+		6: return [something(deep + 1), something(deep + 1)] if dice.randi() % 3 else []
+		7: return {ODD[dice.randi() % ODD.size()]: something(deep + 1), "k": something(deep + 1)}
+	return {}
+
+
+func a_condition(deep := 0) -> Dictionary:
+	var k := dice.randi() % 10
+	if deep < 3 and k < 4:
+		if k == 3:
+			return {"not": a_condition(deep + 1)}
+		return {["all", "any"][k % 2]: range(dice.randi() % 4).map(func(_i): return a_condition(deep + 1))}
+	if k == 4:
+		return {"is": "=men(\"a\") > waves + 1"}
+	if k == 5:
+		return {"value": ["waves", "alarm", "zz"][dice.randi() % 3]}.merged({["equals", "at_least", "at_most"][dice.randi() % 3]: something(2)} if dice.randi() % 2 else {})
+	return an_entry("conditions")
+
+
+func an_entry(part: String) -> Dictionary:
+	var w: String = words[part].keys()[dice.randi() % words[part].size()]
+	var about: Dictionary = words[part][w]
+	var out := {w: a_condition(2) if about.takes == "condition" else ([a_condition(2)] if about.takes == "conditions" else something())}
+	for f in about.get("with", {}):
+		if dice.randi() % 6: out[f] = something()
+	for f in about.get("may", {}):
+		if dice.randi() % 2: out[f] = something()
+	if dice.randi() % 8 == 0: out["odd key"] = something()
+	if dice.randi() % 8 == 0: out["note"] = ["one", "two\n\nlines", "  room ", 5, "--[["][dice.randi() % 5]
+	if dice.randi() % 9 == 0: out["as"] = "found"
+	return out
+
+
+func a_step(deep: int) -> Dictionary:
+	match dice.randi() % (14 if deep < 3 else 8):
+		0: return {"nearest": ["a"], "to": "b", "as": "helper"}
+		1: return {"set": ["waves", "alarm", "end"][dice.randi() % 3], "to": something()}
+		2: return {"add": "waves", "by": something(2)}
+		3: return {"use": "fall_back", "who": something(), "to": something()}
+		4: return {["return", "break"][dice.randi() % 2]: true}
+		5: return [{"mystery": something()}, {"aside": some_steps(2)}, {"let": "left", "to": "=3 - waves"}][dice.randi() % 3]
+		8: return {"if": a_condition(), "then": some_steps(deep + 1)}
+		9: return {"if": a_condition(), "then": some_steps(deep + 1), "else": some_steps(deep + 1)}
+		10: return {"while": a_condition(), "do": some_steps(deep + 1)}
+		11: return {"repeat": some_steps(deep + 1), "times": dice.randi() % 5, "as": "i"}
+		12: return {"each": [["a", "b"], {"of": "east"}][dice.randi() % 2], "as": "g", "do": some_steps(deep + 1)}
+		13: return {"repeat": some_steps(deep + 1), "times": 3, "note": "n"}
+	return an_entry("steps")
+
+
+func some_steps(deep := 0) -> Array:
+	return range(dice.randi() % 4).map(func(_i): return a_step(deep))

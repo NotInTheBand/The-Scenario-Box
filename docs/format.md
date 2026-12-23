@@ -18,6 +18,14 @@ night_bridge/
 
 Only data: a pack with any other kind of file isn't played. JSON has no comments, so every entry may have a `"note"` for yourself. It does nothing.
 
+### Sending it to joining players
+
+A player who joins without the scenario is to get it from the host ([sending.md](sending.md), not in use yet). So everything a mission needs has to be inside these files.
+
+- What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
+- `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
+- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download.
+
 ## Rules for names, texts and times
 
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
@@ -33,6 +41,26 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 
 `soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die).
 
+## Unit types, in `pack.json` or in a scenario
+
+```json
+"unit_types": {
+  "guard":     { "from": "rifles", "name": "@unit.guard", "men": ["gunner", "medic", "rifleman", "rifleman"], "skill": "seasoned", "uniform": 3 },
+  "old_guard": { "from": "guard", "name": "@unit.old_guard", "skill": "veteran", "health": 150 },
+  "ironclad":  { "from": "tank", "name": "@unit.ironclad", "health": 140, "speed": 80 }
+}
+```
+
+- A group uses them like any other unit: `"units": ["guard", "old_guard:8", "ironclad"]`. With more men than the type names, the rest are riflemen. With fewer, the first ones come.
+- `from` is a word from the list of units or another unit type. Only write what differs. Everything else comes from there, also when that changes later.
+- Percentages are measured against the normal unit, not against the type in `from`: in the example, a type made from `old_guard` with `"health": 200` has twice the health of ordinary men.
+- With `skill` or `special`, sight, accuracy, reaction, nerve and discipline are measured against a man of that skill.
+- A scenario's entry goes before one with the same name in `pack.json`, as a whole. A name from the list of units can't be used.
+- `"men": ["sniper"]` brings the spotter, too, and `mortar` and `missile` their second man. Each of these counts as two.
+- Everything is data. A unit type can't bring a script, a new weapon or a new model.
+
+What can be changed, and how far, is in [words.md](words.md#unit-types).
+
 ## The parts of a scenario
 
 | Part | Holds |
@@ -43,6 +71,7 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"` |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }` |
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start) |
+| `unit_types` | Units of your own, see above |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
 | `talks` | What people say, see below |
@@ -65,6 +94,8 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value.
 
 ## Events
+
+They can also be read and written as a script, see [script.md](script.md).
 
 - An event runs when its condition **becomes** true, and once. `"repeat": { "most": 3, "rest": "1:30" }` lets it run again, after the rest, when the condition is true once more or still. Without `most` there is no end.
 - `"stays_true": "0:10"` beside `when`: the condition has to hold that long without a break. It isn't the same as a `wait` in the steps.

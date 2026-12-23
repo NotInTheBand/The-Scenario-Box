@@ -83,6 +83,57 @@
     "ifv": { "vehicle": true, "says": "Infantry fighting vehicle" },
     "tank": { "vehicle": true, "says": "Tank" }
   },
+  "skills": {
+    "green": "As new men are",
+    "trained": "Knows the basics",
+    "seasoned": "Has been in several fights",
+    "veteran": "Has seen nearly everything",
+    "elite": "The highest"
+  },
+  "unit_types": {
+    "about": "What an entry under `unit_types` can change about the unit it is made from. `for` says whether men, vehicles or both can have it. A `percent` is measured against the normal unit: 100 changes nothing, 200 is twice as much.",
+    "deep": 8,
+    "fields": {
+      "health": { "type": "percent", "for": ["men", "vehicles"], "least": 25, "most": 250, "says": "How much it takes. More doesn't stop a shot that destroys a vehicle at once" },
+      "speed": { "type": "percent", "for": ["men", "vehicles"], "least": 50, "most": 150, "says": "How fast it moves" },
+      "skill": { "type": "skill", "for": ["men", "vehicles"], "says": "How experienced the men or the crew are" },
+      "special": { "type": "yes_no", "for": ["men"], "says": "Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing" },
+      "men": { "type": "roles", "for": ["men"], "says": "Who is in it, from the first to the last" },
+      "uniform": { "type": "number", "for": ["men"], "least": 1, "most": 5, "says": "Which of the side's uniforms everybody wears" },
+      "mark": { "type": "mark", "for": ["men"], "says": "The sign on the map" },
+      "sight": { "type": "percent", "for": ["men"], "least": 25, "most": 200, "says": "How far they see" },
+      "accuracy": { "type": "percent", "for": ["men"], "least": 50, "most": 400, "says": "How closely they shoot" },
+      "fire_rate": { "type": "percent", "for": ["men"], "least": 40, "most": 250, "says": "How fast they shoot" },
+      "damage": { "type": "percent", "for": ["men"], "least": 25, "most": 300, "says": "How much their bullets do" },
+      "reaction": { "type": "percent", "for": ["men"], "least": 25, "most": 400, "says": "How quickly they react" },
+      "nerve": { "type": "percent", "for": ["men"], "least": 50, "most": 300, "says": "How well they bear being shot at" },
+      "aggression": { "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How eager they are to attack" },
+      "discipline": { "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How well they hold their fire and their place" },
+      "magazines": { "type": "number", "for": ["men"], "least": 0, "most": 40, "says": "Spare magazines for each man" },
+      "grenades": { "type": "number", "for": ["men"], "least": 0, "most": 12, "says": "Hand grenades for each man" },
+      "smokes": { "type": "number", "for": ["men"], "least": 0, "most": 6, "says": "Smoke grenades for each man" },
+      "rockets": { "type": "number", "for": ["men"], "least": 1, "most": 12, "says": "Rockets for each man with a launcher" },
+      "model": { "type": "model", "for": ["vehicles"], "says": "Which vehicle it is, for either side" }
+    },
+    "roles": {
+      "rifleman": { "men": 1, "says": "Rifleman" },
+      "gunner": { "men": 1, "says": "Machine gunner" },
+      "marksman": { "men": 1, "says": "Marksman" },
+      "medic": { "men": 1, "says": "Medic" },
+      "support": { "men": 1, "says": "Support" },
+      "rocket": { "men": 1, "launcher": true, "says": "Man with an anti-tank rocket launcher" },
+      "anti_air": { "men": 1, "launcher": true, "says": "Man with an anti-aircraft launcher" },
+      "engineer": { "men": 1, "says": "Engineer" },
+      "drone": { "men": 1, "says": "Drone operator" },
+      "mortar": { "men": 2, "says": "Mortar, two men" },
+      "missile": { "men": 2, "says": "Anti-tank missile, two men" },
+      "sniper": { "men": 2, "says": "Sniper and spotter, two men" }
+    },
+    "marks": ["rifles", "mg", "at", "recon", "engineers", "mortar", "snipers", "anti_air", "missile", "support"],
+    "models": {
+      "maxxpro": "truck", "kozak": "truck", "stryker": "apc", "bradley": "ifv", "bmp": "ifv", "leopard": "tank", "t90": "tank"
+    }
+  },
   "map": {
     "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",
     "halves": { "1": 560, "2": 726, "3": 1118 },
@@ -142,7 +193,7 @@
     "starts": [2, 6]
   },
   "limits": {
-    "file_kb": 2048, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
+    "file_kb": 2048, "unit_types": 60, "men_in_type": 12, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
     "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
     "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256,
     "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 16000,

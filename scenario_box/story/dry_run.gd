@@ -80,7 +80,7 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary) -> Array:
 func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> Dictionary:
 	s = scenario
 	engine = new_engine
-	units = words_list.get("units", {})
+	units = scenario.get("unit_types", {}).merged(words_list.get("units", {}), true)
 	for n in s.get("groups", {}):
 		if s.groups[n].get("waits", false) != true:
 			_place(n)

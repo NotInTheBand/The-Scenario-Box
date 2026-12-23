@@ -33,6 +33,7 @@ var maps                         # maps.gd: new maps, what a map looks like, and
 var land                         # land.gd: what the scenario changes on its map
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
+var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var is_ := Is.IDLE
 
@@ -59,11 +60,12 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var field_script = load_part.call("game/field.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
+	var types_script = load_part.call("game/types.gd")
 	var data_script = load_part.call("format/map_data.gd")
 	var maps_script = load_part.call("game/maps.gd")
 	var watch_script = load_part.call("game/watch.gd")
 	var people_script = load_part.call("game/people.gd")
-	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, people_script].all(func(x): return x is GDScript):
+	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script].all(func(x): return x is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
@@ -82,6 +84,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	map_data.setup(words_list)
 	land = land_script.new()
 	land.setup(field, map_data)
+	types = types_script.new()
+	types.setup(field)
 	maps = maps_script.new()
 	maps.log_line.connect(log_line.emit)
 	add_child(maps)
@@ -196,6 +200,12 @@ func _check() -> bool:
 			if ["people", "places", "groups", "events", "own_steps"].any(func(x): return _has_word(_s.get(x, {}), part[1])):
 				_problem("This scenario %s, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed." % part[2])
 				return false
+	if types.used(_s):
+		lost = types.missing()
+		if not lost.is_empty():
+			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+			_problem("This scenario has unit types of its own, and this version of Defilade has changed, so The Scenario Box can't make them. An update of the mod is needed.")
+			return false
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
@@ -253,6 +263,7 @@ func _set_up(run: int) -> void:
 		if x.why != "":
 			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
+	types.forget()
 	_groups = {}
 	_orders = {}
 	_shells = []
@@ -336,16 +347,26 @@ func _place(n: String) -> bool:
 	var i := 0
 	for unit in _s.groups[n].get("units", []):
 		var kind := String(unit).get_slice(":", 0)
+		var type: Dictionary = _s.get("unit_types", {}).get(kind, {})
+		kind = type.get("unit", kind)
 		var count := int(String(unit).get_slice(":", 1)) if String(unit).contains(":") else 0
 		if words_list.get("units", {}).get(kind, {}).get("vehicle", false):
 			for k in maxi(1, count):
 				wanted += 1
-				g.vehicles.append_array(field.place_vehicle(g.team, kind, at + _beside(i)))
+				var made: Array = field.place_vehicle(g.team, kind, at + _beside(i), str(type.get("with", {}).get("model", "")).to_upper())
+				if not type.is_empty():
+					types.give(made, type)
+				g.vehicles.append_array(made)
 				i += 1
 		else:
-			for kinds in field.squads_for(kind, count):
+			for kinds in field.squads_for(kind, count, types.kinds(type)):
 				wanted += kinds.size()
-				g.men.append_array(field.place_squad(g.team, kinds, at + _beside(i)))
+				if type.is_empty():
+					g.men.append_array(field.place_squad(g.team, kinds, at + _beside(i)))
+				else:
+					var made: Array = types.dressed(type, g.team, field.place_squad.bind(g.team, kinds, at + _beside(i)))
+					types.give(made, type)
+					g.men.append_array(made)
 				i += 1
 	for u in _units(n):
 		u.set_meta(&"scenario_group", n)
@@ -753,6 +774,7 @@ func _follow_orders(passed: float) -> void:
 	_look -= passed
 	if _look <= 0.0:
 		_look = LOOK
+		types.keep()
 		for x in _shells.filter(func(x): return _clock >= x.until):
 			_shells.erase(x)
 			_done(x.id)
@@ -970,6 +992,7 @@ func _wait_for_menu() -> void:
 
 
 func _all_left(then: String) -> void:
+	types.forget()
 	_groups = {}
 	_orders = {}
 	_people = {}

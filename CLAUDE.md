@@ -24,7 +24,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `assistant_guide.py` puts the same list into `scenario_box/assistant-guide.md`, so run that too. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `docs/`: what several parts have to agree on. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
-- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first three are in `test_range/`.
+- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
 - `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
 - `project.godot`: only there so that Godot can run the checks from this folder.
@@ -40,6 +40,7 @@ Story engine and checker, which run outside the game:
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
 godot --headless --no-header --path . --script scenario_box/box.gd -- dry <pack folder> [name]
 godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a test's name]
+godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
 `dev/tests/map.gd` does the same for maps. `box.gd -- map <pack folder>` tells what is on a map.
@@ -51,6 +52,7 @@ What to know before changing them:
 - The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
+- `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 
 ## Maps
@@ -65,7 +67,9 @@ What to know before changing them:
 
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
-- `game/field.gd` calls the game during a battle, apart from `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
+- `game/field.gd` calls the game during a battle, apart from `types.gd`, `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
+- `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.
+- A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
 - `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
@@ -79,7 +83,7 @@ What to know before changing them:
 - The survey and the walk view get scenarios that no checker has seen. So `usable` in `country.gd` keeps only as much as `words.json` allows, and what would keep the game busy for long (winding rivers, dozens of bridges) is left out and named in `problems`.
 - What isn't drawn stays as the code made it, unless something drawn is in its way or changes where it belongs. So the order in `draw` matters.
 - `dev/tests/country.gd` tries what works without the game. The rest was tried outside the repository, never in the real game (December 2026).
-- Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding and `again` on the same ground are the ones to look at first.
+- Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding, `again` on the same ground and unit types (the test battle `own_units`) are the ones to look at first.
 
 ## Changing the map
 
@@ -102,6 +106,16 @@ What to know before changing them:
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
 - After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
+
+## Sending a scenario to joining players
+
+- `docs/sending.md` has the messages, limits and what the lobby has to do. Nothing in `scenario_box/send/` is started by `main.gd` yet.
+- `parcel.gd`, `letters.gd`, `giver.gd`, `taker.gd` and `store.gd` know neither Steam nor the game. `steam_line.gd` is the only one that knows Steam, and was only tried with a made-up one (December 2026).
+- **Only relayed.** Our connections ask Steam to share no internet address, and nothing is sent over one that Steam doesn't call relayed. Make that setting only for our own connections, never for all of Steam.
+- Only data is sent. A new part of a scenario goes into the `.json` files, never into a new kind of file or folder, and its numbers get limits in the checker, because the receiver trusts nothing else.
+- What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
+- `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
+- After a change run `dev/tests/send.gd`.
 
 ## Rules for the mod
 

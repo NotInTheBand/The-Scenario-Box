@@ -19,6 +19,7 @@ def with_words(guide):
     page = words_page.page(words)
     lists = page[page.index("A `?` marks"):].replace("\n## ", "\n### ")
     lists = lists.replace("[map.md](map.md)", "[Places and the map](#places-and-the-map)")
+    lists = lists.replace("[format.md](format.md#unit-types-in-packjson-or-in-a-scenario)", "[Your own unit types](#your-own-unit-types)")
     return re.sub(r"(<!-- words:[^\n]*-->\n).*(<!-- /words -->)", lambda m: m[1] + lists + m[2], guide, flags=re.S)
 
 

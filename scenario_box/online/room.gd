@@ -22,6 +22,8 @@ var taker                             # send/taker.gd, for those who join
 var parcels                           # send/parcel.gd
 var letters                           # send/letters.gd
 var same                              # online/same.gd
+var manager                           # manager/link.gd, only for how a lobby names the mods it needs
+var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods, or 0
 var open_pack: Callable               # (folder) -> reader, or null
 var mine_with: Callable               # (id) -> [folder] of packs on this computer with this id
 var sides_of: Callable                # (scenario's sides) -> {side: 0 or 1}
@@ -101,7 +103,7 @@ func _marks() -> Dictionary:
 		sides[seat.get("side", "")] = true
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0)))}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
 
 ## lobby.entered leads here.
@@ -523,6 +525,7 @@ func listed(rows: Array) -> Array:
 			continue
 		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
 			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
+			"needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
 			"versus": m.sbx_kind == "versus", "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
 			"locked": r.locked, "removed": r.removed, "box": m.sbx == RULES,
 			"have": parcels.is_name(m.sbx_id) and _own(m.sbx_id).values().any(func(p): return p.left(16) == m.sbx_print)})
@@ -628,7 +631,8 @@ func _missing_mods(needs: Array) -> Array:
 	return needs.filter(func(n): return not n in here)
 
 
-# {"mine": shown or not, "wants": names of those who show theirs, "differs": names of those with another code, "list": [...]}
+# {"mine": shown or not, "wants": names of those who show theirs, "differs": names of those with another code,
+# "with": [{"name", "list": what differs, "all": every mod of theirs in load order}]}
 func _mods_view() -> Dictionary:
 	var out := {"done": same.done, "shared": _share_mods, "wants": [], "differs": [], "with": []}
 	for id in _people:
@@ -645,7 +649,8 @@ func _mods_view() -> Dictionary:
 					d.name = parcels.shown(d.name, 60)
 					d.mine = parcels.shown(d.mine, 24)
 					d.theirs = parcels.shown(d.theirs, 24)
-				out.with.append({"name": p.name, "list": list})
+				var whole: Array = _their_mods[id].map(func(m): return [parcels.shown(m[0], 64), parcels.shown(m[1], 80), parcels.shown(m[2], 24)])
+				out.with.append({"name": p.name, "list": list, "all": whole})
 	return out
 
 

@@ -44,7 +44,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/map.gd` does the same for maps. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/map.gd` does the same for maps, and `dev/tests/manager.gd` for the files shared with our mod manager. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
 
@@ -143,6 +143,13 @@ What to know before changing them:
 - `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
+
+## Our mod manager
+
+- `docs/manager.md` has the files that go between the Box and the manager, and the rules for tips about it. Keep it true: the manager's `scenarios.rs` reads and writes the same files.
+- `manager/link.gd` is the only file that touches them, and `screens/tips.gd` makes every line about the manager. `_hear_manager` in `main.gd` does what the player asked for there.
+- After a change run `dev/tests/manager.gd`. The wishes are tried with the whole mod outside the repository.
+- Tips name things that only a coming version of the manager can do. So that version has to be out before the Box is.
 
 ## Rules for the mod
 

@@ -18,6 +18,7 @@ const MOST := 1000000.0         # no sum gives more, or less than minus this
 const TEXTS := ["note", "card", "mark", "sub", "text", "why", "say"]      # a text may begin with =, and isn't a sum then
 const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "aside"]
 const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
+const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
 const LOG := 4000               # entries kept
 const LATE := 10.0              # a battle line is dropped when it is this late
 const LAST_WORDS := 60.0        # the longest wait for steps and talks before the goals end the battle
@@ -58,6 +59,7 @@ var _run_asks := {}             # number of such a run -> what it asks about
 var _runs_that_ask := {}        # the other way round
 var _watched := {}              # "group us" -> its number in the list given to facts.watch
 var _watches := []              # number -> "group us"
+var _to_follow := 0         # what is left of FOLLOWS
 var _never_sleep := false       # for the tests, which compare both
 var _ours := []                 # groups with a seat
 var _polled := []               # facts that nobody watches, so events that ask about them are looked at in every lap
@@ -1626,6 +1628,7 @@ func _watch() -> void:
 	for key in _asks:
 		about[key] = true
 	var seen := {}
+	_to_follow = FOLLOWS
 	for n in _events_:
 		_asked_by_steps(_events_[n].do, about, _may_have_caused(_events_[n].when), seen)
 	for n in _part("goals"):
@@ -1671,6 +1674,7 @@ func _watch() -> void:
 func _asked_by_steps(steps: Array, about: Dictionary, can: Dictionary, seen: Dictionary) -> void:
 	can = can.duplicate()
 	for step in steps:
+		_to_follow -= 1
 		var inside := can
 		if step.has("each"):
 			inside = can.duplicate()
@@ -1694,6 +1698,10 @@ func _asked_by_steps(steps: Array, about: Dictionary, can: Dictionary, seen: Dic
 					blanks[cause] = can[cause]
 			for b in s.own_steps[step.use].get("blanks", {}):
 				blanks[b] = _may_be_groups([step[b]], can) if step[b] is String else []
+				_to_follow -= 1 + blanks[b].size()
+			if _to_follow <= 0:          # from here on every own step is looked through once more, without its blanks
+				_too_much_to_watch()
+				blanks = {}
 			var way: String = step.use + JSON.stringify(blanks)
 			if not seen.has(way):
 				seen[way] = true
@@ -1710,6 +1718,14 @@ func _asked_with(c, about: Dictionary, can: Dictionary) -> void:
 				return
 	var named := {}
 	_blanks_in(c, named)
+	var count := 1.0
+	for b in named:
+		count *= maxi(1, can.get(b, []).size())
+	if count > maxi(1, _to_follow):
+		_too_much_to_watch()
+		_asked_by(c, about)
+		return
+	_to_follow -= int(count)
 	var fills := [{}]
 	for b in named:
 		var more := []
@@ -1722,8 +1738,12 @@ func _asked_with(c, about: Dictionary, can: Dictionary) -> void:
 		if about.size() < WATCHES or fill.is_empty():
 			_asked_by(c, about, fill)
 		else:
-			_once("watches", "There is too much to watch, so some conditions about results and blanks may never be met.")
+			_too_much_to_watch()
 			return
+
+
+func _too_much_to_watch() -> void:
+	_once("watches", "There is too much to watch, so some conditions about results and blanks may never be met.")
 
 
 static func _blanks_in(x, named: Dictionary) -> void:

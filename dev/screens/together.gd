@@ -22,6 +22,7 @@ func _ready() -> void:
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
 	add_child(screens)
+	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	get_tree().create_timer(60.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
@@ -30,6 +31,7 @@ func _ready() -> void:
 	await _pick()
 	await _host()
 	await _guest()
+	await _manager()
 	await _hostile()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
 	get_tree().quit(mini(failed, 1))
@@ -43,7 +45,8 @@ func _list() -> void:
 	screens.tell_together({"m": "lobbies", "list": []})
 	await _shot("1-none")
 	_check("none", _shows(words["together.none"]))
-	screens.tell_together({"m": "lobbies", "list": [_lobby(1, "The last truck", "Mira", 2, 3), _lobby(2, "Night Bridge", "Oskar", 1, 2, {"locked": true, "have": true}),
+	_check("a tip about the mod manager", _shows(words["tip.lobbies"]))
+	screens.tell_together({"m": "lobbies", "list": [_lobby(1, "The last truck", "Mira", 2, 3, {"needs": [{"id": "better_roads", "page": 0}]}), _lobby(2, "Night Bridge", "Oskar", 1, 2, {"locked": true, "have": true}),
 		_lobby(3, "King of the hill", "Ines", 5, 6, {"versus": true, "state": "playing"}), _lobby(4, "Cold engine", "Tariq", 1, 1, {"same_game": false, "box": false})]})
 	await _shot("2-lobbies")
 	said.clear()
@@ -136,10 +139,15 @@ func _host() -> void:
 	v = v.duplicate(true)
 	v.advice = []
 	v.mods.shared = true
-	v.mods.with = [{"name": "Oskar", "list": [{"kind": "version", "name": "Smoothbore", "mine": "0.1.0", "theirs": "0.1.1"}, {"kind": "missing", "name": "Better sounds", "mine": "", "theirs": "2.0"}]}]
+	v.mods.with = [{"name": "Oskar", "list": [{"kind": "version", "name": "Smoothbore", "mine": "0.1.0", "theirs": "0.1.1"}, {"kind": "missing", "name": "Better sounds", "mine": "", "theirs": "2.0"}], "all": [["smoothbore", "Smoothbore", "0.1.1"], ["better_sounds", "Better sounds", "2.0"]]}]
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("6-host-mods")
 	_check("the focus stays", _button("start").has_focus())
+	var before := said.size()
+	_press_on("copy_mods")
+	_check("a list to copy", said.size() == before + 1 and said.back() == {"m": "copy_mods", "name": "Oskar", "list": v.mods.with[0].all})
+	said.pop_back()
+	_button("start").grab_focus()
 	await _key(KEY_ESCAPE)
 	_check("Escape doesn't close a lobby", said.size() == 2 and _button("together.leave").has_focus())
 	_press_on("change")
@@ -155,6 +163,7 @@ func _guest() -> void:
 	v.question = {"state": "offered", "why": "", "title": "The last truck", "version": "1.4", "host": "Mira", "data": 48000, "media": 6400000, "have": "1.3", "needs": ["better_roads"]}
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("7-guest-asked")
+	_check("a tip where mods are missing", _shows(words["tip.question"]))
 	said.clear()
 	_press_on("together.get")
 	_press_on("together.get_without")
@@ -187,6 +196,24 @@ func _guest() -> void:
 	_check("back in the list, with the reason", _shows("The host has left, so the lobby is closed.") and _button("together.open") != null)
 
 
+# The sheet about our mod manager, over this window.
+func _manager() -> void:
+	screens.tell_together({"m": "lobbies", "list": []})
+	await _wait(0.1)
+	said.clear()
+	_press_on("tip.more")
+	await _wait(0.2)
+	await _shot("12-manager")
+	_check("the sheet about it", _shows(words["manager.title"]) and screens._manager != null)
+	await _key(KEY_ESCAPE)
+	_check("Escape closes only the sheet", screens._manager == null and screens.together_is_open() and said.is_empty())
+	_press_on("tip.hide")
+	await _wait(0.1)
+	_check("hidden, and that is remembered", said == [{"m": "tips", "on": false}] and not _shows(words["tip.lobbies"]))
+	screens.tips.want(true)
+	screens.know_manager("0.6.1", screens.manager_page, true)
+
+
 func _hostile() -> void:
 	var long := "[b]W[/b]{host}".repeat(60)
 	screens.tell_together({"m": "lobbies", "list": [_lobby(9, long, long, 1, 2)]})
@@ -217,7 +244,7 @@ func _entries() -> Array:
 
 
 func _lobby(id: int, title: String, host: String, people: int, seats: int, more := {}) -> Dictionary:
-	var out := {"lobby": id, "title": title, "host": host, "people": people, "seats": seats, "versus": false, "about": "Hold out until help comes.", "minutes": 10 + id, "state": "open", "same_game": true, "locked": false, "removed": false, "box": true, "have": false}
+	var out := {"lobby": id, "title": title, "host": host, "people": people, "seats": seats, "versus": false, "about": "Hold out until help comes.", "minutes": 10 + id, "state": "open", "same_game": true, "locked": false, "removed": false, "box": true, "have": false, "needs": []}
 	out.merge(more, true)
 	return out
 

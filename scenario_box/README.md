@@ -14,6 +14,7 @@ The planned layout, from the bottom up:
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, and the map editor's window in `screens/editor/`. Shows what it is told and decides nothing. The editor changes a scenario only through `edit/` | Messages from `story/` |
 | `send/` | How a scenario gets from the host to a player who hasn't got it: the list with fingerprints, the messages, both sides, and where it is kept. See [`docs/sending.md`](../docs/sending.md) | `format/`. Only `steam_line.gd` knows Steam |
 | `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
+| `manager/` | The line to our mod manager, which may be there or not. See [`docs/manager.md`](../docs/manager.md) | Nothing else |
 | `examples/` | Scenarios that come with the mod | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people. What can be drawn on its map is in `assistant-guide-maps.md` | |
 | `text/` | The mod's own words, one file per language | |

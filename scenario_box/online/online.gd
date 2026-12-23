@@ -24,6 +24,7 @@ var match_                           # game/joined.gd
 var store
 var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
 var battle                           # battle.gd
+var page_of := func(_id: String) -> int: return 0     # a mod's page on Nexus Mods, 0 for unknown
 
 var _view := {}
 var _known := false
@@ -38,7 +39,7 @@ var _here := false                   # the host knows that this computer is in t
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "format/checker.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -84,6 +85,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 				return "%s: %s" % [f.file, f.text]
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.same = parts["online/same.gd"].new()
+	room.manager = parts["manager/link.gd"]
+	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
 	room.mine_with = mine_with
 	room.sides_of = battle.teams_of

@@ -14,12 +14,14 @@ var editor: Node           # the map editor's window
 var library: RefCounted
 var online: Node           # playing together
 var store: RefCounted      # what came from other players
+var manager: RefCounted    # the line to our mod manager, which may not be there
 var words_list := {}
 
 var _parts := {}
 var _playing := {}         # the entry that is being played
 var _reader: RefCounted
 var _unknown := {}
+var _next_wish := 0.0
 var _was_online := false   # a lobby was already there when our page or the editor opened
 
 
@@ -37,6 +39,7 @@ func _mod_init(the_api) -> void:
 	menu.text = screens.look.say("menu.button")
 	menu.opened.connect(_open_page)
 	screens.said.connect(_said)
+	screens.know_manager(manager.version, manager.PAGE, manager.tips)
 	_connect_online()
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
@@ -78,7 +81,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -90,6 +93,7 @@ func _load_parts() -> bool:
 	library = _part("format/library.gd").new()
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
+	manager = _part("manager/link.gd").new()
 	store.parcels = _part("send/parcel.gd")
 	library.load_part = _part
 	library.words_list = words_list
@@ -107,8 +111,12 @@ func _part(path: String) -> GDScript:
 	return _parts[path]
 
 
-func _process(_seconds: float) -> void:
+func _process(seconds: float) -> void:
 	_make_room()
+	_next_wish -= seconds
+	if _next_wish <= 0.0:
+		_next_wish = 1.0
+		_hear_manager()
 	if screens.together_is_open() and menu.menu_is_back():
 		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
@@ -137,6 +145,37 @@ func _make_room() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY and is_processing() and not menu.works:
 		menu.open()
+
+
+# --- Our mod manager ---------------------------------------------------------------------------
+
+# The player pressed something in the manager. It can only open our windows or search once, and only from the main menu:
+# whatever is open stays as it is.
+func _hear_manager() -> void:
+	if not manager.is_there() or not battle.field.menu_is_up() or not menu.works or not menu.menu_is_back() or battle.is_ != battle.Is.IDLE \
+			or walk.is_open() or editor.is_open() or screens.page_is_open() or screens.together_is_open() or api.is_online_mp() or online.is_in():
+		return
+	var wish: Dictionary = manager.wish()
+	match wish.get("what", ""):
+		"scenario":
+			menu.open()
+			for place in _folders():
+				if library.id_of(place.folder) == wish.pack:
+					screens.choose(place.folder, wish.scenario)
+					break
+		"lobbies":
+			menu.open()
+			_said({"m": "together"})
+		"find":
+			# Steam does one search at a time, and a new one ends the last. So only while the game isn't after a lobby itself.
+			if online.look() == "" and online.lobby.why_not() == "":
+				online.hear({"m": "find"})
+
+
+func _online_window(message: Dictionary) -> void:
+	if message.m == "lobbies":
+		manager.tell_lobbies(message.list)
+	screens.tell_together(message)
 
 
 # --- The page ----------------------------------------------------------------------------------
@@ -240,6 +279,10 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+		"tips":
+			manager.want_tips(message.on)
+		"copy_mods":
+			DisplayServer.clipboard_set(manager.list_text(message.name, message.list))
 		"together_closed":
 			screens.close_together()
 			_open_page()
@@ -366,7 +409,8 @@ func _problem(message: Dictionary) -> void:
 # --- Playing together ------------------------------------------------------------------------------
 
 func _connect_online() -> void:
-	online.window.connect(screens.tell_together)
+	online.window.connect(_online_window)
+	online.page_of = _page_of
 	online.log_line.connect(api.log_info)
 	online.arrived.connect(func() -> void:
 		if battle.is_ == battle.Is.IDLE and not walk.is_open():
@@ -444,6 +488,12 @@ func _said_online(message: Dictionary) -> bool:
 		battle.hear({"m": "leave", "then": "together"})
 		return true
 	return false
+
+
+# The page of a mod on Nexus Mods, if the manager noted it. 0 if not.
+func _page_of(id: String) -> int:
+	var mods: Dictionary = api.get_se().mods
+	return manager.page_in(mods[id].dir) if mods.has(id) else 0
 
 
 func _reader_for(folder: String) -> RefCounted:

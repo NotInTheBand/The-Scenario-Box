@@ -11,6 +11,7 @@ The planned layout, from the bottom up:
 | `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. What it says to the others is in [`docs/messages.md`](../docs/messages.md) | `format/` |
 | `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend. Also changes the map for a scenario, and holds the walk view of the map editor ([`docs/walk-view.md`](../docs/walk-view.md)) | Messages from `story/`, `format/` |
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, and the map editor's window in `screens/editor/`. Shows what it is told and decides nothing. The editor changes a scenario only through `edit/` | Messages from `story/` |
+| `send/` | How a scenario gets from the host to a player who hasn't got it: the list with fingerprints, the messages, both sides, and where it is kept. Not in use yet: it waits for our own lobbies. See [`docs/sending.md`](../docs/sending.md) | `format/`. Only `steam_line.gd` knows Steam |
 | `online/` | Later: our own lobbies, and the check that everyone has the same files | |
 | `examples/` | Scenarios that come with the mod | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people | |

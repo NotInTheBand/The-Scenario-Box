@@ -11,7 +11,8 @@ var progress_file := PROGRESS
 var _progress := {}
 
 
-## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. `installed`: ids of the mods that run.
+## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
+## another player also "absent", its voices and pictures, which may be missing. `installed`: ids of the mods that run.
 func entries(folders: Array, installed: Array) -> Array:
 	_read_progress()
 	var out := []
@@ -51,6 +52,7 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	var reader = load_part.call("format/reader.gd").new()
 	reader.words_list = words_list
 	var checker = load_part.call("format/checker.gd").new()
+	reader.absent = place.get("absent", [])
 	if not reader.open(place.folder):
 		return [_broken(place, reader)]
 	_speak(reader)

@@ -51,6 +51,8 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
+**To give something another name,** don't look for every mention yourself. This changes the scenario and its dry runs: `box.gd -- rename <pack folder> <scenario> groups.guards sentries`. It works for one scenario, not for what stands in `pack.json`.
+
 `godot` is the free Godot program, version 4.7 or newer; the game isn't needed. Run it in the folder that holds both `scenario_box` and your pack, usually the game's `mods` folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
 
 If you can't run commands, say so. Go through [the list of mistakes](#mistakes-that-are-easy-to-make) by hand and ask your person to run the checker.

@@ -23,7 +23,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. After every change to that list run `script_examples.gd` (in Godot), then `words_page.py`, then `assistant_guide.py`, which makes `scenario_box/assistant-guide.md` from `dev/guide.md`, the list and `dev/recipes/`. Change the guide in `dev/guide.md`. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
-- `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names.
+- `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names. `_four_wishes` in `dev/editor/tries.gd` builds the mission this was made for, wish by wish.
 - `docs/`: what several parts have to agree on. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
@@ -34,7 +34,7 @@ Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
-- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs.
+- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. `rename` is the only one that writes: it changes a name in a scenario and its dry runs. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
 - `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers.
 
 ```

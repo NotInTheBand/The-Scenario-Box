@@ -5,6 +5,8 @@ extends SceneTree
 #   godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- script <pack folder> [scenario [event]]
 #   godot --headless --no-header --script scenario_box/box.gd -- read <pack folder> <scenario> <text file> [--json]
+#   godot --headless --no-header --script scenario_box/box.gd -- rename <pack folder> <scenario> <part.name> <new name>
+# Only "rename" changes files: the scenario and the dry runs that name this one.
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
@@ -15,9 +17,9 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read"]:
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read", "rename"]:
 		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]\n"
-			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]")
+			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>")
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
 	var reader = load(home + "/format/reader.gd").new()
@@ -40,6 +42,8 @@ func _run(args: PackedStringArray) -> int:
 		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
 	if plain[0] in ["script", "read"]:
 		return _script(home, reader, plain.slice(2), plain[0] == "read", as_json) if good else 1
+	if plain[0] == "rename":
+		return _rename(home, reader, plain.slice(2)) if good else 1
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
@@ -109,6 +113,55 @@ func _script(home: String, reader, args: Array, reads: bool, as_json: bool) -> i
 		if args.is_empty():
 			print("-- %s\n" % n)
 		print(script.write({"events": {args[1]: s.events[args[1]]}} if args.size() > 1 else s))
+	return 0
+
+
+# Gives something another name everywhere it is named: in the scenario and in its dry runs.
+func _rename(home: String, reader, args: Array) -> int:
+	if args.size() != 3:
+		printerr("Name the scenario, what gets another name and the new name: rename my_pack my_mission groups.guard watch")
+		return 2
+	var n: String = args[0]
+	var old: String = args[1]
+	if not reader.scenarios.has(n):
+		printerr("There is no scenario called \"%s\" in this pack." % n)
+		return 2
+	var data = load(home + "/format/map_data.gd").new()
+	data.setup(reader.words_list)
+	var edits = load(home + "/edit/edits.gd").new()
+	edits.setup(data, reader.scenarios[n].duplicate(true))
+	edits.mentions = load(home + "/edit/mentions.gd").new()
+	edits.mentions.setup(reader.words_list, data)
+	var way: Array = data.split(old)
+	if way.is_empty() or edits.entry(old) == null:
+		var shared = reader.pack.get(old.get_slice(".", 0))
+		if shared is Dictionary and shared.has(old.get_slice(".", 1)):
+			printerr("\"%s\" is in pack.json and belongs to every scenario of the pack. This command changes only one scenario." % old)
+		else:
+			printerr("There is no \"%s\" in this scenario. Write the part and the name, such as groups.guard or events.alarm." % old)
+		return 2
+	if way[0] == "endings" and reader.campaigns.values().any(func(c): return reader._uses(c, n)):
+		printerr("A campaign may go on from this ending, and this command doesn't change campaigns.")
+		return 2
+	var how_often: int = edits.used_by(old).size()
+	var to: String = edits.rename(old, args[2])
+	if to == "":
+		printerr(edits.why)
+		return 2
+	var changed := {"scenarios/%s.json" % n: edits.scenario}
+	for path in reader.files:
+		if path.get_base_dir() == "dry" and path.get_extension() == "json":
+			var plan = reader._read(path)
+			if plan is Dictionary and plan.get("scenario") == n:
+				var after: Dictionary = edits.mentions.renamed_in_dry_run(plan, way[0], way[1], args[2])
+				if JSON.stringify(after, "", false) != JSON.stringify(plan, "", false):
+					changed[path] = after
+	var writer = load(home + "/format/writer.gd").new()
+	for path in changed:
+		if not writer.save(reader.folder.path_join(path), changed[path]):
+			printerr(writer.why)
+			return 2
+	print("%s is %s now. Mentions changed in the scenario: %d. Files changed: %s." % [old, to, how_often, ", ".join(changed.keys())])
 	return 0
 
 

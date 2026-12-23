@@ -606,7 +606,7 @@ func _try(with: Dictionary) -> Dictionary:
 	var plan := with.duplicate(true)
 	plan["scenario"] = window.files.check_name()
 	var script: GDScript = load_part.call("story/dry_run.gd")
-	var wrong: Array = script.mistakes(plan, pack.reader.scenarios)
+	var wrong: Array = script.mistakes(plan, pack.reader.scenarios, window.files.people())
 	if _number(plan.get("minutes"), 30.0) > 90.0:
 		wrong.append("\"minutes\" is at most 90 here.")
 	if not wrong.is_empty():
@@ -704,6 +704,8 @@ func _word_lists() -> Array:
 
 func _word_text(list: String, n: String) -> String:
 	var e = words_list[list][n]
+	if e is Dictionary and e.get("soon") == true:
+		return "%s \"%s\": not built yet, so a mission can't use it." % [list.trim_suffix("s"), n]
 	return "%s \"%s\": %s" % [list.trim_suffix("s"), n, _json(e) if e is Dictionary else str(e)]
 
 

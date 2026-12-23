@@ -257,6 +257,29 @@ func test_random_events_come_back() -> void:
 		scripter(REST).read(t)
 
 
+func test_lists_of_groups() -> void:
+	var text := "event(\"e\", {\n  when = gone(\"trucks\") or men(\"trucks\") <= 3,\n  run = function(e)\n    for _, g in ipairs(groups_in(\"trucks\")) do\n      order(g, \"stop\")\n    end\n  end,\n})\n"
+	var got: Dictionary = scripter().read(text)
+	check(got.found.is_empty() and got.events.e["do"] == [{"each": {"list": "trucks"}, "as": "g", "do": [{"order": "$g", "do": "stop"}]}], str(got))
+	check(scripter().write(got) == text, scripter().write(got))
+
+
+func test_times_in_blanks_of_own_steps() -> void:
+	var text := "event(\"e\", {\n  when = after(5),\n  run = function(e)\n    outer(\"us\", 90)\n    raise_alarm(\"us\", \"more\", \"them\", 20)\n    count(7)\n  end,\n})\n" \
+		+ "function outer(who, long)\n  inner(who, long)\n  inner(who, 600)\nend\nfunction inner(who, long)\n  order(who, \"hold\", \"hill\")\n  wait(long)\nend\nfunction count(n)\n  waves = waves + n\nend\nwaves = 0\n"
+	var got: Dictionary = scripter().read(text)
+	check(got.found.is_empty(), str(got.found))
+	check(got.own_steps.outer.blanks == {"who": "group", "long": "time"}, "found through another own step: %s" % got.own_steps.outer.blanks)
+	check(got.events.e["do"] == [{"use": "outer", "who": "us", "long": "1:30"}, {"use": "raise_alarm", "who": "us", "other": "more", "enemy": "them", "after": "0:20"}, {"use": "count", "n": 7}], str(got.events.e["do"]))
+	check(got.own_steps.outer["do"][1].long == "10:00", str(got.own_steps.outer["do"]))
+	var again: String = scripter().write(got)
+	check(again.contains("outer(\"us\", 90)") and again.contains("inner(who, 600)") and again.contains("\"them\", 20)"), again)
+	var only: String = scripter(got).write({"events": got.events})
+	check(only.contains("outer(\"us\", 90)") and scripter(got).read(only).events == got.events, "one event alone: " + only)
+	var odd := {"events": {"e": {"when": {"after": "0:05"}, "do": [{"use": "outer", "who": "us", "long": 90}]}}}
+	check(script_file._same(scripter(got).read(scripter(got).write(odd)).events, odd.events), "a number that was there stays one")
+
+
 func test_speed() -> void:
 	var mission = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/examples/last_truck/scenarios/last_truck.json"))
 	var many := {}
@@ -324,7 +347,7 @@ func a_step(deep: int) -> Dictionary:
 		9: return {"if": a_condition(), "then": some_steps(deep + 1), "else": some_steps(deep + 1)}
 		10: return {"while": a_condition(), "do": some_steps(deep + 1)}
 		11: return {"repeat": some_steps(deep + 1), "times": dice.randi() % 5, "as": "i"}
-		12: return {"each": [["a", "b"], {"of": "east"}][dice.randi() % 2], "as": "g", "do": some_steps(deep + 1)}
+		12: return {"each": [["a", "b"], {"of": "east"}, {"list": "trucks"}][dice.randi() % 3], "as": "g", "do": some_steps(deep + 1)}
 		13: return {"repeat": some_steps(deep + 1), "times": 3, "note": "n"}
 	return an_entry("steps")
 

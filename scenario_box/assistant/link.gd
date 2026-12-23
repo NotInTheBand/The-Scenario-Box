@@ -42,7 +42,7 @@ func setup(the_window: CanvasLayer, words_list: Dictionary, load_part: Callable)
 	window = the_window
 	tools = load_part.call("assistant/tools.gd").new()
 	tools.setup(window, words_list, load_part)
-	tools.guide = FileAccess.get_file_as_string(home.path_join("assistant-guide.md"))
+	tools.guide = FileAccess.get_file_as_string(home.path_join("assistant-guide.md")) + "\n" + FileAccess.get_file_as_string(home.path_join("assistant-guide-maps.md"))
 	tools.picture = _take_picture
 	_reader = load_part.call("format/reader.gd").new()
 	_reader.words_list = words_list

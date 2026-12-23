@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes scenario_box/assistant-guide.md from dev/guide.md, the list of words and dev/recipes. With --check it only says whether it is up to date.
+"""Makes scenario_box/assistant-guide.md from dev/guide.md, the list of words and dev/recipes, and assistant-guide-maps.md from dev/guide-maps.md. With --check it only says whether it is up to date.
 
 assistant_guide.py --example <folder>   writes the guide's example mission as a pack, so that it can be checked like any other
 assistant_guide.py --all <file>         writes the guide as it will be once every word is built
@@ -15,6 +15,7 @@ import words_page
 
 HOME = Path(__file__).resolve().parent.parent
 GUIDE = HOME / "scenario_box/assistant-guide.md"
+MAPS = HOME / "scenario_box/assistant-guide-maps.md"
 MOST = 68 * 1024       # so that it fits into one message to an assistant
 TOLD = {"name", "side", "soldier", "class", "if_dead", "voice", "picture"}        # the guide explains these in its own words
 ON_THE_MAP = {"works", "buildings", "changes", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "pieces", "desk_positions", "watched_groups"}
@@ -68,19 +69,20 @@ def short_list(words):
             if n == "aside":        # only for the editor
                 continue
             fields = [(f, k, "") for f, k in w.get("with", {}).items()] + [(f, k, "?") for f, k in w.get("may", {}).items()]
-            told = ", ".join(f"`{f}`{q} ({' or '.join(k.split('|')).replace('_', ' ')}{': ' + words_page.limits_of(w, f) if words_page.limits_of(w, f) else ''})" for f, k, q in fields)
+            told = ", ".join(f"`{f}`{q} ({' or '.join(k.split('|')).replace('_', ' ')}{' or list' if f in w.get('lists', []) else ''}{': ' + words_page.limits_of(w, f) if words_page.limits_of(w, f) else ''})" for f, k, q in fields)
             script = words_page.SCRIPTS[part][n]
             show = script if "\n" not in script else json.dumps(w["example"], ensure_ascii=False)
             limit = words_page.limits_of(w, n)
-            out.append(f"- **`{n}`** ({w['takes'].replace('_', ' ')}{': ' + limit if limit else ''}{', ' + told if told else ''}) {w['says']} `{show}`")
+            out.append(f"- **`{n}`** ({w['takes'].replace('_', ' ')}{' or list' if n in w.get('lists', []) else ''}{': ' + limit if limit else ''}{', ' + told if told else ''}) {w['says']} `{show}`")
         out.append("")
     out += ["### What goes in", "", *(f"- {n.replace('_', ' ')}: {s}" for n, s in words["kinds"].items() if n in used_kinds(words)), ""]
     if "is" in words["conditions"]:
         out += ["### Sums", "", words["sums"]["about"], "", *(f"- `{n}`: {s}" for n, s in words["sums"]["may"].items()), ""]
     rest = "\n".join(words_page.rest(words))
     rest = rest[:rest.index("## Limits")]
+    rest = rest.replace("\n".join(words_page.map_part(words)), "")       # they are on the page about maps
     rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:")))       # they stand with the people
-    rest = rest.replace("\n## ", "\n### ").replace("## Goals", "### Goals", 1).replace("[map.md](map.md)", "[Places and the map](#places-and-the-map)")
+    rest = rest.replace("\n## ", "\n### ").replace("## Goals", "### Goals", 1)
     if "unit_types" in words:
         rest = re.sub(r"### Unit types\n.*?(?=\n### )", lambda m: unit_types(words), rest, flags=re.S)
     out.append(rest.rstrip())
@@ -111,7 +113,7 @@ def used_kinds(words):
     for part in ("conditions", "steps"):
         for w in words[part].values():
             used |= {w["takes"], *w.get("with", {}).values(), *w.get("may", {}).values()}
-    return used - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
+    return (used | {"list"}) - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
 
 
 def fields(words, part):
@@ -130,6 +132,12 @@ def made(everything=False):
     return "<!-- Made by dev/assistant_guide.py from dev/guide.md and format/words.json. Don't change it here. -->\n" + re.sub(r"\n{3,}", "\n\n", text)
 
 
+def made_maps():
+    text = (HOME / "dev/guide-maps.md").read_text("utf-8")
+    things = "\n".join(words_page.map_part(word_list(False))).replace("How they work is in [map.md](map.md). ", "")
+    return "<!-- Made by dev/assistant_guide.py from dev/guide-maps.md and format/words.json. Don't change it here. -->\n" + text[text.index("-->\n") + 4:].replace("<!-- things -->", things.strip())
+
+
 def example(guide, folder):
     part = guide[guide.index("<!-- example -->"):guide.index("<!-- /example -->")]
     for name, text in re.findall(r"^`([a-z_/]+\.json)`\n\n```json\n(.*?)^```", part, re.S | re.M):
@@ -144,12 +152,14 @@ if __name__ == "__main__":
     elif "--all" in sys.argv:
         Path(sys.argv[sys.argv.index("--all") + 1]).write_text(made(True), "utf-8", newline="\n")
     else:
-        text = made()
-        for size in (len(text.encode()), len(made(True).encode())):
+        pages = {GUIDE: made(), MAPS: made_maps()}
+        for size in (*(len(text.encode()) for text in pages.values()), len(made(True).encode())):
             if size > MOST:
                 sys.exit(f"The guide would have {size} bytes, and at most {MOST} are allowed.")
         if "--check" in sys.argv:
-            if not GUIDE.exists() or GUIDE.read_text("utf-8") != text:
-                sys.exit("scenario_box/assistant-guide.md is out of date. Run dev/assistant_guide.py")
+            for path, text in pages.items():
+                if not path.exists() or path.read_text("utf-8") != text:
+                    sys.exit(f"scenario_box/{path.name} is out of date. Run dev/assistant_guide.py")
         else:
-            GUIDE.write_text(text, "utf-8", newline="\n")
+            for path, text in pages.items():
+                path.write_text(text, "utf-8", newline="\n")

@@ -29,7 +29,7 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 ## What a scenario is
 
-A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word.
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
 The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. You decide the plan, not the footsteps. So write events that react to what happened, not to the second in which you hope it will happen.
 
@@ -199,7 +199,7 @@ the_well/
 
 - The folder's name and `id` in `mod.json` are the same.
 - Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
-- **Names** are small letters, digits and `_`, and begin with a letter. A group, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
+- **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
 - JSON has no comments. Any entry may have a `"note"` for yourself. Other people who get the scenario can read it.
@@ -438,11 +438,11 @@ event("nobody_leads_them", {
 })
 ```
 
-**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`.**
+**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`, and stays where he fell, so ask whether he is dead. In `people` he has `"protected": "full"`, or somebody shoots him first; the wounded can't give up. If he may die in your story, leave that out and give him a `class` with more `health`.**
 
 ```lua
 event("riker_is_cornered", {
-  when = men("guards") <= 2 and enters("riker_spot", "west", { at_least = 4 }) and not wounded("riker"),
+  when = men("guards") <= 2 and enters("riker_spot", "west", { at_least = 4 }) and not dead("riker") and not wounded("riker"),
   stays_true = 5,
   run = function(e)
     surrender("riker")
@@ -477,6 +477,36 @@ event("we_go_home", {
 })
 ```
 
+**Stop under fire, then go on. `trucks` is one of the scenario's `lists`, each truck in a group of its own.**
+
+```lua
+stopped = false
+
+event("trucks_are_shot_at", {
+  when = shot_at("trucks") and not stopped,
+  again = { rest = 5 },
+  run = function(e)
+    stopped = true
+    for _, truck in ipairs(groups_in("trucks")) do
+      order(truck, "stop")
+    end
+    talk("contact")
+  end,
+})
+
+event("quiet_again", {
+  when = stopped and not shot_at("trucks"),
+  stays_true = 20,
+  again = { rest = 5 },
+  run = function(e)
+    stopped = false
+    for _, truck in ipairs(groups_in("trucks")) do
+      resume(truck)
+    end
+  end,
+})
+```
+
 ## Goals and endings
 
 A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
@@ -504,7 +534,7 @@ Then `{ "end": "at_a_price" }`. For `won` and `lost`, say why: `{ "end": "lost",
 
 ## People and talks
 
-People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely).
+People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely). A soldier's `name` has only letters, digits, spaces, dots, hyphens and apostrophes.
 
 **A named commander** is a person like any other, with more said about them:
 
@@ -577,16 +607,20 @@ A group is one or more units that you name and order together. Every group has o
 | `player` | The player of its `seat`. The default for a group with a seat |
 | `story` | Does what your orders say, and defends itself |
 | `ai` | The game's AI leads it towards the `place` you name |
-| `frozen` | Stands still and doesn't react |
+| `frozen` | Stands in the open, notices nobody and doesn't shoot back |
 
 - **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued and ambushes are sprung. A group without a seat can't be handed to a player.
+- **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
+- **To stop somebody on the way,** order `stop`, and `resume` when they may go on. They then take up the order from before, along a path from where they are. `hold` would count as an arrival, `stop` doesn't. See the recipe "Stop under fire".
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
 - **Riding:** `"rides": "carrier"` puts a group into the vehicle group `carrier` at the start. Order the vehicles to move, later order the men to `unload`.
   Nothing tells you whether a group is aboard. Ask where it is. A player gets their men into vehicles with the game's own controls.
-- **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`.
+- **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`. When a whole side is asked for, as in `enters`, crews count as men.
+- **A named driver isn't at the wheel.** Someone with a `class` stands beside the truck, so it isn't lost with them. If the real driver is shot, the truck stops, and a rifleman close by may take over.
+- **Several groups under one name:** `"lists": { "trucks": ["truck_1", "truck_2"] }`. Where the lists of words say "or list", its name can stand like that of a group: `{ "vehicles": "trucks", "at_least": 2 }`, `{ "shot_at": "trucks" }`. An order goes to one group at a time, so go through the list: `{ "each": { "list": "trucks" }, "as": "g", "do": [{ "order": "$g", "do": "stop" }] }`, in the script `for _, g in ipairs(groups_in("trucks")) do`. That leaves out groups without anybody left. `gone` for a list doesn't wait for groups that are still to come.
 - **There are no broken, burning or empty vehicles.** For a truck that has broken down, take a `truck` that is `frozen`, let somebody say so, and put its people beside it.
 
 **How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
@@ -648,25 +682,9 @@ A place is a point with a radius, `{ "at": [0, 0], "radius": 40 }`, or a path, `
 
 `x` grows to the east and `z` to the south, from the middle of the map. A map whose code begins like `W2-` reaches 726 metres in each direction, with a 1 it is 560, with a 3 it is 1118.
 
-**You can add things to the map** when your person asks for them. The kinds and their sizes are under "Things on the map" in the lists below:
+**You can add things to the map** when your person asks for them: trenches, buildings, craters, and even roads and woods. How to write them and every kind there is stands in `assistant-guide-maps.md`, beside this page. In the open editor, ask `words` about "Drawing on the map".
 
-```json
-"map": {
-  "code": "NOT-CHOSEN-YET",
-  "works": {
-    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
-    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, 8], "facing": 0 }
-  },
-  "buildings": { "shed": { "kind": "barn", "at": [60, 40], "size": [12, 7.5], "facing": 180 } }
-}
-```
-
-- `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
-- `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
-- `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
-- The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
-- `box.gd -- map <pack folder>` tells in words what is on the map.
-- This part is new, and nobody has tried it in the game.
+**Vehicles don't look for the road.** They drive from point to point of a path, around what is in the way, and cut the corners. Give the path a point in every bend.
 
 Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). Nobody has measured vehicles yet. Give them half the time of men on a road, and not less. A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
 
@@ -690,7 +708,7 @@ Beside `then`:
 - `answers` has the name of the talk and the number of the answer, from 1: `"answers": { "found_them": 2 }`. Without it, nobody answers.
 - `expect` says what must come true: `ending`; `ran` and `never`, lists of events; `done` and `failed`, lists of goals; `within`, the time by which it is over. (The step `expect` is something else: it is for tests in the game.)
 
-Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end.
+Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end. If it ends in a victory, that proves nothing, because nobody fights in a dry run: write one more in which the enemy wins the fights.
 
 ## Chapters, own steps, briefings and campaigns
 
@@ -766,6 +784,7 @@ These hold named entries, each with:
 | `seats` | `side`, `name`, `if_empty` |
 | `places` | `at` and `radius`, or `path`; `name` |
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name` |
+| `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
@@ -804,6 +823,9 @@ These hold named entries, each with:
 7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
 8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
 9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
+10. **Going on although nothing changed.** After a `wait_until` with `give_up`, ask again with `if`: perhaps only the time ran out, and they are still under fire.
+11. **A line that is out of date.** A `story` talk waits its turn, and what you asked before it isn't asked again. Wait for the talk before it with `wait_until` and `said`, then ask, then talk.
+12. **A stop that counts as an arrival.** `arrived` is about the last order, also when that was a `hold` on the way. Use `stop`, or ask `enters` for the place.
 
 ## Before you hand it over
 
@@ -827,13 +849,13 @@ The examples are in the script's way of writing. In the file, `enters("bridge", 
 For `when`, `wait_until`, `if`, `while` and `expect`.
 
 - **`after`** (time, `since`? (event)) This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run. `after(30, "ambush")`
-- **`enters`** (place, `who` (who), `share`? (any or half or all), `at_least`? (number: 1 to 600)) Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. `enters("bridge", "column", "half")`
+- **`enters`** (place, `who` (who or list), `share`? (any or half or all), `at_least`? (number: 1 to 600)) Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. `enters("bridge", "column", "half")`
 - **`holds`** (place, `side` (side)) This side has men in the place and no other side does. `holds("bridge", "west")`
-- **`gone`** (group) The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. `gone("guards")`
-- **`half`** (group) Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. `half("column")`
-- **`alive`** (group) The group is on the field and has somebody left. `alive("column")`
-- **`men`** (group, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many men who can fight. `men("platoon") <= 6`
-- **`vehicles`** (group, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many vehicles that work. `vehicles("trucks") >= 3`
+- **`gone`** (group or list) The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. `gone("guards")`
+- **`half`** (group or list) Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. `half("column")`
+- **`alive`** (group or list) The group is on the field and has somebody left. `alive("column")`
+- **`men`** (group or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many men who can fight. `men("platoon") <= 6`
+- **`vehicles`** (group or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many vehicles that work. `vehicles("trucks") >= 3`
 - **`dead`** (person) This person has died. Somebody who lies wounded isn't dead yet. `dead("orlov")`
 - **`arrived`** (group) The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done. `arrived("column")`
 - **`gave_up`** (group) The group couldn't carry out the last order it got. It found no way, took too long, or nobody was left. `gave_up("column")`
@@ -846,10 +868,10 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`all`** (conditions) Every one of these is true. `gone("guards") and after(120)`
 - **`any`** (conditions) At least one of these is true. `gone("guards") or after(120)`
 - **`not`** (condition) This isn't true. `not gone("platoon")`
-- **`notices`** (who, `what`? (who), `how`? (heard or seen), `at_least`? (number: 1 to 20), `kind`? (any or men or vehicles)) This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing. `notices("lookout", "west", { how = "seen" }) >= 3`
-- **`shot_at`** (who) Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not. `shot_at("patrol")`
+- **`notices`** (who or list, `what`? (who or list), `how`? (heard or seen), `at_least`? (number: 1 to 20), `kind`? (any or men or vehicles)) This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing. `notices("lookout", "west", { how = "seen" }) >= 3`
+- **`shot_at`** (who or list) Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not. `shot_at("patrol")`
 - **`wounded`** (person) This person lies on the ground badly wounded. A medic can bring them back; without help they die. `wounded("riker")`
-- **`captured`** (who) This person has given up, or everybody who is left of the group has. `captured("riker")`
+- **`captured`** (who or list) This person has given up, or everybody who is left of the group or side has. `captured("riker")`
 - **`warned`** (group) A `warn` step has reached this group. Stays true. `warned("reserve")`
 - **`vacant`** (post) Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could. `vacant("east_command")`
 - **`held`** (post, `by`? (person)) Somebody holds this post, or this person does. `held("east_command", "voss")`
@@ -882,9 +904,9 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`use`** (own step) Runs one of your own steps, with its blanks filled in. The next step waits until it is through. `fall_back("column", "ridge")`
 - **`expect`** (condition, `within`? (time)) Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. `expect(alive("column"), 20)`
 - **`end`** (ending, `why`? (text)) The battle is over. `end_battle("won_at_a_price", "@end.price")`
-- **`warn`** (groups, `about` (who)) Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear. `warn({ "guards", "reserve" }, e.seen)`
+- **`warn`** (groups or list, `about` (who)) Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear. `warn({ "guards", "reserve" }, e.seen)`
 - **`resume`** (group) Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none. `resume("patrol")`
-- **`nearest`** (groups, `to` (place), `at_least`? (number: 1 to 600), `calm`? (yes no)) Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`. `local helper = nearest({ "reserve_1", "reserve_2" }, "bridge", 6, { calm = true })`
+- **`nearest`** (groups or list, `to` (place), `at_least`? (number: 1 to 600), `calm`? (yes no)) Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`. `local helper = nearest({ "reserve_1", "reserve_2" }, "bridge", 6, { calm = true })`
 - **`protect`** (person, `how` (protection)) Changes how well this person is protected. `protect("riker", "no")`
 - **`surrender`** (who) They give up. Does nothing for vehicles, and for a person who lies badly wounded. `surrender("riker")`
 - **`kill`** (person) This person dies now, protected or not. `kill("riker")`
@@ -899,7 +921,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 ### What goes in
 
 - group: The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.
-- groups: A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side.
+- groups: A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side, and `{"list": "trucks"}` for one of `lists`.
+- list: The name of one of `lists`: several groups under one name.
 - who: A group, a side or a person.
 - person: The short name of a person, from `people`.
 - place: The name of a place with a middle, from `places`. Also `$seen_at`.
@@ -963,6 +986,7 @@ The `do` of an order.
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
 | `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ### Units
 
@@ -1014,41 +1038,6 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
 
-### Things on the map
-
-How they work is in [Places and the map](#places-and-the-map). Metres, and degrees clockwise from north.
-
-| Part of `map` | `kind` | Meaning | In it |
-| --- | --- | --- | --- |
-| `works` | `trench` | Fire trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
-| `works` | `comm_trench` | Communication trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
-| `works` | `sap` | Sap | `points`, `side`? (a side) |
-| `works` | `ditch` | Anti-tank ditch | `points`, `side`? (a side) |
-| `works` | `wire` | Barbed wire | `points`, `side`? (a side) |
-| `works` | `mines` | Minefield | `points`, `side` (a side), `rows`? (1 to 5), `facing`? (0 to 359) |
-| `works` | `tank_traps` | Tank traps | `points`, `side`? (a side) |
-| `works` | `wall` | Concrete wall | `points`, `side`? (a side) |
-| `works` | `net` | Camouflage net | `points`, `side`? (a side) |
-| `works` | `foxhole` | Foxhole | `at`, `side`? (a side), `facing`? (0 to 359) |
-| `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
-| `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
-| `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
-| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
-| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
-| `craters` |  | Crater | `at`, `radius` (1 to 12) |
-| `country.starts` |  | Starting place | `at`, `side`? (a side) |
-| `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.roads` |  | Road | `points` |
-| `country.rivers` |  | River | `points`, `width` (12 to 26) |
-| `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
-| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
-
 ### Short lists
 
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
@@ -1058,7 +1047,7 @@ How they work is in [Places and the map](#places-and-the-map). Metres, and degre
 
 ### Limits
 
-At most: file kb 2048, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

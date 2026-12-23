@@ -33,6 +33,7 @@ var _game := []
 var _screens := []
 var _heard := []
 var _log := []
+var _lists := {}            # of the scenario: names for several groups
 var _seconds := {}              # "2:30" -> 150.0
 var _answers := {}              # facts asked since the last lap
 var _known := {}                # answers that hold until the game layer says otherwise
@@ -86,6 +87,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_runs_that_ask = {}
 	_unanswered = {}
 	_dice.seed = int(start.get("seed", 1))
+	_lists = _part("lists")
 	_order_of_events = _part("events").keys()
 	_events_ = {}
 	for n in _order_of_events:
@@ -150,6 +152,8 @@ func _ready_step(step: Dictionary) -> Dictionary:
 			continue
 		if key in ["then", "else", "do", "repeat", "aside"] and step[key] is Array:
 			out[key] = _ready_steps(step[key]) if key != "aside" else []
+		elif key in ["nearest", "warn"] and step[key] is String:
+			out[key] = _all_in(step[key])
 		elif step.has("use") and _part("own_steps").get(step.use, {}).get("blanks", {}).get(key) == "text":
 			out[key] = step[key]
 		else:
@@ -385,7 +389,7 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 			_wake("warned " + n)
 	elif order.m == "order":
 		if _m.groups[n].order == int(id):
-			_m.groups[n].went = "done" if good else "failed"
+			_m.groups[n].went = ("stopped" if order["do"] == "stop" else "done") if good else "failed"       # a stop is no arrival
 			_wake("group " + n)
 		for run in _m.runs:
 			if run.wait != null and run.wait.has("as") and int(run.wait.n) == int(id):
@@ -488,7 +492,8 @@ func _command(n: String, o: Dictionary) -> int:
 		_put_place(message, o.place)
 	if o.do == "search":
 		message["seconds"] = _time(o.get("for", "0:45"))
-	state["before"] = state.get("current", {})
+	if o.do != "stop" or state.get("current", {}).get("do") != "stop":        # twice "stop" still leads back to what was before
+		state["before"] = state.get("current", {})
 	state["current"] = {}
 	for key in ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for"]:
 		if o.has(key):
@@ -772,8 +777,8 @@ func _steer(run: Dictionary, frame: Dictionary, step: Dictionary) -> void:
 	elif step.has("each"):
 		var list := []
 		if step.each is Dictionary:
-			var side = _fill(step.each.of, frame.fill)
-			list = _m.groups.keys().filter(func(n): return s.groups[n].side == side and _strength(n) > 0)
+			list = _all_in(step.each.list) if step.each.has("list") else _side_groups(_fill(step.each.of, frame.fill))
+			list = list.filter(func(n): return _strength(n) > 0)
 		else:
 			list = _fill(step.each, frame.fill).filter(func(n): return n is String and n != "")
 		_note(run.event, "each", ", ".join(list))
@@ -888,10 +893,7 @@ func _work_out(e: Dictionary, fill: Dictionary):
 				return known.count if known != null else 0
 			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 				var n = _work_out(e.args[0], fill)
-				if not n is String or not _m.groups.has(n) or _m.groups[n]["is"] != "here":
-					return 0
-				var g = _group(n)
-				return int(g.get(e.f, 0)) if g != null else 0
+				return _added_up(_all_in(n), e.f) if n is String else 0
 			var with: Array = e.args.map(func(a): return _number_of(_work_out(a, fill)))
 			match e.f:
 				"math.min": return minf(with[0], with[1]) if with[0] is float or with[1] is float else mini(with[0], with[1])
@@ -1196,12 +1198,13 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 	if c.has("enters"):
 		var have := 0
 		var need := int(c.get("at_least", 1))
-		if _m.groups.has(c.who):
-			if _m.groups[c.who]["is"] != "here":
-				return [false, 0, need]
-			have = _inside(c.who, c.enters)
+		if _m.groups.has(c.who) or _is_list(c.who):
+			var left := 0
+			for n in _all_in(c.who):
+				if _m.groups[n]["is"] == "here":
+					have += _inside(n, c.enters)
+					left += _strength(n) if c.get("share", "any") != "any" else 0
 			if c.get("share", "any") != "any":
-				var left := _strength(c.who)
 				need = maxi(1, left if c.share == "all" else ceili(left / 2.0))
 		elif s.sides.has(c.who):
 			have = _side_inside(c.who, c.enters)
@@ -1227,10 +1230,13 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 		var need := int(c.get("at_least", 1))
 		return [known != null and known.count >= need, known.count if known != null else "can't tell", need]
 	if c.has("shot_at"):
-		var shot = _is_shot_at(c.shot_at)
+		var shot = null
+		for n in _all_under(c.shot_at):
+			var now = _is_shot_at(n)
+			shot = now if shot == null or now == true else shot
 		return [shot == true, shot, true]
 	if c.has("captured"):
-		var up = _has_given_up(c.captured)
+		var up = _has_given_up(c.captured) if not _is_many(c.captured) else _have_given_up(_all_under(c.captured))
 		return [up == true, up, true]
 	if c.has("vacant"):
 		var now: String = _m.posts[c.vacant].holder
@@ -1275,22 +1281,27 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 
 
 func _count(word: String, c: Dictionary) -> Array:
-	var n: String = c[word]
-	if _m.groups[n]["is"] != "here":
+	var all := []
+	var left := 0
+	for n in _all_in(c[word]):
+		if _m.groups[n]["is"] == "here":
+			if _group(n) == null:
+				return [false, "can't tell", null]
+			all.append(n)
+			left += _strength(n)
+	if all.is_empty():
 		return [false, "not on the field", null]
-	var f = _group(n)
-	if f == null:
-		return [false, "can't tell", null]
-	var left := _strength(n)
 	match word:
 		"gone":
 			return [left == 0, left, 0]
 		"alive":
 			return [left > 0, left, 1]
 		"half":
-			var start := int(f.get("vehicles_at_start" if s.groups[n].get("counted_in") == "vehicles" else "men_at_start", 0))
+			var start := 0
+			for n in all:
+				start += int(_group(n).get("vehicles_at_start" if s.groups[n].get("counted_in") == "vehicles" else "men_at_start", 0))
 			return [left * 2 <= start, left, start / 2]
-	var have := int(f.get(word, 0))
+	var have := _added_up(all, word)
 	if c.has("at_least") and have < c.at_least:
 		return [false, have, c.at_least]
 	if c.has("at_most"):
@@ -1324,6 +1335,9 @@ func _what_was_noticed(c: Dictionary, dice: Dictionary) -> Dictionary:
 	if not c.has("notices") or not _judge(c, dice)[0]:
 		return {}
 	var got: Dictionary = _noticed(c)
+	if got.has("asked"):             # one of a list
+		c = got.asked
+		got = _noticed(c)
 	var key := _notice_key(c)
 	if _watched.has(key):            # nobody says so when they only move, so look again where they are
 		var now = facts.watched(_watched[key])
@@ -1356,6 +1370,8 @@ func _it(c: Dictionary, dice: Dictionary) -> String:
 	if c.has("enters"):
 		if _m.groups.has(c.who):
 			return c.who
+		if _is_list(c.who):
+			return _first_of(_all_in(c.who), func(n): return _m.groups[n]["is"] == "here" and _inside(n, c.enters) > 0)
 		for n in _m.groups:
 			if s.groups[n].side == c.who and _m.groups[n]["is"] == "here" and _inside(n, c.enters) > 0:
 				return n
@@ -1363,8 +1379,14 @@ func _it(c: Dictionary, dice: Dictionary) -> String:
 				return n
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned"]:
 		if c.has(word):
-			return c[word]
+			if not _is_list(c[word]):
+				return c[word]
+			var there := _all_in(c[word]).filter(func(n): return _m.groups[n]["is"] == "here")
+			var one := _first_of(there, func(n): return _strength(n) > 0)
+			return one if one != "" else _first_of(there, func(_n): return true)
 	for word in ["shot_at", "captured", "wounded"]:
+		if c.has(word) and _is_many(c[word]):
+			return _first_of(_all_under(c[word]), _is_shot_at if word == "shot_at" else _has_given_up)
 		if c.has(word):
 			return c[word] if _m.groups.has(c[word]) else _group_of(c[word])
 	return ""
@@ -1448,14 +1470,16 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 			c = _fill(c, fill, false)
 		for word in ["gone", "half", "alive", "men", "vehicles", "arrived", "gave_up"]:
 			if c.has(word):
-				about["group %s" % c[word]] = true
+				for n in _all_in(c[word]):
+					about["group %s" % n] = true
 		for word in ["started", "done", "failed"]:
 			if c.has(word):
 				about["goal %s" % c[word]] = true
 		if c.has("enters"):
-			about["%s %s %s" % ["side" if s.sides.has(c.who) and not _m.groups.has(c.who) else "inside", c.who, c.enters]] = true
-			if _m.groups.has(c.who):
-				about["group " + c.who] = true
+			for n in _all_in(c.who):
+				about["%s %s %s" % ["side" if s.sides.has(n) and not _m.groups.has(n) else "inside", n, c.enters]] = true
+				if _m.groups.has(n):
+					about["group " + n] = true
 		if c.has("holds"):
 			for side in s.sides:
 				about["side %s %s" % [side, c.holds]] = true
@@ -1463,10 +1487,14 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 			if c.has(word):
 				about["person %s" % c[word]] = true
 		if c.has("notices"):
-			about[_notice_key(c)] = true
+			for one in _questions(c):
+				about[_notice_key(one)] = true
 		for word in ["shot_at", "captured"]:
 			if c.has(word):
-				about["%s %s" % [word, c[word]]] = true
+				for n in _all_under(c[word]):
+					about["%s %s" % [word, n]] = true
+					if word == "captured" and _is_many(c[word]):
+						about["group %s" % n] = true
 		for word in ["vacant", "held"]:
 			if c.has(word):
 				about["post %s" % c[word]] = true
@@ -1488,10 +1516,12 @@ func _asked_by_sum(e: Dictionary, about: Dictionary, fill: Dictionary) -> void:
 		about["value %s" % e.v] = true
 	if e.k == "call" and e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 		var n = e.args[0].get("v", "")
-		about["group %s" % (fill.get(n, n) if e.args[0].k == "name" else n)] = true
+		for one in _all_in(fill.get(n, n) if e.args[0].k == "name" else n):
+			about["group %s" % one] = true
 	if e.k == "call" and e.f == "notices":
 		var names: Array = e.args.map(func(a): return fill.get(a.v, a.v) if a.k == "name" else a.v)
-		about[_notice_key({"notices": names[0], "what": names[1]} if names.size() > 1 else {"notices": names[0]})] = true
+		for one in _questions({"notices": names[0], "what": names[1]} if names.size() > 1 else {"notices": names[0]}):
+			about[_notice_key(one)] = true
 	for part in [e.get("l"), e.get("r"), e.get("e")] + e.get("args", []):
 		if part is Dictionary:
 			_asked_by_sum(part, about, fill)
@@ -1657,7 +1687,21 @@ func _strength(n: String) -> int:
 
 # These three exist only for a game layer that watches. null: it can't tell.
 func _noticed(c: Dictionary):
-	return _ask_fact(_notice_key(c), func(): return null)
+	if not _is_list(c.notices) and not _is_list(c.get("what", "")):
+		return _ask_fact(_notice_key(c), func(): return null)
+	# The game tells how many each group has in sight, not which. So a list sees as many as the one of them that sees the most.
+	var best = null
+	for who in _all_in(c.notices):
+		var sum := {"count": 0}
+		for one in _questions(c.merged({"notices": who}, true)):
+			var known = _ask_fact(_notice_key(one), func(): return null)
+			if known == null:
+				continue
+			if known.count > 0 and sum.count == 0:
+				sum["asked"] = one
+			sum.count += known.count
+			best = sum if best == null or sum.count > best.count else best
+	return best
 
 
 func _is_shot_at(n: String):
@@ -1666,6 +1710,70 @@ func _is_shot_at(n: String):
 
 func _has_given_up(n: String):
 	return _ask_fact("captured " + n, func(): return null)
+
+
+# --- Lists of groups, and all groups of a side
+
+func _is_list(n) -> bool:
+	return not _lists.is_empty() and n is String and _lists.has(n)
+
+
+## The groups of a list. Of anything else only itself.
+func _all_in(n) -> Array:
+	return _lists[n] if _is_list(n) else [n]
+
+
+func _side_groups(side) -> Array:
+	return _m.groups.keys().filter(func(n): return s.groups[n].side == side)
+
+
+## Whether it is asked group by group: a list or a side.
+func _is_many(n) -> bool:
+	return _is_list(n) or not _m.groups.has(n) and _part("sides").has(n)
+
+
+func _all_under(n) -> Array:
+	return _side_groups(n) if _is_many(n) and not _is_list(n) else _all_in(n)
+
+
+func _first_of(all: Array, which: Callable) -> String:
+	for n in all:
+		if which.call(n) == true:
+			return n
+	return ""
+
+
+## "men", "vehicles", "men_at_start" or "vehicles_at_start" of all that are on the field.
+func _added_up(all: Array, what: String) -> int:
+	var sum := 0
+	for n in all:
+		var g = _group(n) if _m.groups.has(n) and _m.groups[n]["is"] == "here" else null
+		sum += int(g.get(what, 0)) if g != null else 0
+	return sum
+
+
+## Whether everybody who is left has given up. null if the game can't tell.
+func _have_given_up(all: Array):
+	var some = null
+	for n in all:
+		var up = _has_given_up(n)
+		if up != true and _strength(n) > 0:
+			return up
+		some = up if some == null or up == true else some
+	return some
+
+
+## The questions about single groups that make up one about lists.
+func _questions(c: Dictionary) -> Array:
+	var out := []
+	for who in _all_in(c.notices):
+		for what in _all_in(c.what) if c.has("what") else [""]:
+			var one: Dictionary = c.duplicate()
+			one.notices = who
+			if c.has("what"):
+				one.what = what
+			out.append(one)
+	return out
 
 
 ## Where a group, person or place is, as [x, z]. null if it is nowhere, or the game layer can't tell.
@@ -2048,7 +2156,7 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 		return not _m.groups.has(c.who) or _may_be_there(can, c.who)
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
 		if c.has(word):
-			return _may_be_there(can, c[word])
+			return _all_in(c[word]).any(func(n): return _may_be_there(can, n))
 	for word in ["notices", "shot_at", "captured"]:
 		if c.has(word):
 			return not _m.groups.has(c[word]) or _may_be_there(can, c[word])
@@ -2140,7 +2248,7 @@ func _add_inner(can: Dictionary, step: Dictionary, fill: Dictionary, under_way: 
 			continue
 		var names := [""]
 		if step.has("each"):
-			names = _fill(step.each, fill, false) if step.each is Array else _m.groups.keys().filter(func(n): return s.groups[n].side == step.each.of)
+			names = _fill(step.each, fill, false) if step.each is Array else (_all_in(step.each.list) if step.each.has("list") else _side_groups(step.each.of))
 		for n in names:
 			_ahead -= 1
 			if _ahead > 0:

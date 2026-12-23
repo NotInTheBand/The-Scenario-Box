@@ -39,7 +39,7 @@ Men of a group or side are in the place, or this person is. One man is enough un
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `enters` | place | The place. |
-| `who` | who | The group, side or person. |
+| `who` | who or list | The group, side or person. |
 | `share`? | `any` or `half` or `all` (usually `"any"`) | How much of the group has to be there: `any` (one man, the usual), `half` or `all`. Only for a group. |
 | `at_least`? | number (1 to 600, usually `1`) | How many men have to be there, instead of `share`. |
 
@@ -83,7 +83,7 @@ The group was on the field and has nobody left who can fight. Not true for a gro
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `gone` | group | The group. |
+| `gone` | group or list | The group. |
 
 ```json
 {"gone": "guards"}
@@ -102,7 +102,7 @@ Half of the group or less is left, compared with what it had at the start. Stays
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `half` | group | The group. |
+| `half` | group or list | The group. |
 
 ```json
 {"half": "column"}
@@ -119,7 +119,7 @@ The group is on the field and has somebody left.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `alive` | group | The group. A person's death is asked with `dead`. |
+| `alive` | group or list | The group. A person's death is asked with `dead`. |
 
 ```json
 {"alive": "column"}
@@ -138,7 +138,7 @@ The group is on the field and has this many men who can fight.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `men` | group | The group. |
+| `men` | group or list | The group. |
 | `at_least`? | number (0 to 600) | This many or more. |
 | `at_most`? | number (0 to 600) | This many or fewer. |
 
@@ -159,7 +159,7 @@ The group is on the field and has this many vehicles that work.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `vehicles` | group | The group. |
+| `vehicles` | group or list | The group. |
 | `at_least`? | number (0 to 600) | This many or more. |
 | `at_most`? | number (0 to 600) | This many or fewer. |
 
@@ -214,8 +214,8 @@ This group, side or person has noticed an enemy. `seen`: one of them has the ene
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `notices` | who | Who notices: a group, a side or a person. |
-| `what`? | who | Who is noticed: a group, side or person. Left out: any enemy. |
+| `notices` | who or list | Who notices: a group, a side or a person. |
+| `what`? | who or list | Who is noticed: a group, side or person. Left out: any enemy. With one of `lists`, those count that the one group sees that sees the most. |
 | `how`? | `heard` or `seen` (usually `"seen"`) | `seen` (the usual) or `heard`, which counts what was seen as well. |
 | `at_least`? | number (1 to 20, usually `1`) | How many different enemies they know of. Usually 1. |
 | `kind`? | `any` or `men` or `vehicles` (usually `"any"`) | `men`, `vehicles` or `any` (the usual). |
@@ -239,7 +239,7 @@ Bullets hit them or passed close by in the last 3 seconds, whether they know the
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `shot_at` | who | A group or a person. |
+| `shot_at` | who or list | A group, a side or a person. |
 
 ```json
 {"shot_at": "patrol"}
@@ -327,11 +327,11 @@ Noticed: at once.
 
 #### `captured`
 
-This person has given up, or everybody who is left of the group has.
+This person has given up, or everybody who is left of the group or side has.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `captured` | who | A person or a group. |
+| `captured` | who or list | A person, a group or a side. |
 
 ```json
 {"captured": "riker"}
@@ -732,7 +732,7 @@ Does these steps for each group in turn.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `each` | groups | A list of groups, or `{"of": "east"}` for all groups of a side. |
+| `each` | groups | A list of groups, `{"list": "trucks"}` for one of `lists`, or `{"of": "east"}` for all groups of a side. The last two take only groups that have somebody left. |
 | `as` | name | The name for the group it is about: with `"as": "g"` it is `$g`. |
 | `do` | steps | The steps. |
 
@@ -1027,7 +1027,7 @@ Tells these groups where that enemy is, as far as the group that set off the eve
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `warn` | groups | The groups that are told. |
+| `warn` | groups or list | The groups that are told. |
 | `about` | who | The enemy. Usually `$seen`. |
 
 ```json
@@ -1061,7 +1061,7 @@ Finds the group of these that is closest to the place. With `calm`, only one tha
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `nearest` | groups | The groups to choose from. Only those on the field count. |
+| `nearest` | groups or list | The groups to choose from. Only those on the field count. |
 | `to` | place | The place. |
 | `at_least`? | number (1 to 600, usually `1`) | How many men it must still have. |
 | `calm`? | yes no (usually `false`) | Only one that isn't being shot at. |
@@ -1250,7 +1250,8 @@ What goes into a field.
 | Kind | |
 | --- | --- |
 | group | The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group. |
-| groups | A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side. |
+| groups | A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side, and `{"list": "trucks"}` for one of `lists`. |
+| list | The name of one of `lists`: several groups under one name. |
 | who | A group, a side or a person. |
 | person | The short name of a person, from `people`. |
 | post | The name of a post, from `posts`. |
@@ -1405,6 +1406,7 @@ The `do` of an order.
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
 | `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ## Units
 
@@ -1548,6 +1550,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | times | 100 |
 | while rounds | 1000 |
 | groups in list | 40 |
+| lists | 60 |
 | watched groups | 60 |
 | sum letters | 1000 |
 | people on field | 40 |

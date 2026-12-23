@@ -2,7 +2,8 @@
   "about": "The one list of words a scenario may use. The checker reads it, the story engine is tested against it, and docs/words.md, the assistant guide, the sentences and the script are made from it. Fields under \"with\" are needed, those under \"may\" can be left out. \"soon\" is on what isn't built yet, \"soon_fields\" on fields: the checker refuses them. How the entries are written is in docs/word-list.md.",
   "kinds": {
     "group": "The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.",
-    "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side.",
+    "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side, and `{\"list\": \"trucks\"}` for one of `lists`.",
+    "list": "The name of one of `lists`: several groups under one name.",
     "who": "A group, a side or a person.",
     "person": "The short name of a person, from `people`.",
     "post": "The name of a post, from `posts`.",
@@ -56,6 +57,7 @@
     },
     "enters": {
       "takes": "place",
+      "lists": ["who"],
       "with": {"who": "who"},
       "may": {"share": "any|half|all", "at_least": "number"},
       "says": "Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field.",
@@ -92,6 +94,7 @@
     },
     "gone": {
       "takes": "group",
+      "lists": ["gone"],
       "says": "The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed.",
       "fields": {"gone": "The group."},
       "wakes": "Within a quarter of a second.",
@@ -104,6 +107,7 @@
     },
     "half": {
       "takes": "group",
+      "lists": ["half"],
       "says": "Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field.",
       "fields": {"half": "The group."},
       "wakes": "Within a quarter of a second.",
@@ -115,6 +119,7 @@
     },
     "alive": {
       "takes": "group",
+      "lists": ["alive"],
       "says": "The group is on the field and has somebody left.",
       "fields": {"alive": "The group. A person's death is asked with `dead`."},
       "wakes": "Within a quarter of a second.",
@@ -127,6 +132,7 @@
     },
     "men": {
       "takes": "group",
+      "lists": ["men"],
       "may": {"at_least": "number", "at_most": "number"},
       "one_of": ["at_least", "at_most"],
       "says": "The group is on the field and has this many men who can fight.",
@@ -143,6 +149,7 @@
     },
     "vehicles": {
       "takes": "group",
+      "lists": ["vehicles"],
       "may": {"at_least": "number", "at_most": "number"},
       "one_of": ["at_least", "at_most"],
       "says": "The group is on the field and has this many vehicles that work.",
@@ -307,11 +314,12 @@
     },
     "notices": {
       "takes": "who",
+      "lists": ["notices", "what"],
       "may": {"what": "who", "how": "heard|seen", "at_least": "number", "kind": "any|men|vehicles"},
       "says": "This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.",
       "fields": {
         "notices": "Who notices: a group, a side or a person.",
-        "what": "Who is noticed: a group, side or person. Left out: any enemy.",
+        "what": "Who is noticed: a group, side or person. Left out: any enemy. With one of `lists`, those count that the one group sees that sees the most.",
         "how": "`seen` (the usual) or `heard`, which counts what was seen as well.",
         "at_least": "How many different enemies they know of. Usually 1.",
         "kind": "`men`, `vehicles` or `any` (the usual)."
@@ -330,8 +338,9 @@
     },
     "shot_at": {
       "takes": "who",
+      "lists": ["shot_at"],
       "says": "Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not.",
-      "fields": {"shot_at": "A group or a person."},
+      "fields": {"shot_at": "A group, a side or a person."},
       "wakes": "Usually within a quarter of a second, and again 3 seconds after the last shot.",
       "example": {"shot_at": "patrol"},
       "mistakes": [{"wrong": "`shot_at` to find out who shoots", "right": "`notices` tells that, with `$seen`"}],
@@ -353,8 +362,9 @@
     },
     "captured": {
       "takes": "who",
-      "says": "This person has given up, or everybody who is left of the group has.",
-      "fields": {"captured": "A person or a group."},
+      "lists": ["captured"],
+      "says": "This person has given up, or everybody who is left of the group or side has.",
+      "fields": {"captured": "A person, a group or a side."},
       "wakes": "Usually within a quarter of a second.",
       "example": {"captured": "riker"},
       "sentence": "{captured} has given up",
@@ -707,6 +717,7 @@
     },
     "warn": {
       "takes": "groups",
+      "lists": ["warn"],
       "with": {"about": "who"},
       "says": "Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear.",
       "fields": {"warn": "The groups that are told.", "about": "The enemy. Usually `$seen`."},
@@ -727,6 +738,7 @@
     },
     "nearest": {
       "takes": "groups",
+      "lists": ["nearest"],
       "with": {"to": "place"},
       "may": {"at_least": "number", "calm": "yes_no"},
       "gives": "group",
@@ -808,7 +820,7 @@
       "with": {"as": "name", "do": "steps"},
       "says": "Does these steps for each group in turn.",
       "fields": {
-        "each": "A list of groups, or `{\"of\": \"east\"}` for all groups of a side.",
+        "each": "A list of groups, `{\"list\": \"trucks\"}` for one of `lists`, or `{\"of\": \"east\"}` for all groups of a side. The last two take only groups that have somebody left.",
         "as": "The name for the group it is about: with `\"as\": \"g\"` it is `$g`.",
         "do": "The steps."
       },
@@ -914,6 +926,12 @@
       "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
       "sentence": "order {order} to patrol along {along}[, {rounds} times]",
       "menu": "Patrol"
+    },
+    "stop": {
+      "needs": [],
+      "says": "Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before.",
+      "sentence": "order {order} to stop",
+      "menu": "Stop"
     }
   },
   "goals": {
@@ -1240,6 +1258,7 @@
     "times": 100,
     "while_rounds": 1000,
     "groups_in_list": 40,
+    "lists": 60,
     "watched_groups": 60,
     "sum_letters": 1000,
     "people_on_field": 40,

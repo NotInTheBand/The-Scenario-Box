@@ -25,6 +25,8 @@ var _watched_last := []
 var told := []              # {t, text}
 var _due := []              # orders under way: {at, message}
 var _shown := []
+var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
+var _last_note = null
 
 
 ## Checks the shape of a dry run. A list of what is wrong, empty if it can be played.
@@ -139,9 +141,12 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 		var orders: Array = engine.for_game()
 		for message in engine.for_screens():
 			_show(message, plan.get("answers", {}), words)
+		_tell_dropped()
 		for message in orders:
 			_ordered(message, travel)
 	var report: Dictionary = engine.report()
+	if report.result == "won" and not _fought:
+		_tell("(Nobody fights in a dry run, so this doesn't show that the battle can be won.)")
 	report["told"] = told
 	report["wrong"] = _compare(report, plan.get("expect", {}))
 	engine.let_go()
@@ -307,6 +312,7 @@ func _where(n: String) -> Array:
 
 
 func _happens(x: Dictionary) -> void:
+	_fought = _fought or not x.has("put")
 	if x.has("die"):
 		if protected.has(x.die):
 			_tell("(%s is protected and lives)" % x.die)
@@ -413,13 +419,17 @@ func _ordered(message: Dictionary, travel: float) -> void:
 					_due.erase(d)
 					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
 			_follows.erase(n)
+			if message["do"] == "stop":
+				_tell("%s: stop" % n)
+				engine.hear({"m": "done", "id": message.id})
+				return
 			_tell("%s: %s %s" % [n, message["do"], message.get("along", message.get("vehicle", _place_text(message)))])
 			if message.has("place") and _middle(message.place) == null:
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't anywhere yet." % message.place})
 				return
 			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
 			if groups.has(n) and not message["do"] in ["ride", "unload"]:
-				d["way"] = [_where(n)] + (s.places[message.along].path if message.has("along") else [_spot(message.get("place", message.get("at")))])
+				d["way"] = [_where(n)] + ((s.places[message.along].path if message["do"] == "patrol" else _rest_of(s.places[message.along].path, _where(n))) if message.has("along") else [_spot(message.get("place", message.get("at")))])
 				if message["do"] == "patrol":
 					var back: Array = s.places[message.along].path.duplicate()
 					back.reverse()
@@ -470,6 +480,20 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_due.append({"at": t + message.seconds, "message": message})
 			return
 	engine.hear({"m": "done", "id": message.id})
+
+
+## What is left of a path from where they are: it begins at the end of the stretch they are nearest to.
+static func _rest_of(path: Array, from: Array) -> Array:
+	var at := Vector2(from[0], from[1])
+	var least := INF
+	var next := 0
+	for i in path.size() - 1:
+		var a := Vector2(path[i][0], path[i][1])
+		var on_it := Geometry2D.get_closest_point_to_segment(at, a, Vector2(path[i + 1][0], path[i + 1][1]))
+		if at.distance_to(on_it) < least - 0.01:
+			least = at.distance_to(on_it)
+			next = i if on_it.is_equal_approx(a) else i + 1
+	return path.slice(next)
 
 
 ## Groups under way move evenly along their way, so they also pass the places in between.
@@ -569,6 +593,19 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 			_tell("TROUBLE in %s: %s" % [m.event, m.text])
 		"end":
 			_tell("END  %s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else ""])
+
+
+# Talks that were never said and lines that nobody could say. A player doesn't see them, so the maker has to.
+func _tell_dropped() -> void:
+	var notes: Array = engine.what_happened()
+	var i := notes.size()
+	while i > 0 and not is_same(notes[i - 1], _last_note):
+		i -= 1
+	for note in notes.slice(i):
+		if note.step == "talk" or note.step == "line" and note.text.contains(" is left out"):
+			_tell("(%s)" % note.text)
+	if not notes.is_empty():
+		_last_note = notes[-1]
 
 
 static func _place_text(m: Dictionary) -> String:

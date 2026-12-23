@@ -1,0 +1,28 @@
+<!-- This is what scenario_box/assistant-guide-maps.md is made from, by dev/assistant_guide.py. Change it here. -->
+# Draw on the map of a scenario: guide for AI assistants
+
+This belongs to [the guide](assistant-guide.md), which says how to write a mission. Read it only when your person wants trenches, buildings, craters or land of their own.
+
+## Drawing on the map
+
+You can add things to the map of a scenario when your person asks for them. They go into `map`, beside its `code`. The kinds and their sizes are under [Things on the map](#things-on-the-map):
+
+```json
+"map": {
+  "code": "NOT-CHOSEN-YET",
+  "works": {
+    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
+    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, 8], "facing": 0 }
+  },
+  "buildings": { "shed": { "kind": "barn", "at": [60, 40], "size": [12, 7.5], "facing": 180 } }
+}
+```
+
+- `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
+- `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
+- `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
+- The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
+- `box.gd -- map <pack folder>` tells in words what is on the map.
+- This part is new, and nobody has tried it in the game.
+
+<!-- things -->

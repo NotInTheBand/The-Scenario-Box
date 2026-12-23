@@ -217,8 +217,9 @@ func clock() -> float:
 # --- Units -------------------------------------------------------------------------------------
 
 ## Which men "rifles:6" are: a list of squads, each a list of kinds.
-static func squads_for(kind: String, count: int) -> Array:
-	var all: Array = MEN.get(kind, [])
+## `own` are the kinds of a unit type that chose its men.
+static func squads_for(kind: String, count: int, own := []) -> Array:
+	var all: Array = MEN.get(kind, []) if own.is_empty() else own
 	if all.is_empty():
 		return []
 	if count <= 0:
@@ -228,8 +229,13 @@ static func squads_for(kind: String, count: int) -> Array:
 		men.append(all[i] if i < all.size() else 0)
 	var parts := ceili(float(count) / SQUAD)
 	var out := []
+	var from := 0
 	for i in parts:
-		out.append(men.slice(i * count / parts, (i + 1) * count / parts))
+		var to := (i + 1) * count / parts
+		if to < count and BRINGS.get(men[to - 1], -1) == men[to]:     # two who belong together stay together
+			to += 1
+		out.append(men.slice(from, to))
+		from = to
 	return out
 
 
@@ -247,10 +253,11 @@ func place_squad(team: int, kinds: Array, at: Vector3) -> Array:
 	return _landed(game().sandbox.hand.squad(team, picks, free_near(at, team)))
 
 
-func place_vehicle(team: int, kind: String, at: Vector3) -> Array:
+## `hull` is one of the names in HULLS, for either side. Without it, each side gets its own.
+func place_vehicle(team: int, kind: String, at: Vector3, hull := "") -> Array:
 	var kinds: Dictionary = script("vehicles/vehicle.gd").get_script_constant_map().get("Kind", {})
 	var rows: Array = script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
-	var row := rows.find(kinds.get(HULLS[kind][1 if factions[team] == 1 else 0], -1))
+	var row := rows.find(kinds.get(hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0], -1))
 	if row < 0:
 		return []
 	return _landed(game().sandbox.hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))

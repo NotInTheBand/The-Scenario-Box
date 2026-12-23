@@ -260,7 +260,7 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 
 **The other person says the very same words.** "I told her you'd come" turns into nonsense when she is the one who says it. In lines of someone who can die, avoid "I" with a story behind it, and in all lines be careful with names of people who may be dead by then.
 
-A named person is one of the men in their group's units. A group needs at least as many men as it has names. You can't choose which weapon they get, except by the unit.
+A named person is one of the men in their group's units, the first name the first man. A group needs at least as many men as it has names. To choose what someone carries, or to make them tougher, give them a group with a [unit type of your own](#your-own-unit-types).
 
 A talk is a list of lines. `by` is `radio`, `near`, `shout` or `thought`. Its `kind` decides what happens when there is much going on:
 
@@ -307,6 +307,27 @@ A group is one or more units that you name and order together. Every group has o
 - **There are no broken, burning or empty vehicles.** For a truck that has broken down, take a `truck` that is `frozen`, let somebody say so, and put its people beside it.
 
 **How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
+
+### Your own unit types
+
+When the units in the list don't fit, make one from them. Write only what differs:
+
+```json
+"unit_types": {
+  "guard": { "from": "rifles", "name": "@unit.guard", "men": ["gunner", "medic", "rifleman", "rifleman"], "skill": "seasoned" },
+  "riker": { "from": "guard", "name": "@unit.riker", "men": ["rifleman"], "skill": "elite", "health": 200 }
+}
+```
+
+They go into `pack.json` (for every mission) or into one scenario, and are used like any other: `"units": ["guard", "guard:6"]`. `from` can also be another type of yours.
+
+- **100 is the normal unit** for everything in percent, also when `from` is a type with other values.
+- **Change little.** 120 to 150 percent is felt. At 250 percent a man seems broken.
+- **Make it seen.** The player can't read these numbers. Give a stronger unit its own `uniform` or `mark`, and let somebody say it: "Those aren't conscripts."
+- A higher `skill` already means better shooting, sight and reactions. Try it before single values.
+- You can't invent weapons, vehicles or models. If your person asks for one, say so and offer the nearest.
+
+Every field is in [Unit types](#unit-types).
 
 ## Places and the map
 
@@ -435,6 +456,7 @@ These hold named entries, each with:
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
 | `endings` | `result`, `title`, `text` |
 | `own_steps` | `blanks`, `do` |
+| `unit_types` | `from`, `name`, `about`, and what differs, see [Unit types](#unit-types). Also in `pack.json`, for all missions |
 | `people` | `name`, `side`, `soldier`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
@@ -584,6 +606,38 @@ The `do` of an order.
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
 
+### Unit types
+
+What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [Your own unit types](#your-own-unit-types). In percent, 100 is the normal unit.
+
+| Field | Meaning | For | It can be |
+| --- | --- | --- | --- |
+| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent |
+| `speed` | How fast it moves | men and vehicles | 50 to 150 percent |
+| `skill` | How experienced the men or the crew are | men and vehicles | a skill |
+| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false |
+| `men` | Who is in it, from the first to the last | men | a list of roles, 1 to 12 men |
+| `uniform` | Which of the side's uniforms everybody wears | men | 1 to 5 |
+| `mark` | The sign on the map | men | a mark |
+| `sight` | How far they see | men | 25 to 200 percent |
+| `accuracy` | How closely they shoot | men | 50 to 400 percent |
+| `fire_rate` | How fast they shoot | men | 40 to 250 percent |
+| `damage` | How much their bullets do | men | 25 to 300 percent |
+| `reaction` | How quickly they react | men | 25 to 400 percent |
+| `nerve` | How well they bear being shot at | men | 50 to 300 percent |
+| `aggression` | How eager they are to attack | men | 0 to 200 percent |
+| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent |
+| `magazines` | Spare magazines for each man | men | 0 to 40 |
+| `grenades` | Hand grenades for each man | men | 0 to 12 |
+| `smokes` | Smoke grenades for each man | men | 0 to 6 |
+| `rockets` | Rockets for each man with a launcher | men | 1 to 12 |
+| `model` | Which vehicle it is, for either side | vehicles | a vehicle |
+
+- **Roles:** `rifleman`: Rifleman. `gunner`: Machine gunner. `marksman`: Marksman. `medic`: Medic. `support`: Support. `rocket`: Man with an anti-tank rocket launcher. `anti_air`: Man with an anti-aircraft launcher. `engineer`: Engineer. `drone`: Drone operator. `mortar`: Mortar, two men. `missile`: Anti-tank missile, two men. `sniper`: Sniper and spotter, two men.
+- **Skills,** from the lowest: `green`: As new men are. `trained`: Knows the basics. `seasoned`: Has been in several fights. `veteran`: Has seen nearly everything. `elite`: The highest.
+- **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
+- **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
+
 ### Things on the map
 
 How they work is in [Places and the map](#places-and-the-map). Metres, and degrees clockwise from north.
@@ -633,6 +687,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | What | At most |
 | --- | --- |
 | file kb | 2048 |
+| unit types | 60 |
+| men in type | 12 |
 | text letters | 600 |
 | name letters | 48 |
 | groups | 200 |

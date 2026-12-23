@@ -9,6 +9,12 @@
   "every.moving": "Part 2 of 3: everything moves",
   "every.fighting": "Part 3 of 3: everything fights",
   "every.done": "All three parts are over. Look at the report.",
+  "own.title": "Units of Your Own",
+  "own.about": "Unit types made by a scenario beside normal ones: five uniforms in a row, a race between two tanks, and five duels. Shows what a unit type really changes.",
+  "own.look": "Part 1 of 3: uniforms and signs on the map",
+  "own.race": "Part 2 of 3: the changed tank on the left, the normal one on the right",
+  "own.duels": "Part 3 of 3: duels against normal men. From the north: normal, tough, sharp, elite, special forces",
+  "own.done": "All three parts are over. Look at the report.",
   "hundreds.title": "Hundreds of Men",
   "hundreds.about": "About 300 men fight for five minutes with nobody playing. Shows the frame rate and the battle speed under load. Compare several runs, because no two are the same.",
   "hundreds.done": "Five minutes are over. Look at the report."

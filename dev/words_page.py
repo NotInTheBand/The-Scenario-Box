@@ -50,6 +50,22 @@ def map_rows(layer, about, fields):
         yield f"| `{layer}` | {f'`{kind}`' if kind else ''} | {both['one']} | {', '.join([SHAPES[both['shape']], *more])} |"
 
 
+def types_part(words):
+    t = words["unit_types"]
+    out = ["## Unit types", "", "What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in "
+           "[format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit.", "",
+           "| Field | Meaning | For | It can be |", "| --- | --- | --- | --- |"]
+    can = {"skill": "a skill", "yes_no": "true or false", "mark": "a mark", "model": "a vehicle", "roles": f"a list of roles, 1 to {words['limits']['men_in_type']} men"}
+    for n, f in t["fields"].items():
+        out.append(f"| `{n}` | {f['says']} | {' and '.join(f['for'])} | "
+                   f"{can.get(f['type']) or '{} to {}{}'.format(f['least'], f['most'], ' percent' if f['type'] == 'percent' else '')} |")
+    out += ["", "- **Roles:** " + ". ".join(f"`{n}`: {r['says']}" for n, r in t["roles"].items()) + ".",
+            "- **Skills,** from the lowest: " + ". ".join(f"`{n}`: {s}" for n, s in words["skills"].items()) + ".",
+            "- **Marks:** " + ", ".join(f"`{m}`" for m in t["marks"]) + ".",
+            "- **Vehicles:** " + ", ".join(f"`{n}` (from `{u}`)" for n, u in t["models"].items()) + "."]
+    return out + [""]
+
+
 def map_part(words):
     m = words["map"]
     out = ["## Things on the map", "", "How they work is in [map.md](map.md). Metres, and degrees clockwise from north.", "",
@@ -73,7 +89,7 @@ def page(words):
     out += [f"| `{n}` | {o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in words["orders"].items()]
     out += ["", "## Units", "", "`\"rifles\"` is a whole one, `\"rifles:6\"` is one with exactly 6 men. How many men a whole one has may differ in the game.", "",
             "| Word | Meaning |", "| --- | --- |", *(f"| `{n}` | {u['says']} |" for n, u in words["units"].items())]
-    out += ["", *map_part(words)]
+    out += ["", *types_part(words), *map_part(words)]
     out += ["## Short lists", ""]
     for title, part in (("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
         out.append(f"- **{title}:** " + " ".join(f"`{n}`: {s}" for n, s in words[part].items()))

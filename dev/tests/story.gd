@@ -58,6 +58,24 @@ const PLANTED := [
 	[S, "\"people\": [\"orlov\"]", "\"units\": [\"medic\"], \"people\": [\"orlov\", \"orlov\"]", "more people (2) than men in this group (1)"],
 	[S, "\"do\": \"take\", \"place\": \"bridge\"", "\"do\": \"reach\", \"place\": \"start\"", "already in this place"],
 	[S, "\"stage\": \"attack\" }", "\"stage\": \"quiet\" }", "ever goes to the stage"],
+	[S, "\"from\": \"guard\"", "\"from\": \"gard\"", "gard"],
+	[S, "\"from\": \"guard\"", "\"from\": \"old_guard\"", "goes in a circle"],
+	[S, "\"old_guard:8\"", "\"old_gard:8\"", "old_gard"],
+	[S, "\"old_guard:8\"", "\"carrier:8\"", "no number of men"],
+	[S, "\"health\": 150", "\"health\": 1500", "100 is the normal unit"],
+	[S, "\"health\": 150", "\"healt\": 150", "healt"],
+	[S, "\"health\": 150", "\"model\": \"t90\"", "Only vehicles can have this"],
+	[S, "\"health\": 150", "\"rockets\": 4", "Nobody in this unit has a launcher"],
+	[S, "\"health\": 150", "\"grenades\": 2.5", "whole number from 0 to 12"],
+	[S, "\"skill\": \"elite\"", "\"skill\": \"elit\"", "elit"],
+	[S, "\"skill\": \"elite\"", "\"special\": \"yes\"", "true or false"],
+	[S, "\"mark\": \"recon\"", "\"mark\": \"skull\"", "skull"],
+	[S, "\"model\": \"stryker\"", "\"model\": \"t90\"", "made from \"tank\""],
+	[S, "\"model\": \"stryker\"", "\"sight\": 120", "Only men can have this"],
+	[S, "\"carrier\": {", "\"tank\": {", "comes with the Box"],
+	[P, "\"name\": \"@unit.guard\", ", "", "Text is missing"],
+	[P, "\"gunner\"", "\"guner\"", "guner"],
+	[P, "\"medic\", \"rifleman\", \"rifleman\"", "\"medic\", \"mortar\", \"mortar\", \"mortar\", \"mortar\", \"mortar\"", "between 1 and 12 men"],
 ]
 
 var words: Dictionary
@@ -222,6 +240,44 @@ func test_planted_mistakes_are_found() -> void:
 		put(to + "/" + plan[0], text.substr(0, at) + plan[2] + text.substr(at + plan[1].length()))
 		var c = opened(to)[1]
 		check(c.found.any(func(f): return f.text.contains(plan[3])), "missed %s: %s" % [plan[3], c.as_text()])
+
+
+func test_unit_types_build_on_each_other() -> void:
+	var r = opened(PACK)[0]
+	var s: Dictionary = r.for_play("bridge")
+	var old: Dictionary = s.unit_types.old_guard
+	same(old, {"unit": "rifles", "vehicle": false, "says": "@unit.old_guard", "men": 6, "with": {"health": 150.0, "skill": "elite", "uniform": 3.0, "mark": "recon", "accuracy": 130.0},
+		"roles": ["rifleman", "gunner", "rifleman", "medic", "rifleman", "rifleman"]}, "a type made from a type")
+	same([s.unit_types.carrier.unit, s.unit_types.carrier.vehicle, s.groups.column.counted_in], ["apc", true, "men"], "a vehicle")
+	same(r.for_play("long_way").unit_types.keys(), ["guard"], "a scenario sees only its own and those of the pack")
+	r.scenarios.bridge.groups.column.units = ["carrier"]
+	same(r.for_play("bridge").groups.column.counted_in, "vehicles", "a group with only our vehicle")
+	r.scenarios.bridge.unit_types = {"guard": {"from": "snipers", "name": "Other"}}
+	same(r.for_play("bridge").unit_types.guard.with, {}, "the scenario's own goes before the pack's, as a whole")
+	r.scenarios.bridge.unit_types = {"a": {"from": "b"}, "b": {"from": "a"}, "c": {"from": 5}, "d": [], "e": {"from": "tank", "men": ["medic"]}, "rifles": {"from": "tank"},
+		"f": {"from": "mg", "men": ["sniper", "mortar", "medic"]}}
+	var odd: Dictionary = r.for_play("bridge").unit_types
+	same(odd.keys(), ["guard", "e", "f"], "what leads nowhere is left out, and no word of the Box changes")
+	same([odd.e.men, odd.e.has("roles"), odd.f.men], [1, false, 5], "pairs count as two, and a vehicle has no roles")
+	var many := {}
+	for i in 61:
+		many["t%d" % i] = {"from": "mg", "name": "T"}
+	r.scenarios.bridge.unit_types = many
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(r, func(path): return load(HOME + path))
+	r.found.clear()
+	checker.check()
+	check(r.found.any(func(f): return f.text.contains("at most 60")), "too many: " + checker.as_text())
+
+
+func test_the_dry_run_knows_unit_types() -> void:
+	var r = opened(PACK)[0]
+	var dry = load(HOME + "story/dry_run.gd").new()
+	dry.s = r.for_play("bridge")
+	dry.units = dry.s.unit_types.merged(words.units, true)
+	dry._place("guards")
+	dry._place("column")
+	same([dry.groups.guards.men, dry.groups.column.men, dry.groups.column.vehicles], [6, 10, 1], "men and vehicles")
 
 
 func test_the_map_is_checked_too() -> void:

@@ -130,7 +130,11 @@ func _can_be_sent() -> void:
 		var named := people.duplicate()
 		_media_in(r.scenarios[n], named)
 		_file = "scenarios/%s.json" % n
-		_too_much("voices and pictures", named.keys(), SEND_MEDIA_FILES, SEND_MEDIA)
+		var inside := named.keys().filter(func(path): return path.begins_with("media/"))
+		_too_much("voices and pictures", inside, SEND_MEDIA_FILES, SEND_MEDIA)
+		for path in named:
+			if not path in inside:
+				_say("warning", "", "%s isn't in the folder \"media\", so this scenario can't be sent to joining players." % path)
 
 
 func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
@@ -153,7 +157,7 @@ func _media_in(x, named: Dictionary) -> void:
 	elif x is Array:
 		for v in x:
 			_media_in(v, named)
-	elif x is String and x.begins_with("media/") and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
+	elif x is String and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
 		named[x] = true
 
 

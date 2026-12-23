@@ -1,0 +1,451 @@
+extends SceneTree
+# What happens in a lobby of ours, with several computers in one process, a made-up lobby and a made-up Steam between them.
+# Needs only Godot, and says nothing about the real Steam or the game. The lobby part itself (game/lobby.gd) needs the game
+# or a stand-in, so it isn't tried here:
+#   godot --headless --no-header --path . --script dev/tests/online.gd [-- part of a test's name]
+
+const STEP := 0.05
+const HOST := 76561190000000001
+var words := {}
+var home := ""
+var ok := 0
+var bad := 0
+var all := {}          # id -> Computer
+var meeting: Meeting
+var steams := {}       # id -> FakeSteam
+
+
+func _init() -> void:
+	words = part("format/reader.gd").read_words("res://scenario_box/format/words.json")
+	home = OS.get_temp_dir() + "/online_%d" % OS.get_process_id()
+	var args := OS.get_cmdline_user_args()
+	for m in get_method_list():
+		if m.name.begins_with("test_") and (args.is_empty() or args[0] in m.name):
+			wipe(home)
+			meeting = Meeting.new()
+			all = {}
+			call(m.name)
+			for c in all.values():
+				c.room.leave()
+			for s in steams.values():
+				s.free()
+			steams = {}
+	wipe(home)
+	print("%d right, %d wrong" % [ok, bad])
+	quit(1 if bad else 0)
+
+
+func part(path: String): return load("res://scenario_box/" + path)
+
+
+func is_true(what: bool, text: String) -> void:
+	if what: ok += 1
+	else:
+		bad += 1
+		print("WRONG: ", get_stack()[1].function if get_stack().size() > 1 else "", ": ", text)
+
+
+func wipe(folder: String) -> void:
+	var d := DirAccess.open(folder)
+	if d == null: return
+	for n in d.get_files(): d.remove(n)
+	for n in d.get_directories(): wipe(folder + "/" + n)
+	DirAccess.remove_absolute(folder)
+
+
+func put(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE); f.store_string(text); f.close()
+
+
+func copy(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	var d := DirAccess.open(from)
+	for n in d.get_files(): d.copy(from + "/" + n, to + "/" + n)
+	for n in d.get_directories(): copy(from + "/" + n, to + "/" + n)
+
+
+# --- Made up ------------------------------------------------------------------------------------------------
+
+## What everybody in the lobby sees.
+class Meeting:
+	var data := {}
+	var members := {}            # id -> {"name", "seat", "marks", "ready"}
+	var owner := 0
+	var lines := []
+	var state := "open"
+	var out := []                # ids that the game doesn't let in
+
+
+## game/lobby.gd as the room knows it.
+class FakeLobby:
+	signal changed
+	var m: Meeting
+	var my := 0
+	var api
+	var writes := 0
+	func me(): return my
+	func host(): return m.owner
+	func i_am_host(): return my == m.owner
+	func people(): return m.members.keys().map(func(id): return {"id": id, "name": m.members[id].name, "seat": m.members[id].seat, "ready": m.members[id].ready})
+	func lets_in(id): return m.members.has(id) and not id in m.out
+	func at_the_door(): return my in m.out
+	func mark(key): return m.data.get(key, "")
+	func set_mark(key, value):
+		if i_am_host(): m.data[key] = value
+	func mark_of(id, key): return m.members.get(id, {}).get("marks", {}).get(key, "")
+	func set_my_mark(key, value):
+		if mark_of(my, key) != value: writes += 1
+		m.members[my].marks[key] = value
+	func seats(): return ["w1", "w2", "w3", "e1", "e2", "e3"]
+	func take_seat(seat):
+		if not m.members.values().any(func(p): return p.seat == seat): m.members[my].seat = seat
+	func set_ready(yes): m.members[my].ready = yes
+	func lines(): return m.lines
+	func say(text): m.lines.append([m.members[my].name, text])
+	func state(): return m.state
+	func same_game(): return true
+	func still_ours(): return true
+	func steam(): return api
+	func open(marks): m.data = marks; m.owner = my
+	var waited := -1
+	func start_match(others): waited = others; m.state = "starting"; return ""
+	func reopen(): m.state = "open"
+
+
+class FakeSteam extends Object:
+	signal network_connection_status_changed(handle, info, old)
+	var me := 0
+	var net := {}
+	var ends := {}
+	var listens := {}
+	var next := 100
+	var sent := {}           # to -> bytes
+	func createListenSocketP2P(port: int, _options: Dictionary): next += 1; listens[port] = next; return next
+	func closeListenSocket(_h): listens = {}
+	func connectP2P(id: int, port: int, _options: Dictionary):
+		next += 1; ends[next] = {"to": id, "handle": 0, "state": 1, "box": [], "listen": 0}
+		var there = net.get(id)
+		if there != null and there.listens.has(port):
+			there.next += 1; ends[next].handle = there.next
+			there.ends[there.next] = {"to": me, "handle": next, "state": 1, "box": [], "listen": there.listens[port]}
+			there.network_connection_status_changed.emit(there.next, there.getConnectionInfo(there.next), 0)
+		return next
+	func acceptConnection(h): ends[h].state = 3; net[ends[h].to].ends[ends[h].handle].state = 3; return 1
+	func closeConnection(h, _a, _b, _c):
+		if ends.has(h) and ends[h].handle != 0 and net[ends[h].to].ends.has(ends[h].handle): net[ends[h].to].ends[ends[h].handle].state = 4
+		ends.erase(h)
+	func getConnectionInfo(h): return {"identity": ends[h].to, "connection_state": ends[h].state, "listen_socket": ends[h].listen, "info_flags": 16} if ends.has(h) else {}
+	func sendMessageToConnection(h, bytes, _f): sent[ends[h].to] = sent.get(ends[h].to, 0) + bytes.size(); net[ends[h].to].ends[ends[h].handle].box.append({"payload": bytes}); return {"result": 1}
+	func receiveMessagesOnConnection(h, most): var b: Array = ends[h].box.slice(0, most); ends[h].box = ends[h].box.slice(most); return b
+
+
+class Computer:
+	var id := 0
+	var room
+	var lobby: FakeLobby
+	var steam: FakeSteam
+	var said := []
+	var packs := []          # folders of installed packs
+
+
+func open_pack(folder: String):
+	var r = part("format/reader.gd").new()
+	r.words_list = words
+	r.open(folder)
+	return r
+
+
+func check(folder: String, scenario: String, absent := []) -> String:
+	var r = open_pack(folder)
+	r.absent = absent
+	var c = part("format/checker.gd").new()
+	c.setup(r, func(p): return part(p))
+	c.check()
+	for f in r.found:
+		if f.level == "error": return f.text
+	return "" if r.scenarios.has(scenario) else "no scenario"
+
+
+func computer(id: int, name_: String, mods := []) -> Computer:
+	var c := Computer.new()
+	c.id = id
+	c.steam = FakeSteam.new(); c.steam.me = id; steams[id] = c.steam; c.steam.net = steams
+	c.lobby = FakeLobby.new(); c.lobby.m = meeting; c.lobby.my = id; c.lobby.api = c.steam
+	var r = part("online/room.gd").new()
+	c.room = r
+	r.lobby = c.lobby
+	r.letters = part("send/letters.gd"); r.parcels = part("send/parcel.gd")
+	r.line = part("send/steam_line.gd").new()
+	r.giver = part("send/giver.gd").new(); r.giver.letters = r.letters
+	r.taker = part("send/taker.gd").new(); r.taker.letters = r.letters; r.taker.parcels = r.parcels; r.taker.check = check
+	r.taker.store = part("send/store.gd").new(); r.taker.store.parcels = r.parcels; r.taker.store.home = home + "/%d" % id
+	r.same = part("online/same.gd").new(); r.same.begin(mods)
+	r.open_pack = open_pack
+	r.mine_with = func(pack_id): return c.packs.filter(func(f): return f.get_file() == pack_id)
+	r.sides_of = part("game/battle.gd").teams_of
+	r.box_version = "0.1.0"
+	r.said.connect(func(m): c.said.append(m))
+	all[id] = c
+	return c
+
+
+func come_in(c: Computer, name_: String, box := true) -> void:
+	meeting.members[c.id] = {"name": name_, "seat": "", "marks": {}, "ready": false}
+	if box: c.room.enter()
+
+
+func pass_time(seconds: float, until := Callable()) -> void:
+	var t := 0.0
+	while t < seconds and not (until.is_valid() and until.call()):
+		t += STEP
+		for c in all.values():
+			if meeting.members.has(c.id): c.room.tick(STEP)
+
+
+func hosted(folder := "res://dev/tests/night_bridge", mods := []) -> Computer:
+	var h := computer(HOST, "Host", mods)
+	h.room.open(folder, "bridge")
+	come_in(h, "Ana")
+	pass_time(0.2)
+	return h
+
+
+func person(c: Computer, name_: String) -> Dictionary:
+	for p in c.room.view().people:
+		if p.name == name_: return p
+	return {}
+
+
+# --- Tests -----------------------------------------------------------------------------------------------------
+
+func test_the_whole_way() -> void:
+	var h := hosted()
+	is_true(meeting.data.sbx == "1" and meeting.data.sbx_id == "night_bridge" and meeting.data.sbx_print.length() == 16 and meeting.data.sbx_open == "", "marks for the list: %s" % meeting.data)
+	is_true(h.room.view().role == "host" and h.room.view().seats.size() > 0 and h.room.seat_of(HOST) != "", "the host sits in a seat of the scenario")
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	pass_time(6.0)
+	var q: Dictionary = g.room.view().question
+	is_true(q.get("state") == "offered" and q.data > 1000 and q.host == "Ana" and q.title == h.room.view().title, "asked before anything is fetched: %s" % q)
+	is_true(person(h, "Bo").state == "asked" and h.room.view().advice.any(func(a): return a[0] == "together.advice.waiting_one"), "the host sees who isn't ready, as advice")
+	g.room.taker.yes()
+	pass_time(10.0)
+	is_true(g.room.taker.state == "ready" and g.room.pack != "" and g.room.scenario == "bridge" and g.room.view().question.is_empty(), "it is here: %s %s" % [g.room.taker.state, g.room.taker.why])
+	is_true(person(h, "Bo").state == "ready" and g.room.seat_of(2) != "" and g.room.seat_of(2) != g.room.seat_of(HOST), "and Bo has a seat of their own")
+	is_true(meeting.members[2].ready and not person(h, "Bo").ready, "the game may start at any time, and 'ready' stays Bo's own word")
+	g.room.set_ready(true); pass_time(1.0)
+	is_true(person(h, "Bo").ready, "ready is shown to the host")
+	is_true(h.room.start() == "" and h.said.back().m == "play_host" and h.said.back().seats == [g.room.seat_of(2)] and h.lobby.waited == 1, "the host starts: %s" % [h.said])
+	meeting.state = "ready"; g.room.match_open(); pass_time(1.0)
+	is_true(g.said.back() == {"m": "play_guest", "pack": g.room.pack, "scenario": "bridge", "seat": g.room.seat_of(2)}, "and Bo follows: %s" % [g.said])
+	var count := g.said.size(); pass_time(2.0)
+	is_true(g.said.size() == count, "only once")
+	h.room.match_over(); g.room.match_over(); pass_time(1.0)
+	is_true(meeting.state == "open" and not h.room.running and g.said.size() == count, "back in the lobby afterwards")
+
+
+func test_late_and_not_ready() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0)
+	is_true(h.room.start() == "" and h.lobby.waited == 0 and h.said.back().seats.is_empty(), "nobody can hold the host up, and nobody is waited for")
+	meeting.state = "ready"; g.room.match_open(); pass_time(3.0)
+	is_true(g.said.is_empty(), "Bo doesn't go in without the scenario")
+	h.room.tick(STEP, true)
+	g.room.taker.yes(); pass_time(10.0)
+	is_true(g.said.back().m == "play_guest", "but as soon as it is there")
+	g.room.taker.leave()
+
+
+func test_no_box() -> void:
+	var h := hosted()
+	var g := computer(2, "Cy"); come_in(g, "Cy", false)
+	meeting.members[2].marks = {}
+	pass_time(3.0)
+	is_true(meeting.lines.is_empty(), "their mark may still come")
+	pass_time(10.0)
+	is_true(meeting.lines.size() == 1 and h.steam.sent.is_empty() and h.steam.ends.is_empty(), "one line in the chat, and no contact")
+	is_true(person(h, "Cy").state == "no_box" and h.room.view().advice.any(func(a): return a[0] == "together.advice.no_box" and a[1].names == "Cy"), "the host is told")
+	is_true(h.room.start() == "", "and may start")
+
+
+func test_who_the_game_keeps_out() -> void:
+	var h := hosted()
+	var g := computer(2, "Di"); meeting.out = [2]; come_in(g, "Di")
+	pass_time(8.0)
+	is_true(h.steam.sent.is_empty() and not h.room.giver.guests.has(2) and g.room.view().door, "nothing is sent to somebody at the door")
+	meeting.out = []; pass_time(3.0)
+	is_true(g.room.taker.state == "offered", "but as soon as the game lets them in")
+	meeting.out = [2]; pass_time(1.0)
+	var sent: int = h.steam.sent[2]
+	g.room.taker.yes(); pass_time(5.0)
+	is_true(h.steam.sent[2] == sent, "and nothing any more once removed")
+
+
+func test_guests_dont_talk_to_each_other() -> void:
+	hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	var x := computer(3, "Eve"); come_in(x, "Eve")
+	pass_time(5.0)
+	is_true(not g.room.may_talk(3) and g.room.may_talk(HOST) and x.steam.sent.get(2, 0) == 0, "only with the host")
+	x.room.line._lines[2] = {"handle": 0, "open": false, "again": 0.0}
+	pass_time(5.0)
+	is_true(not g.steam.ends.values().any(func(e): return e.to == 3), "a call from another guest isn't taken")
+
+
+func test_another_scenario() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	var h := hosted(folder)
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	var first: String = g.room.pack
+	var s = JSON.parse_string(FileAccess.get_file_as_string(folder + "/scenarios/bridge.json")); s["note"] = "changed"
+	put(folder + "/scenarios/bridge.json", JSON.stringify(s))
+	is_true(h.room.start() != "" and not h.room.running, "a changed file goes to the others first")
+	pass_time(10.0)
+	is_true(g.room.pack != first and g.room.pack != "" and h.room.start() == "", "then it starts")
+
+
+func test_already_here() -> void:
+	hosted()
+	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "Bo"); pass_time(5.0)
+	is_true(g.room.taker.state == "ready" and g.room.pack == "res://dev/tests/night_bridge", "no question when it is installed already")
+
+
+func test_without_steams_functions() -> void:
+	var h := computer(HOST, "Host"); h.lobby.api = null
+	h.room.open("res://dev/tests/night_bridge", "bridge"); come_in(h, "Ana")
+	var g := computer(2, "Bo"); g.lobby.api = null; come_in(g, "Bo")
+	var x := computer(3, "Fi"); x.lobby.api = null; x.packs = ["res://dev/tests/night_bridge"]; come_in(x, "Fi")
+	pass_time(3.0)
+	is_true(g.room.view().question.get("state") == "missing" and g.room.view().question.title != "", "which one to get by hand")
+	is_true(x.room.pack != "" and x.room.scenario == "bridge" and person(h, "Fi").state == "ready" and person(h, "Bo").state == "missing", "and it works for those who have it: %s" % [x.room.view().people])
+
+
+func test_mods() -> void:
+	put(home + "/a/main.gd", "one"); put(home + "/a/readme.txt", "x"); put(home + "/b/main.gd", "two"); put(home + "/c/main.gd", "three")
+	var mod := func(id, version, folder): return {"id": id, "name": id.to_upper(), "version": version, "folder": home + "/" + folder}
+	var h := hosted("res://dev/tests/night_bridge", [mod.call("x", "1", "a"), mod.call("y", "1", "b")])
+	var same_ := computer(2, "Bo", [mod.call("y", "1", "b"), mod.call("x", "1", "a")]); come_in(same_, "Bo")
+	var other := computer(3, "Cy", [mod.call("x", "1", "c"), mod.call("z", "2", "b")]); come_in(other, "Cy")
+	pass_time(4.0)
+	is_true(h.room.view().mods.differs == ["Cy"], "differs, and says who: %s" % h.room.view().mods)
+	is_true(h.room.view().mods.with.is_empty() and other.room.view().mods.with.is_empty(), "no list before both said yes")
+	other.room.share_mods(); pass_time(3.0)
+	is_true(h.room.view().mods.with.is_empty() and h.room._their_mods.is_empty(), "one yes isn't enough")
+	h.room.share_mods(); pass_time(3.0)
+	var list: Array = h.room.view().mods.with[0].list if not h.room.view().mods.with.is_empty() else []
+	var kinds := {}
+	for d in list: kinds[d.id] = d.kind
+	is_true(kinds == {"x": "changed", "y": "extra", "z": "missing"}, "what differs: %s" % [list])
+	is_true(not other.room.view().mods.with.is_empty(), "on both sides")
+	put(home + "/a/readme.txt", "changed")
+	var s = part("online/same.gd").new(); s.begin([mod.call("x", "1", "a"), mod.call("y", "1", "b")])
+	while not s.done: s.step()
+	is_true(s.code == h.room.same.code, "a readme changes nothing")
+	for x in [null, 5, [1], [["a", "b", "c"]], [["", "b", "c", "d"]], [["a", "b", "c", 4]], [["a", "b".repeat(100), "c", "d"]]]:
+		is_true(s.read(x).is_empty(), "nonsense: %s" % [x])
+
+
+func test_leaving() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0)
+	meeting.members.erase(2); g.room.leave(); pass_time(1.0)
+	is_true(not h.room.giver.guests.has(2) and h.room.line._lines.is_empty() and h.steam.ends.is_empty() and g.steam.listens.is_empty(), "all connections are closed")
+	is_true(g.room.view().is_empty() and h.room.view().people.size() == 1, "and gone from the list")
+	come_in(g, "Bo"); pass_time(8.0)
+	is_true(g.room.taker.state == "offered", "and back again: " + g.room.taker.state)
+	h.room.leave()
+	is_true(h.steam.network_connection_status_changed.get_connections().is_empty() and h.room.view().is_empty(), "nothing stays behind")
+
+
+func test_hostile_marks() -> void:
+	var h := hosted()
+	var g := computer(2, "[b]x[/b]\u202e" + "n".repeat(900)); come_in(g, "[b]x[/b]\u202e" + "n".repeat(900))
+	meeting.lines = [["a\u202e".repeat(300), "b\n".repeat(5000)], "nonsense", [1], [1, 2]]
+	pass_time(2.0)
+	var v: Dictionary = h.room.view()
+	is_true(v.people.all(func(p): return p.name.length() <= 40 and not "\u202e" in p.name) and v.lines.size() == 2 and v.lines[0][1].length() <= 200, "names and lines are cut and cleaned")
+	is_true(not JSON.stringify(v).contains("7656119"), "no Steam numbers for the window")
+	for marks in [{"sbx": "1:" + "9".repeat(5000), "sbx_state": "../x", "sbx_ready": "yes", "sbx_mods": "z".repeat(5000)}, {"sbx": ""}, {"sbx": "2:x"}]:
+		meeting.members[2].marks = marks; h.room._look(); v = h.room.view()
+		is_true(v.people[1].state in ["coming", "no_box"] and not v.people[1].ready, "nonsense from a guest: %s" % [v.people[1]])
+	for data in [{}, {"sbx_id": "../../x", "sbx_title": "t".repeat(9000), "sbx_print": "x"}, {"sbx_id": "con", "sbx_title": "\u202e", "sbx_print": "a".repeat(16)}]:
+		meeting.data = data; g.room.taker.leave(); g.room.taker.host = HOST; g.lobby.api = null; g.room._look(); v = g.room.view()
+		is_true(v.title.length() <= 80 and g.room.pack == "", "nonsense from a host")
+
+
+func test_quiet() -> void:
+	hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(10.0)
+	var before := g.lobby.writes
+	pass_time(20.0)
+	is_true(g.lobby.writes == before, "marks are written only when they change")
+
+
+# --- The story for everyone --------------------------------------------------------------------------------------
+
+func a_story(host := 0):
+	var s = part("online/story.gd").new()
+	s.begin({"seats": {"left": {"side": "west"}, "right": {"side": "west"}, "foe": {"side": "east"}}}, host)
+	return s
+
+
+func test_story() -> void:
+	var sent := []; var engine := []; var seen := []; var times := []
+	var h = a_story(); var g = a_story(HOST)
+	h.seat_of = func(id): return {2: "right", 3: "foe"}.get(id, "")
+	h.picture = func(): return [{"m": "stage", "to": "everyone", "stage": "one"}, {"m": "goal", "to": "west", "goal": "hold", "state": "open", "text": "@x"}]
+	h.post = func(to, m): sent.append([to, m]); return true
+	h.answer.connect(func(m): engine.append(m))
+	g.show.connect(func(m): seen.append(m)); g.clock.connect(func(t): times.append(t))
+	h.expected = ["right"]
+	h.pass_on({"m": "card", "to": "everyone", "text": "x"})
+	is_true(sent.is_empty(), "nothing before somebody is there")
+	for id in [2, 3, 4]: h.hear(id, {"m": "answer", "do": "here"})
+	is_true(engine == [{"m": "seat", "seat": "right", "state": "player"}, {"m": "seat", "seat": "foe", "state": "player"}], "seats are taken: %s" % [engine])
+	h.tick_host(0.1, 5.0, [2, 3, 4])
+	var got := func(id): return sent.filter(func(x): return x[0] == id and x[1].has("show")).map(func(x): return x[1].show.m)
+	is_true(got.call(2) == ["stage", "goal"] and got.call(3) == ["stage"] and got.call(4) == ["stage"], "everyone gets the picture, but only what is for them: %s" % [sent])
+	sent.clear()
+	h.pass_on({"m": "end", "to": "everyone", "result": "won", "goals": {"hold": "done"}, "remember": {"secret": 1}, "warning": "C:/Users/somebody"})
+	h.pass_on({"m": "line", "to": "foe", "talk": "t", "line": 1, "who": "x", "say": "psst", "seconds": 3.0}); h.pass_on({"m": "trouble", "text": "x"})
+	h.tick_host(1.0, 6.0, [2, 3, 4])
+	is_true(got.call(2) == ["end"] and got.call(3) == ["end", "line"], "later ones too")
+	is_true(not JSON.stringify(sent).contains("Users") and not JSON.stringify(sent).contains("secret"), "nothing of the host's computer goes along")
+	for x in sent.filter(func(x): return x[0] == 2): g.hear(HOST, JSON.parse_string(JSON.stringify(x[1])))
+	is_true(seen.size() == 1 and seen[0].result == "won" and times == [6.0], "and arrives")
+	engine.clear()
+	h.hear(2, {"m": "answer", "do": "choice", "ask": 1.0, "choice": 2.0, "seat": "foe"}); h.hear(4, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
+	is_true(engine == [{"m": "answer", "ask": 1, "choice": 2, "seat": "right"}], "the host fills in the seat itself: %s" % [engine])
+	h.tick_host(0.1, 7.0, [3])
+	is_true(engine.back() == {"m": "seat", "seat": "right", "state": "empty"}, "somebody who leaves")
+	h.expected = ["left"]; h.tick_host(0.1, 31.0, [3])
+	is_true(engine.back() == {"m": "seat", "seat": "left", "state": "empty"}, "and somebody who never came")
+
+
+func test_story_from_strangers() -> void:
+	var g = a_story(HOST); var seen := []; var times := []
+	g.show.connect(func(m): seen.append(m)); g.clock.connect(func(t): times.append(t))
+	for d in [{}, {"m": "nonsense"}, {"m": "problem", "text": "x"}, {"m": "war_back", "good": true}, {"m": "left"}, [], null, 5, {"m": 5}]:
+		g.hear(HOST, {"m": "story", "show": d})
+	is_true(seen.is_empty(), "only what belongs to the story: %s" % [seen])
+	g.hear(HOST, {"m": "story", "show": {"m": "ask", "ask": "1", "choices": [1, 2], "text": "x".repeat(9000), "until": INF, "seats": {}, "warning": "x"}})
+	is_true(seen == [{"m": "ask", "text": "x".repeat(600)}], "wrong kinds are left out")
+	g.hear(HOST, {"m": "story", "show": {"m": "end", "losses": {"west": {"men": []}}, "goals": {"a": 5}, "result": "won"}})
+	is_true(seen.back() == {"m": "end", "result": "won"}, "deep down too: %s" % [seen.back()])
+	g.hear(HOST, {"m": "story", "time": "x"}); g.hear(HOST, {"m": "story", "time": 1e30}); g.hear(3, {"m": "story", "time": 5}); g.hear(HOST, {"m": "answer", "do": "here"})
+	is_true(times.is_empty(), "the time as well, and only from the host")
+	var h = a_story(); var sent := [0]
+	h.seat_of = func(_id): return "left"
+	h.picture = func(): sent[0] += 1; return []
+	h.post = func(_to, _m): return false
+	for k in 100: h.hear(2, {"m": "answer", "do": "here"})
+	is_true(sent[0] == 1, "nobody gets the picture over and over")
+	for k in 5000: h.pass_on({"m": "card", "to": "everyone", "text": "x"})
+	is_true(h._here[2].queue.size() <= 202, "a line that stands still doesn't fill the memory")
+	var reached := [0]; var before := 0
+	h.answer.connect(func(_m): reached[0] += 1)
+	for d in [{"ask": "x", "choice": 1}, {"ask": 1}, {"ask": NAN, "choice": 1}]:
+		d.merge({"m": "answer", "do": "choice"})
+		h.hear(2, d)
+	is_true(reached[0] == before, "no nonsense reaches the engine")

@@ -35,6 +35,7 @@ var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
+var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var is_ := Is.IDLE
 
 var _reader
@@ -122,7 +123,7 @@ func hear(message: Dictionary) -> void:
 				text = "Your saved war couldn't be put back. The copy is in %s." % ProjectSettings.globalize_path(war.copies)
 			log_line.emit(text)
 			told.emit({"m": "war_back", "good": good, "text": text})
-		"answer", "skip":
+		"answer", "skip", "seat":
 			if _engine != null and is_ == Is.RUNNING:
 				_engine.hear(message)
 
@@ -152,6 +153,13 @@ func start(message: Dictionary) -> void:
 		if run == _run:
 			await _give_up(why)
 		return
+	# Those who join build the same map and compare it with ours. So nothing is put on it before they are in.
+	if _start.get("others") is Array:
+		told.emit({"m": "loading", "part": "players", "share": 0.5})
+		while run == _run and field.is_open() and not others_in.call():
+			await get_tree().process_frame
+		if run == _run and not field.is_open():
+			return _gone()
 	if run == _run:
 		await _set_up(run)
 
@@ -308,7 +316,18 @@ func _engine_start() -> Dictionary:
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"
+	for other in _start.get("others", []):
+		out.seats[other] = "player"
 	return out
+
+
+## Battle time, and what an empty screen has to show now, for somebody who joins.
+func time() -> float:
+	return _clock if is_ == Is.RUNNING else 0.0
+
+
+func picture() -> Array:
+	return _engine.picture() if _engine != null else []
 
 
 func _begin() -> void:

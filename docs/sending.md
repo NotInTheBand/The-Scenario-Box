@@ -49,17 +49,9 @@ All are text, and everything read from them is checked.
 | Each member | `sbx` | `1:0.3.0`: these rules and the Box's version. Only people with this mark are contacted |
 | | `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, for the others to see. The host goes by the message |
 
-## What the lobby has to do
+## Who does what
 
-It doesn't exist yet. The scripts expect this from it:
+`online/room.gd` does all of it: marks, who may talk, offers, seats and the way into the match. [together.md](together.md) says how. Two things to keep when changing it:
 
-1. **Marks.** Set and read those above.
-2. **Who may talk.** `steam_line.may_talk(id)` answers whether this person is in our lobby, has the mark and is let in by the game. It is asked again for every message, so it has to be quick and always current.
-3. **Host.** `list_of`, then `why_not_send`. If that gives a text, show it to the host and offer nothing. Otherwise `giver.setup(list)`. For each member with the mark: `giver.offer(id)` and `line.call_player(id)`, and both `leave(id)` when they go. After every change of the scenario, `setup` again. Before the battle starts, make the list again.
-4. **Player.** `taker.host` is the lobby's owner as Steam says it. `line.open(steam, true)`. If the owner changes: `taker.leave()`, then set the new one. `have` is `{fingerprint: folder}` of the player's own packs with the offered id.
-5. **`check`.** The Box's checker for one scenario, with `reader.absent`. In the menu only, never during a battle.
-6. **Each frame.** `line.tick`, then `giver.tick` or `taker.tick`. `giver.in_battle` while a battle runs: 32 KB/s for everybody together, and no voices.
-7. **Holding back.** The player's side joins the match only once `taker.state` is `ready`.
-8. **Without Steam's functions.** If `steam_line.missing(steam)` isn't empty, nothing is sent. The player reads name and version instead.
-9. **Text from others** goes through `parcel.shown` into plain labels.
-10. **At the end.** `line.close()`, `taker.leave()`. `store.clean_up([key of the scenario in use])` only when the page opens.
+- `taker.check` reads files and runs the checker, which can take a moment. So the taker looks at an offer only every 3 seconds, and only at the newest.
+- `store.clean_up` gets the key of the scenario in use, and never runs during a match.

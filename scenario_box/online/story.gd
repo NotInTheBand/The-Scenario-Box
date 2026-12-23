@@ -1,0 +1,188 @@
+extends RefCounted
+## The story of a battle for everyone in it. It runs on the host. The others get what their screens show, and send back
+## only their answers. Knows neither the game nor Steam. What comes in was written by another computer: `clean` lets only
+## known messages through, with values of the right kind.
+
+const TIME_EVERY := 0.5              # seconds between two looks at the host's clock
+const LATE := 30.0                   # seconds of battle until an expected player's seat counts as empty
+const HERE_EVERY := 2.0              # nobody gets the whole picture more often than that
+const TEXT := 600
+const MOST_IN_A_LIST := 100
+const KINDS := {
+	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
+	"line": {"talk": "text", "line": "number", "who": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text"},
+	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
+	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
+	"answered": {"ask": "number", "choice": "number", "by": "text"},
+	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
+	"mark": {"mark": "number", "text": "text", "place": "text", "ink": "text"}, "look": {"place": "text", "text": "text"},
+	"end": {"result": "text", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
+}
+
+signal show(message: Dictionary)     # on a guest: for the screens
+signal clock(time: float)            # on a guest
+signal answer(message: Dictionary)   # on the host: for the engine, with the seat filled in
+
+var post: Callable                   # (to, Dictionary) -> bool
+var picture: Callable                # () -> Array, the engine's
+var seat_of: Callable                # (id) -> seat, "" for none
+var sides := {}                      # seat -> side
+var host := 0                        # on a guest
+var expected := []                   # seats whose players should be here soon, on the host
+
+var _here := {}                      # id -> {"seat", "wait", "queue"}: who is in the battle
+var _next := 0.0
+var _running := false
+
+
+func begin(scenario: Dictionary, new_host := 0) -> void:
+	end()
+	_running = true
+	host = new_host
+	for n in scenario.get("seats", {}):
+		sides[n] = scenario.seats[n].get("side", "")
+
+
+func end() -> void:
+	_running = false
+	host = 0
+	sides = {}
+	expected = []
+	_here = {}
+	_next = 0.0
+
+
+## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
+func is_for(message: Dictionary, seat: String) -> bool:
+	var to = message.get("to", "everyone")
+	return to == "everyone" or seat != "" and (to == seat or to == sides.get(seat))
+
+
+# --- Host ------------------------------------------------------------------------------------------------
+
+## What the engine says to the screens.
+func pass_on(message: Dictionary) -> void:
+	if not _running or host != 0 or not KINDS.has(message.get("m")):
+		return
+	for id in _here:
+		if is_for(message, _here[id].seat):
+			_send(id, {"m": "story", "show": clean(message)})
+
+
+## `present`: everybody who may talk to us now.
+func tick_host(seconds: float, time: float, present: Array) -> void:
+	_next -= seconds
+	for id in _here.keys():
+		var g: Dictionary = _here[id]
+		if not id in present:
+			_here.erase(id)
+			if g.seat != "":
+				answer.emit({"m": "seat", "seat": g.seat, "state": "empty"})
+			continue
+		g.wait -= seconds
+		while not g.queue.is_empty() and post.call(id, g.queue[0]):
+			g.queue.pop_front()
+	if time > LATE and not expected.is_empty():
+		for seat in expected:
+			answer.emit({"m": "seat", "seat": seat, "state": "empty"})
+		expected = []
+	if _next <= 0.0:
+		_next = TIME_EVERY
+		for id in _here:
+			if _here[id].queue.is_empty():
+				post.call(id, {"m": "story", "time": time})
+
+
+# A slow line loses nothing of the story, but it can't fill the memory either: then the whole picture comes anew.
+func _send(id: int, message: Dictionary) -> void:
+	var q: Array = _here[id].queue
+	if q.size() > 200:
+		q.clear()
+		_whole(id)
+	q.append(message)
+
+
+func _whole(id: int) -> void:
+	for message in picture.call():
+		if is_for(message, _here[id].seat):
+			_here[id].queue.append({"m": "story", "show": clean(message)})
+
+
+# --- Both ----------------------------------------------------------------------------------------------------
+
+## Messages "story" and "answer" from somebody who may talk to us.
+func hear(from: int, d: Dictionary) -> void:
+	if not _running:
+		return
+	if host != 0:
+		if from != host or d.m != "story":
+			return
+		if d.has("show"):
+			var message := clean(d.show)
+			if not message.is_empty():
+				show.emit(message)
+		elif _is_number(d.get("time")):
+			clock.emit(float(d.time))
+		return
+	if d.m != "answer":
+		return
+	match d.get("do"):
+		"here":
+			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": []})
+			if g.wait > 0.0:
+				return
+			g.wait = HERE_EVERY
+			g.queue = []
+			g.seat = seat_of.call(from)
+			_here[from] = g
+			expected.erase(g.seat)
+			if g.seat != "":
+				answer.emit({"m": "seat", "seat": g.seat, "state": "player"})
+			_whole(from)
+		"choice":
+			if _here.has(from) and _here[from].seat != "" and _is_number(d.get("ask")) and _is_number(d.get("choice")):
+				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
+
+
+## The guest: in the battle now, or not sure whether everything came.
+func here() -> bool:
+	return host != 0 and post.call(host, {"m": "answer", "do": "here"})
+
+
+func choose(ask: int, choice: int) -> void:
+	if host != 0:
+		post.call(host, {"m": "answer", "do": "choice", "ask": ask, "choice": choice})
+
+
+## A message for the screens with only what they know, or {}.
+static func clean(x) -> Dictionary:
+	if not x is Dictionary or not x.get("m") is String or not KINDS.has(x.m):
+		return {}
+	var out := {"m": x.m}
+	var kinds: Dictionary = KINDS[x.m]
+	for key in kinds:
+		if x.has(key) and _fits(x[key], kinds[key]):
+			out[key] = x[key].left(TEXT) if x[key] is String else x[key]
+	return out
+
+
+static func _fits(v, kind: String) -> bool:
+	match kind:
+		"text":
+			return v is String
+		"number":
+			return _is_number(v)
+		"yes":
+			return v is bool
+		"texts":
+			return v is Array and v.size() <= MOST_IN_A_LIST and v.all(func(t): return t is String and t.length() <= TEXT)
+		"names":
+			return v is Dictionary and v.size() <= MOST_IN_A_LIST and (v.keys() + v.values()).all(func(t): return t is String and t.length() <= TEXT)
+		"losses":
+			return v is Dictionary and v.size() <= 8 and v.keys().all(func(k): return k is String) \
+				and v.values().all(func(side): return side is Dictionary and side.size() <= 4 and side.values().all(func(n): return _is_number(n)))
+	return false
+
+
+static func _is_number(v) -> bool:
+	return (v is int or v is float) and is_finite(v) and absf(v) < 1e9

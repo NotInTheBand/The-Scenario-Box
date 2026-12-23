@@ -110,13 +110,22 @@ What to know before changing them:
 
 ## Sending a scenario to joining players
 
-- `docs/sending.md` has the messages, limits and what the lobby has to do. Nothing in `scenario_box/send/` is started by `main.gd` yet.
+- `docs/sending.md` has the messages and limits. `online/room.gd` starts and stops all of it.
 - `parcel.gd`, `letters.gd`, `giver.gd`, `taker.gd` and `store.gd` know neither Steam nor the game. `steam_line.gd` is the only one that knows Steam, and was only tried with a made-up one (December 2026).
 - **Only relayed.** Our connections ask Steam to share no internet address, and nothing is sent over one that Steam doesn't call relayed. Make that setting only for our own connections, never for all of Steam.
 - Only data is sent. A new part of a scenario goes into the `.json` files, never into a new kind of file or folder, and its numbers get limits in the checker, because the receiver trusts nothing else.
 - What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
+
+## Playing together
+
+- `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.
+- `game/lobby.gd` is the only file that touches the game's lobby. The game doesn't hear of our lobby until it has our label. Everything switched for that goes through `_hold`, so that `_give_back` finds it again. A normal lobby afterwards has to be exactly as without the mod: the tries compare values and connections.
+- Never answer a password, a removal, a block or a version check in our own code. The window leads to the game's own page.
+- `room.gd`, `story.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
+- The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
+- After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 
 ## Rules for the mod
 

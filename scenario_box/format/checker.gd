@@ -1129,7 +1129,7 @@ func _fields(at: String, entry: Dictionary, about: Dictionary, base: Array, what
 
 ## Whether a number is within the limits that the word list gives for this field.
 func _within(at: String, key: String, value, about: Dictionary) -> void:
-	if _is_number(value) and (value < about.get("least", {}).get(key, -1e9) or value > about.get("most", {}).get(key, 1e9)):
+	if _is_number(value) and about.get("least", {}).has(key) and about.get("most", {}).has(key) and (value < about.get("least", {}).get(key, -1e9) or value > about.get("most", {}).get(key, 1e9)):
 		_say("error", at, "This has to be a number from %s to %s." % [_script._number(about.least[key]), _script._number(about.most[key])])
 
 

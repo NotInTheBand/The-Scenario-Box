@@ -972,7 +972,7 @@ Gives an order, which replaces the one before. The next step begins at once, unl
 | `give_up`? | time (usually `"3:00"`) | The longest wait with `and_wait`. |
 | `for`? | time (usually `"0:45"`) | Not built yet. For `search`: how long they look around. |
 | `rounds`? | number (1 to 100) | Not built yet. For `patrol`: how often. Left out: without end. |
-| `quiet`? | yes no (usually `false`) | Not built yet. For `hold` and `move`: hold their fire until an enemy is close or shoots at them. Not certain for every army yet. |
+| `quiet`? | yes no (usually `false`) | Not built yet. For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet. |
 
 ```json
 {"order": "column", "do": "attack", "place": "bridge"}
@@ -1492,7 +1492,7 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 
 ## Short lists
 
-- **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. `full`: Nothing hurts them.
+- **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.
 - **Skill:** `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.

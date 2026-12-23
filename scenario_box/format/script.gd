@@ -7,7 +7,7 @@ extends RefCounted
 
 const RESERVED := ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not",
 	"or", "repeat", "return", "then", "true", "until", "while"]
-const OWN := ["event", "event_json", "value", "json", "all", "any", "number", "switch", "word", "math", "ipairs", "on", "_", "it", "seen", "seen_at"]
+const OWN := ["event", "event_json", "own_step_json", "value", "value_json", "json", "all", "any", "number", "switch", "word", "math", "ipairs", "on", "_", "it", "seen", "seen_at"]
 # Words of the format that Lua keeps for itself, and one that already means something else here.
 const STEP_NAMES := {"end": "end_battle", "event": "switch_event"}
 const FIELD_NAMES := {"for": "seconds", "repeat": "again", "do": "action"}
@@ -22,6 +22,8 @@ const NOT_HERE := {
 	"repeat": "There is no repeat ... until. Use: while not (...) do ... end",
 }
 const DEEP := 60
+const CHAIN := 150          # parts of 1 + 1 + 1 ..., and how deep an entry may be to be written as a script
+const MISTAKES := 100       # then the reader stops
 const MOST_LETTERS := 1000000
 const WIDE := 110
 
@@ -39,6 +41,7 @@ var _run := ""              # where the steps of the event being read belong
 var _loose := []            # comments met inside a statement
 var _bad := false           # the statement being read has a mistake
 var _deep := 0
+var _line_starts := {}      # line -> its first token
 var _token := RegEx.create_from_string("[A-Za-z_][A-Za-z0-9_]*|\\d+\\.\\d+(?:[eE][+-]?\\d+)?|\\d+(?:[eE][+-]?\\d+)?|==|~=|<=|>=|\\.\\.\\.?|[-+*/%#^<>=(){}\\[\\];:,.]")
 
 
@@ -82,7 +85,7 @@ func read(text: String) -> Dictionary:
 	_look_ahead()
 	_i = 0
 	var last = null
-	while _now().k != "eof":
+	while _now().k != "eof" and _found.size() < MISTAKES:
 		_bad = false
 		_loose = []
 		_names = []
@@ -107,6 +110,8 @@ func read(text: String) -> Dictionary:
 			note.append_array(_loose)
 			_add_note(entry, note)
 			last = entry
+	if _found.size() >= MISTAKES:
+		return out
 	if last is Dictionary:
 		_add_note(last, _now().c.map(func(c): return c.v))
 	for wanted in _params_wanted:
@@ -117,7 +122,7 @@ func read(text: String) -> Dictionary:
 
 
 func _say(line: int, text: String, fix: String, at := -1, to := -1) -> void:
-	if _found.size() < 100:
+	if _found.size() < MISTAKES:
 		_found.append({"level": "error", "line": line, "text": text, "fix": fix, "at": at, "to": to})
 
 
@@ -126,9 +131,11 @@ func _wrong(text: String, fix := "", line := 0):
 	if not _bad:
 		var here := _i
 		if line > 0:              # the word that the complaint names, if it stands on that line
-			here = -1
-			for i in _t.size():
-				if _t[i].line == line and (here < 0 or _t[here].k != "eof" and not text.contains(str(_t[here].v)) and text.contains(str(_t[i].v)) and _t[i].k != "op"):
+			here = _line_starts.get(line, _i)
+			for i in range(here + 1, mini(here + 1000, _t.size())):
+				if _t[i].line != line:
+					break
+				if ( _t[here].k != "eof" and not text.contains(str(_t[here].v)) and text.contains(str(_t[i].v)) and _t[i].k != "op"):
 					here = i
 		_say(_t[here].line, text, fix, _t[here].at, _t[here].to)
 	_bad = true
@@ -243,6 +250,9 @@ func _string(text: String, at: int, line: int) -> Array:
 
 # Names of values and own steps may be used before they are declared.
 func _look_ahead() -> void:
+	_line_starts = {}
+	for i in range(_t.size() - 1, -1, -1):
+		_line_starts[_t[i].line] = i
 	_values_known = {}
 	_functions = _known_functions.duplicate(true)
 	for n in _known_values:
@@ -261,11 +271,15 @@ func _look_ahead() -> void:
 			depth += 1
 		elif t.k == "name" and t.v == "end":
 			depth = maxi(0, depth - 1)
+		elif depth == 0 and t.k == "name" and t.v == "own_step_json" and i + 4 < _t.size() and _t[i + 2].k == "text" and _good_name(_t[i + 2].v):
+			var step = _from_json(_t[i + 4])
+			if step.size() == 1 and step[0] is Dictionary and step[0].get("blanks", {}) is Dictionary:
+				_functions[_t[i + 2].v] = step[0].get("blanks", {}).keys()
 		elif depth == 0 and t.k == "name" and t.first and t.v not in RESERVED and _t[i + 1].k == "op" and _t[i + 1].v == "=":
 			_values_known[t.v] = true
 		elif depth == 0 and t.k == "name" and t.v == "local" and _t[i + 1].k == "name":
 			_values_known[_t[i + 1].v] = true
-		elif depth == 0 and t.k == "name" and t.v == "value" and i + 2 < _t.size() and _t[i + 2].k == "text":
+		elif depth == 0 and t.k == "name" and t.v in ["value", "value_json"] and i + 2 < _t.size() and _t[i + 2].k == "text":
 			_values_known[_t[i + 2].v] = true
 
 
@@ -274,7 +288,7 @@ var _values_known := {}
 
 func _to_next_top(from: int) -> void:
 	_i = maxi(_i, from + 1)
-	while _now().k != "eof" and not (_now().first and _now().k == "name" and _now().v in ["event", "function", "event_json"]):
+	while _now().k != "eof" and not (_now().first and _now().k == "name" and _now().v in ["event", "function", "event_json", "own_step_json", "value_json"]):
 		_i += 1
 
 
@@ -310,7 +324,7 @@ func _take_op(v: String) -> bool:
 func _need_op(v: String, fix := "") -> bool:
 	if _take_op(v):
 		return true
-	_wrong("Here should be %s, not %s." % [v, _seen()], fix)
+	_wrong("Here should be \"%s\", not %s." % [v, _seen()], fix if fix != "" or v != ")" else "A bracket was left open before this.")
 	return false
 
 
@@ -348,7 +362,9 @@ func _top(out: Dictionary):
 		if ahead.k == "op" and ahead.v == "(":
 			match _now().v:
 				"event", "on": return _event(out, line)
-				"event_json": return _event_json(out, line)
+				"event_json": return _in_json(out.events, "events.", line)
+				"own_step_json": return _in_json(out.own_steps, "own_steps.", line)
+				"value_json": return _in_json(_values, "values.", line)
 				"value": return _value_entry(line)
 	return _wrong("Only events, own steps and values can stand here, not %s." % _seen(),
 		"Steps belong into an event: event(\"name\", { when = ..., run = function(e) ... end })", line)
@@ -422,23 +438,26 @@ func _steps_of_event() -> Dictionary:
 	return {"k": "steps", "list": list, "note": [beside.note] if beside.has("note") else []}
 
 
-# The entry in such a text, or null. JSON.parse_string would put every mistake into the game's log.
-static func _from_json(e: Dictionary):
+# [what is in such a text], or [] if it can't be read. JSON.parse_string would put every mistake into the game's log.
+static func _from_json(e: Dictionary) -> Array:
 	var json := JSON.new()
-	return json.data if e.k == "text" and json.parse(e.v) == OK and json.data is Dictionary else null
+	return [json.data] if e.k == "text" and json.parse(e.v) == OK else []
 
 
-func _event_json(out: Dictionary, line: int):
+# An event, own step or value that has no form in the script.
+func _in_json(into: Dictionary, path: String, line: int):
 	_next()
 	var args := _arguments()
 	if _bad:
 		return null
-	var data = _from_json(args[1]) if args.size() == 2 and args[0].k == "text" else null
-	if data == null:
+	var data := _from_json(args[1]) if args.size() == 2 and args[0].k == "text" else []
+	if data.is_empty():
 		return _wrong("This has to be a name and an entry in JSON.", "", line)
-	_lines["events." + args[0].v] = line
-	out.events[args[0].v] = data
-	return out.events[args[0].v]
+	if into.has(args[0].v):
+		return _wrong("\"%s\" is there twice." % args[0].v, "Give one another name.", line)
+	_lines[path + args[0].v] = line
+	into[args[0].v] = data[0]
+	return data[0]
 
 
 func _function(out: Dictionary, line: int):
@@ -634,7 +653,9 @@ func _statement(path: String):
 			step["then"] = _block(path + ".then", step)
 			if _is_word("elseif"):
 				_lines[path + ".else.0"] = _now().line
-				var inner = _statement(path + ".else.0")
+				_deep += 1
+				var inner = _statement(path + ".else.0") if _deep <= DEEP else _wrong("This is nested too deeply.")
+				_deep -= 1
 				step["else"] = [inner]
 				return step
 			if _is_word("else"):
@@ -792,7 +813,9 @@ static func _field(n: String) -> String:
 func _call(e: Dictionary, part: String):
 	var n: String = e.f
 	if n == "json":
-		var data = _from_json(e.args[0]) if e.args.size() == 1 else null
+		var data = (_from_json(e.args[0]) + [null])[0] if e.args.size() == 1 else null
+		if not data is Dictionary:
+			data = null
 		return data if data != null else _wrong("This isn't an entry in JSON.", "", e.line)
 	if part == "steps" and _functions.has(n):
 		var step := {"use": n}
@@ -1039,14 +1062,27 @@ func _expression(least := 0) -> Dictionary:
 	if _deep > DEEP:
 		_wrong("This is nested too deeply.")
 	var left := _single()
+	left["h"] = _height(left)
 	while not _bad and (_now().k in ["op", "name"]) and POWER.has(_now().v) and POWER[_now().v] > least:
 		var line: int = _now().line
 		var op: String = _next().v
 		left = {"k": "two", "op": op, "l": left, "r": _expression(POWER[op]), "line": line}
+		left["h"] = _height(left)
+		if left.h > CHAIN:
+			_wrong("This is too long for one line.", "Split it into several conditions or results.")
 	if not _bad and _is_op(".."):
 		_wrong("Texts can't be put together.", "Write the whole text, or one for each case.")
 	_deep -= 1
 	return left
+
+
+# How many levels of parts an expression has. Whoever goes through it later goes one step deeper for each.
+static func _height(e: Dictionary) -> int:
+	var most := 0
+	for part in [e.get("e"), e.get("l"), e.get("r")] + e.get("args", []) + e.get("list", []) + e.get("map", []).map(func(f): return f[1]):
+		if part is Dictionary:
+			most = maxi(most, part.get("h", 1))
+	return most + 1
 
 
 func _single() -> Dictionary:
@@ -1120,6 +1156,7 @@ func _arguments() -> Array:
 
 
 func _table() -> Dictionary:
+	var keys := {}
 	var out := {"k": "table", "list": [], "map": [], "line": _now().line}
 	_next()
 	while not _bad and not _is_op("}"):
@@ -1143,8 +1180,9 @@ func _table() -> Dictionary:
 		if key == null:
 			out.list.append(v)
 		else:
-			if out.map.any(func(f): return f[0] == key):
+			if keys.has(key):
 				_wrong("%s is there twice." % key, "")
+			keys[key] = true
 			out.map.append([key, v])
 		if not _bad and not _is_op("}") and not _take_op(";"):
 			_need_op(",", "Entries are parted by commas.")
@@ -1170,13 +1208,13 @@ func write(parts: Dictionary) -> String:
 	var blocks := []
 	var some := ""
 	for n in values:
-		some += _value_text(n, values[n])
+		some += _or_json(_value_text(n, values[n]), "values", n, values[n])
 	if some != "":
 		blocks.append(some)
 	for n in own:
-		blocks.append(_function_text(n, own[n]))
+		blocks.append(_or_json(_function_text(n, own[n]), "own_steps", n, own[n]))
 	for n in events:
-		blocks.append(_event_text(n, events[n]))
+		blocks.append(_or_json(_event_text(n, events[n]), "events", n, events[n]))
 	return "\n".join(blocks)
 
 
@@ -1188,8 +1226,19 @@ static func _ident(n: String) -> bool:
 	return n.is_valid_ascii_identifier() and not n in RESERVED
 
 
+## The script of one entry, or its JSON if the script would lose something of it.
+func _or_json(text: String, part: String, n: String, e) -> String:
+	return text if text != "" and _reads_as(text, part, n, e) else "%s_json(%s, %s)\n" % [part.trim_suffix("s"), _quoted(n), _quoted(JSON.stringify(e, "", false, true))]
+
+
+static func _is_too_deep(v, room := CHAIN) -> bool:
+	if v is Dictionary:
+		v = v.values()
+	return v is Array and (room <= 0 or v.any(func(x): return _is_too_deep(x, room - 1)))
+
+
 func _value_text(n: String, v) -> String:
-	if not v is Dictionary:
+	if not v is Dictionary or _is_too_deep(v):
 		return ""
 	var note := _comment(v, 0)
 	var rest: Dictionary = v.duplicate()
@@ -1206,20 +1255,20 @@ func _value_text(n: String, v) -> String:
 
 
 func _function_text(n: String, step) -> String:
-	if not step is Dictionary or not _functions.has(n):
+	if not step is Dictionary or not _good_name(n) or not _functions.has(n) or not step.get("blanks") is Dictionary or not step.get("do") is Array or _is_too_deep(step):
 		return ""
 	_names = _functions[n].duplicate()
 	var out := _comment(step, 0)
 	for b in step.blanks:
 		out += "---@param %s %s\n" % [b, str(step.blanks[b])]
-	return out + "function %s(%s)\n%send\n" % [n, ", ".join(_functions[n]), _block_text(step.get("do", []), 1)]
+	return out + "function %s(%s)\n%send\n" % [n, ", ".join(_functions[n]), _block_text(step["do"], 1)]
 
 
 func _event_text(n: String, e) -> String:
 	_names = ["it", "seen", "seen_at"]
 	_cause = "e"
 	var out := ""
-	if e is Dictionary and e.get("when") is Dictionary and e.get("do") is Array:
+	if e is Dictionary and e.get("when") is Dictionary and e.get("do") is Array and not _is_too_deep(e):
 		out = _comment(e, 0) + "event(%s, {\n" % _quoted(n)
 		for key in e:
 			if key == "when":
@@ -1232,19 +1281,17 @@ func _event_text(n: String, e) -> String:
 				out += "  %s = %s,\n" % [_key(key), _plain(e[key])]
 		out += "  run = function(e)\n%s  end,\n})\n" % _block_text(e["do"], 2)
 	_cause = ""
-	if out != "" and _reads_as(out, n, e):
-		return out
-	return "event_json(%s, %s)\n" % [_quoted(n), _quoted(JSON.stringify(e, "", false, true))]
+	return out
 
 
 # The proof that nothing is lost: what was written is read again and compared.
-func _reads_as(text: String, n: String, e: Dictionary) -> bool:
+func _reads_as(text: String, part: String, n: String, e) -> bool:
 	var other = get_script().new()
 	other.setup(words)
 	other._known_values = _values_known.keys()
 	other._known_functions = _functions
 	var got: Dictionary = other.read(text)
-	return got.found.is_empty() and got.events.has(n) and _same(got.events[n], e)
+	return got.found.is_empty() and got[part].has(n) and _same(got[part][n], e)
 
 
 static func _same(a, b) -> bool:

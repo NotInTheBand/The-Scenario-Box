@@ -540,7 +540,7 @@
         "give_up": "The longest wait with `and_wait`.",
         "for": "For `search`: how long they look around.",
         "rounds": "For `patrol`: how often. Left out: without end.",
-        "quiet": "For `hold` and `move`: hold their fire until an enemy is close or shoots at them. Not certain for every army yet."
+        "quiet": "For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet."
       },
       "usual": {"and_wait": false, "give_up": "3:00", "forced": false, "for": "0:45", "quiet": false},
       "least": {"spread": 0, "rounds": 1},
@@ -764,7 +764,7 @@
       "fields": {"protect": "The person.", "how": "`no`, `wounded_only` or `full`, see People."},
       "example": {"protect": "riker", "how": "no"},
       "sentence": "{protect} {how}",
-      "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but not killed", "full": "can't be hurt"}},
+      "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but hardly killed", "full": "can't be hurt"}},
       "under": "Groups",
       "menu": "Protect a person",
       "soon": true
@@ -1121,7 +1121,7 @@
   },
   "protections": {
     "no": "Like any other soldier.",
-    "wounded_only": "Can be badly wounded, but doesn't die of it.",
+    "wounded_only": "Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them.",
     "full": "Nothing hurts them."
   },
   "skills": {

@@ -24,6 +24,7 @@ var map_data                     # format/map_data.gd
 var may_start := Callable()      # gives a sentence if now is no time for this, or ""
 
 var _field
+var _maps                        # maps.gd
 var _war
 var _teams_of: Callable
 var _eye_script: GDScript
@@ -50,8 +51,9 @@ var _why := ""                   # why the thing in hand doesn't fit there
 var _asked := 0.0
 
 
-func setup(load_part: Callable, field_, map_data_, teams_of: Callable) -> bool:
+func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> bool:
 	_field = field_
+	_maps = maps
 	map_data = map_data_
 	_teams_of = teams_of
 	_eye_script = load_part.call("game/eye.gd")
@@ -138,12 +140,13 @@ func start(message: Dictionary) -> void:
 	var scenario: Dictionary = edits.scenario
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var title := str(scenario.get("title", "")).left(80)
-	if not await _field.start(str(scenario.map.code), title):
+	var wrong: String = await _maps.load_map(scenario, title)
+	if wrong != "":
 		if run == _run:
 			_field.leave()
 			await _wait_for_menu()
 			_end()
-			_problem("This map couldn't be loaded.")
+			_problem(wrong)
 		return
 	if run != _run:
 		return

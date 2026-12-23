@@ -62,7 +62,7 @@ func _load_parts() -> bool:
 	library.language = TranslationServer.get_locale().left(2)
 	return not words_list.is_empty() and screens.setup(func(file): return _part("screens/" + file), words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
-		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of)
+		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps)
 
 
 func _part(path: String) -> GDScript:

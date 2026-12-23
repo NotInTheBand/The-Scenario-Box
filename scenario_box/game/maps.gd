@@ -1,0 +1,319 @@
+extends Node
+## Everything around maps that needs the game: which settings a new map can have, the map that a code or
+## those settings give, what a map looks like before it is built, and a battle on drawn land.
+## What it says to the map window is in docs/map.md. The land itself is the work of `country.gd`.
+
+signal told(message: Dictionary)       # to the map window
+signal log_line(text: String)
+
+const NEEDS := {
+	"world/front_stage.gd": ["front", "stage"],
+	"world/arena.gd": ["next_plan"],
+	"world/desert_river_battle.gd": ["disarm", "prepare"],
+	"world/water.gd": ["next_net"],
+	"core/load_slices.gd": ["slice_us"],
+	"modes/campaign_build.gd": ["slice_us"],
+}
+## Settings of a new map: our name, the game's name, its words, and the choices. An empty list of choices is
+## a number whose highest value depends on the size of the map.
+const SETTINGS := [
+	["size", "size", "Size", ["1.1 km", "1.5 km", "2.2 km"], 0],
+	["season", "biome", "Season", ["Winter", "Autumn", "Desert"], 0],
+	["cities", "cities", "Cities", [], 0],
+	["industry", "industrial", "Industrial towns", [], 0],
+	["towns", "towns", "Towns", [], 3],
+	["rivers", "rivers", "Rivers", [], 1],
+	["hills", "high", "Hills", ["None", "Some", "Many"], 1],
+	["woods", "woods", "Woods", ["Few", "Some", "Many"], 1],
+	["starts", "starts", "Starting places", ["Facing each other", "In opposite corners", "Either"], 0],
+	["ground", "ground", "Ground in winter", ["Snow", "Bare and cold"], 0],
+	["time", "time", "Time of day", ["Day", "Dusk"], 0],
+]
+const MOST_SEED := 60466175
+
+var field                       # field.gd
+var maker                       # country.gd
+var asks_later := true          # so that the window can show that it is waiting
+
+var _waiting := {}              # kind of question -> the newest one
+var _answering := false
+var _drawn := {}                # what is to be drawn while a battle is loaded
+var _was := []
+
+
+func setup(load_part: Callable, field_, _map_data = null) -> bool:
+	var script = load_part.call("game/country.gd")
+	if not script is GDScript:
+		return false
+	field = field_
+	maker = script.new()
+	maker.setup(field.script)
+	return true
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## What is needed and the game doesn't have, to show a map or to build a drawn one. A battle on a map from
+## a code does without all of this.
+func missing(to_build := false) -> Array:
+	var out: Array = field.missing(maker.NEEDS, {}, []) + (field.missing(NEEDS, {}, []) if to_build else [])
+	for path in maker.PARTS:
+		var s: GDScript = theirs(path)
+		for n in maker.PARTS[path] if s != null else []:
+			if not s.get_script_constant_map().has(n):
+				out.append(path + ": " + n)
+	return out
+
+
+# --- Questions from the map window -------------------------------------------------------------------
+
+func hear(message: Dictionary) -> void:
+	_waiting[str(message.get("m", ""))] = message
+	if _answering:
+		return
+	_answering = true
+	if asks_later:
+		await field.tree.process_frame
+		await field.tree.process_frame
+	while not _waiting.is_empty():
+		var kind: String = _waiting.keys()[0]
+		var now: Dictionary = _waiting[kind]
+		_waiting.erase(kind)
+		told.emit(_answer(kind, now))
+	_answering = false
+
+
+func _answer(kind: String, message: Dictionary) -> Dictionary:
+	var out := {}
+	var lost := missing()
+	if not lost.is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+		out = _no("This version of Defilade has changed, and The Scenario Box can't show maps in it yet. An update of the mod is needed.")
+	elif kind == "settings":
+		out = {"m": "settings", "rows": rows(message.get("settings", {}))}
+	elif kind == "look_up":
+		out = roll({}, str(message.get("code", "")))
+	elif kind == "roll":
+		out = roll(message.get("settings", {}), str(message.get("code", "")))
+	elif kind == "survey":
+		var got := survey(message.get("map", {}))
+		out = got if got.has("m") else {"m": "surveyed", "survey": got}
+	else:
+		out = _no("The map part doesn't know the message \"%s\"." % kind)
+	if message.has("ask"):
+		out["ask"] = message.ask
+	return out
+
+
+static func _no(text: String) -> Dictionary:
+	return {"m": "problem", "text": text}
+
+
+# --- New maps ----------------------------------------------------------------------------------------
+
+## The choices for a new map. How many towns fit depends on what was chosen already.
+func rows(chosen: Dictionary) -> Array:
+	var out := []
+	var now = _settings(chosen)
+	for r in SETTINGS:
+		if not r[1] in now:
+			continue
+		var choices := []
+		if r[3].is_empty():
+			for i in _most(now, r[1]) + 1:
+				choices.append({"value": i, "text": str(i)})
+		else:
+			for i in r[3].size():
+				choices.append({"value": i, "text": r[3][i]})
+		if choices.size() > 1:
+			out.append({"name": r[0], "text": r[2], "choices": choices, "usual": r[4]})
+	return out
+
+
+## The game lowers what doesn't fit, so ask for a lot and see what is left.
+func _most(settings, field: String) -> int:
+	var s = settings.duplicate()
+	s.set(field, 99)
+	s.fit()
+	return s.get(field)
+
+
+func _settings(chosen: Dictionary):
+	var s = theirs("world/map_gen.gd").Settings.new()
+	for r in SETTINGS:
+		if r[1] in s:
+			var v = chosen.get(r[0], r[4])
+			s.set(r[1], int(v) if v is int or v is float else r[4])
+	var dice = chosen.get("dice", 0)
+	s.seed = clampi(int(dice), 1, MOST_SEED) if (dice is int or dice is float) and dice > 0 else randi_range(1, MOST_SEED)
+	s.fit()
+	return s
+
+
+func _chosen(settings) -> Dictionary:
+	var out := {"dice": settings.seed}
+	for r in SETTINGS:
+		if r[1] in settings:
+			out[r[0]] = settings.get(r[1])
+	return out
+
+
+## A map from settings, or the one a typed code really gives. The game throws the dice again when a map
+## doesn't come out well, so only the code in the answer is the right one to keep.
+func roll(chosen: Dictionary, code := "") -> Dictionary:
+	var gen: GDScript = theirs("world/map_gen.gd")
+	var s = gen.from_code(code.strip_edges().left(60)) if code != "" else _settings(chosen)
+	if s == null:
+		return _no("Defilade doesn't know the map code \"%s\"." % code.left(40))
+	var kept = gen.played(s)
+	return {"m": "rolled", "code": kept.code(), "settings": _chosen(kept), "survey": _survey_of(kept, {})}
+
+
+# --- What a map looks like -----------------------------------------------------------------------------
+
+## The survey of `map` from a scenario, or a "problem" message.
+func survey(map: Dictionary, sides := []) -> Dictionary:
+	var gen: GDScript = theirs("world/map_gen.gd")
+	var s = gen.from_code(str(map.get("code", "")))
+	if s == null:
+		return _no("Defilade doesn't know the map code \"%s\"." % str(map.get("code", "")).left(40))
+	var country = map.get("country")
+	if maker.is_drawn(country):
+		if not _can_draw(s):
+			return _no("Nothing can be drawn on this kind of map: it is one big city.")
+		country = in_order(country, sides)
+	else:
+		country = {}
+	return _survey_of(gen.played(s), country)
+
+
+## Maps that are one city are made in another way, which leaves no room for ours.
+func _can_draw(settings) -> bool:
+	return not settings.get("urban") and not settings.get("east") and not settings.get("wild")
+
+
+func _survey_of(settings, country: Dictionary) -> Dictionary:
+	var gen: GDScript = theirs("world/map_gen.gd")
+	var front = gen.front_for(settings)
+	maker.problems = []
+	if not country.is_empty():
+		var was: Array = gen._switches()
+		gen._set_switches(settings)
+		maker.draw(front, settings, country)
+		gen._restore(was)
+	var out: Dictionary = maker.survey(front, settings)
+	out["code"] = settings.code()
+	out["game"] = version()
+	return out
+
+
+func version() -> String:
+	var s: GDScript = theirs("core/build_stamp.gd")
+	return str(s.get("VERSION")) if s != null and s.get("VERSION") != null else ""
+
+
+## Starting places in the order of the scenario's sides, because the game only counts them. Towns get
+## the name that is shown, if `say` can look it up.
+func in_order(country: Dictionary, sides: Array, say := Callable()) -> Dictionary:
+	var out: Dictionary = maker.usable(country)
+	if out.get("starts") is Dictionary:
+		var names: Array = out.starts.keys()
+		var sorted := {}
+		for side in sides:
+			for n in names:
+				if out.starts[n].get("side") == side:
+					sorted[n] = out.starts[n]
+		for n in names:
+			sorted[n] = out.starts[n]
+		out.starts = sorted
+	if out.get("towns") is Dictionary:
+		for n in out.towns:
+			var shown = out.towns[n].get("name", "")
+			if shown is String and shown.begins_with("@"):
+				shown = say.call(shown) if say.is_valid() else ""
+			out.towns[n]["shown"] = str(shown).left(40) if str(shown) != "" else n.capitalize()
+	return out
+
+
+# --- A battle on drawn land -----------------------------------------------------------------------------
+
+## Loads the map of a scenario, with what is drawn on it. "" once it is there, otherwise why it isn't.
+## Battles and the walk view both start here. `say` looks up a text of the pack. Nothing has to be given
+## back: when this returns, everything is switched as it was.
+func load_map(scenario: Dictionary, title: String, first := 0, second := 1, say := Callable()) -> String:
+	var why := begin(scenario, say)
+	if why != "":
+		return why
+	var loaded: bool = await field.start(str(scenario.map.code), title, first, second)
+	# On other land than the one that was drawn, nothing would be where it should be.
+	if not end() and loaded:
+		return "The drawn land of this map couldn't be built."
+	return "" if loaded else "The map of this scenario couldn't be loaded."
+
+
+## Before the map is loaded. "" if all is well, otherwise why it can't be.
+## The game makes the land from the code and then waits for a moment. In that moment ours takes its place.
+func begin(scenario: Dictionary, say := Callable()) -> String:
+	end()
+	var map: Dictionary = scenario.get("map", {})
+	var sides = scenario.get("sides")
+	if not maker.is_drawn(map.get("country")):
+		return ""
+	var lost := missing(true)
+	if not lost.is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+		return "This version of Defilade has changed, and The Scenario Box can't build drawn maps in it yet. An update of the mod is needed."
+	var s = theirs("world/map_gen.gd").from_code(str(map.get("code", "")))
+	if s == null or not _can_draw(s):
+		return "Nothing can be drawn on this kind of map: it is one big city."
+	_drawn = in_order(map.country, sides.keys() if sides is Dictionary else [], say)
+	var slices: GDScript = theirs("core/load_slices.gd")
+	_was = [slices.slice_us]
+	# The shortest slices there are, so that the game does wait before it builds.
+	slices.slice_us = 1
+	theirs("world/front_stage.gd").front = null
+	field.tree.process_frame.connect(_look)
+	return ""
+
+
+func theirs(path: String) -> GDScript:
+	return field.script(path)
+
+
+func _look() -> void:
+	var stage: GDScript = theirs("world/front_stage.gd")
+	if stage.front == null or not theirs("world/arena.gd").next_plan.is_valid():
+		return
+	var gen: GDScript = theirs("world/map_gen.gd")
+	if gen.active == null:
+		return
+	var country := _drawn
+	_drawn = {}
+	_let_go()
+	maker.draw(stage.front, gen.active, country)
+	for p in maker.problems:
+		log_line.emit("%s: %s" % [p.get("id", p.at), p.text])
+	# What the game took from its own land has to come from ours.
+	theirs("world/desert_river_battle.gd").disarm()
+	theirs("world/water.gd").next_net = []
+	var g: Node = field.game()
+	stage.stage(g, g.cfg, "onemap", gen.active.seed, 0, 0.0)
+
+
+## After the map is loaded, or when it can't be. True if the drawn land is what was built.
+func end() -> bool:
+	var good := _drawn.is_empty()
+	_drawn = {}
+	_let_go()
+	return good
+
+
+func _let_go() -> void:
+	if field != null and field.tree.process_frame.is_connected(_look):
+		field.tree.process_frame.disconnect(_look)
+	if not _was.is_empty():
+		theirs("core/load_slices.gd").slice_us = _was[0]
+		theirs("modes/campaign_build.gd").slice_us = _was[0]
+		_was = []

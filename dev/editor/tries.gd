@@ -1415,6 +1415,17 @@ func _parts_of_a_trigger() -> void:
 	edits.undo()
 	ok("in one step", JSON.stringify(edits.scenario) == before)
 
+	# A text that lies in the file of texts.
+	var words_of: Callable = mission.words_of
+	mission.words_of = func(text: Variant) -> String: return "The bridge fell" if text == "@bridge.fell" else str(text)
+	put.call(a, [{"card": "@bridge.fell"}])
+	desk.choose(["events.parts"])
+	await t._wait(0.3)
+	ok("its blank opens", await _chip("do.0.card") and w.blank._find.text == "The bridge fell")
+	await t.key(KEY_ENTER)
+	ok("looked at and left, a text keeps its place in the file of texts", mission.entry("events.parts").do == [{"card": "@bridge.fell"}])
+	mission.words_of = words_of
+
 
 ## The maker and an assistant at the same trigger.
 func _side_by_side() -> void:

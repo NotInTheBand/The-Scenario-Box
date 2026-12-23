@@ -46,6 +46,7 @@ var _their_mods := {}                 # id -> list, only after both said yes
 var _ready := false
 var _seated := false
 var _sat_for := ""                    # the scenario whose seats that was about
+var _looked_for := ""                 # what my own packs were searched for last
 var _match_open := false
 var _mods_seen := ""
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
@@ -161,6 +162,7 @@ func _forget() -> void:
 	_ready = false
 	_seated = false
 	_sat_for = ""
+	_looked_for = ""
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -293,7 +295,8 @@ func _look_at_mine() -> void:
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
-		if own != pack or scenario != lobby.mark("sbx_scenario"):
+		if own != pack or wanted != _looked_for:
+			_looked_for = wanted
 			pack = own
 			scenario = _own_scenario() if pack != "" else ""
 		state = "ready" if scenario != "" else "missing"

@@ -13,8 +13,10 @@ const MOST_STEPS := 200
 var scenario := {}
 var why := ""               # why the last call did nothing
 
+var mentions                # mentions.gd, for used_by() and for renaming what others name. Set it after setup().
+
 var _data                   # map_data.gd
-var _done := []             # steps: {"id", "text", "touched": [{"path", "had", "was", "has", "now"}], "orders": [{"path", "was", "now", "before"}]}
+var _done := []             # steps: {"id", "text", "by", "request", "touched": [{"path", "had", "was", "has", "now"}], "orders": [{"path", "was", "now", "before"}]}
 var _undone := []
 var _open := {}             # the step being made
 var _open_text := ""        # what the first call inside it would have been called
@@ -115,13 +117,13 @@ func remove(some: Array) -> bool:
 	return true
 
 
-## Only for things of the map: events and groups may name the others.
+## Everything that names it is changed with it, in the same step.
 func rename(id: String, name: String) -> String:
 	var parts: Array = _data.split(id)
 	var e = _here(id)
 	if e == null or parts[1] == name:
 		return "" if e == null else id
-	if parts[0] in _data.SCENARIO_LAYERS:
+	if parts[0] in _data.SCENARIO_LAYERS and mentions == null:
 		return _no("Other parts of the scenario use this name, so it can't be changed here.", "")
 	if not _is_name(name):
 		return _no("Names are small letters, digits and _, and begin with a letter.", "")
@@ -131,10 +133,138 @@ func rename(id: String, name: String) -> String:
 	var to: String = _data.id_of(parts[0], name)
 	var index := layer.keys().find(parts[1])
 	_step("Rename to %s" % name)
+	var others := _rename_mentions(id, name) if parts[0] in _data.SCENARIO_LAYERS else []
+	e = entry(id)
 	_put(id, null)
 	_put(to, e, index)
-	_step_over([id, to])
+	_rename_on_desk(id, to)
+	others.erase(id)
+	_step_over([id, to] + others)
 	return to
+
+
+## Who names this one: [{"id", "spot"}], see mentions.gd.
+func used_by(id: String) -> Array:
+	return mentions.used_by(scenario, id) if mentions != null else []
+
+
+func _rename_mentions(id: String, name: String) -> Array:
+	var changed_ones := {}
+	var all := used_by(id)
+	all.reverse()                   # from the back, so that places inside a text stay right
+	for m in all:
+		if not changed_ones.has(m.id):
+			changed_ones[m.id] = _own_copy(scenario.get(m.id) if m.id == "briefing" else entry(m.id))
+		var spot := _spot_of(m.spot)
+		var into = _inside(changed_ones[m.id], spot.slice(0, -1))
+		if m.get("key") == true:
+			var before: Dictionary = into.duplicate()
+			into.clear()
+			for key in before:
+				into[name if key == spot[-1] else key] = before[key]
+		elif m.has("from"):
+			var text: String = into[spot[-1]]
+			into[spot[-1]] = text.left(m.from) + name + text.substr(m.from + m.letters)
+		else:
+			into[spot[-1]] = name
+	for other in changed_ones:
+		if other == "briefing":
+			_put_at(["briefing"], changed_ones[other])
+		else:
+			_put(other, changed_ones[other])
+	return changed_ones.keys()
+
+
+# Where the maker put the nodes of a trigger.
+func _rename_on_desk(id: String, to: String) -> void:
+	var nodes = _get_at(["desk", "nodes"])
+	if nodes is Dictionary and nodes.has(id):
+		var spots = nodes[id]
+		_put_at(["desk", "nodes", id], null)
+		_put_at(["desk", "nodes", to], spots)
+
+
+# --- Inside one entry. A spot is "do.1.then.0.place", with numbers for the lines of a list, from 0.
+
+## Writes there. The number after the last line of a list adds one. With `insert`, what is there moves on instead of going.
+func put_in(id: String, spot: String, value, insert := false) -> bool:
+	return _in_entry(id, "Change: %s", func(e): return _write_in(e, _spot_of(spot), _plain(value), insert))
+
+
+func take_out(id: String, spot: String) -> bool:
+	return _in_entry(id, "Change: %s", func(e): return _take_from(e, _spot_of(spot)))
+
+
+## Moves a line of a list to before what is at `to` now, also into another list.
+func move_in(id: String, from: String, to: String) -> bool:
+	var a := _spot_of(from)
+	var b := _spot_of(to)
+	return _in_entry(id, "Change: %s", func(e):
+		var value = _inside(e, a)
+		if value == null or not a[-1] is int or not b[-1] is int:
+			return false
+		if b.size() >= a.size() and b.slice(0, a.size()) == a:
+			return a == b           # into itself
+		if not _take_from(e, a):
+			return false
+		var level := a.size() - 1
+		if b.size() > level and b.slice(0, level) == a.slice(0, -1) and b[level] is int and b[level] > a[-1]:
+			b[level] -= 1
+		return _write_in(e, b, value, true))
+
+
+func _in_entry(id: String, text: String, how: Callable) -> bool:
+	var e = _here(id)
+	if e == null:
+		return false
+	var made: Dictionary = _own_copy(e)
+	if not how.call(made):
+		return _no("There is no such spot in %s." % id.left(80), false)
+	_step(text % _called(_data.split(id)[0], e).to_lower())
+	_put(id, made)
+	_step_over([id])
+	return true
+
+
+func _spot_of(text: String) -> Array:
+	return Array(text.split(".", false)).map(func(p: String): return int(p) if p.is_valid_int() else p)
+
+
+func _inside(here, spot: Array):
+	for step in spot:
+		if here is Array and step is int:
+			here = here[step] if step >= 0 and step < here.size() else null
+		else:
+			here = here.get(str(step)) if here is Dictionary else null
+	return here
+
+
+func _write_in(e: Dictionary, spot: Array, value, insert: bool) -> bool:
+	if spot.is_empty():
+		return false
+	var into = _inside(e, spot.slice(0, -1))
+	var last = spot[-1]
+	if into is Dictionary and not into.is_read_only():
+		into[str(last)] = value
+		return true
+	if not into is Array or not last is int or last < 0 or last > into.size():
+		return false
+	if insert or last == into.size():
+		into.insert(last, value)
+	else:
+		into[last] = value
+	return true
+
+
+func _take_from(e: Dictionary, spot: Array) -> bool:
+	if spot.is_empty() or _inside(e, spot) == null:
+		return false
+	var into = _inside(e, spot.slice(0, -1))
+	if into is Array:
+		into.remove_at(spot[-1])
+	else:
+		into.erase(str(spot[-1]))
+	return true
 
 
 # --- Several things
@@ -307,13 +437,14 @@ func place(piece: Dictionary, at: Vector2, degrees := 0.0, mirrored := false, si
 
 # --- Steps
 
-## Everything until finish() becomes one step. A step that is still open is finished first.
-func begin(text := "") -> void:
+## Everything until finish() becomes one step. A step that is still open is finished first. `by` says who makes it, "maker" or
+## "claude", and steps with the same `request` belong to one wish.
+func begin(text := "", by := "maker", request := 0) -> void:
 	if not _open.is_empty():
 		finish()
 	_own = false
 	_open_text = ""
-	_open = {"text": text, "touched": [], "orders": []}
+	_open = {"text": text, "touched": [], "orders": [], "by": by, "request": request}
 
 
 func finish() -> void:
@@ -342,7 +473,8 @@ func finish() -> void:
 			_in_order(o.path, o.was)
 		return
 	_count += 1
-	_done.append({"id": _count, "text": step.text if step.text != "" else _open_text, "touched": step.touched, "orders": step.orders})
+	_done.append({"id": _count, "text": step.text if step.text != "" else _open_text, "touched": step.touched, "orders": step.orders,
+		"by": step.get("by", "maker"), "request": step.get("request", 0)})
 	if _done.size() > MOST_STEPS:
 		_base = _done.pop_front().id
 	_undone = []
@@ -382,6 +514,66 @@ func redo() -> Array:
 	_done.append(step)
 	changed.emit(_ids_of(step))
 	return _ids_of(step)
+
+
+## The number of the last step, 0 when there is none. It stays the same when the step is undone and done again.
+func last_step() -> int:
+	return _done[-1].id if not _done.is_empty() else 0
+
+
+## Is this step part of the scenario now? Not when it was undone.
+func has_step(id: int) -> bool:
+	return _done.any(func(step): return step.id == id)
+
+
+## What was changed after this step, and who did it last: {"groups.guard": "maker"}.
+func since(id: int) -> Dictionary:
+	var out := {}
+	for step in _done:
+		if step.id > id:
+			for one in _ids_of(step):
+				out[one] = step.get("by", "maker")
+	return out
+
+
+## The steps that are part of the scenario now, oldest first: [{"id", "text", "by", "request", "ids"}].
+func steps() -> Array:
+	return _done.map(func(s): return {"id": s.id, "text": s.text, "by": s.get("by", "maker"), "request": int(s.get("request", 0)), "ids": _ids_of(s)})
+
+
+## Takes back one step and leaves all that came after it. This is a new step, so it can be undone as well.
+## What was changed again since stays as it is: {"ids": what is back, "kept": what stayed}.
+func take_back(id: int) -> Dictionary:
+	finish()
+	why = ""
+	var at := _done.find_custom(func(step): return step.id == id)
+	if at < 0:
+		return _no("This step isn't there any more.", {})
+	var step: Dictionary = _done[at]
+	var kept := []
+	begin("Take back: %s" % step.text)
+	for i in range(step.touched.size() - 1, -1, -1):
+		var t: Dictionary = step.touched[i]
+		var now = _get_at(t.path)
+		var ours: bool = _has_at(t.path) == t.has and _written(now) == _written(t.now)
+		# A part that this step began, such as the first group, goes when nothing is left in it.
+		var emptied: bool = not t.was is Dictionary and now is Dictionary and now.is_empty()
+		if not ours and not emptied:
+			if not (now is Dictionary and step.touched.any(func(o): return o.path.size() > t.path.size() and o.path.slice(0, t.path.size()) == t.path)):
+				kept.append(".".join(t.path.map(func(p): return str(p))))
+			continue
+		var index := -1
+		for o in step.orders:
+			if o.path == t.path.slice(0, -1) and o.was is Array:
+				index = o.was.find(t.path[-1])
+		_put_at(t.path, _own_copy(t.was), index)
+		_set_at(t.path, _own_copy(t.was), t.had)
+	var ids := _ids_of(_open)
+	finish()
+	if ids.is_empty():
+		return _no("All of it was changed again since, so nothing was taken back.", {"ids": [], "kept": kept})
+	changed.emit(ids)
+	return {"ids": ids, "kept": kept}
 
 
 func can_undo() -> bool:
@@ -495,7 +687,7 @@ func _movable(some: Array) -> Array:
 
 
 func _may_add(layer: String) -> bool:
-	if not layer in _data.layers() + ["places"]:
+	if not layer in _data.layers() + _data.SCENARIO_LAYERS:
 		return _no("There is no layer called \"%s\"." % layer, false)
 	if _is_country(layer) and not _data.is_drawn(_map(), layer):
 		return _no("%s still come from the map code. Take them over first." % _data.about(layer).get("many", layer), false)
@@ -575,7 +767,11 @@ func _no(text: String, answer):
 
 
 func _print() -> String:
-	return JSON.stringify(_whole(scenario), "", true).sha256_text()
+	return _written(scenario).sha256_text()
+
+
+func _written(value) -> String:
+	return JSON.stringify(_whole(value), "", true)
 
 
 # The same number is 2 here and 2.0 after a file, and its last digits may differ.
@@ -665,7 +861,7 @@ func _in_order(path: Array, names) -> void:
 
 
 func _layer_of(path: Array) -> String:
-	for layer in _data.layers() + ["places"]:
+	for layer in _data.layers() + _data.SCENARIO_LAYERS:
 		if _data.path_of(layer) == path.slice(0, -1):
 			return layer
 	return ""

@@ -77,7 +77,7 @@ func fresh(title: String) -> Dictionary:
 	return {
 		"format": 1, "version": "0.1", "title": title, "map": {"code": ""},
 		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}},
-		"seats": {"first": {"title": "Commander", "side": "west"}}, "places": {}, "groups": {}, "goals": {}, "events": {},
+		"seats": {"first": {"name": "Commander", "side": "west"}}, "places": {}, "groups": {}, "goals": {}, "events": {},
 	}
 
 
@@ -246,6 +246,39 @@ func _too_much(scenario: Dictionary) -> String:
 	if all > limit("map_points") * 2:
 		return "All lines and outlines together have %d points, at most %d." % [all, limit("map_points")]
 	return ""
+
+
+## The people that the whole pack shares.
+func people() -> Dictionary:
+	var shared = _reader.pack.get("people") if _reader != null else null
+	return shared.duplicate(true) if shared is Dictionary else {}
+
+
+func check_name() -> String:
+	return name if name != "" else "mission"
+
+
+## The open scenario in a pack of its own that lies nowhere, for the checker and for dry runs.
+func as_pack(scenario: Dictionary) -> RefCounted:
+	var made = load_part.call("format/reader.gd").new()
+	made.words_list = words_list
+	made.pack = {"format": 1, "languages": ["en"], "scenarios": [check_name()]}
+	made.scenarios = {check_name(): scenario}
+	if _reader != null:
+		for part in ["folder", "language", "files", "texts", "campaigns"]:
+			made.set(part, _reader.get(part))
+		made.pack = _reader.pack.duplicate()
+	return made
+
+
+## What the checker for whole packs says about the open scenario: {"reader", "found"}. The window and an assistant share it.
+func check_all(scenario: Dictionary) -> Dictionary:
+	var reader := as_pack(scenario)
+	var checker: RefCounted = load_part.call("format/checker.gd").new()
+	checker.setup(reader, load_part)
+	checker.check()
+	var file := "scenarios/%s.json" % check_name()
+	return {"reader": reader, "found": reader.found.filter(func(f: Dictionary) -> bool: return f.file == file)}
 
 
 ## How many of these a scenario may have.

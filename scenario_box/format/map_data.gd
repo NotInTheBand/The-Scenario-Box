@@ -14,12 +14,14 @@ const MINE_ROW := 3.6
 const FAR := 100000.0
 
 var w := {}                 # the part "map" of words.json
+var limits := {}            # how much there may be of everything
 
 var _about := {}
 
 
 func setup(words: Dictionary) -> void:
 	w = words.get("map", {})
+	limits = words.get("limits", {})
 	_about = {}
 
 
@@ -135,14 +137,14 @@ func points_of(layer: String, entry: Dictionary) -> PackedVector2Array:
 ## How wide it is: a line across, the others from side to side.
 func width_of(layer: String, entry: Dictionary) -> float:
 	if layer == "places":
-		return 0.0 if entry.has("path") else _number(entry.get("radius"), 30.0) * 2.0
+		return 0.0 if entry.has("path") else clampf(_number(entry.get("radius"), 30.0), 0.0, 10000.0) * 2.0
 	var what := about(layer, entry)
 	var fields: Dictionary = what.get("fields", {})
 	if fields.has("rows"):
 		return clampf(_number(entry.get("rows"), w.fields.rows.usual), 1.0, 5.0) * MINE_ROW
 	if fields.has("radius") or layer == "country.towns":
-		return _number(entry.get("radius"), fields.get("radius", {}).get("usual", 64.0)) * 2.0
-	return _number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0)))
+		return clampf(_number(entry.get("radius"), fields.get("radius", {}).get("usual", 64.0)), 0.0, 10000.0) * 2.0
+	return clampf(_number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0))), 0.0, 10000.0)
 
 
 func middle_of(layer: String, entry: Dictionary) -> Vector2:
@@ -183,7 +185,7 @@ func size_of(building: Dictionary) -> Vector2:
 	var kind := about("buildings", building)
 	if kind.has("section"):
 		return Vector2(kind.section[0] * clampf(_number(building.get("sections"), 1.0), 1.0, 50.0), kind.section[1])
-	return point(building.size) if is_point(building.get("size")) else Vector2.ZERO
+	return point(building.size).abs() if is_point(building.get("size")) else Vector2.ZERO
 
 
 ## Degrees, clockwise from north. A line without `facing` looks to the left of the way from its first point to its last.

@@ -113,12 +113,12 @@
       "craters": { "one": "Crater", "many": "Craters", "shape": "circle", "needs": ["radius"], "fields": { "radius": { "least": 1, "most": 12, "step": 0.5, "usual": 3 } } },
       "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
       "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {
-        "town": { "one": "Town", "many": "Towns", "apart": 300, "needs": ["radius"], "fields": { "radius": { "least": 40, "most": 130, "step": 5, "usual": 64 }, "name": {}, "seed": {} } },
-        "city": { "one": "City", "many": "Cities", "apart": 500, "needs": ["radius"], "fields": { "radius": { "least": 120, "most": 260, "step": 5, "usual": 176 }, "name": {}, "seed": {} } },
-        "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 500, "needs": ["radius"], "fields": { "radius": { "least": 120, "most": 260, "step": 5, "usual": 176 }, "name": {}, "seed": {} } }
+        "town": { "one": "Town", "many": "Towns", "apart": 270, "needs": ["radius"], "fields": { "radius": { "least": 40, "most": 90, "step": 5, "usual": 64 }, "name": {}, "seed": {} } },
+        "city": { "one": "City", "many": "Cities", "apart": 400, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } },
+        "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
       } },
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
-      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 30, "step": 1, "usual": 20 } } },
+      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 } } },
       "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
       "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } }
     },
@@ -135,7 +135,7 @@
       "radius": { "type": "number", "text": "Radius" },
       "width": { "type": "number", "text": "Width" },
       "name": { "type": "text", "text": "Name" },
-      "density": { "type": "percent", "text": "Density", "least": 10, "most": 100, "step": 5, "usual": 70 },
+      "density": { "type": "percent", "text": "Density", "least": 20, "most": 100, "step": 5, "usual": 70 },
       "level": { "type": "number", "text": "Level", "least": 1, "most": 2, "step": 1, "usual": 1 },
       "ramps": { "type": "ramps", "text": "Ramps", "least": 8, "most": 30, "step": 1, "usual": 14 }
     },
@@ -146,6 +146,6 @@
     "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
     "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256,
     "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 8000,
-    "towns": 12, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "pieces": 100
+    "towns": 25, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "pieces": 100
   }
 }

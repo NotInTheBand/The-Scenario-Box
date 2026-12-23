@@ -32,7 +32,7 @@ First byte 1: JSON in plain letters, others written as `\u....`, at most 128 KB.
 
 | From | Message | When |
 | --- | --- | --- |
-| Host | `{"m": "offer", "print", "parcel": {"parcel": 1, "id", "scenario", "title", "version", "needs", "files": [[path, size, sha256]], "print"}}` | On entering, and after each change |
+| Host | `{"m": "offer", "print", "parcel": {"parcel": 1, "id", "scenario", "title", "version", "needs", "files": [[path, size, sha256]], "print"}}` | On entering, after each change, and again every 20 seconds until the player's computer answers |
 | Player | `{"m": "want", "print", "ask": 1 to 255, "files": [numbers in the list]}` | After yes. A new one replaces the old one |
 | Host | piece: 2, `ask` (1 byte), file (2), offset (4), at most 16 KB. Lowest byte first | |
 | Player | `{"m": "got", "print", "ask", "bytes"}` | Every 32 KB and after each file |
@@ -45,7 +45,7 @@ All are text, and everything read from them is checked.
 | Where | Key | Value |
 | --- | --- | --- |
 | Lobby, by the host | `sbx` | `1`, the version of these rules |
-| | `sbx_id`, `sbx_title`, `sbx_print` | id, title (80 letters), first 16 letters of the fingerprint |
+| | `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | id, name of the scenario, title (80 letters), first 16 letters of the fingerprint |
 | Each member | `sbx` | `1:0.3.0`: these rules and the Box's version. Only people with this mark are contacted |
 | | `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, for the others to see. The host goes by the message |
 

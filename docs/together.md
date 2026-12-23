@@ -54,6 +54,8 @@ As JSON over the connections of `send/steam_line.gd`, beside those in sending.md
 
 `story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along.
 
+Names above people work for everyone: a `sign` carries the number the game gave the man, which is the same on every computer, and `joined.gd` finds him by it. Names can't be used for that, because each player may have another language.
+
 ## From the start to the end of a match
 
 1. The host presses Start. The Box makes the list of files again. If something has changed, the others get it first.

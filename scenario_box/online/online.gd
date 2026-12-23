@@ -87,7 +87,9 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	story.post = room.post
 	story.picture = func() -> Array: return battle.picture()
 	story.seat_of = room.seat_of
-	story.show.connect(show.emit)
+	story.show.connect(func(message: Dictionary) -> void:
+		match_.hear(message)
+		show.emit(message))
 	story.clock.connect(func(time: float) -> void:
 		_clock = time
 		_heard = 0.0)

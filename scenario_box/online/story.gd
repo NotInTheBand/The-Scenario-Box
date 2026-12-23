@@ -16,7 +16,7 @@ const KINDS := {
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "ink": "text"}, "look": {"place": "text", "text": "text"},
-	"sign": {"who": "text", "on": "yes"},
+	"sign": {"who": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
 

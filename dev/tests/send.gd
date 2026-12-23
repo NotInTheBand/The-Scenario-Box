@@ -253,6 +253,26 @@ func test_line_breaks_and_resumes() -> void:
 	is_true(t3.state == "lost", "gives up when the host is gone: " + t3.state)
 
 
+# What was on its way when a connection broke off doesn't come any more, although both are there again.
+func test_lost_on_the_way() -> void:
+	var folder := big_pack(3, 200, "5.0"); var r = open_pack(folder)
+	var g = giver(parcel_gd.list_of(r, "bridge"), r); var t = taker(31)
+	g.offer(31); cut = true; run(g, {31: t}, 3.0); cut = false
+	run(g, {31: t}, 30.0)
+	is_true(t.state == "offered", "an offer that got lost comes again: \"%s\"" % t.state)
+	t.yes(true); run(g, {31: t}, 60.0, func(): return t.state == "ready")
+	is_true(t.media_missing and not t._wanted.is_empty(), "ready, and the voices are on their way")
+	cut = true; run(g, {31: t}, 5.0); cut = false
+	run(g, {31: t}, 60.0)
+	is_true(not t.media_missing, "they go on")
+	folder = big_pack(3, 200, "5.1"); r = open_pack(folder); g = giver(parcel_gd.list_of(r, "bridge"), r); t = taker(32); g.offer(32)
+	run(g, {32: t}, 5.0, func(): return t.state == "offered"); t.yes(true); run(g, {32: t}, 60.0, func(): return t.state == "ready")
+	cut = true; run(g, {32: t}, 200.0); cut = false
+	is_true(t.state == "ready" and t.media_missing and t._wanted.is_empty(), "without an answer the match still goes, and the voices can be asked for: " + t.state)
+	t.get_media(); run(g, {32: t}, 30.0)
+	is_true(not t.media_missing, "which works")
+
+
 func test_host_changes_it() -> void:
 	var r = open_pack(big_pack(3, 100, "1.0")); var p: Dictionary = parcel_gd.list_of(r, "bridge")
 	var r2 = open_pack(big_pack(3, 100, "1.1")); var p2: Dictionary = parcel_gd.list_of(r2, "bridge")

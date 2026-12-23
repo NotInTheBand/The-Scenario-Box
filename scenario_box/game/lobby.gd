@@ -233,8 +233,9 @@ func _look() -> void:
 		return
 	if not i_am_host() and not _said_open and _lb.joinable_now():
 		_match_up()
-	if _lb.state == "open":
+	if _lb.state in ["open", "starting"]:       # Steam may leave out "open" between two matches
 		_said_open = false
+	if _lb.state == "open":
 		_started = false
 	changed.emit()
 
@@ -250,7 +251,8 @@ func _out(why: String) -> void:
 
 
 func _match_up() -> void:
-	if not _said_open and ours != 0 and not i_am_host():
+	# At the game's own door, nobody can go in yet. `_look` asks again.
+	if not _said_open and ours != 0 and not i_am_host() and _lb.joinable_now():
 		_said_open = true
 		match_is_open.emit()
 

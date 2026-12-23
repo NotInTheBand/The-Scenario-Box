@@ -55,7 +55,10 @@ static func read(b: PackedByteArray) -> Dictionary:
 				return {}
 		elif c == 0x5d or c == 0x7d:
 			deep -= 1
+	var words := b.slice(1).get_string_from_ascii()
+	if "\\u0000" in words.replace("\\\\", ""):     # the engine would complain about each
+		return {}
 	var json := JSON.new()
-	if json.parse(b.slice(1).get_string_from_ascii()) != OK or not json.data is Dictionary or not json.data.get("m") is String or json.data.m == "piece":
+	if json.parse(words) != OK or not json.data is Dictionary or not json.data.get("m") is String or json.data.m == "piece":
 		return {}
 	return json.data

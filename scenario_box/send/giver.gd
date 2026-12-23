@@ -8,6 +8,7 @@ const LOBBY_ALL := 600 * 1024        # and for all of them
 const BATTLE_ALL := 32 * 1024        # while a battle runs
 const WINDOW := 128 * 1024
 const WINDOW_BATTLE := 32 * 1024
+const OFFER_AGAIN := 20.0           # seconds without any answer until the offer is sent once more. A connection that broke off may have lost it
 const MOST_TIMES := 3                # how often a player may fetch the whole parcel
 
 var letters
@@ -30,7 +31,7 @@ func setup(new_parcel: Dictionary) -> void:      # also when the host picks anot
 
 
 func offer(id: int) -> void:
-	guests[id] = {"ask": 0, "queue": [], "at": 0, "sent": 0, "got": 0, "asked": 0, "fetched": 0, "tokens": 0.0, "state": "offered", "told": false}
+	guests[id] = {"ask": 0, "queue": [], "at": 0, "sent": 0, "got": 0, "asked": 0, "fetched": 0, "tokens": 0.0, "state": "offered", "told": false, "quiet": 0.0}
 
 
 func leave(id: int) -> void:
@@ -42,14 +43,15 @@ func hear(from: int, bytes: PackedByteArray) -> void:
 		return
 	var g: Dictionary = guests[from]
 	var d: Dictionary = letters.read(bytes)
-	if d.get("print") != parcel.print:           # about a parcel that isn't offered any more, or nonsense
+	if not d.get("print") is String or d.print != parcel.print:           # about a parcel that isn't offered any more, or nonsense
 		return
 	match d.m:
 		"want":
 			_want(g, d)
 		"got":
 			var n = d.get("bytes")
-			if (n is float or n is int) and d.get("ask") == g.ask and n > g.got and n <= g.sent:
+			var ask = d.get("ask")
+			if (n is float or n is int) and (ask is float or ask is int) and ask == g.ask and n > g.got and n <= g.sent:
 				g.got = int(n)
 		"state":
 			if d.get("state") in ["asked", "no", "getting", "checking", "ready", "refused"]:
@@ -70,6 +72,10 @@ func tick(seconds: float) -> void:
 		var g: Dictionary = guests[id]
 		if not g.told:
 			g.told = post.call(id, letters.text({"m": "offer", "print": parcel.print, "parcel": parcel}))
+			g.quiet = 0.0
+		elif g.state == "offered":
+			g.quiet += seconds
+			g.told = g.quiet < OFFER_AGAIN
 		g.tokens = minf(g.tokens + LOBBY_EACH * seconds, LOBBY_EACH * 0.25)
 	# Round and round, one piece each, so that nobody waits for somebody else's large file.
 	var idle := 0

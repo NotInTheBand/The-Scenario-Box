@@ -189,6 +189,8 @@ When the saved war isn't what it was before, the game layer adds a `warning` in 
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 
+While the game's own pause menu is open, the screens show a bar above it. `main.gd` calls `screens.pause(open)` for that. Its buttons send the same `again` and `leave` as the closing screen, and only when the player is alone.
+
 ## One battle, from start to end
 
 1. Screens `start`. The game layer reads and checks the scenario, loads the map, places the groups.

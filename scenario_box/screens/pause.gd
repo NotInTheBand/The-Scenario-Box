@@ -1,0 +1,209 @@
+extends CanvasLayer
+## What a scenario adds while the game's own pause menu is open: a bar above it, and behind the bar what was said so far
+## and the goals. The game's menu fills the middle of the window, so the bar stays at the top edge.
+
+signal again
+signal leave
+
+## Above the game's pause menu, below the pages that open from it.
+const LAYER := 47
+
+var look: RefCounted
+## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
+## `alone`: only then this player may start over or leave from here.
+var told := {}
+
+var _root: Control
+var _bar: HBoxContainer
+var _sheet: Control
+var _close: Button
+
+
+func _ready() -> void:
+	layer = LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	var pane: PanelContainer = look.pane(9, look.GOLD)
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pane.offset_top = 14
+	_root.add_child(pane)
+	_bar = look.row(10)
+	pane.add_child(_bar)
+	_fill_bar()
+
+
+func _fill_bar() -> void:
+	_empty(_bar)
+	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600)
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.custom_minimum_size.x = minf(name.get_minimum_size().x + 200.0, 360.0)
+	_bar.add_child(look.gap(0, 8))
+	_bar.add_child(name)
+	_button("pause.told", open)
+	if told.alone:
+		_button("pause.again", _ask.bind("pause.again_sure", again))
+		_button("pause.leave", _ask.bind("pause.leave_sure", leave))
+
+
+# "No" lies where the last button was, so a double click does no harm.
+func _ask(question: String, does: Signal) -> void:
+	_empty(_bar)
+	var words: Label = look.label(look.say(question), 15, look.WARN, 600)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bar.add_child(look.gap(0, 8))
+	_bar.add_child(words)
+	_button("pause.yes", func() -> void:
+		_empty(_bar)
+		does.emit())
+	_button("pause.no", _fill_bar)
+
+
+# The keys belong to the game's menu, so nothing in the bar takes the focus from it.
+func _button(key: String, does: Callable) -> void:
+	var made: Button = look.button(look.say(key))
+	made.focus_mode = Control.FOCUS_NONE
+	made.set_meta("key", key)
+	made.pressed.connect(does)
+	_bar.add_child(made)
+
+
+func _empty(what: Control) -> void:
+	for child in what.get_children():
+		what.remove_child(child)
+		child.queue_free()
+
+
+func is_sheet_open() -> bool:
+	return _sheet != null
+
+
+func open() -> void:
+	if _sheet != null:
+		return
+	_bar.get_parent().hide()
+	_sheet = Control.new()
+	_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_sheet)
+	var dim := ColorRect.new()
+	dim.color = Color(0.015, 0.02, 0.025, 0.8)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sheet.add_child(dim)
+	var pane: PanelContainer = look.pane(32, look.GOLD)
+	pane.set_anchors_preset(Control.PRESET_VCENTER_WIDE)
+	pane.anchor_left = 0.5
+	pane.anchor_right = 0.5
+	pane.offset_left = -520
+	pane.offset_right = 520
+	pane.offset_top = 70
+	pane.offset_bottom = -70
+	pane.anchor_top = 0.0
+	pane.anchor_bottom = 1.0
+	_sheet.add_child(pane)
+	var all: VBoxContainer = look.column()
+	pane.add_child(all)
+	var name: Label = look.heading("%s  ·  %s" % [told.title, look.clock(told.time)], look.GOLD)
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	all.add_child(name)
+	all.add_child(look.gap(22))
+	var halves: HBoxContainer = look.row(48)
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(halves)
+	_goals(_part(halves, "goals.title", 340))
+	var said: ScrollContainer = _part(halves, "pause.said", 0)
+	_said(said)
+	all.add_child(look.gap(22))
+	_close = look.button(look.say("pause.close"), true)
+	_close.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_close.pressed.connect(close)
+	all.add_child(_close)
+	_close.grab_focus.call_deferred()
+	# What was said last is what somebody missed.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(said):
+		said.scroll_vertical = int(said.get_v_scroll_bar().max_value)
+
+
+func close() -> void:
+	if _sheet != null:
+		_sheet.queue_free()
+		_sheet = null
+		_bar.get_parent().show()
+
+
+func _part(into: Control, key: String, wide: float) -> ScrollContainer:
+	var both: VBoxContainer = look.column(12)
+	both.custom_minimum_size.x = wide
+	if wide == 0.0:
+		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	into.add_child(both)
+	both.add_child(look.heading(look.say(key)))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	both.add_child(scroll)
+	return scroll
+
+
+func _goals(into: ScrollContainer) -> void:
+	var list: VBoxContainer = look.column(12)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	into.add_child(list)
+	if told.goals.is_empty():
+		list.add_child(look.label(look.say("pause.no_goals"), 15, look.FAINT))
+	for goal in told.goals:
+		var row: HBoxContainer = look.row(12)
+		row.add_child(look.mark(goal.state, {done = look.GOOD, failed = look.THEIRS}.get(goal.state, look.GOLD), 18))
+		var both: VBoxContainer = look.column(1)
+		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		both.add_child(look.paragraph(goal.text, 4, 16, look.INK if goal.state == "open" else look.SOFT))
+		if goal.get("optional", false):
+			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
+		row.add_child(both)
+		list.add_child(row)
+
+
+func _said(into: ScrollContainer) -> void:
+	var list: VBoxContainer = look.column(12)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	into.add_child(list)
+	if told.said.is_empty():
+		list.add_child(look.label(look.say("pause.nothing_said"), 15, look.FAINT))
+	for line in told.said:
+		var row: HBoxContainer = look.row(14)
+		var when: Label = look.label(look.clock(line.time), 14, look.FAINT)
+		when.custom_minimum_size.x = 44
+		when.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(when)
+		var both: VBoxContainer = look.column(1)
+		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		both.add_child(look.label(line.name, 13, line.colour, 640))
+		both.add_child(look.paragraph(line.text, 40, 16))
+		row.add_child(both)
+		list.add_child(row)
+
+
+# While the sheet is open, Escape closes only the sheet, and no key reaches the menu behind it.
+func _input(event: InputEvent) -> void:
+	if _sheet == null or not event is InputEventKey:
+		return
+	if event.pressed:
+		match event.keycode:
+			KEY_ESCAPE:
+				close()
+			KEY_UP, KEY_DOWN, KEY_PAGEUP, KEY_PAGEDOWN:
+				var far := 60 if event.keycode in [KEY_UP, KEY_DOWN] else 400
+				for scroll in _sheet.find_children("*", "ScrollContainer", true, false):
+					scroll.scroll_vertical += far if event.keycode in [KEY_DOWN, KEY_PAGEDOWN] else -far
+	if is_inside_tree() and not event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_key_input(_event: InputEvent) -> void:
+	if _sheet != null:
+		get_viewport().set_input_as_handled()

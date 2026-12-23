@@ -34,9 +34,9 @@ Without a briefing of its own a scenario starts straight away. With others the b
 
 1. Title, then goals at the right, talks at the bottom, notices at the top, names above people.
 2. A choice shows its answers, how long there is, and what counts if nobody answers.
-3. The game's own pause menu leads to the main menu.
-
-Still rough: a missed talk can't be read again, and nothing leads from the pause back to the page or to the start of the mission.
+3. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it.
+4. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
+5. The game's own menu still leads to the main menu.
 
 ## 4. The end
 

@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -22,6 +22,10 @@ var _talk: CanvasLayer
 var _signs: CanvasLayer
 var _ending: CanvasLayer
 var _briefing: CanvasLayer
+var _pause: CanvasLayer
+## What was said and answered in this battle, for the pause: [{time, name, text, colour}].
+var _said_so_far := []
+var _asked := {}
 var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
 var _together: CanvasLayer
@@ -213,6 +217,9 @@ func end_scenario() -> void:
 	_ending = null
 	_remove(_briefing)
 	_briefing = null
+	pause(false)
+	_said_so_far = []
+	_asked = {}
 	_play = {}
 
 
@@ -224,6 +231,43 @@ func tick(battle_time: float) -> void:
 			_waiting("")
 	if _talk != null:
 		_talk.tick(battle_time)
+
+
+## Whether the game's own pause menu is open. `main.gd` says it in every frame.
+func pause(open: bool) -> void:
+	var wanted := open and _talk != null and _ending == null and _briefing == null and _wait == null
+	if (_pause != null) == wanted:
+		return
+	_remove(_pause)
+	_pause = null
+	if not wanted:
+		return
+	var goals: Array = _talk._goals.values()
+	goals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("order", 0) < b.get("order", 0))
+	_pause = _scripts.pause.new()
+	_pause.look = look
+	_pause.told = {title = _words(_table(_play.get("data")).get("title", "")), time = _talk.now, goals = goals, said = _said_so_far, alone = _play.get("alone", true)}
+	_pause.again.connect(func() -> void: said.emit({m = "again"}))
+	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "page"}))
+	add_child(_pause)
+
+
+func _note_said(message: Dictionary, name: String, text: String, colour: Color) -> void:
+	if text != "":
+		_said_so_far.append({time = float(message.get("t", _talk.now)), name = name, text = text, colour = colour})
+		if _said_so_far.size() > 300:
+			_said_so_far.pop_front()
+
+
+func _note_answer(message: Dictionary) -> void:
+	var choices: Array = _asked.get("choices") if _asked.get("choices") is Array else []
+	var choice := int(message.get("choice", 0))
+	if int(message.get("ask", -1)) != int(_asked.get("ask", -2)) or choice < 1 or choice > choices.size():
+		return
+	var by := str(message.get("by", ""))
+	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
+	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
+	_note_said(message, who, _words(choices[choice - 1]), look.GOLD)
 
 
 ## Returns false for a message we don't know, so that the caller can log it once.
@@ -261,12 +305,16 @@ func show(message: Dictionary) -> bool:
 		"card":
 			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
 		"line":
-			_talk.show_line(_line(message))
+			var line := _line(message)
+			_talk.show_line(line)
+			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
 			_talk.end_line()
 		"ask":
+			_asked = message
 			_ask(message)
 		"answered":
+			_note_answer(message)
 			_talk.close_ask()
 		"goal":
 			_talk.show_goal(_goal(message))

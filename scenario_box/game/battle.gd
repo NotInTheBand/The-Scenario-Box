@@ -1087,6 +1087,7 @@ static func winner_of(message: Dictionary, teams: Dictionary) -> int:
 # The same scenario from the start, on the ground that is already there.
 func _again() -> void:
 	is_ = Is.LOADING
+	field.close_pause_menu()
 	_run += 1
 	var run := _run
 	get_tree().paused = false
@@ -1103,6 +1104,7 @@ func _again() -> void:
 
 func _leave(then: String) -> void:
 	is_ = Is.LEAVING
+	field.close_pause_menu()
 	_run += 1
 	get_tree().paused = false
 	_let_go_of_engine()

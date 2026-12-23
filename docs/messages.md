@@ -144,7 +144,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
 
-From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. Where they are, the screens ask with `where("person", who)`.
+From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. `to` is a side, a seat or `"everyone"`, and the same person can have one sign for each. Without `to` it is for the player at this computer. Where they are, the screens ask in every frame with `where("person", who)`, which `begin_scenario` gets.
 
 ## Screens to engine: what a player does
 

@@ -17,7 +17,7 @@ func remember() -> bool:
 	_before = _print_of(file)
 	_copy = ""
 	if _before == "":
-		return true
+		return not FileAccess.file_exists(file)
 	DirAccess.make_dir_recursive_absolute(copies)
 	_copy = copies.path_join("%s.json" % _before.left(16))
 	if _print_of(_copy) != _before:

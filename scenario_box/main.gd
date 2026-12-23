@@ -267,7 +267,7 @@ func _told(message: Dictionary) -> void:
 func _begin_screens() -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": true, "host": true, "words": _reader.words, "picture": _picture})
+		"seat": _playing.seat, "alone": true, "host": true, "words": _reader.words, "picture": _picture, "where": battle.where})
 
 
 func _left(message: Dictionary) -> void:

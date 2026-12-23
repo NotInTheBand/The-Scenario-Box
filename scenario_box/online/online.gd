@@ -1,0 +1,280 @@
+extends Node
+## Puts the parts of playing together into one: the lobby (game/lobby.gd), what happens in it (room.gd), sending (send/),
+## the story for everyone (story.gd) and a match on another computer (game/joined.gd). main.gd talks to this one only.
+
+signal window(message: Dictionary)   # for the window: lobbies, room, out, note
+signal start(message: Dictionary)    # the host's battle: pack, scenario, seat, seats
+signal joined(message: Dictionary)   # a match on another computer: loading, in, left, problem, and "entering" with pack, scenario, seat
+signal show(message: Dictionary)     # the host's story, for the screens here
+signal clock(time: float)            # battle time of the host, for the screens here
+signal to_engine(message: Dictionary)
+signal arrived                       # in a lobby of ours, also by an invitation
+signal log_line(text: String)
+
+const SHOW_EVERY := 0.25
+
+var works := false
+var why_not := ""
+
+var lobby
+var room
+var story
+var match_                           # game/joined.gd
+var store
+var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
+var battle                           # battle.gd
+
+var _view := {}
+var _known := false
+var _next := 0.0
+var _clock := 0.0
+var _heard := 0.0
+var _here := false                   # the host knows that this computer is in the battle
+
+
+## `mine_with`: (id) -> folders of packs with it.
+func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
+	var parts := {}
+	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
+			"send/taker.gd", "send/steam_line.gd", "format/checker.gd"]:
+		parts[path] = load_part.call(path)
+		if not parts[path] is GDScript:
+			return false
+	battle = battle_
+	store = store_
+	open_pack = open_pack_
+	lobby = parts["game/lobby.gd"].new()
+	lobby.field = battle.field
+	add_child(lobby)
+	match_ = parts["game/joined.gd"].new()
+	match_.field = battle.field
+	match_.war = battle.war
+	match_.maps = battle.maps
+	match_.lobby = lobby
+	match_.told.connect(_match_told)
+	match_.log_line.connect(log_line.emit)
+	add_child(match_)
+	room = parts["online/room.gd"].new()
+	room.lobby = lobby
+	room.parcels = parts["send/parcel.gd"]
+	room.letters = parts["send/letters.gd"]
+	room.line = parts["send/steam_line.gd"].new()
+	room.giver = parts["send/giver.gd"].new()
+	room.giver.letters = room.letters
+	room.taker = parts["send/taker.gd"].new()
+	room.taker.letters = room.letters
+	room.taker.parcels = room.parcels
+	room.taker.store = store
+	room.taker.check = func(folder: String, scenario: String, absent: Array) -> String:
+		var r = load_part.call("format/reader.gd").new()
+		r.words_list = words_list
+		r.absent = absent
+		var checker = parts["format/checker.gd"].new()
+		if r.open(folder):
+			checker.setup(r, load_part)
+			checker.check()
+		for f in r.found:
+			if f.level == "error" and (not f.file.begins_with("scenarios/") or f.file.get_file().get_basename() == scenario):
+				return "%s: %s" % [f.file, f.text]
+		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
+	room.same = parts["online/same.gd"].new()
+	room.open_pack = open_pack
+	room.mine_with = mine_with
+	room.sides_of = battle.teams_of
+	room.box_version = version
+	room.said.connect(_room_said)
+	story = parts["online/story.gd"].new()
+	story.post = room.post
+	story.picture = func() -> Array: return battle.picture()
+	story.seat_of = room.seat_of
+	story.show.connect(show.emit)
+	story.clock.connect(func(time: float) -> void:
+		_clock = time
+		_heard = 0.0)
+	story.answer.connect(to_engine.emit)
+	lobby.entered.connect(func() -> void:
+		room.enter()
+		_view = {}
+		_next = 0.0
+		arrived.emit())
+	lobby.left.connect(_left)
+	lobby.failed.connect(func(why: String) -> void: window.emit({"m": "note" if is_in() else "out", "text": why}))
+	lobby.match_is_open.connect(room.match_open)
+	return true
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## Looks once whether this version of the game has all it takes. Without it, only playing together is off.
+func look() -> String:
+	var lost: Array = lobby.missing()
+	works = lost.is_empty()
+	why_not = "" if works else "This version of Defilade has changed, and The Scenario Box can't play together in it yet. An update of the mod is needed."
+	if not works:
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+	lobby.set_process(works)
+	return why_not
+
+
+## The mods that run: [{"id", "name", "version", "folder"}]. Once is enough, because they can't change while the game runs.
+func know_mods(mods: Array) -> void:
+	if not _known:
+		_known = true
+		room.same.begin(mods)
+
+
+## The window is new and knows nothing yet.
+func show_again() -> void:
+	_view = {}
+	_next = 0.0
+
+
+func is_in() -> bool:
+	return lobby.ours != 0
+
+
+## In a match with others, or on the way into one.
+func is_playing() -> bool:
+	return is_in() and room.running
+
+
+func is_host() -> bool:
+	return lobby.i_am_host()
+
+
+## The scenario in use, which must not be cleaned up.
+func busy() -> Array:
+	return [room.taker.parcel.print.left(16)] if not room.taker.parcel.is_empty() else []
+
+
+# --- From the window ----------------------------------------------------------------------------------------------
+
+func hear(message: Dictionary) -> void:
+	match message.m:
+		"find":
+			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
+		"open":
+			room.open(message.pack, message.scenario, message.kind)
+		"choose":
+			room.choose(message.pack, message.scenario)
+		"join":
+			lobby.join(message.lobby)
+		"leave_lobby":
+			lobby.leave()
+		"invite":
+			lobby.invite()
+		"say":
+			lobby.say(message.text)
+		"sit":
+			room.sit(message.seat)
+		"ready_mark":
+			room.set_ready(message.on)
+		"start_together":
+			var why: String = room.start()
+			if why != "":
+				window.emit({"m": "note", "text": why})
+		"get":
+			room.taker.yes(message.media)
+		"get_not":
+			room.taker.no()
+		"get_media":
+			room.taker.get_media()
+		"compare_mods":
+			room.share_mods()
+	_next = 0.0
+
+
+# --- Battle ---------------------------------------------------------------------------------------------------------
+
+## The host's battle, before it is started. `seats`: those of the others who are expected.
+func begin_host(scenario: Dictionary, seats: Array) -> void:
+	story.begin(scenario)
+	story.expected = seats.duplicate()
+
+
+## Whether the host's battle may be set up: the others are in, or the game doesn't wait any longer.
+func may_go_on() -> bool:
+	return not is_in() or lobby.match_runs()
+
+
+## What the engine says. False if it isn't for the player at this computer.
+func pass_on(message: Dictionary, seat: String) -> bool:
+	if not is_playing() or not is_host():
+		return true
+	story.pass_on(message)
+	return story.is_for(message, seat)
+
+
+func choose(ask: int, choice: int) -> void:
+	story.choose(ask, choice)
+
+
+## The host's battle is over, or didn't begin.
+func battle_over() -> void:
+	if is_host():
+		story.end()
+		room.match_over()
+
+
+func leave_match() -> void:
+	match_.leave()
+
+
+func _match_told(message: Dictionary) -> void:
+	if message.m == "in":
+		_here = false
+		_heard = 0.0
+	if message.m in ["left", "problem"]:
+		story.end()
+		room.match_over()
+	joined.emit(message)
+
+
+func _room_said(message: Dictionary) -> void:
+	match message.m:
+		"problem":
+			window.emit({"m": "note" if is_in() else "out", "text": message.text})
+		"play_host":
+			start.emit(message)
+		"play_guest":
+			var r = open_pack.call(message.pack)
+			var s: Dictionary = r.for_play(message.scenario) if r != null else {}
+			if s.is_empty():
+				room.match_over()
+				window.emit({"m": "note", "text": "This scenario can't be read any more."})
+				return
+			story.begin(s, lobby.host())
+			joined.emit({"m": "entering", "pack": message.pack, "scenario": message.scenario, "seat": message.seat})
+			match_.go(s, r.words)
+		"heard":
+			story.hear(message.from, message.message)
+
+
+func _left(why: String) -> void:
+	story.end()
+	room.leave()
+	_view = {}
+	window.emit({"m": "out", "text": why})
+
+
+func _process(seconds: float) -> void:
+	if not is_in():
+		return
+	room.tick(seconds, is_playing())
+	if is_playing() and is_host():
+		story.tick_host(seconds, battle.time(), room.others())
+	elif match_.is_ == match_.Is.IN:
+		if not _here:
+			_here = story.here()
+		# Between two news from the host the clock goes on by itself, but never far: the host may be in a pause.
+		_heard += seconds
+		clock.emit(_clock + minf(_heard, 0.6))
+	_next -= seconds
+	if _next <= 0.0:
+		_next = SHOW_EVERY
+		var now: Dictionary = room.view()
+		if now != _view:
+			_view = now
+			window.emit({"m": "room", "view": now})

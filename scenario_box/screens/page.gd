@@ -15,6 +15,8 @@ signal play(pack: String, scenario: String)
 signal closed
 ## The player wants to make a scenario of their own.
 signal build
+## Lobbies of our own, with others.
+signal together
 ## Only for what came from another player.
 signal keep(pack: String, yes: bool)
 signal delete(pack: String)
@@ -79,6 +81,9 @@ func _ready() -> void:
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	var others: Button = look.button(look.say("page.together"))
+	others.pressed.connect(func() -> void: together.emit())
+	foot.add_child(others)
 	var own: Button = look.button(look.say("page.build"))
 	own.pressed.connect(func() -> void: build.emit())
 	foot.add_child(own)

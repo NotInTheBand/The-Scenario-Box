@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together"]
 
 var look: RefCounted
 
@@ -17,6 +17,7 @@ var _talk: CanvasLayer
 var _signs: CanvasLayer
 var _ending: CanvasLayer
 var _sheet: CanvasLayer
+var _together: CanvasLayer
 var _entries := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
@@ -47,6 +48,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.entries = entries
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
+		_page.together.connect(func() -> void: said.emit({m = "together"}))
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
@@ -66,6 +68,41 @@ func close_page() -> void:
 
 func page_is_open() -> bool:
 	return _page != null
+
+
+## The window for playing together (together.gd). `blocked`: why that isn't possible.
+func show_together(entries: Array, blocked := "") -> void:
+	close_together()
+	_together = _scripts.together.new()
+	_together.look = look
+	_together.entries = entries
+	_together.blocked = blocked
+	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	add_child(_together)
+
+
+func close_together() -> void:
+	_remove(_together)
+	_together = null
+
+
+func together_is_open() -> bool:
+	return _together != null
+
+
+## What the window shows: lobbies, room, out, note. Without a window, nothing happens.
+func tell_together(message: Dictionary) -> void:
+	if _together == null:
+		return
+	match message.m:
+		"lobbies":
+			_together.lobbies(message.list)
+		"room":
+			_together.room(message.view)
+		"out":
+			_together.out(message.text)
+		"note":
+			_together.note(message.text)
 
 
 func begin_scenario(play: Dictionary) -> void:

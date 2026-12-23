@@ -12,6 +12,7 @@ var walk: Node             # the walk view of the map editor
 var menu: Node
 var editor: Node           # the map editor's window
 var library: RefCounted
+var online: Node           # playing together
 var store: RefCounted      # what came from other players
 var words_list := {}
 
@@ -36,6 +37,7 @@ func _mod_init(the_api) -> void:
 	menu.text = screens.look.say("menu.button")
 	menu.opened.connect(_open_page)
 	screens.said.connect(_said)
+	_connect_online()
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(api.log_info)
@@ -58,7 +60,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -68,6 +70,7 @@ func _load_parts() -> bool:
 	editor = _part("screens/editor/editor.gd").new()
 	editor.home = api.mod_dir
 	library = _part("format/library.gd").new()
+	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	store.parcels = _part("send/parcel.gd")
 	library.load_part = _part
@@ -76,7 +79,8 @@ func _load_parts() -> bool:
 	return not words_list.is_empty() and screens.setup(func(file): return _part("screens/" + file), words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
-		and editor.setup(_part, screens.look, words_list)
+		and editor.setup(_part, screens.look, words_list) \
+		and online.setup(_part, battle, words_list, store, _reader_for, _packs_with, str(api.load_json("mod.json", {}).get("version", "?")))
 
 
 func _part(path: String) -> GDScript:
@@ -87,6 +91,8 @@ func _part(path: String) -> GDScript:
 
 func _process(_seconds: float) -> void:
 	_make_room()
+	if screens.together_is_open() and menu.menu_is_back():
+		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
 		screens.close_page()
 	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
@@ -97,15 +103,16 @@ func _process(_seconds: float) -> void:
 # An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
 # Maps and battles that we started ourselves don't count. What isn't saved is kept.
 func _make_room() -> void:
-	var online: bool = api.is_online_mp()
-	var called: bool = online and not _was_online
-	_was_online = online and _was_online
-	if walk.is_open() or battle.is_ != battle.Is.IDLE or not (called or api.is_in_match()):
+	var in_lobby: bool = api.is_online_mp()
+	var called: bool = in_lobby and not _was_online
+	_was_online = in_lobby and _was_online
+	if walk.is_open() or battle.is_ != battle.Is.IDLE or online.is_in() or not (called or api.is_in_match()):
 		return
-	if editor.is_open() or screens.page_is_open():
+	if editor.is_open() or screens.page_is_open() or screens.together_is_open():
 		api.log_info("Closed the window of The Scenario Box, because a lobby or match began.")
 		editor.close()
 		screens.close_page()
+		screens.close_together()
 		menu.give_back()
 
 
@@ -120,8 +127,8 @@ func _open_page() -> void:
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
 	_was_online = api.is_online_mp()
-	if not api.is_in_match():
-		for title in store.clean_up():
+	if not api.is_in_match() and not online.is_playing():
+		for title in store.clean_up(online.busy()):
 			api.log_info("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
 	_show_page()
 
@@ -182,6 +189,18 @@ func _said(message: Dictionary) -> void:
 			_start(message)
 		"build":
 			_open_editor()
+		"together":
+			screens.close_page()
+			_open_together()
+		"together_closed":
+			screens.close_together()
+			_open_page()
+		"game_page":
+			# The game's own page has the password and who may stay. Our button leads back here.
+			screens.close_together()
+			menu.give_back()
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "ready_mark", "start_together", "get", "get_not", "get_media", "compare_mods":
+			online.hear(message)
 		"keep", "delete":
 			var place := _received_as(message.pack)
 			if not place.is_empty():
@@ -191,7 +210,8 @@ func _said(message: Dictionary) -> void:
 					store.delete(place.key)
 			_show_page()
 		_:
-			battle.hear(message)
+			if not _said_online(message):
+				battle.hear(message)
 
 
 # --- The map editor ----------------------------------------------------------------------------
@@ -229,7 +249,7 @@ func _why_no_walk() -> String:
 
 func _start(message: Dictionary) -> void:
 	# A lobby or a match of others is never touched.
-	if api.is_online_mp() or api.is_in_match():
+	if not message.has("others") and (api.is_online_mp() or api.is_in_match()):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})
 	var from_others := _received_as(message.pack)
 	_reader = library.reader_for(message.pack, from_others.get("absent", []))
@@ -250,8 +270,9 @@ func _told(message: Dictionary) -> void:
 			# The checks are behind us: now the page can go.
 			if message.part == "map":
 				screens.close_page()
+				screens.close_together()
 			if message.part == "placing":
-				_begin_screens()
+				_begin_screens(not _playing.has("others"))
 		"end":
 			library.remember(library.id_of(_playing.pack), _playing.scenario, message.ending, message.result == "won", float(message.seconds))
 		"left":
@@ -259,28 +280,131 @@ func _told(message: Dictionary) -> void:
 		"problem":
 			_problem(message)
 			return
+	if not online.pass_on(message, str(_playing.get("seat", ""))):
+		return
 	if not screens.show(message) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		api.log_info("The screens don't know the message \"%s\"." % message.m)
 
 
-func _begin_screens() -> void:
+func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": true, "host": true, "words": _reader.words, "picture": _picture, "where": battle.where})
+		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "where": battle.where})
 
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
-	if message.then == "page":
+	if _playing.has("others"):
+		online.battle_over()
+		if message.then in ["page", "together"] or online.is_in():
+			_open_together()
+	elif message.then == "page":
 		menu.open()
 
 
 func _problem(message: Dictionary) -> void:
 	screens.end_scenario()
+	if _playing.has("others"):
+		online.battle_over()
+		_open_together()
+		screens.tell_together({"m": "note", "text": message.text if message.get("found", []).is_empty() else "%s %s" % [message.text, message.found[0].text]})
+		return
 	if not screens.page_is_open() and menu.menu_is_back():
 		menu.open()
 	screens.show(message)
+
+
+# --- Playing together ------------------------------------------------------------------------------
+
+func _connect_online() -> void:
+	online.window.connect(screens.tell_together)
+	online.log_line.connect(api.log_info)
+	online.arrived.connect(func() -> void:
+		if battle.is_ == battle.Is.IDLE and not walk.is_open():
+			_open_together())
+	online.start.connect(_start_together)
+	online.joined.connect(_joined)
+	online.show.connect(func(message: Dictionary) -> void: screens.show(message))
+	online.clock.connect(screens.tick)
+	online.to_engine.connect(battle.hear)
+	battle.others_in = online.may_go_on
+	add_child(online)
+
+
+func _open_together() -> void:
+	if not battle.field.menu_is_up():
+		return
+	if menu.font() != null:
+		screens.look.use_font(menu.font())
+	# After an invitation the editor or the page may be there. What isn't saved is kept.
+	editor.close()
+	screens.close_page()
+	if menu.menu_is_back():
+		menu.hide_new()
+	_was_online = true
+	var gone: Array = battle.field.missing()
+	var mods: Dictionary = api.get_se().mods
+	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
+	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
+	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why)
+	online.show_again()
+
+
+# The host: the same battle as alone, only that it waits for the others and tells them the story.
+func _start_together(message: Dictionary) -> void:
+	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats})
+	if battle.is_ == battle.Is.IDLE:
+		return online.battle_over()
+	online.begin_host(_reader.for_play(message.scenario), message.seats)
+
+
+# A match on another computer.
+func _joined(message: Dictionary) -> void:
+	match message.m:
+		"entering":
+			_reader = _reader_for(message.pack)
+			_playing = {"pack": message.pack, "scenario": message.scenario, "seat": message.seat, "guest": true}
+		"loading":
+			screens.close_together()
+		"in":
+			_begin_screens(false, false)
+		"left":
+			screens.end_scenario()
+			screens.show(message)
+			_playing = {}
+			_open_together()
+		"problem":
+			_playing = {}
+			_open_together()
+			screens.tell_together({"m": "note", "text": message.text})
+
+
+# What a player does during a battle together. True if that settles it.
+func _said_online(message: Dictionary) -> bool:
+	if _playing.has("guest"):
+		match message.m:
+			"answer":
+				online.choose(int(message.ask), int(message.choice))
+			"leave":
+				online.leave_match()
+			"put_back":
+				return false
+		return true
+	# The others would have to go through the loading once more. So "again" leads back to the lobby, where the host starts it.
+	if message.m == "again" and _playing.has("others"):
+		battle.hear({"m": "leave", "then": "together"})
+		return true
+	return false
+
+
+func _reader_for(folder: String) -> RefCounted:
+	return library.reader_for(folder, _received_as(folder).get("absent", []))
+
+
+# Packs with this id: the player's own, those that came with mods, and none that came from others.
+func _packs_with(id: String) -> Array:
+	return _folders().map(func(place): return place.folder).filter(func(folder): return library.id_of(folder) == id)
 
 
 # A picture from the pack, decoded from its bytes, never through the engine's own loading.

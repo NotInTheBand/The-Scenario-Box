@@ -258,21 +258,37 @@ func test_host_changes_it() -> void:
 	var r2 = open_pack(big_pack(3, 100, "1.1")); var p2: Dictionary = parcel_gd.list_of(r2, "bridge")
 	is_true(p.print != p2.print, "another fingerprint")
 	var g = giver(p, r); var t = taker()
-	g.offer(2); run(g, {2: t}, 1.0); t.yes(); run(g, {2: t}, 10.0)
+	g.offer(2); run(g, {2: t}, 4.0); t.yes(); run(g, {2: t}, 10.0)
 	var first: String = t.folder
 	g.bytes_of_file = func(path): return r2.bytes(path)
 	g.setup(p2)
 	run(g, {2: t}, 10.0)
 	is_true(t.state == "ready" and t.folder != first, "one yes is enough for this pack in this lobby: " + t.state)
 	is_true(DirAccess.dir_exists_absolute(first), "the older copy is still there")
-	t.leave(); t.host = 1; g.offer(2); run(g, {2: t}, 1.0)
+	t.leave(); t.host = 1; g.offer(2); run(g, {2: t}, 4.0)
 	is_true(t.state == "ready", "known afterwards: %s %s" % [t.state, t.why])
 	# Somebody changes the received copy: it is fetched anew, and only after a yes.
 	var f := FileAccess.open(t.folder + "/scenarios/bridge.json", FileAccess.READ_WRITE); f.seek_end(); f.store_string(" "); f.close()
-	t.leave(); t.host = 1; g.offer(2); run(g, {2: t}, 1.0)
+	t.leave(); t.host = 1; g.offer(2); run(g, {2: t}, 4.0)
 	is_true(t.state == "offered", "a changed copy doesn't count: " + t.state)
-	t.no(); run(g, {2: t}, 1.0)
+	t.no(); run(g, {2: t}, 4.0)
 	is_true(t.state == "no" and g.guests[2].state == "no", "no is no")
+
+
+# A host may not keep the player's computer busy with offer after offer.
+func test_too_many_offers() -> void:
+	var a = open_pack(big_pack(1, 10, "8.0")); var b = open_pack(big_pack(1, 10, "8.1"))
+	var offers := []
+	for r in [a, b]:
+		var p: Dictionary = parcel_gd.list_of(r, "bridge")
+		offers.append(letters_gd.text({"m": "offer", "print": p.print, "parcel": p}))
+	var t = taker(); var asked := [0]
+	var have := func() -> Dictionary: asked[0] += 1; return {}
+	for k in 600:
+		t.hear(1, offers[k % 2], have); t.tick(0.02)
+	is_true(asked[0] >= 4 and asked[0] <= 5, "looked at %d of 600 offers in 12 seconds" % asked[0])
+	run(null, {2: t}, 4.0)
+	is_true(t.parcel.print == letters_gd.read(offers[1]).print, "the newest one counts in the end")
 
 
 func test_nasty_lists() -> void:
@@ -572,3 +588,13 @@ func test_on_the_page() -> void:
 	t.leave(); t.host = 1; g.offer(2)
 	run(g, {2: t}, 3.0)
 	is_true(t.state == "ready" and t.store.list()[0].keep, "the second time without a question")
+
+
+func test_media_elsewhere() -> void:
+	var folder := big_pack(1, 20, "7.5")
+	DirAccess.rename_absolute(folder + "/media/v0.ogg", folder + "/v0.ogg")
+	var path := folder + "/scenarios/bridge.json"
+	put(path, FileAccess.get_file_as_string(path).replace("media/v0.ogg", "v0.ogg"))
+	var r = open_pack(folder)
+	is_true(parcel_gd.why_not_send(r, parcel_gd.list_of(r, "bridge")) == "v0.ogg isn't in the folder \"media\"", "the host hears it before anybody fetches it: %s" % parcel_gd.why_not_send(r, parcel_gd.list_of(r, "bridge")))
+	is_true(told(folder).size() == 1, "and its maker: %s" % [told(folder)])

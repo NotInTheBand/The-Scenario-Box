@@ -36,9 +36,10 @@ const MIDDLE := 40.0            # a town this close to the middle of the map is 
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
-const MOST_WOODS := 280         # taken over from the game's own land, so that a maker can still add some
+const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
+const MOST_WOOD_POINTS := 13500 # of all of them, because the outlines of a scenario share one limit
 const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
 const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
 const MEET := 30.0              # a road joins another one if its end is this close to it
@@ -716,10 +717,12 @@ func survey(front, settings) -> Dictionary:
 			for part in _tidy_wood(shape, o, half + PAST_EDGE):
 				woods.append([_size_of(part), {"outline": to_lists(part, -o), "density": roundi(w.thick * 100) if "outline" in w else 100}])
 	# Large maps can have more woods than a scenario may hold. Then the smallest are left out.
-	if woods.size() > MOST_WOODS:
-		woods.sort_custom(func(a, b): return a[0] > b[0])
-		woods.resize(MOST_WOODS)
-	for wood in woods:
+	woods.sort_custom(func(a, b): return a[0] > b[0])
+	var points := 0
+	for wood in woods.slice(0, MOST_WOODS):
+		points += wood[1].outline.size()
+		if points > MOST_WOOD_POINTS:
+			break
 		land.woods["wood_%d" % (land.woods.size() + 1)] = wood[1]
 	if front.terraces != null:
 		for t in front.terraces.terraces:

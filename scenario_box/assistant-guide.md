@@ -194,7 +194,7 @@ the_well/
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a side and a seat can't share one.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
-- JSON has no comments. Any entry may have a `"note"` for yourself.
+- JSON has no comments. Any entry may have a `"note"` for yourself. Other people who get the scenario can read it.
 
 ## Events: when and do
 

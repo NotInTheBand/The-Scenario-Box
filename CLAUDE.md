@@ -99,6 +99,16 @@ What to know before changing them:
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
 - After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 
+## Sending a scenario to joining players
+
+- `docs/sending.md` has the messages, limits and what the lobby has to do. Nothing in `scenario_box/send/` is started by `main.gd` yet.
+- `parcel.gd`, `letters.gd`, `giver.gd`, `taker.gd` and `store.gd` know neither Steam nor the game. `steam_line.gd` is the only one that knows Steam, and was only tried with a made-up one (December 2026).
+- **Only relayed.** Our connections ask Steam to share no internet address, and nothing is sent over one that Steam doesn't call relayed. Make that setting only for our own connections, never for all of Steam.
+- Only data is sent. A new part of a scenario goes into the `.json` files, never into a new kind of file or folder, and its numbers get limits in the checker, because the receiver trusts nothing else.
+- What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
+- `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
+- After a change run `dev/tests/send.gd`.
+
 ## Rules for the mod
 
 From the user:

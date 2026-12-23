@@ -18,6 +18,14 @@ night_bridge/
 
 Only data: a pack with any other kind of file isn't played. JSON has no comments, so every entry may have a `"note"` for yourself. It does nothing.
 
+### Sending it to joining players
+
+A player who joins without the scenario is to get it from the host ([sending.md](sending.md), not in use yet). So everything a mission needs has to be inside these files.
+
+- What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
+- `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
+- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download.
+
 ## Rules for names, texts and times
 
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.

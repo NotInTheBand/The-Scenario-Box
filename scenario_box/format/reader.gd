@@ -19,6 +19,7 @@ var scenarios := {}
 var pieces := {}                    # reusable pieces of a map
 var with_pieces := false            # read them, too. Only for the editor and the checks outside the game: a battle never needs them
 var texts := {}                     # language -> key -> text
+var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
 var found := []                     # what is wrong: {level, file, where, text, near}
 

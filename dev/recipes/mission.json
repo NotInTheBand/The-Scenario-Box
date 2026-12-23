@@ -29,7 +29,7 @@
     "name": "Cdr. Riker",
     "side": "east",
     "soldier": true,
-    "if_dead": "voss", "protected": "wounded_only"
+    "if_dead": "voss", "protected": "full"
    },
    "voss": {
     "name": "Lt. Voss",

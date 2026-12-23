@@ -1,0 +1,61 @@
+<!-- Made by dev/assistant_guide.py from dev/guide-maps.md and format/words.json. Don't change it here. -->
+# Draw on the map of a scenario: guide for AI assistants
+
+This belongs to [the guide](assistant-guide.md), which says how to write a mission. Read it only when your person wants trenches, buildings, craters or land of their own.
+
+## Drawing on the map
+
+You can add things to the map of a scenario when your person asks for them. They go into `map`, beside its `code`. The kinds and their sizes are under [Things on the map](#things-on-the-map):
+
+```json
+"map": {
+  "code": "NOT-CHOSEN-YET",
+  "works": {
+    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
+    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, 8], "facing": 0 }
+  },
+  "buildings": { "shed": { "kind": "barn", "at": [60, 40], "size": [12, 7.5], "facing": 180 } }
+}
+```
+
+- `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
+- `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
+- `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
+- The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
+- `box.gd -- map <pack folder>` tells in words what is on the map.
+- This part is new, and nobody has tried it in the game.
+
+## Things on the map
+
+Metres, and degrees clockwise from north.
+
+| Part of `map` | `kind` | Meaning | In it |
+| --- | --- | --- | --- |
+| `works` | `trench` | Fire trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `comm_trench` | Communication trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `sap` | Sap | `points`, `side`? (a side) |
+| `works` | `ditch` | Anti-tank ditch | `points`, `side`? (a side) |
+| `works` | `wire` | Barbed wire | `points`, `side`? (a side) |
+| `works` | `mines` | Minefield | `points`, `side` (a side), `rows`? (1 to 5), `facing`? (0 to 359) |
+| `works` | `tank_traps` | Tank traps | `points`, `side`? (a side) |
+| `works` | `wall` | Concrete wall | `points`, `side`? (a side) |
+| `works` | `net` | Camouflage net | `points`, `side`? (a side) |
+| `works` | `foxhole` | Foxhole | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
+| `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
+| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
+| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
+| `craters` |  | Crater | `at`, `radius` (1 to 12) |
+| `country.starts` |  | Starting place | `at`, `side`? (a side) |
+| `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.roads` |  | Road | `points` |
+| `country.rivers` |  | River | `points`, `width` (12 to 26) |
+| `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
+| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |

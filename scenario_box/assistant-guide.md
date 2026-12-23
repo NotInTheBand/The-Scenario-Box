@@ -436,7 +436,7 @@ event("nobody_leads_them", {
 })
 ```
 
-**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`, and stays where he fell, so ask whether he is dead. In `people` he has `"protected": "wounded_only"`, or somebody shoots him first.**
+**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`, and stays where he fell, so ask whether he is dead. In `people` he has `"protected": "full"`, or somebody shoots him first; the wounded can't give up. If he may die in your story, leave that out and give him a `class` with more `health`.**
 
 ```lua
 event("riker_is_cornered", {
@@ -575,16 +575,18 @@ A group is one or more units that you name and order together. Every group has o
 | `player` | The player of its `seat`. The default for a group with a seat |
 | `story` | Does what your orders say, and defends itself |
 | `ai` | The game's AI leads it towards the `place` you name |
-| `frozen` | Stands still and doesn't react |
+| `frozen` | Stands in the open, notices nobody and doesn't shoot back |
 
 - **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued and ambushes are sprung. A group without a seat can't be handed to a player.
+- **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
 - **Riding:** `"rides": "carrier"` puts a group into the vehicle group `carrier` at the start. Order the vehicles to move, later order the men to `unload`.
   Nothing tells you whether a group is aboard. Ask where it is. A player gets their men into vehicles with the game's own controls.
-- **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`.
+- **Vehicles have crews,** and the crew counts as men. A group with nothing but vehicles is counted in vehicles, for `gone`, `half`, `share` and `kill`. In a mixed group, men and crews are counted. So keep vehicles in a group of their own, and ask with `vehicles`: `{ "vehicles": "trucks", "at_least": 3 }`. When a whole side is asked for, as in `enters`, crews count as men.
+- **A named driver isn't at the wheel.** Someone with a `class` stands beside the truck, so it isn't lost with them. If the real driver is shot, the truck stops, and a rifleman close by may take over.
 - **There are no broken, burning or empty vehicles.** For a truck that has broken down, take a `truck` that is `frozen`, let somebody say so, and put its people beside it.
 
 **How many?** Every man costs computing time. Under 150 in total is comfortable for most missions, and 300 is a lot. These are guesses until they have been measured.
@@ -646,25 +648,9 @@ A place is a point with a radius, `{ "at": [0, 0], "radius": 40 }`, or a path, `
 
 `x` grows to the east and `z` to the south, from the middle of the map. A map whose code begins like `W2-` reaches 726 metres in each direction, with a 1 it is 560, with a 3 it is 1118.
 
-**You can add things to the map** when your person asks for them. The kinds and their sizes are under "Things on the map" in the lists below:
+**You can add things to the map** when your person asks for them: trenches, buildings, craters, and even roads and woods. How to write them and every kind there is stands in `assistant-guide-maps.md`, beside this page. In the open editor, ask `words` about "Drawing on the map".
 
-```json
-"map": {
-  "code": "NOT-CHOSEN-YET",
-  "works": {
-    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
-    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, 8], "facing": 0 }
-  },
-  "buildings": { "shed": { "kind": "barn", "at": [60, 40], "size": [12, 7.5], "facing": 180 } }
-}
-```
-
-- `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
-- `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
-- `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
-- The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
-- `box.gd -- map <pack folder>` tells in words what is on the map.
-- This part is new, and nobody has tried it in the game.
+**Vehicles don't look for the road.** They drive from point to point of a path, around what is in the way, and cut the corners. Give the path a point in every bend.
 
 Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). Nobody has measured vehicles yet. Give them half the time of men on a road, and not less. A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
 
@@ -1014,41 +1000,6 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
-
-### Things on the map
-
-How they work is in [Places and the map](#places-and-the-map). Metres, and degrees clockwise from north.
-
-| Part of `map` | `kind` | Meaning | In it |
-| --- | --- | --- | --- |
-| `works` | `trench` | Fire trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
-| `works` | `comm_trench` | Communication trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
-| `works` | `sap` | Sap | `points`, `side`? (a side) |
-| `works` | `ditch` | Anti-tank ditch | `points`, `side`? (a side) |
-| `works` | `wire` | Barbed wire | `points`, `side`? (a side) |
-| `works` | `mines` | Minefield | `points`, `side` (a side), `rows`? (1 to 5), `facing`? (0 to 359) |
-| `works` | `tank_traps` | Tank traps | `points`, `side`? (a side) |
-| `works` | `wall` | Concrete wall | `points`, `side`? (a side) |
-| `works` | `net` | Camouflage net | `points`, `side`? (a side) |
-| `works` | `foxhole` | Foxhole | `at`, `side`? (a side), `facing`? (0 to 359) |
-| `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
-| `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
-| `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
-| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
-| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
-| `craters` |  | Crater | `at`, `radius` (1 to 12) |
-| `country.starts` |  | Starting place | `at`, `side`? (a side) |
-| `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
-| `country.roads` |  | Road | `points` |
-| `country.rivers` |  | River | `points`, `width` (12 to 26) |
-| `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
-| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 
 ### Short lists
 

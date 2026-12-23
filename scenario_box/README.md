@@ -15,7 +15,7 @@ The planned layout, from the bottom up:
 | `send/` | How a scenario gets from the host to a player who hasn't got it: the list with fingerprints, the messages, both sides, and where it is kept. See [`docs/sending.md`](../docs/sending.md) | `format/`. Only `steam_line.gd` knows Steam |
 | `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
 | `examples/` | Scenarios that come with the mod | |
-| `assistant-guide.md` | How to write a scenario, for AI assistants and people | |
+| `assistant-guide.md` | How to write a scenario, for AI assistants and people. What can be drawn on its map is in `assistant-guide-maps.md` | |
 | `text/` | The mod's own words, one file per language | |
 | `LICENSE` | A copy of the licence, because players get only this folder | |
 | `box.gd` | Check, dry run and a look at the map as commands, outside the game | `format/`, `story/` |

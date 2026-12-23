@@ -222,7 +222,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
 - **`started` stays true** after the goal is done. For "open and not done yet", write `{ "all": [{ "started": "x" }, { "not": { "done": "x" } }] }`.
 - **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.
-- **`half`, and `men` with `at_most`, are true when nobody is left, too.** For a radio call to those who are left, ask for both: `{ "all": [{ "men": "squad", "at_most": 8 }, { "alive": "squad" }] }`, in the script `men("squad") <= 8 and alive("squad")`.
+- **`half`, and `men` with `at_most`, are true when nobody is left, too.** For a radio call to those who are left, ask for both: `{ "all": [{ "men": "squad", "at_most": 8 }, { "alive": "squad" }] }`, in the script `men("squad") <= 8 and alive("squad")`. For "more than half are lost", whatever its size, the script says `men("squad") < men_at_start("squad") / 2 and alive("squad")`.
 
 Switches and numbers for what the mission has to remember:
 
@@ -362,7 +362,7 @@ function pull_back(who, to)
   smoke(to)
   order(who, "withdraw", to)
   wait_until(arrived(who) or gone(who), { give_up = 120 })
-  order(who, "hold", to, { spread = 25 })
+  order(who, "hold", to)
 end
 
 event("first_line_breaks", {
@@ -864,7 +864,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`mark`** (text, `place` (place), `ink`? (ink)) Words on the map, at a place. They stay. Only the players see them. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `by`? (appear or walk)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
-- **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `forced`? (yes no), `spread`? (number: 0 to 1000), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
+- **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
@@ -953,9 +953,9 @@ The `do` of an order.
 
 | Word | Meaning | Needs |
 | --- | --- | --- |
-| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay. | `place` or `along` |
+| `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `hold` | Go to the place, stay there and fight from it. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

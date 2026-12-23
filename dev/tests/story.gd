@@ -687,6 +687,8 @@ const WRONG_STEPS := [      # steps of an event, and a part of what the checker 
 	[[{"while": {"is": "=math.random(1, 6) == 6"}, "do": [{"wait": "0:01"}]}], "dice"],
 	[[{"order": "first", "do": "hold", "place": "farm", "as": "done"}], "and_wait"],
 	[[{"order": "first", "do": "hold", "place": "farm", "spread": 5000}], "from 0 to 1000"],
+	[[{"order": "first", "do": "hold", "place": "farm", "spread": 20}], "doesn't know it yet"],
+	[[{"order": "first", "do": "move", "place": "farm", "forced": true}], "doesn't know it yet"],
 	[[{"aside": [5]}], "entry with { }"],
 	[[{"note": 5}], "A comment is text"],
 	[[{"send": "=wave"}], "=wave"],

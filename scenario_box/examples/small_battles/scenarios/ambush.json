@@ -82,7 +82,7 @@
         { "owner": "gunners", "to": "player" },
         { "talk": "sprung", "meanwhile": true },
         { "owner": "escort", "to": "ai", "place": "hedge" },
-        { "order": "trucks", "do": "move", "along": "road_out", "forced": true }
+        { "order": "trucks", "do": "move", "along": "road_out" }
       ]
     },
     "escort_down": { "when": { "all": [{ "gone": "escort" }, { "alive": "trucks" }] }, "do": [{ "talk": "escort_down" }] },

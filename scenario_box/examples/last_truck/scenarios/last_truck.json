@@ -278,7 +278,7 @@
         { "set": "road_open", "to": true },
         { "start": "trucks_out" },
         { "talk": "no_more_waiting" },
-        { "order": "trucks", "do": "move", "along": "last_road", "forced": true }
+        { "order": "trucks", "do": "move", "along": "last_road" }
       ]
     },
     "home_everyone": {

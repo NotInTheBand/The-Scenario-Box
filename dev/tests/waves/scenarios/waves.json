@@ -300,8 +300,7 @@
             {
               "order": "$g",
               "do": "hold",
-              "place": "farm",
-              "spread": "=20 + wave * 10"
+              "place": "farm"
             }
           ]
         }

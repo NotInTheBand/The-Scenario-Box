@@ -966,8 +966,8 @@ Gives an order, which replaces the one before. The next step begins at once, unl
 | `place`? | place | Where. |
 | `along`? | path | A path instead of a place. |
 | `vehicle`? | group | For `ride`: the group with the vehicles. |
-| `forced`? | yes no (usually `false`) | Don't stop to fight. |
-| `spread`? | number (0 to 1000) | For `hold`: how far they may go from the middle, in metres. |
+| `forced`? | yes no (usually `false`) | Not built yet. Don't stop to fight. |
+| `spread`? | number (0 to 1000) | Not built yet. For `hold`: how far they may go from the middle, in metres. |
 | `and_wait`? | yes no (usually `false`) | Wait for the end of the order. Its result is then true if it was done. |
 | `give_up`? | time (usually `"3:00"`) | The longest wait with `and_wait`. |
 | `for`? | time (usually `"0:45"`) | For `search`: how long they look around. |
@@ -1397,9 +1397,9 @@ The `do` of an order.
 
 | Word | Meaning | Needs |
 | --- | --- | --- |
-| `move` | Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay. | `place` or `along` |
+| `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. `spread` is how far they may go, in metres. | `place` |
+| `hold` | Go to the place, stay there and fight from it. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

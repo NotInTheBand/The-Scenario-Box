@@ -543,7 +543,7 @@
       "sentence": "order {order} to {do}",
       "under": "Groups",
       "menu": "Give an order",
-      "soon_fields": ["quiet"]
+      "soon_fields": ["quiet", "forced", "spread"]
     },
     "owner": {
       "takes": "group",
@@ -871,7 +871,7 @@
     "move": {
       "needs": ["place", "along"],
       "may": ["forced", "quiet"],
-      "says": "Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay.",
+      "says": "Go to the place, or along a path to its end. Once there, they stay.",
       "sentence": "order {order} to go[ to {place}][ along {along}][, {forced}][, {quiet}]",
       "menu": "Go there"
     },
@@ -884,7 +884,7 @@
     "hold": {
       "needs": ["place"],
       "may": ["spread", "quiet"],
-      "says": "Go to the place, stay there and fight from it. `spread` is how far they may go, in metres.",
+      "says": "Go to the place, stay there and fight from it.",
       "sentence": "order {order} to hold {place}[, up to {spread} m around][, {quiet}]",
       "menu": "Hold"
     },

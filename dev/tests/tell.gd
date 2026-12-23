@@ -21,6 +21,7 @@ func _init() -> void:
 	links.setup(words, tell)
 	test_sentences()
 	test_every_word()
+	test_not_built()
 	test_links()
 	test_many_links()
 	test_damaged()
@@ -53,6 +54,15 @@ func test_sentences() -> void:
 	var bits: Array = tell.step({"order": "patrol", "do": "attack"}, "do.0").bits.filter(func(b: Dictionary) -> bool: return b.has("spot"))
 	same(bits.map(func(b: Dictionary) -> String: return b.spot), ["do.0.order", "do.0.do", "do.0.place"])
 	check(bits[-1].value == null, "a missing place is empty")
+
+
+# What isn't built is never offered, but shown where somebody wrote it all the same.
+func test_not_built() -> void:
+	for part in ["conditions", "steps"]:
+		for word in words[part]:
+			for key in words[part][word].get("soon_fields", []):
+				check(not tell.fields(word, part).has(key), "%s offers %s, which isn't built" % [word, key])
+				check(tell.fields(word, part, {word: "x", key: true}).has(key), "%s hides %s, which is there" % [word, key])
 
 
 # Each example of the word list is said without a gap, a bracket or two spaces.

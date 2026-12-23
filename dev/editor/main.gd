@@ -80,6 +80,7 @@ func _play_with_assistant() -> void:
 func _take_off_soon(value: Variant) -> void:
 	if value is Dictionary:
 		value.erase("soon")
+		value.erase("soon_fields")
 		for one in value.values():
 			_take_off_soon(one)
 

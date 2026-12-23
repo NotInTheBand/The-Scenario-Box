@@ -57,12 +57,17 @@ func own_step(name: Variant) -> Dictionary:
 
 
 ## Every field a word may have, with its kind: {"order": "group", "do": "order", "place": "place"}. The needed ones come first.
+## What isn't built yet (`soon_fields`) is only there if this entry has it, so that it can be seen and taken out.
 func fields(word: String, part: String, entry := {}) -> Dictionary:
 	var out := {word: str(about(word, part).get("takes", ""))}
 	for group in ["with", "may"]:
 		var more: Variant = about(word, part).get(group)
 		for key in more if more is Dictionary else {}:
 			out[str(key)] = str(more[key])
+	var later: Variant = about(word, part).get("soon_fields")
+	for key in later if later is Array else []:
+		if not entry.has(key):
+			out.erase(key)
 	if part == "steps" and word == "use":
 		var blanks: Variant = own_step(entry.get("use")).get("blanks")
 		for key in blanks if blanks is Dictionary else {}:

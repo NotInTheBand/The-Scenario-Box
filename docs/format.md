@@ -144,7 +144,7 @@ A campaign's `remember` is written the same way, and its values are used the sam
 
 They can also be read and written as a script, see [script.md](script.md).
 
-- An event runs when its condition **becomes** true, and once. `"repeat": { "most": 3, "rest": "1:30" }` lets it run again, after the rest, when the condition is true once more or still. Without `most` there is no end.
+- An event runs when its condition **becomes** true, and once. `"repeat": { "most": 3, "rest": "1:30" }` lets it run again when the condition is true once more or still. The rest counts from the beginning of the last run, and all its steps have to be through, also those with `meanwhile`. A `wait_until` without `give_up` can hold that up for ever, so the checker warns about it. Without `most` there is no end.
 - `"stays_true": "0:10"` beside `when`: the condition has to hold that long without a break. It isn't the same as a `wait` in the steps.
 - "10 seconds after the alarm" is `"when": { "value": "alarm" }, "stays_true": "0:10"`.
 - `"$it"` in a step is the group that set the event off: the one in the first condition that is met. With `enters` and a side, it is the first group of that side in the place.

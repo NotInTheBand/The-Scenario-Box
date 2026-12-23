@@ -1100,6 +1100,8 @@ func _events() -> void:
 				_say("error", at + ".repeat", "The rest has to be at least one second.")
 			if repeat.has("most") and (not _is_whole(repeat.most) or repeat.most < 1):
 				_say("error", at + ".repeat", "\"most\" is a whole number from 1.")
+			elif not _is(repeat.get("most"), 1) and _waits_for_ever(e.get("do"), {}):
+				_say("warning", at, "This event repeats, but only when its steps are through, and a \"wait_until\" without \"give_up\" can hold them up for ever. Add \"give_up\".")
 		_it = true
 		_caused = e.has("when")
 		_blanks = {"seen": "group", "seen_at": "place"} if _notice and e.has("when") else {}
@@ -1111,6 +1113,18 @@ func _events() -> void:
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
+
+
+## Whether these steps, or own steps they use, may wait without an end.
+func _waits_for_ever(steps, seen: Dictionary) -> bool:
+	for step in _all_steps(steps):
+		if step.has("wait_until") and not step.has("give_up"):
+			return true
+		if step.get("use") is String and not seen.has(step.use):
+			seen[step.use] = true
+			if _waits_for_ever(_entry(_own, step.use).get("do"), seen):
+				return true
+	return false
 
 
 # Somebody who may be dead by then can't give up. `known` are the conditions that were met on the way here.

@@ -50,7 +50,7 @@ The first prints what is there as a script, the second shows what a script would
 | Not in it | Everything else: tables that change, texts put together with `..`, functions inside of steps, `require`, `repeat ... until`. The reader says what to write instead |
 | What has no form | `json("...")` for one step or condition and `event_json("name", "...")` for a whole event. So nothing is ever lost |
 
-`if`, repeats, results and sums can be read and written already. The checker and the story engine learn them next.
+A result, counter or name from a loop is gone at the end of the block it was made in, as in Lua.
 
 ## For programs
 

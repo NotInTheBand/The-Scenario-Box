@@ -6,6 +6,7 @@ extends SceneTree
 
 const HOME := "res://scenario_box/"
 const PACK := "res://dev/tests/night_bridge"
+const WAVES := "res://dev/tests/waves"       # if, repeats, results and sums
 const S := "scenarios/bridge.json"
 const L := "scenarios/long_way.json"
 const C := "campaigns/night_bridge.json"
@@ -211,11 +212,27 @@ func play(change: Dictionary, start := {}) -> Play:
 	for key in change:
 		if s.get(key) is Dictionary: s[key].merge(change[key], true)
 		else: s[key] = change[key]
+	s["sums"] = {}
+	find_sums(s.events, s["sums"])
+	find_sums(s.get("own_steps", {}), s["sums"])
 	var p := Play.new()
 	p.e = load(HOME + "story/engine.gd").new()
 	p.e.setup(s, p.f, start)
 	p.e.hear({"m": "placed", "missing": []})
 	return p
+
+
+# What the checker does for a real scenario.
+func find_sums(x, sums: Dictionary) -> void:
+	if x is String and x.begins_with("="):
+		var script = load(HOME + "format/script.gd").new()
+		script.setup(words)
+		var tree: Dictionary = script.sum(x)
+		if not tree.is_empty():
+			sums[x] = tree
+	elif x is Dictionary or x is Array:
+		for part in (x.values() if x is Dictionary else x):
+			find_sums(part, sums)
 
 
 func line(who: String, seconds := 2.0) -> Dictionary:
@@ -359,23 +376,32 @@ func test_hidden_letters_and_long_texts() -> void:
 
 ## Damages the example in many ways. Whatever the checker lets through, the engine has to be able to play.
 func test_damaged_files_break_nothing() -> void:
+	damaged(PACK, "bridge", "hold", 1500)
+
+
+func test_damaged_steps_inside_steps_break_nothing() -> void:
+	damaged(WAVES, "waves", "both_beaten", 1200)
+
+
+func damaged(pack: String, scenario: String, dry_run: String, times: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 7
-	var odd := [null, true, false, 0, -1, 2.5, 1e300, "", "x", "$it", "$who", "0:10", "bridge", "column", "won", [], {}, [1], ["bridge"], {"a": 1}, [[]], "@", "@x"]
-	var o := opened(PACK)
+	var odd := [null, true, false, 0, -1, 2.5, 1e300, "", "x", "$it", "$who", "0:10", "bridge", "column", "won", [], {}, [1], ["bridge"], {"a": 1}, [[]], "@", "@x",
+		"=", "=wave", "=wave > 1", "=men(\"first\")", "=1 / 0", "=lost", "=helper", "=i", "$i", "$g", {"return": true}, {"break": true}, {"let": "i", "to": 1}, {"note": "x"}]
+	var o := opened(pack)
 	var reader = o[0]
 	var checker = o[1]
 	var clean := {"pack": reader.pack.duplicate(true), "campaigns": reader.campaigns.duplicate(true), "scenarios": reader.scenarios.duplicate(true)}
-	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PACK + "/dry/hold.json"))
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/dry/%s.json" % [pack, dry_run]))
 	var played := 0
 	var seen := []
-	for i in 1500:
+	for i in times:
 		reader.pack = clean.pack.duplicate(true)
 		reader.campaigns = clean.campaigns.duplicate(true)
 		reader.scenarios = clean.scenarios.duplicate(true)
 		reader.found.clear()
 		for k in dice.randi_range(1, 3):
-			damage([reader.scenarios.bridge, reader.scenarios.bridge, reader.scenarios.bridge, reader.pack, reader.campaigns.night_bridge][dice.randi() % 5], dice, odd)
+			damage([reader.scenarios[scenario], reader.scenarios[scenario], reader.scenarios[scenario], reader.pack, reader.campaigns.get("night_bridge", reader.pack)][dice.randi() % 5], dice, odd)
 		var was := catcher.errors.size()
 		if checker.check() and played < 200:
 			played += 1
@@ -383,13 +409,214 @@ func test_damaged_files_break_nothing() -> void:
 			var one := plan.duplicate(true)
 			one["minutes"] = 6
 			if dry.mistakes(one, reader.scenarios).is_empty():
-				dry.play(load(HOME + "story/engine.gd").new(), reader.for_play("bridge"), one, words, reader.words)
+				dry.play(load(HOME + "story/engine.gd").new(), reader.for_play(scenario), one, words, reader.words)
 		for text in catcher.errors.slice(was):
 			if not text in seen:
 				seen.append(text)
 				check(false, "damage %d: %s" % [i, text])
 	catcher.errors.clear()
 	check(played > 50, "enough damaged files were played: %d" % played)
+
+
+# --- Steps inside steps, results and sums
+
+func marks(p: Play) -> Array: return p.shown("card").map(func(m): return m.text)
+
+
+func steps(list: Array, more := {}) -> Play:
+	return play({"events": {"e": {"when": {"after": "0:01"}, "do": list}}}.merged(more))
+
+
+func test_if_and_repeats() -> void:
+	var card := func(x): return {"card": x}
+	same(marks(steps([{"if": {"value": "alarm"}, "then": [card.call("yes")], "else": [card.call("no")]}, card.call("after")]).run(2)), ["no", "after"], "if")
+	same(marks(steps([{"if": {"value": "alarm"}, "then": [card.call("yes")]}, card.call("after")]).run(2)), ["after"], "without else")
+	same(steps([{"repeat": [{"add": "n", "by": "$i"}], "times": 2, "as": "i"}]).run(2).e.report()["values"].n, 3, "the round has a number")
+	same(marks(steps([{"repeat": [{"repeat": [card.call("x"), {"if": {"is": "=j == 2"}, "then": [{"break": true}]}, card.call("y")], "times": 3, "as": "j"}], "times": 2}, card.call("z")]).run(2)),
+		["x", "y", "x", "x", "y", "x", "z"], "break leaves the inner one only")
+	same(marks(steps([{"repeat": [card.call("x"), {"return": true}], "times": 3}, card.call("z")]).run(2)), ["x"], "return leaves the event")
+	same(marks(steps([{"use": "a"}, card.call("z")], {"own_steps": {"a": {"do": [{"repeat": [card.call("x"), {"if": {"alive": "us"}, "then": [{"return": true}]}], "times": 3}, card.call("y")]}}}).run(2)),
+		["x", "z"], "return leaves only the own step")
+	same(marks(steps([{"aside": [card.call("x")]}, {"note": "words"}, {"repeat": [], "times": 100}, card.call("z")]).run(2)), ["z"], "set aside, a comment, nothing to repeat")
+	same(steps([{"repeat": [{"wait": "0:10"}, {"add": "n", "by": 1}], "times": 3}]).run(22).e.report()["values"].n, 2, "waiting inside")
+	same(marks(steps([{"repeat": [{"wait": "0:02", "meanwhile": true}, card.call("x")], "times": 2}]).run(1.2)), ["x", "x"], "meanwhile inside")
+
+
+func test_each() -> void:
+	var each := func(who): return [{"each": who, "as": "g", "do": [{"order": "$g", "do": "hold", "place": "hill"}, {"wait": "0:01"}]}]
+	same(steps(each.call(["us", "them"])).run(5).orders("order").map(func(m): return m.group), ["us", "them"], "a list")
+	same(steps(each.call({"of": "west"})).run(5).orders("order").map(func(m): return m.group), ["us", "more"], "a side")
+	same(steps(each.call({"of": "east"})).run(5).orders("order").map(func(m): return m.group), ["them"], "only those on the field")
+
+
+func test_while() -> void:
+	var p := steps([{"while": {"alive": "them"}, "do": [{"card": "x"}]}, {"card": "over"}])
+	p.run(3)
+	var rounds: int = marks(p).size()
+	check(rounds in [8, 9], "four rounds in a second: %d in two" % rounds)
+	p.f.men("them", 0)
+	p.run(1)
+	same(marks(p).back(), "over", "it ends")
+	same(marks(steps([{"while": {"gone": "them"}, "do": [{"card": "x"}]}, {"card": "over"}]).run(2)), ["over"], "not once")
+	same(marks(steps([{"while": {"alive": "them"}, "do": []}, {"card": "over"}]).run(249)), [], "nearly 1,000 rounds")
+	same(marks(steps([{"while": {"alive": "them"}, "do": []}, {"card": "over"}]).run(253)), ["over"], "at most 1,000 rounds")
+
+
+func test_sums() -> void:
+	var sums := {"=1 + 2 * 3": 7, "=(1 + 2) * 3": 9, "=7 / 2": 3.5, "=-7 % 3": 2, "=1 / 0": 0, "=5 % 0": 0, "=2 - 3 - 4": -5, "=n + 1": 3, "=men(\"us\") * 2": 20, "=men(\"late\")": 0,
+		"=vehicles(\"us\")": 0, "=math.min(3, 4) + math.max(3, 4)": 7, "=math.floor(-1.5)": -2, "=math.abs(-3)": 3, "=1000000 * 1000000": 1000000, "=n > 1 and not alarm": true,
+		"=n == 2 or alarm": true, "=way == \"north\"": true, "=way ~= \"south\"": true, "=0.1 + 0.2 == 0.3": true, "=n >= 3": false, "=left + 1": 6, "=1 < 2 and 2 < 3": true}
+	var list := [{"let": "left", "to": 5}]
+	for x in sums:
+		list.append({"let": "r%d" % list.size(), "to": x})
+	var p := steps(list + [{"wait": "0:10"}], {"values": {"n": {"type": "number", "start": 2}, "way": {"type": "word", "start": "north", "of": ["north", "south"]}}})
+	p.run(2)
+	var fill: Dictionary = p.e._m.runs[0].stack[0].fill
+	for i in sums.size():
+		var want = sums.values()[i]
+		check(typeof(fill["r%d" % (i + 1)]) == typeof(want) and fill["r%d" % (i + 1)] == want, "%s gives %s" % [sums.keys()[i], str(fill["r%d" % (i + 1)])])
+	same(steps([{"wait": "=2 + n"}, {"card": "== Night =="}]).run(2.5).shown("card"), [], "a wait")
+	same(marks(steps([{"wait": "=2 + n"}, {"card": "== Night =="}]).run(3.5)), ["== Night =="], "a title may begin with =")
+	same(play({"events": {"f": {"when": {"is": "=n > 1"}, "do": [{"card": "x"}]},
+		"e": {"when": {"after": "0:01"}, "do": [{"add": "n", "by": 1}, {"wait": "0:02"}, {"add": "n", "by": 1}]}}}).run(5).when("f").size(), 1, "an event can wait for a sum")
+	var dice := steps([{"repeat": [{"let": "d", "to": "=math.random(1, 6)"}, {"set": "n", "to": "=d"}, {"card": "x", "for": "=n"}], "times": 50}], {"values": {"n": {"type": "number", "start": 0}}}).run(2)
+	var got := dice.shown("card").map(func(m): return int(m.seconds))
+	check(got.min() == 1 and got.max() == 6, "a die: %s" % str(got))
+
+
+func test_results_of_orders() -> void:
+	var list := [{"order": "them", "do": "hold", "place": "hill", "and_wait": true, "give_up": "0:05", "as": "done"}, {"if": {"is": "=done"}, "then": [{"card": "yes"}], "else": [{"card": "no"}]}]
+	same(marks(steps(list).run(2)), ["yes"], "it was done")
+	var p := steps(list)
+	p.answer_orders = false
+	same(marks(p.run(3)), [], "waiting")
+	same(marks(p.run(6)), ["no"], "given up")
+	p = steps(list)
+	p.f.men("them", 0)
+	same(marks(p.run(3)), ["no"], "nobody to order")
+
+
+func test_steps_inside_steps_can_be_saved() -> void:
+	var o := opened(WAVES)
+	same(o[1].errors(), 0, o[1].as_text())
+	var s: Dictionary = o[0].for_play("waves")
+	var run := func(at: float) -> Array:
+		var p := Play.new()
+		p.e = load(HOME + "story/engine.gd").new()
+		p.e.setup(s, p.f, {"seed": 3})
+		for i in 2600:
+			if absf(i * 0.05 - at) < 0.001:
+				var saved: String = JSON.stringify(p.e.save())
+				p.take()
+				p.e = load(HOME + "story/engine.gd").new()
+				p.e.setup(s, p.f, {"seed": 3})
+				p.e.load_state(JSON.parse_string(saved))
+				p.screens.append_array([])
+				p.e.for_screens()
+				p.e.for_game()
+			if i == 1300: p.f.men("first", 0)
+			if i == 2000: p.f.men("second", 0)
+			p.e.tick(0.05)
+			p.take()
+		return JSON.parse_string(JSON.stringify([p.game, p.screens, p.e.report()["values"]]))
+	var whole: Array = run.call(-1.0)
+	check(whole[0].size() > 4 and whole[1].size() > 4, "something happened: %d, %d" % [whole[0].size(), whole[1].size()])
+	for at in [0.1, 11.0, 20.0, 27.0, 40.0, 55.0, 62.0, 70.0, 90.0, 101.0]:
+		check(run.call(at) == whole, "saved at %s" % at)
+
+
+func test_names_and_comments_change_nothing() -> void:
+	for pack in [PACK, WAVES]:
+		var o := opened(pack)
+		for n in o[0].scenarios:
+			var out := []
+			for i in 2:
+				if i == 1: strip(o[0].scenarios[n])
+				var plan := {"scenario": n, "minutes": 5}
+				var dry = load(HOME + "story/dry_run.gd").new()
+				out.append(JSON.stringify(dry.play(load(HOME + "story/engine.gd").new(), o[0].for_play(n), plan, words, o[0].words)))
+			check(out[0] == out[1], "%s plays the same without its comments" % n)
+
+
+func strip(x) -> void:
+	if x is Dictionary:
+		for part in ["events", "own_steps"]:
+			for e in x.get(part, {}).values() if x.get(part) is Dictionary else []:
+				e.erase("name")
+				e.erase("folder")
+		x.erase("desk")
+		x.erase("note")
+		for key in x: strip(x[key])
+	elif x is Array:
+		for y in x: strip(y)
+
+
+## Many rounds inside of many rounds stop the events, not the game.
+func test_endless_repeats_are_stopped() -> void:
+	var deep := []
+	for i in 7: deep = [{"repeat": deep, "times": 100}]
+	var from := Time.get_ticks_msec()
+	var p := steps(deep).run(2)
+	check(p.e.report().stopped != "" and Time.get_ticks_msec() - from < 1000, "stopped after %d ms: %s" % [Time.get_ticks_msec() - from, p.e.report().stopped])
+
+
+const WRONG_STEPS := [      # steps of an event, and a part of what the checker says about them
+	[[{"if": {"alive": "platoon"}}], "needs \"then\""],
+	[[{"if": {"alive": "platon"}, "then": [{"wait": "0:01"}]}], "platon"],
+	[[{"if": {"alive": "platoon"}, "then": [{"sned": "first"}]}], "sned"],
+	[[{"repeat": [{"wait": "0:01"}], "times": 101}], "from 0 to 100"],
+	[[{"repeat": [{"wait": "0:01"}], "times": 2.5}], "whole number"],
+	[[{"repeat": [{"wait": "0:01"}], "times": "=lost"}], "has to give a number"],
+	[[{"each": ["platoon", "nobody"], "as": "g", "do": [{"wait": "0:01"}]}], "nobody"],
+	[[{"each": [], "as": "g", "do": [{"wait": "0:01"}]}], "1 to 40"],
+	[[{"each": {"of": "south"}, "as": "g", "do": [{"wait": "0:01"}]}], "south"],
+	[[{"each": ["platoon"], "do": [{"wait": "0:01"}]}], "needs \"as\""],
+	[[{"each": ["platoon"], "as": "g", "do": [{"wait": "$g"}]}], "is a group"],
+	[[{"each": ["platoon"], "as": "wave", "do": [{"wait": "0:01"}]}], "a value called \"wave\""],
+	[[{"break": true}], "none around it"],
+	[[{"return": true}, {"wait": "0:01"}], "never reached"],
+	[[{"return": false}], "\"return\": true"],
+	[[{"let": "left", "to": 1}, {"let": "left", "to": 2}], "is there already"],
+	[[{"if": {"alive": "platoon"}, "then": [{"let": "left", "to": 1}]}, {"wait": "=left"}], "called \"left\""],
+	[[{"let": "it", "to": 1}], "can't be a name"],
+	[[{"wait": "=wave +"}], "can't be read"],
+	[[{"wait": "=waev + 1"}], "waev"],
+	[[{"wait": "=lost + 1"}], "a switch"],
+	[[{"wait": "=men(\"nobody\")"}], "nobody"],
+	[[{"set": "lost", "to": "=wave + 1"}], "\"lost\" is a switch"],
+	[[{"set": "wave", "to": "=wave > 1"}], "\"wave\" is a number"],
+	[[{"if": {"is": "=wave"}, "then": [{"wait": "0:01"}]}], "neither true nor false"],
+	[[{"if": {"is": "=not wave"}, "then": [{"wait": "0:01"}]}], "Compare the number"],
+	[[{"if": {"is": "=wave or 5"}, "then": [{"wait": "0:01"}]}], "Compare the number"],
+	[[{"if": {"is": "=wave == lost"}, "then": [{"wait": "0:01"}]}], "never be the same"],
+	[[{"wait_until": {"is": "=math.random(1, 6) == 6"}}], "dice"],
+	[[{"while": {"is": "=math.random(1, 6) == 6"}, "do": [{"wait": "0:01"}]}], "dice"],
+	[[{"order": "first", "do": "hold", "place": "farm", "as": "done"}], "and_wait"],
+	[[{"order": "first", "do": "hold", "place": "farm", "spread": 5000}], "from 0 to 1000"],
+	[[{"aside": [5]}], "entry with { }"],
+	[[{"note": 5}], "A comment is text"],
+	[[{"send": "=wave"}], "=wave"],
+	[[{"warn": ["first"], "about": "platoon"}], "doesn't know it yet"],
+	[[{"repeat": [{"repeat": [{"repeat": [{"repeat": [{"repeat": [{"repeat": [{"repeat": [{"repeat": [{"wait": "0:01"}], "times": 1}], "times": 1}], "times": 1}], "times": 1}], "times": 1}], "times": 1}], "times": 1}], "times": 1}], "too deeply"],
+]
+
+
+func test_mistakes_in_steps_inside_steps() -> void:
+	var o := opened(WAVES)
+	var clean: Dictionary = o[0].scenarios.waves
+	var right := [[{"if": {"is": "=math.random(1, 6) == 6"}, "then": [{"wait": "0:01"}]}], [{"if": {"alive": "platoon"}, "then": [{"let": "x", "to": 1}, {"wait": "=x"}], "else": [{"let": "x", "to": 2}, {"wait": "=x"}]}],
+		[{"note": "only words"}, {"wait": "=30 + 10 * wave"}], [{"set": "lost", "to": "=wave > 2 and not lost"}], [{"let": "who", "to": "$it"}, {"order": "$who", "do": "hold", "place": "farm"}]]
+	for i in WRONG_STEPS.size() + right.size():
+		var list: Array = WRONG_STEPS[i][0] if i < WRONG_STEPS.size() else right[i - WRONG_STEPS.size()]
+		o[0].scenarios.waves = clean.duplicate(true)
+		o[0].scenarios.waves.events["x"] = {"when": {"alive": "platoon"}, "do": list}
+		o[0].found.clear()
+		o[1].check()
+		var said: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return "%s: %s" % [f.where, f.text])
+		if i < WRONG_STEPS.size():
+			check(said.any(func(x): return x.contains(WRONG_STEPS[i][1])), "%s\n    says: %s" % [JSON.stringify(list), said])
+		else:
+			check(said.is_empty(), "%s\n    says: %s" % [JSON.stringify(list), said])
 
 
 func own(x): return x.duplicate(true) if x is Array or x is Dictionary else x
@@ -932,10 +1159,10 @@ func test_facts_that_cannot_be_told() -> void:
 func test_every_word_of_the_list_is_built() -> void:
 	var e = load(HOME + "story/engine.gd").new()
 	for n in words.steps:
-		check(e.has_method("_step_" + n), "step " + n)
+		check(words.steps[n].get("soon", false) or e.has_method("_step_" + n) or n in e.INNER, "step " + n)
 	var text := FileAccess.get_file_as_string(HOME + "story/engine.gd")
 	for n in words.conditions:
-		check(text.contains("\"%s\"" % n), "condition " + n)
+		check(words.conditions[n].get("soon", false) or text.contains("\"%s\"" % n), "condition " + n)
 	for n in words.goals:
 		check(n == "story" or text.contains("\"%s\":" % n), "goal " + n)
 

@@ -12,9 +12,15 @@ def code(value):
     return f"`{json.dumps(value, ensure_ascii=False)}`"
 
 
+def built(words):
+    """Without the words that the checker still refuses."""
+    return {n: w for n, w in words.items() if not w.get("soon")}
+
+
 def rows(words):
-    for word, w in words.items():
-        more = [f"`{f}`" for f in w.get("with", {})] + [f"`{f}`?" for f in w.get("may", {})]
+    for word, w in built(words).items():
+        later = w.get("soon_fields", [])
+        more = [f"`{f}`" for f in w.get("with", {})] + [f"`{f}`?" for f in w.get("may", {}) if f not in later]
         yield f"| `{word}` | {w.get('says', '')} | {', '.join(more)} | {code(w['example']) if 'example' in w else ''} |"
 
 
@@ -75,18 +81,24 @@ def map_part(words):
     return out + [""]
 
 
+def sums_part(sums):
+    out = ["", "## Sums", "", sums["about"], "", "| In a sum | Meaning |", "| --- | --- |"]
+    return out + [f"| `{n}` | {says} |" for n, says in sums["may"].items() if n not in sums.get("soon", [])]
+
+
 def page(words):
     out = ["# Every word a scenario may use", "",
            "Made from `scenario_box/format/words.json` by `dev/words_page.py`. Change it there. How the files fit together is in "
            "[format.md](format.md).", "", "A `?` marks what can be left out.", ""]
     for title, part, intro in (
-            ("Conditions", "conditions", "Used in `when`, `wait_until` and `expect`."),
+            ("Conditions", "conditions", "Used in `when`, `wait_until`, `if`, `while` and `expect`."),
             ("Steps", "steps", "Used in `do`, one after the other. `\"meanwhile\": true` lets the next step begin without waiting for this one.")):
         out += [f"## {title}", "", intro, "", "| Word | Meaning | Also in it | Example |", "| --- | --- | --- | --- |", *rows(words[part]), ""]
     out += ["## Goals", "", "The `do` of a goal.", "", "| Word | Meaning | Also in it |", "| --- | --- | --- |"]
     out += [r.rsplit("|", 2)[0] + "|" for r in rows(words["goals"])]
     out += ["", "## Orders", "", "The `do` of an order.", "", "| Word | Meaning | Needs |", "| --- | --- | --- |"]
-    out += [f"| `{n}` | {o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in words["orders"].items()]
+    out += [f"| `{n}` | {o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in built(words["orders"]).items()]
+    out += sums_part(words["sums"])
     out += ["", "## Units", "", "`\"rifles\"` is a whole one, `\"rifles:6\"` is one with exactly 6 men. How many men a whole one has may differ in the game.", "",
             "| Word | Meaning |", "| --- | --- |", *(f"| `{n}` | {u['says']} |" for n, u in words["units"].items())]
     out += ["", *types_part(words), *map_part(words)]

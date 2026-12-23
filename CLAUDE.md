@@ -35,7 +35,7 @@ Story engine and checker, which run outside the game:
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle.
 - `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs.
-- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack.
+- `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums.
 
 ```
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
@@ -52,6 +52,8 @@ What to know before changing them:
 
 - The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
+- `setup` makes a copy of the events in which sums are read and comments are empty entries, so every step keeps its place. A run remembers its place in nested steps as `in`: `[[2, "then"], [0, "do"]]`. The checker reads every sum and hands the trees on through the reader (`sums`), and it works out the kind of each result, so the engine never meets a wrong one.
+- A word with `"soon": true` isn't built: the checker refuses it. Whoever builds it takes that away.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.

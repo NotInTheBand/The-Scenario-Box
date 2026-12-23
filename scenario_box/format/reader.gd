@@ -21,6 +21,7 @@ var with_pieces := false            # read them, too. Only for the editor and th
 var texts := {}                     # language -> key -> text
 var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
+var sums := {}                      # every sum of the scenarios as a tree, once the checker has read them
 var found := []                     # what is wrong: {level, file, where, text, near}
 
 var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
@@ -164,6 +165,8 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	people.merge(s.get("people", {}), true)
 	s["people"] = people
 	s["unit_types"] = unit_types(s)
+	s["sums"] = sums
+	s.erase("desk")
 	s["remember"] = {}
 	for n in campaigns:
 		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):

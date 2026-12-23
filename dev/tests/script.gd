@@ -90,9 +90,6 @@ func _init() -> void:
 	quit(2)                 # a part that can't be loaded stops this function, and then this counts
 	script_file = load(HOME + "format/script.gd")
 	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
-	# Until these words are in the list
-	words.conditions.merge({"notices": {"takes": "who", "may": {"what": "who", "how": "heard|seen", "at_least": "number"}}, "is": {"takes": "sum"}})
-	words.steps.merge({"warn": {"takes": "groups", "with": {"about": "who"}}, "nearest": {"takes": "groups", "with": {"to": "place"}, "may": {"at_least": "number", "calm": "yes_no"}, "gives": "group"}})
 	var only := OS.get_cmdline_user_args()
 	dice.seed = int(only[1]) if only.size() > 1 else 1
 	for m in get_method_list():

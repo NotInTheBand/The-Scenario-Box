@@ -569,6 +569,7 @@ func _value_entry(line: int):
 
 func _block(path: String, parent: Dictionary) -> Array:
 	var list := []
+	var before_it := _names.duplicate()      # what is noted inside is gone afterwards
 	_deep += 1
 	if _deep > DEEP:
 		_wrong("This is nested too deeply.")
@@ -606,6 +607,7 @@ func _block(path: String, parent: Dictionary) -> Array:
 			list.append(step)
 		_loose = before
 	_deep -= 1
+	_names = before_it
 	return list
 
 
@@ -1268,6 +1270,7 @@ func _block_text(list, deep: int) -> String:
 	if not list is Array:
 		return out
 	var room := "  ".repeat(deep)
+	var before := _names.duplicate()
 	for i in list.size():
 		var s = list[i]
 		if not s is Dictionary:
@@ -1278,6 +1281,7 @@ func _block_text(list, deep: int) -> String:
 		if i > 0 and s.has("note") and _comment(s, deep) != "" and not out.ends_with("\n\n"):
 			out += "\n"
 		out += _step_text(s, deep, room)
+	_names = before
 	return out
 
 

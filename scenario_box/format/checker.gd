@@ -7,23 +7,24 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET", "MADE-UP-CODE"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "desk"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead"]
 const PARTS := {
 	"sides": ["led_by", "name"],
 	"seats": ["side", "name", "if_empty"],
 	"places": ["at", "radius", "path", "name"],
-	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name"],
+	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "place", "group", "person", "for", "share"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
-	"events": ["when", "do", "stays_true", "repeat", "stage", "off"],
-	"own_steps": ["blanks", "do"],
+	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
+	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text"],
 	"people": PEOPLE,
 }
 const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
 const LINE := ["who", "say", "by", "look", "voice"]
+const INNER := ["then", "else", "do", "repeat"]      # where a step holds other steps
 const KINDS_OF_TALK := ["story", "battle", "chatter"]
 # What a host can send to a joining player. The same numbers as in send/parcel.gd, which a test compares.
 const SEND_DATA_FILES := 200
@@ -48,7 +49,12 @@ var _used := {}             # text keys
 var _people := {}
 var _units := {}            # every word a group may use, see `units_for` in reader.gd
 var _remember := {}
-var _blanks := {}           # blanks of the own step being checked
+var _blanks := {}           # blanks, counters and results that can be used here, with their kind
+var _deep := 0              # steps inside of steps
+var _in_loop := false
+var _asked_again := false   # whether this condition is asked many times, so that dice in it would be thrown each time
+var _script                 # script.gd, which reads the sums
+var _sums := {}             # sums that were read
 var _it := false            # whether "$it" means something here
 var _seen := {}             # what events do: "send:column", "ended:won" ...
 
@@ -61,6 +67,8 @@ func setup(reader, load_part: Callable) -> void:
 	_map_data = load_part.call("format/map_data.gd").new()
 	_map_data.setup(w)
 	_maps.setup(_map_data)
+	_script = load_part.call("format/script.gd").new()
+	_script.setup(w)
 	_pieces = load_part.call("format/pieces.gd").new()
 	_pieces.setup(reader, _maps, null)
 
@@ -69,6 +77,8 @@ func setup(reader, load_part: Callable) -> void:
 func check() -> bool:
 	_used = {}
 	_complained = {}
+	_sums = {}
+	r.sums = {}
 	_file = "pack.json"
 	_format(r.pack)
 	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending"])
@@ -241,6 +251,8 @@ func _scenario(n: String) -> void:
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
+	if _s.has("desk"):
+		_desk(_s.desk)
 	for need in _list(_s.get("needs", []), "needs"):
 		_known("needs", need, w.needs, "need")
 	var map := _dict(_s, "map", "map")
@@ -293,6 +305,27 @@ func _scenario(n: String) -> void:
 	_groups()
 	_briefing()
 	_can_end()
+
+
+# Where the maker put things in the window. Only its size matters: nothing else reads it.
+func _desk(desk) -> void:
+	if not desk is Dictionary or not desk.get("nodes", {}) is Dictionary or not desk.get("folded", []) is Array:
+		_say("error", "desk", "This has to be { \"nodes\": { ... }, \"folded\": [ ... ] }. It can be left out.")
+		return
+	var spots := 0
+	for id in desk.get("nodes", {}):
+		spots += desk.nodes[id].size() if desk.nodes[id] is Dictionary else 1
+	if spots > r.limit("desk_positions", 2000) or desk.get("folded", []).size() > r.limit("desk_positions", 2000):
+		_say("error", "desk", "There are more than %d positions." % r.limit("desk_positions", 2000))
+
+
+# The names that only the maker reads.
+func _labels(at: String, e: Dictionary) -> void:
+	for key in ["name", "folder"]:
+		if e.has(key):
+			_letters("%s.%s" % [at, key], e[key])
+			if e[key] is String and e[key].length() > r.limit("name_letters", 48):
+				_say("error", "%s.%s" % [at, key], "This has more than %d letters." % r.limit("name_letters", 48))
 
 
 func _sides_and_seats() -> void:
@@ -367,6 +400,8 @@ func _values(values: Dictionary, part: String) -> void:
 					_say("error", at, "The start has to lie between \"least\" and \"most\".")
 			"word":
 				var of := _list(v.get("of"), at + ".of")
+				if of.any(func(x): return x is String and (x.begins_with("=") or x.begins_with("$"))):
+					_say("error", at, "A word can't begin with = or $.")
 				if of.is_empty() or not v.get("start") in of or of.any(func(x): return not x is String):
 					_say("error", at, "A word needs \"of\", the list of words it can be, and one of them as \"start\".")
 			_:
@@ -439,7 +474,7 @@ func _already_in(place, group) -> String:
 		if group == null and (not g.get("side") is String or not _is(_entry(_part("sides"), g.side).get("led_by"), "players")):
 			continue
 		var from = _entry(_part("groups"), g.rides).get("at") if g.has("rides") else g.get("at")
-		var start := _entry(_part("places"), from)
+		var start := {"at": from} if from is Array else _entry(_part("places"), from)
 		var at = start.path[0] if start.get("path") is Array and not start.path.is_empty() else start.get("at")
 		if _is_point(at) and Vector2(at[0], at[1]).distance_to(Vector2(p.at[0], p.at[1])) <= p.get("radius", 30):
 			return n
@@ -460,8 +495,12 @@ func _groups() -> void:
 			_known(at + ".rides", g.rides, groups, "group")
 			if g.rides is String and groups.has(g.rides) and (g.rides == n or not _has_vehicle(_entry(groups, g.rides))):
 				_say("error", at + ".rides", "\"%s\" has no vehicle to ride in." % g.rides)
-		elif _known(at + ".at", g.get("at"), _part("places"), "place"):
-			pass
+		elif g.get("at") is Array:
+			_point(at + ".at", g.at)
+		else:
+			_known(at + ".at", g.get("at"), _part("places"), "place")
+		if g.has("facing") and (not _is_number(g.facing) or absf(g.facing) > 360):
+			_say("error", at + ".facing", "This is a number of degrees, from 0 to 360.")
 		var units := _list(g.get("units"), at + ".units")
 		if units.is_empty() or units.size() > r.limit("units_in_group", 40):
 			_say("error", at + ".units", "A group has between 1 and %d units." % r.limit("units_in_group", 40))
@@ -699,9 +738,10 @@ func _own_steps() -> void:
 	for n in own:
 		var at := "own_steps.%s" % n
 		var o := _entry(own, n)
-		_blanks = _dict(o, "blanks", at + ".blanks")
+		_labels(at, o)
+		_blanks = _dict(o, "blanks", at + ".blanks").duplicate()
 		for b in _blanks:
-			if not r.is_name(b) or b in ["it", "meanwhile", COMMENT] or w.steps.has(b):
+			if not r.is_name(b) or b in TAKEN or w.steps.has(b):
 				_say("error", at + ".blanks", "\"%s\" can't be the name of a blank." % str(b).left(60))
 			_known(at + ".blanks", _blanks[b], _as_set(["group", "place", "path", "side", "seat", "text", "time", "number", "talk", "goal", "person", "yes_no"]), "kind of blank")
 		_it = true
@@ -712,15 +752,29 @@ func _own_steps() -> void:
 	_it = false
 
 
+const TAKEN := ["it", "seen", "seen_at", "meanwhile", "as", COMMENT]
+
+
 func _calls_itself(from: String, look_for: String, seen: Dictionary) -> bool:
 	if seen.has(from) or not _part("own_steps").has(from):
 		return false
 	seen[from] = true
-	for step in _entry(_part("own_steps"), from).get("do", []) if _entry(_part("own_steps"), from).get("do") is Array else []:
-		if step is Dictionary and step.get("use") is String:
-			if step.use == look_for or _calls_itself(step.use, look_for, seen):
-				return true
+	for step in _all_steps(_entry(_part("own_steps"), from).get("do")):
+		if step.get("use") is String and (step.use == look_for or _calls_itself(step.use, look_for, seen)):
+			return true
 	return false
+
+
+## These steps and all inside of them, except those that are set aside.
+func _all_steps(steps) -> Array:
+	var out := []
+	for step in steps if steps is Array else []:
+		if step is Dictionary:
+			out.append(step)
+			for key in INNER:
+				if step.get(key) is Array:
+					out.append_array(_all_steps(step[key]))
+	return out
 
 
 func _events() -> void:
@@ -729,10 +783,13 @@ func _events() -> void:
 	for n in events:
 		var at := "events.%s" % n
 		var e := _entry(events, n)
+		_labels(at, e)
 		if not e.has("when"):
 			_say("error", at, "This event has no condition. Add \"when\".")
 		else:
+			_asked_again = true
 			_condition(at + ".when", e.when, 0)
+			_asked_again = false
 		if e.has("stays_true"):
 			_a_time(at + ".stays_true", e.stays_true)
 		if e.has("stage"):
@@ -750,8 +807,10 @@ func _events() -> void:
 			if repeat.has("most") and (not _is_whole(repeat.most) or repeat.most < 1):
 				_say("error", at + ".repeat", "\"most\" is a whole number from 1.")
 		_it = true
+		_blanks = {}
 		_steps(at + ".do", e.get("do"))
 		_it = false
+		_blanks = {}
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
@@ -759,23 +818,134 @@ func _events() -> void:
 
 func _steps(at: String, steps) -> void:
 	var list := _list(steps, at)
-	if list.is_empty() and steps is Array:
-		_say("warning", at, "Nothing happens here.")
 	if list.size() > r.limit("steps_in_list", 200):
 		_say("error", at, "A list has at most %d steps." % r.limit("steps_in_list", 200))
+	var some := false
+	var over := ""
 	for i in list.size():
-		_step("%s[%d]" % [at, i], list[i])
+		var here := "%s[%d]" % [at, i]
+		if list[i] is Dictionary and list[i].keys() == [COMMENT]:
+			if not list[i][COMMENT] is String:
+				_say("error", here, "A comment is text.")
+			continue
+		if over != "":
+			_say("error", here, "This is never reached, because \"%s\" stands before it. It has to be the last step." % over)
+			over = ""
+		some = true
+		_step(here, list[i])
+		if list[i] is Dictionary:
+			for word in ["return", "break"]:
+				if list[i].has(word):
+					over = word
+	if not some and steps is Array:
+		_say("warning", at, "Nothing happens here.")
+
+
+## Steps inside of a step. What is noted in them is gone afterwards.
+func _inner(at: String, steps, name := "", kind := "", loop := false) -> void:
+	var before := [_blanks, _in_loop]
+	_blanks = _blanks.duplicate()
+	_in_loop = loop or _in_loop
+	if name != "":
+		_blanks[name] = kind
+	_deep += 1
+	if _deep >= r.limit("step_depth", 8):
+		_say("error", at, "These steps are nested too deeply, at most %d levels." % r.limit("step_depth", 8))
+	else:
+		_steps(at, steps)
+	_deep -= 1
+	_blanks = before[0]
+	_in_loop = before[1]
+
+
+## A name for a result or a counter. "" if it can't be used.
+func _new_name(at: String, name) -> String:
+	if not r.is_name(name) or name in TAKEN:
+		_say("error", at, "%s can't be a name here. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(name).left(60))
+	elif _blanks.has(name):
+		_say("error", at, "\"%s\" is there already. Take another name." % name)
+	elif _all_values().has(name):
+		_say("error", at, "There is a value called \"%s\". Take another name." % name)
+	else:
+		return name
+	return ""
+
+
+# If, repeats, results: the steps that steer others.
+func _steer(at: String, word: String, step: Dictionary) -> void:
+	var about: Dictionary = w.steps[word]
+	_unknown(at, step, [word, "meanwhile"] + about.get("with", {}).keys() + about.get("may", {}).keys())
+	for key in about.get("with", {}):
+		if not step.has(key):
+			_say("error", at, "This step needs \"%s\"." % key)
+	if step.has("meanwhile") and word in ["let", "return", "break"]:
+		_say("error", at, "\"meanwhile\" has no meaning here.")
+	match word:
+		"if", "while":
+			var before := _asked_again
+			_asked_again = word == "while"
+			_condition("%s.%s" % [at, word], step[word], 0)
+			_asked_again = before
+			for key in ["then", "else"] if word == "if" else ["do"]:
+				if step.has(key):
+					_inner("%s.%s" % [at, key], step[key], "", "", word == "while")
+		"repeat":
+			if step.has("times"):
+				_kind(at + ".times", "number", step.times)
+				_within(at + ".times", "times", step.times, about)
+				if _is_number(step.times) and not _is_whole(step.times):
+					_say("error", at + ".times", "This has to be a whole number.")
+			_inner(at + ".repeat", step.repeat, _new_name(at + ".as", step["as"]) if step.has("as") else "", "number", true)
+		"each":
+			var name := _new_name(at + ".as", step.get("as")) if step.has("as") else ""
+			var names := []
+			if step.each is Dictionary:
+				_unknown(at + ".each", step.each, ["of"])
+				_kind(at + ".each.of", "side", step.each.get("of"))
+				names = _part("groups").keys().filter(func(n): return _is(_entry(_part("groups"), n).get("side"), step.each.get("of")))
+			else:
+				_kind(at + ".each", "groups", step.each)
+				names = step.each if step.each is Array else []
+			for inside in _all_steps(step.get("do")):
+				for key in inside:
+					if inside[key] is String and name != "" and inside[key] == "$" + name:
+						for n in names:
+							if n is String:
+								_seen["%s:%s" % [key, n]] = at
+								if inside.has("use"):
+									_seen["order:" + n] = at
+									if inside.use is String and _own_step_does(inside.use, "send", key):
+										_seen["send:" + n] = at
+			_inner(at + ".do", step.get("do", []), name, "group", true)
+		"let":
+			var name := _new_name(at + ".let", step["let"])
+			if step.has("to"):
+				_kind(at + ".to", "anything", step.to)
+				if name != "":
+					_blanks[name] = _kind_of(at + ".to", step.to)
+		"return", "break":
+			if not _is(step[word], true):
+				_say("error", at, "This is written \"%s\": true." % word)
+			if word == "break" and not _in_loop:
+				_say("error", at, "\"break\" leaves a repetition, and there is none around it.")
+		"aside":
+			for x in _list(step.aside, at + ".aside"):
+				if not x is Dictionary:
+					_say("error", at + ".aside", "Every step is an entry with { }.")
 
 
 func _step(at: String, step) -> void:
 	step = _as_entry(step, at)
 	var word := _word(at, step, w.steps, "step")
-	if word == "":
+	if word == "" or _not_yet(at, w.steps[word], word):
+		return
+	if step.has("meanwhile"):
+		_yes_no(at + ".meanwhile", step.meanwhile)
+	if word in ["if", "repeat", "each", "while", "let", "return", "break", "aside"]:
+		_steer(at, word, step)
 		return
 	var value = step[word]
 	var about: Dictionary = w.steps[word]
-	if step.has("meanwhile"):
-		_yes_no(at + ".meanwhile", step.meanwhile)
 	if word == "use":
 		if not _known(at, value, _part("own_steps"), "own step"):
 			return
@@ -798,12 +968,16 @@ func _step(at: String, step) -> void:
 	if value is String:
 		_seen["%s:%s" % [word, value]] = at
 	if word == "order":
-		_order(at, step, ["order", "do", "meanwhile", "and_wait", "give_up"], value)
+		_order(at, step, ["order", "do", "meanwhile", "and_wait", "give_up", "as"], value)
 		for key in ["and_wait", "give_up"]:
 			if step.has(key):
 				_kind("%s.%s" % [at, key], about.may[key], step[key])
+		if step.has("as") and not _is(step.get("and_wait"), true):
+			_say("error", at, "An order gives a result only with \"and_wait\": true.")
+		_result(at, step, about)
 		return
-	_fields(at, step, about, [word, "meanwhile"], "step")
+	_fields(at, step, about, [word, "meanwhile"] + (["as"] if about.has("gives") else []), "step")
+	_result(at, step, about)
 	if word in ["set", "add"] and value is String and _all_values().has(value):
 		if word == "set" and step.has("to"):
 			_fits(at, value, step.to)
@@ -819,19 +993,33 @@ func _step(at: String, step) -> void:
 		_seen["turned_on:" + value] = at
 
 
+func _result(at: String, step: Dictionary, about: Dictionary) -> void:
+	if not step.has("as") or not about.has("gives"):
+		return
+	if step.has("meanwhile"):
+		_say("error", at, "A step with a result can't run \"meanwhile\": nobody would wait for the result.")
+	var name := _new_name(at + ".as", step["as"])
+	if name != "":
+		_blanks[name] = str(about.gives)
+
+
 func _own_step_does(own: String, word: String, blank: String) -> bool:
 	var steps = _entry(_part("own_steps"), own).get("do")
-	return steps is Array and steps.any(func(s): return s is Dictionary and s.get(word) is String and s[word] == "$" + blank)
+	return _all_steps(steps).any(func(s): return s.get(word) is String and s[word] == "$" + blank)
 
 
 func _order(at: String, o: Dictionary, base: Array, group) -> void:
-	if not _known(at + ".do", o.get("do"), w.orders, "order"):
+	if not _known(at + ".do", o.get("do"), w.orders, "order") or _not_yet(at + ".do", w.orders[o.do], o.do):
 		return
 	var about: Dictionary = w.steps.order
 	_unknown(at, o, base + about.may.keys())
 	for key in ["place", "along", "vehicle", "forced", "spread"]:
 		if o.has(key):
 			_kind("%s.%s" % [at, key], about.may[key], o[key])
+			_within("%s.%s" % [at, key], key, o[key], about)
+	for key in about.get("soon_fields", []):
+		if o.has(key):
+			_say("error", "%s.%s" % [at, key], "\"%s\" is planned, but this version of the Box doesn't know it yet." % key)
 	var needs: Array = w.orders[o.do].needs
 	if not needs.is_empty() and not needs.any(func(k): return o.has(k)):
 		_say("error", at, "\"%s\" needs %s." % [o.do, " or ".join(needs.map(func(k): return "\"%s\"" % k))])
@@ -846,7 +1034,7 @@ func _condition(at: String, c, deep: int) -> void:
 		return
 	c = _as_entry(c, at)
 	var word := _word(at, c, w.conditions, "condition")
-	if word == "":
+	if word == "" or _not_yet(at, w.conditions[word], word):
 		return
 	var value = c[word]
 	var about: Dictionary = w.conditions[word]
@@ -878,6 +1066,9 @@ func _condition(at: String, c, deep: int) -> void:
 			_fits(at, value, c.equals)
 		if (c.has("at_least") or c.has("at_most")) and not _is(type, "number"):
 			_say("error", at, "\"%s\" isn't a number, so use \"equals\"." % value)
+		for key in ["at_least", "at_most"]:
+			if c.has(key):
+				_within("%s.%s" % [at, key], key, c[key], about)
 		if type in ["number", "word"] and not (c.has("equals") or c.has("at_least") or c.has("at_most")):
 			_say("error", at, "Say what \"%s\" should be, with \"equals\"%s." % [value, ", \"at_least\" or \"at_most\"" if _is(type, "number") else ""])
 
@@ -925,17 +1116,148 @@ func _fields(at: String, entry: Dictionary, about: Dictionary, base: Array, what
 	for key in may:
 		if entry.has(key):
 			_kind("%s.%s" % [at, key], may[key], entry[key])
+	for key in entry:
+		if about.get("least", {}).has(key) or about.get("most", {}).has(key):
+			_within("%s.%s" % [at, key], key, entry[key], about)
 	if about.has("one_of") and not about.one_of.any(func(k): return entry.has(k)):
 		_say("error", at, "This %s needs %s." % [what, " or ".join(about.one_of.map(func(k): return "\"%s\"" % k))])
 	if what != "goal":
 		_unknown(at, entry, base + need.keys() + may.keys())
 
 
+## Whether a number is within the limits that the word list gives for this field.
+func _within(at: String, key: String, value, about: Dictionary) -> void:
+	if _is_number(value) and (value < about.get("least", {}).get(key, -1e9) or value > about.get("most", {}).get(key, 1e9)):
+		_say("error", at, "This has to be a number from %s to %s." % [_script._number(about.least[key]), _script._number(about.most[key])])
+
+
+func _not_yet(at: String, about: Dictionary, word: String) -> bool:
+	if about.get("soon", false):
+		_say("error", at, "\"%s\" is planned, but this version of the Box doesn't know it yet." % word)
+	return about.get("soon", false)
+
+
+# --- Sums
+
+const NUMBERS := ["number", "time", "percent"]
+
+## The kind of what a sum gives: "number", "yes_no", "word", or for a result by itself its own kind. "" if it is wrong, after saying so.
+func _sum(at: String, text: String) -> String:
+	if not _sums.has(text):
+		_sums[text] = _script.sum(text) if text.length() <= r.limit("sum_letters", 1000) else {}
+	if _sums[text].is_empty():
+		var why: String = " %s" % _script._found[0].text if not _script._found.is_empty() else ""
+		_say("error", at, "This sum can't be read: %s.%s" % [text.left(60), why])
+		return ""
+	r.sums[text] = _sums[text]
+	return _sum_kind(at, _sums[text])
+
+
+func _sum_kind(at: String, e: Dictionary) -> String:
+	match e.k:
+		"number":
+			return "number"
+		"text":
+			return "word"
+		"bool":
+			return "yes_no"
+		"name":
+			if e.v == "it" and _it:
+				return "group"
+			if _blanks.has(e.v):
+				return "number" if _blanks[e.v] in NUMBERS else str(_blanks[e.v])
+			if _all_values().has(e.v):
+				return {"number": "number", "switch": "yes_no", "word": "word"}.get(_entry(_all_values(), e.v).get("type"), "")
+			_say("error", at, "There is no value or result called \"%s\" here." % e.v.left(60), _near(e.v, _all_values().keys() + _blanks.keys()))
+			return ""
+		"minus":
+			return _needs_numbers(at, [e.e], "number")
+		"not":
+			var kind := _sum_kind(at, e.e)
+			if kind == "number":
+				_say("error", at, "\"not\" needs something that is true or false. Compare the number, such as waves > 0.")
+				return ""
+			return "yes_no" if kind != "" else ""
+		"call":
+			if e.f in ["men", "vehicles"]:
+				var what: Dictionary = e.args[0]
+				if what.k == "text":
+					_kind(at, "group", what.v)
+				elif _sum_kind(at, what) != "group":
+					_say("error", at, "%s(...) needs a group." % e.f)
+				return "number"
+			if e.f == "notices":
+				_say("error", at, "\"notices\" can't stand in a sum yet.")
+				return ""
+			if e.f == "math.random" and _asked_again:
+				_say("error", at, "This is asked again and again, so the dice would be thrown each time. Use \"chance\", or throw them in a step before.")
+			return _needs_numbers(at, e.args, "number")
+	if e.op in ["+", "-", "*", "/", "%"]:
+		return _needs_numbers(at, [e.l, e.r], "number")
+	if e.op in ["<", "<=", ">", ">="]:
+		return _needs_numbers(at, [e.l, e.r], "yes_no")
+	var a := _sum_kind(at, e.l)
+	var b := _sum_kind(at, e.r)
+	if a == "" or b == "":
+		return ""
+	if e.op in ["==", "~="]:
+		if (a in ["number", "yes_no"] or b in ["number", "yes_no"]) and a != b:
+			_say("error", at, "These two can never be the same: one is a %s, the other a %s." % [a.replace("yes_no", "switch"), b.replace("yes_no", "switch")])
+		return "yes_no"
+	if a == "number" or b == "number":
+		if a == b:                       # "waves or 5" as Lua means it would take 0 for yes
+			_say("error", at, "\"%s\" joins things that are true or false. Compare the number, such as waves > 0." % e.op)
+			return ""
+		_say("error", at, "\"%s\" joins things that are true or false, and one of these is a number." % e.op)
+		return ""
+	return a if a == b else "yes_no"
+
+
+func _needs_numbers(at: String, parts: Array, gives: String) -> String:
+	for e in parts:
+		var kind := _sum_kind(at, e)
+		if kind == "":
+			return ""
+		if kind != "number":
+			_say("error", at, "This sum needs numbers, and one of its parts is a %s." % kind.replace("yes_no", "switch").replace("_", " "))
+			return ""
+	return gives
+
+
+## The kind of what a result will be.
+func _kind_of(at: String, value) -> String:
+	if value is String and value.begins_with("$"):
+		return "group" if value == "$it" else str(_blanks.get(value.substr(1), ""))
+	if value is String and value.begins_with("="):
+		var before: int = r.found.size()
+		var kind := _sum(at, value)
+		r.found.resize(before)          # it was said before
+		return kind
+	return "number" if _is_number(value) else ("yes_no" if value is bool else "word")
+
+
+func _is_sum(value) -> bool:
+	return value is String and value.begins_with("=")
+
+
 func _kind(at: String, kind: String, value) -> void:
+	if _is_sum(value) and kind in ["time", "number", "percent", "yes_no", "anything", "sum"]:
+		var got := _sum(at, value)
+		if got == "" or kind == "anything" and got in ["number", "yes_no", "word"]:
+			return
+		if kind in NUMBERS and got != "number":
+			_say("error", at, "This sum has to give a number.")
+		elif kind == "yes_no" and got != "yes_no":
+			_say("error", at, "This sum has to be true or false.")
+		elif kind == "sum" and got == "number":
+			_say("error", at, "A number alone is neither true nor false. Compare it, such as %s > 0." % value)
+		elif kind == "anything":
+			_say("error", at, "A value can't hold a %s." % got.replace("_", " "))
+		return
 	if value is String and value.begins_with("$"):
 		var blank: String = value.substr(1)
 		if blank == "it" and _it:
-			if not kind in ["group", "who"]:
+			if not kind in ["group", "who", "anything"]:
 				_say("error", at, "\"$it\" is a group, and this has to be a %s." % kind.replace("_", " "))
 		elif not _blanks.has(blank):
 			_say("error", at, "There is no blank called \"%s\" here." % value, _near(value, _blanks.keys().map(func(b): return "$" + b)))
@@ -955,6 +1277,16 @@ func _kind(at: String, kind: String, value) -> void:
 				_say("error", at, "This has to be a number from 0 to 100.")
 		"yes_no":
 			_yes_no(at, value)
+		"sum":
+			_say("error", at, "A sum is text that begins with =, such as \"=waves > 2\".")
+		"groups":
+			var list := _list(value, at)
+			if value is Array and (list.is_empty() or list.size() > r.limit("groups_in_list", 40)):
+				_say("error", at, "This is a list of 1 to %d groups." % r.limit("groups_in_list", 40))
+			for i in list.size():
+				_kind("%s[%d]" % [at, i], "group", list[i])
+				if list[i] is String and not list[i].begins_with("$"):
+					_seen["order:" + list[i]] = at       # whoever is picked from the list may get an order
 		"place", "path":
 			if _known(at, value, _part("places"), "place"):
 				var is_path := _entry(_part("places"), value).has("path")
@@ -975,7 +1307,10 @@ func _kind(at: String, kind: String, value) -> void:
 		"order", "owner", "size", "ink":
 			_known(at, value, w[kind + "s"], kind)
 		"condition":
+			var before := _asked_again
+			_asked_again = true
 			_condition(at, value, 1)
+			_asked_again = before
 		"anything":
 			if not (value is String or value is bool or _is_number(value)):
 				_say("error", at, "This has to be true, false, a number or a word.")
@@ -987,7 +1322,7 @@ func _kind(at: String, kind: String, value) -> void:
 
 
 func _blank_fits(blank: String, kind: String) -> bool:
-	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side"]) or (kind == "percent" and blank == "number")
+	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side"]) or (kind in NUMBERS and blank in NUMBERS)
 
 
 ## The one word of a step or condition, or "" after saying what is wrong.
@@ -1091,6 +1426,12 @@ func _heard_by(at: String, value) -> void:
 
 func _fits(at: String, value: String, to) -> void:
 	var v := _entry(_all_values(), value)
+	if to is String and (to.begins_with("$") or to.begins_with("=")):
+		var kind := _kind_of(at, to)
+		var type: String = {"switch": "yes_no", "number": "number", "word": "word"}.get(v.get("type"), "")
+		if kind != "" and type != "" and kind != type and not (type == "number" and kind in NUMBERS):
+			_say("error", at, "\"%s\" is a %s, and this is a %s." % [value, v.type, kind.replace("yes_no", "switch").replace("_", " ")])
+		return
 	match v.get("type"):
 		"switch":
 			if not to is bool:
@@ -1228,7 +1569,10 @@ func _as_set(list) -> Dictionary:
 
 
 func _say(level: String, at: String, text: String, near := "") -> void:
+	var before: int = r.found.size()
 	r.say(level, _file, at, text, near)
+	if r.found.size() > before and at.contains("["):       # the same way of naming a spot as in script.gd
+		r.found.back()["spot"] = at.replace("[", ".").replace("]", "")
 
 
 # What map_check.gd found. It keeps the id and the spot, so that the editor can show it on the map.

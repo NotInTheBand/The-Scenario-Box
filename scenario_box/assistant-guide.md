@@ -231,6 +231,21 @@ Switches and numbers for what the mission has to remember:
 
 Set them with `{ "set": "alarm", "to": true }` and `{ "add": "waves", "by": 1 }`, read them with `{ "value": "alarm" }` and `{ "value": "waves", "at_least": 2 }`.
 
+### Choosing, repeating and counting
+
+```json
+{ "if": { "alive": "guards" }, "then": [ { "order": "guards", "do": "hold", "place": "mill" } ], "else": [ { "set": "alarm", "to": true } ] },
+{ "repeat": [ { "fire": "mill" }, { "wait": "=30 + 10 * round" } ], "times": 3, "as": "round" },
+{ "each": ["guards", "reserve"], "as": "g", "do": [ { "order": "$g", "do": "withdraw", "place": "ridge" } ] },
+{ "let": "left", "to": "=men(\"guards\") + men(\"reserve\")" },
+{ "if": { "is": "=left < 10" }, "then": [ { "return": true } ] }
+```
+
+- `if` asks once. To wait for something, use `wait_until`, or a second event with its own `when`. An event is nearly always better than a `while`.
+- What `as` and `let` name is written `$round` by itself and `round` in a sum. It is known only in the same list of steps, after it, and in the lists inside. It can't be changed, and no other event sees it. For that, use `values`.
+- A sum is a text that begins with `=`. A number by itself is neither true nor false: write `waves > 0`, not `waves`.
+- Lists of steps go up to 8 deep.
+
 ## Goals and endings
 
 A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
@@ -507,30 +522,31 @@ A `?` marks what can be left out.
 
 ### Conditions
 
-Used in `when`, `wait_until` and `expect`.
+Used in `when`, `wait_until`, `if`, `while` and `expect`.
 
 | Word | Meaning | Also in it | Example |
 | --- | --- | --- | --- |
-| `after` | This much battle time has passed since the start, or since an event last ran. | `since`? | `{"after": "0:30", "since": "ambush"}` |
-| `enters` | Men of a group or side are in the place. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. | `who`, `share`?, `at_least`? | `{"enters": "bridge", "who": "column", "share": "half"}` |
+| `after` | This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run. | `since`? | `{"after": "0:30", "since": "ambush"}` |
+| `enters` | Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. | `who`, `share`?, `at_least`? | `{"enters": "bridge", "who": "column", "share": "half"}` |
 | `holds` | This side has men in the place and no other side does. | `side` | `{"holds": "bridge", "side": "west"}` |
-| `gone` | The group was on the field and has nobody left who can fight. |  | `{"gone": "guards"}` |
-| `half` | Half of the group or less is left. |  | `{"half": "column"}` |
+| `gone` | The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. |  | `{"gone": "guards"}` |
+| `half` | Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. |  | `{"half": "column"}` |
 | `alive` | The group is on the field and has somebody left. |  | `{"alive": "column"}` |
 | `men` | The group is on the field and has this many men who can fight. | `at_least`?, `at_most`? | `{"men": "platoon", "at_most": 6}` |
 | `vehicles` | The group is on the field and has this many vehicles that work. | `at_least`?, `at_most`? | `{"vehicles": "trucks", "at_least": 3}` |
-| `dead` | This person has died. |  | `{"dead": "orlov"}` |
-| `arrived` | The group has carried out the last order it got. |  | `{"arrived": "column"}` |
-| `gave_up` | The group couldn't carry out the last order it got. |  | `{"gave_up": "column"}` |
-| `started` | The goal was opened. |  | `{"started": "hold_bridge"}` |
+| `dead` | This person has died. Somebody who lies wounded isn't dead yet. |  | `{"dead": "orlov"}` |
+| `arrived` | The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done. |  | `{"arrived": "column"}` |
+| `gave_up` | The group couldn't carry out the last order it got, because it found no way. |  | `{"gave_up": "column"}` |
+| `started` | The goal was opened. Stays true after it is done or has failed. |  | `{"started": "hold_bridge"}` |
 | `done` | The goal is done. |  | `{"done": "take_bridge"}` |
 | `failed` | The goal has failed. |  | `{"failed": "save_orlov"}` |
-| `said` | The talk is over, with the answer to its question. |  | `{"said": "bridge_taken"}` |
+| `said` | The talk is over, with the answer to its question. Which answer it was stands in the switches that the choices set. |  | `{"said": "bridge_taken"}` |
 | `value` | A switch is on, or a number or word is what you ask for. | `equals`?, `at_least`?, `at_most`? | `{"value": "waves", "at_least": 2}` |
 | `chance` | True this many times out of a hundred. The dice are thrown once for each run of the event. |  | `{"chance": 30}` |
 | `all` | Every one of these is true. |  | `{"all": [{"gone": "guards"}, {"after": "2:00"}]}` |
 | `any` | At least one of these is true. |  | `{"any": [{"gone": "guards"}, {"after": "2:00"}]}` |
 | `not` | This isn't true. |  | `{"not": {"gone": "platoon"}}` |
+| `is` | A sum or comparison comes true, or a step before gave a result. For what can stand in it, see Sums. 0, `false` and an empty result count as no. |  | `{"is": "=men(\"platoon\") > waves + 1"}` |
 
 ### Steps
 
@@ -538,29 +554,37 @@ Used in `do`, one after the other. `"meanwhile": true` lets the next step begin 
 
 | Word | Meaning | Also in it | Example |
 | --- | --- | --- | --- |
-| `wait` | Wait before the next step. With `up_to`, a random time between the two. | `up_to`? | `{"wait": "0:05", "up_to": "0:10"}` |
-| `wait_until` | Wait until this is true, or until `give_up` has passed. | `give_up`? | `{"wait_until": {"gone": "guards"}, "give_up": "2:00"}` |
-| `talk` | People speak. The next step waits until they are finished. |  | `{"talk": "bridge_taken"}` |
+| `wait` | Waits before the next step. With `up_to`, a random time between the two. | `up_to`? | `{"wait": "0:05", "up_to": "0:10"}` |
+| `wait_until` | Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once. | `give_up`? | `{"wait_until": {"gone": "guards"}, "give_up": "2:00"}` |
+| `talk` | People speak. The next step waits until they are finished, and until a question at the end is answered. |  | `{"talk": "bridge_taken"}` |
 | `card` | A title across the screen, for 5 seconds unless you say otherwise. | `sub`?, `for`? | `{"card": "@bridge.title", "sub": "@bridge.time"}` |
-| `mark` | Words on the map, at a place. | `place`, `ink`? | `{"mark": "@mark.column", "place": "ridge", "ink": "red"}` |
+| `mark` | Words on the map, at a place. They stay. Only the players see them. | `place`, `ink`? | `{"mark": "@mark.column", "place": "ridge", "ink": "red"}` |
 | `look` | A marker, and a key to look there. The camera stays with the player. | `text`? | `{"look": "ridge"}` |
-| `send` | A group that waits comes onto the field, and its first order begins. | `by`? | `{"send": "column"}` |
-| `order` | Give an order. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed, at most `give_up` (3 minutes unless you say otherwise). | `do`, `place`?, `along`?, `vehicle`?, `forced`?, `spread`?, `and_wait`?, `give_up`? | `{"order": "column", "do": "attack", "place": "bridge"}` |
-| `owner` | Hand the group to the story, the AI, its player, or freeze it. For the AI, `place` is what it should take. | `to`, `place`? | `{"owner": "column", "to": "ai", "place": "bridge"}` |
-| `remove` | Take the group off the field. Nobody counts as dead. |  | `{"remove": "column"}` |
+| `send` | A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. | `by`? | `{"send": "column"}` |
+| `order` | Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. A group that isn't on the field, or that a player or the AI leads, doesn't follow it. | `do`, `place`?, `along`?, `vehicle`?, `forced`?, `spread`?, `and_wait`?, `give_up`? | `{"order": "column", "do": "attack", "place": "bridge"}` |
+| `owner` | Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. | `to`, `place`? | `{"owner": "column", "to": "ai", "place": "bridge"}` |
+| `remove` | Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. |  | `{"remove": "column"}` |
 | `explode` | One explosion. | `size`? | `{"explode": "bridge", "size": "large"}` |
-| `fire` | Artillery on the place, for 20 seconds unless you say otherwise. | `size`?, `for`? | `{"fire": "bridge", "for": "0:30"}` |
-| `smoke` | Smoke on the place. | `for`? | `{"smoke": "ridge"}` |
-| `start` | Open a goal that waits. |  | `{"start": "hold_bridge"}` |
-| `finish` | The goal is done. |  | `{"finish": "warn_hale"}` |
-| `fail` | The goal has failed. |  | `{"fail": "warn_hale"}` |
+| `fire` | Artillery on the place. It hits everybody there, whatever their side. | `size`?, `for`? | `{"fire": "bridge", "for": "0:30"}` |
+| `smoke` | Smoke on the place. Soldiers don't see through it. | `for`? | `{"smoke": "ridge"}` |
+| `start` | Opens a goal that waits. Does nothing if it is open already. |  | `{"start": "hold_bridge"}` |
+| `finish` | The goal is done. Does nothing if it is done or has failed already. |  | `{"finish": "warn_hale"}` |
+| `fail` | The goal has failed. Does nothing if it is done or has failed already. |  | `{"fail": "warn_hale"}` |
 | `set` | Set a switch, number or word. | `to` | `{"set": "alarm", "to": true}` |
 | `add` | Add to a number. It stays within its limits. | `by` | `{"add": "waves", "by": 1}` |
-| `event` | Turn another event on or off. | `on` | `{"event": "pressure", "on": false}` |
-| `stage` | Go to another stage. Events of the old one stop listening; steps that are under way go on. |  | `{"stage": "attack"}` |
-| `use` | Run one of your own steps, with its blanks filled in. |  | `{"use": "fall_back", "who": "column", "to": "ridge"}` |
+| `event` | Turns another event on or off. One that is under way goes on. | `on` | `{"event": "pressure", "on": false}` |
+| `stage` | Goes to another stage. Events of the old one stop listening; steps that are under way go on. |  | `{"stage": "attack"}` |
+| `use` | Runs one of your own steps, with its blanks filled in. The next step waits until it is through. |  | `{"use": "fall_back", "who": "column", "to": "ridge"}` |
 | `expect` | Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. | `within`? | `{"expect": {"alive": "column"}, "within": "0:20"}` |
 | `end` | The battle is over. | `why`? | `{"end": "won_at_a_price", "why": "@end.price"}` |
+| `if` | Goes one way or the other, once, now. It doesn't wait. | `then`, `else`? | `{"if": {"alive": "lookout"}, "then": [{"set": "alarm", "to": true}], "else": [{"wait": "0:30"}]}` |
+| `repeat` | Does these steps this many times. With `as`, the steps can use the number of the round, from 1. | `times`, `as`? | `{"repeat": [{"add": "waves", "by": 1}, {"wait": "1:00"}], "times": 5}` |
+| `each` | Does these steps for each group in turn. | `as`, `do` | `{"each": ["guards", "reserve"], "as": "g", "do": [{"order": "$g", "do": "withdraw", "place": "forest_road"}]}` |
+| `while` | Does these steps again and again as long as this is true. It rests at least a quarter of a second between two rounds, and ends after 1,000. | `do` | `{"while": {"alive": "guards"}, "do": [{"fire": "bridge"}, {"wait": "1:00"}]}` |
+| `let` | Notes a result for the steps after it. It can't be changed later, and other events don't see it. | `to` | `{"let": "left", "to": "=3 - lost_posts"}` |
+| `return` | Leaves this event or own step. No step stands after it. |  | `{"return": true}` |
+| `break` | Leaves the nearest `repeat`, `each` or `while`. No step stands after it. |  | `{"break": true}` |
+| `aside` | Steps that are set aside. They never run. |  | `{"aside": [{"smoke": "ridge"}]}` |
 
 ### Goals
 
@@ -588,6 +612,25 @@ The `do` of an order.
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
+
+### Sums
+
+A text that begins with `=` can stand wherever a number, a time or true/false is expected. In the script it is written without quotes and `=`.
+
+| In a sum | Meaning |
+| --- | --- |
+| `1.5` | Numbers, texts in quotes, `true` and `false`. |
+| `waves` | The name of a value. A result of a step or a counter as well, without `$`. |
+| `+ - * / %` | Dividing by zero gives 0. |
+| `== ~= < <= > >=` | Comparing. `~=` is "not the same". |
+| `and or not` | Joining. |
+| `men("platoon")` | How many men the group has. 0 if it isn't on the field. |
+| `vehicles("trucks")` | How many vehicles. |
+| `math.min(a, b)` | The smaller one. |
+| `math.max(a, b)` | The bigger one. |
+| `math.floor(a)` | Rounded down. |
+| `math.abs(a)` | Without a minus. |
+| `math.random(1, 6)` | By chance, a whole number from the first to the second. |
 
 ### Units
 
@@ -689,8 +732,6 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | What | At most |
 | --- | --- |
 | file kb | 2048 |
-| unit types | 60 |
-| men in type | 12 |
 | text letters | 600 |
 | name letters | 48 |
 | groups | 200 |
@@ -723,4 +764,16 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | woods | 500 |
 | plateaus | 24 |
 | pieces | 100 |
+| step depth | 8 |
+| times | 100 |
+| while rounds | 1000 |
+| groups in list | 40 |
+| watched groups | 60 |
+| sum letters | 1000 |
+| people on field | 40 |
+| posts | 20 |
+| people in post | 6 |
+| desk positions | 2000 |
+| unit types | 60 |
+| men in type | 12 |
 <!-- /words -->

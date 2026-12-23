@@ -165,7 +165,9 @@ func _place(n: String) -> void:
 	groups[n] = g
 
 
-func _spot(place: String, first := false) -> Array:
+func _spot(place, first := false) -> Array:
+	if place is Array:
+		return place
 	var p: Dictionary = s.places.get(place, {})
 	return p.get("at", (p.path[0] if first else p.path[-1]) if p.has("path") else [1e6, 1e6])
 

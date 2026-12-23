@@ -34,6 +34,7 @@ func run(part := "") -> void:
 	await _large()
 	await _strangers()
 	await _hostile()
+	await _assistant()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -654,3 +655,208 @@ func _ways(value: Variant, way: Array, out: Array) -> void:
 		out.append(next)
 		if value[key] is Dictionary or value[key] is Array:
 			_ways(value[key], next, out)
+
+
+# --- An assistant --------------------------------------------------------------------------------
+
+## Asks as a program beside the game would: a file goes in, a file comes out.
+func ask(tool: String, with := {}) -> Dictionary:
+	_asked += 1
+	return await ask_raw("ask_%d.json" % _asked, JSON.stringify({"tool": tool, "with": with}))
+
+var _asked := 0
+
+
+func ask_raw(file: String, text: String) -> Dictionary:
+	var box: String = t.editor.folders.assistant
+	var f := FileAccess.open(box.path_join("asks").path_join(file), FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	var answer := box.path_join("answers").path_join(file)
+	for _i in 60:
+		await t._wait(0.05)
+		if FileAccess.file_exists(answer):
+			var got = JSON.parse_string(FileAccess.get_file_as_string(answer))
+			return got if got is Dictionary else {}
+	return {}
+
+
+## "Put Commander Riker and his guard here. When the lookout meets an enemy, the patrol comes, and when he dies, they strike back."
+func riker(at: Vector2) -> Array:
+	var spot := func(x: float, z: float) -> Array: return [at.x + x, at.y + z]
+	return [
+		{"put": "places.command_post", "as": {"at": spot.call(0, 0), "radius": 25}},
+		{"put": "places.outpost", "as": {"at": spot.call(-150, 20), "radius": 40}},
+		{"put": "places.camp", "as": {"at": spot.call(120, -60), "radius": 30}},
+		{"put": "places.our_start", "as": {"at": spot.call(-420, 60), "radius": 30}},
+		{"put": "people.riker", "as": {"name": "Commander Riker", "side": "east", "soldier": true}},
+		{"put": "groups.guard", "as": {"side": "east", "units": ["rifles:6"], "at": "command_post", "people": ["riker"], "order": {"do": "hold", "place": "command_post"}}},
+		{"put": "groups.lookout", "as": {"side": "east", "units": ["recon"], "at": "outpost", "order": {"do": "hold", "place": "outpost"}}},
+		{"put": "groups.patrol", "as": {"side": "east", "units": ["rifles", "mg"], "at": "camp"}},
+		{"put": "groups.squad", "as": {"side": "west", "units": ["rifles", "rifles"], "at": "our_start", "seat": "first"}},
+		{"put": "goals.kill_riker", "as": {"do": "destroy", "group": "guard", "text": "Find Commander Riker"}},
+		{"put": "events.alarm", "as": {"when": {"enters": "outpost", "who": "west"}, "do": [{"order": "patrol", "do": "move", "place": "outpost"}]}},
+		{"put": "events.riker_dies", "as": {"when": {"dead": "riker"}, "do": [{"order": "patrol", "do": "attack", "place": "command_post"}]}},
+	]
+
+
+func _assistant() -> void:
+	print("--- an assistant")
+	if w.link.on:
+		w.link.turn_off()
+	w.make_new()
+	await t.write("Riker")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.push(say("pick.roll"))
+	await t._wait(0.4)
+	await t.push(say("pick.use"))
+	await t._wait(0.6)
+	var box: String = t.editor.folders.assistant
+	ok("nothing listens before the maker turns it on", not FileAccess.file_exists(box.path_join("state.json")))
+	await t.push(say("help.button"))
+	await t.shot("assistant-off")
+	await t.push(say("help.on"))
+	await t._wait(0.2)
+	ok("a press turns it on", w.link.on and FileAccess.file_exists(box.path_join("state.json")))
+	var zip := ZIPReader.new()
+	ok("the extension for the app is there", zip.open(box.path_join("scenario-box.mcpb")) == OK and zip.file_exists("manifest.json") and zip.file_exists("server.js"))
+	zip.close()
+	await t.shot("assistant-on")
+	w._open_helper()
+
+	var got := await ask("look")
+	ok("it can look", got.get("ok") == true and got.text.contains("THE MAP") and got.text.contains("town"))
+	var town: Dictionary = desk.entry(desk.ids("country.towns")[0])
+	var at := Vector2(town.at[0], town.at[1]) + Vector2(town.radius + 50, 0)
+	await look(at.x, at.y, 1.0)
+	await t.move_to(on(at.x, at.y))
+	await t.key(KEY_P)
+	got = await ask("look")
+	ok("it hears where \"there\" is", got.text.contains("pin A") and w.link.tools.pins[0].at.distance_to(at) < 3.0)
+	got = await ask("ground", {"at": "A", "view": true})
+	ok("it can ask what lies there", got.ok and got.text.contains("how far one sees") and got.text.contains("Houses within"))
+	got = await ask("ground", {"at": "A", "to": desk.ids("country.towns")[1]})
+	ok("and what stands in between", got.ok and got.text.contains("it is"))
+
+	var before: String = JSON.stringify(edits.scenario)
+	got = await ask("change", {"what": "A guard without a place", "do": [{"put": "places.x", "as": {"at": [0, 0], "radius": 20}}, {"put": "groups.guard", "as": {"side": "east", "units": ["riffles"], "at": "nowhere"}}]})
+	ok("what the checker refuses changes nothing", got.ok == false and got.text.contains("rifles") and JSON.stringify(edits.scenario) == before)
+	got = await ask("change", {"what": "Commander Riker, his guard, a lookout and a patrol", "do": riker(at)})
+	ok("a whole wish is one step", got.ok and edits.scenario.groups.size() == 4 and edits.undo_text().contains("Commander Riker"))
+	await look(at.x - 130, at.y, 1.3)
+	w._open_helper()
+	await t.shot("assistant-riker")
+	w._open_helper()
+	got = await ask("look")
+	ok("it sees what is there now", got.text.contains("events.riker_dies") and got.text.contains("people.riker"))
+	if DisplayServer.get_name() != "headless":
+		got = await ask("picture", {"at": "A", "wide": 700})
+		var image := Image.load_from_file(str(got.get("picture", ""))) if got.get("ok") else null
+		ok("it gets a picture of the plan", image != null and image.get_width() == 1200)
+		if t.options.has("shots") and image != null:
+			image.save_png(t.options.shots.path_join("assistant-picture.png"))
+
+	got = await ask("try", {"then": [{"at": "1:00", "put": "squad", "place": "outpost"}, {"at": "3:00", "die": "riker"}, {"at": "5:00", "kill": "guard"}], "expect": {"ran": ["alarm", "riker_dies"], "ending": "won"}})
+	ok("a dry run plays it", got.ok and not got.text.contains("Not as expected") and got.text.contains("won"))
+	got = await ask("try", {"minutes": 3, "expect": {"never": ["alarm", "riker_dies"]}})
+	ok("and shows that nothing comes without a reason", got.ok and not got.text.contains("Not as expected"))
+
+	got = await ask("change", {"what": "Far away", "wish": "somewhere far", "left": 1, "do": [{"put": "places.far", "as": {"at": [9000, 0], "radius": 20}}]})
+	ok("it is told when something lies outside the map", got.ok and got.text.contains("outside the map"))
+	await ask("change", {"what": "Not so far", "wish": "somewhere far", "do": [{"move": "places.far", "to": "A"}]})
+	var two: Array = w.link.tools.made.slice(-2)
+	ok("changes for one wish belong together", two[0].request == two[1].request and two[0].left == 1 and two[1].wish == "somewhere far" and w.link.tools.made[0].request != two[0].request)
+	await ask("take_back")
+	await ask("take_back")
+	w.link.may_change = false
+	got = await ask("change", {"what": "x", "do": [{"drop": "places.camp"}]})
+	ok("it can be kept to looking", got.ok == false and got.text.contains("only look") and edits.entry("places.camp") != null and (await ask("look")).ok)
+	w.link.may_change = true
+
+	got = await ask("change", {"what": "The patrol stops at its camp", "do": [{"set": "events.alarm", "to": {"do.0.place": "camp", "do.1": {"wait": "0:10"}}}, {"rename": "places.camp", "name": "hollow"}]})
+	ok("it can change a line inside a trigger, and a name everywhere", got.ok and edits.entry("events.alarm").do[0].place == "hollow" and edits.entry("events.alarm").do.size() == 2 and edits.entry("groups.patrol").at == "hollow")
+	got = await ask("change", {"what": "x", "do": [{"set": "events.alarm", "to": {"do.7.place": "hollow"}}]})
+	ok("a spot that isn't there is refused", got.ok == false and got.text.contains("do.7.place"))
+	await ask("take_back")
+
+	# Both at the same time.
+	edits.change("places.camp", {"radius": 44})
+	got = await ask("change", {"what": "A larger camp", "do": [{"set": "places.camp", "to": {"radius": 50}}]})
+	ok("it doesn't write over what the maker has just changed", got.ok == false and got.text.contains("44") and edits.entry("places.camp").radius == 44)
+	got = await ask("change", {"what": "A larger camp", "do": [{"set": "places.camp", "to": {"radius": 50}}]})
+	ok("but may, once it has seen it", got.ok and edits.entry("places.camp").radius == 50)
+	edits.change("places.outpost", {"radius": 33})
+	got = await ask("take_back", {"step": w.link.tools.made[0].step})
+	ok("an older change can be taken back, and later work stays", got.ok and not edits.scenario.groups.has("guard") and edits.entry("places.outpost") != null and got.text.contains("places.outpost"))
+	w.undo()
+	ok("that can be undone, too", edits.scenario.groups.has("guard"))
+	got = await ask("take_back")
+	ok("the last one is just undone", got.ok and edits.entry("places.camp").radius == 44)
+	edits.change("places.camp", {"locked": true})
+	await ask("look")
+	got = await ask("change", {"what": "Move the camp", "do": [{"move": "places.camp", "by": [10, 0]}]})
+	ok("what is locked stays", got.ok == false and got.text.contains("locked"))
+	edits.change("places.camp", {"locked": null})
+	await ask("look")
+
+	# While the maker drags, it waits.
+	desk.take_tool("", "")
+	desk.take_layer("places")
+	var hold := on(edits.entry("places.camp").at[0], edits.entry("places.camp").at[1])
+	await look(edits.entry("places.camp").at[0], edits.entry("places.camp").at[1], 1.3)
+	hold = on(edits.entry("places.camp").at[0], edits.entry("places.camp").at[1])
+	await t.move_to(hold)
+	await t.press(hold, true)
+	await t.move_to(hold + Vector2(40, 0), 1)
+	var steps: int = w.link.tools.made.size()
+	var late := func() -> void:
+		await t._wait(0.6)
+		ok("it waits while the maker drags", w.link.tools.made.size() == steps)
+		await t.press(hold + Vector2(40, 0), false)
+	late.call()
+	got = await ask("change", {"what": "A note", "do": [{"put": "about", "as": "A hunt for one man."}]})
+	ok("and goes on afterwards", got.ok and edits.scenario.about == "A hunt for one man.")
+
+	await _bad_asks()
+
+	# The land from the code becomes the maker's own with the first change, as it does by hand.
+	var wood: String = desk.ids("country.woods")[0]
+	got = await ask("change", {"what": "No wood here", "do": [{"drop": wood}]})
+	ok("land from the code can be changed", got.ok and desk.is_drawn("country.woods") and edits.entry(wood) == null)
+	w.undo()
+	ok("and comes back with one undo", not desk.is_drawn("country.woods"))
+
+	w.link.turn_off()
+	ok("off means nothing listens", not FileAccess.file_exists(box.path_join("state.json")) and (await ask("look")).is_empty())
+	DirAccess.remove_absolute(box.path_join("asks/ask_%d.json" % _asked))
+
+
+func _bad_asks() -> void:
+	var before: String = JSON.stringify(edits.scenario)
+	var good := true
+	for one in ["", "{", "[]", "7", "{\"tool\": 3}", "{\"tool\": \"change\", \"with\": 4}", "{\"tool\": \"format_disk\"}"]:
+		_asked += 1
+		var got := await ask_raw("ask_%d.json" % _asked, one)
+		good = good and got.get("ok") == false and got.text != ""
+	for with in [{}, {"what": 3, "do": []}, {"what": "x", "do": {}}, {"what": "x", "do": [3]}, {"what": "x", "do": [{}]}, {"what": "x", "do": [{"put": 3, "as": {}}]},
+			{"what": "x", "do": [{"put": "places.a", "as": 3}]}, {"what": "x", "do": [{"put": "places.A b", "as": {}}]}, {"what": "x", "do": [{"put": "../../x", "as": {}}]},
+			{"what": "x", "do": [{"put": "map", "as": {}}]}, {"what": "x", "do": [{"put": "events", "as": {}}]}, {"what": "x", "do": [{"put": "format", "as": 2}]},
+			{"what": "x", "do": [{"drop": "title"}]}, {"what": "x", "do": [{"drop": ["groups.nobody"]}]}, {"what": "x", "do": [{"move": "groups.guard", "by": [1, 1]}]},
+			{"what": "x", "do": [{"move": "places.camp", "by": "far"}]}, {"what": "x", "do": [{"turn": "places.camp", "degrees": "left"}]},
+			{"what": "x", "do": [{"put": "places.a", "as": {"at": "here"}}]}, {"what": "x", "do": [{"put": "groups.a", "as": {"side": [], "units": {}, "at": 4}}]},
+			{"what": "x", "do": [{"put": "works.a", "as": {"kind": [], "points": 3}}]}, {"what": "x", "do": [{"put": "country.woods.a", "as": {"outline": [[0, 0]]}}]},
+			{"what": "x", "do": [{"put": "stages", "as": {"a": 1}}]}, {"what": "x", "do": [{"put": "events.a", "as": {"when": 3, "do": 4}}]},
+			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]}]:
+		var got := await ask("change", with)
+		if got.get("ok") != false:
+			print("        let through: ", JSON.stringify(with))
+			good = false
+	for one in [["read", {}], ["read", {"ids": [3]}], ["ground", {}], ["ground", {"at": {}}], ["show", {}], ["show", {"ids": 3}], ["take_back", {"step": "x"}],
+			["try", {"then": 3}], ["try", {"then": [{"at": "1:00", "kill": 4}]}], ["words", {"about": "nonsense"}]]:
+		var got := await ask(one[0], one[1])
+		if got.is_empty() or got.text == "":
+			print("        no answer: ", one)
+			good = false
+	ok("a wrong ask gets an answer in words", good)
+	ok("and changes nothing", JSON.stringify(edits.scenario) == before)

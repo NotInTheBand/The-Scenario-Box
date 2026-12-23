@@ -1,0 +1,172 @@
+extends RefCounted
+## Where the entries of a scenario name each other: an order names a group and a place, a talk names who speaks.
+## For renaming something everywhere, and for "what uses this?". What a word takes comes from words.json.
+##
+## of(scenario) gives [{"id": "events.alarm", "spot": "do.0.place", "to": "places.mill"}, ...]. `id` is the entry that names
+## something, or "briefing". A name inside a sum such as "=men(\"guard\") > 3" also has "from" and "letters", where it stands
+## in the text. A name that is a key, as in the answers to a question, has "key": true.
+## Nothing here trusts the shape of the data.
+
+const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people"]}
+const FIELDS := {
+	"seats": {"side": "side", "if_empty": "seat"},
+	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group"},
+	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},
+	"talks": {"heard_by": "hearer"},
+	"people": {"side": "side", "if_dead": "person"},
+}
+const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
+const MOST_DEEP := 24
+
+var _w := {}
+var _data                   # map_data.gd
+var _s := {}
+var _out := []
+var _id := ""
+var _sum := RegEx.create_from_string("\"([a-z0-9_]*)\"|(?<![\\w.$])([a-z][a-z0-9_]*)(?!\\w|\\s*\\()")
+
+
+func setup(words: Dictionary, map_data) -> void:
+	_w = words
+	_data = map_data
+
+
+func of(scenario: Dictionary) -> Array:
+	_s = scenario
+	_out = []
+	for part in _data.SCENARIO_LAYERS + _data.LAYERS:
+		var entries: Dictionary = _data.layer_in(scenario, part)
+		for n in entries:
+			_id = _data.id_of(part, str(n))
+			if entries[n] is Dictionary:
+				_entry(part, entries[n])
+	_id = "briefing"
+	var briefing = scenario.get("briefing")
+	for i in briefing.size() if briefing is Array else 0:
+		_fields(LINE, briefing[i], str(i))
+	var out := _out
+	_s = {}
+	_out = []
+	return out
+
+
+## Those that name this one.
+func used_by(scenario: Dictionary, id: String) -> Array:
+	return of(scenario).filter(func(m: Dictionary) -> bool: return m.to == id)
+
+
+func _entry(part: String, e: Dictionary) -> void:
+	_fields(FIELDS.get(part, {"side": "side"} if not part in _data.SCENARIO_LAYERS else {}), e, "")
+	match part:
+		"groups":
+			_fields(_w.steps.order.may, e.get("order"), "order")
+		"events":
+			_condition(e.get("when"), "when", 0)
+			_steps(e.get("do"), "do", 0)
+		"own_steps":
+			_steps(e.get("do"), "do", 0)
+		"talks":
+			_lines(e)
+
+
+func _lines(e: Dictionary) -> void:
+	var lines = e.get("lines")
+	for i in lines.size() if lines is Array else 0:
+		_fields(LINE, lines[i], "lines.%d" % i)
+	var ask = e.get("then_ask")
+	_fields({"asked": "hearer"}, ask, "then_ask")
+	var choices = ask.get("choices") if ask is Dictionary else null
+	for i in choices.size() if choices is Array else 0:
+		var sets = choices[i].get("set") if choices[i] is Dictionary else null
+		for v in sets if sets is Dictionary else {}:
+			_out.append({"id": _id, "spot": "then_ask.choices.%d.set.%s" % [i, v], "to": "values." + str(v), "key": true})
+
+
+func _fields(kinds: Dictionary, e: Variant, at: String) -> void:
+	if e is Dictionary:
+		for f in kinds:
+			if e.has(f):
+				_see(str(kinds[f]), e[f], f if at == "" else at + "." + f, 0)
+
+
+func _steps(list: Variant, at: String, deep: int) -> void:
+	for i in list.size() if list is Array and deep < MOST_DEEP else 0:
+		var step = list[i]
+		if not step is Dictionary:
+			continue
+		if step.get("use") is String:
+			_see("own_step", step.use, "%s.%d.use" % [at, i], deep)
+			var own = _data.layer_in(_s, "own_steps").get(step.use)
+			if own is Dictionary and own.get("blanks") is Dictionary:
+				_fields(own.blanks, step, "%s.%d" % [at, i])
+			continue
+		_word(_w.steps, step, "%s.%d" % [at, i], deep)
+
+
+func _condition(c: Variant, at: String, deep: int) -> void:
+	if c is Dictionary and deep < MOST_DEEP:
+		_word(_w.conditions, c, at, deep)
+	elif c is String:
+		_see("anything", c, at, deep)
+
+
+func _word(among: Dictionary, e: Dictionary, at: String, deep: int) -> void:
+	for word in e:
+		if among.has(word):
+			var about: Dictionary = among[word]
+			_see(str(about.get("takes", "")), e[word], at + "." + word, deep)
+			for more in ["with", "may"]:
+				for f in about.get(more, {}):
+					if e.has(f) and f != word:
+						_see(str(about[more][f]), e[f], at + "." + f, deep)
+			return
+
+
+func _see(kind: String, value: Variant, at: String, deep: int) -> void:
+	if deep >= MOST_DEEP or kind == "text":
+		return
+	match kind:
+		"steps":
+			_steps(value, at, deep + 1)
+			return
+		"condition":
+			_condition(value, at, deep + 1)
+			return
+		"conditions":
+			for i in value.size() if value is Array else 0:
+				_condition(value[i], "%s.%d" % [at, i], deep + 1)
+			return
+	if value is Array:
+		for i in value.size():
+			if value[i] is String:
+				_see(kind, value[i], "%s.%d" % [at, i], deep + 1)
+	elif value is Dictionary:
+		if value.has("of"):             # all groups of a side
+			_see("side", value.of, at + ".of", deep + 1)
+	elif value is String and value.begins_with("="):
+		_look_in_sum(value, at)
+	elif value is String and value != "" and not value.begins_with("$"):
+		var part := _part_for(kind, value)
+		if part != "":
+			_out.append({"id": _id, "spot": at, "to": part + "." + value})
+
+
+## Which part a name of this kind belongs to. The first one that could have it, when none has.
+func _part_for(kind: String, name: String) -> String:
+	var could := []
+	for one in kind.split("|"):
+		could.append_array(PARTS_OF.get(one, [one, one + "s"]).filter(func(p: String) -> bool: return p in _data.SCENARIO_LAYERS))
+	for part in could:
+		if _data.layer_in(_s, part).has(name):
+			return part
+	return could[0] if not could.is_empty() else ""
+
+
+func _look_in_sum(text: String, at: String) -> void:
+	for found in _sum.search_all(text.left(2000)):
+		var group := 1 if found.get_string(1) != "" else 2
+		var name := found.get_string(group)
+		if name == "" or group == 2 and not _data.layer_in(_s, "values").has(name):
+			continue
+		var to := _part_for("who", name) if group == 1 else "values"
+		_out.append({"id": _id, "spot": at, "to": to + "." + name, "from": found.get_start(group), "letters": name.length()})

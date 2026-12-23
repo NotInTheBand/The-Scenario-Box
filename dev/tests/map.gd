@@ -94,6 +94,140 @@ func opened(s := {}):
 	return e
 
 
+# --- The whole scenario: people, triggers and what names what
+
+func mission() -> Dictionary:
+	var s := scenario()
+	s.merge({
+		"people": {"riker": {"name": "Commander Riker", "side": "east", "soldier": true}, "voss": {"name": "Voss", "if_dead": "riker"}},
+		"seats": {"first": {"name": "Commander", "side": "west"}},
+		"values": {"waves": {"type": "number", "start": 0}},
+		"groups": {
+			"guard": {"side": "east", "units": ["rifles"], "at": "farm", "people": ["riker"], "order": {"do": "hold", "place": "farm"}},
+			"patrol": {"side": "east", "units": ["rifles"], "at": [10, 20]},
+			"squad": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "first"}},
+		"goals": {"kill": {"do": "destroy", "group": "guard", "text": "farm"}},
+		"talks": {"call": {"heard_by": "west", "lines": [{"who": "riker", "say": "riker", "look": "farm"}],
+			"then_ask": {"text": "?", "within": "0:30", "choices": [{"say": "a", "set": {"waves": 1}}, {"say": "b", "otherwise": true}]}}},
+		"own_steps": {"fall_back": {"blanks": {"who": "group", "to": "place"}, "do": [{"order": "$who", "do": "withdraw", "place": "$to"}]}},
+		"events": {
+			"dies": {"when": {"all": [{"dead": "riker"}, {"not": {"gone": "guard"}}]}, "do": [
+				{"talk": "call"}, {"order": "patrol", "do": "attack", "place": "farm", "note": "farm"},
+				{"use": "fall_back", "who": "guard", "to": "farm"}, {"wait": "=30 + men(\"guard\") * waves"}, {"end": "won"}]},
+			"later": {"when": {"after": "1:00", "since": "dies"}, "do": [{"add": "waves", "by": 1}]}},
+		"briefing": [{"who": "riker", "say": "Hello"}, {"draw": "circle", "at": "farm"}],
+		"desk": {"nodes": {"events.dies": {"do.0": [10, 20]}}}}, true)
+	return s
+
+
+func opened_mission():
+	var e = opened(mission())
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	return e
+
+
+func test_every_part_can_be_edited() -> void:
+	var known: Array = load(HOME + "format/checker.gd").get_script_constant_map().PARTS.keys()
+	var parts: Array = data.SCENARIO_LAYERS.duplicate()
+	known.sort()
+	parts.sort()
+	same(parts, known, "the parts are those of the checker")
+	var e = opened_mission()
+	for part in parts:
+		var before := JSON.stringify(e.scenario)
+		var id: String = e.add(part, {"name": "New"}, "brand_new")
+		same(id, part + ".brand_new", "added to " + part)
+		check(e.change(id, {"name": "Other"}) and e.entry(id).name == "Other", "changed in " + part)
+		check(e.remove([id]) and e.entry(id) == null, "taken out of " + part)
+		for i in 3:
+			e.undo()
+		check(not e.scenario.has(part) or e.entry(id) == null, "undone in " + part)
+		same(JSON.stringify(e.scenario), before, "as before in " + part)
+	check(e.move(["groups.patrol"], Vector2(5, 5)), "a group with a spot of its own moves")
+	same(e.entry("groups.patrol").at, [15, 25], "to there")
+
+
+func test_renaming_changes_every_mention() -> void:
+	var e = opened_mission()
+	var before := JSON.stringify(e.scenario)
+	var new_names := {"places.farm": 7, "people.riker": 5, "groups.guard": 4, "groups.patrol": 1, "values.waves": 3, "talks.call": 1, "events.dies": 1,
+		"own_steps.fall_back": 1, "sides.west": 6, "seats.first": 1}
+	for id in new_names:
+		same(e.used_by(id).size(), new_names[id], "how often %s is named" % id)
+		var to: String = e.rename(id, "zzz")
+		same(to, id.get_slice(".", 0) + ".zzz", "renamed")
+		same(e.used_by(id).size(), 0, "nobody names %s any more" % id)
+		same(e.used_by(to).size(), new_names[id], "all name the new one")
+		var text := JSON.stringify(e.scenario)
+		check(not text.contains(id + "\""), "nothing of the old id is left")
+		e.undo()
+		same(JSON.stringify(e.scenario), before, "one step back")
+	e.rename("places.farm", "mill")
+	same(e.entry("goals.kill").text, "farm", "texts stay")
+	same(e.entry("events.dies").do[1].note, "farm", "notes stay")
+	e.rename("groups.guard", "watch")
+	e.rename("values.waves", "rounds")
+	same(e.entry("events.dies").do[3].wait, "=30 + men(\"watch\") * rounds", "inside a sum")
+	same(e.entry("talks.call").then_ask.choices[0]["set"], {"rounds": 1}, "in an answer")
+	e.rename("events.dies", "riker_dies")
+	check(e.scenario.desk.nodes.has("events.riker_dies"), "the nodes go along")
+	same(e.entry("events.later").when.since, "riker_dies", "in another event")
+	same(e.rename("groups.watch", "patrol"), "", "a name that is taken")
+	same(e.rename("groups.watch", "../x"), "", "no name")
+
+
+func test_inside_an_entry() -> void:
+	var e = opened_mission()
+	var before := JSON.stringify(e.scenario)
+	check(e.put_in("events.dies", "do.1.place", "way"), "a field")
+	same(e.entry("events.dies").do[1].place, "way", "is set")
+	check(e.put_in("events.dies", "do.1", {"wait": "0:05"}, true), "a line comes in")
+	same(e.entry("events.dies").do.map(func(s): return s.keys()[0]), ["talk", "wait", "order", "use", "wait", "end"], "before the other")
+	check(e.move_in("events.dies", "do.1", "do.4"), "down")
+	same(e.entry("events.dies").do.map(func(s): return s.keys()[0]), ["talk", "order", "use", "wait", "wait", "end"], "before what was there")
+	same(e.entry("events.dies").do[3].wait, "0:05", "the right one")
+	check(e.move_in("events.dies", "do.5", "do.0"), "up")
+	same(e.entry("events.dies").do[0].keys()[0], "end", "to the top")
+	check(e.take_out("events.dies", "do.0"), "out")
+	check(e.take_out("events.dies", "do.0.talk"), "a field out")
+	check(e.move_in("events.dies", "do.1", "when.all.0"), "into another list")
+	for wrong in ["", "do.99", "do.x.y", "nothing.here", "do.-1", "when.all.5.dead"]:
+		check(not e.put_in("events.dies", wrong, 1) and e.why != "", "no spot: " + wrong)
+		check(not e.take_out("events.dies", wrong + ".z"), "nothing to take out: " + wrong)
+	e.put_in("events.dies", "do.0", {"if": true, "then": [{"wait": "0:01"}]})
+	check(not e.move_in("events.dies", "do.0", "do.0.then.0"), "not into itself")
+	check(e.move_in("events.dies", "do.1", "do.0.then.1"), "into a step inside")
+	while e.can_undo():
+		e.undo()
+	same(JSON.stringify(e.scenario), before, "all undone")
+
+
+func test_two_work_on_it() -> void:
+	var e = opened_mission()
+	e.begin("Claude: a reserve", "claude", 4)
+	e.add("groups", {"side": "east", "units": ["rifles"], "at": "farm"}, "reserve")
+	e.change("groups.guard", {"units": ["rifles:4"]})
+	e.finish()
+	var theirs: int = e.last_step()
+	same(e.steps()[-1], {"id": theirs, "text": "Claude: a reserve", "by": "claude", "request": 4, "ids": ["groups.reserve", "groups.guard"]}, "who and why")
+	e.change("places.farm", {"radius": 50})
+	e.change("groups.guard", {"units": ["rifles:9"]})
+	same(e.since(theirs), {"places.farm": "maker", "groups.guard": "maker"}, "what came after it")
+	var back: Dictionary = e.take_back(theirs)
+	same(back, {"ids": ["groups.reserve"], "kept": ["groups.guard"]}, "only what nobody changed since")
+	same(e.entry("groups.guard").units, ["rifles:9"], "the maker's work stays")
+	same(e.entry("places.farm").radius, 50, "and this")
+	e.undo()
+	check(e.entry("groups.reserve") != null, "and that can be undone")
+	same(e.take_back(9999), {}, "no such step")
+	e.change("places.farm", {"radius": 51})
+	var mine: int = e.last_step()
+	e.change("places.farm", {"radius": 52})
+	same(e.take_back(mine), {"ids": [], "kept": ["places.farm"]}, "nothing left of it")
+	same(e.entry("places.farm").radius, 52, "untouched")
+
+
 # --- Data
 
 func test_every_kind_can_be_made() -> void:

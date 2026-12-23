@@ -34,7 +34,8 @@ func _ready() -> void:
 	add_child(game)
 	editor = _part("screens/editor/editor.gd").new()
 	add_child(editor)
-	editor.folders = {"mine": at.path_join("mine"), "kept": at.path_join("kept"), "pieces": at.path_join("pieces")}
+	editor.folders = {"mine": at.path_join("mine"), "kept": at.path_join("kept"), "pieces": at.path_join("pieces"), "assistant": at.path_join("assistant")}
+	editor.home = box
 	editor.examples = [box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]
 	_check("all scripts load", editor.setup(_part, look, list))
 	editor.said.connect(game.hear)
@@ -42,6 +43,8 @@ func _ready() -> void:
 	if options.has("play"):
 		editor.open()
 		editor.closed.connect(get_tree().quit)
+		if options.has("assistant"):
+			await _play_with_assistant()
 		return
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
@@ -56,8 +59,23 @@ func _ready() -> void:
 	_end(mini(failed, 1))
 
 
+## A new mission on a made-up map, with the letterbox open in a folder of your choice, so that an assistant can join in.
+func _play_with_assistant() -> void:
+	var w: CanvasLayer = editor.window
+	w.link.folder = options.assistant
+	w.make_new()
+	await write("Try with an assistant")
+	await key(KEY_ENTER)
+	await _wait(0.4)
+	await push(look.say("map.pick.roll"))
+	await _wait(0.4)
+	await push(look.say("map.pick.use"))
+	await _wait(0.4)
+	print("The letterbox is open: ", w.link.path() if w.link.turn_on() else w.link.why)
+
+
 func _end(code: int) -> void:
-	for folder in ["mine", "kept", "pieces", "strange"]:
+	for folder in ["mine", "kept", "pieces", "strange", "assistant"]:
 		_empty(at.path_join(folder))
 	DirAccess.remove_absolute(at)
 	get_tree().quit(code)

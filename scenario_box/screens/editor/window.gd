@@ -32,6 +32,10 @@ var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
 var pieces_folder := PIECES
+## The letterbox to an assistant such as Claude. Off until the maker turns it on.
+var link: Node
+var make_link: Callable
+var helper_name := "Claude"
 
 var view: Control
 var mode := "map"              # "map", "loading", "walking"
@@ -80,11 +84,17 @@ var _built := {}
 var _things_dirty := false
 var _copied := ""
 var _alt := false
+var _helper: Button
+var _helper_panel: RefCounted
+var _marks: RefCounted
+var _last_key := 99.0          # seconds since a key
+var _untouched := 0.0          # seconds since the maker last moved the mouse or pressed something
 
 
 func _ready() -> void:
 	layer = 52
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_begin_link()
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,6 +150,8 @@ func _make_top() -> Control:
 	row.add_child(look.gap(0, 8))
 	_count = parts.button(" ", func() -> void: _problem_box.visible = not _problem_box.visible, "good")
 	row.add_child(_count)
+	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
+	row.add_child(_helper)
 	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
 	_walk = parts.main_button(_say("top.walk"), _walk_or_back)
 	row.add_child(_walk)
@@ -216,6 +228,10 @@ func _make_middle() -> Control:
 	_land_note = parts.sheet("all")
 	_land_note.position = Vector2(12, 12)
 	stage.add_child(_land_note)
+
+	_helper_panel.box = parts.sheet("all")
+	_helper_panel.box.visible = false
+	stage.add_child(_helper_panel.box)
 
 	_toast = parts.sheet("all")
 	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
@@ -319,7 +335,10 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	desk.forget()
 	symbols.sides = _sides_in_order()
 	edits.changed.connect(_changed)
+	edits.changed.connect(link.tools.maker_changed)
 	edits.mark_saved()
+	link.tools.begin()
+	_fill_helper()
 	_never_saved = not saved
 	_unkept = not saved
 	_built = {}
@@ -408,10 +427,15 @@ func _changed(ids: Array) -> void:
 
 
 func _process(seconds: float) -> void:
+	_untouched += seconds
+	_last_key += seconds
 	if _toast_left > 0.0:
 		_toast_left -= seconds
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 		_toast.visible = _toast_left > 0.0
+	if _helper_late and not _is_pressing():
+		_helper_late = false
+		_helper_panel.fill()
 	if desk.edits == null:
 		return
 	if _late_survey != null and not _is_pressing():
@@ -431,6 +455,7 @@ func _process(seconds: float) -> void:
 			_details.follow()
 			_list_late = true
 		_fill_top()
+		_fill_helper()
 	elif _list_late and not hand.busy() and not _is_pressing():
 		_list_late = false
 		_fill_layers()
@@ -1035,6 +1060,8 @@ func toast(text: String, seconds := 4.0) -> void:
 func _draw_over(on: Control) -> void:
 	if desk.edits == null:
 		return
+	if link.on:
+		_marks.draw(on, view)
 	hand.draw(on)
 	# How long a stretch on the map is.
 	var step: float = view.grid_step()
@@ -1049,6 +1076,90 @@ func _draw_over(on: Control) -> void:
 		view.write(on, Vector2(on.size.x * 0.5, 24), _say("land.working"), 14)
 
 
+# --- An assistant works on it, too ---------------------------------------------------------------
+
+func _begin_link() -> void:
+	add_child(link)
+	make_link.call()
+	_marks = scripts["assistant/marks.gd"].new()
+	_marks.tools = link.tools
+	_marks.look = look
+	_marks.symbols = symbols
+	_helper_panel = scripts["assistant/panel.gd"].new()
+	_helper_panel.look = look
+	_helper_panel.parts = parts
+	_helper_panel.link = link
+	_helper_panel.window = self
+	link.changed.connect(_fill_helper)
+
+
+func _open_helper() -> void:
+	_helper_panel.box.visible = not _helper_panel.box.visible
+	_fill_helper()
+
+
+func _fill_helper() -> void:
+	if _helper == null:
+		return
+	_helper.text = _say("help.button_on" if link.on else "help.button")
+	_helper.add_theme_color_override("font_color", look.GOOD if link.on else look.INK)
+	if not _is_pressing():
+		_helper_panel.fill()
+	else:
+		_helper_late = true
+	view.refresh_over()
+
+var _helper_late := false
+
+
+## Nothing may be changed while the maker is in the middle of something.
+func hands_busy() -> bool:
+	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or _sheet != null or _picker != null or mode == "loading")
+
+
+func _is_writing() -> bool:
+	var at := get_viewport().gui_get_focus_owner()
+	return at is LineEdit or at is TextEdit
+
+
+## A field that was left open is taken over as it is, so that nothing typed is lost.
+func finish_writing() -> void:
+	if _is_writing():
+		get_viewport().gui_get_focus_owner().release_focus()
+
+
+## The assistant changed these. The view goes there only if nothing of it is seen and the maker is doing nothing.
+func helper_changed(ids: Array, what: String) -> void:
+	var area: Rect2 = link.tools.spots_of(ids)
+	if mode == "map" and _untouched > 4.0 and area.has_area() and not view.seen().intersects(area):
+		go_to_area(area)
+	toast("%s: %s" % [helper_name, what], 5.0)
+	view.refresh_over()
+
+
+func go_to_area(area: Rect2) -> void:
+	if not area.has_area():
+		return
+	if mode == "walking":
+		said.emit({"m": "go", "at": _pair(area.get_center())})
+	elif not view.seen(-30.0).encloses(area):
+		view.fit(area.grow(60.0))
+
+
+## The same plan once more, for a picture.
+func copy_of_view() -> Control:
+	var made: Control = scripts.map_view.new()
+	made.look = look
+	made.symbols = symbols
+	made.map_data = desk.map_data
+	made.survey = view.survey
+	made.half = view.half
+	made.things = desk.things
+	made.names_of = _name_on_map
+	made.draw_over = func(on: Control) -> void: _marks.draw(on, made)
+	return made
+
+
 # --- Mouse and keys ------------------------------------------------------------------------------
 
 func _view_input(event: InputEvent) -> void:
@@ -1056,6 +1167,8 @@ func _view_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		_close_menu()
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			link.clicked(view.to_map(event.position))
 		var writing := get_viewport().gui_get_focus_owner()
 		if writing is LineEdit:
 			writing.release_focus()
@@ -1064,6 +1177,9 @@ func _view_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	_untouched = 0.0
+	if event is InputEventKey:
+		_last_key = 0.0
 	if not visible or not event is InputEventKey:
 		return
 	if event.keycode == KEY_SPACE and hand != null:
@@ -1154,6 +1270,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				hand.mirror_copy()
 		KEY_X: desk.swap_facing()
 		KEY_V: desk.take_tool("", "")
+		KEY_P:
+			if not link.on or not desk.pointer_inside:
+				return false
+			if event.shift_pressed:
+				link.clear_pins()
+			else:
+				link.pin(view.to_map(hand.pointer))
 		KEY_F:
 			view.fit(desk.bounds_of_chosen().grow(20.0) if not desk.chosen.is_empty() else view.whole(), 24.0)
 		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD: view.zoom_by(1.3, view.size * 0.5)
@@ -1279,7 +1402,7 @@ func save_piece() -> void:
 
 # --- The menu of the right mouse button ----------------------------------------------------------
 
-func _open_menu(at: Vector2, _p: Vector2) -> void:
+func _open_menu(at: Vector2, p: Vector2) -> void:
 	_close_menu()
 	_menu = parts.sheet("all")
 	var all: VBoxContainer = look.column(0)
@@ -1311,6 +1434,8 @@ func _open_menu(at: Vector2, _p: Vector2) -> void:
 			add.call("menu.group", "Ctrl+G", _group, free)
 		add.call("menu.piece", "", save_piece)
 		add.call("menu.remove", _say("key.delete"), desk.remove, free)
+	if link.on:
+		add.call("menu.pin", "P", link.pin.bind(p))
 	add.call("menu.paste", "Ctrl+V", paste)
 	if not any:
 		add.call("menu.all", "Ctrl+A", desk.choose_all)

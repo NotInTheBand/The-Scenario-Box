@@ -8,7 +8,8 @@ extends RefCounted
 const LAYERS := ["country.plateaus", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
 	"changes", "craters", "buildings", "works"]
 const COUNTRY := ["plateaus", "rivers", "woods", "roads", "towns", "starts"]
-const SCENARIO_LAYERS := ["places", "groups"]
+## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
+const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings"]
 const LINES := ["points", "outline", "path"]
 const MINE_ROW := 3.6
 const FAR := 100000.0

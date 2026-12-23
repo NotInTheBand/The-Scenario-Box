@@ -65,6 +65,7 @@ func _load_parts() -> bool:
 	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
 	editor = _part("screens/editor/editor.gd").new()
+	editor.home = api.mod_dir
 	library = _part("format/library.gd").new()
 	library.load_part = _part
 	library.words_list = words_list

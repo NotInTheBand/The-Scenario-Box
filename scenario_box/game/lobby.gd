@@ -16,7 +16,7 @@ signal match_is_open                 # to those who joined: the host's map is up
 
 const LABEL := "scenario_box"
 const MOST_SEATS := 6
-const MOST_LISTED := 50
+const MOST_LISTED := 100
 const NO_ANSWER := 20.0              # seconds until opening a lobby counts as failed
 const LOST := 60.0                   # after that, no answer will come any more
 const NEEDS := {
@@ -25,7 +25,7 @@ const NEEDS := {
 		"join", "leave", "invite", "say", "in_lobby", "i_am_owner", "name_of", "joinable_now", "reopen", "side_members", "mode", "side_of", "force_of"],
 	"core/steam_link.gd": ["api", "on", "my_id", "my_name", "lobby_created", "create_room", "ask_lobbies", "lobby_data", "set_lobby_data", "member_data", "set_member_data",
 		"member_count", "leave_lobby", "lobby_joined"],
-	"core/lobby_door.gd": ["lets_sit", "at_door", "listed_lock", "listed_out"],
+	"core/lobby_door.gd": ["lets_sit", "at_door", "listed_lock", "listed_out", "kick", "kicked"],
 	"core/net_game.gd": ["_lobby_starting", "_lobby_ready", "_lobby_host_pending", "_lobby_seats_wanted", "_check_schema"],
 	"core/net.gd": ["session", "stop", "my_team", "my_force", "human_sides", "side_forces", "host_versus", "is_client", "is_host", "stage", "Stage"],
 	"core/build_stamp.gd": ["label"],
@@ -47,6 +47,7 @@ var _said_open := false
 var _started := false                # the match was started here
 var _joining := false
 var _look_again := 0.0
+var _checked := false
 
 
 func _ready() -> void:
@@ -109,7 +110,7 @@ func _row(raw) -> Dictionary:
 	var door: GDScript = field.script("core/lobby_door.gd")
 	var out := {"lobby": id, "host": _link.lobby_data(id, "host"), "people": _link.member_count(id), "state": _link.lobby_data(id, "state"),
 		"same_game": _link.lobby_data(id, "build") == _build(), "locked": door.listed_lock(_link, id) == true, "removed": door.listed_out(_link, id) == true, "marks": {}}
-	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open"]:
+	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open", "sbx_about", "sbx_minutes"]:
 		out.marks[key] = _link.lobby_data(id, key)
 	return out
 
@@ -281,6 +282,20 @@ func lets_in(id: int) -> bool:
 	return ours != 0 and _lb.members.has(id) and field.script("core/lobby_door.gd").lets_sit(_lb, id) == true
 
 
+## The host removes somebody from the lobby, with the game's own function. The game tells them, and keeps them out of this
+## lobby for good. Not while a match runs: the game has no way to take one player out of a battle.
+func remove(id: int) -> String:
+	if not can_remove() or id == me() or not _lb.members.has(id):
+		return "Players can only be removed by the host, and before the match begins."
+	var door: GDScript = field.script("core/lobby_door.gd")
+	door.kick(_lb, id)
+	return "" if door.kicked(_lb, id) == true else "The game didn't remove this player. Try it on the game's own page."
+
+
+func can_remove() -> bool:
+	return i_am_host() and state() == "open"
+
+
 ## True while the game wants a password from this player. Its own page asks for it.
 func at_the_door() -> bool:
 	return ours != 0 and field.script("core/lobby_door.gd").at_door(_lb) == true
@@ -406,6 +421,11 @@ func reopen() -> void:
 		_lb.reopen()
 
 
+## Whether the host's match takes somebody in now.
+func can_go_in() -> bool:
+	return ours != 0 and not i_am_host() and _lb.joinable_now() == true
+
+
 ## Those who joined: into the host's match, by the game's own way.
 func go_in() -> void:
 	if ours == 0 or i_am_host() or not _lb.joinable_now():
@@ -437,7 +457,13 @@ func _process(seconds: float) -> void:
 		_look_again -= seconds
 		if _look_again <= 0.0:
 			_look_again = 1.0
-			if ready_to_use():
+			# After an update of the game, nothing here may stumble in a normal lobby either.
+			if not _checked and field.game() != null and field.menu_is_up():
+				_checked = true
+				if not missing().is_empty():
+					set_process(false)
+					return
+			if _checked and ready_to_use():
 				_look()
 	if not _opening.is_empty() or _late:
 		_wait -= seconds

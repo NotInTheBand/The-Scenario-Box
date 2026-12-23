@@ -130,6 +130,12 @@ func _look() -> Dictionary:
 		out.append("- and %d more works, buildings and craters" % (upon.size() - 60))
 	for part in _parts:
 		_part_lines(out, s, part, g)
+	var lists := _table(s.get("lists"))
+	if not lists.is_empty():
+		out.append("")
+		out.append("LISTS OF GROUPS")
+		for n in lists:
+			out.append("- lists.%s: %s" % [n, _short(lists[n], 260)])
 	if s.has("briefing"):
 		out.append("")
 		out.append("BRIEFING: %d lines and drawings" % _list(s.briefing).size())
@@ -474,7 +480,7 @@ func _do(one: Variant, ids: Array) -> String:
 			if SMALL.has(id):
 				return "Every mission needs a \"%s\"." % id
 			_own(id)
-			if not (edits.remove([id]) if _way(id).size() > 1 else edits.set_part(_way(id), null)):
+			if not (edits.remove([id]) if _way(id).size() > 1 and _way(id)[0] != "lists" else edits.set_part(_way(id), null)):
 				return edits.why
 			ids.append(id)
 		return ""
@@ -517,6 +523,8 @@ func _put(id: String, one: Dictionary, verb: String, ids: Array) -> String:
 		return "\"%s\" needs \"%s\"." % [verb, key]
 	var value = one[key]
 	var single: bool = way.size() == 1
+	if way[0] == "lists" and not single:
+		return _put_list(id, value, verb, ids)
 	if not single and not value is Dictionary:
 		return "\"%s\" for \"%s\" is an entry in { }." % [key, id]
 	if single and verb == "set":
@@ -547,6 +555,19 @@ func _put(id: String, one: Dictionary, verb: String, ids: Array) -> String:
 				if not (edits.take_out(id, f) if value[f] == null else edits.put_in(id, f, value[f])):
 					return "%s has no spot \"%s\". A list counts from 0." % [id, str(f).left(60)]
 	return "" if fields.is_empty() or edits.change(id, fields) else edits.why
+
+
+## A list of groups holds only names, so it is always written whole.
+func _put_list(id: String, value: Variant, verb: String, ids: Array) -> String:
+	var way := _way(id)
+	if verb == "set" or not value is Array:
+		return "\"%s\" is a list of groups. Write all of it: {\"put\": \"%s\", \"as\": [\"truck_1\", \"truck_2\"]}." % [id, id]
+	if not _is_name(way[1]):
+		return "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % way[1].left(60)
+	ids.append(id)
+	if not edits.scenario.get("lists") is Dictionary:
+		return "" if edits.set_part(["lists"], {way[1]: value}) else edits.why
+	return "" if edits.set_part(way, value) else edits.why
 
 
 func _own(id: String) -> void:
@@ -756,7 +777,7 @@ func _way(id: String) -> Array:
 		return [id]
 	var dot := id.find(".")
 	var part := id.left(dot) if dot > 0 else ""
-	return [part, id.substr(dot + 1)] if _parts.has(part) and id.length() > dot + 1 else []
+	return [part, id.substr(dot + 1)] if (_parts.has(part) or part == "lists") and id.length() > dot + 1 else []
 
 
 func _on_map(id: String) -> bool:

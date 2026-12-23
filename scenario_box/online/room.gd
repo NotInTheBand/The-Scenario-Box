@@ -11,6 +11,7 @@ const RULES := "1"                    # version of the marks and messages in doc
 const LOOK := 0.5                     # seconds between two looks at the lobby
 const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
+const ABOUT := 300                    # letters about the scenario in the list of lobbies
 const TELLS := "This is a Scenario Box game. You need the free mod The Scenario Box to play it."
 
 var lobby                             # game/lobby.gd
@@ -38,6 +39,7 @@ var _next := 0.0
 var _line_open := false
 var _rest := 0.0
 var _people := {}                     # id -> {"box", "seat", "ready", "state", "why", "mods"} from the last look
+var _numbers := {}                    # id -> number for the window
 var _greeted := {}
 var _share_mods := false
 var _their_mods := {}                 # id -> list, only after both said yes
@@ -98,7 +100,8 @@ func _marks() -> Dictionary:
 		seats += 1
 		sides[seat.get("side", "")] = true
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
-		"sbx_kind": "versus" if sides.size() > 1 else "together"}
+		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
+		"sbx_minutes": str(int(s.get("minutes", 0)))}
 
 
 ## lobby.entered leads here.
@@ -149,6 +152,7 @@ func _forget() -> void:
 	running = false
 	_reader = null
 	_people = {}
+	_numbers = {}
 	_greeted = {}
 	_their_mods = {}
 	_mods_sent = {}
@@ -470,6 +474,21 @@ func match_open() -> void:
 	_next = 0.0
 
 
+## A guest who left the battle, or lost it, goes in again. Never by itself, because they may have wanted to leave.
+func go_in() -> void:
+	if can_go_in():
+		match_open()
+
+
+func can_go_in() -> bool:
+	return role == "guest" and not running and not _match_open and pack != "" and lobby.can_go_in()
+
+
+## Those of the others who are in the battle, on the host.
+func in_battle() -> Array:
+	return others().filter(notes.has)
+
+
 # The game would go in at once. We wait until the scenario is here, because this computer builds the map from it.
 func _go_in() -> void:
 	_close_line()
@@ -502,7 +521,8 @@ func listed(rows: Array) -> Array:
 		var m: Dictionary = r.marks
 		if m.sbx_open == "invited" or m.sbx == "":
 			continue
-		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "seats": clampi(m.sbx_seats.to_int(), 0, 6),
+		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
+			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
 			"versus": m.sbx_kind == "versus", "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
 			"locked": r.locked, "removed": r.removed, "box": m.sbx == RULES,
 			"have": parcels.is_name(m.sbx_id) and _own(m.sbx_id).values().any(func(p): return p.left(16) == m.sbx_print)})
@@ -520,8 +540,8 @@ func view() -> Dictionary:
 	if role == "":
 		return {}
 	var out := {"role": role, "title": parcels.shown(lobby.mark("sbx_title"), 80), "about": "", "invited": lobby.mark("sbx_open") == "invited",
-		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "state": lobby.state(),
-		"ready": _ready, "can_media": false, "mods": _mods_view()}
+		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "can_go_in": can_go_in(), "state": lobby.state(),
+		"ready": _ready, "can_media": false, "can_remove": role == "host" and not running and lobby.can_remove(), "mods": _mods_view()}
 	if _reader != null and _reader.scenarios.has(scenario):
 		out.about = _reader.words(_reader.scenarios[scenario].get("about", ""))
 	for l in lobby.lines():
@@ -542,6 +562,23 @@ func view() -> Dictionary:
 	return out
 
 
+# The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
+func _number_of(id: int) -> int:
+	if not _numbers.has(id):
+		_numbers[id] = _numbers.size()
+	return _numbers[id]
+
+
+## The host removes somebody. The game does it and keeps them out. "" or why it didn't work.
+func remove(number: int) -> String:
+	var id = _numbers.find_key(number)
+	if role != "host" or id == null or id == lobby.me() or not _people.has(id):
+		return ""
+	var why: String = lobby.remove(id)
+	_next = 0.0
+	return why
+
+
 func _person(id: int) -> Dictionary:
 	var p: Dictionary = _people[id]
 	var state: String = p.state
@@ -556,7 +593,7 @@ func _person(id: int) -> Dictionary:
 		share = taker.share()
 	if not state in ["host", "no_box", "asked", "getting", "ready", "no", "refused", "missing"]:
 		state = "coming"
-	return {"number": _people.keys().find(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "seat": seat_of(id)}
+	return {"number": _number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "seat": seat_of(id)}
 
 
 func _question() -> Dictionary:

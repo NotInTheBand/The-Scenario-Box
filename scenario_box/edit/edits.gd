@@ -9,6 +9,7 @@ extends RefCounted
 signal changed(ids: Array)
 
 const MOST_STEPS := 200
+const WHOLE := ["briefing", "lists"]      # parts that mentions.gd names as a whole
 
 var scenario := {}
 var why := ""               # why the last call did nothing
@@ -119,6 +120,8 @@ func remove(some: Array) -> bool:
 
 ## Everything that names it is changed with it, in the same step.
 func rename(id: String, name: String) -> String:
+	if id.begins_with("lists."):
+		return _rename_list(id.trim_prefix("lists."), name)
 	var parts: Array = _data.split(id)
 	var e = _here(id)
 	if e == null or parts[1] == name:
@@ -143,6 +146,29 @@ func rename(id: String, name: String) -> String:
 	return to
 
 
+# A list of groups is no entry with fields, so it has no layer.
+func _rename_list(old: String, name: String) -> String:
+	var lists = scenario.get("lists")
+	if not lists is Dictionary or not lists.has(old):
+		return _no("There is no list called \"%s\"." % old.left(60), "")
+	if old == name:
+		return "lists." + old
+	if mentions == null:
+		return _no("Other parts of the scenario use this name, so it can't be changed here.", "")
+	if not _is_name(name):
+		return _no("Names are small letters, digits and _, and begin with a letter.", "")
+	if lists.has(name):
+		return _no("There is already something called \"%s\"." % name, "")
+	_step("Rename to %s" % name)
+	var others := _rename_mentions("lists." + old, name)
+	var groups = lists[old]
+	var index: int = lists.keys().find(old)
+	_put_at(["lists", old], null)
+	_put_at(["lists", name], groups, index)
+	_step_over(["lists." + old, "lists." + name] + others)
+	return "lists." + name
+
+
 ## Who names this one: [{"id", "spot"}], see mentions.gd.
 func used_by(id: String) -> Array:
 	return mentions.used_by(scenario, id) if mentions != null else []
@@ -154,7 +180,7 @@ func _rename_mentions(id: String, name: String) -> Array:
 	all.reverse()                   # from the back, so that places inside a text stay right
 	for m in all:
 		if not changed_ones.has(m.id):
-			changed_ones[m.id] = _own_copy(scenario.get(m.id) if m.id == "briefing" else entry(m.id))
+			changed_ones[m.id] = _own_copy(scenario.get(m.id) if m.id in WHOLE else entry(m.id))
 		var spot := _spot_of(m.spot)
 		var into = _inside(changed_ones[m.id], spot.slice(0, -1))
 		if m.get("key") == true:
@@ -168,8 +194,8 @@ func _rename_mentions(id: String, name: String) -> Array:
 		else:
 			into[spot[-1]] = name
 	for other in changed_ones:
-		if other == "briefing":
-			_put_at(["briefing"], changed_ones[other])
+		if other in WHOLE:
+			_put_at([other], changed_ones[other])
 		else:
 			_put(other, changed_ones[other])
 	return changed_ones.keys()

@@ -801,6 +801,21 @@ func _assistant() -> void:
 	await ask("take_back")
 	await ask("take_back")
 
+	# A name for several groups.
+	got = await ask("change", {"what": "The reserves", "do": [{"put": "lists.reserves", "as": ["patrol", "lookout"]}, {"put": "events.all_lost", "as": {"when": {"gone": "reserves"}, "do": [{"wait": "0:01"}]}}]})
+	ok("it gives several groups one name", got.ok and edits.scenario.lists == {"reserves": ["patrol", "lookout"]} and (await ask("look")).text.contains("lists.reserves"))
+	got = await ask("change", {"what": "x", "do": [{"put": "lists.reserves", "as": ["patrol", "nobody"]}]})
+	ok("only groups that are there", got.ok == false and edits.scenario.lists.reserves.size() == 2)
+	got = await ask("change", {"what": "x", "do": [{"set": "lists.reserves", "to": {"a": 1}}]})
+	ok("and only as a whole", got.ok == false and got.text.contains("Write all of it"))
+	got = await ask("change", {"what": "Another name", "do": [{"rename": "lists.reserves", "name": "second_line"}, {"rename": "groups.patrol", "name": "walkers"}]})
+	ok("a new name goes everywhere", got.ok and edits.scenario.lists == {"second_line": ["walkers", "lookout"]} and edits.entry("events.all_lost").when.gone == "second_line")
+	await ask("take_back")
+	await ask("change", {"what": "No list", "do": [{"drop": ["lists.reserves", "events.all_lost"]}]})
+	ok("and it can go", edits.scenario.lists.is_empty())
+	await ask("take_back")
+	await ask("take_back")
+
 	# Both at the same time.
 	edits.change("places.camp", {"radius": 44})
 	got = await ask("change", {"what": "A larger camp", "do": [{"set": "places.camp", "to": {"radius": 50}}]})

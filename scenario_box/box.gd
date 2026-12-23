@@ -133,7 +133,10 @@ func _rename(home: String, reader, args: Array) -> int:
 	edits.mentions = load(home + "/edit/mentions.gd").new()
 	edits.mentions.setup(reader.words_list, data)
 	var way: Array = data.split(old)
-	if way.is_empty() or edits.entry(old) == null:
+	var lists = edits.scenario.get("lists")
+	if old.begins_with("lists.") and lists is Dictionary and lists.has(old.trim_prefix("lists.")):
+		way = ["lists", old.trim_prefix("lists.")]
+	elif way.is_empty() or edits.entry(old) == null:
 		var shared = reader.pack.get(old.get_slice(".", 0))
 		if shared is Dictionary and shared.has(old.get_slice(".", 1)):
 			printerr("\"%s\" is in pack.json and belongs to every scenario of the pack. This command changes only one scenario." % old)

@@ -138,7 +138,8 @@ What to know before changing them:
 
 - `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.
 - `game/lobby.gd` is the only file that touches the game's lobby. The game doesn't hear of our lobby until it has our label. Everything switched for that goes through `_hold`, so that `_give_back` finds it again. A normal lobby afterwards has to be exactly as without the mod: the tries compare values and connections.
-- Never answer a password, a removal, a block or a version check in our own code. The window leads to the game's own page.
+- Never answer a password, a block or a version check in our own code. The window leads to the game's own page. Removing calls the game's own function (`remove` in `lobby.gd`), and only before a match.
+- A new message from the window has to be in the list in `_said` in `main.gd`, or it never arrives. The window gets a person's `number`, never their Steam number.
 - Our own connection (`send/steam_line.gd`) is never open during a match, on any computer. `_keep_line` in `room.gd` sees to that. Whatever has to be said during a match goes through `notes.gd`.
 - `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.

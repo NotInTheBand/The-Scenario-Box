@@ -147,6 +147,38 @@ func test_mentions_follow_posts_and_moving_places() -> void:
 	same(e.entry("events.sees"), {"when": {"notices": "walkers", "what": "squad"}, "do": [{"warn": ["watch"], "about": "$seen"}]}, "noticing and warning follow")
 
 
+func test_lists_of_groups_follow_new_names() -> void:
+	var m := mission()
+	m.lists = {"front": ["guard", "patrol"], "all_of_them": ["squad", "guard"]}
+	m.events.lost = {"when": {"any": [{"gone": "front"}, {"notices": "front", "what": "squad"}]}, "do": [
+		{"each": {"list": "front"}, "as": "g", "do": [{"order": "$g", "do": "hold", "place": "farm"}]}, {"warn": "front", "about": "squad"}, {"wait": "=men(\"front\") + men(\"guard\")"}]}
+	var e = opened(m)
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	var before := JSON.stringify(e.scenario)
+	same(e.rename("groups.guard", "watch"), "groups.watch", "a group in two lists")
+	same(e.scenario.lists, {"front": ["watch", "patrol"], "all_of_them": ["squad", "watch"]}, "both lists follow")
+	same(e.used_by("lists.front").size(), 5, "how often the list is named")
+	same(e.rename("lists.front", "line"), "lists.line", "a list")
+	same(e.scenario.lists.keys(), ["line", "all_of_them"], "it keeps its place")
+	same(e.entry("events.lost"), {"when": {"any": [{"gone": "line"}, {"notices": "line", "what": "squad"}]}, "do": [
+		{"each": {"list": "line"}, "as": "g", "do": [{"order": "$g", "do": "hold", "place": "farm"}]}, {"warn": "line", "about": "squad"}, {"wait": "=men(\"line\") + men(\"watch\")"}]}, "whoever asks about it follows")
+	same(e.rename("lists.line", "all_of_them"), "", "a name that is taken")
+	same(e.rename("lists.nothing", "x"), "", "one that isn't there")
+	same(e.rename("lists.line", "../x"), "", "no name")
+	e.undo()
+	e.undo()
+	same(JSON.stringify(e.scenario), before, "all of it can be undone")
+	for bad_lists in [3, [], {"a": 3}, {"a": [null, 4, {}]}, {"a": {"b": "guard"}}]:
+		e.set_part(["lists"], bad_lists)
+		ok_damaged(e)
+
+
+func ok_damaged(e) -> void:
+	same(e.rename("groups.guard", "watch"), "groups.watch", "damaged lists don't stop a new name")
+	e.undo()
+
+
 func test_dry_runs_follow_new_names() -> void:
 	var m = load(HOME + "edit/mentions.gd")
 	var plan := {"scenario": "x", "note": "guard", "seats": {"guard": true}, "answers": {"guard": 1, "call": 2},

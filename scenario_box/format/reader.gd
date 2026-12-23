@@ -197,6 +197,15 @@ func _uses(campaign: Dictionary, scenario: String) -> bool:
 	return false
 
 
+## The names of what the campaigns with this scenario remember.
+func remembered(scenario: String) -> Array:
+	var names := {}
+	for c in campaigns.values():
+		if _uses(c, scenario) and c.get("remember") is Dictionary:
+			names.merge(c.remember)
+	return names.keys()
+
+
 func _only_vehicles(group: Dictionary) -> bool:
 	for u in group.get("units", []):
 		if not words_list.get("units", {}).get(String(u).get_slice(":", 0), {}).get("vehicle", false):

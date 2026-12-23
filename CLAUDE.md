@@ -40,6 +40,7 @@ Story engine and checker, which run outside the game:
 godot --headless --no-header --path . --script scenario_box/box.gd -- check <pack folder>
 godot --headless --no-header --path . --script scenario_box/box.gd -- dry <pack folder> [name]
 godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a test's name]
+godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
 `dev/tests/map.gd` does the same for maps. `box.gd -- map <pack folder>` tells what is on a map.
@@ -51,6 +52,7 @@ What to know before changing them:
 - The engine keeps everything it has to remember in `_m`, as plain data, so that it can be saved at any moment. A test saves and loads in the middle and compares message by message. JSON gives numbers back a hair different, so compare times with a little room.
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
+- `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 
 ## Maps

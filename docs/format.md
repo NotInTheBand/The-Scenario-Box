@@ -66,6 +66,8 @@ A campaign's `remember` is written the same way, and its values are used the sam
 
 ## Events
 
+They can also be read and written as a script, see [script.md](script.md).
+
 - An event runs when its condition **becomes** true, and once. `"repeat": { "most": 3, "rest": "1:30" }` lets it run again, after the rest, when the condition is true once more or still. Without `most` there is no end.
 - `"stays_true": "0:10"` beside `when`: the condition has to hold that long without a break. It isn't the same as a `wait` in the steps.
 - "10 seconds after the alarm" is `"when": { "value": "alarm" }, "stays_true": "0:10"`.

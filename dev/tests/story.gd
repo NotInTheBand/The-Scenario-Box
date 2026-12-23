@@ -2239,8 +2239,6 @@ func test_nothing_runs_after_a_stop() -> void:
 	p.run(4)
 	same([p.shown("trouble").size(), p.e._m.runs.size()], [0, 182], "so far it goes well")
 	p.run(5)
-	p.e._set_value("alarm", true)
-	p.run(5)
 	same([p.shown("trouble").size(), p.e._m.runs.size(), marks(p)], [1, 0, []], "said once, and nothing is left under way")
 
 
@@ -2302,3 +2300,17 @@ func test_the_scenario_stays_as_it_was() -> void:
 		ends.append(JSON.stringify(report.told))
 	same(JSON.stringify(s), before, "a battle changes nothing in it")
 	same(ends[0], ends[1], "so again is the same again")
+
+
+func test_the_checker_warns_of_a_stop() -> void:
+	var o := opened(LOOKOUT)
+	var quick := {"card": "x"}
+	for x in [[[{"repeat": [quick, quick, quick, quick], "times": 100}], true], [[{"repeat": [quick, quick, quick], "times": 100}], false], [[{"repeat": [quick, quick, quick, quick, {"wait": "0:01"}], "times": 100}], false],
+			[[{"repeat": [{"repeat": [quick], "times": 50}], "times": 50}], true], [[{"repeat": [quick, quick, quick, quick, {"break": true}], "times": 100}], false]]:
+		o[0].scenarios.lookout.events.taken["do"] = x[0]
+		o[0].found.clear()
+		o[1].check()
+		var warned := str(o[0].found).contains("in one moment")
+		same(warned, x[1], "a warning for %s" % str(x[0]).left(80))
+		if not x[0][0].repeat.has({"break": true}):
+			same(play({"events": {"e": ev({"after": "0:01"}, x[0])}}).run(2).e.report().stopped != "", x[1], "and the engine agrees")

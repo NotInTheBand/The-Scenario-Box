@@ -507,6 +507,7 @@
       "says": "A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing.",
       "fields": {"send": "The group. It needs `\"waits\": true`.", "by": "`appear` (the usual) or `walk`."},
       "usual": {"by": "appear"},
+      "soon_fields": ["by"],
       "example": {"send": "column"},
       "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}],
       "sentence": "send in {send}[, {by}]",

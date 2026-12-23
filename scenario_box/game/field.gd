@@ -35,7 +35,8 @@ const NEEDS := {
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
 	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "has_orders", "stop", "cancel_orders"],
-	"vehicles/troop_bay.gd": ["order_aboard", "embark", "unload", "release_claims", "can_take"],
+	"vehicles/troop_bay.gd": ["order_aboard", "embark", "unload", "release_claims", "can_take", "claimed"],
+	"vehicles/vehicle_crew.gd": ["seats", "has", "men"],
 	"ui/command.gd": ["select_units", "selected_squad", "selected_men", "selected_vehicles"],
 	"ui/fog_of_war.gd": ["setup", "reveal_all", "show_markers"],
 	"ui/fog_shroud.gd": ["setup", "reveal_all"],
@@ -300,10 +301,21 @@ static func is_man(u) -> bool:
 	return "brain" in u
 
 
+## The game puts riflemen in the seats of dead crews. Such a man counts in his own group, not here again.
 static func crew_of(vehicle) -> int:
 	if vehicle.crew == null or not is_instance_valid(vehicle.crew):
 		return 0
-	return range(vehicle.crew.seats()).filter(func(i): return vehicle.crew.has(i)).size()
+	return range(vehicle.crew.seats()).filter(func(i): return vehicle.crew.has(i) and not _is_ours(vehicle.crew.men[i])).size()
+
+
+static func _is_ours(man) -> bool:
+	return is_instance_valid(man) and man.has_meta(&"scenario_group")
+
+
+# At the wheel or the gun, not a passenger.
+static func _is_crew(man) -> bool:
+	var v = man.carrier
+	return is_instance_valid(v) and v.crew != null and is_instance_valid(v.crew) and man in v.crew.men
 
 
 static func squads_of(units: Array) -> Array:
@@ -479,13 +491,13 @@ func from_ai(general, units: Array, team: int) -> void:
 		script("core/squad_book.gd").form(game(), team, men.slice(i, i + 8), [])
 
 
-## Sends everyone who is on foot to these vehicles. Gives the number who have a seat or are on their way to one.
+## Sends everyone who is on foot to these vehicles. Gives the number who are in one or on their way.
 ## `now` puts them inside at once.
 func board(men: Array, vehicles: Array, now := false) -> int:
 	var n := 0
 	for m in able(men).filter(is_man):
 		if is_instance_valid(m.carrier):
-			n += 1
+			n += int(m.carrier in vehicles)
 			continue
 		for v in able(vehicles):
 			if is_instance_valid(v.bay) and v.bay.can_take() and (v.bay.embark(m, false, false) if now else v.bay.order_aboard(m, true)):
@@ -494,13 +506,23 @@ func board(men: Array, vehicles: Array, now := false) -> int:
 	return n
 
 
-static func aboard(units: Array) -> Array:
-	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier))
+## Passengers, without those in `but`. Whoever drives stays when the others get out.
+static func aboard(units: Array, but := []) -> Array:
+	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier) and not u.carrier in but and not _is_crew(u))
 
 
-func climb_out(units: Array) -> void:
+## Those who aren't in any vehicle, and whether one of them is on his way into one of these.
+static func on_foot(units: Array) -> Array:
+	return able(units).filter(func(u): return is_man(u) and not is_instance_valid(u.carrier))
+
+
+static func coming(men: Array, vehicles: Array) -> bool:
+	return able(vehicles).any(func(v): return is_instance_valid(v.bay) and men.any(func(m): return m in v.bay.claimed))
+
+
+func climb_out(units: Array, but := []) -> void:
 	var by := {}
-	for m in aboard(units):
+	for m in aboard(units, but):
 		if not by.has(m.carrier):
 			by[m.carrier] = []
 		by[m.carrier].append(m)

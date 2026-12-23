@@ -85,6 +85,7 @@ func check() -> bool:
 		_say("warning", "", "This file is missing. Without it, the folder isn't found as a mod.")
 	_file = "pack.json"
 	_people = _dict(r.pack, "people", "people")
+	_units = r.units_for(r.unit_types({}))
 	for n in _people:
 		_person(n, _people, "people." + n)
 	_unit_types(_dict(r.pack, "unit_types", "unit_types"), {})
@@ -267,10 +268,10 @@ func _scenario(n: String) -> void:
 				_unknown("%s.%s" % [part, e], _part(part)[e], PARTS[part])
 			else:
 				_say("error", "%s.%s" % [part, e], "This has to be an entry with { }.")
-	for e in _part("people"):
-		_person(e, _people, "people." + e)
 	_unit_types(_part("unit_types"), _s)
 	_units = r.units_for(r.unit_types(_s))
+	for e in _part("people"):
+		_person(e, _people, "people." + e)
 	_several("groups", "groups")
 	_several("places", "places")
 	_several("events", "events")
@@ -463,18 +464,22 @@ func _groups() -> void:
 		elif _known(at + ".at", g.get("at"), _part("places"), "place"):
 			pass
 		var units := _list(g.get("units"), at + ".units")
-		if units.is_empty() or units.size() > r.limit("units_in_group", 40):
+		var own: int = r.own_men(g, _people).size()
+		if (units.is_empty() and own == 0) or units.size() > r.limit("units_in_group", 40):
 			_say("error", at + ".units", "A group has between 1 and %d units." % r.limit("units_in_group", 40))
 		var before := men
 		for u in units:
 			men += _unit(at + ".units", u)
-		if g.get("people") is Array and g.people.size() > men - before and not _has_vehicle(g):
-			_say("warning", at + ".people", "There are more people (%d) than men in this group (%d)." % [g.people.size(), men - before])
+		if g.get("people") is Array and g.people.size() - own > men - before and not _has_vehicle(g):
+			_say("warning", at + ".people", "There are more people (%d) than men in this group (%d)." % [g.people.size() - own, men - before])
+		men += own
 		for p in _list(g.get("people", []), at + ".people"):
 			if _known(at + ".people", p, _people, "person"):
 				var who := _entry(_people, p)
 				if not _is(who.get("soldier"), true):
 					_say("error", at + ".people", "\"%s\" isn't a soldier. Add \"soldier\": true to the person." % p)
+				if who.has("class") and not _part("people").has(p):
+					_class(at + ".people", who["class"])         # what it names can be another thing in this scenario
 				if where.has(p):
 					_say("error", at + ".people", "\"%s\" is already in the group \"%s\"." % [p, where[p]])
 				if who.has("side") and not _is(who.side, g.get("side")):
@@ -1077,11 +1082,25 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 	_text(at + ".name", p.get("name"))
 	if p.has("soldier"):
 		_yes_no(at + ".soldier", p.soldier)
+	if p.has("class"):
+		_class(at + ".class", p["class"])
+		if not _is(p.get("soldier"), true):
+			_say("warning", at + ".class", "This does nothing, because only a soldier is on the field. Add \"soldier\": true.")
 	if p.has("picture") and not p.picture in r.absent and not r.has_file(p.picture, "png"):
 		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(p.picture).left(80))
 	if p.has("if_dead") and not (p.if_dead is String and p.if_dead in ["nobody", "protected"]):
 		if _known(at + ".if_dead", p.if_dead, among, "person") and p.if_dead == n:
 			_say("error", at + ".if_dead", "Nobody can stand in for themselves.")
+
+
+# The unit or unit type that a person is made from: one man, the first of it.
+func _class(at: String, value) -> void:
+	if not _known(at, value, _units, "unit"):
+		return
+	if _units[value].get("vehicle", false):
+		_say("error", at, "\"%s\" is a vehicle, and a person is a man." % value)
+	elif _units[value].get("pair", false):
+		_say("error", at, "The first man of \"%s\" never comes alone, so nobody can be one. Choose a unit that begins with somebody else." % value)
 
 
 func _heard_by(at: String, value) -> void:

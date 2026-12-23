@@ -346,6 +346,10 @@ func _place(n: String) -> bool:
 		at = field.middle(_units(_s.groups[n].rides))
 	var wanted := 0
 	var i := 0
+	var with_class: Array = _reader.own_men(_s.groups[n], _s.get("people", {}))
+	var own: Array = with_class.map(func(p): return [p, _class_of(p)])
+	for p in with_class:
+		_people.erase(p)
 	for unit in _s.groups[n].get("units", []):
 		var kind := String(unit).get_slice(":", 0)
 		var type: Dictionary = _s.get("unit_types", {}).get(kind, {})
@@ -362,29 +366,50 @@ func _place(n: String) -> bool:
 		else:
 			for kinds in field.squads_for(kind, count, types.kinds(type)):
 				wanted += kinds.size()
-				if type.is_empty():
-					g.men.append_array(field.place_squad(g.team, kinds, at + _beside(i)))
-				else:
-					var made: Array = types.dressed(type, g.team, field.place_squad.bind(g.team, kinds, at + _beside(i)))
-					types.give(made, type)
-					g.men.append_array(made)
+				var room: int = maxi(0, field.SQUAD - kinds.size())
+				_place_men(g, type, kinds, own.slice(0, room), at + _beside(i))
+				own = own.slice(room)
 				i += 1
+	while not own.is_empty():            # nobody had room for them
+		_place_men(g, {}, [], own.slice(0, field.SQUAD), at + _beside(i))
+		own = own.slice(field.SQUAD)
+		i += 1
+	wanted += with_class.size()
 	for u in _units(n):
 		u.set_meta(&"scenario_group", n)
 	if _s.groups[n].has("facing"):
 		field.turn(_units(n), float(_s.groups[n].facing))
-	var free: Array = g.men.duplicate()
+	var free: Array = g.men.filter(func(m): return not with_class.any(func(p): return _people.get(p) == m))
 	for person in _s.groups[n].get("people", []):
-		if free.is_empty():
-			break
-		_people[person] = free.pop_front()
-		people.enter(person)
+		if person in with_class:
+			if _people.has(person):
+				types.give_person(_people[person], _class_of(person), people.enter.bind(person))
+		elif not free.is_empty():
+			_people[person] = free.pop_front()
+			people.enter(person)
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
 	if _s.groups[n].has("rides"):
 		field.board(g.men, _groups[_s.groups[n].rides].vehicles, true)
 	return _units(n).size() >= wanted
+
+
+# One squad. `own` are people who are men of their own, as [name, type]. They come first, so that they are easy to tell.
+func _place_men(g: Dictionary, type: Dictionary, kinds: Array, own: Array, at: Vector3) -> void:
+	var first: Array = own.map(func(o): return field.squads_for(o[1].unit, 1, types.kinds(o[1]))[0][0])
+	var made: Array = types.dressed(type, g.team, field.place_squad.bind(g.team, first + kinds, at), own.map(func(o): return o[1]))
+	for i in mini(own.size(), made.size()):
+		_people[own[i][0]] = made[i]
+	if not type.is_empty():
+		types.give(made.slice(own.size()), type)
+	g.men.append_array(made)
+
+
+# What a person with a "class" is made from: a unit type, or a unit of the Box as it is.
+func _class_of(person: String) -> Dictionary:
+	var word: String = _s.people[person]["class"]
+	return _s.get("unit_types", {}).get(word, {"unit": word, "with": {}})
 
 
 # Places in a spiral, so that the first unit stands on the spot and the others close around it.

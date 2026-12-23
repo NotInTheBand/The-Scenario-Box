@@ -53,16 +53,18 @@ def map_rows(layer, about, fields):
 def types_part(words):
     t = words["unit_types"]
     out = ["## Unit types", "", "What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in "
-           "[format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit.", "",
-           "| Field | Meaning | For | It can be |", "| --- | --- | --- | --- |"]
+           "[format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit. What isn't written stays as in `from`.", "",
+           "| Field | Meaning | For | It can be | Such as |", "| --- | --- | --- | --- | --- |"]
     can = {"skill": "a skill", "yes_no": "true or false", "mark": "a mark", "model": "a vehicle", "roles": f"a list of roles, 1 to {words['limits']['men_in_type']} men"}
     for n, f in t["fields"].items():
         out.append(f"| `{n}` | {f['says']} | {' and '.join(f['for'])} | "
-                   f"{can.get(f['type']) or '{} to {}{}'.format(f['least'], f['most'], ' percent' if f['type'] == 'percent' else '')} |")
+                   f"{can.get(f['type']) or '{} to {}{}'.format(f['least'], f['most'], ' percent' if f['type'] == 'percent' else '')} | `{json.dumps(f['example'])}` |")
     out += ["", "- **Roles:** " + ". ".join(f"`{n}`: {r['says']}" for n, r in t["roles"].items()) + ".",
             "- **Skills,** from the lowest: " + ". ".join(f"`{n}`: {s}" for n, s in words["skills"].items()) + ".",
             "- **Marks:** " + ", ".join(f"`{m}`" for m in t["marks"]) + ".",
-            "- **Vehicles:** " + ", ".join(f"`{n}` (from `{u}`)" for n, u in t["models"].items()) + "."]
+            "- **Vehicles:** " + ", ".join(f"`{n}` (from `{u}`)" for n, u in t["models"].items()) + ".",
+            "- **An example:** `" + json.dumps(t["example"], ensure_ascii=False) + "`",
+            "- **Common mistakes:** " + " ".join(t["mistakes"])]
     return out + [""]
 
 

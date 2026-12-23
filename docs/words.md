@@ -109,35 +109,37 @@ The `do` of an order.
 
 ## Unit types
 
-What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit.
+What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit. What isn't written stays as in `from`.
 
-| Field | Meaning | For | It can be |
-| --- | --- | --- | --- |
-| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent |
-| `speed` | How fast it moves | men and vehicles | 50 to 150 percent |
-| `skill` | How experienced the men or the crew are | men and vehicles | a skill |
-| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false |
-| `men` | Who is in it, from the first to the last | men | a list of roles, 1 to 12 men |
-| `uniform` | Which of the side's uniforms everybody wears | men | 1 to 5 |
-| `mark` | The sign on the map | men | a mark |
-| `sight` | How far they see | men | 25 to 200 percent |
-| `accuracy` | How closely they shoot | men | 50 to 400 percent |
-| `fire_rate` | How fast they shoot | men | 40 to 250 percent |
-| `damage` | How much their bullets do | men | 25 to 300 percent |
-| `reaction` | How quickly they react | men | 25 to 400 percent |
-| `nerve` | How well they bear being shot at | men | 50 to 300 percent |
-| `aggression` | How eager they are to attack | men | 0 to 200 percent |
-| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent |
-| `magazines` | Spare magazines for each man | men | 0 to 40 |
-| `grenades` | Hand grenades for each man | men | 0 to 12 |
-| `smokes` | Smoke grenades for each man | men | 0 to 6 |
-| `rockets` | Rockets for each man with a launcher | men | 1 to 12 |
-| `model` | Which vehicle it is, for either side | vehicles | a vehicle |
+| Field | Meaning | For | It can be | Such as |
+| --- | --- | --- | --- | --- |
+| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent | `150` |
+| `speed` | How fast it moves | men and vehicles | 50 to 150 percent | `120` |
+| `skill` | How experienced the men or the crew are. For men it already changes how they shoot, see and react, and the percentages below count from there | men and vehicles | a skill | `"veteran"` |
+| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false | `true` |
+| `men` | Who is in it, from the first to the last. If a group asks for more, the rest are riflemen | men | a list of roles, 1 to 12 men | `["gunner", "medic", "rifleman", "rifleman"]` |
+| `uniform` | Which of the side's uniforms everybody wears. Without it, a mix as usual | men | 1 to 5 | `3` |
+| `mark` | The sign on the map. Without it, the game chooses one | men | a mark | `"recon"` |
+| `sight` | How far they see | men | 25 to 200 percent | `130` |
+| `accuracy` | How closely they shoot | men | 50 to 400 percent | `150` |
+| `fire_rate` | How fast they shoot | men | 40 to 250 percent | `120` |
+| `damage` | How much their bullets do | men | 25 to 300 percent | `120` |
+| `reaction` | How quickly they react | men | 25 to 400 percent | `150` |
+| `nerve` | How well they bear being shot at | men | 50 to 300 percent | `150` |
+| `aggression` | How eager they are to attack | men | 0 to 200 percent | `130` |
+| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent | `130` |
+| `magazines` | Spare magazines for each man | men | 0 to 40 | `10` |
+| `grenades` | Hand grenades for each man | men | 0 to 12 | `4` |
+| `smokes` | Smoke grenades for each man | men | 0 to 6 | `2` |
+| `rockets` | Rockets for each man with a launcher. Others can't get any | men | 1 to 12 | `4` |
+| `model` | Which vehicle it is, for either side. It has to be of the same kind as `from` | vehicles | a vehicle | `"leopard"` |
 
 - **Roles:** `rifleman`: Rifleman. `gunner`: Machine gunner. `marksman`: Marksman. `medic`: Medic. `support`: Support. `rocket`: Man with an anti-tank rocket launcher. `anti_air`: Man with an anti-aircraft launcher. `engineer`: Engineer. `drone`: Drone operator. `mortar`: Mortar, two men. `missile`: Anti-tank missile, two men. `sniper`: Sniper and spotter, two men.
 - **Skills,** from the lowest: `green`: As new men are. `trained`: Knows the basics. `seasoned`: Has been in several fights. `veteran`: Has seen nearly everything. `elite`: The highest.
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
+- **An example:** `{"from": "rifles", "name": "Commander", "men": ["marksman"], "skill": "veteran", "health": 150}`
+- **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
 
 ## Things on the map
 

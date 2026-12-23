@@ -7,7 +7,8 @@ extends RefCounted
 
 const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
-const PAGE := 30
+const MOST_KEPT := 8 * 1024 * 1024
+const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -22,6 +23,8 @@ var folder := ""
 var name := ""
 var _date := 0
 var _reader: RefCounted
+## The safety copy of a scenario that has no file yet. Each has one of its own, so that none takes another's place.
+var _new_kept := ""
 
 
 func reader(of: String) -> RefCounted:
@@ -62,6 +65,7 @@ func open(of: String, which: String) -> Dictionary:
 	if why != "":
 		return {}
 	_reader = from
+	_new_kept = ""
 	folder = of
 	name = which
 	_date = FileAccess.get_modified_time(_file(folder, name))
@@ -71,9 +75,8 @@ func open(of: String, which: String) -> Dictionary:
 ## A pack of its own with one empty scenario. Nothing is written before the first save.
 func fresh(title: String) -> Dictionary:
 	_reader = null
-	folder = ""
 	name = ""
-	_date = 0
+	_become_new()
 	return {
 		"format": 1, "version": "0.1", "title": title, "map": {"code": ""},
 		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}},
@@ -83,8 +86,15 @@ func fresh(title: String) -> Dictionary:
 
 ## From now on this is a scenario of the maker's own, whatever it was opened from.
 func make_copy() -> void:
+	_become_new()
+
+
+func _become_new(kept_as := "") -> void:
 	folder = ""
 	_date = 0
+	_new_kept = kept_as
+	while _new_kept == "" or kept_as == "" and FileAccess.file_exists(_new_kept):
+		_new_kept = kept.path_join("new_%d_%04d.json" % [Time.get_unix_time_from_system(), randi() % 10000])
 
 
 func is_mine() -> bool:
@@ -98,15 +108,25 @@ func words(text: Variant) -> String:
 
 func save(scenario: Dictionary) -> bool:
 	why = ""
-	if folder == "" or not is_mine():
+	too_much = ""
+	var safe := kept_file()
+	# Somebody may have thrown the pack away while it was open here. A scenario alone would never be found again.
+	if folder == "" or not is_mine() or not FileAccess.file_exists(folder.path_join("pack.json")):
 		if not _make_pack(scenario):
 			return false
 	if not _write(folder, "scenarios/%s.json" % name, scenario):
 		why = "write"
 		return false
 	_date = FileAccess.get_modified_time(_file(folder, name))
-	drop_kept()
+	forget_kept(safe)
+	too_much = wrong_shape(scenario)
+	var kb := FileAccess.get_size(_file(folder, name)) / 1024
+	if too_much == "" and kb >= limit("file_kb"):
+		too_much = "The file has %d KB, at most %d." % [kb, limit("file_kb")]
 	return true
+
+## After `save`: why what was saved can't be opened again as it is, or "".
+var too_much := ""
 
 
 func _make_pack(scenario: Dictionary) -> bool:
@@ -121,8 +141,9 @@ func _make_pack(scenario: Dictionary) -> bool:
 	var texts := {}
 	if _reader != null:
 		# A copy of somebody's scenario keeps its people and its words. Pictures and voices stay behind.
-		if _reader.pack.get("people") is Dictionary:
-			pack["people"] = _reader.pack.people.duplicate(true)
+		for part in SHARED:
+			if _reader.pack.get(part) is Dictionary:
+				pack[part] = _reader.pack[part].duplicate(true)
 		texts = _reader.texts
 		if not texts.is_empty():
 			pack.languages = texts.keys()
@@ -172,14 +193,19 @@ static func _file(of: String, which: String) -> String:
 
 # --- Somebody else changed the file --------------------------------------------------------------
 
-## True once after the file was written by another program, such as an assistant or a text editor.
-func changed_outside() -> bool:
+## Was the file written by another program, such as an assistant or a text editor?
+func is_changed_outside() -> bool:
 	if folder == "":
 		return false
 	var now := FileAccess.get_modified_time(_file(folder, name))
-	if now == 0 or now == _date:
+	return now != 0 and now != _date
+
+
+## The same, but true only once for each time.
+func changed_outside() -> bool:
+	if not is_changed_outside():
 		return false
-	_date = now
+	_date = FileAccess.get_modified_time(_file(folder, name))
 	return true
 
 
@@ -290,37 +316,90 @@ func limit(what: String) -> int:
 
 # --- Saving by itself ----------------------------------------------------------------------------
 
-func _kept_file() -> String:
-	return kept.path_join(("%s/%s" % [folder, name]).md5_text() + ".json" if folder != "" else "new.json")
+## Where the safety copy of a scenario lies. Without a name: of the one that is open.
+func kept_file(of := folder, which := name) -> String:
+	if of != "":
+		return kept.path_join(("%s/%s" % [of, which]).md5_text() + ".json")
+	if _new_kept == "":
+		_become_new()
+	return _new_kept
 
 
 ## Beside the maker's file, never into it: only Save changes that one.
 func keep(scenario: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(kept)
-	return writer.save(_kept_file(), {"of": folder, "name": name, "scenario": scenario})
+	var data := {"of": folder, "name": name, "scenario": scenario}
+	if folder == "" and _reader != null:
+		# A copy of somebody's scenario has no pack to find its people and words in yet.
+		data["texts"] = _reader.texts
+		for part in SHARED:
+			if _reader.pack.get(part) is Dictionary:
+				data[part] = _reader.pack[part]
+	return writer.save(kept_file(), data)
 
 
 func drop_kept() -> void:
-	for file in [_kept_file(), kept.path_join("new.json")]:
-		if FileAccess.file_exists(file):
-			DirAccess.remove_absolute(file)
+	forget_kept(kept_file())
 
 
-## What was kept for the open scenario after its last save, or an empty Dictionary.
-func kept_scenario() -> Dictionary:
-	var file := _kept_file()
-	if not FileAccess.file_exists(file) or (_date > 0 and FileAccess.get_modified_time(file) < _date):
+func forget_kept(file: String) -> void:
+	if file.begins_with(kept + "/") and FileAccess.file_exists(file):
+		DirAccess.remove_absolute(file)
+
+
+## What was kept for a scenario of the maker's own and never saved, or an empty Dictionary.
+func kept_scenario(of := folder, which := name) -> Dictionary:
+	return _read_kept(kept_file(of, which)).get("scenario", {})
+
+
+## Was the scenario's file written after its safety copy?
+func is_kept_older(of: String, which: String) -> bool:
+	return FileAccess.get_modified_time(_file(of, which)) > FileAccess.get_modified_time(kept_file(of, which))
+
+
+## Scenarios that were never saved: [{file, title, date}], the last one first.
+func kept_new() -> Array:
+	var out := []
+	for n in DirAccess.get_files_at(kept) if DirAccess.dir_exists_absolute(kept) else PackedStringArray():
+		if n != "new.json" and not (n.begins_with("new_") and n.ends_with(".json")):
+			continue
+		var file := kept.path_join(n)
+		var data := _read_kept(file)
+		if not data.is_empty():
+			out.append({"file": file, "title": _reader_of(data).words(data.scenario.get("title", "")), "date": FileAccess.get_modified_time(file)})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date)
+	return out
+
+
+## Goes on with one of those.
+func take_kept(file: String) -> Dictionary:
+	var data := _read_kept(file)
+	if data.is_empty():
 		return {}
-	return _read_kept(file)
+	_reader = _reader_of(data)
+	name = data.name if _reader.is_name(data.get("name")) else ""
+	_become_new(file)
+	return data.scenario
 
 
-func kept_new() -> Dictionary:
-	var file := kept.path_join("new.json")
-	return _read_kept(file) if FileAccess.file_exists(file) else {}
+# The people and words that were kept with it, as if they had been read from a pack.
+func _reader_of(data: Dictionary) -> RefCounted:
+	var made = load_part.call("format/reader.gd").new()
+	made.words_list = words_list
+	made.pack = {"format": 1}
+	for part in SHARED:
+		if data.get(part) is Dictionary:
+			made.pack[part] = data[part]
+	for language in data.texts if data.get("texts") is Dictionary else {}:
+		if made.is_name(language) and data.texts[language] is Dictionary:
+			made.texts[language] = data.texts[language]
+	if not made.texts.is_empty():
+		made.language = made.texts.keys()[0]
+	return made
 
 
 func _read_kept(file: String) -> Dictionary:
-	if FileAccess.get_file_as_bytes(file).size() > 4 * 1024 * 1024:
+	if not FileAccess.file_exists(file) or FileAccess.get_size(file) > MOST_KEPT:
 		return {}
 	var data = JSON.parse_string(FileAccess.get_file_as_string(file))
-	return data.scenario if data is Dictionary and data.get("scenario") is Dictionary and wrong_shape(data.scenario) == "" else {}
+	return data if data is Dictionary and data.get("scenario") is Dictionary and wrong_shape(data.scenario) == "" else {}

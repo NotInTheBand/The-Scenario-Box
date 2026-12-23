@@ -610,6 +610,10 @@ func _put(double: bool) -> void:
 	if _tool.layer == "changes":
 		return _change_house()
 	var e := _in_hand()
+	# An outline needs to be seen from above, and it shows only once the map is built again.
+	if map_data.shape_of(_tool.layer, e) == "area":
+		told.emit({"m": "problem", "text": "Go back to the map to draw this."})
+		return
 	if map_data.shape_of(_tool.layer, e) != "line":
 		return _add(e)
 	if _line.size() > 1 and (double or _line[0].distance_to(_at) < _pixels(10.0)):
@@ -634,6 +638,10 @@ func _finish_line() -> void:
 
 
 func _add(e: Dictionary) -> void:
+	var most: int = int(map_data.w.starts[1]) if _tool.layer == "country.starts" else int(map_data.limits.get(_tool.layer.trim_prefix("country."), 100))
+	if map_data.layer_in(edits.scenario, _tool.layer).size() >= most:
+		told.emit({"m": "problem", "text": "There is no more room: a map can have at most %d of these." % most})
+		return
 	var id: String = edits.add(_tool.layer, e)
 	if id == "":
 		return _say_if_not(false)
@@ -650,7 +658,8 @@ func _change_house() -> void:
 			return _choose([id])
 	var house: Dictionary = land.house_at(_at)
 	if house.is_empty():
-		return told.emit({"m": "problem", "text": "Click a building of the map to damage it."})
+		told.emit({"m": "problem", "text": "Click a building of the map to damage it."})
+		return
 	_add({"at": house.at, "damage": damage, "was": {"kind": house.kind, "size": house.size}})
 
 

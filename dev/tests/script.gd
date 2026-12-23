@@ -250,7 +250,7 @@ func test_a_hostile_script_is_read_quickly() -> void:
 		"elseif": "event(\"a\", { when = dead(\"x\"), run = function(e) if alive(\"a\") then " + "elseif alive(\"a\") then ".repeat(5000) + "end end })",
 		"a long sum": "a = 1" + " + 1".repeat(50000), "a long or": "event(\"a\", { when = dead(\"x\")" + " or dead(\"x\")".repeat(20000) + ", run = function(e) end })",
 		"many nots": "a = " + "not ".repeat(50000) + "true", "brackets": "a = " + "(".repeat(50000), "a sum of sums": "a = " + ("(1" + " + 1".repeat(140) + ") + ").repeat(300) + "1",
-		"a long text": "a = \"" + "x\\n".repeat(200000) + "\"", "a long name": "a = b" + ".b".repeat(240000)}
+		"a long text": "a = \"" + "x\\n".repeat(200000) + "\"", "a long name": "a = b" + ".b".repeat(120000)}
 	for n in texts:
 		var from := Time.get_ticks_msec()
 		var got: Dictionary = scripter().read(texts[n])

@@ -120,7 +120,8 @@ What to know before changing them:
 - Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
 - Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
 - Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.
-- The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
+- The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go (`put_away`). A scenario without a file has a safety copy of its own (`new_<time>_<number>.json`), with the people and words of the pack it was copied from. A safety copy goes only once its work is saved, taken back, or given up by the maker and something else is open.
+- `_nothing_lost` in `dev/editor/tries.gd` tries the ways in which a maker's work could vanish. Add to it whenever something new can close, replace or empty what is open.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.

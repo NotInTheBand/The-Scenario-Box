@@ -14,7 +14,8 @@ const KINDS := {
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
-	"mark": {"mark": "number", "text": "text", "place": "text", "ink": "text"}, "look": {"place": "text", "text": "text"},
+	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text"},
+	"look": {"place": "text", "at": "point", "radius": "number", "text": "text"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
@@ -79,8 +80,7 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 		var g: Dictionary = _here[id]
 		if not id in present:
 			_here.erase(id)
-			if g.seat != "":
-				answer.emit({"m": "seat", "seat": g.seat, "state": "empty"})
+			_leave_seat(g.seat)
 			continue
 		g.wait -= seconds
 		while not g.queue.is_empty() and post.call(id, g.queue[0]):
@@ -91,11 +91,22 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 		expected = []
 
 
+func _leave_seat(seat: String) -> void:
+	if seat != "" and not _here.values().any(func(g): return g.seat == seat):
+		answer.emit({"m": "seat", "seat": seat, "state": "empty"})
+
+
+## Whether this computer tells the story of a battle now.
+func tells() -> bool:
+	return _running and host == 0
+
+
 # A slow line loses nothing of the story, but it can't fill the memory either: then the whole picture comes anew.
 func _send(id: int, message: Dictionary) -> void:
 	var q: Array = _here[id].queue
 	if q.size() > 200:
-		q.clear()
+		# The picture says what there is, but not what has to go from the screen.
+		q.assign(q.filter(func(x): return x.show.m in ["answered", "line_end", "sign"]).slice(-50))
 		_whole(id)
 	q.append(message)
 
@@ -128,8 +139,11 @@ func hear(from: int, d: Dictionary) -> void:
 				return
 			g.wait = HERE_EVERY
 			g.queue = []
+			var before: String = g.seat
 			g.seat = seat_of.call(from)
 			_here[from] = g
+			if before != g.seat:
+				_leave_seat(before)
 			expected.erase(g.seat)
 			if g.seat != "":
 				answer.emit({"m": "seat", "seat": g.seat, "state": "player"})
@@ -167,6 +181,8 @@ static func _fits(v, kind: String) -> bool:
 			return v is String
 		"number":
 			return _is_number(v)
+		"point":
+			return v is Array and v.size() == 2 and v.all(func(n): return _is_number(n))
 		"yes":
 			return v is bool
 		"texts":

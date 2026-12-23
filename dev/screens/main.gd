@@ -179,6 +179,14 @@ func _finding() -> void:
 	screens.show_page(many)
 	_check("a filter that ran out shows everything", page._filter == "all" and page._chosen >= 0 and page._chips.get_children().all(func(b: Button) -> bool: return b.get_meta("filter") != "mine"))
 	screens.close_page()
+	many[1]["campaign"] = {title = "The Long Road", last = 300.0}
+	screens._last = []
+	screens.show_page(many)
+	await _wait(0.1)
+	_check("where a campaign goes on comes first, also if it was won before", screens._page._chosen == 1 and screens._page._at == 0 and _shows("The campaign goes on here") and _shows("Your campaign"))
+	await _shot("2e-page-campaign")
+	screens.close_page()
+	many[1].erase("campaign")
 	many[2].progress.won = true
 	screens._last = []
 	screens.show_page(many)
@@ -687,7 +695,7 @@ func _hostile() -> void:
 		endings.append({title = "An ending with a rather long name, number %d" % i, seen = i % 2 == 0, new = i == 8})
 	screens.begin_scenario({data = {title = "Full", goals = goals}, seat = "", people = {}})
 	screens.show({m = "end", result = "won", ending = "won", why = "Word ".repeat(80), seconds = 5000, goals = states, warning = "Your saved war isn't what it was before.",
-		record = {best = 5000.0, before = 6000.0, new_best = true, endings = endings}, next = "The next mission has a very long name"})
+		record = {best = 5000.0, before = 6000.0, new_best = true, endings = endings}, next = "The next mission has a very long name", anew = "A mission further on"})
 	await _wait(0.7)
 	await _shot("14b-full-end")
 	var lowest: Control = screens._ending._buttons[0]

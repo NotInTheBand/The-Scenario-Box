@@ -8,7 +8,10 @@ var words_list := {}
 var language := "en"
 var progress_file := PROGRESS
 
+var campaign_file := "user://scenario_box/campaigns.json"
+
 var _progress := {}
+var _campaign: RefCounted
 
 
 ## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
@@ -71,24 +74,12 @@ func record(id: String, scenario: String, reader, ending: String, won: bool, sec
 ## In a campaign the maker says where each ending leads. Otherwise it is the next one in the list that isn't won, from the
 ## same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
 func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array) -> Dictionary:
-	for n in reader.campaigns:
-		if str(playing.get("campaign", n)) != n:
-			continue
-		var c: Dictionary = reader.campaigns[n]
-		for m in c.missions:
-			# The checker looks only at missions that a path leads to, so another may have any shape.
-			var mission = c.missions[m]
-			if not mission is Dictionary or str(mission.get("scenario", "")) != playing.scenario or str(playing.get("mission", m)) != m \
-					or not mission.get("next") is Array or not mission.next.all(func(way): return way is Dictionary and way.get("if", {}) is Dictionary):
-				continue
-			var to := _way(mission.next, ending, "won" if won else "lost", remember)
-			if to in ["", "end", "retry"]:
-				return {}
-			if not c.missions.get(to) is Dictionary or not reader.scenarios.has(str(c.missions[to].get("scenario", ""))):
-				return {}
-			var scenario := str(c.missions[to].scenario)
-			return {"pack": playing.pack, "scenario": scenario, "title": reader.words(reader.scenarios[scenario].get("title", scenario)),
-				"campaign": n, "mission": to, "remember": remember.duplicate(true)}
+	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember)
+	if not step.is_empty():
+		if step.to in ["end", "retry"]:
+			return {}
+		var scenario: String = campaign().scenario_of(reader, step.campaign, step.to)
+		return {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
 	if not won:
 		return {}
 	var at := -1
@@ -104,25 +95,17 @@ func next_mission(playing: Dictionary, reader, ending: String, won: bool, rememb
 	return {}
 
 
-# What is written for this very ending goes before what holds for every "won" or "lost".
-static func _way(ways: Array, ending: String, result: String, remember: Dictionary) -> String:
-	for how in [ending, result]:
-		for way in ways:
-			if str(way.get("ended", "")) == how and (not way.has("if") or _is_so(way["if"], remember)):
-				return str(way.get("to", ""))
-	return ""
+func _title(reader, scenario: String) -> String:
+	return reader.words(reader.scenarios[scenario].get("title", scenario))
 
 
-# Like the condition `value` in a scenario.
-static func _is_so(asked: Dictionary, remember: Dictionary) -> bool:
-	var value = remember.get(str(asked.get("value", "")))
-	if asked.has("equals"):
-		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
-	if asked.has("at_least") or asked.has("at_most"):
-		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):
-			return false
-		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
-	return value is bool and value
+## How far the player has come in the campaigns (campaign.gd).
+func campaign() -> RefCounted:
+	if _campaign == null:
+		_campaign = load_part.call("format/campaign.gd").new()
+		_campaign.load_part = load_part
+		_campaign.file = campaign_file
+	return _campaign
 
 
 func _change(id: String, scenario: String, how: Callable) -> bool:
@@ -160,6 +143,11 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
 		out.back()["lacks"] = lacks
+	var stands: Dictionary = campaign().where(id_of(place.folder), reader)
+	for n in stands:
+		for e in out:
+			if e.scenario == stands[n].scenario:
+				e["campaign"] = {"title": reader.words(reader.campaigns[n].get("title", n)), "last": stands[n].last}
 	# One whose file can't be read at all is named, too.
 	for n in broken:
 		if n != "" and not reader.scenarios.has(n) and not out.any(func(e): return e.scenario == n):

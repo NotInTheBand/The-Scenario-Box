@@ -11,6 +11,7 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   mine               the player made it, may be missing
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
@@ -140,7 +141,7 @@ func fill() -> void:
 		return
 	var last := _played_last()
 	if last >= 0 and entries.size() > 1 and _filter == "all" and _words().is_empty():
-		_list.add_child(look.heading(look.say("page.last"), look.GOLD.lerp(look.FAINT, 0.35)))
+		_list.add_child(look.heading(look.say("page.campaign" if _goes_on(entries[last]) else "page.last"), look.GOLD.lerp(look.FAINT, 0.35)))
 		_list.add_child(look.gap(6))
 		_add_row(last)
 		_list.add_child(look.gap(20))
@@ -167,7 +168,7 @@ func fill() -> void:
 		var entry: Dictionary = entries[_shown[row]]
 		if [entry.pack, entry.scenario] == name_before and (same < 0 or row == row_before):
 			same = row
-		if unfinished < 0 and not _progress(entry).get("won", false):
+		if unfinished < 0 and (entry.has("campaign") or not _progress(entry).get("won", false)):
 			unfinished = row
 	if same >= 0:
 		_choose_row(same)
@@ -188,11 +189,16 @@ func _played_last() -> int:
 	var out := -1
 	var when := 0.0
 	for i in entries.size():
-		var at := float(_progress(entries[i]).get("last", 0.0))
+		var at := maxf(float(_progress(entries[i]).get("last", 0.0)), float(entries[i].get("campaign", {}).get("last", 0.0)))
 		if at > when:
 			out = i
 			when = at
 	return out
+
+
+# Whether a campaign waits here, and nothing was begun since.
+static func _goes_on(entry: Dictionary) -> bool:
+	return entry.has("campaign") and entry.campaign.last >= float(_progress(entry).get("last", 0.0))
 
 
 static func _fits(entry: Dictionary, filter: String) -> bool:
@@ -312,6 +318,8 @@ func _state(entry: Dictionary) -> String:
 		return look.say("state.problem" if (entry.get("lacks", []) as Array).is_empty() else "state.lacks")
 	if entry.has("stopped"):
 		return look.say("state.stopped")
+	if entry.has("campaign"):
+		return look.say("state.campaign")
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
@@ -414,6 +422,10 @@ func _sheet(entry: Dictionary) -> Control:
 		side.add_child(look.heading(look.say("page.stopped"), look.WARN))
 		side.add_child(look.paragraph(entry.stopped, 6, 14, look.INK))
 	elif problems.is_empty():
+		if entry.has("campaign"):
+			side.add_child(look.heading(look.say("page.campaign"), look.GOLD))
+			side.add_child(look.paragraph(look.say("page.goes_on", {title = entry.campaign.title}), 3, 15, look.INK))
+			side.add_child(look.gap(6))
 		_add_progress(side, _progress(entry))
 	else:
 		side.custom_minimum_size.x = 380

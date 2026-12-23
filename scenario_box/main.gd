@@ -408,6 +408,8 @@ func _start(message: Dictionary) -> void:
 		store.played(from_others.key)
 	if not _playing.has("seat"):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
+	if not _playing.has("others") and not _playing.has("campaign"):
+		_playing.merge(library.campaign().start_of(library.id_of(message.pack), _reader, message.scenario))
 	battle.hear(_playing)
 
 
@@ -450,9 +452,26 @@ func _remember(message: Dictionary) -> Dictionary:
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries)
 	if not _next.is_empty():
 		own["next"] = _next.title
+	if not _playing.has("others"):
+		own.merge(_keep_campaign(id, mine, message.get("remember", {})))
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds)):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
+
+
+# How far the campaign has come. Gives what the closing screen has to say about it.
+func _keep_campaign(id: String, mine: Array, remember: Dictionary) -> Dictionary:
+	var campaign: RefCounted = library.campaign()
+	var step: Dictionary = campaign.leads(_playing, _reader, mine[0], mine[1], remember)
+	if step.is_empty():
+		return {}
+	var stands: String = campaign.anew(id, _reader, step)
+	if stands != "" and not _next.is_empty():
+		_next["anew"] = true
+		return {"anew": _reader.words(_reader.scenarios[campaign.scenario_of(_reader, step.campaign, stands)].get("title", stands))}
+	if not campaign.ended(id, _reader, step, remember):
+		api.log_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
+	return {}
 
 
 func _begin_screens(alone := true, host := true) -> void:
@@ -485,6 +504,8 @@ func _left(message: Dictionary) -> void:
 		# By way of the page: if the next one can't start, the reason stands there. A warning about the saved war comes first.
 		menu.open()
 		if not message.has("warning") and not _next.is_empty():
+			if _next.get("anew", false) and not library.campaign().begin_anew(library.id_of(_next.pack), _next.campaign, _next.mission, _next.remember):
+				api.log_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
 			_start.call_deferred({"m": "start"}.merged(_next))
 
 

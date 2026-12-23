@@ -497,6 +497,8 @@ func _end(message: Dictionary) -> void:
 		shown.record = message.record
 	if str(message.get("next", "")) != "":
 		shown.next = str(message.next)
+	if str(message.get("anew", "")) != "":
+		shown.anew = str(message.anew)
 	_talk.clear()
 	_remove(_signs)
 	_signs = null

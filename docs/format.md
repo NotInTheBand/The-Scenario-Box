@@ -138,7 +138,7 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 }
 ```
 
-A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value.
+A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value, unless the campaign goes on with it.
 
 Where a mission leads is in `next`: `{ "ended": "won", "to": "second" }`. `ended` is `won`, `lost` or the name of an ending, and what is written for that very ending goes first. With `"if": { "value": "trucks_saved", "at_least": 3 }` a way holds only then, asked like the condition `value`. The first way that fits counts, so put the one without `if` last.
 

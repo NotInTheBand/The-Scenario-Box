@@ -9,11 +9,15 @@ extends CanvasLayer
 ##   mods               names of other mods it needs
 ##   problems           why it can't be played; empty when it can
 ##   progress           {won, times, best, endings: [{title, seen}]}, may be missing
+##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
 signal play(pack: String, scenario: String)
 signal closed
 ## The player wants to make a scenario of their own.
 signal build
+## Only for what came from another player.
+signal keep(pack: String, yes: bool)
+signal delete(pack: String)
 
 const LIST_WIDE := 400.0
 
@@ -28,6 +32,7 @@ var _list: VBoxContainer
 var _detail: Control
 var _rows: Array[Button] = []
 var _chosen := -1
+var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
 func _ready() -> void:
@@ -80,9 +85,10 @@ func _ready() -> void:
 	fill()
 
 
-## Shows `entries` anew and keeps the chosen one, or takes the first that isn't finished.
+## Shows `entries` anew and keeps the chosen one. If it is gone, its neighbour, and at first the one that isn't finished.
 func fill() -> void:
-	var before = entries[_chosen] if _chosen >= 0 and _chosen < entries.size() else null
+	var before := _chosen
+	var name_before := _chosen_name
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -107,10 +113,10 @@ func fill() -> void:
 		_list.add_child(made)
 	var first := -1
 	for i in entries.size():
-		var same: bool = before != null and entries[i].pack == before.pack and entries[i].scenario == before.scenario
-		if same or (first < 0 and before == null and not _progress(entries[i]).get("won", false)):
+		var same: bool = [entries[i].pack, entries[i].scenario] == name_before
+		if same or (first < 0 and before < 0 and not _progress(entries[i]).get("won", false)):
 			first = i
-	choose(maxi(first, 0))
+	choose(first if first >= 0 else clampi(before, 0, entries.size() - 1))
 
 
 func _row(entry: Dictionary, i: int) -> Button:
@@ -186,6 +192,7 @@ func choose(i: int) -> void:
 	if i == _chosen or i < 0 or i >= entries.size():
 		return
 	_chosen = i
+	_chosen_name = [entries[i].pack, entries[i].scenario]
 	if not _rows[i].has_focus():
 		_focus.call_deferred(_rows[i])
 	for child in _detail.get_children():
@@ -251,6 +258,11 @@ func _sheet(entry: Dictionary) -> Control:
 		if problems.size() > 4:
 			side.add_child(look.label(look.say("page.more_problems", {count = problems.size() - 4}), 14, look.FAINT))
 
+	if entry.get("received") is Dictionary:
+		var received: HBoxContainer = look.row(12)
+		under.add_child(received)
+		_add_received(received, entry)
+
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
@@ -309,6 +321,38 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
+	var kept: bool = entry.received.get("keep", false)
+	var days := int(entry.received.get("days", 0))
+	var words: String = look.say("received.kept") if kept else look.say("received.goes_soon") if days < 2 \
+		else look.say("received.goes", {count = days})
+	_fill_received(into, words, "received.unkeep" if kept else "received.keep", func() -> void: keep.emit(entry.pack, not kept),
+		"received.delete", func() -> void: _ask_delete(into, entry))
+
+
+# In the same place, so that nothing else moves. "No" lies where "Delete" was, so a double click does no harm.
+func _ask_delete(into: HBoxContainer, entry: Dictionary) -> void:
+	_fill_received(into, look.say("received.sure"), "received.yes", func() -> void: delete.emit(entry.pack),
+		"received.no", func() -> void: _add_received(into, entry)).grab_focus()
+
+
+# Gives the second button.
+func _fill_received(into: HBoxContainer, words: String, one: String, does_one: Callable, two: String, does_two: Callable) -> Button:
+	for child in into.get_children():
+		into.remove_child(child)
+		child.queue_free()
+	var text: Label = look.paragraph(words, 2, 14, look.SOFT)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	into.add_child(text)
+	var first: Button = look.button(look.say(one))
+	first.pressed.connect(does_one)
+	into.add_child(first)
+	var second: Button = look.button(look.say(two))
+	second.pressed.connect(does_two)
+	into.add_child(second)
+	return second
 
 
 func _show_empty() -> void:

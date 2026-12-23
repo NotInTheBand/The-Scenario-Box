@@ -168,6 +168,7 @@ func _check() -> bool:
 		return false
 	_reader = load_part.call("format/reader.gd").new()
 	_reader.words_list = words_list
+	_reader.absent = _start.get("absent", [])
 	var checker = load_part.call("format/checker.gd").new()
 	var good: bool = _reader.open(str(_start.get("pack", "")))
 	if good:

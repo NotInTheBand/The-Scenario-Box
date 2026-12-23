@@ -12,6 +12,7 @@ var walk: Node             # the walk view of the map editor
 var menu: Node
 var editor: Node           # the map editor's window
 var library: RefCounted
+var store: RefCounted      # what came from other players
 var words_list := {}
 
 var _parts := {}
@@ -57,7 +58,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -67,6 +68,8 @@ func _load_parts() -> bool:
 	editor = _part("screens/editor/editor.gd").new()
 	editor.home = api.mod_dir
 	library = _part("format/library.gd").new()
+	store = _part("send/store.gd").new()
+	store.parcels = _part("send/parcel.gd")
 	library.load_part = _part
 	library.words_list = words_list
 	library.language = TranslationServer.get_locale().left(2)
@@ -117,8 +120,15 @@ func _open_page() -> void:
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
 	_was_online = api.is_online_mp()
+	if not api.is_in_match():
+		for title in store.clean_up():
+			api.log_info("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
+	_show_page()
+
+
+func _show_page() -> void:
 	var gone: Array = battle.field.missing()
-	screens.show_page(library.entries(_folders(), api.get_se().mods.keys()),
+	screens.show_page(library.entries(_folders() + _received(), api.get_se().mods.keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
 
 
@@ -138,6 +148,24 @@ func _folders() -> Array:
 	return out
 
 
+# What came from other players. It stays out of the editor, because somebody else made it.
+func _received() -> Array:
+	var out := []
+	for e in store.list():
+		var since: int = int(Time.get_unix_time_from_system()) - maxi(e.came, e.played)
+		out.append({"folder": e.folder, "name": screens.look.say("page.received"), "title": e.title, "absent": e.absent, "key": e.key,
+			"received": {"keep": e.keep, "days": maxi(0, store.DAYS - since / store.DAY)}})
+	return out
+
+
+# {} for a pack that didn't come from another player.
+func _received_as(folder: String) -> Dictionary:
+	for place in _received():
+		if place.folder == folder:
+			return place
+	return {}
+
+
 func _name_of(folder: String, otherwise: String) -> String:
 	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json")))
 	return str(mod.get("name", otherwise)) if mod is Dictionary else otherwise
@@ -154,6 +182,14 @@ func _said(message: Dictionary) -> void:
 			_start(message)
 		"build":
 			_open_editor()
+		"keep", "delete":
+			var place := _received_as(message.pack)
+			if not place.is_empty():
+				if message.m == "keep":
+					store.keep(place.key, message.on)
+				else:
+					store.delete(place.key)
+			_show_page()
 		_:
 			battle.hear(message)
 
@@ -195,10 +231,14 @@ func _start(message: Dictionary) -> void:
 	# A lobby or a match of others is never touched.
 	if api.is_online_mp() or api.is_in_match():
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})
-	_reader = library.reader_for(message.pack)
+	var from_others := _received_as(message.pack)
+	_reader = library.reader_for(message.pack, from_others.get("absent", []))
 	if _reader == null or not _reader.scenarios.has(message.scenario):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario can't be read any more."})
 	_playing = message.duplicate()
+	if not from_others.is_empty():
+		_playing["absent"] = from_others.absent
+		store.played(from_others.key)
 	if not _playing.has("seat"):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
 	battle.hear(_playing)

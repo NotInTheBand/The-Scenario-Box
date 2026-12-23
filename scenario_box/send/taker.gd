@@ -113,13 +113,16 @@ func tick(seconds: float) -> void:
 		_letters_waiting.pop_front()
 	_offer_wait -= seconds
 	_next_offer()
-	if _wanted.is_empty() or state != "getting":
+	if _wanted.is_empty() or not state in ["getting", "ready"]:
 		return
 	_quiet += seconds
 	if _quiet > STALLED:
 		_tries += 1
 		if _tries > MOST_TRIES:
 			_close()
+			if state == "ready":            # only voices and pictures are missing: `get_media` can ask for them again
+				changed.emit()
+				return
 			_be("lost", "the host's computer doesn't answer")
 			return
 		_ask()
@@ -136,7 +139,8 @@ func _next_offer() -> void:
 
 
 func _offered(p, have: Dictionary) -> void:
-	if p is Dictionary and p.get("print") is String and p.get("print") == parcel.get("print", "-") and state in ["offered", "getting", "ready"]:
+	if p is Dictionary and p.get("print") is String and p.get("print") == parcel.get("print", "-") and p.get("scenario") is String and p.scenario == parcel.scenario and state in ["offered", "getting", "ready"]:
+		_tell("asked" if state == "offered" else state)
 		return
 	_close()
 	parcel = {}
@@ -155,6 +159,7 @@ func _offered(p, have: Dictionary) -> void:
 		_be("ready")
 		_tell("ready")
 	elif _is_kept():
+		store.used(parcel)
 		_ready_now()
 	elif _yes.has(parcel.id) and _all < MOST_IN_A_LOBBY:     # the host changed a scenario the player already said yes to
 		_begin()

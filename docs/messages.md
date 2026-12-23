@@ -26,7 +26,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 ## Calling the engine
 
 ```gdscript
-engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "chosen": {"brings": "medic"}, "test": false}
+engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "host": "assault", "chosen": {"brings": "medic"}, "test": false}
 engine.hear(message)      # from the game layer or the screens; kept until the next tick
 engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
 engine.for_game()         # Array of orders since the last call, oldest first
@@ -40,6 +40,8 @@ engine.report()           # how it ended, what a test expected, events that neve
 engine.ended()            # true once `end` was sent
 engine.let_go()           # when the battle is over for good: engine and game layer hold each other, and would never be freed
 ```
+
+`host` is the seat of the host, `""` if they have none: their answer decides a tied vote. Without it, the first seat with a player counts.
 
 The engine only fills its two lists. It never calls the game layer or a screen, apart from asking `facts`.
 

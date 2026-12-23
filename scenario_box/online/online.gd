@@ -215,7 +215,7 @@ func may_go_on() -> bool:
 
 ## What the engine says. False if it isn't for the player at this computer.
 func pass_on(message: Dictionary, seat: String) -> bool:
-	if not is_playing() or not is_host():
+	if not story.tells():
 		return true
 	story.pass_on(message)
 	return story.is_for(message, seat)
@@ -227,8 +227,8 @@ func choose(ask: int, choice: int) -> void:
 
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
+	story.end()
 	if is_host():
-		story.end()
 		room.match_over()
 
 
@@ -280,19 +280,22 @@ func _room_said(message: Dictionary) -> void:
 
 
 func _left(why: String) -> void:
-	story.end()
+	# The host's battle goes on without the others. Then `_process` finds their seats empty.
+	if not story.tells():
+		story.end()
 	room.leave()
 	_view = {}
 	window.emit({"m": "out", "text": why})
 
 
 func _process(seconds: float) -> void:
+	if story.tells():
+		story.tick_host(seconds, battle.time(), room.in_battle() if is_playing() else [])
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
-		story.tick_host(seconds, battle.time(), room.in_battle())
 	elif match_.is_ == match_.Is.IN:
 		if not _here:
 			_here = story.here()

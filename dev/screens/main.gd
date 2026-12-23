@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _menu_and_page()
 	await _from_others()
 	await _battle()
+	await _signs()
 	await _hostile()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
 	get_tree().quit(mini(failed, 1))
@@ -258,6 +259,75 @@ func _left_in_the_middle() -> void:
 	await _key(KEY_ENTER)
 	_check("then the page has the keys again", said.size() == 1 and said[0].m == "start")
 	screens.close_page()
+
+
+## Names above people. A few pillars stand in for them, on a plain field.
+func _signs() -> void:
+	backdrop.hide()
+	var field := Node3D.new()
+	add_child(field)
+	var ground := MeshInstance3D.new()
+	ground.mesh = PlaneMesh.new()
+	ground.mesh.size = Vector2(600, 600)
+	field.add_child(ground)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.4, 0.42, 0.36)
+	ground.material_override = paint
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	field.add_child(sun)
+	var camera := Camera3D.new()
+	field.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 26, 34), Vector3(0, 0, -2))
+	camera.make_current()
+	var spots := {riker = [6.0, 0.0, -6.0], voss = [7.2, 0.0, -7.0], orlov = [-9.0, 0.0, 4.0], far = [-30.0, 0.0, -120.0], behind = [0.0, 0.0, 90.0], hidden = [0.0, 0.0, 8.0]}
+	for n in spots:
+		var man := MeshInstance3D.new()
+		man.mesh = CapsuleMesh.new()
+		man.mesh.radius = 0.35
+		man.mesh.height = 1.8
+		man.position = Vector3(spots[n][0], 0.9, spots[n][2])
+		field.add_child(man)
+	var people := {riker = {name = "Commander Riker", side = "east"}, voss = {name = "Lt. Voss", side = "east"}, orlov = {name = "Sgt. Orlov", side = "west"},
+		far = {name = "Capt. Hale", side = "west"}, behind = {name = "Behind", side = "west"}, hidden = {name = "The spy", side = "east"}}
+	screens.begin_scenario({data = {title = "x", seats = {first = {side = "west"}}}, seat = "first", people = people, where = func(what: String, n: String) -> Variant: return spots.get(n) if what == "person" else null})
+	for n in ["orlov", "far", "behind"]:
+		screens.show({m = "sign", who = n, on = true, to = "west"})
+	screens.show({m = "sign", who = "riker", on = true, to = "everyone"})
+	screens.show({m = "sign", who = "voss", on = true})
+	screens.show({m = "sign", who = "hidden", on = true, to = "east"})
+	await _wait(0.8)
+	await _shot("18-signs")
+	_check("signs of our side, of everyone, and those meant for us", _signs_seen() == ["Capt. Hale", "Commander Riker", "Lt. Voss", "Sgt. Orlov"])
+	var boxes: Array = screens._signs._signs.values().filter(func(s: Dictionary) -> bool: return s.sign.visible).map(func(s: Dictionary) -> Rect2: return s.sign.get_global_rect())
+	_check("none lies over another", boxes.all(func(a: Rect2) -> bool: return boxes.all(func(b: Rect2) -> bool: return a == b or not a.intersects(b))))
+	_check("the names have room", boxes.all(func(r: Rect2) -> bool: return r.size.x > 60))
+	var orlov: Control = screens._signs._signs.orlov.sign
+	var foot := orlov.position + Vector2(orlov.size.x * 0.5 * orlov.scale.x, orlov.size.y)
+	_check("it points at the head", foot.distance_to(camera.unproject_position(Vector3(-9, 2.3, 4))) < 10.0)
+	screens.show({m = "sign", who = "riker", on = true, to = "west"})
+	screens.show({m = "sign", who = "riker", on = false, to = "everyone"})
+	spots.erase("voss")
+	await _wait(0.1)
+	_check("one of two is enough, and nobody there means no sign", _signs_seen() == ["Capt. Hale", "Commander Riker", "Sgt. Orlov"])
+	screens.show({m = "sign", who = "riker", on = false, to = "west"})
+	await _wait(0.1)
+	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])
+	screens.show({m = "end", result = "won", ending = "won", seconds = 5})
+	await _wait(0.1)
+	_check("at the end all go", screens._signs == null)
+	screens.end_scenario()
+	field.queue_free()
+	backdrop.show()
+
+
+func _signs_seen() -> Array:
+	var out := []
+	for s in screens._signs._signs.values():
+		if s.sign.visible:
+			out.append(s.sign.get_child(0).text)
+	out.sort()
+	return out
 
 
 ## Text and values that a careless or unfriendly scenario might bring.

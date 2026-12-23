@@ -8,6 +8,7 @@ signal changed
 const STALLED := 20.0                # seconds without a piece until the rest is asked for again
 const MOST_TRIES := 4
 const MOST_PIXELS := 4096           # as in the reader
+const OFFER_EVERY := 3.0             # seconds. Looking at an offer can mean reading every file and checking the scenario
 const TELL_EVERY := 32 * 1024
 const MOST_IN_A_LOBBY := 100 * 1024 * 1024     # then the player is asked again
 
@@ -38,22 +39,26 @@ var _all := 0                        # in this lobby
 var _quiet := 0.0
 var _tries := 0
 var _letters_waiting := []
+var _offer := []                     # the newest one that waits for its turn, with `have`
+var _offer_wait := 0.0
 
 
-## `have`: packs the player installed or made: {fingerprint: folder}. Sees only what comes from the lobby's owner.
-func hear(from: int, bytes: PackedByteArray, have := {}) -> void:
+## `have`: gives the packs the player installed or made, {fingerprint: folder}. Sees only what comes from the lobby's owner.
+func hear(from: int, bytes: PackedByteArray, have := Callable()) -> void:
 	if from != host or host == 0:
 		return
 	var d: Dictionary = letters.read(bytes)
 	match d.get("m", ""):
 		"offer":
-			_offered(d.get("parcel"), have)
+			_offer = [d.get("parcel"), have]
+			_next_offer()
 		"piece":
 			_piece(d)
 
 
+## Also after a "no", or when the host had fallen silent.
 func yes(with_media := true) -> void:
-	if state == "offered":
+	if state in ["offered", "no", "lost"]:
 		_yes[parcel.id] = with_media
 		_all = 0
 		_begin()
@@ -80,6 +85,7 @@ func leave() -> void:
 	_yes = {}
 	_all = 0
 	_letters_waiting = []
+	_offer = []
 	parcel = {}
 	folder = ""
 	_be("")
@@ -98,6 +104,8 @@ func share() -> float:
 func tick(seconds: float) -> void:
 	while not _letters_waiting.is_empty() and post.call(host, _letters_waiting[0]):
 		_letters_waiting.pop_front()
+	_offer_wait -= seconds
+	_next_offer()
 	if _wanted.is_empty() or state != "getting":
 		return
 	_quiet += seconds
@@ -108,6 +116,16 @@ func tick(seconds: float) -> void:
 			_be("lost", "the host's computer doesn't answer")
 			return
 		_ask()
+
+
+# A host that sends offer after offer may not keep this computer busy: one every few seconds, and only the newest.
+func _next_offer() -> void:
+	if _offer.is_empty() or _offer_wait > 0.0:
+		return
+	var o := _offer
+	_offer = []
+	_offer_wait = OFFER_EVERY
+	_offered(o[0], o[1].call() if o[1].is_valid() else {})
 
 
 func _offered(p, have: Dictionary) -> void:

@@ -18,6 +18,47 @@ def rows(words):
         yield f"| `{word}` | {w.get('says', '')} | {', '.join(more)} | {code(w['example']) if 'example' in w else ''} |"
 
 
+def span(field, own):
+    f = {**field, **own}
+    if f["type"] == "choice":
+        return " or ".join(f"`\"{c}\"`" for c in f["choices"])
+    if f["type"] == "size":
+        return "[front, depth], {} x {} to {} x {} m".format(*f["least"], *f["most"])
+    if f["type"] == "degrees" and f.get("step") == 90:
+        return "0, 90, 180 or 270"
+    if f.get("step") == 100:
+        return "0 or 100"
+    if f["type"] == "side":
+        return "a side"
+    if f["type"] == "text":
+        return "a text"
+    if f["type"] == "ramps":
+        return f"list of `{{ \"at\": [x, z], \"width\": {f['usual']} }}`, {f['least']} to {f['most']} m wide"
+    if f["least"] == f["most"]:
+        return f"always {f['least']}"
+    return f"{f['least']} to {f['most']}"
+
+
+SHAPES = {"line": "`points`", "area": "`outline`", "spot": "`at`", "circle": "`at`", "box": "`at`"}
+
+
+def map_rows(layer, about, fields):
+    for kind, k in (about.get("kinds") or {None: {}}).items():
+        both = {**about, **k}
+        needs = both.get("needs", [])
+        more = [f"`{f}`{'' if f in needs else '?'} ({span(fields[f], own)})" for f, own in both.get("fields", {}).items()]
+        yield f"| `{layer}` | {f'`{kind}`' if kind else ''} | {both['one']} | {', '.join([SHAPES[both['shape']], *more])} |"
+
+
+def map_part(words):
+    m = words["map"]
+    out = ["## Things on the map", "", "How they work is in [map.md](map.md). Metres, and degrees clockwise from north.", "",
+           "| Part of `map` | `kind` | Meaning | In it |", "| --- | --- | --- | --- |"]
+    for layer, about in m["layers"].items():
+        out += map_rows(layer, about, m["fields"])
+    return out + [""]
+
+
 def page(words):
     out = ["# Every word a scenario may use", "",
            "Made from `scenario_box/format/words.json` by `dev/words_page.py`. Change it there. How the files fit together is in "
@@ -32,7 +73,8 @@ def page(words):
     out += [f"| `{n}` | {o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in words["orders"].items()]
     out += ["", "## Units", "", "`\"rifles\"` is a whole one, `\"rifles:6\"` is one with exactly 6 men. How many men a whole one has may differ in the game.", "",
             "| Word | Meaning |", "| --- | --- |", *(f"| `{n}` | {u['says']} |" for n, u in words["units"].items())]
-    out += ["", "## Short lists", ""]
+    out += ["", *map_part(words)]
+    out += ["## Short lists", ""]
     for title, part in (("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
         out.append(f"- **{title}:** " + " ".join(f"`{n}`: {s}" for n, s in words[part].items()))
     out += [f"- **Sizes:** {', '.join(words['sizes'])}. **Inks:** {', '.join(words['inks'])}.", "", "## Limits", "",

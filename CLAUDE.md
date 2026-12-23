@@ -23,7 +23,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `assistant_guide.py` puts the same list into `scenario_box/assistant-guide.md`, so run that too. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
-- `docs/`: what several parts have to agree on. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
+- `docs/`: what several parts have to agree on. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first three are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
 - `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
@@ -42,6 +42,8 @@ godot --headless --no-header --path . --script scenario_box/box.gd -- dry <pack 
 godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a test's name]
 ```
 
+`dev/tests/map.gd` does the same for maps. `box.gd -- map <pack folder>` tells what is on a map.
+
 Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
 
 What to know before changing them:
@@ -50,6 +52,14 @@ What to know before changing them:
 - The engine trusts the scenario it gets, because the checker let it through. So the checker has to catch every wrong shape: a test damages the example in many ways and plays what gets through. In GDScript, comparing a text with a number is an error, so the checker compares unknown values with `_is`.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
+
+## Maps
+
+- `words.json` has everything about kinds, ranges and limits under `map`. A new kind goes there, and data, checks, editor and pages follow. Building it is the game layer's part.
+- `format/map_data.gd` answers what a thing is, `format/map_check.gd` finds mistakes, `format/pieces.gd` handles reusable pieces, `format/writer.gd` writes files, `edit/edits.gd` makes every change with undo. None of them knows a window or the game.
+- Checks complain only about what the maker drew, never about land that comes from the code. Every search over the map has an upper limit (`PATIENCE`), because a stranger's file may not stop the game. `test_cost` measures it.
+- A `survey` (what a map looks like) comes from the game. Never commit one.
+- `_d` and `_data` have no type, so `:=` with what they return doesn't compile. Write the type.
 
 ## Battles
 

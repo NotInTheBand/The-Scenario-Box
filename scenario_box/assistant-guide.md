@@ -314,6 +314,28 @@ A place is a point with a radius, `{ "at": [0, 0], "radius": 40 }`, or a path, `
 
 **You can't see the map.** Never make up a map code, a village name or where a house stands. Ask your person for the map's code and for the spots that matter. If they haven't chosen one, write `NOT-CHOSEN-YET`, put the places at sensible distances, and say in a `note` what kind of map it needs: "a farm in the middle, open ground to the east, a road to the south". They move the places later.
 
+`x` grows to the east and `z` to the south, from the middle of the map. A map whose code begins like `W2-` reaches 726 metres in each direction, with a 1 it is 560, with a 3 it is 1118.
+
+**You can add things to the map** when your person asks for them. The kinds and their sizes are under "Things on the map" in the lists below:
+
+```json
+"map": {
+  "code": "NOT-CHOSEN-YET",
+  "works": {
+    "north_trench": { "kind": "trench", "side": "west", "points": [[-40, 0], [0, 5], [42, 3]], "facing": 0 },
+    "mg_left": { "kind": "gun_nest", "side": "west", "at": [-20, 8], "facing": 0 }
+  },
+  "buildings": { "shed": { "kind": "barn", "at": [60, 40], "size": [12, 7.5], "facing": 180 } }
+}
+```
+
+- `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
+- `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
+- `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
+- The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
+- `box.gd -- map <pack folder>` tells in words what is on the map.
+- This part is new, and nobody has tried it in the game.
+
 Distances to plan with: men need very roughly a minute for 150 metres when nobody shoots (a guess, so give them more). Nobody has measured vehicles yet. Give them half the time of men on a road, and not less. A radius of 30 to 60 metres suits a farm or a crossroads. Below 15, men may never quite stand inside.
 
 ## Dry runs
@@ -395,7 +417,7 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `format`, `version`, `title`, `about`, `minutes` | `format` is 1. `version` is in quotes |
 | `tried_with` | Numbers of players it was really played with, such as `[1, 2]`. Empty until then |
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
-| `map` | `code`, `game` |
+| `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -562,6 +584,41 @@ The `do` of an order.
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
 
+### Things on the map
+
+How they work is in [Places and the map](#places-and-the-map). Metres, and degrees clockwise from north.
+
+| Part of `map` | `kind` | Meaning | In it |
+| --- | --- | --- | --- |
+| `works` | `trench` | Fire trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `comm_trench` | Communication trench | `points`, `side`? (a side), `facing`? (0 to 359), `shape`? (`"as_drawn"` or `"zigzag"` or `"bays"`) |
+| `works` | `sap` | Sap | `points`, `side`? (a side) |
+| `works` | `ditch` | Anti-tank ditch | `points`, `side`? (a side) |
+| `works` | `wire` | Barbed wire | `points`, `side`? (a side) |
+| `works` | `mines` | Minefield | `points`, `side` (a side), `rows`? (1 to 5), `facing`? (0 to 359) |
+| `works` | `tank_traps` | Tank traps | `points`, `side`? (a side) |
+| `works` | `wall` | Concrete wall | `points`, `side`? (a side) |
+| `works` | `net` | Camouflage net | `points`, `side`? (a side) |
+| `works` | `foxhole` | Foxhole | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
+| `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
+| `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
+| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
+| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
+| `craters` |  | Crater | `at`, `radius` (1 to 12) |
+| `country.starts` |  | Starting place | `at`, `side`? (a side) |
+| `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
+| `country.roads` |  | Road | `points` |
+| `country.rivers` |  | River | `points`, `width` (12 to 26) |
+| `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
+| `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 30 m wide) |
+
 ### Short lists
 
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
@@ -595,4 +652,17 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | steps in moment | 500 |
 | events in moment | 256 |
 | waiting | 256 |
+| works | 500 |
+| buildings | 200 |
+| changes | 200 |
+| craters | 500 |
+| line points | 64 |
+| line metres | 1000 |
+| map points | 8000 |
+| towns | 25 |
+| roads | 80 |
+| rivers | 4 |
+| woods | 300 |
+| plateaus | 24 |
+| pieces | 100 |
 <!-- /words -->

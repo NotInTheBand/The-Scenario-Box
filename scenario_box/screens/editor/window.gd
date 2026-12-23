@@ -1700,7 +1700,7 @@ var _helper_late := false
 
 ## Nothing may be changed while the maker is in the middle of something.
 func hands_busy() -> bool:
-	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _sheet != null or _menu != null or _picker != null or _empty != null or mode == "loading")
+	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _menu != null or _sheet != null or _picker != null or _empty != null or mode == "loading")
 
 
 # What was typed belongs to the thing it was typed for, also when the next one is clicked already.

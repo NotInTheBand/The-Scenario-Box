@@ -11,6 +11,7 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 - [A whole mission to copy](#a-whole-mission-to-copy)
 - [The files](#the-files)
 - [Events: when and do](#events-when-and-do)
+- [Triggers as a script](#triggers-as-a-script)
 - [Goals and endings](#goals-and-endings)
 - [People and talks](#people-and-talks)
 - [Groups, orders and who leads them](#groups-orders-and-who-leads-them)
@@ -230,6 +231,32 @@ Switches and numbers for what the mission has to remember:
 ```
 
 Set them with `{ "set": "alarm", "to": true }` and `{ "add": "waves", "by": 1 }`, read them with `{ "value": "alarm" }` and `{ "value": "waves", "at_least": 2 }`.
+
+## Triggers as a script
+
+In the open editor, triggers can also be written as text, in a small part of Lua. It is read once and becomes the same events. It never runs. Use whichever is easier: the script for a trigger with many steps or one your person wants to read along, `put` and `set` for a small change.
+
+```lua
+-- They come for their commander
+event("riker_dies", {
+  when = dead("riker") and not gone("patrol"),
+  stays_true = 2,
+  run = function(e)
+    talk("riker_is_down")
+    order("patrol", "attack", "command_post", { and_wait = true })
+    wait(10)
+    alarm = true
+  end,
+})
+```
+
+- **In brackets:** first the thing itself, then the fields that a word needs, in the order of the list below, then the first of those with a `?`. All others in a last `{ name = value }`. If in doubt, write the names.
+- **Names stand in quotes.** Only values, blanks and results stand without.
+- **Lua keeps some words,** so `end` is `end_battle("won")`, the step `event` is `switch_event("x", true)`, the field `for` is `seconds`, `do` is `action`, and `repeat` of an event is `again = { rest = 60 }`.
+- **Times** are seconds or `"1:30"`. `e.who` is `$it`.
+- **Values:** outside of events, `alarm = false` or `waves = number(0, { least = 0, most = 5 })` makes one. Inside, `waves = waves + 1` changes it. Conditions compare them: `waves >= 3`.
+- **Not there:** tables that change, texts put together, functions inside of steps, `repeat ... until`. `if`, loops and sums are read, but the checker still refuses them.
+- `read` with `"script": true` shows how any trigger looks, and complaints name the line.
 
 ## Goals and endings
 

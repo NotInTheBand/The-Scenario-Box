@@ -101,11 +101,12 @@ func mission() -> Dictionary:
 	s.merge({
 		"people": {"riker": {"name": "Commander Riker", "side": "east", "soldier": true}, "voss": {"name": "Voss", "if_dead": "riker"}},
 		"seats": {"first": {"name": "Commander", "side": "west"}},
+		"unit_types": {"watchers": {"from": "recon", "name": "Watchers"}, "elite": {"from": "watchers", "name": "Elite"}},
 		"values": {"waves": {"type": "number", "start": 0}},
 		"groups": {
 			"guard": {"side": "east", "units": ["rifles"], "at": "farm", "people": ["riker"], "order": {"do": "hold", "place": "farm"}},
 			"patrol": {"side": "east", "units": ["rifles"], "at": [10, 20]},
-			"squad": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "first"}},
+			"squad": {"side": "west", "units": ["rifles", "watchers:3", "watchers"], "at": "farm", "seat": "first"}},
 		"goals": {"kill": {"do": "destroy", "group": "guard", "text": "farm"}},
 		"talks": {"call": {"heard_by": "west", "lines": [{"who": "riker", "say": "riker", "look": "farm"}],
 			"then_ask": {"text": "?", "within": "0:30", "choices": [{"say": "a", "set": {"waves": 1}}, {"say": "b", "otherwise": true}]}}},
@@ -128,7 +129,7 @@ func opened_mission():
 
 
 func test_every_part_can_be_edited() -> void:
-	var known: Array = load(HOME + "format/checker.gd").get_script_constant_map().PARTS.keys()
+	var known: Array = load(HOME + "format/checker.gd").get_script_constant_map().PARTS.keys() + ["unit_types"]
 	var parts: Array = data.SCENARIO_LAYERS.duplicate()
 	known.sort()
 	parts.sort()
@@ -152,7 +153,7 @@ func test_renaming_changes_every_mention() -> void:
 	var e = opened_mission()
 	var before := JSON.stringify(e.scenario)
 	var new_names := {"places.farm": 7, "people.riker": 5, "groups.guard": 4, "groups.patrol": 1, "values.waves": 3, "talks.call": 1, "events.dies": 1,
-		"own_steps.fall_back": 1, "sides.west": 6, "seats.first": 1}
+		"own_steps.fall_back": 1, "sides.west": 6, "seats.first": 1, "unit_types.watchers": 3}
 	for id in new_names:
 		same(e.used_by(id).size(), new_names[id], "how often %s is named" % id)
 		var to: String = e.rename(id, "zzz")
@@ -173,6 +174,8 @@ func test_renaming_changes_every_mention() -> void:
 	e.rename("events.dies", "riker_dies")
 	check(e.scenario.desk.nodes.has("events.riker_dies"), "the nodes go along")
 	same(e.entry("events.later").when.since, "riker_dies", "in another event")
+	e.rename("unit_types.watchers", "eyes")
+	same(e.entry("groups.squad").units, ["rifles", "eyes:3", "eyes"], "with the number of men")
 	same(e.rename("groups.watch", "patrol"), "", "a name that is taken")
 	same(e.rename("groups.watch", "../x"), "", "no name")
 

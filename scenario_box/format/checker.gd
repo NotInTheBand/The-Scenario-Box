@@ -5,7 +5,7 @@ extends RefCounted
 
 const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
-const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET", "MADE-UP-CODE"]
+const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
 	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "desk"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
@@ -279,6 +279,8 @@ func _scenario(n: String) -> void:
 		_say("error", "map", "The map needs a \"code\".")
 	elif map.code in PLACEHOLDER_MAPS:
 		_say("warning", "map", "No map has been chosen yet.")
+	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
+		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
 	_remember = {}
@@ -388,6 +390,12 @@ func _places() -> void:
 	for n in _part("places"):
 		var at := "places.%s" % n
 		var p := _entry(_part("places"), n)
+		if p.has("name"):          # only the editor shows it
+			if p.name is String and p.name.begins_with("@"):
+				_text(at + ".name", p.name)
+				_say("note", at + ".name", "Players never see this name, only the text of a \"mark\".")
+			else:
+				_letters(at + ".name", p.name)
 		var kinds := p.keys().filter(func(k): return k in ["at", "path", "around", "seen_by"])
 		if kinds.size() > 1:
 			_say("error", at, "A place has only one of \"%s\" and \"%s\"." % [kinds[0], kinds[1]])
@@ -937,12 +945,53 @@ func _events() -> void:
 		_caused = e.has("when")
 		_blanks = {"seen": "group", "seen_at": "place"} if _notice and e.has("when") else {}
 		_steps(at + ".do", e.get("do"))
+		_taken_alive(at + ".do", e.get("do"), [e.get("when")])
 		_it = false
 		_caused = true
 		_blanks = {}
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
+
+
+# Somebody who may be dead by then can't give up. `known` are the conditions that were met on the way here.
+func _taken_alive(at: String, steps, known: Array) -> void:
+	for i in steps.size() if steps is Array else 0:
+		var step = steps[i]
+		if not step is Dictionary:
+			continue
+		var here := "%s[%d]" % [at, i]
+		var who = step.get("surrender")
+		if who is String and _people.has(who) and not _part("groups").has(who):
+			var p := _entry(_people, who)
+			var safe := _is(p.get("if_dead"), "protected") or _is(p.get("protected"), "wounded_only") or _is(p.get("protected"), "full")
+			if not safe and not known.any(func(c): return _says_alive(c, who)):
+				_say("warning", here, "\"%s\" may be dead by then. Ask for \"not\" \"dead\" first, or protect them with \"protected\": \"wounded_only\"." % who)
+		for key in INNER:
+			if step.get(key) is Array:
+				var more := known
+				if key == "then":
+					more = known + [step.get("if")]
+				elif key == "else":
+					more = known + [{"not": step.get("if")}]
+				elif step.has("while"):
+					more = known + [step.while]
+				_taken_alive("%s.%s" % [here, key], step[key], more)
+
+
+## Whether a condition is only met while this person lives.
+func _says_alive(c, who: String, turned := false) -> bool:
+	if not c is Dictionary:
+		return false
+	if c.has("not"):
+		return _says_alive(c["not"], who, not turned)
+	for key in ["all", "any"]:
+		if c.get(key) is Array:
+			var tells := func(x) -> bool: return _says_alive(x, who, turned)
+			return c[key].any(tells) if (key == "all") != turned else not c[key].is_empty() and c[key].all(tells)
+	if turned:
+		return _is(c.get("dead"), who)
+	return _is(c.get("wounded"), who) or _is(c.get("who"), who) and c.has("enters")
 
 
 func _steps(at: String, steps) -> void:

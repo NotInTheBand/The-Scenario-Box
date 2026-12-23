@@ -55,18 +55,23 @@ func setup(the_words: Dictionary) -> void:
 func know(mission: Dictionary, remembered := []) -> void:
 	_known_values = remembered.duplicate()
 	_known_functions = {}
+	_known_types = {}
 	for n in words.get("ready", {}).get("own_steps", {}):
 		_known_functions[n] = words.ready.own_steps[n].blanks.keys()
+		_known_types[n] = words.ready.own_steps[n].blanks
 	if mission.get("values") is Dictionary:
 		_known_values += mission["values"].keys()
 	for n in mission.get("own_steps") if mission.get("own_steps") is Dictionary else {}:
 		var own = mission.own_steps[n]
 		if _good_name(n) and own is Dictionary and own.get("blanks", {}) is Dictionary:
 			_known_functions[n] = own.get("blanks", {}).keys()
+			_known_types[n] = own.get("blanks", {})
 
 
 var _known_values := []
 var _known_functions := {}
+var _known_types := {}       # what goes into each blank: {own step: {blank: kind}}
+var _types := {}             # the same, with the own steps of this script
 
 
 # === Reading ====================================================================================
@@ -78,6 +83,7 @@ func read(text: String) -> Dictionary:
 	_loose = []
 	_names = []
 	_params_wanted = []
+	_uses = []
 	_deep = 0
 	_bad = false
 	var out := {"events": {}, "own_steps": {}, "values": _values, "lines": _lines, "found": _found}
@@ -118,8 +124,7 @@ func read(text: String) -> Dictionary:
 		return out
 	if last is Dictionary:
 		_add_note(last, _now().c.map(func(c): return c.v))
-	for wanted in _params_wanted:
-		_add_types(wanted[0], wanted[1], wanted[2])
+	_find_types(out.own_steps)
 	if not last is Dictionary and not _now().c.is_empty() and _found.is_empty():
 		_say(_now().c[0].line, "A comment with nothing below it would be lost.", "Put it above an event.")
 	return out
@@ -495,10 +500,39 @@ func _function(out: Dictionary, line: int):
 
 
 var _params_wanted := []
+var _uses := []              # calls of own steps. What their blanks take may stand further down
+
+
+# What goes into the blanks of own steps, and then every number in a blank for a time becomes a time.
+func _find_types(own: Dictionary) -> void:
+	_types = _known_types.duplicate()
+	for n in own:
+		_types[n] = own[n].get("blanks", {}) if own[n] is Dictionary else {}
+	for wanted in _params_wanted:
+		_read_params(wanted[0])
+	# A blank can go on into another own step, so what is found for one may tell the next.
+	for _again in _params_wanted.size():
+		var more := false
+		for wanted in _params_wanted:
+			for b in wanted[0].blanks:
+				if wanted[0].blanks[b] == "":
+					wanted[0].blanks[b] = _type_from_use(wanted[0]["do"], b)
+					more = more or wanted[0].blanks[b] != ""
+		if not more:
+			break
+	for wanted in _params_wanted:
+		for b in wanted[0].blanks:
+			if wanted[0].blanks[b] == "":
+				_say(wanted[2], "What goes into the blank \"%s\" of \"%s\" isn't clear." % [b, wanted[1]], "Write above the function: ---@param %s group (or place, person, number, text, ...)" % b)
+	for step in _uses:
+		var types = _types.get(step.use)
+		for b in types if types is Dictionary else {}:
+			if step.has(b) and types[b] is String and types[b] == "time":
+				step[b] = _time_of(step[b])
 
 
 # "---@param who group" above an own step says what a blank takes. Left out, it is found from where the blank is used.
-func _add_types(step: Dictionary, n: String, line: int) -> void:
+func _read_params(step: Dictionary) -> void:
 	var rest := []
 	for l in str(step.get("note", "")).split("\n"):
 		var w: PackedStringArray = l.strip_edges().split(" ", false)
@@ -510,17 +544,16 @@ func _add_types(step: Dictionary, n: String, line: int) -> void:
 		step.erase("note")
 	else:
 		step["note"] = "\n".join(rest)
-	for b in step.blanks:
-		if step.blanks[b] == "":
-			step.blanks[b] = _type_from_use(step["do"], b)
-		if step.blanks[b] == "":
-			_say(line, "What goes into the blank \"%s\" of \"%s\" isn't clear." % [b, n], "Write above the function: ---@param %s group (or place, person, number, text, ...)" % b)
 
 
 func _type_from_use(list: Array, blank: String) -> String:
 	for x in list:
 		if not x is Dictionary:
 			continue
+		var called = _types.get(x.use) if x.get("use") is String else null
+		for b in called if called is Dictionary else {}:
+			if x.get(b) is String and x[b] == "$" + blank and str(called[b]) != "":
+				return str(called[b])
 		for part in ["conditions", "steps"]:
 			for w in words.get(part, {}):
 				if not x.has(w):
@@ -823,6 +856,7 @@ func _call(e: Dictionary, part: String):
 		return data if data != null else _wrong("This isn't an entry in JSON.", "", e.line)
 	if part == "steps" and _functions.has(n):
 		var step := {"use": n}
+		_uses.append(step)
 		return _fill(e, step, _functions[n], {})
 	var w := _word_of(part, n)
 	if w == "" and STEP_NAMES.has(n) and part == "steps":
@@ -1202,6 +1236,7 @@ func _table() -> Dictionary:
 func write(parts: Dictionary) -> String:
 	_values_known = {}
 	_functions = _known_functions.duplicate(true)
+	_types = _known_types.duplicate()
 	var values: Dictionary = parts.values if parts.get("values") is Dictionary else {}
 	var own: Dictionary = parts.own_steps if parts.get("own_steps") is Dictionary else {}
 	var events: Dictionary = parts.events if parts.get("events") is Dictionary else {}
@@ -1210,6 +1245,7 @@ func write(parts: Dictionary) -> String:
 	for n in own:
 		if _good_name(n) and own[n] is Dictionary and own[n].get("blanks", {}) is Dictionary:
 			_functions[n] = own[n].get("blanks", {}).keys()
+			_types[n] = own[n].get("blanks", {})
 	var blocks := []
 	var some := ""
 	for n in values:
@@ -1295,6 +1331,7 @@ func _reads_as(text: String, part: String, n: String, e) -> bool:
 	other.setup(words)
 	other._known_values = _values_known.keys()
 	other._known_functions = _functions
+	other._known_types = _types
 	var got: Dictionary = other.read(text)
 	return got.found.is_empty() and got[part].has(n) and _same(got[part][n], e)
 
@@ -1402,7 +1439,7 @@ func _line_of(s: Dictionary, deep := 0) -> String:
 			var by := _plain(s.by)
 			return "%s = %s + %s" % [s.add, s.add, "(%s)" % by if by.contains(" ") else by]
 	if s.get("use") is String and _functions.has(s.use):
-		return _call_text(s.use, "", _functions[s.use], s, ["use"], deep)
+		return _call_text(s.use, "", _functions[s.use], s, ["use"], deep, {"with": _types.get(s.use, {})})
 	for w in s:
 		if words.get("steps", {}).has(w):
 			var about: Dictionary = words.steps[w]

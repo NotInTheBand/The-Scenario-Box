@@ -46,7 +46,7 @@ The first prints what is there as a script, the second shows what a script would
 | Results | `local left = 3 - waves`. It can't be changed afterwards |
 | If and repeats | `if ... then ... elseif ... else ... end`, `for i = 1, 3 do ... end`, `for _, g in ipairs({ "one", "two" }) do ... end`, `while ... do ... end`. A step that is set aside stands in `if false then ... end` |
 | Comments | `--` above an entry or step, or behind it, is its `note` and comes back above it |
-| Blanks of an own step | `---@param who group` says what goes in. Left out, it is worked out from the steps |
+| Blanks of an own step | `---@param who group` says what goes in. Left out, it is worked out from the steps. Into a blank for a time goes a number of seconds, as everywhere: `hold_out("squad", 600)` is saved as `"10:00"` |
 | Not in it | Everything else: tables that change, texts put together with `..`, functions inside of steps, `require`, `repeat ... until`. The reader says what to write instead |
 | What has no form | `json("...")` for one step or condition and `event_json("name", "...")`, `own_step_json("name", "...")` or `value_json("name", "...")` for a whole entry. The writer uses them for everything that the script would change, such as an own step called like a word. So nothing is ever lost |
 

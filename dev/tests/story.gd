@@ -1411,6 +1411,13 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["events.seen.when", {"not": {"notices": "lookout"}}, "no blank called \"$seen_at\""],
 	["events.taken.do", [{"order": "guard", "do": "patrol", "along": "round", "and_wait": true}], "never ends"],
 	["events.taken", {"do": [{"warn": ["guard"], "about": "squad"}]}, "nobody can tell"],
+	["events.taken.do", [{"surrender": "voss"}], "may be dead by then"],
+	["events.taken", {"when": {"any": [{"not": {"dead": "voss"}}, {"alive": "guard"}]}, "do": [{"surrender": "voss"}]}, "may be dead by then"],
+	["events.taken.do", [{"if": {"dead": "voss"}, "then": [{"surrender": "voss"}]}], "may be dead by then"],
+	["map.code", "MY-OWN-MAP", "\"MY-OWN-MAP\" doesn't look like a map code"],
+	["map.code", "NOT-CHOSEN-YET", "No map has been chosen"],
+	["places.riker_spot", {"around": "riker", "name": "@no.such"}, "@no.such is not in"],
+	["places.riker_spot", {"around": "riker", "name": 5}, "has to be text"],
 	["groups.staff.people", [], "is in no group"],
 	["groups.lookout.waits", true, "so nothing comes of this"],
 	["people.riker", {"name": "Riker", "side": "east", "soldier": true, "skill": "elit"}, "elit"],
@@ -1428,7 +1435,7 @@ func test_mistakes_about_noticing() -> void:
 	var clean: Dictionary = o[0].scenarios.lookout
 	o[0].found.clear()
 	o[1].check()
-	same(o[0].found.filter(func(f): return not f.text.contains("No map")), [], "the example is right")
+	same(o[0].found.filter(func(f): return not f.text.contains("map code")), [], "the example is right")
 	for x in WRONG_NOTICING:
 		o[0].scenarios.lookout = clean.duplicate(true)
 		var spot: Dictionary = o[0].scenarios.lookout
@@ -1439,6 +1446,14 @@ func test_mistakes_about_noticing() -> void:
 		o[0].found.clear()
 		o[1].check()
 		check(o[0].found.any(func(f): return f.text.contains(x[2])), "%s\n    says: %s" % [x, o[0].found.map(func(f): return "%s: %s" % [f.where, f.text])])
+	for x in [{"when": {"all": [{"alive": "guard"}, {"not": {"dead": "voss"}}]}, "do": [{"surrender": "voss"}]}, {"when": {"not": {"any": [{"dead": "voss"}, {"alive": "guard"}]}}, "do": [{"surrender": "voss"}]},
+			{"when": {"alive": "guard"}, "do": [{"if": {"dead": "voss"}, "then": [{"kill": "voss"}], "else": [{"surrender": "voss"}]}, {"surrender": "riker"}, {"surrender": "guard"}]}]:
+		o[0].scenarios.lookout = clean.duplicate(true)
+		o[0].scenarios.lookout.events.taken = x
+		o[0].scenarios.lookout.map.code = "W2-1C4T-R1H1W1-F-ABC"
+		o[0].found.clear()
+		o[1].check()
+		check(not o[0].found.any(func(f): return f.text.contains("may be dead by then") or f.text.contains("map code")), "%s\n    says: %s" % [x, o[0].found.map(func(f): return f.text)])
 	o[0].scenarios.lookout = clean.duplicate(true)
 	o[0].scenarios.lookout["people"] = {"voss": {"name": "Voss", "side": "east", "soldier": true, "leader": true}}
 	o[0].scenarios.lookout.groups.staff.people.append("voss")
@@ -1624,6 +1639,21 @@ func test_the_dry_run_notices() -> void:
 	plan.then = [{"at": "0:10", "die": "riker"}]
 	report = load(HOME + "story/dry_run.gd").new().play(load(HOME + "story/engine.gd").new(), o[0].for_play("lookout"), plan, words, o[0].words)
 	check("(riker is protected and lives)" in report.told.map(func(x): return x.text), "protected")
+
+
+## What a player would never notice, the maker is told.
+func test_the_dry_run_tells_what_was_lost() -> void:
+	var s := base()
+	s.talks = {"long": {"lines": [line("ben", 20.0)]}, "small": {"kind": "chatter", "lines": [line("ben")]}, "late": {"kind": "battle", "lines": [line("ben")]}}
+	s.events = {"e": {"when": {"after": "0:01"}, "do": [{"talk": "long", "meanwhile": true}, {"talk": "small", "meanwhile": true}, {"talk": "late", "meanwhile": true}, {"wait": "0:25"}, {"end": "won"}]}}
+	var dry = load(HOME + "story/dry_run.gd")
+	var play_it := func(then: Array) -> String:
+		return "\n".join(dry.new().play(load(HOME + "story/engine.gd").new(), s, {"minutes": 2, "then": then}, words, func(x): return str(x)).told.map(func(x): return x.text))
+	var said: String = play_it.call([])
+	same(said.count("\"small\" isn't said"), 1, "chatter: " + said)
+	same(said.count("\"late\" is dropped"), 1, "a line in battle: " + said)
+	check(said.contains("doesn't show that the battle can be won"), "a victory without a fight")
+	check(not play_it.call([{"at": "0:03", "kill": "them"}]).contains("doesn't show"), "with a fight")
 
 
 func test_ready_made_steps() -> void:

@@ -10,10 +10,11 @@ extends RefCounted
 const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people"]}
 const FIELDS := {
 	"seats": {"side": "side", "if_empty": "seat"},
-	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group"},
+	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
 	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},
 	"talks": {"heard_by": "hearer"},
-	"people": {"side": "side", "if_dead": "person"},
+	"people": {"side": "side", "if_dead": "person", "class": "unit"},
+	"unit_types": {"from": "unit"},
 }
 const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
@@ -145,6 +146,11 @@ func _see(kind: String, value: Variant, at: String, deep: int) -> void:
 			_see("side", value.of, at + ".of", deep + 1)
 	elif value is String and value.begins_with("="):
 		_look_in_sum(value, at)
+	elif kind == "unit" and value is String:
+		# "guard:6" are six men of a type of the scenario's own. The other units come with the Box or the pack.
+		var type: String = value.get_slice(":", 0)
+		if _data.layer_in(_s, "unit_types").has(type):
+			_out.append({"id": _id, "spot": at, "to": "unit_types." + type, "from": 0, "letters": type.length()})
 	elif value is String and value != "" and not value.begins_with("$"):
 		var part := _part_for(kind, value)
 		if part != "":

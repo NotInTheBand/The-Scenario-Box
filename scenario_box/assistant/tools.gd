@@ -19,6 +19,7 @@ var made := []                  # what the assistant did: [{"step", "what", "ids
 var fresh := {}                 # ids of its last change, for the map
 var changing := false           # it is changing something right now
 var unseen := {}                # ids that the maker changed since the assistant looked
+var unfinished := {}            # ids of triggers whose script the maker is writing just now. Set by the window
 var pins := []                  # [{"name", "at": Vector2, "when": seconds}]
 var clicked := {}               # {"at": Vector2, "when": seconds}
 var picture: Callable           # called with (area: Rect2), gives a path or "". Set by link.gd
@@ -42,8 +43,13 @@ func setup(the_window: CanvasLayer, the_words: Dictionary, the_load: Callable) -
 	words_list = the_words
 	load_part = the_load
 	var known: Dictionary = load_part.call("format/checker.gd").get_script_constant_map()
-	_parts = known.PARTS
+	for part in map_data_script().SCENARIO_LAYERS:
+		_parts[part] = known.PARTS.get(part, [])
 	_single = known.TOP.filter(func(n: String) -> bool: return not _parts.has(n) and not n in ["format", "map"])
+
+
+func map_data_script() -> Dictionary:
+	return load_part.call("format/map_data.gd").get_script_constant_map()
 
 
 ## A new mission is open: nothing of the last one counts any more.
@@ -207,6 +213,8 @@ func _read(with: Dictionary) -> Dictionary:
 		ids = [ids]
 	if not ids is Array or ids.is_empty():
 		return _no("Say what to read: {\"ids\": [\"groups.guard\", \"events\"]}. A name alone gives the whole part. Parts: %s." % ", ".join(_all_parts()))
+	if with.get("script") == true:
+		return _read_script(ids)
 	var out := []
 	for id in ids.slice(0, 60):
 		var value = null
@@ -222,6 +230,28 @@ func _read(with: Dictionary) -> Dictionary:
 		unseen.erase(id)
 		out.append("%s: %s" % [id, _json(value)])
 	return _yes(_lines(out, 4000))
+
+
+func _read_script(ids: Array) -> Dictionary:
+	var parts := {}
+	for id in ids.slice(0, 200):
+		var way := _way(id) if id is String else []
+		if id is String and id in ["events", "own_steps", "values"]:
+			parts[id] = _table(edits.scenario.get(id)).duplicate()
+			for n in parts[id]:
+				unseen.erase("%s.%s" % [id, n])
+			continue
+		if way.size() != 2 or not way[0] in ["events", "own_steps", "values"]:
+			return _no("Only events, own_steps and values can be read as a script. For %s leave \"script\" out." % str(id).left(80))
+		if _value(id) == null:
+			return _no("%s: there is nothing here.%s" % [id, _near_id(id)])
+		unseen.erase(id)
+		if not parts.has(way[0]):
+			parts[way[0]] = {}
+		parts[way[0]][way[1]] = _value(id)
+	if parts.values().all(func(p: Dictionary) -> bool: return p.is_empty()):
+		return _yes("-- There is nothing here yet.")
+	return _yes(_lines(Array(_script_reader().write(parts).split("\n")), 4000))
 
 
 func _ground(with: Dictionary) -> Dictionary:
@@ -272,6 +302,21 @@ func _change(with: Dictionary) -> Dictionary:
 		return _no("\"do\" is a list of changes, such as [{\"put\": \"places.mill\", \"as\": {\"at\": [120, -340], \"radius\": 40}}].")
 	if todo.size() > MOST_CHANGES:
 		return _no("These are %d changes, at most %d go into one step. Split them." % [todo.size(), MOST_CHANGES])
+	var lines := {}                 # spot -> line, of what came as a script
+	todo = todo.duplicate()
+	for i in range(todo.size() - 1, -1, -1):
+		if todo[i] is Dictionary and todo[i].has("script"):
+			var got := _from_script(todo[i])
+			if got.has("wrong"):
+				return _no("Nothing was changed. The script in do[%d]:\n%s" % [i, got.wrong])
+			lines.merge(got.lines)
+			todo.remove_at(i)
+			for j in got.puts.size():
+				todo.insert(i + j, got.puts[j])
+	for one in todo:
+		for id in _touched(one):
+			if unfinished.has(id):
+				return _no("Nothing was changed. Your person is writing the script of %s just now. Ask them to finish it first." % id)
 	# Nobody's work is written over unseen.
 	var newer := []
 	for one in todo:
@@ -313,7 +358,7 @@ func _change(with: Dictionary) -> Dictionary:
 		var new: Array = found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not before.has(_finding(f)))
 		if not new.is_empty() and with.get("unfinished") != true:
 			wrong = "Nothing was changed, because this would bring in new errors. Mend them and send all of it again. If the rest comes with your next change, add \"unfinished\": true.\n" \
-				+ "\n".join(new.slice(0, 25).map(func(f: Dictionary) -> String: return "- " + _finding(f)))
+				+ "\n".join(new.slice(0, 25).map(func(f: Dictionary) -> String: return "- " + _finding(f) + _line_of(f, lines)))
 	if wrong != "":
 		edits.cancel()
 		_checked = {}
@@ -342,6 +387,42 @@ func _change(with: Dictionary) -> Dictionary:
 	return _yes("\n".join(out))
 
 
+## A script becomes one "put" for each entry in it. What isn't in it stays as it is.
+func _from_script(one: Dictionary) -> Dictionary:
+	if one.size() > 1 and not (one.size() == 2 and one.has("note")):
+		return {"wrong": "\"script\" stands alone: {\"script\": \"event(...)\"}."}
+	if not one.script is String or one.script.strip_edges() == "":
+		return {"wrong": "\"script\" is the text of one or more triggers."}
+	var got: Dictionary = _script_reader().read(one.script)
+	if not got.found.is_empty():
+		return {"wrong": "\n".join(got.found.slice(0, 20).map(func(f: Dictionary) -> String:
+			return "- line %d: %s%s" % [f.line, f.text, " " + str(f.fix) if str(f.get("fix", "")) != "" else ""]))}
+	var puts := []
+	for part in ["values", "own_steps", "events"]:
+		for n in got[part]:
+			puts.append({"put": "%s.%s" % [part, n], "as": got[part][n]})
+	if puts.is_empty():
+		return {"wrong": "There is no trigger in it. It begins with event(\"name\", { when = ..., run = function(e) ... end })."}
+	return {"puts": puts, "lines": got.lines}
+
+
+func _script_reader() -> RefCounted:
+	var made_one: RefCounted = load_part.call("format/script.gd").new()
+	made_one.setup(words_list)
+	made_one.know(edits.scenario, window.files.as_pack(edits.scenario).remembered(window.files.check_name()))
+	return made_one
+
+
+# "events.alarm.do[0].place" is on the line of the nearest thing around it that has one.
+func _line_of(f: Dictionary, lines: Dictionary) -> String:
+	var spot := str(f.get("where", "")).replace("[", ".").replace("]", "")
+	while spot != "":
+		if lines.has(spot):
+			return " (line %d of your script)" % lines[spot]
+		spot = spot.left(maxi(spot.rfind("."), 0))
+	return ""
+
+
 ## The ids that a change is about. Whatever isn't right about it is found later.
 func _touched(one: Variant) -> Array:
 	var out := []
@@ -359,7 +440,7 @@ func _do(one: Variant, ids: Array) -> String:
 		return "A change is written like {\"put\": \"places.mill\", \"as\": {...}}."
 	var verbs: Array = one.keys().filter(func(k: Variant) -> bool: return k in ["put", "set", "drop", "move", "turn", "rename"])
 	if verbs.size() != 1:
-		return "It needs exactly one of \"put\", \"set\", \"drop\", \"move\", \"turn\" and \"rename\"."
+		return "It needs exactly one of \"put\", \"set\", \"drop\", \"move\", \"turn\", \"rename\" and \"script\"."
 	var verb: String = verbs[0]
 	var extra: Array = {"put": ["as"], "set": ["to"], "drop": [], "move": ["by", "to"], "turn": ["degrees"], "rename": ["name"]}[verb]
 	for key in one:

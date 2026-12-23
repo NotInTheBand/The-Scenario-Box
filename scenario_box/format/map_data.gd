@@ -9,7 +9,7 @@ const LAYERS := ["country.plateaus", "country.rivers", "country.woods", "country
 	"changes", "craters", "buildings", "works"]
 const COUNTRY := ["plateaus", "rivers", "woods", "roads", "towns", "starts"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
-const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings"]
+const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types"]
 const LINES := ["points", "outline", "path"]
 const MINE_ROW := 3.6
 const FAR := 100000.0

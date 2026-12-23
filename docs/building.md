@@ -75,6 +75,6 @@ The list of problems at the lower right follows every change. A click leads to t
 
 ## 9. Share
 
-With nothing chosen on the mission side, **Share it** shows the scenario's folder. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
+With nothing chosen on the mission side, **Share it** copies the path of the scenario's folder, to paste into the file manager. The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
 
 **Still open:** making the zip is left to the maker, and author and description of the mod can only be written into the file.

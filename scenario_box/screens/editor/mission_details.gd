@@ -178,7 +178,11 @@ func _mission() -> void:
 	var saved: bool = window.files.is_mine()
 	_all.add_child(look.paragraph(say("share.about" if saved else "share.save_first"), 6, 13, look.SOFT))
 	if saved:
-		_all.add_child(parts.button(say("share.folder"), func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(window.files.folder), true)))
+		# Copied, not opened: nothing in the Box starts a program, and mod checks ask players about calls that can.
+		_all.add_child(parts.button(say("share.folder"), func() -> void:
+			var path := ProjectSettings.globalize_path(window.files.folder)
+			DisplayServer.clipboard_set(path.replace("/", "\\") if OS.get_name() == "Windows" else path)
+			desk.tell(say("share.copied"))))
 	_all.add_child(look.gap(4))
 	_heading(say("info.keys"))
 	for i in range(1, 9):

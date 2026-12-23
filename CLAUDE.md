@@ -182,6 +182,7 @@ Following from those, proposed in planning:
 - **Show such text in plain labels only,** never in a `RichTextLabel` with BBCode, whose tags can load files.
 - **Leave the player's own saves and campaign alone.** Progress in our campaigns goes in files of our own.
 - **One side decides.** The host runs the events and tells the others what to show. Design every part that way from the start, also for one player.
+- **The Box never starts a program or opens a file or link outside the game.** Copy a path or an address instead. Checks for mods, ours too, ask every player about such calls.
 - **Never fail silently.** Name what is wrong and where, in words a player understands. If a game update breaks a part, switch that part off and say so. The player must never be left without a menu.
 - Leave normal battles exactly as they were once a scenario is over.
 

@@ -1426,6 +1426,11 @@ func _first_steps() -> void:
 	await t.key(KEY_S, true)
 	await t._wait(0.1)
 	ok("a name written by hand stays", JSON.parse_string(FileAccess.get_file_as_string(file)).name == "By hand")
+	desk.choose([])
+	await t._wait(0.1)
+	await t.push(say("share.folder"))
+	ok("sharing copies the way to the folder", w._toast_text.text == say("share.copied")
+		and (DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get().replace("\\", "/") == ProjectSettings.globalize_path(w.files.folder)))
 
 
 ## A mission with everything in it, put in at once, looked at and changed in all three views.

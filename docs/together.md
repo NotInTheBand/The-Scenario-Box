@@ -2,7 +2,7 @@
 
 Lobbies of our own for scenarios, apart from the game's normal ones. This page is for people who change this part. How a scenario gets to those who join is in [sending.md](sending.md).
 
-**Not tried with the real Steam or in the real game yet (December 2026).** Everything below was tried with a made-up Steam and a made-up game.
+**Not for use yet. Not tried with the real Steam or in the real game (December 2026).** Don't play with a second person before the connection was tried: whether our line through Steam and the match can run beside each other isn't known. Everything below was tried with a made-up Steam and a made-up game.
 
 ## Rules
 

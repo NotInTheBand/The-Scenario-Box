@@ -13,7 +13,7 @@ The planned layout, from the bottom up:
 | `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend. Also changes the map for a scenario, and holds the walk view of the map editor ([`docs/walk-view.md`](../docs/walk-view.md)) | Messages from `story/`, `format/` |
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, and the map editor's window in `screens/editor/`. Shows what it is told and decides nothing. The editor changes a scenario only through `edit/` | Messages from `story/` |
 | `send/` | How a scenario gets from the host to a player who hasn't got it: the list with fingerprints, the messages, both sides, and where it is kept. See [`docs/sending.md`](../docs/sending.md) | `format/`. Only `steam_line.gd` knows Steam |
-| `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game yet | `send/` |
+| `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
 | `examples/` | Scenarios that come with the mod | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people | |
 | `text/` | The mod's own words, one file per language | |

@@ -54,6 +54,7 @@ var _roles := []                      # its roles in words, for the window
 var _my_wish := ""                    # the last one, for the host and until Steam has it
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
 var _was := []                       # my role at the last look, and whether the host gave it
+var _looked_for := ""                 # what my own packs were searched for last
 var _match_open := false
 var _mods_seen := ""
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
@@ -108,7 +109,7 @@ func _marks() -> Dictionary:
 		sides[seat.get("side", "")] = sides.get(seat.get("side", ""), 0) + 1
 	for n in sides.values():
 		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
-	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
+	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
 		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
@@ -175,6 +176,7 @@ func _forget() -> void:
 	_was = []
 	cast.begin({}, {}, "")
 	cast.by_host = false
+	_looked_for = ""
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -226,7 +228,7 @@ func _look() -> void:
 	for p in lobby.people():
 		var id: int = p.id
 		now[id] = {"name": parcels.shown(str(p.name), 40), "seat": p.seat, "box": _has_box(id), "version": parcels.shown(lobby.mark_of(id, "sbx").get_slice(":", 1), 20),
-			"state": lobby.mark_of(id, "sbx_state"), "ready": lobby.mark_of(id, "sbx_ready") == "1", "mods": lobby.mark_of(id, "sbx_mods")}
+			"state": _state_of(id), "ready": lobby.mark_of(id, "sbx_ready") == "1", "mods": lobby.mark_of(id, "sbx_mods")}
 		if role == "host" and id != lobby.me():
 			_look_after(id, now[id])
 	for id in _people:
@@ -244,6 +246,17 @@ func _look() -> void:
 	_look_at_roles()
 	_sit()
 	changed.emit()
+
+
+# What somebody has. "ready" counts only for what the lobby plays now, or a match could begin with two scenarios.
+func _state_of(id: int) -> String:
+	var state: String = lobby.mark_of(id, "sbx_state")
+	return "" if state == "ready" and lobby.mark_of(id, "sbx_have") != _wanted() else state
+
+
+# The scenario of this lobby, as a mark: two scenarios of one pack have the same fingerprint.
+func _wanted() -> String:
+	return "%s.%s" % [lobby.mark("sbx_print"), lobby.mark("sbx_scenario")]
 
 
 # Our own connection and a match never run beside each other: Steam tells the whole game about every connection, and
@@ -291,13 +304,18 @@ func _look_after(id: int, p: Dictionary) -> void:
 
 func _look_at_mine() -> void:
 	var state: String = taker.state
+	var wanted := _wanted()
+	# The host has picked another one, and it isn't here yet.
+	if state == "ready" and "%s.%s" % [taker.parcel.print.left(16), taker.parcel.scenario] != wanted:
+		state = ""
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
-		if own != pack:
+		if own != pack or wanted != _looked_for:
+			_looked_for = wanted
 			pack = own
 			scenario = _own_scenario() if pack != "" else ""
-		state = "ready" if pack != "" else "missing"
+		state = "ready" if scenario != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
 		scenario = taker.parcel.scenario
@@ -308,8 +326,13 @@ func _look_at_mine() -> void:
 		_reader = null
 	elif _reader == null or _reader.folder != pack:
 		_reader = open_pack.call(pack)
+	if state == "ready":
+		lobby.set_my_mark("sbx_have", wanted)
 	lobby.set_my_mark("sbx_state", state if state in ["getting", "ready", "refused", "missing"] else "asked" if state in ["offered"] else "no" if state in ["no", "lost"] else "")
-	if state == "ready" and _match_open and not running:
+	if lobby.state() == "open":           # that match is over
+		_match_open = false
+	# The game has the last word on who gets in: somebody may still have to give the password.
+	if state == "ready" and _match_open and not running and lobby.can_go_in():
 		_go_in()
 
 
@@ -340,13 +363,10 @@ func _own(id := "") -> Dictionary:
 	return _print_of[id]
 
 
-# Without a list from the host, only the title tells which scenario of the pack it is.
 func _own_scenario() -> String:
 	var r = open_pack.call(pack)
-	for n in r.scenarios if r != null else {}:
-		if parcels.shown(r.words(r.scenarios[n].get("title", n)), 80) == lobby.mark("sbx_title"):
-			return n
-	return ""
+	var name_: String = lobby.mark("sbx_scenario")
+	return name_ if r != null and r.scenarios.has(name_) else ""
 
 
 # --- Messages over our own line --------------------------------------------------------------------------
@@ -411,7 +431,8 @@ func _send_mods() -> void:
 # The host decides and writes it on the lobby, the others read it. Once the match begins, nothing changes any more: whoever
 # comes back finds their role again.
 func _look_at_roles() -> void:
-	var is_ := [pack, scenario, lobby.mark("sbx_print")] if _reader != null and _reader.scenarios.has(scenario) else []
+	# All scenarios of a pack have the same fingerprint, so the name belongs to it.
+	var is_ := [pack, scenario, "%s.%s" % [lobby.mark("sbx_print"), scenario]] if _reader != null and _reader.scenarios.has(scenario) else []
 	if is_ != _cast_is:
 		_cast_is = is_
 		_given = []

@@ -10,7 +10,7 @@ const LINES := 5
 const KINDS := ["all", "together", "versus"]
 const SORTS := ["people", "title", "short"]
 const SURE := 5.0                    # seconds for the second press
-const MOST_WORDS := 200
+const MOST_WORDS := 120              # the game cuts a line there
 
 var look: RefCounted
 var tips: RefCounted                 # about our mod manager

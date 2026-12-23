@@ -35,7 +35,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | On the lobby | |
 | --- | --- |
 | `sbx` | Version of these rules, now `1` |
-| `sbx_id`, `sbx_title`, `sbx_print` | Pack, title, and the first 16 letters of the parcel's fingerprint |
+| `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | Pack, scenario, title, and the first 16 letters of the parcel's fingerprint. All scenarios of a pack have the same fingerprint |
 | `sbx_seats`, `sbx_kind` | How many can play (at most 3 for each side, whatever the number of roles), and `versus` or `together` |
 | `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
 | `sbx_needs` | The mods the scenario needs, such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
@@ -50,6 +50,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx` | `1:` and the version of their Box |
 | `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, `missing` |
 | `sbx_wish` | The role they would like, see below. Only a wish |
+| `sbx_have` | Which scenario `ready` is about: fingerprint, `.` and name, as on the lobby. `ready` for another one doesn't count |
 | `sbx_ready` | `1` when they want to begin. The game's own mark is always given, because the game starts only when everybody has it |
 | `sbx_line` | `1` while their own connection waits for the host |
 | `sbx_clock` | On the host: word of the match, battle time, and how fast it runs |
@@ -60,8 +61,8 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 
 What a role is stands in [format.md](format.md#roles). Players only wish, and the host's computer decides. So two people who want the same role, a swap and a change by the host are all the same thing.
 
-- `sbx_wish`: `<first 16 letters of the fingerprint>;riker;brings=medic`. The host looks at no more than one change a second from each player, and at 400 letters of it. A wish for another scenario doesn't count.
-- `sbx_cast`: `<the same 16 letters>|riker=<Steam number>;brings=medic|...`. Behind the number, `!` means that the host gave the role, `*` that the host picked inside of it. `-=<Steam number>` is somebody whom the host left without a role. Everybody checks it against the scenario, because the host is a stranger, too.
+- `sbx_wish`: `<fingerprint>.<scenario>;riker;brings=medic`. The host looks at no more than one change a second from each player, and at 400 letters of it. A wish for another scenario doesn't count.
+- `sbx_cast`: `<the same>|riker=<Steam number>;brings=medic|...`. Behind the number, `!` means that the host gave the role, `*` that the host picked inside of it. `-=<Steam number>` is somebody whom the host left without a role. Everybody checks it against the scenario, because the host is a stranger, too.
 - Whoever comes in and has the Box gets the first free role, so that nobody has to pick anything. A free role goes to whoever wishes for it. A taken one stays with whoever has it, and the host sees the wish.
 - **The host has the last word.** They can give anybody any role (whoever has it gets the other one in exchange), pick inside of it, or leave somebody without one. That stays, whatever the player wishes, until the host lets them pick again or they leave. The player reads what they were given and what they had picked.
 - Three people can play on a side. More roles are fine, and `if_empty` counts for those without a player.
@@ -83,7 +84,7 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 
 ### Notes
 
-A note holds every message that the other side hasn't confirmed yet, so nothing is lost when Steam skips a version. First line: the guest's name for this visit (`<sbx_run>.<random>`), the number of the last part that came from the other side, and the number of the first part below. Then one part a line: `.` and the last or only part of a message, or `+` and one that goes on. At most 7,000 letters, and one version every half second. What doesn't fit waits.
+A note holds every message that the other side hasn't confirmed yet, so nothing is lost when Steam skips a version. First line: the guest's name for this visit (`<sbx_run>.<random>`), the number of the last part that came from the other side, and the number of the first part below. Then one part a line: `.` and the last or only part of a message, or `+` and one that goes on. At most 7,000 letters, which the host's notes for several guests share, because Steam takes 8,192 bytes and it isn't clear whether that is for one mark or for all of a player's. One version every half second. What doesn't fit waits.
 
 The host writes its battle time only when the others' clocks would be more than half a second wrong, or after 10 seconds.
 
@@ -103,7 +104,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
 7. "Play again" leads back to the lobby, for the host to start once more.
 
-If the host leaves, the lobby closes for all: nobody else's computer has the story.
+If the host leaves, the lobby closes for all: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.
 
 ## Between window and `online.gd`
 

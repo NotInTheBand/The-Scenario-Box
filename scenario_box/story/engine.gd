@@ -132,6 +132,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	var seats: Dictionary = start.get("seats", {})
 	for n in _part("seats"):
 		_m.seats[n] = seats.get(n, "empty")
+	_m["host"] = start.get("host")
 	if not _m.seats.values().has("player") and not _m.seats.is_empty():
 		_m.seats[_m.seats.keys()[0]] = "player"
 	_never_sleep = start.get("never_sleep", false)
@@ -377,6 +378,9 @@ func _take(message: Dictionary) -> void:
 				for g in _m.groups:
 					if s.groups[g].has("seat") and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
 						_give_to_player(g)
+				# Whoever left can't answer any more, so nobody waits for them.
+				if _m.ask != null and not _m.ask.votes.is_empty():
+					_count_votes(false)
 		"answer":
 			_answer(message)
 		"skip":
@@ -2506,7 +2510,9 @@ func _count_votes(time_is_up: bool) -> void:
 			counts[int(v)] = counts.get(int(v), 0) + 1
 		var most: int = counts.values().max()
 		var best := counts.keys().filter(func(c): return counts[c] == most)
-		var host = _m.seats.find_key("player")
+		var host = _m.get("host")
+		if host == null:                      # nobody said who it is: a dry run, or an old saved game
+			host = _m.seats.find_key("player")
 		if best.size() == 1:
 			choice = best[0]
 		elif a.votes.has(host) and int(a.votes[host]) in best:

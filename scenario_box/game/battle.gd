@@ -1028,8 +1028,16 @@ func _enemy_near(n: String) -> bool:
 
 func _over(message: Dictionary) -> void:
 	is_ = Is.OVER
-	var ours: bool = message.get("result") == "won"
-	field.stop(0 if ours else 1, "The scenario is over")
+	field.stop(winner_of(message, _teams), "The scenario is over")
+
+
+## The team that has won, or -1 for nobody. Where people lead one side, the others win when it loses.
+static func winner_of(message: Dictionary, teams: Dictionary) -> int:
+	var results: Dictionary = message.get("results", {})
+	if results.size() < 2:
+		return 0 if message.get("result") == "won" else 1
+	var won = results.find_key("won")
+	return teams.get(won, -1)
 
 
 # The same scenario from the start, on the ground that is already there.

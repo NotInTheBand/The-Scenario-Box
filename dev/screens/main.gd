@@ -314,8 +314,15 @@ func _signs() -> void:
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])
 	screens.show({m = "end", result = "won", ending = "won", seconds = 5})
+	# Against each other: "won" for one side is "lost" for the other.
+	var mine: String = screens._side()
+	for x in [[{m = "end", result = "won", ending = "won", results = {mine: "lost", "other": "won"}}, ["lost", false]], [{m = "end", result = "lost", ending = "won", results = {mine: "won", "other": "lost"}}, ["won", true]],
+			[{m = "end", result = "won", ending = "price", results = {mine: "lost", "other": "won"}}, ["price", false]], [{m = "end", result = "lost", ending = "lost", results = {mine: "lost", "other": "lost"}}, ["lost", false]]]:
+		_check("the end for this side: %s" % str(x[1]), screens.how_it_ended(x[0]) == x[1])
 	await _wait(0.1)
 	_check("at the end all go", screens._signs == null)
+	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost", "other": "lost"}, seconds = 5, goals = {}})
+	await _shot("19-nobody-wins")
 	screens.end_scenario()
 	field.queue_free()
 	backdrop.show()

@@ -8,6 +8,7 @@ const HOME := "res://scenario_box/"
 const PACK := "res://dev/tests/night_bridge"
 const WAVES := "res://dev/tests/waves"       # if, repeats, results and sums
 const LOOKOUT := "res://dev/tests/lookout"   # noticing, warnings, moving places and named soldiers
+const TWO_SIDES := "res://dev/tests/two_sides"       # people lead both sides
 const ROLES := "res://dev/tests/roles"       # roles, what is picked inside of them, and groups that depend on it
 const S := "scenarios/bridge.json"
 const L := "scenarios/long_way.json"
@@ -482,6 +483,181 @@ func test_damaged_roles_break_nothing() -> void:
 	damaged(ROLES, "ridge", "engineers", 1200)
 
 
+func test_damaged_two_sides_break_nothing() -> void:
+	damaged(TWO_SIDES, "mill", "west_holds", 1200)
+
+
+# --- People on both sides
+
+const TWO_SIDES_MISTAKES := [
+	["goals.west_holds.side", null, "say whose goal this is"],
+	["goals.west_holds.side", "wset", "wset"],
+	["goals.west_holds.side", 4, "not 4"],
+	["sides.east.led_by", "story", "No player is on this side"],
+	["sides.north", {"led_by": "players"}, "At most two sides"],
+	["seats.voss.side", "west", "it has no seat"],
+	["events.burnt.do", [{"end": "won"}], "say who has won"],
+	["events.burnt.do", [{"end": "won", "side": "wset"}], "wset"],
+	["endings.burnt_down.result", "won", "say who has won"],
+	["endings.burnt_down.side", "wset", "wset"],
+	["events.begins.do", [{"card": "@mill.title"}], "the enemy does as well"],
+	["events.begins.do", [{"card": "@mill.title", "to": "wset"}], "wset"],
+	["events.shown_the_way.do", [{"mark": "@mark.north", "place": "north"}], "the enemy does as well"],
+	["events.shown_the_way.do", [{"look": "north"}], "the enemy does as well"],
+	["talks.east_begins.heard_by", null, "the enemy does as well"],
+	["talks.west_begins.then_ask.asked", null, "say who is asked"],
+	["goals.east_holds.optional", true, "wins only when the other side fails"],
+]
+
+
+func test_mistakes_with_two_sides() -> void:
+	var o := opened(TWO_SIDES)
+	same(o[0].found.filter(func(f): return not f.where.begins_with("map")).map(func(f): return f.text), [], "the example is right")
+	for wrong in TWO_SIDES_MISTAKES:
+		var s: Dictionary = _changed(o[0], wrong[0], wrong[1], "mill")
+		if wrong[1] == null:          # left out
+			var way: PackedStringArray = wrong[0].split(".")
+			var into: Dictionary = o[0].scenarios.mill
+			for key in way.slice(0, -1):
+				into = into[key]
+			into.erase(way[-1])
+			o[0].found.clear()
+			var checker = load(HOME + "format/checker.gd").new()
+			checker.setup(o[0], func(path): return load(HOME + path))
+			checker.check()
+		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
+		o[0].scenarios.mill = s
+	for right in [["events.shown_the_way.do", [{"end": "won", "side": "west"}]], ["endings.burnt_down", {"result": "won", "side": "east", "text": "@truce", "title": "@truce.title"}], ["events.begins.do", [{"card": "@mill.title", "to": "hale"}, {"talk": "east_begins"}, {"talk": "west_begins"}]]]:
+		var s: Dictionary = _changed(o[0], right[0], right[1], "mill")
+		same(o[0].found.filter(func(f): return f.level in ["error", "warning"] and not f.where.begins_with("map")).map(func(f): return f.text), [], "%s = %s is right" % right)
+		o[0].scenarios.mill = s
+	o[0].campaigns["war"] = {"start": "a", "missions": {"a": {"scenario": "mill", "next": [{"ended": "won", "to": "end"}, {"ended": "lost", "to": "retry"}]}}}
+	_changed(o[0], "minutes", 10, "mill")
+	check(o[0].found.any(func(f): return f.text.contains("players lead only one side")), "not in a campaign")
+
+
+# Two sides, each with a hill to take and a group of its own.
+func versus(change := {}, start := {}, watching := false) -> Play:
+	var s := {
+		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "players"}},
+		"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "east", "name": "Two", "if_empty": "ai"}},
+		"groups": {"more": {"side": "east", "units": ["mg"], "at": "hill", "seat": "two"}, "them": {"side": "east", "units": ["rifles"], "at": "hill", "seat": "two"}},
+		"goals": {"w": {"do": "take", "side": "west", "place": "hill", "text": "W"}, "e": {"do": "take", "side": "east", "place": "farm", "text": "E"}}, "ends_by": "goals"}
+	for key in change:
+		if s.get(key) is Dictionary: s[key].merge(change[key], true)
+		else: s[key] = change[key]
+	if change.has("goals"):
+		s.goals = change.goals
+	return play(s, {"seats": {"one": "player", "two": "player"}}.merged(start, true), watching)
+
+
+func result(p: Play) -> Array:
+	var end: Array = p.shown("end")
+	return [end[0].ending, end[0].results.get("west"), end[0].results.get("east"), p.e.report().winner] if end.size() == 1 else [end.size()]
+
+
+func test_each_side_has_its_goals() -> void:
+	var p := versus().run(5)
+	same(p.shown("goal").map(func(m): return [m.goal, m.to]), [["w", "west"], ["e", "east"]], "each side sees its own")
+	p.f.places = {"west hill": 3, "east hill": 1}
+	check(not p.run(5).e.ended(), "the other side is there too")
+	p.f.places = {"east farm": 3}
+	same(result(p.run(5)), ["won", "lost", "won", "east"], "east took the farm")
+	same(p.orders("end")[0].results, {"west": "lost", "east": "won"}, "the game layer hears it too")
+	p = versus()
+	p.f.places = {"west hill": 3}
+	same(result(p.run(5)), ["won", "won", "lost", "west"], "west took the hill")
+	p = versus()
+	p.f.places = {"west hill": 3, "east farm": 3}
+	same(result(p.run(5)), ["lost", "lost", "lost", ""], "both at the same moment: nobody wins")
+	p = versus({"goals": {"w": {"do": "reach", "side": "west", "place": "hill", "text": "W"}, "e": {"do": "reach", "side": "east", "place": "hill", "text": "E"}}}, {}, true)
+	p.f.places = {"east hill": 1}
+	p.f.tell()
+	same(result(p.run(5)), ["won", "lost", "won", "east"], "reached by the side whose goal it is")
+
+
+func test_a_side_that_fails_makes_the_other_win() -> void:
+	var goals := {"w": {"do": "hold", "side": "west", "place": "hill", "for": "5:00", "text": "W"}, "ben": {"do": "keep_alive", "side": "east", "person": "ben", "text": "Ben"}}
+	var p := versus({"goals": goals}).run(3)
+	p.f.people["ben"] = "dead"
+	same(result(p.run(5)), ["won", "won", "lost", "west"], "east lost Ben")
+	p = versus({"goals": {"w": {"do": "survive", "side": "west", "for": "0:30", "text": "W"}}})
+	same(result(p.run(40)), ["won", "won", "lost", "west"], "only one side has a goal, and did it")
+	p = versus({"goals": {"w": {"do": "story", "side": "west", "text": "W"}, "e": {"do": "story", "side": "east", "text": "E"}}, "events": {"x": {"when": {"after": "0:02"}, "do": [{"fail": "w"}, {"fail": "e"}]}}})
+	same(result(p.run(5)), ["lost", "lost", "lost", ""], "both failed at once")
+	p = versus({"goals": {"w": {"do": "story", "side": "west", "text": "W", "optional": true}, "e": {"do": "story", "side": "east", "text": "E"}}, "events": {"x": {"when": {"after": "0:02"}, "do": [{"fail": "w"}]}}})
+	check(not p.run(5).e.ended(), "an optional goal decides nothing")
+
+
+func test_a_side_without_anybody_left_has_lost() -> void:
+	var p := versus()
+	p.f.men("us", 0)
+	check(not p.run(9).e.ended(), "not at once")
+	same(result(p.run(3)), ["won", "lost", "won", "east"], "west has nobody left")
+	p = versus()
+	p.f.men("more", 0)
+	check(not p.run(20).e.ended(), "east still has a group")
+	p.f.men("them", 0)
+	p.run(5)
+	p.f.men("us", 0)
+	same(result(p.run(8)), ["lost", "lost", "lost", ""], "both are gone")
+	p = versus({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "seat": "two"}}, "events": {"x": {"when": {"after": "0:40"}, "do": [{"send": "late"}]}}})
+	p.f.men("more", 0)
+	p.f.men("them", 0)
+	check(not p.run(39).e.ended(), "east still gets somebody")
+	p = versus({"wiped_out": "goes_on"})
+	p.f.men("us", 0)
+	check(not p.run(30).e.ended(), "turned off")
+	p = versus({}, {"seats": {"one": "player"}})
+	check(not p.run(60).e.ended(), "the AI fights on for a side without players")
+	p.f.men("more", 0)
+	p.f.men("them", 0)
+	same(result(p.run(12)), ["won", "won", "lost", "west"], "and can be beaten")
+
+
+func test_an_end_step_says_who_won() -> void:
+	for x in [[{"end": "won", "side": "west"}, ["won", "won", "lost", "west"]], [{"end": "lost", "side": "west"}, ["lost", "lost", "won", "east"]], [{"end": "lost"}, ["lost", "lost", "lost", ""]],
+			[{"end": "price"}, ["price", "lost", "won", "east"]], [{"end": "price", "side": "west"}, ["price", "won", "lost", "west"]]]:
+		var p := versus({"endings": {"price": {"result": "won", "side": "east", "text": "So many"}, "won": {"text": "Well done"}}, "events": {"x": {"when": {"after": "0:02"}, "do": [x[0]]}}})
+		same(result(p.run(4)), x[1], str(x[0]))
+		same(p.shown("end")[0].why, "So many" if x[0].end == "price" else "", "\"won\" and \"lost\" have another text for each side, so the screens look it up")
+
+
+func test_who_sees_what_between_two_sides() -> void:
+	var steps := [{"card": "A"}, {"card": "B", "to": "west"}, {"mark": "C", "place": "hill"}, {"mark": "D", "place": "hill", "to": "two"}, {"look": "hill"}, {"look": "hill", "to": "east"}]
+	var see := func(p: Play) -> Array: return ["card", "mark", "look"].map(func(k): return p.shown(k).map(func(m): return m.to))
+	same(see.call(versus({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}).run(4)), [["everyone", "west"], ["everyone", "two"], ["everyone", "east"]], "two sides")
+	same(see.call(play({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}).run(4)), [["everyone", "west"], ["west", "two"], ["west", "east"]], "one side, as before")
+
+
+func test_two_sides_can_be_saved() -> void:
+	for i in 40:
+		var p := versus({"goals": {"w": {"do": "hold", "side": "west", "place": "hill", "for": "0:20", "text": "W"}, "e": {"do": "hold", "side": "east", "place": "farm", "for": "0:20", "text": "E"}}})
+		p.f.places = {"east farm": 2}
+		if i % 2 == 1:
+			p.f.men("us", 0)
+		p.run(i * 0.6)
+		var saved = JSON.parse_string(JSON.stringify(p.e.save()))
+		var q := versus({"goals": p.e.s.goals})
+		q.f = p.f
+		q.e.facts = p.f
+		q.e.load_state(saved)
+		p.run(30)
+		q.run(30)
+		if p.shown("end").size() == q.shown("end").size():
+			same(q.shown("end"), p.shown("end"), "saved after %.1f seconds" % (i * 0.6))
+		same(q.e.report().winner, "east", "the same winner after loading")
+
+
+func test_the_screens_look_at_their_own_side() -> void:
+	var battle = load(HOME + "game/battle.gd")
+	var teams := {"west": 0, "east": 1}
+	same([{"result": "won"}, {"result": "lost", "results": {"west": "lost"}}, {"result": "lost", "results": {"west": "lost", "east": "won"}}, {"result": "won", "results": {"west": "won", "east": "lost"}},
+		{"result": "lost", "results": {"west": "lost", "east": "lost"}}].map(func(m): return battle.winner_of(m, teams)), [0, 1, 1, 0, -1], "which team has won")
+	var story = load(HOME + "online/story.gd")
+	same(story.clean({"m": "end", "results": {"west": "won", "east": "lost"}}).results, {"west": "won", "east": "lost"}, "the others get it")
+
+
 # --- Roles
 
 const ROLE_MISTAKES := [
@@ -523,15 +699,15 @@ func test_mistakes_in_roles() -> void:
 
 
 # Checks with one thing changed. Gives the scenario as it was, to put back.
-func _changed(reader, spot: String, value) -> Dictionary:
-	var before: Dictionary = reader.scenarios.ridge
+func _changed(reader, spot: String, value, n := "ridge") -> Dictionary:
+	var before: Dictionary = reader.scenarios[n]
 	var s: Dictionary = before.duplicate(true)
 	var into := s
 	var way := spot.split(".")
 	for key in way.slice(0, -1):
 		into = into[key]
 	into[way[-1]] = value
-	reader.scenarios.ridge = s
+	reader.scenarios[n] = s
 	reader.found.clear()
 	var checker = load(HOME + "format/checker.gd").new()
 	checker.setup(reader, func(path): return load(HOME + path))

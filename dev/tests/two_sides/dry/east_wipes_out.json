@@ -1,0 +1,19 @@
+{
+  "scenario": "mill",
+  "seed": 1,
+  "minutes": 10,
+  "then": [
+    {
+      "at": "1:00",
+      "kill": "west_men"
+    }
+  ],
+  "expect": {
+    "ending": "won",
+    "winner": "east",
+    "never": [
+      "shown_the_way"
+    ],
+    "within": "1:20"
+  }
+}

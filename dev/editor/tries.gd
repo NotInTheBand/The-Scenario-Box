@@ -1242,6 +1242,19 @@ func _views() -> void:
 		await layer(row)
 		await t._wait(0.1)
 		await t.shot("5-" + row)
+	# People on both sides: then each goal belongs to one.
+	var goal: String = mission.ids("goals")[0]
+	var other: String = mission.all_of("sides").keys().filter(func(n: String) -> bool: return not n in mission.led_by_players())[0]
+	var led: Variant = mission.all_of("sides")[other].get("led_by")
+	desk.edits.set_part(["sides", other, "led_by"], "players")
+	mission.change(goal, {"side": other})
+	await layer("goals")
+	desk.choose([goal])
+	await t._wait(0.2)
+	await t.shot("52-goal-of-a-side")
+	ok("a goal shows whose it is", mission.led_by_players().size() == 2 and mission.options("hearer").size() == 3 + mission.all_of("seats").size())
+	mission.change(goal, {"side": null})
+	desk.edits.set_part(["sides", other, "led_by"], led)
 	ok("a new line in a talk", await _new_talk_line())
 	await layer("people")
 	desk.choose(["people.riker"])

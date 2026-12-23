@@ -8,6 +8,7 @@
     "person": "The short name of a person, from `people`.",
     "post": "The name of a post, from `posts`.",
     "side": "`west` or `east`, or what the scenario calls its sides.",
+    "hearer": "`everyone`, a side or a seat.",
     "place": "The name of a place with a middle, from `places`. Also `$seen_at`.",
     "path": "The name of a place that is a path.",
     "time": "Minutes and seconds in quotes: `\"2:30\"`, `\"0:05\"`. In the script, seconds: `150`. Or a sum in seconds: `\"=30 + 10 * wave\"`.",
@@ -470,34 +471,34 @@
     },
     "card": {
       "takes": "text",
-      "may": {"sub": "text", "for": "time"},
+      "may": {"sub": "text", "for": "time", "to": "hearer"},
       "says": "A title across the screen, for 5 seconds unless you say otherwise.",
-      "fields": {"card": "The title, such as `\"@bridge.title\"`.", "sub": "A smaller line below it.", "for": "How long it stays."},
+      "fields": {"card": "The title, such as `\"@bridge.title\"`.", "sub": "A smaller line below it.", "for": "How long it stays.", "to": "Who sees it. Left out: everybody."},
       "usual": {"for": "0:05"},
       "example": {"card": "@bridge.title", "sub": "@bridge.time"},
-      "sentence": "show the title {card}[ with {sub}][ for {for}]",
+      "sentence": "show the title {card}[ with {sub}][ for {for}][, only for {to}]",
       "under": "On the map",
       "menu": "Show a title"
     },
     "mark": {
       "takes": "text",
       "with": {"place": "place"},
-      "may": {"ink": "ink"},
+      "may": {"ink": "ink", "to": "hearer"},
       "says": "Words on the map, at a place. They stay. Only the players see them.",
-      "fields": {"mark": "The words.", "place": "Where.", "ink": "`blue` (the usual), `red` or `black`."},
+      "fields": {"mark": "The words.", "place": "Where.", "ink": "`blue` (the usual), `red` or `black`.", "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."},
       "usual": {"ink": "blue"},
       "example": {"mark": "@mark.column", "place": "ridge", "ink": "red"},
-      "sentence": "write {mark} on the map at {place}[ in {ink}]",
+      "sentence": "write {mark} on the map at {place}[ in {ink}][, only for {to}]",
       "under": "On the map",
       "menu": "Write on the map"
     },
     "look": {
       "takes": "place",
-      "may": {"text": "text"},
+      "may": {"text": "text", "to": "hearer"},
       "says": "A marker, and a key to look there. The camera stays with the player.",
-      "fields": {"look": "The place.", "text": "A few words at the marker."},
+      "fields": {"look": "The place.", "text": "A few words at the marker.", "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."},
       "example": {"look": "ridge"},
-      "sentence": "point the players to {look}[ with {text}]",
+      "sentence": "point the players to {look}[ with {text}][, only for {to}]",
       "under": "On the map",
       "menu": "Point to a place"
     },
@@ -706,12 +707,12 @@
     },
     "end": {
       "takes": "ending",
-      "may": {"why": "text"},
+      "may": {"why": "text", "side": "side"},
       "says": "The battle is over.",
-      "fields": {"end": "`won`, `lost` or one of your `endings`.", "why": "One sentence for the closing screen."},
+      "fields": {"end": "`won`, `lost` or one of your `endings`.", "why": "One sentence for the closing screen.", "side": "Only if people lead two sides: whose ending this is. The other side gets the opposite. `lost` without it: nobody wins."},
       "example": {"end": "won_at_a_price", "why": "@end.price"},
       "mistakes": [{"wrong": "`end` right after a `card` or a `mark`", "right": "They don't hold up the next step. Put a `wait` between them. After a `talk` none is needed"}],
-      "sentence": "the battle ends: {end}[, {why}]",
+      "sentence": "the battle ends: {end}[ for {side}][, {why}]",
       "under": "On the way",
       "menu": "End the battle"
     },
@@ -937,14 +938,14 @@
   "goals": {
     "take": {
       "with": {"place": "place"},
-      "says": "The players' side holds the place.",
+      "says": "The goal's side holds the place.",
       "fields": {"place": "The place."},
       "sentence": "take {place}",
       "menu": "Take"
     },
     "hold": {
       "with": {"place": "place", "for": "time"},
-      "says": "The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds.",
+      "says": "The goal's side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds.",
       "fields": {"place": "The place.", "for": "How long."},
       "sentence": "hold {place} for {for}",
       "menu": "Hold"
@@ -952,10 +953,10 @@
     "reach": {
       "with": {"place": "place"},
       "may": {"group": "group", "share": "any|half|all"},
-      "says": "The group, or anyone of the players' side, is in the place.",
+      "says": "The group, or anyone of the goal's side, is in the place.",
       "fields": {
         "place": "The place.",
-        "group": "Who has to come. Left out: anybody of the players' side, also somebody who is there already.",
+        "group": "Who has to come. Left out: anybody of the goal's side, also somebody who is there already.",
         "share": "`any` (one man, the usual), `half` or `all` of the group."
       },
       "sentence": "{share|} {group|somebody} reaches {place}",
@@ -965,7 +966,7 @@
     "destroy": {"with": {"group": "group"}, "says": "The group is gone.", "fields": {"group": "The group."}, "sentence": "destroy {group}", "menu": "Destroy"},
     "survive": {
       "with": {"for": "time"},
-      "says": "This much time passes with someone of the players' side alive.",
+      "says": "This much time passes with someone of the goal's side alive.",
       "fields": {"for": "How long."},
       "sentence": "survive for {for}",
       "menu": "Survive"
@@ -1125,7 +1126,7 @@
     "frozen": "Doesn't move or react."
   },
   "led_by": {
-    "players": "People, by seat.",
+    "players": "People, by seat. One side, or two against each other.",
     "story": "The events.",
     "ai": "The game's AI leads every group without another owner."
   },

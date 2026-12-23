@@ -16,7 +16,7 @@ const KINDS := {
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "ink": "text"}, "look": {"place": "text", "text": "text"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
-	"end": {"result": "text", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
+	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens

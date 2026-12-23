@@ -11,8 +11,9 @@ const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "se
 const FIELDS := {
 	"seats": {"side": "side", "if_empty": "seat", "person": "person"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
-	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},
+	"goals": {"after": "goal", "heard_by": "hearer", "side": "side", "place": "place", "group": "group", "person": "person"},
 	"talks": {"heard_by": "hearer"},
+	"endings": {"side": "side"},
 	"people": {"side": "side", "if_dead": "person", "class": "unit"},
 	"unit_types": {"from": "unit"},
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
@@ -21,7 +22,7 @@ const FIELDS := {
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
 	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"]}
-const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals"}
+const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides"}
 const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
 

@@ -588,10 +588,10 @@ These hold named entries, each with:
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
-| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
+| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text` |
+| `endings` | `result`, `title`, `text`, `side` |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 <!-- with: skill -->
@@ -619,6 +619,8 @@ A seat is a role that a player takes: a character, a class, a faction. Give each
 ```
 
 A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
+
+**Against each other:** two sides with `"led_by": "players"`. Each goal then needs a `"side"`, and `end` too. A side wins once its goals are done, or when the other fails or has nobody left. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or the enemy sees them.
 
 ## What makes a good mission
 

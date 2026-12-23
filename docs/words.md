@@ -671,6 +671,7 @@ The battle is over.
 | --- | --- | --- |
 | `end` | ending | `won`, `lost` or one of your `endings`. |
 | `why`? | text | One sentence for the closing screen. |
+| `side`? | side | Only if people lead two sides: whose ending this is. The other side gets the opposite. `lost` without it: nobody wins. |
 
 ```json
 {"end": "won_at_a_price", "why": "@end.price"}
@@ -844,6 +845,7 @@ A title across the screen, for 5 seconds unless you say otherwise.
 | `card` | text | The title, such as `"@bridge.title"`. |
 | `sub`? | text | A smaller line below it. |
 | `for`? | time (usually `"0:05"`) | How long it stays. |
+| `to`? | hearer | Who sees it. Left out: everybody. |
 
 ```json
 {"card": "@bridge.title", "sub": "@bridge.time"}
@@ -861,6 +863,7 @@ Words on the map, at a place. They stay. Only the players see them.
 | `mark` | text | The words. |
 | `place` | place | Where. |
 | `ink`? | ink (usually `"blue"`) | `blue` (the usual), `red` or `black`. |
+| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
 
 ```json
 {"mark": "@mark.column", "place": "ridge", "ink": "red"}
@@ -877,6 +880,7 @@ A marker, and a key to look there. The camera stays with the player.
 | --- | --- | --- |
 | `look` | place | The place. |
 | `text`? | text | A few words at the marker. |
+| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
 
 ```json
 {"look": "ridge"}
@@ -1256,6 +1260,7 @@ What goes into a field.
 | person | The short name of a person, from `people`. |
 | post | The name of a post, from `posts`. |
 | side | `west` or `east`, or what the scenario calls its sides. |
+| hearer | `everyone`, a side or a seat. |
 | place | The name of a place with a middle, from `places`. Also `$seen_at`. |
 | path | The name of a place that is a path. |
 | time | Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`. |
@@ -1408,11 +1413,11 @@ The `do` of a goal.
 
 | Word | Meaning | Also in it |
 | --- | --- | --- |
-| `take` | The players' side holds the place. | `place` |
-| `hold` | The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds. | `place`, `for` |
-| `reach` | The group, or anyone of the players' side, is in the place. | `place`, `group`?, `share`? |
+| `take` | The goal's side holds the place. | `place` |
+| `hold` | The goal's side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds. | `place`, `for` |
+| `reach` | The group, or anyone of the goal's side, is in the place. | `place`, `group`?, `share`? |
 | `destroy` | The group is gone. | `group` |
-| `survive` | This much time passes with someone of the players' side alive. | `for` |
+| `survive` | This much time passes with someone of the goal's side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
 | `story` | Only `finish` and `fail` decide. |  |
 
@@ -1527,7 +1532,7 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
-- **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
+- **Who leads a side, `led_by`:** `players`: People, by seat. One side, or two against each other. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
 - **Sizes:** small, medium, large. **Inks:** blue, red, black.
 

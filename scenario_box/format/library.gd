@@ -127,7 +127,7 @@ static func _side(s: Dictionary) -> String:
 
 
 static func _goal_places(s: Dictionary) -> Array:
-	return s.get("goals", {}).values().filter(func(g): return g.has("place") and not g.get("waits", false)).map(func(g): return g.place)
+	return s.get("goals", {}).values().filter(func(g): return g.has("place") and not g.get("waits", false) and str(g.get("side", _side(s))) == _side(s)).map(func(g): return g.place)
 
 
 func _endings(s: Dictionary, reader, seen: Array) -> Array:

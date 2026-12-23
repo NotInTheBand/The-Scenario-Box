@@ -1,0 +1,10 @@
+{
+  "id": "two_sides",
+  "name": "Two sides",
+  "version": "1.0.0",
+  "author": "Example",
+  "description": "Tries a scenario in which people lead both sides: goals, endings, and who sees what.",
+  "depends": [
+    "scenario_box"
+  ]
+}

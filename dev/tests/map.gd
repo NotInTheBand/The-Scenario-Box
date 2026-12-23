@@ -497,6 +497,8 @@ func test_mistakes_in_the_land() -> void:
 	finds(with.call(func(c): c.rivers.river_1.points[1] = [0, 200]), "ends in the middle")
 	finds(with.call(func(c): c.rivers["r"] = {"points": [[-200, -800], [-200, 800]], "width": 20}), "cross. One river")
 	fine(with.call(func(c): c.rivers["r"] = {"points": [[-450, 800], [-450, 203]], "width": 20}), {}, "a river that ends in another")
+	finds(with.call(func(c): c.rivers.river_1.points = [[-800, 200], [800, 210], [-800, 250], [800, 300]]), "On a map of this size")
+	finds(with.call(func(c): c.roads["r"] = {"points": range(12).map(func(i): return [-600 + 1200 * (i % 2), 250 + i * 10])}), "On a map of this size")
 	finds(with.call(func(c): c.plateaus.hill.ramps = []), "nobody can get up")
 	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 1, "ramps": [{"at": [-250, -350], "width": 14}]}), "lie on each other")
 	finds(with.call(func(c): c.plateaus["p"] = {"outline": [[-350, -350], [-200, -350], [-200, -250]], "level": 2, "ramps": [{"at": [-250, -350], "width": 14}]}), "has to lie on one of level 1")
@@ -687,6 +689,11 @@ func test_cost() -> void:
 	dice.seed = 3
 	for heap in [600.0, 40.0]:
 		var spot := func(): return [dice.randf_range(-heap, heap), dice.randf_range(-heap, heap)]
+		# As long as a road or river may be, all in knots.
+		var tangle := func(count: int, wide: float) -> Array:
+			var a: Array = spot.call()
+			var w: float = minf(wide, heap)
+			return range(count).map(func(_k): return [a[0] + dice.randf_range(-w, w), a[1] + dice.randf_range(-w, w)])
 		var s := scenario()
 		s.map["country"] = {"roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "towns": {}, "starts": {}}
 		for i in 500:
@@ -699,14 +706,18 @@ func test_cost() -> void:
 		for i in 200:
 			s.map.buildings["b%d" % i] = {"kind": "house", "at": spot.call(), "size": [10, 8], "facing": 0}
 		for i in 80:
-			s.map.country.roads["r%d" % i] = {"points": range(50).map(func(_k): return spot.call())}
+			s.map.country.roads["r%d" % i] = {"points": tangle.call(50, 90.0)}
 		for i in 4:
-			s.map.country.rivers["r%d" % i] = {"points": range(60).map(func(_k): return spot.call()), "width": 20}
+			s.map.country.rivers["r%d" % i] = {"points": tangle.call(60, 40.0), "width": 20}
 		for i in 24:
 			var a: Array = spot.call()
 			s.map.country.plateaus["p%d" % i] = {"outline": range(30).map(func(k): return [a[0] + 60 * sin(k * TAU / 30), a[1] + 60 * cos(k * TAU / 30)]), "level": 1, "ramps": []}
+		for i in 500:
+			var a: Array = spot.call()
+			s.map.country.woods["w%d" % i] = {"outline": range(15).map(func(k): return [a[0] + 30 * sin(k * TAU / 15), a[1] + 30 * cos(k * TAU / 15)]), "density": 70}
 		var from := Time.get_ticks_msec()
 		var found: Array = checker.check(s, {})
 		var took := Time.get_ticks_msec() - from
+		check(not found.any(func(f): return f.text.contains("On a map of this size") or f.text.contains("together have")), "everything in the heap is looked at")
 		print("  %d m, %d finds: %d ms" % [heap, found.size(), took])
 		check(took < 4000, "a heap of %d m took %d ms" % [heap, took])

@@ -14,6 +14,7 @@ const MOST_FOUND := 300
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
+const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0}      # times the way from the middle to where they have to stop
 const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
 const TO_START := 8.0
@@ -207,6 +208,8 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 		_say("error", id, "It is only %.1f m long, and needs %d." % [length, ceili(shortest)])
 	elif layer == "works" and length > _limit("line_metres"):
 		_say("error", id, "It is %d m long, at most %d." % [length, _limit("line_metres")])
+	elif _half > 0.0 and LONGEST.has(layer) and length > LONGEST[layer] * (_half + PAST_EDGE):
+		_say("error", id, "It is %d m long. On a map of this size it can be %d." % [length, LONGEST[layer] * (_half + PAST_EDGE)])
 	return points.size()
 
 

@@ -145,7 +145,7 @@
     "file_kb": 2048, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
     "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
     "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256,
-    "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 8000,
-    "towns": 25, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "pieces": 100
+    "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 16000,
+    "towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "pieces": 100
   }
 }

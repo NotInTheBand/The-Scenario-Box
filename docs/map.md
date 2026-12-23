@@ -71,6 +71,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - Towns, starting places and roads should hang together. A road joins another if it ends within 30 m of it, and reaches a town if it comes within 50 m of its edge.
 - Bridges aren't drawn. One appears where a road crosses a river.
 - Rivers begin and end past the edge of the map, or end in another river.
+- A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.
 - Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide. There are no free hills: the ground is flat, or a plateau.
 - `starts`: 2 to 6. Their order is the order of the sides.
 

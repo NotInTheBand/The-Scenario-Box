@@ -658,11 +658,11 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | craters | 500 |
 | line points | 64 |
 | line metres | 1000 |
-| map points | 8000 |
+| map points | 16000 |
 | towns | 25 |
 | roads | 80 |
 | rivers | 4 |
-| woods | 300 |
+| woods | 500 |
 | plateaus | 24 |
 | pieces | 100 |
 <!-- /words -->

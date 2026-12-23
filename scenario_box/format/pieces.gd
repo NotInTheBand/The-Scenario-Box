@@ -60,8 +60,8 @@ func check(piece: Dictionary) -> Array:
 					return found
 	if things == 0:
 		say.call("error", "", "This piece is empty.")
-	if points > int(_data.limits.get("map_points", 8000)):
-		say.call("error", "", "All lines and outlines together have %d points, at most %d." % [points, int(_data.limits.get("map_points", 8000))])
+	if points > int(_data.limits.get("map_points", 16000)):
+		say.call("error", "", "All lines and outlines together have %d points, at most %d." % [points, int(_data.limits.get("map_points", 16000))])
 	return found
 
 

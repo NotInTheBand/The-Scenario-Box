@@ -23,7 +23,7 @@ const NEEDS := {
 	"vehicles/vehicle.gd": ["_target", "_mg_target", "_auto_hull", "hit_by_ms", "dead"],
 }
 
-var works := true                # false if this version of the game lacks something. Then only `inside` and `near` answer
+var works := true                # false if this version of the game lacks something. Then nobody notices anything, and the rest still answers
 var changed := Callable()        # gets the number of a question
 var field
 var groups := {}                 # the battle's: name -> {men, vehicles, side, owner}
@@ -33,6 +33,7 @@ var counts := Callable()         # the battle's answers for "group" and "person"
 var by_vehicles := Callable()    # whether a group is counted by its vehicles
 
 var _asked := []                 # the questions in the order of the engine
+var _told := []                  # what the engine knows as the answer to each. null: nothing yet, so 0 or false is no news
 var _rows := []                  # {ask, last, numbers}: each different question once
 var _lookers := {}               # group or person -> {men, vehicles, known, version, last}
 var _steps := []                 # what is looked at, in turn
@@ -50,6 +51,7 @@ func begin(groups_: Dictionary, people_: Dictionary) -> void:
 	groups = groups_
 	people = people_
 	_asked = []
+	_told = []
 	_rows = []
 	_lookers = {}
 	_steps = []
@@ -67,9 +69,8 @@ func missing() -> Array:
 
 func ask(list: Array) -> void:
 	_asked = list
-	if not works:
-		_asked = []
-		return
+	_told = []
+	_told.resize(list.size())
 	var by_key := {}
 	for i in list.size():
 		var q: Dictionary = list[i] if list[i] is Dictionary else {}
@@ -84,8 +85,18 @@ func ask(list: Array) -> void:
 		by_key[key].numbers.append(i)
 
 
+## The engine keeps this answer until it hears `changed`, so what it got is compared from now on.
 func answer(i: int):
-	return _answer(_asked[i]) if i >= 0 and i < _asked.size() and _asked[i] is Dictionary else null
+	if i < 0 or i >= _asked.size() or not _asked[i] is Dictionary:
+		return null
+	var a = _answer(_asked[i])
+	_told[i] = _short(_asked[i], a)
+	return a
+
+
+# Where the noticed are changes all the time. That alone is no news.
+static func _short(q: Dictionary, a):
+	return a.count if a is Dictionary and q.get("what") == "notices" else a
 
 
 ## From now on, what this group or person notices is kept.
@@ -243,19 +254,25 @@ func _note(known: Dictionary, unit, now: float, vehicle: bool) -> void:
 # --- Answers -----------------------------------------------------------------------------------
 
 func _judge(row: Dictionary) -> void:
-	var a = _answer(row.ask)
-	# Where they are changes all the time. That alone is no news.
-	var short = a.count if a is Dictionary and row.ask.what == "notices" else a
-	if row.last == null and not short is Dictionary and not short:
-		return
-	if typeof(short) != typeof(row.last) or short != row.last:
-		row.last = short
-		for i in row.numbers:
+	var short = _short(row.ask, _answer(row.ask))
+	var news := _differs(short, row.last)
+	row.last = short
+	for i in row.numbers:
+		if news or _differs(short, _told[i]):
+			_told[i] = short
 			changed.call(i)
+
+
+static func _differs(now, before) -> bool:
+	if before == null and not now is Dictionary and not now:
+		return false
+	return typeof(now) != typeof(before) or now != before
 
 
 func _answer(q: Dictionary):
 	var who := str(q.get("who", ""))
+	if not works and q.get("what") in ["notices", "shot_at", "captured"]:
+		return null
 	match q.get("what"):
 		"notices":
 			return _noticed(q, who)

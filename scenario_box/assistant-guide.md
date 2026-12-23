@@ -924,6 +924,8 @@ A text that begins with `=` can stand wherever a number, a time or true/false is
 - `and or not`: Joining.
 - `men("platoon")`: How many men the group has. 0 if it isn't on the field.
 - `vehicles("trucks")`: How many vehicles.
+- `men_at_start("platoon")`: How many men it had when it came onto the field. 0 before that. More than half are lost: `men("platoon") < men_at_start("platoon") / 2`.
+- `vehicles_at_start("trucks")`: How many vehicles it had then.
 - `notices("lookout", "west")`: How many enemies they have in sight.
 - `math.min(a, b)`: The smaller one.
 - `math.max(a, b)`: The bigger one.

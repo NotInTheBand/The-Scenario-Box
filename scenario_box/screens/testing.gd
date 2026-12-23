@@ -1,0 +1,47 @@
+extends CanvasLayer
+## The small bar over a battle that was started from the editor: again, or back to where the maker was.
+
+signal again
+signal back
+
+var look: RefCounted
+
+var _clock: Label
+var _buttons: Array[Button] = []
+
+
+func _ready() -> void:
+	layer = 13
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var pane: PanelContainer = look.pane(10, look.GOLD)
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# Below the line that tells what is being loaded.
+	pane.offset_top = 164
+	add_child(pane)
+	var row: HBoxContainer = look.row(12)
+	pane.add_child(row)
+	row.add_child(_text(look.say("testing.title"), look.GOLD))
+	_clock = _text(look.clock(0.0), look.SOFT)
+	_clock.custom_minimum_size.x = 52
+	row.add_child(_clock)
+	for one in [["testing.again", again], ["testing.back", back]]:
+		var made: Button = look.button(look.say(one[0]))
+		# The keys belong to the battle.
+		made.focus_mode = Control.FOCUS_NONE
+		made.pressed.connect(func() -> void:
+			for b in _buttons:
+				b.disabled = true
+			one[1].emit())
+		_buttons.append(made)
+		row.add_child(made)
+
+
+func tick(battle_time: float) -> void:
+	_clock.text = look.clock(battle_time)
+
+
+func _text(text: String, colour: Color) -> Label:
+	var made: Label = look.label(text, 15, colour, 560)
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return made

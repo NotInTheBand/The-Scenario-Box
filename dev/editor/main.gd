@@ -189,6 +189,13 @@ func push(text: String) -> bool:
 	var found := button(text)
 	if found == null or found.disabled:
 		return false
+	# As a person would, scroll to what is further down.
+	var above := found.get_parent()
+	while above is Control and not above is ScrollContainer:
+		above = above.get_parent()
+	if above is ScrollContainer:
+		above.ensure_control_visible(found)
+		await _wait(0.05)
 	await click(found.get_global_rect().get_center())
 	await _wait(0.05)
 	return true

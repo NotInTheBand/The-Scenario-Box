@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -21,6 +21,7 @@ var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
 var _ending: CanvasLayer
+var _testing: CanvasLayer      # only for a battle started from the editor
 var _briefing: CanvasLayer
 var _pause: CanvasLayer
 ## What was said and answered in this battle, for the pause: [{time, name, text, colour}].
@@ -204,6 +205,12 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
 	add_child(_signs)
+	if play.get("testing", false):
+		_testing = _scripts.testing.new()
+		_testing.look = look
+		_testing.again.connect(func() -> void: said.emit({m = "again"}))
+		_testing.back.connect(func() -> void: said.emit({m = "leave", then = "editor"}))
+		add_child(_testing)
 
 
 ## Takes away everything that belongs to a battle.
@@ -215,6 +222,8 @@ func end_scenario() -> void:
 	_signs = null
 	_remove(_ending)
 	_ending = null
+	_remove(_testing)
+	_testing = null
 	_remove(_briefing)
 	_briefing = null
 	pause(false)
@@ -231,6 +240,8 @@ func tick(battle_time: float) -> void:
 			_waiting("")
 	if _talk != null:
 		_talk.tick(battle_time)
+	if _testing != null:
+		_testing.tick(battle_time)
 
 
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.
@@ -246,9 +257,9 @@ func pause(open: bool) -> void:
 	goals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("order", 0) < b.get("order", 0))
 	_pause = _scripts.pause.new()
 	_pause.look = look
-	_pause.told = {title = _words(_table(_play.get("data")).get("title", "")), time = _talk.now, goals = goals, said = _said_so_far, alone = _play.get("alone", true)}
+	_pause.told = {title = _words(_table(_play.get("data")).get("title", "")), time = _talk.now, goals = goals, said = _said_so_far, alone = _play.get("alone", true), testing = _play.get("testing", false)}
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
-	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "page"}))
+	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	add_child(_pause)
 
 
@@ -469,7 +480,7 @@ func _end(message: Dictionary) -> void:
 		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
-		together = not _play.get("alone", true),
+		together = not _play.get("alone", true), testing = _play.get("testing", false),
 	}
 	var losses := _table(message.get("losses"))
 	var side := _side()
@@ -485,6 +496,8 @@ func _end(message: Dictionary) -> void:
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
+	_remove(_testing)
+	_testing = null
 	_remove(_ending)
 	_ending = _scripts.ending.new()
 	_ending.look = look
@@ -494,7 +507,7 @@ func _end(message: Dictionary) -> void:
 	_ending.chosen.connect(func(what: String) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
-		var goes: bool = what in ["page", "menu"]
+		var goes: bool = what in ["page", "menu", "editor"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
 	add_child(_ending)
 

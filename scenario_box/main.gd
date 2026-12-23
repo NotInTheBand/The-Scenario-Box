@@ -124,7 +124,7 @@ func _process(seconds: float) -> void:
 	if screens.page_is_open() and menu.menu_is_back():
 		screens.close_page()
 	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
-	if editor.is_open() and not walk.is_open() and menu.menu_is_back():
+	if editor.is_open() and not walk.is_open() and battle.is_ == battle.Is.IDLE and menu.menu_is_back():
 		editor.close()
 
 
@@ -344,11 +344,39 @@ func _edit_said(message: Dictionary) -> void:
 	match message.m:
 		"settings", "roll", "survey":
 			battle.maps.hear(message)
+		"play":
+			_play_from_editor(message)
 		"walk":
 			walk.use(editor.edits())
 			walk.hear(message)
 		_:
 			walk.hear(message)
+
+
+# The maker tries what they have open, saved or not. The editor waits behind the battle, so that everything in it is as they
+# left it when they come back.
+func _play_from_editor(message: Dictionary) -> void:
+	var why := _why_no_walk()
+	if why == "" and walk.is_open():
+		why = "Go back from the map to the editor first."
+	if why != "":
+		return editor.hear({"m": "played", "text": why})
+	_reader = message.reader
+	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true,
+		"seat": library.first_seat(_reader.scenarios[message.scenario])}
+	battle.hear(_playing)
+
+
+# However the battle was left, also through the game's own menu.
+func _back_to_editor(text := "") -> void:
+	_playing = {}
+	if not editor.is_open():
+		return
+	menu.hide_new()
+	var how: Dictionary = battle.report
+	editor.come_back()
+	editor.hear({"m": "played", "text": text, "ended": how.get("ended", false), "won": how.get("result", "") == "won",
+		"seconds": how.get("seconds", 0.0), "never_ran": how.get("never_ran", [])})
 
 
 func _walk_told(message: Dictionary) -> void:
@@ -389,9 +417,14 @@ func _told(message: Dictionary) -> void:
 			if message.part == "map":
 				screens.close_page()
 				screens.close_together()
+				if _playing.has("test"):
+					editor.step_aside()
 			if message.part == "placing":
 				_begin_screens(not _playing.has("others"))
 		"end":
+			# A try from the editor is no progress.
+			if _playing.has("test"):
+				return
 			var mine: Array = screens.how_it_ended(message)
 			if not library.remember(library.id_of(_playing.pack), _playing.scenario, mine[0], mine[1], float(message.seconds)):
 				api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
@@ -410,7 +443,7 @@ func _told(message: Dictionary) -> void:
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where})
 
 
@@ -423,6 +456,10 @@ func _unit_names() -> Dictionary:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	if _playing.has("test"):
+		if message.then != "again":
+			_back_to_editor()
+		return
 	if _playing.has("others"):
 		online.battle_over()
 		if message.then in ["page", "together"] or online.is_in():
@@ -433,6 +470,8 @@ func _left(message: Dictionary) -> void:
 
 func _problem(message: Dictionary) -> void:
 	screens.end_scenario()
+	if _playing.has("test"):
+		return _back_to_editor(message.text)
 	if _playing.has("others"):
 		online.battle_over()
 		_open_together()

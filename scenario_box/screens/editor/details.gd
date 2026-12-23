@@ -25,6 +25,7 @@ func fill() -> void:
 	_z = null
 	if desk.edits == null:
 		return
+	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)
 	elif desk.chosen.is_empty():

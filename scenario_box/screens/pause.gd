@@ -10,7 +10,7 @@ const LAYER := 47
 
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
-## `alone`: only then this player may start over or leave from here.
+## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
 var told := {}
 
 var _root: Control
@@ -47,7 +47,7 @@ func _fill_bar() -> void:
 	_button("pause.told", open)
 	if told.alone:
 		_button("pause.again", _ask.bind("pause.again_sure", again))
-		_button("pause.leave", _ask.bind("pause.leave_sure", leave))
+		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind("pause.leave_sure", leave))
 
 
 # "No" lies where the last button was, so a double click does no harm.

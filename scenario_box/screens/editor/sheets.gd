@@ -162,9 +162,23 @@ func _talk(id: String) -> void:
 	all.add_child(add)
 	if people.is_empty():
 		all.add_child(sheet.look.paragraph(say("talk.no_people"), 2, 13, sheet.look.WARN))
+		var first: Button = sheet.parts.button(say("new.people"), _first_speaker.bind(id), "plus")
+		first.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all.add_child(first)
 	if e.has("then_ask"):
 		all.add_child(sheet.look.paragraph(say("talk.asks", {"what": mission.read(e.then_ask.get("text", "")) if e.then_ask is Dictionary else ""}), 2, 13, sheet.look.SOFT))
 	_problems(id, all)
+
+
+## Somebody who speaks, without leaving the talk: it goes on with their first line.
+func _first_speaker(id: String) -> void:
+	sheet.window.ask_for_text(say("talk.who_speaks"), "", say("ok"), func(text: String) -> void:
+		var mission: RefCounted = sheet.mission
+		mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
+			if mission.add("people", {"name": text, "side": sheet.desk.side}, text) == "":
+				sheet.desk.tell(sheet.desk.edits.why)
+			elif mission.entry(id) != null and not mission.entry(id).get("lines"):
+				_next_line(id, -1)))
 
 
 ## A new line after this one. The last two speakers take turns.

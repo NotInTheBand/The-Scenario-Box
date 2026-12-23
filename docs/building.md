@@ -1,0 +1,80 @@
+# Building a scenario, step by step
+
+How somebody makes a scenario in the editor, from the main menu to a friend's PC: what they do, what they see, and where they can get stuck. Read it before changing the editor, and keep it true. Written in December 2026 by going through the editor outside the game, and nothing here has been tried in the real one.
+
+**Still open** marks what makes a step hard and isn't solved yet.
+
+## 1. Begin
+
+Main menu, **Scenarios**, **Build your own**.
+
+| They want | They do | They see |
+| --- | --- | --- |
+| Something new | New scenario, a name, Choose a map | The map picker |
+| To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
+| To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
+
+**Still open:** the list shows only names, so an example doesn't say what it teaches. A scenario of one's own can't be copied, thrown away or shown in its folder from here.
+
+## 2. The map
+
+1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
+2. **Use this map** opens the editor on the side **Map**.
+3. If they like: trenches, buildings, ruins and craters, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
+4. **Walk through it** builds the map in the game in about half a minute. Esc leads back.
+
+Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
+
+**Still open:** the editor opens with trenches, although most people want to place soldiers next. Nothing says that the switch **Mission** comes now.
+
+## 3. Who is there
+
+The switch **Mission** (Ctrl+2) opens with **Groups**.
+
+1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
+2. On the right: more units, who leads it, whether it comes later, its first order.
+3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
+4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
+
+**Still open:** a second player can't be added in the editor, and neither can roles, unit types of one's own or posts. All of them work in the file and through Claude.
+
+## 4. What it is about
+
+1. **Goals**, New goal, what to do (take, hold, reach, destroy, survive, keep alive), then where or whom.
+2. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+
+**Still open:** a new goal begins as "A trigger decides", which is the hardest kind.
+
+## 5. What happens
+
+The quick way is on the map: choose a group, press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
+
+The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger.
+
+**Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
+
+## 6. With Claude
+
+**Claude** at the top, Turn on. Connecting once: a file for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in a list where it can be taken back alone.
+
+**Still open:** it needs a program outside the game and a path that has to be pasted there.
+
+## 7. Check
+
+The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
+
+**Still open:** what triggers do can be tried without a battle (a dry run), but only by Claude and with the command in [`box.gd`](../scenario_box/box.gd), not in the window.
+
+## 8. Save and play
+
+1. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
+2. **Scenarios**, **Back to Scenarios**, look for it under "Made by you", Play, about half a minute of loading.
+3. Back from the battle, they are on the Scenarios page. Build your own, find the scenario, find the place where they were.
+
+**Still open:** this round is what a maker does most often, and it takes six clicks and two loads each time. A **Play it** in the editor that leads back to it is the largest gap.
+
+## 9. Share
+
+With nothing chosen on the mission side, **Share it** shows the scenario's folder. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
+
+**Still open:** making the zip is left to the maker, and author and description of the mod can only be written into the file.

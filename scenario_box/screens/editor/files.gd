@@ -23,6 +23,7 @@ var folder := ""
 var name := ""
 var _date := 0
 var _reader: RefCounted
+var _title_before := ""            # as it stands in the file
 ## The safety copy of a scenario that has no file yet. Each has one of its own, so that none takes another's place.
 var _new_kept := ""
 
@@ -69,6 +70,7 @@ func open(of: String, which: String) -> Dictionary:
 	folder = of
 	name = which
 	_date = FileAccess.get_modified_time(_file(folder, name))
+	_title_before = words(from.scenarios[which].get("title", "")).strip_edges()
 	return from.scenarios[which]
 
 
@@ -118,6 +120,7 @@ func save(scenario: Dictionary) -> bool:
 		why = "write"
 		return false
 	_date = FileAccess.get_modified_time(_file(folder, name))
+	_name_pack(scenario)
 	forget_kept(safe)
 	too_much = wrong_shape(scenario)
 	var kb := FileAccess.get_size(_file(folder, name)) / 1024
@@ -157,7 +160,28 @@ func _make_pack(scenario: Dictionary) -> bool:
 		return false
 	folder = to
 	name = free
+	_title_before = str(mod.name)
 	return true
+
+
+# Others see the name of the mod. A pack with this one scenario is called like it, also after it got another title.
+func _name_pack(scenario: Dictionary) -> void:
+	var title := words(scenario.get("title", "")).strip_edges()
+	if title == "" or title == _title_before:
+		return
+	var file := folder.path_join("mod.json")
+	var pack := reader(folder)
+	if pack == null or pack.scenarios.size() != 1 or not FileAccess.file_exists(file) or FileAccess.get_size(file) > 64 * 1024:
+		return
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary or json.data.get("name") == title:
+		return
+	# A name that the maker wrote there by hand stays.
+	if not json.data.get("name") is String or json.data.name != _title_before:
+		return
+	json.data["name"] = title
+	if _write(folder, "mod.json", json.data):
+		_title_before = title
 
 
 # Nothing is ever written outside the maker's own pack, whatever a name looks like.

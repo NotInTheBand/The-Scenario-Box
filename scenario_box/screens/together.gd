@@ -13,6 +13,7 @@ const SURE := 5.0                    # seconds for the second press
 const MOST_WORDS := 120              # the game cuts a line there
 
 var look: RefCounted
+var tips: RefCounted                 # about our mod manager
 var entries := []                    # what can be played, as on the Scenarios page
 var blocked := ""                    # why there is no playing together at all
 
@@ -56,7 +57,7 @@ func _ready() -> void:
 
 # --- What comes in ------------------------------------------------------------------------------------
 
-## `list`: [{"lobby", "title", "host", "people", "seats", "about", "minutes", "versus", "state", "same_game", "locked", "removed", "box", "have"}]
+## `list`: [{"lobby", "title", "host", "people", "seats", "about", "minutes", "versus", "state", "same_game", "locked", "removed", "box", "have", "needs"}]
 func lobbies(list: Array) -> void:
 	_list = list
 	_searching = false
@@ -174,6 +175,9 @@ func _fill_list() -> void:
 			box.add_child(look.gap(6))
 			if not _searching:
 				box.add_child(look.paragraph(look.say("together.none_help" if _list.is_empty() else "together.none_fits"), 4, 15, look.SOFT))
+				if _list.is_empty() and blocked == "":
+					box.add_child(look.gap(18))
+					box.add_child(tips.line("lobbies"))
 		for l in rows:
 			var facts := PackedStringArray([look.say("together.by", {"host": l.host}), look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), look.say("together.state." + l.state)])
 			if l.minutes > 0:
@@ -218,6 +222,10 @@ func _lobby(box: Control, l: Dictionary) -> void:
 	if l.state != "open":
 		box.add_child(look.paragraph(look.say("together.runs"), 3, 14, look.SOFT))
 	box.add_child(look.paragraph(look.say("together.have" if l.have else "together.asks_first"), 3, 14, look.FAINT))
+	var needs: Array = l.get("needs", [])
+	if not needs.is_empty():
+		box.add_child(look.gap(6))
+		box.add_child(look.paragraph(look.say("together.needs", {"mods": ", ".join(needs.map(func(n): return n.id))}), 4, 14, look.SOFT))
 	box.add_child(look.gap(16))
 	var go: Button = look.button(look.say("together.join"), true)
 	_name(go, "join")
@@ -509,6 +517,9 @@ func _question(box: Control, q: Dictionary) -> void:
 	for f in facts:
 		box.add_child(look.gap(6))
 		box.add_child(look.paragraph(f, 4, 14, look.SOFT))
+	if not q.needs.is_empty():
+		box.add_child(look.gap(10))
+		box.add_child(tips.line("question", true))
 	if q.state in ["offered", "no", "lost"]:
 		box.add_child(look.gap(14))
 		var answers: VBoxContainer = look.column(8)
@@ -539,6 +550,16 @@ func _mods(box: Control, m: Dictionary) -> void:
 			box.add_child(look.paragraph(look.say("together.mods." + d.kind, {"name": w.name, "mod": d.name, "mine": d.mine, "theirs": d.theirs}), 2, 14, look.INK))
 		if w.list.size() > 12:
 			box.add_child(look.label(look.say("page.more_problems", {"count": w.list.size() - 12}), 14, look.FAINT))
+		box.add_child(look.gap(8))
+		var copy: Button = look.button(look.say("together.mods.copy", {"name": w.name}))
+		_name(copy, "copy_mods")
+		copy.pressed.connect(func() -> void:
+			said.emit({"m": "copy_mods", "name": w.name, "list": w.all})
+			note(look.say("together.mods.copied")))
+		box.add_child(copy)
+	if not m.with.is_empty():
+		box.add_child(look.gap(12))
+		box.add_child(tips.line("mods", true))
 
 
 # --- Parts ------------------------------------------------------------------------------------------------------

@@ -139,13 +139,15 @@ func hear(message: Dictionary) -> void:
 func close() -> void:
 	if window == null:
 		return
-	if not window.is_saved():
-		window.keep()
+	window.put_away()
 	window.queue_free()
 	window = null
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
-		if window != null and not window.is_saved():
-			window.keep()
+	if window == null:
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		window.put_away()
+	elif what == NOTIFICATION_EXIT_TREE and not window.is_saved():
+		window.keep()

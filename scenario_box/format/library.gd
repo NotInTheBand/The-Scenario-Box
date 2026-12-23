@@ -58,17 +58,18 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	checker.check()
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
 	var needs := _needs(place.folder)
+	var lacks := needs.filter(func(id): return not id in installed)
 	var out := []
 	var broken: Array = reader.found.filter(func(f): return f.level == "error").map(func(f): return checker.scenario_of(f.file))
 	for n in reader.scenarios:
 		var s: Dictionary = reader.scenarios[n]
 		var problems: Array = checker.stops(n).map(_told)
-		for id in needs:
-			if not id in installed:
-				problems.append("It needs the mod \"%s\", which isn't there." % id)
+		for id in lacks:
+			problems.append("It needs the mod \"%s\", which isn't there or is off." % id)
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
+		out.back()["lacks"] = lacks
 	# One whose file can't be read at all is named, too.
 	for n in broken:
 		if n != "" and not reader.scenarios.has(n) and not out.any(func(e): return e.scenario == n):

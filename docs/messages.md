@@ -175,6 +175,7 @@ The engine has no part in these.
 | `leave` | `then`: `"page"`, `"menu"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
 | `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
+| `tips` | `on`: whether the player wants to see the lines about our mod manager ([manager.md](manager.md)) | | |
 | `keep` | `pack`, `on`: a scenario that came from another player stays, or no longer | | The page is shown anew |
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |
 | `put_back` | The player wants the copy of the saved war back, offered on the closing screen | `war_back` | `good`, and `text` in plain words: whether it worked, and where the copy is if not |

@@ -45,6 +45,7 @@ func stop() -> bool:
 	draft.clear()
 	placing = {}
 	_new = ""
+	_free_hand = false
 	view.refresh_over()
 	return had
 
@@ -210,6 +211,14 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 		view.pan(by)
 		return
 	if doing == "press" and _from.distance_to(event.position) > HAND_HELD:
+		var able: Array = desk.movable()
+		if able.is_empty():
+			doing = ""
+			desk.tell(desk.say("hint.ruin_stays"))
+			return
+		if not _grabbed in able:
+			_grabbed = able[0]
+			_offset = desk.hold_of(_grabbed) - _from_map
 		doing = "move"
 		desk.edits.begin(desk.say("do.move_one" if desk.chosen.size() == 1 else "do.move", {"count": desk.chosen.size()}))
 		desk.own_chosen()
@@ -225,7 +234,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			var target: Vector2 = _snap(event.position, event, desk.chosen, _offset)
 			var step: Vector2 = target - desk.hold_of(_grabbed)
 			if step.length() > 0.04:
-				desk.edits.move(desk.chosen, step)
+				desk.edits.move(desk.movable(), step)
 		"point":
 			var line: PackedVector2Array = desk.points_of(desk.chosen[0])
 			var at := _snap(event.position, event, desk.chosen)
@@ -234,13 +243,13 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			desk.edits.set_point(desk.chosen[0], point, at)
 		"turn":
 			var now := rad_to_deg((view.to_map(event.position) - _around).angle()) + 90.0
-			var step: float = desk.edits.turn_step(desk.chosen)
+			var step: float = desk.edits.turn_step(desk.movable())
 			if step < 90 and not event.alt_pressed:
 				step = 15.0
 			now = snappedf(now, step)
 			var more := wrapf(now - _turned, -180.0, 180.0)
 			if absf(more) >= 0.99:
-				desk.edits.turn(desk.chosen, more, _around)
+				desk.edits.turn(desk.movable(), more, _around)
 				_turned = now
 		"aim":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:

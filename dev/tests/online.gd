@@ -198,6 +198,7 @@ func computer(id: int, name_: String, mods := []) -> Computer:
 	r.taker.store = part("send/store.gd").new(); r.taker.store.parcels = r.parcels; r.taker.store.home = home + "/%d" % id
 	r.notes = part("online/notes.gd").new(); r.notes.lobby = c.lobby; r.notes.letters = r.letters; r.notes.clock = func(t, speed): c.times.append([t, speed])
 	r.same = part("online/same.gd").new(); r.same.begin(mods)
+	r.manager = part("manager/link.gd"); r.page_of = func(id: String) -> int: return 57 if id == "winter" else 0
 	r.open_pack = open_pack
 	r.mine_with = func(pack_id): return c.packs.filter(func(f): return f.get_file() == pack_id)
 	r.sides_of = part("game/battle.gd").teams_of
@@ -480,7 +481,7 @@ func test_mods() -> void:
 	var mod := func(id, version, folder): return {"id": id, "name": id.to_upper(), "version": version, "folder": home + "/" + folder}
 	var h := hosted("res://dev/tests/night_bridge", [mod.call("x", "1", "a"), mod.call("y", "1", "b")])
 	var same_ := computer(2, "Bo", [mod.call("y", "1", "b"), mod.call("x", "1", "a")]); come_in(same_, "Bo")
-	var other := computer(3, "Cy", [mod.call("x", "1", "c"), mod.call("z", "2", "b")]); come_in(other, "Cy")
+	var other := computer(3, "Cy", [mod.call("z", "2", "b"), mod.call("x", "1", "c")]); come_in(other, "Cy")
 	pass_time(4.0)
 	is_true(h.room.view().mods.differs == ["Cy"], "differs, and says who: %s" % h.room.view().mods)
 	is_true(h.room.view().mods.with.is_empty() and other.room.view().mods.with.is_empty(), "no list before both said yes")
@@ -492,6 +493,7 @@ func test_mods() -> void:
 	for d in list: kinds[d.id] = d.kind
 	is_true(kinds == {"x": "changed", "y": "extra", "z": "missing"}, "what differs: %s" % [list])
 	is_true(not other.room.view().mods.with.is_empty(), "on both sides")
+	is_true(h.room.view().mods.with[0].all == [["z", "Z", "2"], ["x", "X", "1"]], "all of theirs in load order, to copy: %s" % [h.room.view().mods.with[0]])
 	put(home + "/a/readme.txt", "changed")
 	var s = part("online/same.gd").new(); s.begin([mod.call("x", "1", "a"), mod.call("y", "1", "b")])
 	while not s.done: s.step()
@@ -548,7 +550,12 @@ func test_listed() -> void:
 	is_true(l.about.length() > 5 and not l.about.begins_with("@") and l.minutes == 20, "what it is about, and how long: %s" % l)
 	row.marks.merge({"sbx_about": "\u202e" + "x".repeat(9000), "sbx_minutes": "-99999999999999999999"}, true); l = h.room.listed([row])[0]
 	is_true(l.about.length() <= 300 and not "\u202e" in l.about and l.minutes == 0, "a stranger's words are cut and cleaned")
-	row.marks.erase("sbx_about"); row.marks.erase("sbx_minutes")
+	is_true(l.needs == [], "it needs no other mod")
+	row.marks.sbx_needs = "winter:57,../../x,roads:abc,b[i]d"; l = h.room.listed([row])[0]
+	is_true(l.needs == [{"id": "winter", "page": 57}, {"id": "roads", "page": 0}], "the mods it needs, and nothing else: %s" % [l.needs])
+	h.room._parcel.needs = ["winter", "roads"]
+	is_true(h.room._marks().sbx_needs == "winter:57,roads", "the host names them")
+	row.marks.erase("sbx_about"); row.marks.erase("sbx_minutes"); row.marks.erase("sbx_needs")
 	is_true(h.room.listed([row])[0].about == "", "a lobby without them")
 
 

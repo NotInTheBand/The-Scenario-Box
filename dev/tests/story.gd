@@ -1908,3 +1908,220 @@ func test_cost() -> void:
 	var ms := (Time.get_ticks_usec() - from) / 600000.0
 	print("  200 events, 40 groups: %.3f ms in a tick" % ms)
 	check(ms < 2.0, "too slow: %.3f ms" % ms)
+
+
+# --- When events run, and when not
+
+func ev(when: Dictionary, steps_: Array, more := {}) -> Dictionary:
+	return {"when": when, "do": steps_}.merged(more)
+
+
+# At 30 or 120 looks a second, a time is sometimes met a thousandth of a second late, just after the event was woken for it.
+func test_no_time_is_slept_through() -> void:
+	var events := {}
+	for t in range(5, 600, 5): events["t%d" % t] = ev({"after": "%d:%02d" % [t / 60, t % 60]}, [])
+	events["rests"] = ev({"after": "0:01"}, [], {"repeat": {"rest": "1:40"}})
+	events["stays"] = ev({"alive": "us"}, [], {"stays_true": "3:20"})
+	for hz in [30.0, 75.0, 240.0]:
+		var p := play({"events": events})
+		for i in roundi(610 * hz): p.e.tick(1.0 / hz)
+		same(p.e.report().never_ran, [], "every time is met with %d ticks a second" % hz)
+		same(p.ran("rests"), 7, "and every rest")
+	var alone := play({"events": {"a": ev({"after": "4:15"}, [])}})
+	for i in 260 * 120: alone.e.tick(1.0 / 120)
+	same(alone.ran("a"), 1, "also with one event alone")
+
+
+## Every condition about the battle: [condition, what makes it true, what makes it untrue again].
+func turns(p: Play) -> Array:
+	var f = p.f
+	var fact := func(key: String, value) -> void: f.known[key] = value
+	var said := func(m: String) -> void: p.e.hear({"m": m, "id": p.orders("order").back().id, "why": "stuck"})
+	var again := func() -> void: p.e._command("them", {"do": "hold", "place": "hill"})
+	var seen_ := {"count": 3, "by": "us", "seen": "them", "at": [1, 2]}
+	return [
+		[{"enters": "hill", "who": "us"}, func(): f.places["us hill"] = 1, func(): f.places["us hill"] = 0],
+		[{"enters": "hill", "who": "us", "share": "half"}, func(): f.places["us hill"] = 5, func(): f.places["us hill"] = 4],
+		[{"enters": "hill", "who": "us", "share": "all"}, func(): f.places["us hill"] = 10, func(): f.places["us hill"] = 9],
+		[{"enters": "hill", "who": "west", "at_least": 4}, func(): f.places["west hill"] = 4, func(): f.places["west hill"] = 3],
+		[{"enters": "hill", "who": "ben"}, func(): f.places["ben hill"] = 1, func(): f.places["ben hill"] = 0],
+		[{"enters": "hill", "who": "ours", "at_least": 4}, func(): f.places.merge({"us hill": 2, "more hill": 2}, true), func(): f.places["us hill"] = 1],
+		[{"holds": "hill", "side": "west"}, func(): f.places["west hill"] = 1, func(): f.places["east hill"] = 1],
+		[{"gone": "us"}, func(): f.men("us", 0), func(): f.men("us", 1)],
+		[{"gone": "ours"}, func(): f.men("us", 0); f.men("more", 0), func(): f.men("more", 1)],
+		[{"half": "us"}, func(): f.men("us", 5), func(): f.men("us", 6)],
+		[{"not": {"alive": "us"}}, func(): f.men("us", 0), func(): f.men("us", 1)],
+		[{"men": "us", "at_most": 3}, func(): f.men("us", 3), func(): f.men("us", 4)],
+		[{"men": "ours", "at_most": 3}, func(): f.men("us", 0); f.men("more", 3), func(): f.men("us", 1)],
+		[{"vehicles": "us", "at_least": 1}, func(): f.groups["us"] = {"men": 4, "vehicles": 1, "men_at_start": 4, "vehicles_at_start": 1}, func(): f.men("us", 4)],
+		[{"arrived": "them"}, func(): said.call("done"), again],
+		[{"gave_up": "them"}, func(): said.call("failed"), again],
+		[{"dead": "ben"}, func(): f.people["ben"] = "dead", func(): f.people["ben"] = "well"],
+		[{"wounded": "ben"}, func(): f.people["ben"] = "wounded", func(): f.people["ben"] = "well"],
+		[{"notices": "us"}, func(): fact.call("notices us - seen any", seen_), func(): fact.call("notices us - seen any", {"count": 0})],
+		[{"notices": "west", "what": "them", "how": "heard", "at_least": 3, "kind": "men"}, func(): fact.call("notices west them heard men", seen_), func(): fact.call("notices west them heard men", seen_.merged({"count": 2}, true))],
+		[{"shot_at": "us"}, func(): fact.call("shot_at us", true), func(): fact.call("shot_at us", false)],
+		[{"shot_at": "west"}, func(): fact.call("shot_at more", true), func(): fact.call("shot_at more", false)],
+		[{"captured": "us"}, func(): fact.call("captured us", true), func(): fact.call("captured us", false)],
+		[{"captured": "ben"}, func(): fact.call("captured ben", true), func(): fact.call("captured ben", false)],
+		[{"value": "alarm"}, func(): p.e._set_value("alarm", true), func(): p.e._set_value("alarm", false)],
+		[{"value": "n", "at_least": 2, "at_most": 2}, func(): p.e._set_value("n", 2), func(): p.e._set_value("n", 3)],
+		[{"is": "=men(\"us\") < men_at_start(\"us\") / 2 and n == 0"}, func(): f.men("us", 4), func(): f.men("us", 5)],
+		[{"is": "=notices(\"us\") > 2"}, func(): fact.call("notices us - seen any", seen_), func(): fact.call("notices us - seen any", {"count": 2})],
+		[{"started": "g"}, func(): p.e._open("g"), null], [{"done": "g"}, func(): p.e._close("g", "done"), null], [{"failed": "g"}, func(): p.e._close("g", "failed"), null],
+		[{"said": "t"}, func(): p.e._say("t"), null], [{"warned": "them"}, func(): p.e._order_is_over(str(p.e._order({"m": "warn", "group": "them"})), {"m": "done"}), null],
+		[{"vacant": "p"}, func(): f.people["cat"] = "dead", null], [{"not": {"held": "p", "by": "cat"}}, func(): f.people["cat"] = "dead", null],
+	]
+
+
+func test_every_condition_is_noticed() -> void:
+	var asked := {}
+	var many := {"lists": {"ours": ["us", "more"]}, "goals": {"g": {"do": "story", "waits": true, "text": "g"}}, "talks": {"t": {"lines": []}}, "places": {"farm": {"at": [500, 0], "radius": 50}},
+		"groups": {"them": {"side": "east", "units": ["rifles"], "at": "hill", "people": ["cat"], "order": {"do": "hold", "place": "hill"}}}, "posts": {"p": {"side": "east", "held_by": ["cat"]}}}
+	for i in turns(play(many, {}, true)).size():
+		var bare: Dictionary = turns(play(many, {}, true))[i][0]
+		var what := JSON.stringify(bare)
+		for word in words.conditions:
+			if what.contains("\"%s\":" % word): asked[word] = true
+		var events := {"e": ev(bare, [], {"repeat": {"rest": "0:01"}}), "turned": ev({"not": bare}, [], {"repeat": {"rest": "0:01"}}), "held": ev(bare, [], {"stays_true": "0:03"}),
+			"waits": ev({"after": "0:00"}, [{"wait_until": bare}, {"card": "true"}, {"wait_until": {"not": bare}}, {"card": "untrue"}]),
+			"asks": ev({"after": "0:02"}, [{"if": bare, "then": [{"card": "too early"}]}, {"expect": bare, "within": "0:04"}, {"while": {"not": bare}, "do": []}, {"card": "left"}])}
+		var p := play(many.merged({"events": events}), {"test": true}, true)
+		p.answer_orders = false
+		p.f.spots = {"them": [0, 0]}
+		var turn: Array = turns(p)[i]
+		p.run(3)
+		same([p.ran("e"), p.ran("turned") > 1, p.ran("held"), marks(p)], [0, true, 0, []], what + " isn't true yet")
+		turn[1].call()
+		p.f.tell()
+		p.run(0.5)
+		var before := p.ran("turned")
+		check(p.ran("e") == 1 and marks(p).has("true"), what + " runs its event within half a second")
+		p.run(2)
+		check(p.ran("e") > 1 and p.ran("turned") == before and p.ran("held") == 0 and marks(p).has("left"), what + " goes on being true: %s" % str(marks(p)))
+		if turn[2] != null:
+			turn[2].call()
+			p.f.tell()
+			p.run(0.5)
+			before = p.ran("e")
+			p.run(3)
+			check(p.ran("e") == before and p.ran("held") == 0 and marks(p).has("untrue"), what + " ends")
+		else:
+			p.run(3)
+			same(p.ran("held"), 1, what + " stays true")
+		same(p.e.report().expected.map(func(x): return x.result), ["passed"], what + " is what the test expected")
+	var others: Array = words.conditions.keys().filter(func(w): return not asked.has(w) and not words.conditions[w].get("soon", false))
+	others.sort()
+	same(others, ["after", "all", "any", "chance"], "the rest have tests of their own")
+
+
+# What is only asked with a blank or a result has to be told to the game layer before the battle, too.
+func test_blanks_can_be_asked_about() -> void:
+	var own_ := {"tells": {"blanks": {"who": "group"}, "do": [{"if": {"notices": "$who"}, "then": [{"card": "sees"}]}, {"if": {"shot_at": "$who"}, "then": [{"card": "shot"}]}, {"if": {"captured": "$who"}, "then": [{"card": "captured"}]}, {"if": {"is": "=notices(who, \"them\") > 1"}, "then": [{"card": "sum"}]}]},
+		"through": {"blanks": {"whom": "group"}, "do": [{"use": "tells", "who": "$whom"}]}}
+	var known := {"notices us - seen any": {"count": 2, "by": "us", "seen": "them", "at": [1, 1]}, "notices us them seen any": {"count": 2, "by": "us", "seen": "them", "at": [1, 1]}, "shot_at us": true, "captured us": true}
+	for way in [[{"use": "tells", "who": "us"}], [{"use": "through", "whom": "us"}], [{"use": "tells", "who": "$it"}], [{"each": ["us"], "as": "g", "do": [{"use": "tells", "who": "$g"}]}],
+			[{"each": {"list": "ours"}, "as": "g", "do": [{"use": "tells", "who": "$g"}]}], [{"each": {"of": "west"}, "as": "g", "do": [{"use": "tells", "who": "$g"}]}], [{"nearest": ["us"], "to": "hill", "as": "g"}, {"let": "h", "to": "$g"}, {"use": "through", "whom": "$h"}]]:
+		var p := play({"lists": {"ours": ["us", "more"]}, "own_steps": own_, "events": {"e": ev({"all": [{"after": "0:01"}, {"alive": "us"}]}, way)}}, {}, true)
+		p.f.known = known
+		same(marks(p.run(2)), ["sees", "shot", "captured", "sum"], str(way))
+	var p := play({"own_steps": own_, "events": {"e": ev({"notices": "them", "what": "us"}, [{"use": "tells", "who": "$seen"}, {"wait_until": {"not": {"shot_at": "$seen"}}}, {"card": "over"}])}}, {}, true)
+	p.f.known = known.merged({"notices them us seen any": {"count": 1, "by": "them", "seen": "us", "at": [1, 1]}})
+	p.run(3).f.known["shot_at us"] = false
+	p.f.tell()
+	same(marks(p.run(1)), ["sees", "shot", "captured", "sum", "over"], "$seen")
+
+
+func test_the_ready_made_steps_notice() -> void:
+	var ready: Dictionary = words.ready.own_steps
+	for sees in [false, true]:
+		var p := play({"own_steps": {"look": ready.take_a_look}, "events": {"e": ev({"after": "0:01"}, [{"order": "them", "do": "hold", "place": "hill"}, {"use": "look", "who": "them", "at": "farm"}])}}, {}, true)
+		if sees: p.f.known["notices them - heard any"] = {"count": 1, "by": "them", "seen": "us", "at": [1, 1]}
+		same(p.run(3).orders("order").map(func(m): return m.do), ["hold", "search"] if sees else ["hold", "search", "hold"], "they go back only if they find nobody")
+	var p := play({"own_steps": {"counter": ready.counter_attack}, "events": {"e": ev({"after": "0:01"}, [{"use": "counter", "first": "them", "second": "more", "at": "farm"}])}}, {}, true)
+	p.f.known["shot_at them"] = true
+	p.f.spots = {"farm": [0, 0], "them": [5, 0], "more": [90, 0]}
+	same(p.run(3).orders("order").map(func(m): return m.group), ["more", "more"], "not the one under fire")
+
+
+func test_nobody_is_no_mistake() -> void:
+	var none := {"nearest": ["them"], "to": "hill", "at_least": 50, "as": "h"}
+	var asks := []
+	for word in ["alive", "gone", "half", "arrived", "gave_up", "warned", "notices", "shot_at", "captured"]:
+		asks.append({"if": {word: "$h"}, "then": [{"card": word}]})
+	asks.append({"if": {"men": "$h", "at_most": 3}, "then": [{"card": "men"}]})
+	asks.append({"if": {"enters": "hill", "who": "$h"}, "then": [{"card": "enters"}]})
+	var p := play({"events": {"e": ev({"after": "0:01"}, [none] + asks + [{"wait_until": {"alive": "$h"}, "give_up": "0:01"}, {"card": "on"}]), "it": ev({"after": "0:05"}, [{"if": {"alive": "$it"}, "then": [{"card": "it"}], "else": [{"card": "no it"}]}])}}, {}, true)
+	same(marks(p.run(7)), ["on", "no it"], "a result without a group, and an event that no group set off")
+
+
+func test_nothing_runs_after_a_stop() -> void:
+	var do := []
+	for i in 6: do.append_array([{"repeat": [{"wait_until": {"value": "alarm"}, "meanwhile": true}], "times": 60}, {"wait": "0:01"}])
+	var p := play({"events": {"a": ev({"after": "0:01"}, do), "b": ev({"after": "0:01"}, [{"wait": "0:07"}, {"card": "b"}])}})
+	p.run(4)
+	same([p.shown("trouble").size(), p.e._m.runs.size()], [0, 182], "so far it goes well")
+	p.run(5)
+	p.e._set_value("alarm", true)
+	p.run(5)
+	same([p.shown("trouble").size(), p.e._m.runs.size(), marks(p)], [1, 0, []], "said once, and nothing is left under way")
+
+
+func test_nothing_is_ordered_after_the_end() -> void:
+	var p := play({"ends_by": "goals", "goals": {"g": {"do": "story", "text": "g"}}, "posts": {"p": {"side": "east", "held_by": ["ben"], "leads": ["them"], "while_vacant": "hold"}},
+		"groups": {"them": {"side": "east", "units": ["rifles"], "at": "hill", "owner": "ai", "people": ["ben"]}}, "events": {"e": ev({"after": "0:02"}, [{"finish": "g"}])}}, {}, true)
+	p.f.spots = {"them": [1, 1]}
+	while p.e._m.verdict == null: p.run(0.05)
+	p.run(0.8)
+	p.f.people["ben"] = "dead"
+	p.f.tell()
+	same(p.run(1).game.back().m, "end", "the last order there is")
+
+
+func test_removed_on_the_way() -> void:
+	var p := play({"events": {"e": ev({"after": "0:01"}, [{"send": "late", "meanwhile": true}, {"remove": "late"}]), "there": ev({"alive": "late"}, [])}})
+	p.run(2)
+	same([p.orders("remove").size(), p.e._m.groups.late["is"], p.ran("there")], [1, "removed", 0], "it doesn't come after all")
+
+
+func test_what_really_set_it_off() -> void:
+	var without := 0
+	for i in 40:
+		var p := play({"events": {"e": ev({"any": [{"all": [{"chance": 50}, {"alive": "us"}]}, {"all": [{"after": "0:02"}, {"alive": "them"}]}]}, [{"order": "$it", "do": "stop"}])}}, {"seed": i})
+		p.run(3)
+		var early: bool = p.when("e")[0] < 2
+		if p.orders("order").map(func(m): return m.group) != ["us" if early else "them"]: without += 1
+	same(without, 0, "the dice aren't thrown again to find out who it was")
+	var p := play({"events": {"e": ev({"any": [{"all": [{"notices": "us"}, {"value": "alarm"}]}, {"half": "them"}]}, [{"order": "$it", "do": "stop"}, {"look": "$seen_at"}])}}, {}, true)
+	p.f.known["notices us - seen any"] = {"count": 1, "by": "us", "seen": "late", "at": [1, 1]}
+	p.f.men("them", 3)
+	p.run(1)
+	same([p.orders("order").map(func(m): return m.group), p.shown("look").size()], [["them"], 0], "not somebody from the half that isn't true")
+
+
+func test_goals_do_what_the_list_says() -> void:
+	var p := play({"ends_by": "goals", "goals": {"g": {"do": "survive", "for": "0:20", "text": "g"}}})
+	p.run(15)
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	same(p.run(30).e.report().result, "lost", "nobody survived")
+	p = play({"goals": {"g": {"do": "hold", "place": "hill", "for": "5:00", "text": "g"}}})
+	for i in 4:
+		p.f.places = {"west hill": 3}
+		p.run(5)
+		p.f.places = {"east hill": 3}
+		p.run(12)
+	same(p.e.report().goals.g, "open", "taken back in time, again and again")
+	same(p.run(20).e.report().goals.g, "failed", "30 seconds without a break")
+
+
+func test_the_scenario_stays_as_it_was() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].for_play("lookout")
+	var before := JSON.stringify(s)
+	var ends := []
+	for i in 2:
+		var report: Dictionary = load(HOME + "story/dry_run.gd").new().play(load(HOME + "story/engine.gd").new(), s, {"scenario": "lookout", "minutes": 10, "seed": 3}, words, o[0].words)
+		ends.append(JSON.stringify(report.told))
+	same(JSON.stringify(s), before, "a battle changes nothing in it")
+	same(ends[0], ends[1], "so again is the same again")

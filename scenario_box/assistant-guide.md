@@ -220,7 +220,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break ("the enemy has held the farm for 30 seconds"). The step `wait`: it has happened, now give it a moment.
 - **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, and neither does an order for a group that isn't on the field.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't.
-- **When two events become true in the same moment,** the one that stands first in the file runs first. Don't build on it. Give the later one a `stays_true`.
+- **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
 - **`started` stays true** after the goal is done. For "open and not done yet", write `{ "all": [{ "started": "x" }, { "not": { "done": "x" } }] }`.
 - **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.

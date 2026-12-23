@@ -15,6 +15,15 @@ const APART := 14.0              # metres between the units of a group when they
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
 const FIGHT := 200.0
 const MOST_STEP := 0.25          # the engine never gets a longer step
+const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
+const FOLLOW := 3.0              # and at most this often
+const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
+const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
+const PAUSE := 5.0               # seconds at each of them
+const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
+## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
+const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
+const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
 var words_list := {}
@@ -22,6 +31,8 @@ var field
 var war
 var maps                         # maps.gd: new maps, what a map looks like, and loading one
 var land                         # land.gd: what the scenario changes on its map
+var noticing                      # watch.gd: who noticed whom
+var people                       # people.gd: those with a name
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var is_ := Is.IDLE
 
@@ -34,6 +45,7 @@ var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
 var _shells := []                # {id, until}
 var _people := {}                # person -> man
+var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
 var _clock := 0.0
 var _look := 0.0
 var _begun := false
@@ -49,12 +61,23 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var land_script = load_part.call("game/land.gd")
 	var data_script = load_part.call("format/map_data.gd")
 	var maps_script = load_part.call("game/maps.gd")
-	if not (field_script is GDScript and war_script is GDScript and land_script is GDScript and data_script is GDScript and maps_script is GDScript):
+	var watch_script = load_part.call("game/watch.gd")
+	var people_script = load_part.call("game/people.gd")
+	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, people_script].all(func(x): return x is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
 	field.tree = tree
 	war = war_script.new()
+	noticing = watch_script.new()
+	noticing.setup(field)
+	noticing.place = _area
+	noticing.counts = func(what, n): return group(n) if what == "group" else person(n)
+	noticing.by_vehicles = func(n): return _s.groups[n].get("counted_in") == "vehicles"
+	noticing.changed = func(i): _engine.hear({"m": "changed", "watch": i})
+	people = people_script.new()
+	people.setup(field)
+	people.told = told.emit
 	var map_data = data_script.new()
 	map_data.setup(words_list)
 	land = land_script.new()
@@ -164,6 +187,14 @@ func _check() -> bool:
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 			_problem("This scenario changes its map, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
 			return false
+	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"]]:
+		lost = part[0].missing()
+		part[0].works = lost.is_empty()
+		if not lost.is_empty():
+			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+			if _has_word(_s, part[1]):
+				_problem("This scenario %s, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed." % part[2])
+				return false
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
@@ -172,6 +203,13 @@ func _check() -> bool:
 		_problem("This scenario has more than two sides, and The Scenario Box can't do that yet.")
 		return false
 	return true
+
+
+# Whether one of these words is anywhere in the scenario. Orders name theirs as `"do": "search"`.
+static func _has_word(data, list: Array) -> bool:
+	if data is Dictionary:
+		return data.get("do") is String and data["do"] == "search" and "notices" in list or data.keys().any(func(k): return k in list or _has_word(data[k], list))
+	return data is Array and data.any(_has_word.bind(list))
 
 
 ## Which of the game's two sides each side of a scenario is. The first that players lead is the first.
@@ -207,7 +245,8 @@ func _set_up(run: int) -> void:
 	if run != _run:
 		return
 	if not field.is_open():
-		return _gone()
+		_gone()
+		return
 	# The mission goes on without what couldn't be built. The maker reads here what is missing.
 	for x in changed:
 		if x.why != "":
@@ -217,11 +256,17 @@ func _set_up(run: int) -> void:
 	_orders = {}
 	_shells = []
 	_people = {}
+	_were = {}
 	_begun = false
 	_paused = false
 	_look = 0.0
 	for n in _s.get("groups", {}):
 		_groups[n] = _new_group(n)
+	noticing.begin(_groups, _people)
+	people.begin(_s.get("people", {}), _people, _s.sides.keys(), _reader.words)
+	for p in _s.get("places", {}).values():
+		if p.has("seen_by"):
+			noticing.look_for(p.seen_by)
 	var short := []
 	for n in _in_order():
 		if _s.groups[n].get("waits", false) != true:
@@ -231,7 +276,8 @@ func _set_up(run: int) -> void:
 			if run != _run:
 				return
 			if not field.is_open():
-				return _gone()
+				_gone()
+				return
 	if "fog" in _s.get("needs", []):
 		field.fog_on()
 	_engine = load_part.call("story/engine.gd").new()
@@ -281,7 +327,8 @@ func _units(n: String) -> Array:
 # False if somebody found no room.
 func _place(n: String) -> bool:
 	var g: Dictionary = _groups[n]
-	var at := _spot(_s.groups[n].get("at", _s.groups[n].get("rides", "")), true)
+	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
+	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
 	if _s.groups[n].has("rides") and not _s.groups[n].has("at"):
 		at = field.middle(_units(_s.groups[n].rides))
 	var wanted := 0
@@ -301,13 +348,14 @@ func _place(n: String) -> bool:
 				i += 1
 	for u in _units(n):
 		u.set_meta(&"scenario_group", n)
+	if _s.groups[n].has("facing"):
+		field.turn(_units(n), float(_s.groups[n].facing))
 	var free: Array = g.men.duplicate()
 	for person in _s.groups[n].get("people", []):
 		if free.is_empty():
 			break
 		_people[person] = free.pop_front()
-		if _s.get("people", {}).get(person, {}).get("if_dead") == "protected":
-			field.protect(_people[person], true)
+		people.enter(person)
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
@@ -332,8 +380,50 @@ func _radius(place: String) -> float:
 	return maxf(4.0, float(_s.places.get(place, {}).get("radius", NEAR)))
 
 
-func _is_in(u, place: String) -> bool:
-	return _s.places.get(place, {}).has("at") and field.flat(u.global_position).distance_to(field.flat(_spot(place))) <= _radius(place)
+# [middle, radius] of a place, also of one that moves. Empty while it is nowhere.
+func _spot_of(place: String) -> Array:
+	var p: Dictionary = _s.get("places", {}).get(place, {})
+	var at := Vector3.INF
+	if p.has("around"):
+		at = _middle_of(p.around)
+	elif p.has("seen_by"):
+		var seen: Array = noticing.last_seen(p.seen_by)
+		at = Vector3(seen[0].x, 0.0, seen[0].z) if not seen.is_empty() else at
+	elif not p.is_empty():
+		at = _spot(place)
+	return [at, _radius(place)] if at != Vector3.INF else []
+
+
+# The same, for asking who is inside. Nobody is inside a path.
+func _area(place: String) -> Array:
+	return [] if _s.places.get(place, {}).has("path") else _spot_of(place)
+
+
+func _moves(place: String) -> bool:
+	var p: Dictionary = _s.places.get(place, {})
+	return p.has("around") or p.has("seen_by")
+
+
+# Where a message wants something to happen: at a place, or at a point.
+func _aim(message: Dictionary) -> Array:
+	if message.get("at") is Array:
+		return [Vector3(message.at[0], 0.0, message.at[1]), maxf(4.0, float(message.get("radius", NEAR)))]
+	return _spot_of(str(message.get("place", "")))
+
+
+# Where a group or a person is, or was when the last of them fell. INF if they were never there.
+func _middle_of(n: String) -> Vector3:
+	var were: Array = _were.get(n, [Vector3.INF, -INF, false])
+	if _clock - were[1] < MOST_STEP and _clock >= were[1]:
+		return were[0]
+	var units := _units(n) if _groups.has(n) else [_people[n]] if _people.has(n) else []
+	var on: Array = field.able(units)
+	var able := not on.is_empty()
+	if not able:
+		on = field.there(units)
+	were = [were[0] if on.is_empty() else field.average(on), _clock, able]
+	_were[n] = were
+	return were[0]
 
 
 func _men(n: String) -> int:
@@ -357,19 +447,23 @@ func group(n: String):
 	return {"men": _men(n), "vehicles": field.able(g.vehicles).size(), "men_at_start": g.men_at_start, "vehicles_at_start": g.vehicles_at_start}
 
 
+## `n` may be a person or a side, too.
 func inside(n: String, place: String):
-	if not _groups.has(n):
-		return null
-	var here: Array = field.able(_units(n)).filter(_is_in.bind(place))
-	return here.size() if _s.groups[n].get("counted_in") == "vehicles" else _count(here)
+	return noticing.inside(n, place) if _groups.has(n) or _s.get("people", {}).has(n) or _s.sides.has(n) else null
 
 
 func side_inside(side: String, place: String):
-	var sum := 0
-	for n in _groups:
-		if _groups[n].side == side:
-			sum += _count(field.able(_units(n)).filter(_is_in.bind(place)))
-	return sum
+	return noticing.inside(side, place)
+
+
+## Once, before the first tick: what the engine wants to be told about.
+func watch(list: Array) -> void:
+	noticing.ask(list)
+
+
+## The answer to one of these questions, by its number.
+func watched(i: int):
+	return noticing.answer(i)
 
 
 func person(n: String) -> String:
@@ -381,13 +475,18 @@ func person(n: String) -> String:
 	return "wounded" if man.downed else "well"
 
 
-## Asked by the screens: where to look. Height is that of the unit, or 0.
-func where(what: String, n: String):
+## With one name, asked by the engine: `[x, z]` of a group, a person or a place.
+## With two, asked by the screens: `[x, y, z]` of what to look at. Height is that of the unit, or 0.
+func where(what: String, n := ""):
+	if n == "":
+		var spot := [_middle_of(what)] if _groups.has(what) or _people.has(what) else _spot_of(what)
+		return [spot[0].x, spot[0].z] if not spot.is_empty() and spot[0] != Vector3.INF else null
 	var at = null
 	match what:
 		"place":
-			if _s.get("places", {}).has(n):
-				at = _spot(n)
+			var spot := _spot_of(n)
+			if not spot.is_empty():
+				at = spot[0]
 		"group":
 			if not field.able(_units(n)).is_empty():
 				at = field.middle(_units(n))
@@ -403,7 +502,8 @@ func _process(_seconds: float) -> void:
 	if not is_ in [Is.READY, Is.RUNNING, Is.OVER]:
 		return
 	if not field.is_open():
-		return _gone()
+		_gone()
+		return
 	if is_ == Is.READY:
 		return
 	if get_tree().paused != _paused:
@@ -411,17 +511,17 @@ func _process(_seconds: float) -> void:
 		told.emit({"m": "paused", "on": _paused})
 	var now: float = field.clock()
 	if now < _clock:           # somebody began this battle anew through the game's own menu
-		return _gone()
+		_gone()
+		return
 	var passed := now - _clock
 	_clock = now
 	if passed <= 0.0 or is_ == Is.OVER:
 		return
 	field.step()
 	field.only_select(_may_lead)
-	_look -= passed
-	if _look <= 0.0:
-		_look = LOOK
-		_follow_orders()
+	_follow_orders(passed)
+	noticing.tick(passed)
+	people.tick(passed)
 	while passed > 0.0 and is_ == Is.RUNNING:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
@@ -464,24 +564,53 @@ func _carry_out(message: Dictionary) -> void:
 			_take_from_ai(n)
 			field.remove(_units(n))
 			for p in _s.groups[n].get("people", []):
+				people.go(p)
 				_people.erase(p)
 			_groups[n] = _new_group(n)
 			_done(id)
-		"explode":
-			field.explode(_spot(message.place), message.get("size", "medium"))
+		"explode", "fire", "smoke":
+			var aim := _aim(message)
+			if aim.is_empty():
+				return _failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+			if message.m == "explode":
+				field.explode(aim[0], message.get("size", "medium"))
+				_done(id)
+			elif message.m == "fire":
+				_shells.append({"id": id, "until": field.shell(aim[0], aim[1], message.get("size", "medium"), float(message.get("seconds", 20.0)))})
+			else:
+				field.smoke(aim[0], aim[1])
+				_shells.append({"id": id, "until": _clock + float(message.get("seconds", 0.0))})
+		"warn":
+			# Only what those who tell it know themselves.
+			var known: Array = noticing.known_to(str(message.get("from", "")), str(message.get("about", ""))) if noticing.works else []
+			field.tell(_units(n), known.filter(func(x): return field.is_man(x[0])))
 			_done(id)
-		"fire":
-			var last: float = field.shell(_spot(message.place), _radius(message.place), message.get("size", "medium"), float(message.get("seconds", 20.0)))
-			_shells.append({"id": id, "until": last})
-		"smoke":
-			field.smoke(_spot(message.place), _radius(message.place))
-			_shells.append({"id": id, "until": _clock + float(message.get("seconds", 0.0))})
+		"protect", "kill", "surrender":
+			_change_person(id, message)
 		"end":
 			_done(id)
 			_over(message)
 		var other:
 			log_line.emit("The story engine sent something unknown: %s" % other)
 			_failed(id, "unknown", "")
+
+
+func _change_person(id: int, message: Dictionary) -> void:
+	var who := str(message.get("who", ""))
+	if not people.works or not _people.has(who) and not (message.m == "surrender" and _groups.has(who)):
+		return _failed(id, "unknown", "\"%s\" isn't on the field." % who)
+	var good := true
+	match message.m:
+		"protect":
+			people.protect(who, str(message.get("how", "no")))
+		"kill":
+			good = people.kill(who)
+		"surrender":
+			good = people.surrender(_groups[who].men if _groups.has(who) else [_people[who]]) > 0
+	if good:
+		_done(id)
+	else:
+		_failed(id, "unknown", "\"%s\" can't do that now." % who)
 
 
 func _done(id: int) -> void:
@@ -538,6 +667,8 @@ func _take_from_ai(n: String) -> void:
 	if _groups[n].general != null:
 		field.from_ai(_groups[n].general, _units(n), _groups[n].team)
 		_groups[n].general = null
+		for p in _s.groups[n].get("people", []):
+			people.lead(p)
 
 
 # Where the nearest enemies are. Without any, where the group is.
@@ -558,7 +689,8 @@ func _order(n: String, message: Dictionary) -> void:
 	_drop_order(n, "replaced")
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
-		"left": INF, "since": _clock, "again": false, "out_first": false}
+		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "rounds": int(message.get("rounds", 0))}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -573,13 +705,20 @@ func _order(n: String, message: Dictionary) -> void:
 			if here.distance_to(o.way[i]) < here.distance_to(o.way[o.leg]):
 				o.leg = i
 		o.leg = mini(o.leg + (1 if here.distance_to(o.way[o.leg]) < NEAR else 0), o.way.size() - 1)
-	elif o.place != "":
-		o.way = [_spot(o.place)]
+	elif not what in ["ride", "unload"]:
+		var aim := _aim(message)
+		if aim.is_empty():
+			return _failed(o.id, "unknown", "\"%s\" isn't anywhere yet." % o.place)
+		o.way = [aim[0]]
+		o.radius = aim[1]
+		o.moves = not message.get("at") is Array and _moves(o.place)
 	# The AI goes on leading a group it has, with a new aim. What it can't do is done for it.
 	if _groups[n].owner == "ai" and not what in ["move", "attack", "hold"]:
 		_set_owner(n, "story", "")
 	if _groups[n].owner == "frozen":
 		_set_owner(n, "story", "")
+	if what == "search":
+		noticing.look_for(n)
 	_orders[n] = o
 	o.out_first = what != "ride" and what != "unload" and not field.aboard(_groups[n].men).is_empty()
 	_give(n, o)
@@ -603,17 +742,28 @@ func _give(n: String, o: Dictionary) -> void:
 
 func _drop_order(n: String, why: String) -> void:
 	if _orders.has(n):
-		var id: int = _orders[n].id
+		var o: Dictionary = _orders[n]
 		_orders.erase(n)
-		_failed(id, why, "")
+		if not o.answered:
+			_failed(o.id, why, "")
 
 
-func _follow_orders() -> void:
-	for x in _shells.filter(func(x): return _clock >= x.until):
-		_shells.erase(x)
-		_done(x.id)
+func _follow_orders(passed: float) -> void:
+	_look -= passed
+	if _look <= 0.0:
+		_look = LOOK
+		for x in _shells.filter(func(x): return _clock >= x.until):
+			_shells.erase(x)
+			_done(x.id)
+	# Each order has a time of its own, so that the work is spread. Whoever is left out is next, because
+	# those who had their turn aren't due again before the others.
+	var stop := Time.get_ticks_usec() + FOLLOWING
 	for n in _orders.keys():
-		_follow(n, _orders[n])
+		if _clock >= _orders[n].look:
+			_orders[n].look = _clock + LOOK
+			_follow(n, _orders[n])
+			if Time.get_ticks_usec() > stop:
+				return
 
 
 func _follow(n: String, o: Dictionary) -> void:
@@ -641,29 +791,105 @@ func _follow(n: String, o: Dictionary) -> void:
 				o.again = true
 				_give(n, o)
 		return
-	var last: bool = o.leg == o.way.size() - 1
-	var at: Vector3 = o.way[o.leg]
-	var reach := _radius(o.place) if last and o.place != "" else NEAR
-	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
-	if there * 2 > on.size():
-		if not last:
-			o.leg += 1
+	if o["do"] == "search" and _search(n, o, on):
+		return
+	if o.moves:
+		var spot := _spot_of(o.place)
+		if not spot.is_empty() and field.flat(spot[0]).distance_to(field.flat(o.way[0])) > AWAY and _clock - o.given >= FOLLOW:
+			o.way = [spot[0]]
+			o.given = _clock
 			o.since = _clock
 			o.left = INF
+			o.stands = false
 			_give(n, o)
-		elif o["do"] != "attack" or not _enemy_in(n, o.place):
-			_finish(n, o)
+	if o.stands:
+		return
+	var last: bool = o.leg == o.way.size() - 1
+	var at: Vector3 = o.way[o.leg]
+	var reach: float = o.radius if last else NEAR
+	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
+	if there * 2 > on.size():
+		if o["do"] == "patrol":
+			_turn(n, o)
+		elif not last:
+			_next_leg(n, o, o.leg + 1)
+		elif o["do"] == "search":
+			_begin_search(n, o)
+		elif o["do"] != "attack" or not _enemy_in(n, at, reach):
+			_arrive(n, o)
 		return
 	var left: float = field.flat(field.middle(on)).distance_to(field.flat(at))
-	if left < o.left - 5.0 or _enemy_near(n, on):
+	if left < o.left - 5.0 or _enemy_near(n):
 		o.left = minf(o.left, left)
 		o.since = _clock
 	elif _clock - o.since > STILL:
-		if o.again:
+		# Whoever follows somebody has long been there. They go on trying.
+		if o.again and not o.answered:
 			return _drop_order(n, "stuck")
 		o.again = true
 		o.since = _clock
 		_give(n, o)
+
+
+func _next_leg(n: String, o: Dictionary, leg: int) -> void:
+	o.leg = leg
+	o.since = _clock
+	o.left = INF
+	o.again = false
+	_give(n, o)
+
+
+# At a point of the path: to the next one, or back at both ends. A round is there and back.
+func _turn(n: String, o: Dictionary) -> void:
+	if o.way.size() < 2:
+		return _arrive(n, o)
+	if o.leg == 0 and o.back:
+		o.back = false
+		o.rounds -= 1
+		if o.rounds == 0:
+			return _arrive(n, o)
+	elif o.leg == o.way.size() - 1:
+		o.back = true
+	_next_leg(n, o, o.leg + (-1 if o.back else 1))
+
+
+# They are there. Now to three points around it, until the time is over.
+func _begin_search(n: String, o: Dictionary) -> void:
+	var middle: Vector3 = o.way[0]
+	var turned := randf() * TAU
+	o.way = []
+	for i in 3:
+		var away := Vector2.from_angle(turned + TAU * i / 3.0) * randf_range(ROUND[0], ROUND[1])
+		o.way.append(middle + Vector3(away.x, 0.0, away.y))
+	o.moves = false
+	o.until = _clock + o.seconds
+	_next_leg(n, o, 0)
+
+
+# True if there is nothing more to do for this order now. A search ends with the time, or with an enemy in sight.
+func _search(n: String, o: Dictionary, on: Array) -> bool:
+	if _clock >= o.until or noticing.sees(n):
+		_arrive(n, o)
+		return true
+	if o.until == INF:
+		return false
+	# Not everyone has to get to such a point. The ground may be in the way.
+	var near: bool = field.flat(field.middle(on)).distance_to(field.flat(o.way[o.leg])) < 10.0
+	if _clock - o.since > (PAUSE if near else PAUSE * 3.0):
+		_next_leg(n, o, (o.leg + 1) % o.way.size())
+	return true
+
+
+# Whoever holds a place that moves goes on following it. The engine has its answer.
+func _arrive(n: String, o: Dictionary) -> void:
+	if o["do"] != "hold" or not o.moves:
+		return _finish(n, o)
+	o.stands = true
+	if _groups[n].owner == "story":
+		field.stay(_units(n))
+	if not o.answered:
+		o.answered = true
+		_done(o.id)
 
 
 func _finish(n: String, o: Dictionary) -> void:
@@ -673,17 +899,15 @@ func _finish(n: String, o: Dictionary) -> void:
 	_done(o.id)
 
 
-func _enemy_in(n: String, place: String) -> bool:
-	return _s.sides.keys().any(func(side): return _teams[side] != _groups[n].team and side_inside(side, place) > 0)
+func _enemy_in(n: String, at: Vector3, radius: float) -> bool:
+	return _groups.keys().any(func(other): return _groups[other].team != _groups[n].team and noticing.near(other, at, radius) > 0)
 
 
-func _enemy_near(n: String, on: Array) -> bool:
-	var at: Vector3 = field.middle(on)
+func _enemy_near(n: String) -> bool:
+	var at := _middle_of(n)
 	for other in _groups:
-		if _groups[other].team != _groups[n].team:
-			for u in field.able(_units(other)):
-				if at.distance_to(u.global_position) < FIGHT:
-					return true
+		if _groups[other].team != _groups[n].team and at.distance_to(_middle_of(other)) < FIGHT and _were[other][2]:
+			return true
 	return false
 
 
@@ -707,7 +931,8 @@ func _again() -> void:
 	if run != _run:
 		return
 	if not field.is_open():
-		return _gone()
+		_gone()
+		return
 	await _set_up(run)
 
 

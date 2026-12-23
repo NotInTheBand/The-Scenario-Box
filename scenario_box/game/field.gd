@@ -87,7 +87,7 @@ func missing(needs := NEEDS, values := VALUES, game_needs := GAME_NEEDS) -> Arra
 			out.append(path)
 			continue
 		var has := []
-		for list in [s.get_script_method_list(), s.get_script_property_list(), s.get_property_list()]:
+		for list in [s.get_script_method_list(), s.get_script_property_list(), s.get_property_list(), s.get_script_signal_list()]:
 			for x in list:
 				has.append(x["name"])
 		for n in needs[path]:
@@ -281,7 +281,11 @@ static func there(units: Array) -> Array:
 
 ## Units that can still fight.
 static func able(units: Array) -> Array:
-	return there(units).filter(func(u): return not u.dead and not (is_man(u) and (u.downed or u.surrendered)))
+	var out := []
+	for u in units:
+		if is_instance_valid(u) and not u.is_queued_for_deletion() and not u.dead and not (is_man(u) and (u.downed or u.surrendered)):
+			out.append(u)
+	return out
 
 
 static func is_man(u) -> bool:
@@ -309,11 +313,28 @@ static func flat(at: Vector3) -> Vector2:
 
 
 static func middle(units: Array) -> Vector3:
+	return average(able(units))
+
+
+static func average(units: Array) -> Vector3:
 	var sum := Vector3.ZERO
-	var on := able(units)
-	for u in on:
+	for u in units:
 		sum += u.global_position
-	return sum / maxf(on.size(), 1.0)
+	return sum / maxf(units.size(), 1.0)
+
+
+## `degrees` clockwise from north, as on the map.
+func turn(units: Array, degrees: float) -> void:
+	for u in there(units):
+		game().sandbox._set_pose(u, u.global_position, -deg_to_rad(degrees))
+
+
+## Their squads hear where these enemies are: [[man, place]]. watch.gd has the names this needs.
+func tell(units: Array, known: Array) -> void:
+	var now: float = script("core/sim_clock.gd").ms() * 0.001 if not known.is_empty() else 0.0
+	for sq in squads_of(able(units)):
+		for x in known:
+			sq.report_contact(x[0], x[1], now, null)
 
 
 ## A person who may not die.

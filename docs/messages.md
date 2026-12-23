@@ -53,6 +53,28 @@ The engine only fills its two lists. It never calls the game layer or a screen, 
 | `inside(group, place)` | How many of these men are in the place. For a group that has only vehicles: how many of the vehicles |
 | `side_inside(side, place)` | How many men of this side are in the place, crews included |
 | `person(name)` | `"well"`, `"wounded"`, `"dead"`, or `"away"` if they aren't in this battle |
+| `where(name)` | `[x, z]` of a group, a person or a place, also of a place that moves. `null` while it is nowhere |
+
+`inside` takes a person or a side as well.
+
+### Watching instead of asking
+
+The engine can say once, in `setup`, what it wants to know. The game layer looks at those things about four times a second, spread over the ticks, and speaks up when an answer is another one. Noticing an enemy exists only this way.
+
+| Function | |
+| --- | --- |
+| `watch(list)` | A list of questions. The position in the list is the number of the question. The same question twice costs nothing |
+| `watched(number)` | The answer as it is now |
+
+| Question | Answer |
+| --- | --- |
+| `{"what": "notices", "who", "of", "how", "kind"}` | `{"count": 3, "by": "lookout", "seen": "platoon", "at": [x, z]}`. How many different enemies, which group noticed the last one, which group that one belongs to, and where. With `count` 0 there is nothing else in it. `of` can be left out for any enemy. `how`: `"seen"` (default) or `"heard"`, which includes seen. `kind`: `"any"` (default), `"men"`, `"vehicles"` |
+| `{"what": "shot_at", "who"}` | true or false |
+| `{"what": "captured", "who"}` | true when they gave up and none of them can still fight |
+| `{"what": "inside", "place", "who"}` | A number, as from `inside` |
+| `{"what": "group", "who"}`, `{"what": "person", "who"}` | As from `group` and `person` |
+
+`who` and `of` are a group, a person or a side. Anything else gets `null`. `changed` for `notices` comes when the count changes, not when they only move. What isn't 0 or false at the start is told once.
 
 Whether a side *holds* a place, for how long, and what "half of them" means is worked out by the engine.
 
@@ -66,6 +88,10 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
 | `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place`, for `player` the `seat` | Handed over |
 | `remove` | `group` | Gone, without counting as dead |
+| `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
+| `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
+| `kill` | `who`: a person | They are dead |
+| `surrender` | `who`: a person or a group | At least one of them gave up |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
 | `end` | `result`: `"won"` or `"lost"`, `ending`, `why` | The battle has stopped. The last order there is |
 
@@ -76,6 +102,10 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `hold` | They have reached it. They go on holding |
 | `ride` | Everyone who can is aboard `vehicle` (a group) |
 | `unload` | Everyone is out |
+| `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
+| `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
+
+In place of `place`, a message may have a point: `at`: `[x, z]`, with `radius`. A place that moves is followed: when it is more than 15 m from where the group was sent, the order is given again, at most every 3 seconds. A group that holds such a place says `done` once and goes on following. Where nobody was seen yet, such a place is nowhere, and an order to it is answered with `failed`.
 
 A new order for a group replaces the one before. The old one is answered with `failed` and `"why": "replaced"`.
 
@@ -88,6 +118,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
 | `done` | `id` | See above |
 | `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
 | `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
@@ -112,6 +143,8 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 - **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
+
+From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. Where they are, the screens ask with `where("person", who)`.
 
 ## Screens to engine: what a player does
 

@@ -687,6 +687,8 @@ const WRONG_STEPS := [      # steps of an event, and a part of what the checker 
 	[[{"while": {"is": "=math.random(1, 6) == 6"}, "do": [{"wait": "0:01"}]}], "dice"],
 	[[{"order": "first", "do": "hold", "place": "farm", "as": "done"}], "and_wait"],
 	[[{"order": "first", "do": "hold", "place": "farm", "spread": 5000}], "from 0 to 1000"],
+	[[{"order": "first", "do": "hold", "place": "farm", "spread": 20}], "doesn't know it yet"],
+	[[{"order": "first", "do": "move", "place": "farm", "forced": true}], "doesn't know it yet"],
 	[[{"aside": [5]}], "entry with { }"],
 	[[{"note": 5}], "A comment is text"],
 	[[{"send": "=wave"}], "=wave"],
@@ -695,6 +697,7 @@ const WRONG_STEPS := [      # steps of an event, and a part of what the checker 
 	[[{"order": "first", "do": "hold", "place": "farm", "for": "0:10"}], "has no \"for\""],
 	[[{"order": "first", "do": "search"}], "needs \"place\""],
 	[[{"nearest": ["first"], "to": "farm"}], "\"as\""],
+	[[{"wait": "=men_at_start(\"nobody\")"}], "nobody"],
 	[[{"wait": "=notices(5)"}], "can't be read"],
 	[[{"wait": "=notices(\"nobody\")"}], "nobody"],
 	[[{"protect": "hale", "how": "very"}], "very"],
@@ -1350,7 +1353,7 @@ func random_condition(dice: RandomNumberGenerator, deep := 0) -> Dictionary:
 		10: return {"said": pick.call(["t1", "t2"])}
 		11: return {"value": "alarm"}
 		12: return {"value": "n", pick.call(["equals", "at_least", "at_most"]): dice.randi() % 5}
-		13: return {"is": pick.call(["=n > 2 or alarm", "=men(\"them\") > men(\"us\") + n", "=n % 2 == 1", "=not alarm and vehicles(\"us\") == 0", "=r % 3 == 1"])}
+		13: return {"is": pick.call(["=n > 2 or alarm", "=men(\"them\") > men(\"us\") + n", "=n % 2 == 1", "=men(\"them\") < men_at_start(\"them\") / 2", "=not alarm and vehicles(\"us\") == 0", "=r % 3 == 1"])}
 		14: return {"after": pick.call(["=5 * n", "=20 - 2 * n"])}
 		15: return {"chance": dice.randi() % 100}
 		16, 17: return [{"notices": pick.call(["us", "east", "ben"]), "what": "them", "at_least": 1 + dice.randi() % 3}, {"notices": pick.call(["us", "east", "ben"]), "how": "heard"}, {"is": "=notices(\"us\") + notices(\"east\", \"them\") > n"}][dice.randi() % 3]
@@ -1534,6 +1537,16 @@ func command(more := {}) -> Play:
 	p.f.spots = {"them": [40, 0], "us": [0, 0]}
 	p.run(3)
 	return p
+
+
+func test_men_at_the_start() -> void:
+	var p := play({"events": {"e": {"when": {"is": "=men(\"us\") < men_at_start(\"us\") / 2"}, "do": [{"card": "few"}]}, "l": {"when": {"after": "0:01"}, "do": [{"set": "n", "to": "=men_at_start(\"late\") + vehicles_at_start(\"us\") + 1"}]}}}, {}, true)
+	p.f.men("us", 5)
+	p.f.tell()
+	same([p.run(2).ran("e"), p.e._m["values"].n], [0, 1], "half isn't less than half, and who isn't there counts 0")
+	p.f.men("us", 4)
+	p.f.tell()
+	same(p.run(1).ran("e"), 1, "more than half are lost")
 
 
 func test_who_takes_over() -> void:

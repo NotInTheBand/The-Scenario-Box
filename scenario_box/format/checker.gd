@@ -1364,7 +1364,7 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 				return ""
 			return "yes_no" if kind != "" else ""
 		"call":
-			if e.f in ["men", "vehicles"]:
+			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 				var what: Dictionary = e.args[0]
 				if what.k == "text":
 					_kind(at, "group", what.v)

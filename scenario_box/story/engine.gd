@@ -886,7 +886,7 @@ func _work_out(e: Dictionary, fill: Dictionary):
 			if e.f == "notices":
 				var known = _noticed({"notices": _work_out(e.args[0], fill), "what": _work_out(e.args[1], fill)} if e.args.size() > 1 else {"notices": _work_out(e.args[0], fill)})
 				return known.count if known != null else 0
-			if e.f in ["men", "vehicles"]:
+			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 				var n = _work_out(e.args[0], fill)
 				if not n is String or not _m.groups.has(n) or _m.groups[n]["is"] != "here":
 					return 0
@@ -1486,7 +1486,7 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 func _asked_by_sum(e: Dictionary, about: Dictionary, fill: Dictionary) -> void:
 	if e.k == "name":
 		about["value %s" % e.v] = true
-	if e.k == "call" and e.f in ["men", "vehicles"]:
+	if e.k == "call" and e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 		var n = e.args[0].get("v", "")
 		about["group %s" % (fill.get(n, n) if e.args[0].k == "name" else n)] = true
 	if e.k == "call" and e.f == "notices":

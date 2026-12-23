@@ -5,7 +5,7 @@ function pull_back(who, to)
   smoke(to)
   order(who, "withdraw", to)
   wait_until(arrived(who) or gone(who), { give_up = 120 })
-  order(who, "hold", to, { spread = 25 })
+  order(who, "hold", to)
 end
 
 event("first_line_breaks", {

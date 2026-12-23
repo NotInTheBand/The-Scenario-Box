@@ -122,10 +122,21 @@ func look(people: Dictionary, host: int, time: float) -> void:
 			_take(id, read_wish(text), may_pick(id, host))
 		# Nobody has to pick anything to play. But whom the host left without a role stays so.
 		if role_of(id) == "" and not _without.has(id) and (not by_host or id == host):
-			for n in _seats:
-				if not roles.has(n) and has_room(n):
-					_put(n, id, {})
-					break
+			var free := _first_free()
+			if free != "":
+				_put(free, id, {})
+
+
+# On the side with the fewest people, so that two who come to play against each other don't end up together.
+func _first_free() -> String:
+	var best := ""
+	var least := MOST_ON_A_SIDE
+	for n in _seats:
+		var there := roles.keys().filter(func(r): return team_of(r) == team_of(n)).size()
+		if not roles.has(n) and there < least:
+			best = n
+			least = there
+	return best
 
 
 func _take(id: int, w: Dictionary, may: bool) -> void:
@@ -162,6 +173,12 @@ func give(id: int, role: String) -> bool:
 	_put(role, id, {}, true)
 	if other != 0 and old != "":
 		_put(old, other, {}, true)
+	elif other != 0:
+		# They stay with their side if it has another role. If not, `look` finds one.
+		for n in _seats:
+			if not roles.has(n) and team_of(n) == team_of(role) and has_room(n):
+				_put(n, other, {})
+				break
 	return true
 
 

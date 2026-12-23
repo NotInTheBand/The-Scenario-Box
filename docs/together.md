@@ -63,7 +63,7 @@ What a role is stands in [format.md](format.md#roles). Players only wish, and th
 
 - `sbx_wish`: `<fingerprint>.<scenario>;riker;brings=medic`. The host looks at no more than one change a second from each player, and at 400 letters of it. A wish for another scenario doesn't count.
 - `sbx_cast`: `<the same>|riker=<Steam number>;brings=medic|...`. Behind the number, `!` means that the host gave the role, `*` that the host picked inside of it. `-=<Steam number>` is somebody whom the host left without a role. Everybody checks it against the scenario, because the host is a stranger, too.
-- Whoever comes in and has the Box gets the first free role, so that nobody has to pick anything. A free role goes to whoever wishes for it. A taken one stays with whoever has it, and the host sees the wish.
+- Whoever comes in and has the Box gets the first free role, on the side with the fewest people, so that nobody has to pick anything and two people start against each other if both sides can be played. A free role goes to whoever wishes for it. A taken one stays with whoever has it, and the host sees the wish.
 - **The host has the last word.** They can give anybody any role (whoever has it gets the other one in exchange), pick inside of it, or leave somebody without one. That stays, whatever the player wishes, until the host lets them pick again or they leave. The player reads what they were given and what they had picked.
 - Three people can play on a side. More roles are fine, and `if_empty` counts for those without a player.
 - From the start of the match on, the cast stays as it is. So whoever comes back finds their role again, and another round begins with the same roles. Whoever comes in for the first time during a match has none.

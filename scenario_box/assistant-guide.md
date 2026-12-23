@@ -899,7 +899,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`card`** (text, `sub`? (text), `for`? (time)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`mark`** (text, `place` (place), `ink`? (ink)) Words on the map, at a place. They stay. Only the players see them. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
-- **`send`** (group, `by`? (appear or walk)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
+- **`send`** (group) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`

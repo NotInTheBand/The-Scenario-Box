@@ -162,7 +162,7 @@ func lead(n: String) -> void:
 	if not works:
 		return
 	var man = _men.get(n)
-	if _data.get(n, {}).get("leader", false) == true and is_instance_valid(man) and not man.dead and is_instance_valid(man.brain.squad):
+	if _data.get(n, {}).get("leader", false) == true and is_instance_valid(man) and not man.dead and is_instance_valid(man.brain) and is_instance_valid(man.brain.squad):
 		man.brain.squad.make_leader(man.brain)
 
 

@@ -179,6 +179,23 @@ func ok_damaged(e) -> void:
 	e.undo()
 
 
+func test_new_names_stay_clear() -> void:
+	var m := mission()
+	m.values = {"way": {"type": "word", "start": "guard"}}
+	m.people = {"riker": {"name": "Riker"}}
+	m.events = {"lost": {"when": {"is": "=way == \"guard\" and men(\"guard\") > 2 and \"guard\" ~= way"}, "do": [{"wait": "=math.max(notices(\"guard\", \"guard\"), 1)"}]}}
+	var e = opened(m)
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	same(e.rename("groups.guard", "watch"), "groups.watch", "a group whose name is also a word")
+	same(e.entry("events.lost"), {"when": {"is": "=way == \"guard\" and men(\"watch\") > 2 and \"guard\" ~= way"}, "do": [{"wait": "=math.max(notices(\"watch\", \"watch\"), 1)"}]}, "a word that is compared stays")
+	var before := JSON.stringify(e.scenario)
+	for one in [["groups.watch", m.sides.keys()[0]], ["groups.watch", "riker"], ["people.riker", "watch"], ["sides." + m.sides.keys()[0], "watch"]]:
+		same(e.rename(one[0], one[1]), "", "%s can't be called %s" % one)
+		check(e.why.contains("already"), "and the reason is told")
+	same(JSON.stringify(e.scenario), before, "nothing was changed")
+
+
 func test_dry_runs_follow_new_names() -> void:
 	var m = load(HOME + "edit/mentions.gd")
 	var plan := {"scenario": "x", "note": "guard", "seats": {"guard": true}, "answers": {"guard": 1, "call": 2},

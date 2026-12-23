@@ -3,7 +3,8 @@ extends Control
 ## another way to write the same trigger, and nothing of it is ever run.
 ##
 ## Text without a mistake becomes a change of the mission a moment after the last key. With a mistake, the mission keeps
-## what it had, and the text stays here until it is right or thrown away.
+## what it had, and the text stays here until it is right or thrown away. If somebody else changed the same trigger meanwhile,
+## neither of the two is lost without a word: the maker says which one counts.
 
 const WAIT := 0.7
 const CODE := {
@@ -24,7 +25,9 @@ var _late := -1.0
 var _lines := {}
 var _found := []
 var _had := []                     # what was in the text when the Box wrote it
-var _drafts := {}                  # id -> text with mistakes, kept while the maker looks at something else
+var _was := {}                     # id -> entry, as the mission had it when the text was written
+var _clash := false                # somebody else changed what this text changes, too
+var _drafts := {}                  # id -> {"text", "base", "had", "was"}: with mistakes, kept while the maker looks at something else
 var _filling := false
 
 
@@ -115,9 +118,10 @@ func fill() -> void:
 	if _open != sheet.id:
 		_leave()
 		_open = sheet.id
-		_code.text = ""
-		_base = ""
-		_show_text(_drafts.get(_open, _written()), _drafts.has(_open))
+		if _drafts.has(_open):
+			_show_draft(_drafts[_open])
+		else:
+			_show_text(_written())
 		return
 	# The mission changed under the text. What the maker is still typing stays.
 	if _code.text == _base:
@@ -126,12 +130,14 @@ func fill() -> void:
 			var line := _code.get_caret_line()
 			var column := _code.get_caret_column()
 			var down := _code.scroll_vertical
-			_show_text(now, false)
+			_show_text(now)
 			_filling = true
 			_code.set_caret_line(mini(line, _code.get_line_count() - 1))
 			_code.set_caret_column(column)
 			_code.scroll_vertical = down
 			_filling = false
+		else:
+			_was = _entries()
 
 
 func left() -> void:
@@ -139,30 +145,60 @@ func left() -> void:
 	_open = "-"
 
 
+## Another mission is open now. Nothing that was written here belongs to it.
+func forget() -> void:
+	_open = "-"
+	_late = -1.0
+	_drafts = {}
+	_filling = true
+	_code.text = ""
+	_filling = false
+	_base = ""
+	_tell_helper()
+
+
+## What was typed a moment ago counts now, as when the maker saves.
+func settle() -> void:
+	if _late > 0.0:
+		_take_over()
+
+
 # Whatever was typed counts on leaving, or is kept as a draft if it has a mistake.
 func _leave() -> void:
-	if _open == "-" or _code.text == _base:
-		_drafts.erase(_open)
-		_tell_helper()
-		return
-	if _still_there(_open) and not _take_over():
-		_drafts[_open] = _code.text
-	_tell_helper()
+	var id := _open
+	if id != "-" and _code.text != _base and _still_there(id) and not _take_over():
+		_drafts[id] = {"text": _code.text, "base": _base, "had": _had, "was": _was}
+	else:
+		_drafts.erase(id)
+	_open = "-"
 	_late = -1.0
+	_tell_helper()
 
 
 func _still_there(id: String) -> bool:
 	return id == "" or sheet.mission.entry(id) != null
 
 
+# What the text shows, as the mission has it now.
+func _entries() -> Dictionary:
+	var out := {}
+	for id in _had:
+		out[id] = _entry(id)
+	return out
+
+
+# An own step may leave out that it has no blanks. The script always says it.
+func _entry(id: String) -> Variant:
+	var e: Variant = sheet.mission.entry(id)
+	return e.merged({"blanks": {}}) if e is Dictionary and sheet.mission.part_of(id) == "own_steps" else e
+
+
 func _written() -> String:
 	var mission: RefCounted = sheet.mission
-	var script: RefCounted = sheet.window.script_text
-	script.know(sheet.desk.edits.scenario)
+	var script: RefCounted = sheet.window.script_now()
 	var parts := {"values": mission.all_of("values"), "own_steps": mission.all_of("own_steps"), "events": mission.all_of("events")}
 	if _open != "":
 		parts = {mission.part_of(_open): {mission.name_of(_open): mission.entry(_open)}}
-	# An own step may leave out that it has no blanks.
 	if parts.has("own_steps"):
 		parts.own_steps = parts.own_steps.duplicate()
 		for n in parts.own_steps:
@@ -171,19 +207,31 @@ func _written() -> String:
 	return script.write(parts)
 
 
-func _show_text(text: String, is_draft: bool) -> void:
+func _show_text(text: String) -> void:
+	_put_text(text)
+	_base = text
+	# What can't be written as text isn't in it from the start, so it isn't missing later.
+	_had = _names_in(sheet.window.script_text.read(_base))
+	_was = _entries()
+	_read()
+	_show_state()
+
+
+func _show_draft(draft: Dictionary) -> void:
+	_put_text(draft.text)
+	_base = draft.base
+	_had = draft.had
+	_was = draft.was
+	_read()
+	_show_state()
+
+
+func _put_text(text: String) -> void:
 	_filling = true
 	_code.text = text
 	_code.clear_undo_history()
 	_filling = false
-	if not is_draft:
-		_base = text
-	else:
-		_base = _written()
-	# What can't be written as text isn't in it from the start, so it isn't missing later.
-	_had = _names_in(sheet.window.script_text.read(_base))
-	_read()
-	_show_state()
+	_clash = false
 
 
 static func _names_in(got: Dictionary) -> Array:
@@ -199,6 +247,7 @@ static func _names_in(got: Dictionary) -> Array:
 func _typed() -> void:
 	if not _filling:
 		_late = WAIT
+		_clash = false
 		_tell_helper()
 
 
@@ -210,17 +259,17 @@ func _process(seconds: float) -> void:
 
 
 func _read() -> Dictionary:
-	var script: RefCounted = sheet.window.script_text
-	script.know(sheet.desk.edits.scenario)
-	var got: Dictionary = script.read(_code.text)
+	var got: Dictionary = sheet.window.script_now().read(_code.text)
 	_found = got.found
 	_lines = got.lines
 	return got
 
 
 ## One change of the mission from everything that is different. False: there is a mistake, and nothing was changed.
-func _take_over() -> bool:
+## `mine_counts`: the maker has said that this text counts, whatever the mission has by now.
+func _take_over(mine_counts := false) -> bool:
 	_late = -1.0
+	_clash = false
 	if _code.text == _base:
 		_tell_helper()
 		_read()
@@ -232,62 +281,88 @@ func _take_over() -> bool:
 	for part in ["values", "own_steps", "events"]:
 		for n in got[part]:
 			mine["%s.%s" % [part, n]] = got[part][n]
-	if _found.is_empty() and _open != "" and mine.is_empty():
-		_found = [{"line": 1, "text": say("script.empty"), "fix": "", "at": -1, "to": -1}]
-	if _found.is_empty() and _open != "" and not mine.has(_open) and mine.size() == 1 and mission.part_of(mine.keys()[0]) == mission.part_of(_open) and mission.entry(mine.keys()[0]) != null:
-		_found = [{"line": 1, "text": say("script.name_taken", {"name": mission.name_of(mine.keys()[0])}), "fix": "", "at": -1, "to": -1}]
+	# Another name for the only one in the text renames it everywhere.
+	var renamed: String = mine.keys()[0] if _open != "" and mine.size() == 1 and not mine.has(_open) and mission.part_of(mine.keys()[0]) == mission.part_of(_open) else ""
+	if _found.is_empty():
+		if _open != "" and mine.is_empty():
+			_complain(1, say("script.empty"))
+		elif renamed != "" and mission.entry(renamed) != null:
+			_complain(int(_lines.get(renamed, 1)), say("script.name_taken", {"name": mission.name_of(renamed)}))
+		for id in mine:
+			if mission.entry(id) == null and not id in _had and not sheet.desk.edits._is_name(mission.name_of(id)):
+				_complain(int(_lines.get(id, 1)), say("script.no_name", {"name": mission.name_of(id)}))
 	if not _found.is_empty():
+		_show_state()
+		return false
+	# What the maker left alone keeps what somebody else made of it since. What both changed is asked about.
+	var todo := []
+	for id in mine:
+		var from: String = _open if id == renamed else id
+		if _was.has(from) and _same(mine[id], _was[from]) or from == id and _same(mine[id], _entry(id)):
+			continue
+		todo.append(id)
+		_clash = _clash or not mine_counts and not _same(_entry(from), _was.get(from))
+	var gone: Array = _had.filter(func(id: String) -> bool: return _open == "" and not mine.has(id) and mission.entry(id) != null)
+	for id in gone:
+		_clash = _clash or not mine_counts and not _same(_entry(id), _was.get(id))
+	if _clash:
 		_show_state()
 		return false
 	_base = _code.text
 	var open := [_open]
 	mission._as_one(say("do.script"), func() -> void:
-		# Another name for the only one in the text renames it everywhere.
-		if open[0] != "" and not mine.has(open[0]) and mine.size() == 1 and mission.part_of(mine.keys()[0]) == mission.part_of(open[0]):
-			var to: String = sheet.desk.edits.rename(open[0], mission.name_of(mine.keys()[0]))
-			if to != "":
-				open[0] = to
-		for id in mine:
-			var entry: Dictionary = mine[id]
-			var before: Variant = mission.entry(id)
-			if before == null:
+		if renamed != "":
+			open[0] = sheet.desk.edits.rename(_open, mission.name_of(renamed))
+		for id in todo:
+			if mission.entry(id) == null:
 				if not sheet.desk.edits.scenario.get(mission.part_of(id)) is Dictionary:
 					sheet.desk.edits.set_part([mission.part_of(id)], {})
-				sheet.desk.edits.set_part([mission.part_of(id), mission.name_of(id)], entry)
-			elif not _same(before, entry):
-				mission.put(id, entry)
-		if open[0] == "":
-			for id in _had:
-				if not mine.has(id) and mission.entry(id) != null:
-					mission.remove([id]))
+				sheet.desk.edits.set_part([mission.part_of(id), mission.name_of(id)], mine[id])
+			else:
+				mission.put(id, mine[id])
+		if not gone.is_empty():
+			mission.remove(gone))
 	_had = mine.keys()
-	if open[0] != _open:
-		_open = open[0]
-		sheet.desk.choose([_open])
+	_was = _entries()
 	_drafts.erase(_open)
+	if open[0] != _open:
+		var still: bool = sheet.id == _open
+		_open = open[0]
+		if still:
+			sheet.desk.choose([_open])
 	_tell_helper()
 	_show_state()
 	return true
+
+
+func _complain(line: int, text: String) -> void:
+	_found.append({"line": line, "text": text, "fix": "", "at": -1, "to": -1})
 
 
 # Claude keeps its hands off a trigger whose text the maker hasn't finished.
 func _tell_helper() -> void:
 	var open := {}
 	for id in _drafts.keys() + ([_open] if _open != "-" and _code.text != _base else []):
-		for one in [id] if id != "" else _had:
+		for one in [id] if id != "" else (_had if id == _open else _drafts[id].had):
 			open[one] = true
 	sheet.window.hands_off(open)
 
 
 static func _same(a: Variant, b: Variant) -> bool:
-	return JSON.stringify(a, "", true) == JSON.stringify(b, "", true)
+	if (a is int or a is float) and (b is int or b is float):      # 3 in a file is 3.0 afterwards
+		return a == b or is_equal_approx(a, b)
+	if a is Dictionary and b is Dictionary:
+		return a.size() == b.size() and a.keys().all(func(k: Variant) -> bool: return b.has(k) and _same(a[k], b[k]))
+	if a is Array and b is Array:
+		return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _same(a[i], b[i]))
+	return typeof(a) == typeof(b) and a == b
 
 
 ## Throws the text away and shows what the mission has.
 func throw_away() -> void:
 	_drafts.erase(_open)
 	_late = -1.0
-	_show_text(_written(), false)
+	_show_text(_written())
 	_tell_helper()
 
 
@@ -297,6 +372,12 @@ func _show_state() -> void:
 	for i in _code.get_line_count():
 		_code.set_line_background_color(i, Color.TRANSPARENT)
 	sheet.parts.clear(_note_row)
+	if _clash:
+		_note.visible = true
+		_note_row.add_child(sheet.look.paragraph(say("script.clash"), 3, 14, sheet.look.WARN))
+		_note_row.add_child(sheet.parts.button(say("script.mine"), _take_over.bind(true)))
+		_note_row.add_child(sheet.parts.button(say("script.throw"), throw_away))
+		return
 	var worst: Array = _found.duplicate()
 	if worst.is_empty():
 		# The text is fine, but the mission has a mistake in one of its lines.

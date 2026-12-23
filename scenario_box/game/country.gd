@@ -36,9 +36,9 @@ const MIDDLE := 40.0            # a town this close to the middle of the map is 
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 300, "plateaus": 24, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
-const MOST_WOODS := 280         # taken over from the game's own land, so that a maker can still add some
+const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
 const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
 const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
 const MEET := 30.0              # a road joins another one if its end is this close to it

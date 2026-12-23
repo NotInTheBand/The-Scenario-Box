@@ -53,6 +53,10 @@ func path() -> String:
 	return ProjectSettings.globalize_path(folder)
 
 
+func has_helper() -> bool:
+	return FileAccess.file_exists(folder.path_join("server.js"))
+
+
 func turn_on() -> bool:
 	why = ""
 	for n in ["asks", "answers", "pictures"]:
@@ -60,12 +64,15 @@ func turn_on() -> bool:
 			why = "The folder %s can't be made." % path()
 			return false
 		_empty(n)
-	for file in [["tools.json", "tools.json"], ["server.js", "server.js"], ["letterbox.md", "CLAUDE.md"], ["letterbox.md", "AGENTS.md"]]:
+	for file in [["tools.json", "tools.json"], ["letterbox.md", "CLAUDE.md"], ["letterbox.md", "AGENTS.md"]]:
 		if not _write(file[1], FileAccess.get_file_as_string(home.path_join("assistant").path_join(file[0]))):
 			return false
 	_write("GUIDE.md", tools.guide)
-	_write(".mcp.json", JSON.stringify({"mcpServers": {"scenario-box": {"command": "node", "args": ["server.js"]}}}, "  "))
-	_make_extension()
+	# The helper is a download of its own, so that the Box holds no program. Whoever wants it here puts it into this folder.
+	if has_helper():
+		_write(".mcp.json", JSON.stringify({"mcpServers": {"scenario-box": {"command": "node", "args": ["server.js"]}}}, "  "))
+	else:
+		DirAccess.remove_absolute(folder.path_join(".mcp.json"))
 	on = true
 	_me = "%d-%d" % [OS.get_process_id(), get_instance_id()]
 	_beat()
@@ -104,29 +111,6 @@ func turn_off() -> void:
 
 func _exit_tree() -> void:
 	turn_off()
-
-
-## The extension for the Claude app: a zip with the same little program, which knows this folder.
-func _make_extension() -> void:
-	var list = JSON.parse_string(FileAccess.get_file_as_string(home.path_join("assistant/tools.json")))
-	var manifest := {
-		"manifest_version": "0.3", "name": "scenario-box", "display_name": "The Scenario Box", "version": str(list.version),
-		"description": "Lets Claude see and change the mission that is open in The Scenario Box's editor.",
-		"author": {"name": "The Scenario Box"}, "license": "GPL-3.0-only",
-		"server": {"type": "node", "entry_point": "server.js", "mcp_config": {
-			"command": "node", "args": ["${__dirname}/server.js"], "env": {"SCENARIO_BOX_LETTERBOX": path()}}},
-		"tools": list.tools.map(func(t: Dictionary) -> Dictionary: return {"name": t.name, "description": t.title}),
-		"compatibility": {"platforms": ["win32", "darwin", "linux"], "runtimes": {"node": ">=18.0.0"}},
-	}
-	var zip := ZIPPacker.new()
-	if zip.open(folder.path_join("scenario-box.mcpb")) != OK:
-		return
-	for file in [["manifest.json", JSON.stringify(manifest, "  ")], ["server.js", FileAccess.get_file_as_string(home.path_join("assistant/server.js"))],
-			["tools.json", FileAccess.get_file_as_string(home.path_join("assistant/tools.json"))]]:
-		zip.start_file(file[0])
-		zip.write_file(file[1].to_utf8_buffer())
-		zip.close_file()
-	zip.close()
 
 
 # --- Asks and answers

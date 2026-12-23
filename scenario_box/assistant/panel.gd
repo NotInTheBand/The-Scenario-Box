@@ -59,11 +59,11 @@ func _place() -> void:
 
 
 func _steps(all: VBoxContainer) -> void:
-	for one in [["app", link.path().path_join("scenario-box.mcpb")], ["code", link.path()]]:
-		all.add_child(look.paragraph(_say(one[0]), 6, 13, look.INK))
-		all.add_child(parts.button(_say("copy_" + one[0]), func() -> void:
-			DisplayServer.clipboard_set(one[1])
-			window.toast(_say("copied"), 2.0), "", one[1]))
+	all.add_child(look.paragraph(_say("app"), 8, 13, look.INK))
+	all.add_child(look.paragraph(_say("code"), 6, 13, look.INK))
+	all.add_child(parts.button(_say("copy_code"), func() -> void:
+		DisplayServer.clipboard_set(link.path())
+		window.toast(_say("copied"), 2.0), "", link.path()))
 
 
 func _changes(all: VBoxContainer) -> void:

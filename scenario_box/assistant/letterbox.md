@@ -6,7 +6,7 @@ The Scenario Box, a mod for the game Defilade, has an editor open on this PC. Th
 
 ## Asking without those tools
 
-With Node on this PC:
+If `server.js` is in this folder (the Claude helper, a download of its own) and Node is on this PC:
 
 ```
 node server.js look
@@ -14,7 +14,7 @@ node server.js ground '{"at": [120, -340], "view": true}'
 node server.js change - < my_change.json
 ```
 
-Without Node: write a file `asks/<any-name>.json` and read `answers/<the same name>.json` a moment later. Use a new name each time.
+Otherwise write a file `asks/<any-name>.json` and read `answers/<the same name>.json` a moment later. Use a new name each time.
 
 ```json
 { "tool": "look", "with": {} }

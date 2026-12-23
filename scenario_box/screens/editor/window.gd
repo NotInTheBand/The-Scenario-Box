@@ -73,6 +73,7 @@ var symbols: RefCounted
 var desk: RefCounted
 var hand: RefCounted
 var files: RefCounted
+var first_steps: RefCounted
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -106,6 +107,7 @@ var _map_foot: Control              # what is only of use on the map
 var _pick := {}                    # somebody is asked to click a thing on the map: {"kind", "text", "done"}
 var _count: Button
 var _walk: Button
+var _play: Button
 var _layers: VBoxContainer
 var _layer_rows := {}
 var _list: VBoxContainer
@@ -223,8 +225,11 @@ func _make_top() -> Control:
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
 	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
-	_walk = parts.main_button(_say("top.walk"), _walk_or_back)
+	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
+	_play = parts.main_button(_say("top.play"), play_it)
+	_play.tooltip_text = _say("top.play_tip")
+	row.add_child(_play)
 	return bar
 
 
@@ -383,6 +388,9 @@ func _make_right() -> Control:
 	_details.window = self
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
+	first_steps = scripts.first_steps.new()
+	first_steps.window = self
+	first_steps.setup()
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(_details)
 	_problem_box = look.column(0)
@@ -432,6 +440,8 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	edits.mark_saved()
 	link.tools.begin()
 	_fill_helper()
+	played = false
+	first_steps.begin()
 	_never_saved = not saved
 	_unkept = not saved
 	_mission_errors = -1
@@ -861,6 +871,7 @@ func _fill_top() -> void:
 		_works[one].disabled = not open or mode != "map"
 	_walk.text = _say("top.back" if mode != "map" else "top.walk")
 	_walk.disabled = not open or mode == "loading"
+	_play.disabled = not open or mode != "map"
 
 
 func _fill_layers() -> void:
@@ -1884,6 +1895,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		_let_go()
 		save()
 		return true
+	if event.keycode == KEY_F5:
+		play_it()
+		return true
 	if writing:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().gui_get_focus_owner().release_focus()
@@ -2456,6 +2470,47 @@ func _take_survey(survey: Dictionary) -> void:
 	_wait_check = 0.0
 
 
+# --- To a battle and back ------------------------------------------------------------------------
+
+## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
+func play_it() -> void:
+	if desk.edits == null or mode != "map" or _sheet != null or _picker != null or _empty != null:
+		return
+	_let_go()
+	hand.stop()
+	stop_picking()
+	_close_menu()
+	var made: Dictionary = files.to_play(desk.edits.scenario)
+	if not made.wrong.is_empty():
+		set_work("mission")
+		check()
+		_problem_box.visible = true
+		ask_people(_say("play.not_yet"), _in_our_words(str(made.wrong[0].text)), [[_say("walk.stay"), Callable()]])
+		return
+	keep()
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name()})
+
+
+# Back from the battle, or it never began.
+func _played(message: Dictionary) -> void:
+	if str(message.get("text", "")) != "":
+		ask_people(_say("play.failed"), str(message.text), [[_say("close"), Callable()]])
+		return
+	played = true
+	var text := _say("play.left", {"time": look.clock(message.seconds)})
+	if message.get("ended", false):
+		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
+	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
+	if not silent.is_empty():
+		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
+		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
+	refresh_all()
+	toast(text, 10.0)
+
+## Was it tried since it was opened?
+var played := false
+
+
 # --- To the walk view and back -------------------------------------------------------------------
 
 func _walk_or_back() -> void:
@@ -2497,6 +2552,8 @@ func hear(message: Dictionary) -> void:
 	if desk.edits == null:
 		return
 	match message.get("m"):
+		"played":
+			_played(message)
 		"settings", "rolled":
 			if _picker != null:
 				_picker.hear(message)

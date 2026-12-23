@@ -38,6 +38,7 @@ var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var is_ := Is.IDLE
+var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
 
 var _reader
 var _engine
@@ -143,6 +144,7 @@ func start(message: Dictionary) -> void:
 	_run += 1
 	var run := _run
 	_start = message.duplicate(true)
+	report = {}
 	told.emit({"m": "loading", "part": "checking", "share": 0.0})
 	if not _check():
 		return
@@ -176,21 +178,24 @@ func _check() -> bool:
 	if not field.menu_is_up():
 		_problem("A scenario can only be started from the main menu.")
 		return false
-	_reader = load_part.call("format/reader.gd").new()
-	_reader.words_list = words_list
-	_reader.absent = _start.get("absent", [])
-	var checker = load_part.call("format/checker.gd").new()
-	var good: bool = _reader.open(str(_start.get("pack", "")))
-	if good:
-		checker.setup(_reader, load_part)
-		checker.check()
-	else:
-		checker.r = _reader
-	# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
-	var wrong: Array = checker.stops(str(_start.get("scenario", ""))) if good else _reader.found
-	if not good or not wrong.is_empty():
-		_problem("This scenario has mistakes, so it can't be played.", wrong)
-		return false
+	# The editor hands over what it has open, already checked, because it may not be in a file yet.
+	_reader = _start.get("reader")
+	if _reader == null:
+		_reader = load_part.call("format/reader.gd").new()
+		_reader.words_list = words_list
+		_reader.absent = _start.get("absent", [])
+		var checker = load_part.call("format/checker.gd").new()
+		var good: bool = _reader.open(str(_start.get("pack", "")))
+		if good:
+			checker.setup(_reader, load_part)
+			checker.check()
+		else:
+			checker.r = _reader
+		# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
+		var wrong: Array = checker.stops(str(_start.get("scenario", ""))) if good else _reader.found
+		if not good or not wrong.is_empty():
+			_problem("This scenario has mistakes, so it can't be played.", wrong)
+			return false
 	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
@@ -1169,6 +1174,7 @@ func _all_left(then: String) -> void:
 
 func _let_go_of_engine() -> void:
 	if _engine != null:
+		report = _engine.report()
 		_engine.let_go()
 	_engine = null
 

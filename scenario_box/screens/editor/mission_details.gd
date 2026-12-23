@@ -184,6 +184,9 @@ func _mission() -> void:
 			DisplayServer.clipboard_set(path.replace("/", "\\") if OS.get_name() == "Windows" else path)
 			desk.tell(say("share.copied"))))
 	_all.add_child(look.gap(4))
+	if window.first_steps.hidden or window.played:
+		_all.add_child(parts.button(say("next.show"), window.first_steps.hide.bind(false)))
+		_all.add_child(look.gap(4))
 	_heading(say("info.keys"))
 	for i in range(1, 9):
 		window._details.key_line(say("mission.key_%d" % i))

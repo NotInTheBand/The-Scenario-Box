@@ -4,7 +4,7 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   next (title of the next mission) or missing, warning (about the saved war) or missing, may (false: the host decides),
-##   together (true: played with others, so all ways lead back to the lobby)
+##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
 
 signal chosen(what: String)
 
@@ -110,6 +110,8 @@ func _ready() -> void:
 		choices = ["page", "again", "menu"]
 	if ending.get("together", false):
 		choices = ["lobby"]
+	elif ending.get("testing", false):
+		choices = ["editor", "again"]
 	for i in choices.size():
 		var made: Button = look.button(look.say("end." + choices[i]), i == 0)
 		made.pressed.connect(func() -> void:

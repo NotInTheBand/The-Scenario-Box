@@ -18,6 +18,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _reader: RefCounted
 var _unknown := {}
+var _was_online := false   # a lobby was already there when our page or the editor opened
 
 
 func _mod_init(the_api) -> void:
@@ -81,11 +82,27 @@ func _part(path: String) -> GDScript:
 
 
 func _process(_seconds: float) -> void:
+	_make_room()
 	if screens.page_is_open() and menu.menu_is_back():
 		screens.close_page()
 	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
 	if editor.is_open() and not walk.is_open() and menu.menu_is_back():
 		editor.close()
+
+
+# An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
+# Maps and battles that we started ourselves don't count. What isn't saved is kept.
+func _make_room() -> void:
+	var online: bool = api.is_online_mp()
+	var called: bool = online and not _was_online
+	_was_online = online and _was_online
+	if walk.is_open() or battle.is_ != battle.Is.IDLE or not (called or api.is_in_match()):
+		return
+	if editor.is_open() or screens.page_is_open():
+		api.log_info("Closed the window of The Scenario Box, because a lobby or match began.")
+		editor.close()
+		screens.close_page()
+		menu.give_back()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -98,6 +115,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _open_page() -> void:
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
+	_was_online = api.is_online_mp()
 	var gone: Array = battle.field.missing()
 	screens.show_page(library.entries(_folders(), api.get_se().mods.keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
@@ -143,6 +161,7 @@ func _said(message: Dictionary) -> void:
 
 func _open_editor() -> void:
 	screens.close_page()
+	_was_online = api.is_online_mp()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
 

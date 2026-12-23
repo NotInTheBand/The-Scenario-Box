@@ -93,6 +93,8 @@ What to know before changing them:
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
 - The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
 - The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
+- `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
+- Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
 - After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 

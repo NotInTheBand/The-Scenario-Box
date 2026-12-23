@@ -124,6 +124,8 @@
   "map.hint.copy": "Click to place it, with Shift to place several. R turns, M mirrors, Esc stops.",
   "map.hint.walking": "Move with W A S D, look around with the right mouse button. Esc goes back to the map.",
   "map.hint.no_house": "There is no building of the map here.",
+  "map.hint.full": "There is no more room: {layer} can have at most {most}.",
+  "map.hint.ramps": "A plateau can have at most {most} ramps.",
   "map.hint.locked": "It is locked. Unlock it first.",
   "map.hint.now_yours": "This layer is yours from now on: {layer}.",
   "map.hint.all_yours": "All of the land is yours now. It stays as it is until you change it.",

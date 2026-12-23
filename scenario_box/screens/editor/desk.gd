@@ -12,6 +12,7 @@ signal told(text: String)
 signal menu_wanted(at: Vector2, p: Vector2)
 signal pointer_at(p: Vector2)
 
+const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
 const ORDER := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads",
@@ -328,12 +329,27 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	return made
 
 
+## Says so and gives false when a layer can't hold that much more.
+func has_room(which: String, more := 1) -> bool:
+	var n := which.trim_prefix(LAND)
+	var most := int(map_data.w.starts[1]) if n == "starts" else int(map_data.limits.get(n, 100))
+	if ids(which).size() + more <= most:
+		return true
+	edits.why = ""
+	tell(say("hint.full", {"layer": say("layer." + which), "most": most}))
+	return false
+
+
 func add_with_tool(at: Vector2) -> String:
+	if not has_room(tool.layer):
+		return ""
 	own(tool.layer)
 	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
 
 
 func add_line_with_tool(line: PackedVector2Array) -> void:
+	if not has_room(tool.layer):
+		return
 	var made := entry_with_tool(line)
 	edits.begin(say("do.add", {"what": kind_name(tool.layer, tool.kind)}))
 	own(tool.layer)
@@ -368,6 +384,8 @@ func change_house(house: Dictionary) -> void:
 		if map_data.middle_of("changes", edits.entry(id)).distance_to(Vector2(house.at[0], house.at[1])) < 2.0:
 			choose([id])
 			return
+	if not has_room("changes"):
+		return
 	var was := {}
 	for key in ["kind", "size", "sections", "facing", "floors"]:
 		if house.has(key):
@@ -493,6 +511,9 @@ func lock_thing(id: String, on: bool) -> void:
 func add_ramp(id: String, wide: float) -> void:
 	var line := points_of(id)
 	var all: Array = entry(id).get("ramps", []).duplicate(true)
+	if all.size() >= MOST_RAMPS:
+		tell(say("hint.ramps", {"most": MOST_RAMPS}))
+		return
 	var best := -1.0
 	var at := Vector2.ZERO
 	for i in line.size():
@@ -571,6 +592,10 @@ func lay_out(piece: Dictionary, degrees: int, mirrored: bool) -> RefCounted:
 
 
 func place_piece(piece: Dictionary, at: Vector2, degrees: int, mirrored: bool) -> Array:
+	for which in map_data.layers():
+		var more: int = map_data.layer_in({"map": piece}, which).size()
+		if more > 0 and not has_room(which, more):
+			return []
 	edits.begin(say("do.place", {"what": look.plain(piece.get("name", ""), 40)}))
 	for part in piece.get("country", {}) if piece.get("country") is Dictionary else {}:
 		if not piece.country[part].is_empty():

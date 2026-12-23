@@ -174,7 +174,8 @@ func _press_with_tool(event: InputEventMouseButton) -> void:
 			_new = desk.add_with_tool(at)
 			if _new == "":
 				desk.edits.cancel()
-				desk.tell(desk.edits.why)
+				if desk.edits.why != "":
+					desk.tell(desk.edits.why)
 				return
 			doing = "aim"
 
@@ -336,7 +337,8 @@ func _place_copy(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
 	var ids: Array = desk.place_piece(placing.piece, at, placing.turn, placing.mirrored)
 	if ids.is_empty():
-		desk.tell(desk.edits.why)
+		if desk.edits.why != "":
+			desk.tell(desk.edits.why)
 	elif not event.shift_pressed:
 		placing = {}
 		desk.choose(ids)

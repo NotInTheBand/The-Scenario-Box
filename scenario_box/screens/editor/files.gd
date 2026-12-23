@@ -8,6 +8,7 @@ extends RefCounted
 const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const PAGE := 30
+const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
@@ -100,7 +101,7 @@ func save(scenario: Dictionary) -> bool:
 	if folder == "" or not is_mine():
 		if not _make_pack(scenario):
 			return false
-	if not writer.save(_file(folder, name), scenario):
+	if not _write(folder, "scenarios/%s.json" % name, scenario):
 		why = "write"
 		return false
 	_date = FileAccess.get_modified_time(_file(folder, name))
@@ -115,26 +116,35 @@ func _make_pack(scenario: Dictionary) -> bool:
 	if DirAccess.make_dir_recursive_absolute(to.path_join("scenarios")) != OK:
 		why = "write"
 		return false
+	# What a stranger's pack.json says is never used as a file name: only the names that the reader let through.
 	var pack := {"format": 1, "languages": ["en"], "scenarios": [free]}
 	var texts := {}
 	if _reader != null:
 		# A copy of somebody's scenario keeps its people and its words. Pictures and voices stay behind.
-		for key in ["people", "languages"]:
-			if _reader.pack.has(key):
-				pack[key] = _reader.pack[key].duplicate(true)
+		if _reader.pack.get("people") is Dictionary:
+			pack["people"] = _reader.pack.people.duplicate(true)
 		texts = _reader.texts
-	DirAccess.make_dir_recursive_absolute(to.path_join("text"))
+		if not texts.is_empty():
+			pack.languages = texts.keys()
 	for language in pack.languages:
-		if not writer.save(to.path_join("text/%s.json" % language), texts.get(language, {})):
+		if not _write(to, "text/%s.json" % language, texts.get(language, {})):
 			why = "write"
 			return false
 	var mod := {"id": free, "name": title if title != "" else free, "version": "0.1", "depends": ["scenario_box"]}
-	if not writer.save(to.path_join("mod.json"), mod) or not writer.save(to.path_join("pack.json"), pack):
+	if not _write(to, "mod.json", mod) or not _write(to, "pack.json", pack):
 		why = "write"
 		return false
 	folder = to
 	name = free
 	return true
+
+
+# Nothing is ever written outside the maker's own pack, whatever a name looks like.
+func _write(to: String, path: String, data: Dictionary) -> bool:
+	var full := to.path_join(path)
+	if not to.begins_with(mine + "/") or full.simplify_path() != full or not full.begins_with(to + "/") or path.contains("\\") or path.contains(":"):
+		return false
+	return writer.save(full, data)
 
 
 # "Hold the village!" becomes hold_the_village, or hold_the_village_2 when there is one.
@@ -145,7 +155,8 @@ func _free_name(title: String) -> String:
 	while plain.contains("__"):
 		plain = plain.replace("__", "_")
 	plain = plain.trim_prefix("_").trim_suffix("_")
-	if plain == "" or not (plain[0] >= "a" and plain[0] <= "z"):
+	# Windows keeps names such as "con" and "nul" for itself.
+	if plain == "" or not (plain[0] >= "a" and plain[0] <= "z") or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("map_" + plain).trim_suffix("_")
 	var out := plain
 	var i := 2
@@ -186,7 +197,7 @@ func read_again() -> Dictionary:
 
 ## The frame has to be right before anything can be shown: which part isn't, in words. What is wrong inside
 ## a single thing stays, because the problem list names it and it can be mended in the window.
-static func wrong_shape(scenario: Dictionary) -> String:
+func wrong_shape(scenario: Dictionary) -> String:
 	var text := "\"%s\" has to hold named entries, written in { }."
 	for key in ["map", "sides", "places", "groups"]:
 		if not scenario.get(key, {}) is Dictionary:
@@ -203,7 +214,45 @@ static func wrong_shape(scenario: Dictionary) -> String:
 		for key in map.country:
 			if not map.country[key] is Dictionary:
 				return text % ("map.country." + str(key))
+	return _too_much(scenario)
+
+
+# A window with tens of thousands of roads would stand still, so such a file isn't opened. The maker may have
+# gone a little over what a battle allows, and has to be able to open that again and mend it. Hence twice as much.
+func _too_much(scenario: Dictionary) -> String:
+	var map: Dictionary = scenario.get("map", {})
+	var layers := {"places": scenario.get("places", {}), "groups": scenario.get("groups", {})}
+	for key in ["works", "buildings", "changes", "craters"]:
+		layers[key] = map.get(key, {})
+	for key in map.country if map.get("country") is Dictionary else {}:
+		layers[key] = map.country[key]
+	var all := 0
+	for layer in layers:
+		var called := str(layer).left(40)
+		var most := limit(layer)
+		if layers[layer].size() > most * 2:
+			return "There are %d entries in \"%s\", at most %d." % [layers[layer].size(), called, most]
+		for n in layers[layer]:
+			var entry: Variant = layers[layer][n]
+			if not entry is Dictionary:
+				continue
+			for key in entry:
+				if not entry[key] is Array:
+					continue
+				var fits := MOST_RAMPS if key == "ramps" else limit("path_points" if layer in ["places", "groups"] else "line_points")
+				if entry[key].size() > fits * 2:
+					return "\"%s\" in \"%s\" has %d entries in \"%s\", at most %d." % [str(n).left(40), called, entry[key].size(), str(key).left(40), fits]
+				all += entry[key].size()
+	if all > limit("map_points") * 2:
+		return "All lines and outlines together have %d points, at most %d." % [all, limit("map_points")]
 	return ""
+
+
+## How many of these a scenario may have.
+func limit(what: String) -> int:
+	if what == "starts":
+		return int(words_list.get("map", {}).get("starts", [2, 6])[1])
+	return int(words_list.get("limits", {}).get(what, 100))
 
 
 # --- Saving by itself ----------------------------------------------------------------------------

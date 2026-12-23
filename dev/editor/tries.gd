@@ -32,6 +32,7 @@ func run(part := "") -> void:
 	await _files()
 	await _walk()
 	await _large()
+	await _strangers()
 	await _hostile()
 
 
@@ -554,6 +555,60 @@ func _large() -> void:
 
 
 ## A file from a stranger, or one that somebody damaged by hand.
+## Packs made to do harm or to make the window stand still.
+func _strangers() -> void:
+	var good := {"format": 1, "version": "0.1", "title": "Trap", "about": "x", "map": {"code": "W2-X"}, "sides": {"west": {"led_by": "players"}}, "seats": {"first": {"title": "x", "side": "west"}}}
+	var folder: String = t.at.path_join("strange/trap")
+	w.files.writer.save(folder.path_join("mod.json"), {"id": "trap", "name": "Trap"})
+	w.files.writer.save(folder.path_join("text/en.json"), {"a": "b"})
+	w.files.writer.save(folder.path_join("scenarios/one.json"), good)
+	w.files.writer.save(folder.path_join("pack.json"), {"format": 1, "languages": ["en", "../../../victim", "../../../../victim"], "people": ["x"], "scenarios": ["one"]})
+	var victims: Array = [t.at.path_join("victim.json"), t.at.get_base_dir().path_join("victim.json")]
+	w.files.writer.save(victims[0], {"mine": 1})
+	w.open_file(folder, "one", true)
+	await t._wait(0.2)
+	ok("a pack with paths for languages can be opened as a copy", edits.scenario.title == "Trap")
+	w.save()
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("saving writes only into its own folder", w.is_saved() and JSON.parse_string(FileAccess.get_file_as_string(victims[0])) == {"mine": 1.0} and not FileAccess.file_exists(victims[1]))
+	ok("and takes over only what is right", pack.languages == ["en"] and not pack.has("people") and Array(DirAccess.get_files_at(w.files.folder.path_join("text"))) == ["en.json"])
+	for path in ["../x.json", "text/../../x.json", "a:b", "text\\x.json"]:
+		ok("no way out through %s" % path, not w.files._write(w.files.folder, path, {}))
+	DirAccess.remove_absolute(victims[0])
+
+	var roads := {}
+	for i in 30000:
+		roads["r%d" % i] = {"points": [[0, 0], [90, i % 700]]}
+	var ramps := []
+	for i in 40000:
+		ramps.append({"at": [0, 0], "width": 14})
+	var huge := {"30000 roads": {"roads": roads}, "40000 ramps": {"plateaus": {"p": {"outline": [[0, 0], [90, 0], [90, 90]], "level": 1, "ramps": ramps}}}}
+	for what in huge:
+		var one := good.duplicate(true)
+		one.map["country"] = huge[what]
+		w.files.writer.save(folder.path_join("scenarios/one.json"), one)
+		var before: String = str(edits.scenario.title)
+		var start := Time.get_ticks_msec()
+		w.show_start()
+		w.open_file(folder, "one", true)
+		await t._wait(0.1)
+		ok("%s aren't opened: %s (%d ms)" % [what, w.files.why, Time.get_ticks_msec() - start], w._sheet != null and w.files.why.contains(what.get_slice(" ", 0)) and w.files.why.contains("at most") and edits.scenario.title == before)
+		await t.key(KEY_ESCAPE)
+		w.files.writer.save(w.files.kept.path_join("new.json"), {"of": "", "name": "", "scenario": one})
+		ok("nor from what was kept", w.files.kept_new().is_empty())
+		DirAccess.remove_absolute(w.files.kept.path_join("new.json"))
+		start = Time.get_ticks_msec()
+		var pasted: Dictionary = desk.pieces.from_text(JSON.stringify({"format": 1, "name": "x", "country": huge[what]}))
+		ok("nor pasted: %s (%d ms)" % [pasted.found[0].text if not pasted.found.is_empty() else "", Time.get_ticks_msec() - start], pasted.piece.is_empty())
+	w.work_on(good.duplicate(true), true)
+	await t._wait(0.2)
+	for i in 500:
+		edits.add("craters", {"at": [i % 30, i / 30], "radius": 1})
+	ok("a full layer takes no more", not desk.has_room("craters") and desk.has_room("works"))
+	desk.take_tool("craters", "")
+	ok("and the tool says so", desk.add_with_tool(Vector2(5, 5)) == "" and edits.ids("craters").size() == 500 and w._toast.visible)
+
+
 func _hostile() -> void:
 	var tag := "[img]user://x.tres[/img]"
 	var bad := [null, 5, "x", [], {}, [1, "a"], 1e308, -1, tag, {"at": [1]}, [[0, 0]], true]

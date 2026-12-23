@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _end(code: int) -> void:
-	for folder in ["mine", "kept", "pieces"]:
+	for folder in ["mine", "kept", "pieces", "strange"]:
 		_empty(at.path_join(folder))
 	DirAccess.remove_absolute(at)
 	get_tree().quit(code)

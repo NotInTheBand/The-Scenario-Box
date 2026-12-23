@@ -1,0 +1,8 @@
+{
+  "scenario": "own_units",
+  "seed": 1,
+  "minutes": 5,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "won", "ran": ["part_1_look", "part_2_race", "part_3_duels"] }
+}

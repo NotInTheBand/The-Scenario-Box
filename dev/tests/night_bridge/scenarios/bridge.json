@@ -25,8 +25,12 @@
   "groups": {
     "platoon": { "side": "west", "units": ["rifles", "rifles"], "at": "road", "people": ["orlov"], "seat": "assault" },
     "gunners": { "side": "west", "units": ["mg"], "at": "road", "seat": "support" },
-    "guards": { "side": "east", "units": ["rifles:6"], "at": "bridge", "order": { "do": "hold", "place": "bridge" } },
-    "column": { "side": "east", "units": ["apc", "rifles"], "at": "ridge", "waits": true, "order": { "do": "attack", "place": "bridge" } }
+    "guards": { "side": "east", "units": ["guard"], "at": "bridge", "order": { "do": "hold", "place": "bridge" } },
+    "column": { "side": "east", "units": ["carrier", "old_guard:8"], "at": "ridge", "waits": true, "order": { "do": "attack", "place": "bridge" } }
+  },
+  "unit_types": {
+    "old_guard": { "from": "guard", "name": "@unit.old_guard", "skill": "elite", "health": 150, "accuracy": 130, "mark": "recon" },
+    "carrier": { "from": "apc", "name": "@unit.carrier", "health": 140, "model": "stryker" }
   },
   "goals": {
     "take_bridge": { "do": "take", "place": "bridge", "text": "@bridge.take" },

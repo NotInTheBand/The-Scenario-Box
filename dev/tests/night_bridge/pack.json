@@ -7,5 +7,8 @@
   "people": {
     "hale": { "name": "Capt. Hale", "side": "west", "voice": "radio" },
     "orlov": { "name": "Sgt. Orlov", "side": "west", "soldier": true, "if_dead": "hale" }
+  },
+  "unit_types": {
+    "guard": { "from": "rifles", "name": "@unit.guard", "men": ["rifleman", "gunner", "rifleman", "medic", "rifleman", "rifleman"], "skill": "veteran", "uniform": 3 }
   }
 }

@@ -1,6 +1,9 @@
 {
   "campaign.title": "Night Bridge",
   "campaign.about": "One platoon, one bridge, one night.",
+  "unit.guard": "Bridge guards",
+  "unit.old_guard": "Old Guard",
+  "unit.carrier": "Heavy carrier",
   "bridge.title": "The Bridge",
   "bridge.about": "Take the crossing before dawn and hold it.",
   "bridge.time": "04:10, east bank",

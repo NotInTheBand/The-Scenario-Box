@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET", "MADE-UP-CODE"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead"]
 const PARTS := {
 	"sides": ["led_by", "name"],
@@ -22,6 +22,7 @@ const PARTS := {
 	"endings": ["result", "title", "text"],
 	"people": PEOPLE,
 }
+const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
 const LINE := ["who", "say", "by", "look", "voice"]
 const KINDS_OF_TALK := ["story", "battle", "chatter"]
 const HOW := ["radio", "near", "shout", "thought"]
@@ -39,6 +40,7 @@ var _s := {}                # the scenario being checked
 var _file := ""
 var _used := {}             # text keys
 var _people := {}
+var _units := {}            # every word a group may use, see `units_for` in reader.gd
 var _remember := {}
 var _blanks := {}           # blanks of the own step being checked
 var _it := false            # whether "$it" means something here
@@ -63,7 +65,7 @@ func check() -> bool:
 	_complained = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "harmless_mods", "name"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name"])
 	if r.files.has("mod.json"):
 		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8())
 		var needs = mod.get("depends", []) if mod is Dictionary else []
@@ -77,6 +79,7 @@ func check() -> bool:
 	_people = _dict(r.pack, "people", "people")
 	for n in _people:
 		_person(n, _people, "people." + n)
+	_unit_types(_dict(r.pack, "unit_types", "unit_types"), {})
 	for lang in r.texts:
 		_file = "text/%s.json" % lang
 		for key in r.texts[lang]:
@@ -215,6 +218,8 @@ func _scenario(n: String) -> void:
 				_say("error", "%s.%s" % [part, e], "This has to be an entry with { }.")
 	for e in _part("people"):
 		_person(e, _people, "people." + e)
+	_unit_types(_part("unit_types"), _s)
+	_units = r.units_for(r.unit_types(_s))
 	_several("groups", "groups")
 	_several("places", "places")
 	_several("events", "events")
@@ -452,14 +457,97 @@ func _groups() -> void:
 			_say("warning", _seen["speaks:" + p], "\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out." % p)
 
 
+## Unit types of the pack, or of the scenario `s`, which can also build on those of the pack.
+func _unit_types(own: Dictionary, s: Dictionary) -> void:
+	var about: Dictionary = w.unit_types
+	var known: Array = TYPE + about.fields.keys()
+	var ready: Dictionary = r.unit_types(s)
+	var all: Dictionary = r.pack.unit_types.duplicate() if r.pack.get("unit_types") is Dictionary else {}
+	all.merge(own, true)
+	if all.size() > r.limit("unit_types", 60):
+		_say("error", "unit_types", "There are %d unit types, at most %d." % [all.size(), r.limit("unit_types", 60)])
+		return
+	for n in own:
+		var at := "unit_types.%s" % str(n).left(60)
+		if not r.is_name(n):
+			_say("error", at, "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % str(n).left(60))
+			continue
+		if w.units.has(n):
+			_say("error", at, "The unit \"%s\" comes with the Box. Give yours another name." % n)
+			continue
+		var t := _entry(own, n, at)
+		_unknown(at, t, known)
+		if t.has("about"):
+			_text(at + ".about", t.about)
+		if t.has("name"):
+			_text(at + ".name", t.name)
+		elif not _named_above(t, all):
+			_say("error", at + ".name", "Text is missing here.")
+		if not _known(at + ".from", t.get("from"), _both_of(w.units, all), "unit"):
+			continue
+		if not ready.has(n):
+			_say("error", at + ".from", "This doesn't lead to a unit of the Box. Either it goes in a circle, or there are more than %d steps, or a unit on the way has a mistake." % about.deep)
+			continue
+		for f in about.fields:
+			if t.has(f):
+				_type_field("%s.%s" % [at, f], t[f], f, ready[n])
+		if t.has("rockets") and not _has_launcher(ready[n]):
+			_say("warning", at + ".rockets", "Nobody in this unit has a launcher, so this does nothing.")
+
+
+func _named_above(t: Dictionary, all: Dictionary) -> bool:
+	for i in int(w.unit_types.deep):
+		t = _entry(all, t.get("from"))
+		if t.has("name"):
+			return true
+	return false
+
+
+func _type_field(at: String, value, field: String, type: Dictionary) -> void:
+	var f: Dictionary = w.unit_types.fields[field]
+	if not ("vehicles" if type.vehicle else "men") in f["for"]:
+		_say("error", at, "Only %s can have this." % ("men" if type.vehicle else "vehicles"))
+		return
+	match f.type:
+		"percent", "number":
+			if not _is_number(value) or value < f.least or value > f.most or (f.type == "number" and not _is_whole(value)):
+				_say("error", at, "This has to be a %s from %d to %d.%s" % ["number" if f.type == "percent" else "whole number", f.least, f.most,
+					" It is a percentage: 100 is the normal unit." if f.type == "percent" else ""])
+		"skill":
+			_known(at, value, w.skills, "skill")
+		"yes_no":
+			_yes_no(at, value)
+		"mark":
+			_known(at, value, _as_set(w.unit_types.marks), "mark")
+		"model":
+			if _known(at, value, w.unit_types.models, "vehicle") and w.unit_types.models[value] != type.unit:
+				_say("error", at, "This vehicle is made from \"%s\", so \"from\" has to lead there." % w.unit_types.models[value])
+		"roles":
+			var men := 0
+			var good := value is Array
+			for role in _list(value, at):
+				if not _known(at, role, w.unit_types.roles, "role"):
+					good = false
+				else:
+					men += int(w.unit_types.roles[role].men)
+			if good and (men < 1 or men > r.limit("men_in_type", 12)):
+				_say("error", at, "A unit has between 1 and %d men, and these are %d." % [r.limit("men_in_type", 12), men])
+
+
+func _has_launcher(type: Dictionary) -> bool:
+	if not type.has("roles"):
+		return type.unit == "at"
+	return type.roles is Array and type.roles.any(func(role): return role is String and w.unit_types.roles.get(role, {}).get("launcher", false))
+
+
 func _unit(at: String, u) -> int:
 	if not u is String:
 		_say("error", at, "A unit is written as \"rifles\" or \"rifles:6\".")
 		return 0
 	var kind: String = u.get_slice(":", 0)
-	if not _known(at, kind, w.units, "unit"):
+	if not _known(at, kind, _units, "unit"):
 		return 0
-	var unit: Dictionary = w.units[kind]
+	var unit: Dictionary = _units[kind]
 	if u.contains(":"):
 		var count: String = u.get_slice(":", 1)
 		if unit.get("vehicle", false):
@@ -472,7 +560,7 @@ func _unit(at: String, u) -> int:
 
 
 func _has_vehicle(g: Dictionary) -> bool:
-	return g.get("units") is Array and g.units.any(func(u): return u is String and w.units.get(u, {}).get("vehicle", false))
+	return g.get("units") is Array and g.units.any(func(u): return u is String and _units.get(u, {}).get("vehicle", false))
 
 
 func _talk(at: String, t: Dictionary) -> void:

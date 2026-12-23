@@ -107,6 +107,38 @@ The `do` of an order.
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
 
+## Unit types
+
+What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [format.md](format.md#unit-types-in-packjson-or-in-a-scenario). In percent, 100 is the normal unit.
+
+| Field | Meaning | For | It can be |
+| --- | --- | --- | --- |
+| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent |
+| `speed` | How fast it moves | men and vehicles | 50 to 150 percent |
+| `skill` | How experienced the men or the crew are | men and vehicles | a skill |
+| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false |
+| `men` | Who is in it, from the first to the last | men | a list of roles, 1 to 12 men |
+| `uniform` | Which of the side's uniforms everybody wears | men | 1 to 5 |
+| `mark` | The sign on the map | men | a mark |
+| `sight` | How far they see | men | 25 to 200 percent |
+| `accuracy` | How closely they shoot | men | 50 to 400 percent |
+| `fire_rate` | How fast they shoot | men | 40 to 250 percent |
+| `damage` | How much their bullets do | men | 25 to 300 percent |
+| `reaction` | How quickly they react | men | 25 to 400 percent |
+| `nerve` | How well they bear being shot at | men | 50 to 300 percent |
+| `aggression` | How eager they are to attack | men | 0 to 200 percent |
+| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent |
+| `magazines` | Spare magazines for each man | men | 0 to 40 |
+| `grenades` | Hand grenades for each man | men | 0 to 12 |
+| `smokes` | Smoke grenades for each man | men | 0 to 6 |
+| `rockets` | Rockets for each man with a launcher | men | 1 to 12 |
+| `model` | Which vehicle it is, for either side | vehicles | a vehicle |
+
+- **Roles:** `rifleman`: Rifleman. `gunner`: Machine gunner. `marksman`: Marksman. `medic`: Medic. `support`: Support. `rocket`: Man with an anti-tank rocket launcher. `anti_air`: Man with an anti-aircraft launcher. `engineer`: Engineer. `drone`: Drone operator. `mortar`: Mortar, two men. `missile`: Anti-tank missile, two men. `sniper`: Sniper and spotter, two men.
+- **Skills,** from the lowest: `green`: As new men are. `trained`: Knows the basics. `seasoned`: Has been in several fights. `veteran`: Has seen nearly everything. `elite`: The highest.
+- **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
+- **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
+
 ## Things on the map
 
 How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
@@ -156,6 +188,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | What | At most |
 | --- | --- |
 | file kb | 2048 |
+| unit types | 60 |
+| men in type | 12 |
 | text letters | 600 |
 | name letters | 48 |
 | groups | 200 |

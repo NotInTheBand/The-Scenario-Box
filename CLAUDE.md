@@ -24,7 +24,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. Run it after every change to that list. `assistant_guide.py` puts the same list into `scenario_box/assistant-guide.md`, so run that too. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `docs/`: what several parts have to agree on. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
-- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first three are in `test_range/`.
+- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
 - `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
 - `project.godot`: only there so that Godot can run the checks from this folder.
@@ -68,6 +68,8 @@ What to know before changing them:
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
 - `game/field.gd` is the only file that calls the game during a battle. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
+- `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.
+- A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
@@ -77,7 +79,7 @@ What to know before changing them:
 - The survey and the walk view get scenarios that no checker has seen. So `usable` in `country.gd` keeps only as much as `words.json` allows, and what would keep the game busy for long (winding rivers, dozens of bridges) is left out and named in `problems`.
 - What isn't drawn stays as the code made it, unless something drawn is in its way or changes where it belongs. So the order in `draw` matters.
 - `dev/tests/country.gd` tries what works without the game. The rest was tried outside the repository, never in the real game (December 2026).
-- Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding and `again` on the same ground are the ones to look at first.
+- Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding, `again` on the same ground and unit types (the test battle `own_units`) are the ones to look at first.
 
 ## Changing the map
 

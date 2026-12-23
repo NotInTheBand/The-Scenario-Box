@@ -61,6 +61,8 @@ var factions := [0, 1]
 
 var _scripts := {}
 var _generals := []
+var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
+var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
 var _falling := []        # shells still to come: {at: battle time, place, size}
 
 
@@ -151,6 +153,7 @@ func start(code: String, words: String, first := 0, second := 1) -> bool:
 	await g._settle_first_frames()
 	if is_instance_valid(card):
 		card.queue_free()
+	_ours = g.sandbox
 	if not is_open():
 		return false
 	g._open_pause_menu()
@@ -168,7 +171,7 @@ func own_ending(ours: bool) -> void:
 ## Whether our battle is still the one on the field.
 func is_open() -> bool:
 	var g := game()
-	return g != null and is_instance_valid(g) and is_instance_valid(g.sandbox) and g.arena != null
+	return g != null and is_instance_valid(g) and is_instance_valid(g.sandbox) and is_same(g.sandbox, _ours) and g.arena != null
 
 
 func _no_armies() -> Array:
@@ -196,7 +199,8 @@ func hide_tools() -> void:
 				layer.set_process(false)
 				layer.set_process_input(false)
 	if is_instance_valid(sb.get("_marks")):
-		sb._marks.visible = false
+		_marks = sb._marks
+		_marks.visible = false
 
 
 ## Lets the battle begin. Nobody has orders of their own: every side stays where it is.
@@ -634,6 +638,7 @@ func clear() -> void:
 	var sb = script("modes/sandbox.gd").new()
 	sb.name = "Sandbox"
 	g.sandbox = sb
+	_ours = sb
 	g.add_child(sb)
 	sb.setup(g)
 	g._spawn_round()
@@ -653,6 +658,7 @@ func leave() -> void:
 
 ## What has to be undone also when the player left through the game's own menu.
 func give_back() -> void:
+	_take_marks()
 	_generals.clear()
 	_falling.clear()
 	own_ending(false)
@@ -670,9 +676,9 @@ func _let_go() -> void:
 
 # The marks of the tools for placing units go with the battle.
 func _take_marks() -> void:
-	var sb = game().sandbox
-	if is_instance_valid(sb) and is_instance_valid(sb.get("_marks")):
-		sb._marks.queue_free()
+	if is_instance_valid(_marks):
+		_marks.queue_free()
+	_marks = null
 
 
 func menu_is_up() -> bool:

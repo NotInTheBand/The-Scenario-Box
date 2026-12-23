@@ -5,6 +5,8 @@ extends RefCounted
 ## read(text)   -> {"events", "own_steps", "values", "lines", "found"}. Use the result only if `found` is empty.
 ## write(parts) -> text. Whatever has no form of its own is written as json("..."), so nothing is lost.
 
+# Control characters, which a text can hold only as a number, such as \007.
+const CONTROL := "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000a\u000b\u000c\u000d\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f"
 const RESERVED := ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not",
 	"or", "repeat", "return", "then", "true", "until", "while"]
 const OWN := ["event", "event_json", "own_step_json", "value", "value_json", "json", "all", "any", "number", "switch", "word", "math", "ipairs", "on", "_", "it", "seen", "seen_at"]
@@ -268,7 +270,11 @@ func _string(text: String, at: int, line: int) -> Array:
 					while digits.length() < 3 and text.substr(i, 1).is_valid_int():
 						digits += text[i]
 						i += 1
-					out.append(String.chr(maxi(1, digits.to_int())))
+					var which := maxi(1, digits.to_int())
+					if which > 31 and which != 127:
+						_say(line, "\\%s isn't needed in a text." % digits, "Write the letter or sign itself.")
+						return []
+					out.append(CONTROL[which - 1 if which < 32 else -1])
 				else:
 					_say(line, "\\%s has no meaning in a text." % e, "For a backslash write \\\\.")
 					return []
@@ -1705,6 +1711,16 @@ static func _number(v) -> String:
 
 static func _quoted(text: String) -> String:
 	var out := PackedStringArray()
-	for c in text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t"):
-		out.append(c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0))
+	for c in text:
+		match c:
+			"\\", "\"":
+				out.append("\\" + c)
+			"\n":
+				out.append("\\n")
+			"\r":
+				out.append("\\r")
+			"\t":
+				out.append("\\t")
+			_:
+				out.append(c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0))
 	return "\"%s\"" % "".join(out)

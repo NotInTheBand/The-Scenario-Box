@@ -30,7 +30,8 @@ func reader_for(folder: String, absent := []) -> RefCounted:
 
 
 ## After a battle: how it ended.
-func remember(id: String, scenario: String, ending: String, won: bool, seconds: float) -> void:
+## False if it couldn't be written down. What was there before is still there then.
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float) -> bool:
 	_read_progress()
 	var key := id + "/" + scenario
 	var p: Dictionary = _progress.get(key, {"times": 0, "won": false, "best": 0.0, "endings": []})
@@ -41,12 +42,8 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 		p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
 		p.won = true
 	_progress[key] = p
-	DirAccess.make_dir_recursive_absolute(progress_file.get_base_dir())
-	var f := FileAccess.open(progress_file + ".part", FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(_progress, "\t"))
-		f.close()
-		DirAccess.rename_absolute(progress_file + ".part", progress_file)
+	# The writer swaps the file only when the new one is whole, so a full disk doesn't cost what was there.
+	return load_part.call("format/writer.gd").new().save(progress_file, _progress)
 
 
 func _pack(place: Dictionary, installed: Array) -> Array:
@@ -55,29 +52,36 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	var checker = load_part.call("format/checker.gd").new()
 	reader.absent = place.get("absent", [])
 	if not reader.open(place.folder):
-		return [_broken(place, reader)]
+		return [_broken(place, reader.found)]
 	_speak(reader)
 	checker.setup(reader, load_part)
 	checker.check()
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
-	var wrong := {}
-	for f in reader.found:
-		if f.level == "error":
-			var n: String = f.file.get_file().get_basename() if f.file.begins_with("scenarios/") else ""
-			wrong[n] = wrong.get(n, []) + ["%s: %s" % [f.file, f.text]]
 	var needs := _needs(place.folder)
 	var lacks := needs.filter(func(id): return not id in installed)
 	var out := []
+	var broken: Array = reader.found.filter(func(f): return f.level == "error").map(func(f): return checker.scenario_of(f.file))
 	for n in reader.scenarios:
 		var s: Dictionary = reader.scenarios[n]
-		var problems: Array = wrong.get("", []) + wrong.get(n, [])
+		var problems: Array = checker.stops(n).map(_told)
 		for id in lacks:
 			problems.append("It needs the mod \"%s\", which isn't there or is off." % id)
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
 		out.back()["lacks"] = lacks
-	return out if not out.is_empty() or wrong.is_empty() else [_broken(place, reader)]
+	# One whose file can't be read at all is named, too.
+	for n in broken:
+		if n != "" and not reader.scenarios.has(n) and not out.any(func(e): return e.scenario == n):
+			out.append(_broken(place, checker.stops(n), n))
+	if out.is_empty():
+		var left_out: Array = reader.found.filter(func(f): return f.level == "error" or checker.scenario_of(f.file) != "")
+		return [_broken(place, left_out)] if not left_out.is_empty() else []
+	return out
+
+
+static func _told(f: Dictionary) -> String:
+	return "%s: %s" % [f.file, f.text]
 
 
 func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
@@ -91,7 +95,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if s.has("minutes"):
 		e["minutes"] = int(s.minutes)
 	if s.has("tried_with"):
-		e["players"] = s.tried_with
+		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
 	e["plan"] = {"id": place.name + "/" + n, "places": s.get("places", {}), "groups": s.get("groups", {}), "side": _side(s), "goals": _goal_places(s)}
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():
@@ -99,9 +103,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	return e
 
 
-func _broken(place: Dictionary, reader) -> Dictionary:
-	var e := {"pack": place.folder, "scenario": "", "title": place.get("title", place.name), "about": "", "group": place.name, "mods": [],
-		"problems": reader.found.map(func(f): return "%s: %s" % [f.file, f.text])}
+func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:
+	var e := {"pack": place.folder, "scenario": scenario, "title": scenario if scenario != "" else place.get("title", place.name), "about": "", "group": place.name, "mods": [],
+		"problems": found.map(_told)}
 	if place.has("received"):
 		e["received"] = place.received
 	return e

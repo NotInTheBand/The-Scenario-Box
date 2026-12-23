@@ -423,7 +423,7 @@ func key(event: InputEventKey) -> bool:
 	# Simply typing while a step is chosen looks for the next one.
 	if not ctrl and not event.alt_pressed and event.unicode >= 97 and event.unicode <= 122 and not steps.is_empty():
 		add_after(steps[0])
-		window.blank._find.text = char(event.unicode)
+		window.blank._find.text = "abcdefghijklmnopqrstuvwxyz"[event.unicode - 97]
 		window.blank._find.caret_column = 1
 		window.blank._fill()
 		return true

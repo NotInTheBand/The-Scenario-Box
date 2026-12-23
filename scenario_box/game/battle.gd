@@ -186,8 +186,10 @@ func _check() -> bool:
 		checker.check()
 	else:
 		checker.r = _reader
-	if not good or checker.errors() > 0:
-		_problem("This scenario has mistakes, so it can't be played.", _reader.found)
+	# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
+	var wrong: Array = checker.stops(str(_start.get("scenario", ""))) if good else _reader.found
+	if not good or not wrong.is_empty():
+		_problem("This scenario has mistakes, so it can't be played.", wrong)
 		return false
 	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
 	if _s.is_empty():

@@ -44,7 +44,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/map.gd` does the same for maps, and `dev/tests/manager.gd` for the files shared with our mod manager. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, and `dev/tests/manager.gd` for the files shared with our mod manager. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
 
@@ -64,6 +64,8 @@ What to know before changing them:
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
+- The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
+- Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 
 ## Maps
 
@@ -75,6 +77,7 @@ What to know before changing them:
 
 ## Battles
 
+- What keeps a scenario from being played is asked in one place, `stops` in `checker.gd`: its own mistakes and those outside of all scenarios. Page and battle both use it, so they never disagree.
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
 - `_mod_unload` in `main.gd` runs when the mod is switched off or reloaded in a running game, and we are freed right after it. So whatever takes something from the game or the player needs a `let_go` that gives it back at once, without waiting for a frame. When the game closes it does nothing.
 - The page finds packs in the mods folders by itself, because DefiladeSE only looks at the start and on Reload Mods. Packs with a script of their own wait for DefiladeSE.
@@ -89,6 +92,7 @@ What to know before changing them:
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
+- `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.

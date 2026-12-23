@@ -4,6 +4,8 @@ extends RefCounted
 
 const WIDE := 120
 const DEEP := 40
+# Control characters. Godot leaves some of them as they are, which other programs refuse.
+const CONTROL := "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000a\u000b\u000c\u000d\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f"
 
 var why := ""
 
@@ -77,10 +79,9 @@ static func _value(v, deep: int) -> String:
 	return JSON.stringify(v)
 
 
-# Godot leaves some control characters as they are, which other programs refuse.
 static func _quoted(text: String) -> String:
 	var out := JSON.stringify(text)
-	for i in range(1, 32):
-		if out.contains(char(i)):
-			out = out.replace(char(i), "\\u%04x" % i)
+	for c in CONTROL:
+		if out.contains(c):
+			out = out.replace(c, "\\u%04x" % c.unicode_at(0))
 	return out

@@ -780,6 +780,25 @@ func _assistant() -> void:
 	ok("a spot that isn't there is refused", got.ok == false and got.text.contains("do.7.place"))
 	await ask("take_back")
 
+	# Triggers as text, and unit types.
+	var text := "-- He is avenged\nevent(\"riker_dies\", {\n  when = dead(\"riker\"),\n  run = function(e)\n    wait(5)\n    order(\"patrol\", \"attack\", \"command_post\")\n    alarmed = true\n  end,\n})\n"
+	got = await ask("change", {"what": "They wait a moment", "do": [{"script": "alarmed = false\n" + text}]})
+	ok("a trigger can be sent as a script", got.ok and edits.entry("events.riker_dies").do.size() == 3 and edits.entry("values.alarmed") != null and edits.entry("events.alarm") != null)
+	got = await ask("read", {"ids": ["events.riker_dies"], "script": true})
+	ok("and comes back the same", got.ok and got.text.strip_edges() == text.strip_edges())
+	got = await ask("change", {"what": "x", "do": [{"script": text.replace("\"command_post\"", "\"comand_post\"")}]})
+	ok("a wrong name is told with its line", got.ok == false and got.text.contains("line 6 of your script") and got.text.contains("command_post"))
+	got = await ask("change", {"what": "x", "do": [{"script": text.replace("wait(5)", "wait(5")}]})
+	ok("and a slip in the script, too", got.ok == false and got.text.contains("line "))
+	w.link.tools.unfinished = {"events.riker_dies": true}
+	got = await ask("change", {"what": "x", "do": [{"script": text}]})
+	ok("not while the maker writes the same one", got.ok == false and got.text.contains("writing the script"))
+	w.link.tools.unfinished = {}
+	got = await ask("change", {"what": "Lookouts of our own", "do": [{"put": "unit_types.night_eyes", "as": {"from": "recon", "name": "Night eyes", "sight": 150}}, {"set": "groups.lookout", "to": {"units": ["night_eyes"]}}, {"rename": "unit_types.night_eyes", "name": "owls"}]})
+	ok("it makes a unit type and uses it", got.ok and edits.entry("groups.lookout").units == ["owls"] and edits.entry("unit_types.owls").sight == 150)
+	await ask("take_back")
+	await ask("take_back")
+
 	# Both at the same time.
 	edits.change("places.camp", {"radius": 44})
 	got = await ask("change", {"what": "A larger camp", "do": [{"set": "places.camp", "to": {"radius": 50}}]})
@@ -858,7 +877,7 @@ func _bad_asks() -> void:
 			{"what": "x", "do": [{"move": "places.camp", "by": "far"}]}, {"what": "x", "do": [{"turn": "places.camp", "degrees": "left"}]},
 			{"what": "x", "do": [{"put": "places.a", "as": {"at": "here"}}]}, {"what": "x", "do": [{"put": "groups.a", "as": {"side": [], "units": {}, "at": 4}}]},
 			{"what": "x", "do": [{"put": "works.a", "as": {"kind": [], "points": 3}}]}, {"what": "x", "do": [{"put": "country.woods.a", "as": {"outline": [[0, 0]]}}]},
-			{"what": "x", "do": [{"put": "stages", "as": {"a": 1}}]}, {"what": "x", "do": [{"put": "events.a", "as": {"when": 3, "do": 4}}]},
+			{"what": "x", "do": [{"put": "stages", "as": {"a": 1}}]}, {"what": "x", "do": [{"script": 4}]}, {"what": "x", "do": [{"script": ""}]}, {"what": "x", "do": [{"script": "os.exit()"}]}, {"what": "x", "do": [{"script": "x = 1", "drop": "events.alarm"}]}, {"what": "x", "do": [{"put": "events.a", "as": {"when": 3, "do": 4}}]},
 			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]}]:
 		var got := await ask("change", with)
 		if got.get("ok") != false:

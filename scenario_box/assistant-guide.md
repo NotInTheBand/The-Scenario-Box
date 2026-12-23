@@ -11,6 +11,7 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 - [A whole mission to copy](#a-whole-mission-to-copy)
 - [The files](#the-files)
 - [Events: when and do](#events-when-and-do)
+- [Triggers as a script](#triggers-as-a-script)
 - [Goals and endings](#goals-and-endings)
 - [People and talks](#people-and-talks)
 - [Groups, orders and who leads them](#groups-orders-and-who-leads-them)
@@ -231,6 +232,32 @@ Switches and numbers for what the mission has to remember:
 
 Set them with `{ "set": "alarm", "to": true }` and `{ "add": "waves", "by": 1 }`, read them with `{ "value": "alarm" }` and `{ "value": "waves", "at_least": 2 }`.
 
+## Triggers as a script
+
+In the open editor, triggers can also be written as text, in a small part of Lua. It is read once and becomes the same events. It never runs. Use whichever is easier: the script for a trigger with many steps or one your person wants to read along, `put` and `set` for a small change.
+
+```lua
+-- They come for their commander
+event("riker_dies", {
+  when = dead("riker") and not gone("patrol"),
+  stays_true = 2,
+  run = function(e)
+    talk("riker_is_down")
+    order("patrol", "attack", "command_post", { and_wait = true })
+    wait(10)
+    alarm = true
+  end,
+})
+```
+
+- **In brackets:** first the thing itself, then the fields that a word needs, in the order of the list below, then the first of those with a `?`. All others in a last `{ name = value }`. If in doubt, write the names.
+- **Names stand in quotes.** Only values, blanks and results stand without.
+- **Lua keeps some words,** so `end` is `end_battle("won")`, the step `event` is `switch_event("x", true)`, the field `for` is `seconds`, `do` is `action`, and `repeat` of an event is `again = { rest = 60 }`.
+- **Times** are seconds or `"1:30"`. `e.who` is `$it`.
+- **Values:** outside of events, `alarm = false` or `waves = number(0, { least = 0, most = 5 })` makes one. Inside, `waves = waves + 1` changes it. Conditions compare them: `waves >= 3`.
+- **Not there:** tables that change, texts put together, functions inside of steps, `repeat ... until`. `if`, loops and sums are read, but the checker still refuses them.
+- `read` with `"script": true` shows how any trigger looks, and complaints name the line.
+
 ## Goals and endings
 
 A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
@@ -262,7 +289,16 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 
 **The other person says the very same words.** "I told her you'd come" turns into nonsense when she is the one who says it. In lines of someone who can die, avoid "I" with a story behind it, and in all lines be careful with names of people who may be dead by then.
 
-A named person is one of the men in their group's units, the first name the first man. A group needs at least as many men as it has names. To choose what someone carries, or to make them tougher, give them a group with a [unit type of your own](#your-own-unit-types).
+A named person is one of the men in their group's units, the first name the first man. A group needs at least as many men as it has names.
+
+**To choose what someone carries, or to make them tougher,** give them a `class`: a [unit type of your own](#your-own-unit-types), or a word from the list of units. Then they are one man more than the group's `units`, the first man of that type:
+
+```json
+"unit_types": { "commander": { "from": "rifles", "name": "@unit.commander", "men": ["marksman"], "skill": "veteran", "health": 150 } },
+"people": { "riker": { "name": "Cdr. Riker", "side": "east", "soldier": true, "class": "commander" } }
+```
+
+A `class` can't be a vehicle, and its first man can't be a `sniper`, `mortar` or `missile`, because those come in pairs.
 
 A talk is a list of lines. `by` is `radio`, `near`, `shout` or `thought`. Its `kind` decides what happens when there is much going on:
 
@@ -317,7 +353,7 @@ When the units in the list don't fit, make one from them. Write only what differ
 ```json
 "unit_types": {
   "guard": { "from": "rifles", "name": "@unit.guard", "men": ["gunner", "medic", "rifleman", "rifleman"], "skill": "seasoned" },
-  "riker": { "from": "guard", "name": "@unit.riker", "men": ["rifleman"], "skill": "elite", "health": 200 }
+  "old_guard": { "from": "guard", "name": "@unit.old_guard", "skill": "elite", "health": 150 }
 }
 ```
 
@@ -459,7 +495,7 @@ These hold named entries, each with:
 | `endings` | `result`, `title`, `text` |
 | `own_steps` | `blanks`, `do` |
 | `unit_types` | `from`, `name`, `about`, and what differs, see [Unit types](#unit-types). Also in `pack.json`, for all missions |
-| `people` | `name`, `side`, `soldier`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
+| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
@@ -610,35 +646,37 @@ The `do` of an order.
 
 ### Unit types
 
-What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [Your own unit types](#your-own-unit-types). In percent, 100 is the normal unit.
+What an entry under `unit_types` may change, beside `from`, `name` and `about`. How they work is in [Your own unit types](#your-own-unit-types). In percent, 100 is the normal unit. What isn't written stays as in `from`.
 
-| Field | Meaning | For | It can be |
-| --- | --- | --- | --- |
-| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent |
-| `speed` | How fast it moves | men and vehicles | 50 to 150 percent |
-| `skill` | How experienced the men or the crew are | men and vehicles | a skill |
-| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false |
-| `men` | Who is in it, from the first to the last | men | a list of roles, 1 to 12 men |
-| `uniform` | Which of the side's uniforms everybody wears | men | 1 to 5 |
-| `mark` | The sign on the map | men | a mark |
-| `sight` | How far they see | men | 25 to 200 percent |
-| `accuracy` | How closely they shoot | men | 50 to 400 percent |
-| `fire_rate` | How fast they shoot | men | 40 to 250 percent |
-| `damage` | How much their bullets do | men | 25 to 300 percent |
-| `reaction` | How quickly they react | men | 25 to 400 percent |
-| `nerve` | How well they bear being shot at | men | 50 to 300 percent |
-| `aggression` | How eager they are to attack | men | 0 to 200 percent |
-| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent |
-| `magazines` | Spare magazines for each man | men | 0 to 40 |
-| `grenades` | Hand grenades for each man | men | 0 to 12 |
-| `smokes` | Smoke grenades for each man | men | 0 to 6 |
-| `rockets` | Rockets for each man with a launcher | men | 1 to 12 |
-| `model` | Which vehicle it is, for either side | vehicles | a vehicle |
+| Field | Meaning | For | It can be | Such as |
+| --- | --- | --- | --- | --- |
+| `health` | How much it takes. More doesn't stop a shot that destroys a vehicle at once | men and vehicles | 25 to 250 percent | `150` |
+| `speed` | How fast it moves | men and vehicles | 50 to 150 percent | `120` |
+| `skill` | How experienced the men or the crew are. For men it already changes how they shoot, see and react, and the percentages below count from there | men and vehicles | a skill | `"veteran"` |
+| `special` | Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing | men | true or false | `true` |
+| `men` | Who is in it, from the first to the last. If a group asks for more, the rest are riflemen | men | a list of roles, 1 to 12 men | `["gunner", "medic", "rifleman", "rifleman"]` |
+| `uniform` | Which of the side's uniforms everybody wears. Without it, a mix as usual | men | 1 to 5 | `3` |
+| `mark` | The sign on the map. Without it, the game chooses one | men | a mark | `"recon"` |
+| `sight` | How far they see | men | 25 to 200 percent | `130` |
+| `accuracy` | How closely they shoot | men | 50 to 400 percent | `150` |
+| `fire_rate` | How fast they shoot | men | 40 to 250 percent | `120` |
+| `damage` | How much their bullets do | men | 25 to 300 percent | `120` |
+| `reaction` | How quickly they react | men | 25 to 400 percent | `150` |
+| `nerve` | How well they bear being shot at | men | 50 to 300 percent | `150` |
+| `aggression` | How eager they are to attack | men | 0 to 200 percent | `130` |
+| `discipline` | How well they hold their fire and their place | men | 0 to 200 percent | `130` |
+| `magazines` | Spare magazines for each man | men | 0 to 40 | `10` |
+| `grenades` | Hand grenades for each man | men | 0 to 12 | `4` |
+| `smokes` | Smoke grenades for each man | men | 0 to 6 | `2` |
+| `rockets` | Rockets for each man with a launcher. Others can't get any | men | 1 to 12 | `4` |
+| `model` | Which vehicle it is, for either side. It has to be of the same kind as `from` | vehicles | a vehicle | `"leopard"` |
 
 - **Roles:** `rifleman`: Rifleman. `gunner`: Machine gunner. `marksman`: Marksman. `medic`: Medic. `support`: Support. `rocket`: Man with an anti-tank rocket launcher. `anti_air`: Man with an anti-aircraft launcher. `engineer`: Engineer. `drone`: Drone operator. `mortar`: Mortar, two men. `missile`: Anti-tank missile, two men. `sniper`: Sniper and spotter, two men.
 - **Skills,** from the lowest: `green`: As new men are. `trained`: Knows the basics. `seasoned`: Has been in several fights. `veteran`: Has seen nearly everything. `elite`: The highest.
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
+- **An example:** `{"from": "rifles", "name": "Commander", "men": ["marksman"], "skill": "veteran", "health": 150}`
+- **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
 
 ### Things on the map
 

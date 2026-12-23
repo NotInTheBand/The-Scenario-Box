@@ -173,7 +173,7 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 			line["seconds"] = line_seconds(line)
 	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
-		g["counted_in"] = "vehicles" if _only_vehicles(g, units) else "men"
+		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
 	return s
 
 
@@ -232,7 +232,8 @@ func unit_types(s: Dictionary) -> Dictionary:
 			continue
 		var unit: Dictionary = units[at]
 		var with := {}
-		var full := {"unit": at, "vehicle": unit.get("vehicle", false), "says": unit.says, "men": int(unit.get("men", 1)), "with": with}
+		# "pair": the first man never comes alone
+		var full := {"unit": at, "pair": unit.get("pair", false), "vehicle": unit.get("vehicle", false), "says": unit.says, "men": int(unit.get("men", 1)), "with": with}
 		for step in chain:
 			if step.get("name") is String:
 				full.says = step.name
@@ -244,9 +245,16 @@ func unit_types(s: Dictionary) -> Dictionary:
 			full.men = 0
 			for role in with.men:
 				full.men += int(about.roles[role].men) if role is String and about.roles.has(role) else 1
+			full.pair = not with.men.is_empty() and with.men[0] is String and about.roles.get(with.men[0], {}).get("men", 1) > 1
 		with.erase("men")
 		out[n] = full
 	return out
+
+
+## The people of a group who bring a man of their own, because they have a "class". The others are among the men of its units.
+static func own_men(group: Dictionary, people: Dictionary) -> Array:
+	var all = group.get("people")
+	return all.filter(func(p): return p is String and people.get(p) is Dictionary and people[p].has("class")) if all is Array else []
 
 
 ## Every word a group may have under "units", with what `unit_types` gave.

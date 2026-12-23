@@ -9,7 +9,7 @@ Small battles that put a mod into one known situation, so that its developer can
 | `empty_field` | Two men far apart, nothing going on, 2 minutes | Does the mod load, and what does it cost when nothing happens? |
 | `one_of_everything` | One of each unit that a scenario can name, on both sides: standing still, then moving, then fighting, 5 minutes | Which kinds does the mod break or miss? |
 | `hundreds_of_men` | 150 against 150, led by the AI, 5 minutes | Frame rate and battle speed under load |
-| `own_units` | [Unit types](../docs/format.md#unit-types-in-packjson-or-in-a-scenario) beside normal units: five uniforms in a row, a race between two tanks, five duels, 4 minutes | What does each change to a unit really do? |
+| `own_units` | [Unit types](../docs/format.md#unit-types-in-packjson-or-in-a-scenario) beside normal units: five uniforms in a row, a person with a unit type of their own among them, a race between two tanks, five duels, 4 minutes | What does each change to a unit really do? |
 
 - The step `expect` says what should be true, such as "this group is alive within 20 seconds". It passes or fails in the report and changes nothing in the battle.
 - Nobody has to play. The one seat belongs to a man who stands aside.

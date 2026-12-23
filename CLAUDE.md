@@ -142,7 +142,8 @@ What to know before changing them:
 - Never answer a password, a block or a version check in our own code. The window leads to the game's own page. Removing calls the game's own function (`remove` in `lobby.gd`), and only before a match.
 - A new message from the window has to be in the list in `_said` in `main.gd`, or it never arrives. The window gets a person's `number`, never their Steam number.
 - Our own connection (`send/steam_line.gd`) is never open during a match, on any computer. `_keep_line` in `room.gd` sees to that. Whatever has to be said during a match goes through `notes.gd`.
-- `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
+- **Only the host decides who has which role** (`online/cast.gd`). A player's Box writes a wish and reads the outcome. `seat_of` in `room.gd` is the one answer to who has which, and it has to stay the same for a whole match. Whatever comes from another computer is checked against the scenario in `read` and `read_wish`.
+- `room.gd`, `cast.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 

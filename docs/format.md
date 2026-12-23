@@ -94,7 +94,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 
 ## Roles
 
-Every seat is a role: a character, a class, a faction, whatever the scenario needs. Two against one or one against the AI is as good as three beside each other. `side` and `name` are enough. The rest is what players read before they take it, and what they can pick inside of it. **The lobby doesn't show the rest yet (December 2026).**
+Every seat is a role: a character, a class, a faction, whatever the scenario needs. Two against one or one against the AI is as good as three beside each other. `side` and `name` are enough. The rest is what players read before they take it, and what they can pick inside of it. The lobby shows all of it (not tried in the real game yet, December 2026).
 
 ```json
 "seats": {

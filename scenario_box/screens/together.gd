@@ -6,7 +6,7 @@ extends CanvasLayer
 signal said(message: Dictionary)
 
 const SIDE_WIDE := 470.0
-const LINES := 8
+const LINES := 5
 const KINDS := ["all", "together", "versus"]
 const SORTS := ["people", "title", "short"]
 const SURE := 5.0                    # seconds for the second press
@@ -14,11 +14,12 @@ const MOST_WORDS := 200
 
 var look: RefCounted
 var tips: RefCounted                 # about our mod manager
+var roles: RefCounted                # roles.gd
 var entries := []                    # what can be played, as on the Scenarios page
 var blocked := ""                    # why there is no playing together at all
 
 var _all: VBoxContainer
-var _where := ""                     # list, pick, room
+var _where := ""                     # list, pick, room, role
 var _parts := {}                     # name -> [the box, what it shows now]
 var _list := []
 var _chosen := 0                     # a lobby's number for Steam, never shown
@@ -32,6 +33,9 @@ var _picked := -1
 var _kind := "everyone"
 var _changing := false               # picking another scenario for a lobby that is open
 var _view := {}
+var _role := ""                      # whose page is open
+var _over: Control                   # the sheet on which the host changes what somebody has
+var _person := -1                    # and whose it is
 var _opening := false
 var _note: Label
 var _write: LineEdit
@@ -68,10 +72,18 @@ func lobbies(list: Array) -> void:
 func room(view: Dictionary) -> void:
 	_view = view
 	_opening = false
-	if _where != "room" and not _changing:
+	roles.begin(view)
+	if _where == "role" and roles.named(view, _role).is_empty() or not _where in ["room", "role"] and not _changing:
 		_show_room()
+	fill()
+
+
+## Shows anew whatever has changed.
+func fill() -> void:
 	if _where == "room":
 		_fill_room()
+	elif _where == "role":
+		_fill_role()
 
 
 ## Not in a lobby any more, or not in one after all. `why` may be "".
@@ -80,7 +92,7 @@ func out(why: String) -> void:
 	_view = {}
 	_changing = false
 	_opening = false
-	if _where == "room" or not was_opening:
+	if _where in ["room", "role"] or not was_opening:
 		show_list()
 	note(why)
 
@@ -214,6 +226,18 @@ func _lobby(box: Control, l: Dictionary) -> void:
 	box.add_child(look.gap(12))
 	box.add_child(look.label(look.say("together.versus" if l.versus else "together.side_by_side"), 15, look.INK))
 	box.add_child(look.label(look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), 15, look.INK))
+	for side in l.get("roles", []):
+		box.add_child(look.gap(10))
+		box.add_child(look.heading(side.side, look.FAINT))
+		box.add_child(look.gap(3))
+		for one in side.roles:
+			var line: HBoxContainer = look.row(10)
+			var name_: Label = look.label(one.name, 15, look.FAINT if one.taken else look.INK)
+			name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(name_)
+			line.add_child(look.label(look.say("together.taken" if one.taken else "together.free"), 14, look.FAINT if one.taken else look.GOOD))
+			box.add_child(line)
 	box.add_child(look.gap(12))
 	for key in [["same_game", false, "together.advice.game_version"], ["box", false, "together.advice.box_rules"], ["locked", true, "together.locked"], ["removed", true, "together.removed"]]:
 		if l[key[0]] == key[1]:
@@ -340,13 +364,14 @@ func _show_room() -> void:
 func _fill_room() -> void:
 	var v := _view
 	_parts.title[0].text = look.plain(v.title)
-	_put("people", [v.people, v.seats, v.running, v.can_remove, _removing], func(box: Control) -> void: _people(box, v))
+	_parts.corner[0].text = look.say("together.roles_taken", {"taken": v.seats.filter(func(s): return not s.free).size(), "all": v.seats.size()}) if not v.seats.is_empty() else ""
+	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("lines", v.lines, func(box: Control) -> void:
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role], func(box: Control) -> void: _side_of_room(box, v))
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
@@ -373,11 +398,12 @@ func _fill_room() -> void:
 			_name(ready_, "ready")
 			ready_.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": not v.ready}))
 			box.add_child(ready_))
+	_fill_person()
 
 
 func _people(box: Control, v: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 4)
-	var by_name := {}
+	var seated := {}
 	var side := ""
 	for s in v.seats:
 		if s.side != side:
@@ -388,66 +414,117 @@ func _people(box: Control, v: Dictionary) -> void:
 		for p in v.people:
 			if p.seat == s.seat:
 				who = p
-		by_name[who.get("number", -1)] = true
-		box.add_child(_seat(s, who, v))
-	var others: Array = v.people.filter(func(p): return not by_name.has(p.number))
+				seated[p.number] = true
+		box.add_child(roles.row(v, s, who))
+	var others: Array = v.people.filter(func(p): return not seated.has(p.number))
 	if not others.is_empty():
 		box.add_child(look.gap(8))
-		box.add_child(look.heading(look.say("together.no_seat"), look.FAINT))
+		if not v.seats.is_empty():
+			box.add_child(look.heading(look.say("together.no_seat"), look.FAINT))
 		for p in others:
-			box.add_child(_seat({"name": "", "free": false}, p, v))
+			box.add_child(roles.without(v, p))
 
 
-func _seat(s: Dictionary, who: Dictionary, v: Dictionary) -> Control:
-	var back := PanelContainer.new()
-	back.add_theme_stylebox_override("panel", look.box(Color(1, 1, 1, 0.07 if who.get("me", false) else 0.03), 16, 8))
-	var line: HBoxContainer = look.row(16)
-	line.custom_minimum_size.y = 40
-	back.add_child(line)
-	var name_: Label = look.label(who.get("name", look.say("together.free") if s.free else ""), 18, look.INK if not who.is_empty() else look.FAINT, 560)
-	name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(name_)
-	if s.name != "":
-		var what: Label = look.label(s.name, 14, look.FAINT)
-		what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		what.custom_minimum_size.x = 170
-		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(what)
-	if s.free and who.is_empty() and not v.running:
-		var last: HBoxContainer = look.row()
-		last.custom_minimum_size.x = 190 if v.can_remove else 210
-		line.add_child(last)
-		var take: Button = look.button(look.say("together.sit"))
-		_name(take, "sit_" + s.seat)
-		take.pressed.connect(func() -> void: said.emit({"m": "sit", "seat": s.seat}))
-		last.add_child(take)
-		if v.can_remove:
-			line.add_child(_away())
-		return back
-	var state: Label = look.label(_state(who), 14, {"ready": look.GOOD, "host": look.GOLD, "no_box": look.WARN, "refused": look.WARN, "missing": look.WARN}.get(who.get("state", ""), look.SOFT))
-	state.custom_minimum_size.x = 190 if v.can_remove else 210
-	state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(state)
-	if v.can_remove:
-		line.add_child(_away(who))
-	return back
+# --- A role in full, and the host's sheet ---------------------------------------------------------------------
+
+func open_role(seat: String) -> void:
+	close_person()
+	_role = seat
+	var foot := _begin("role", "")
+	var middle := _middle()
+	var left := _scroll(middle)
+	left.get_parent().size_flags_horizontal = Control.SIZE_FILL
+	left.get_parent().custom_minimum_size.x = 300
+	_box("others", left)
+	_box("role", _scroll(middle))
+	_foot_button(foot, "together.to_lobby", _to_lobby).grab_focus.call_deferred()
+	_note_in(foot)
+	var right: HBoxContainer = look.row(14)
+	foot.add_child(right)
+	_box("go", right)
+	_fill_role()
 
 
-# The last column on the host's page, the same width in every row.
-func _away(who := {}) -> Control:
-	var box: HBoxContainer = look.row()
-	box.custom_minimum_size.x = 215
-	box.alignment = BoxContainer.ALIGNMENT_END
-	if not who.is_empty() and not who.me:
-		var sure: bool = _removing == who.number
-		var away: Button = look.button(look.say("together.remove_sure" if sure else "together.remove"))
-		_name(away, "remove%d" % who.number)
-		away.tooltip_text = look.say("together.remove_help")
-		away.pressed.connect(func() -> void: _remove(who.number))
-		box.add_child(away)
-	return box
+func _fill_role() -> void:
+	var v := _view
+	var s: Dictionary = roles.named(v, _role)
+	_parts.title[0].text = look.plain(s.name)
+	_put("others", [v.seats, _role], func(box: Control) -> void: roles.page_left(box, v, s))
+	_put("role", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page(box, v, s))
+	_put("go", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page_foot(box, v, s))
+
+
+func _to_lobby() -> void:
+	_show_room()
+	_fill_room()
+
+
+func open_person(number: int) -> void:
+	close_person()
+	_person = number
+	_over = Control.new()
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_over)
+	var dim := ColorRect.new()
+	dim.color = Color(0.015, 0.02, 0.025, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			close_person())
+	_over.add_child(dim)
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.add_child(middle)
+	var pane: PanelContainer = look.pane(32, look.GOLD, Color(look.GLASS, 0.98))
+	middle.add_child(pane)
+	var all: VBoxContainer = look.column(0)
+	pane.add_child(all)
+	var body := _scroll(all)
+	_box("person", body)
+	all.add_child(look.gap(20))
+	var close: Button = look.button(look.say("together.done"), true)
+	_name(close, "done")
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.pressed.connect(close_person)
+	all.add_child(close)
+	# The keys stay on the sheet, too.
+	_all.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_fill_person()
+	if _over != null:
+		close.grab_focus()
+
+
+func _fill_person() -> void:
+	if _over == null:
+		return
+	var who := {}
+	for p in _view.people:
+		if p.number == _person:
+			who = p
+	if who.is_empty() or _view.running or _view.role != "host":
+		close_person()
+		return
+	_put("person", [who, _view.seats, _view.can_remove, _removing], func(box: Control) -> void: roles.change(box, _view, who, _removing == _person))
+	# As high as it needs, as long as that fits into the window.
+	var scroll: ScrollContainer = _parts.person[0].get_parent()
+	var need: Vector2 = _parts.person[0].get_combined_minimum_size()
+	scroll.custom_minimum_size = Vector2(need.x + 12, minf(need.y, get_viewport().get_visible_rect().size.y - 260))
+
+
+func close_person() -> void:
+	if _over == null:
+		return
+	_over.queue_free()
+	_over = null
+	_parts.erase("person")
+	_removing = -1
+	_all.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	for b in _all.find_children("*", "Button", true, false):
+		if b.get_meta("id", "") == "change%d" % _person:
+			b.grab_focus()
+			return
+	_focus_first()
 
 
 # Twice, so that nobody is removed by a slip.
@@ -483,18 +560,39 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	if not v.question.is_empty():
 		_question(box, v.question)
 	else:
-		box.add_child(look.paragraph(v.about, 6, 16, look.SOFT))
+		roles.told(box, v)
+		if v.role == "host":
+			_advice(box, v)
+		var s: Dictionary = roles.shown(v)
+		if s.is_empty():
+			box.add_child(look.paragraph(v.about, 6, 16, look.SOFT))
+		else:
+			roles.brief(box, v, s)
+			if v.about != "":
+				box.add_child(look.gap(18))
+				box.add_child(look.heading(look.say("together.scenario"), look.FAINT))
+				box.add_child(look.gap(3))
+				box.add_child(look.paragraph(v.about, 3, 14, look.SOFT))
 		if v.can_media:
 			box.add_child(look.gap(10))
 			_say_with(box, "together.without_media", look.SOFT, [["together.get_media", {"m": "get_media"}, false]])
-	if not v.advice.is_empty():
-		box.add_child(look.gap(18))
-		box.add_child(look.heading(look.say("together.advice"), look.WARN))
-		box.add_child(look.gap(4))
-		for a in v.advice.slice(0, 5):
-			box.add_child(look.paragraph(look.say(a[0], a[1]), 4, 14, look.INK))
-			box.add_child(look.gap(4))
+	if v.role != "host":
+		_advice(box, v)
+	if v.role == "host" and not v.running and v.seats.size() > 1:
+		roles.who_picks(box, v)
 	_mods(box, v.mods)
+
+
+func _advice(box: Control, v: Dictionary) -> void:
+	if v.advice.is_empty():
+		return
+	box.add_child(look.gap(18 if v.role != "host" else 0))
+	box.add_child(look.heading(look.say("together.advice"), look.WARN))
+	box.add_child(look.gap(4))
+	for a in v.advice.slice(0, 5):
+		box.add_child(look.paragraph(look.say(a[0], a[1]), 4, 14, look.INK))
+		box.add_child(look.gap(4))
+	box.add_child(look.gap(14 if v.role == "host" else 0))
 
 
 func _question(box: Control, q: Dictionary) -> void:
@@ -565,6 +663,7 @@ func _mods(box: Control, m: Dictionary) -> void:
 # --- Parts ------------------------------------------------------------------------------------------------------
 
 func _begin(where: String, title: String) -> Control:
+	close_person()
 	_where = where
 	for child in _all.get_children():
 		_all.remove_child(child)
@@ -573,8 +672,15 @@ func _begin(where: String, title: String) -> Control:
 	_write = null
 	var head: Label = look.label(look.say(title) if title != "" else "", 36, look.INK, 700, 1)
 	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_all.add_child(head)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top: HBoxContainer = look.row(30)
+	top.add_child(head)
+	_all.add_child(top)
+	var corner: Label = look.label("", 16, look.SOFT)
+	corner.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(corner)
 	_parts["title"] = [head, null]
+	_parts["corner"] = [corner, null]
 	_all.add_child(look.gap(22))
 	var foot: HBoxContainer = look.row(14)
 	_all.add_child(foot)
@@ -635,7 +741,7 @@ func _put(name_: String, what: Variant, build: Callable) -> void:
 
 
 func _focus_first() -> void:
-	for b in _all.find_children("*", "Button", true, false):
+	for b in (_all if _over == null else _over).find_children("*", "Button", true, false):
 		if not b.disabled and b.is_visible_in_tree():
 			b.grab_focus()
 			return
@@ -757,6 +863,10 @@ func _input(event: InputEvent) -> void:
 	var at := get_viewport().gui_get_focus_owner()
 	if at is LineEdit:
 		_focus_first()
+	elif _over != null:
+		close_person()
+	elif _where == "role":
+		_to_lobby()
 	elif _where == "pick":
 		_unpick()
 	elif _where == "list":

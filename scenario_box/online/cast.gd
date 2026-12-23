@@ -1,0 +1,241 @@
+extends RefCounted
+## Who has which role of the scenario in our lobby, and what they picked inside of it. Players only wish, and the host
+## decides. So two people who want the same role, a swap and a change by the host are all the same thing. The host writes
+## the outcome on the lobby, and everybody reads it from there. Knows neither the game, nor Steam, nor a window.
+##
+## What comes in was written by other computers, the host's included. So nothing counts that isn't in the scenario.
+
+const MOST_ON_A_SIDE := 3            # the game has no more seats
+const MOST_WISH := 400               # letters. The longest names with three choices need 359
+const MOST_CAST := 4000
+const MOST_LIST := 1500              # for the list of lobbies
+const NAME := 24
+const REST := 1.0                    # seconds until another wish of the same person is looked at
+
+var by_host := false                 # only the host gives out roles
+var roles := {}                      # role -> {"id", "picks": {choice: answer}, "kept": the host gave it, "set": the host picked inside of it}
+
+var _seats := {}
+var _values := {}
+var _teams := {}
+var _print := ""                     # first 16 letters of the scenario's fingerprint, so that old marks don't count for a new one
+var _seen := {}                      # id -> the wish that was looked at last
+var _next := {}                      # id -> when another one may be looked at
+var _without := {}                   # those whom the host wants to have no role
+
+
+## `teams`: side -> 0 or 1, as the game counts them.
+func begin(scenario: Dictionary, teams: Dictionary, print_: String) -> void:
+	_seats = scenario.get("seats", {})
+	_values = scenario.get("values", {})
+	_teams = teams
+	_print = print_
+	roles = {}
+	_seen = {}
+	_next = {}
+	_without = {}
+
+
+func role_of(id: int) -> String:
+	for n in roles:
+		if roles[n].id == id:
+			return n
+	return ""
+
+
+func team_of(role: String) -> int:
+	return _teams.get(str(_seats.get(role, {}).get("side", "")), 0)
+
+
+## Every choice of a role with its answer. What nobody picked is as the scenario begins.
+func picks_of(role: String) -> Dictionary:
+	var out := {}
+	for c in _choices(role):
+		out[c] = roles.get(role, {}).get("picks", {}).get(c, _values.get(_choices(role)[c].value, {}).get("start", ""))
+	return out
+
+
+## For the battle: {value: word}.
+func chosen() -> Dictionary:
+	var out := {}
+	for n in roles:
+		var picks := picks_of(n)
+		for c in picks:
+			out[_choices(n)[c].value] = picks[c]
+	return out
+
+
+## Whether one more person fits on the side of this role. `id` doesn't count, because they would leave their old one.
+func has_room(role: String, id := 0) -> bool:
+	return roles.keys().filter(func(n): return n != role and roles[n].id != id and team_of(n) == team_of(role)).size() < MOST_ON_A_SIDE
+
+
+## Whether this person may pick for themselves.
+func may_pick(id: int, host: int) -> bool:
+	return id == host or not by_host and not _without.has(id) and not roles.get(role_of(id), {}).get("kept", false)
+
+
+func _choices(role: String) -> Dictionary:
+	return _seats.get(role, {}).get("choices", {})
+
+
+# --- Wishes -----------------------------------------------------------------------------------------------
+
+## What a player writes beside their name.
+func wish(role: String, picks: Dictionary) -> String:
+	return ";".join([_print, role] + picks.keys().map(func(c): return "%s=%s" % [c, picks[c]]))
+
+
+## {"role", "picks"}, or {} if it is for another scenario or names something that isn't there.
+func read_wish(text: String) -> Dictionary:
+	var parts := text.left(MOST_WISH).split(";")
+	if _print == "" or parts.size() < 2 or parts[0] != _print or not _seats.has(parts[1]):
+		return {}
+	return {"role": parts[1], "picks": _picks(parts[1], parts.slice(2))}
+
+
+func _picks(role: String, parts: Array) -> Dictionary:
+	var out := {}
+	for p in parts:
+		var c: String = p.get_slice("=", 0)
+		if _choices(role).has(c) and _choices(role)[c].of.has(p.get_slice("=", 1)):
+			out[c] = p.get_slice("=", 1)
+	return out
+
+
+# --- The host decides ---------------------------------------------------------------------------------------
+
+## `people`: {id: their wish}, all who can have a role, in the order they came. `time` in seconds, from any start.
+func look(people: Dictionary, host: int, time: float) -> void:
+	for n in roles.keys():
+		if not people.has(roles[n].id):
+			roles.erase(n)
+	for list in [_seen, _next, _without]:
+		for id in list.keys():
+			if not people.has(id):
+				list.erase(id)
+	for id in people:
+		var text: String = people[id].left(MOST_WISH)
+		if text != _seen.get(id, "") and time >= _next.get(id, 0.0):
+			_seen[id] = text
+			_next[id] = time + REST
+			_take(id, read_wish(text), may_pick(id, host))
+		# Nobody has to pick anything to play. But whom the host left without a role stays so.
+		if role_of(id) == "" and not _without.has(id) and (not by_host or id == host):
+			for n in _seats:
+				if not roles.has(n) and has_room(n):
+					_put(n, id, {})
+					break
+
+
+func _take(id: int, w: Dictionary, may: bool) -> void:
+	if w.is_empty():
+		return
+	var now := role_of(id)
+	if now == w.role:
+		if not roles[now].set:
+			roles[now].picks = w.picks
+	elif may and not roles.has(w.role) and has_room(w.role, id):
+		roles.erase(now)
+		_put(w.role, id, w.picks)
+
+
+func _put(role: String, id: int, picks: Dictionary, kept := false) -> void:
+	roles[role] = {"id": id, "picks": picks, "kept": kept, "set": false}
+
+
+## The host gives somebody a role, "" for none. Whoever has it gets theirs in exchange. False if that side is full.
+func give(id: int, role: String) -> bool:
+	var old := role_of(id)
+	if role == old and role != "":
+		roles[role].kept = true
+		return true
+	if role == "":
+		roles.erase(old)
+		_without[id] = true
+		return true
+	if not _seats.has(role) or not roles.has(role) and not has_room(role, id):
+		return false
+	var other: int = roles[role].id if roles.has(role) else 0
+	roles.erase(old)
+	_without.erase(id)
+	_put(role, id, {}, true)
+	if other != 0 and old != "":
+		_put(old, other, {}, true)
+	return true
+
+
+## The host picks something inside of somebody's role.
+func set_pick(id: int, choice: String, answer: String) -> void:
+	var role := role_of(id)
+	if role != "" and _choices(role).get(choice, {}).get("of", {}).has(answer):
+		roles[role].picks = picks_of(role)
+		roles[role].picks[choice] = answer
+		roles[role].set = true
+
+
+## The role stays theirs whatever they wish, or they pick for themselves again.
+func keep(id: int, yes: bool) -> void:
+	var role := role_of(id)
+	if role != "":
+		roles[role].kept = yes
+		roles[role].set = roles[role].set and yes
+	if not yes:
+		_without.erase(id)
+
+
+# --- On the lobby ---------------------------------------------------------------------------------------------
+
+func text() -> String:
+	var out := PackedStringArray([_print])
+	for n in roles:
+		var r: Dictionary = roles[n]
+		out.append(";".join(["%s=%d%s%s" % [n, r.id, "!" if r.kept else "", "*" if r.set else ""]] + r.picks.keys().map(func(c): return "%s=%s" % [c, r.picks[c]])))
+	for id in _without:
+		out.append("-=%d" % id)
+	return "|".join(out)
+
+
+## For everybody but the host.
+func read(from: String) -> void:
+	roles = {}
+	_without = {}
+	var parts := from.left(MOST_CAST).split("|")
+	if _print == "" or parts[0] != _print:
+		return
+	for p in parts.slice(1):
+		var bits := p.split(";")
+		var role := bits[0].get_slice("=", 0)
+		var who := bits[0].get_slice("=", 1)
+		var id := who.rstrip("!*").to_int()
+		if role == "-" and _without.size() < 100:
+			_without[id] = true
+		elif _seats.has(role) and not roles.has(role) and id > 0 and role_of(id) == "" and has_room(role):
+			roles[role] = {"id": id, "picks": _picks(role, bits.slice(1)), "kept": "!" in who, "set": "*" in who}
+
+
+## The roles for the list of lobbies: [[name of the side, ["+Commander Riker", "-Tank platoon"]]], where "+" means taken.
+## `names`: role -> [name of its side, its own].
+func list_text(names: Dictionary) -> String:
+	var sides := []
+	for n in names:
+		var at := sides.find_custom(func(s): return s[0] == names[n][0])
+		if at < 0:
+			at = sides.size()
+			sides.append([names[n][0], []])
+		sides[at][1].append(("+" if roles.has(n) else "-") + names[n][1].left(NAME))
+	var out := JSON.stringify(sides)
+	return out if out.length() <= MOST_LIST else ""
+
+
+## The same for the window: [{"side", "roles": [{"name", "taken"}]}]. `shown` makes a stranger's text fit to show.
+static func read_list(from: String, shown: Callable) -> Array:
+	var json := JSON.new()
+	if from.length() > MOST_LIST or from == "" or json.parse(from) != OK or not json.data is Array:
+		return []
+	var out := []
+	for s in json.data.slice(0, 2):
+		if s is Array and s.size() == 2 and s[0] is String and s[1] is Array:
+			out.append({"side": shown.call(s[0], NAME), "roles": s[1].slice(0, 6).filter(func(n): return n is String and n.length() > 1)
+				.map(func(n): return {"name": shown.call(n.substr(1), NAME), "taken": n[0] == "+"})})
+	return out

@@ -38,7 +38,7 @@ var _here := false                   # the host knows that this computer is in t
 ## `mine_with`: (id) -> folders of packs with it.
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
-	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
+	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
 			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
@@ -85,6 +85,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 				return "%s: %s" % [f.file, f.text]
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.same = parts["online/same.gd"].new()
+	room.cast = parts["online/cast.gd"].new()
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
@@ -176,7 +177,13 @@ func hear(message: Dictionary) -> void:
 		"say":
 			lobby.say(message.text)
 		"sit":
-			room.sit(message.seat)
+			room.sit(message.seat, message.get("picks", {}))
+		"cast":
+			var full: String = room.cast_do(message)
+			if full != "":
+				window.emit({"m": "note", "text": full})
+		"who_picks":
+			room.pick_by_host(message.by_host)
 		"ready_mark":
 			room.set_ready(message.on)
 		"start_together":

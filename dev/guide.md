@@ -2,7 +2,7 @@
 What stands between "with: x" and "/with" is only in the guide once the word x is built, and "without: x" the other way round. -->
 # Write a scenario for The Scenario Box: guide for AI assistants
 
-You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page. People can use it just as well.
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page.
 
 **If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then. This page still tells you what a mission can hold.
 
@@ -588,10 +588,10 @@ These hold named entries, each with:
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
-| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, and what its kind needs |
+| `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text` |
+| `endings` | `result`, `title`, `text`, `side` |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 <!-- with: skill -->
@@ -606,7 +606,7 @@ These hold named entries, each with:
 
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
-- `heard_by` is a side or a seat. Without it, a goal is for the players' side and a talk for everybody.
+- `heard_by` is a side or a seat. Without it, a goal is for its side and a talk for everybody.
 
 ## Roles
 
@@ -620,6 +620,8 @@ A seat is a role that a player takes: a character, a class, a faction. Give each
 
 A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
+**Against each other:** two sides with `"led_by": "players"`. Each goal then needs a `"side"`, and `end` too. A side wins once its goals are done, or the other fails or has nobody left. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or the enemy sees them.
+
 ## What makes a good mission
 
 - **Something to do within the first minute.** Set the scene in two to five short lines, then let them play.
@@ -627,7 +629,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it. "Good or evil" isn't a choice.
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
-- **People want something.** A doctor who wants three minutes is better than a doctor who gives you facts. Give each a way of speaking.
+- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -640,8 +642,8 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 4. **A group waits and nobody sends it.** The checker tells you.
 5. **The same talk is needed twice.** An event runs once. Write a second event, or give it a `repeat`.
 6. **Two endings race.** The trucks are home, and during the last talk the last truck is lost. Let the losing event ask whether the goal is already done.
-7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
-8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
+7. **Speech during chaos.** Three `story` talks at once are said one after the other and lag behind. Use `battle` for warnings.
+8. **Exact seconds.** A walk of 60 seconds may take three minutes under fire.
 9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
 10. **Going on although nothing changed.** After a `wait_until` with `give_up`, ask again with `if`: perhaps only the time ran out, and they are still under fire.
 11. **A line that is out of date.** A `story` talk waits its turn, and what you asked before it isn't asked again. Wait for the talk before it with `wait_until` and `said`, then ask, then talk.
@@ -649,14 +651,14 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 
 ## Before you hand it over
 
-Tell your person honestly what you did and didn't check:
+Tell your person what you did and did not check:
 
 - The checker's result, and the dry runs with their endings.
 - What nobody has tried yet: the fights, the difficulty, how long it really takes, and whether the places fit the map.
-- What they should look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
+- What to look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
 - `tried_with` stays empty until people have played it. Then it lists with how many players.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice and several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves and an optional goal) and a convoy (vehicles, riding, two ways to win).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves) and a convoy (vehicles, riding).
 
 ## Every word you may use
 

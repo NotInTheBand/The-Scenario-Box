@@ -76,7 +76,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | --- | --- |
 | `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
-| `sides` | `"west": { "led_by": "players" }` |
+| `sides` | `"west": { "led_by": "players" }`. People can lead two sides: see [Players on both sides](#players-on-both-sides) |
 | `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
@@ -94,7 +94,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 
 ## Roles
 
-Every seat is a role: a character, a class, a faction, whatever the scenario needs. Two against one or one against the AI is as good as three beside each other. `side` and `name` are enough. The rest is what players read before they take it, and what they can pick inside of it. **The lobby doesn't show the rest yet (December 2026).**
+Every seat is a role: a character, a class, a faction, whatever the scenario needs. Two against one or one against the AI is as good as three beside each other. `side` and `name` are enough. The rest is what players read before they take it, and what they can pick inside of it. The lobby shows all of it (not tried in the real game yet, December 2026).
 
 ```json
 "seats": {
@@ -212,7 +212,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not everyone. The steps `start`, `finish` and `fail` work with every goal.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal.
 
 ## How it ends
 
@@ -227,6 +227,32 @@ A goal opens at the start, or when the one in `after` is done, or with `"waits":
 ```
 
 The `why` of an `end` step is shown instead of the ending's own `text`.
+
+## Players on both sides
+
+If two sides have `"led_by": "players"`, people play against each other. Nothing changes for scenarios with one such side.
+
+```json
+"sides": { "west": { "led_by": "players" }, "east": { "led_by": "players" } },
+"goals": {
+  "west_holds": { "do": "hold", "side": "west", "place": "mill", "for": "3:00", "text": "@mill.west" },
+  "east_holds": { "do": "hold", "side": "east", "place": "mill", "for": "3:00", "text": "@mill.east" }
+}
+```
+
+- **Every goal has a `side`.** `take`, `hold`, `reach` and `survive` ask about this side, and only its players see the goal.
+- **With `ends_by: goals`** a side wins when all of its goals are done. If one of them fails, the other side wins. So one side may also have no goal that counts, and win by stopping the other.
+- **A side without anybody left to lead has lost,** by the same rules as with one side.
+- **Nobody wins** if both sides reach this at the same moment, or if neither has anybody left.
+- **An `end` step names the side:** `{ "end": "won", "side": "west" }`. The other one gets the opposite. `{ "end": "lost" }` without a side: nobody wins. An entry in `endings` can have a `side` as well; the one in the step goes before it.
+- Each player reads their own `won` or `lost`, with the title and text from `endings`. An ending with another name has one title and text for everybody.
+- **Say who sees what.** `card`, `mark` and `look` take `"to"`, talks `heard_by`: a side, a seat or `"everyone"`. Without it both sides get it, and the checker warns. A question needs `asked`.
+- There is one line of talks for the whole battle. While one side is asked something, the talks of the other wait. So keep `within` short.
+- All texts are on every player's computer, and the host's computer knows everything. So nothing is secret from somebody who looks for it.
+- A mission of a campaign has only one side led by players.
+- In a dry run, `"expect": { "winner": "west" }` or `"nobody"`.
+
+`dev/tests/two_sides` is a small example. None of this was tried in the real game yet (December 2026).
 
 ## Talks
 

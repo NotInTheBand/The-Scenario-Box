@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "languages": [
+    "en"
+  ],
+  "scenarios": [
+    "mill"
+  ],
+  "people": {
+    "hale": {
+      "name": "Lt. Hale",
+      "side": "west"
+    },
+    "voss": {
+      "name": "Lt. Voss",
+      "side": "east"
+    }
+  }
+}

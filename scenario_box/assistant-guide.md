@@ -29,7 +29,7 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 ## What a scenario is
 
-A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word.
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
 The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. You decide the plan, not the footsteps. So write events that react to what happened, not to the second in which you hope it will happen.
 
@@ -436,11 +436,11 @@ event("nobody_leads_them", {
 })
 ```
 
-**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`.**
+**Take somebody alive: his guard is nearly gone and our men stand around him. `riker_spot` is a place with `"around": "riker"`, and stays where he fell, so ask whether he is dead. In `people` he has `"protected": "wounded_only"`, or somebody shoots him first.**
 
 ```lua
 event("riker_is_cornered", {
-  when = men("guards") <= 2 and enters("riker_spot", "west", { at_least = 4 }) and not wounded("riker"),
+  when = men("guards") <= 2 and enters("riker_spot", "west", { at_least = 4 }) and not dead("riker") and not wounded("riker"),
   stays_true = 5,
   run = function(e)
     surrender("riker")
@@ -502,7 +502,7 @@ Then `{ "end": "at_a_price" }`. For `won` and `lost`, say why: `{ "end": "lost",
 
 ## People and talks
 
-People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely).
+People are in `pack.json`. Set `"soldier": true` for someone who is on the field, and put them into a group with `"people": ["imre"]`. **Anyone on the field can die**, so say in `if_dead` who takes over their lines: another person, `"nobody"` (the line is left out) or `"protected"` (they can't die; use it rarely). A soldier's `name` has only letters, digits, spaces, dots, hyphens and apostrophes.
 
 **A named commander** is a person like any other, with more said about them:
 
@@ -688,7 +688,7 @@ Beside `then`:
 - `answers` has the name of the talk and the number of the answer, from 1: `"answers": { "found_them": 2 }`. Without it, nobody answers.
 - `expect` says what must come true: `ending`; `ran` and `never`, lists of events; `done` and `failed`, lists of goals; `within`, the time by which it is over. (The step `expect` is something else: it is for tests in the game.)
 
-Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end.
+Write at least these: the player does well, each ending, each answer, nobody answers, an important speaker dies early, and **the player does nothing at all**. The last one must still come to an end. If it ends in a victory, that proves nothing, because nobody fights in a dry run: write one more in which the enemy wins the fights.
 
 ## Chapters, own steps, briefings and campaigns
 
@@ -802,6 +802,9 @@ These hold named entries, each with:
 7. **Speech during chaos.** Three `story` talks set off at once are said one after the other and lag behind the battle. Use `battle` for warnings.
 8. **Exact seconds.** A walk that takes 60 seconds in your head may take three minutes under fire.
 9. **A bare number for a time:** `"wait": 40` is wrong, `"wait": "0:40"` is right.
+10. **Going on although nothing changed.** After a `wait_until` with `give_up`, ask again with `if`: perhaps only the time ran out, and they are still under fire.
+11. **A line that is out of date.** A `story` talk waits its turn, and what you asked before it isn't asked again. Wait for the talk before it with `wait_until` and `said`, then ask, then talk.
+12. **A stop that counts as an arrival.** `arrived` is about the last order, also when that was a `hold` on the way. To know whether they are at the bridge, ask `enters`.
 
 ## Before you hand it over
 
@@ -898,7 +901,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 
 - group: The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.
 - groups: A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side.
-- who: A group, a side or a person.
+- who: A group, a side or a person. `shot_at` and `captured` take no side yet.
 - person: The short name of a person, from `people`.
 - place: The name of a place with a middle, from `places`. Also `$seen_at`.
 - path: The name of a place that is a path.

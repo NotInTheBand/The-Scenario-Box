@@ -3,7 +3,7 @@
   "kinds": {
     "group": "The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.",
     "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side.",
-    "who": "A group, a side or a person.",
+    "who": "A group, a side or a person. `shot_at` and `captured` take no side yet.",
     "person": "The short name of a person, from `people`.",
     "post": "The name of a post, from `posts`.",
     "side": "`west` or `east`, or what the scenario calls its sides.",

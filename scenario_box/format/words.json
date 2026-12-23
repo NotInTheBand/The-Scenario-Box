@@ -136,8 +136,8 @@
       "wakes": "Within a quarter of a second.",
       "example": {"men": "platoon", "at_most": 6},
       "mistakes": [{"wrong": "`at_most`: 0 for a group that was never sent", "right": "It isn't true for a group that isn't on the field. Ask for `gone` after sending it"}],
-      "sentence": "{men} has[ at least {at_least}][ at most {at_most}] men",
-      "sentence_not": "{men} doesn't have[ at least {at_least}][ at most {at_most}] men",
+      "sentence": ["{men} has at least {at_least}[ and at most {at_most}] men", "{men} has at most {at_most} men"],
+      "sentence_not": ["{men} doesn't have at least {at_least}[ and at most {at_most}] men", "{men} doesn't have at most {at_most} men"],
       "under": "Groups",
       "menu": "Number of men"
     },
@@ -151,8 +151,8 @@
       "most": {"at_least": 600, "at_most": 600},
       "wakes": "Within a quarter of a second.",
       "example": {"vehicles": "trucks", "at_least": 3},
-      "sentence": "{vehicles} has[ at least {at_least}][ at most {at_most}] vehicles",
-      "sentence_not": "{vehicles} doesn't have[ at least {at_least}][ at most {at_most}] vehicles",
+      "sentence": ["{vehicles} has at least {at_least}[ and at most {at_most}] vehicles", "{vehicles} has at most {at_most} vehicles"],
+      "sentence_not": ["{vehicles} doesn't have at least {at_least}[ and at most {at_most}] vehicles", "{vehicles} doesn't have at most {at_most} vehicles"],
       "under": "Groups",
       "menu": "Number of vehicles"
     },
@@ -252,8 +252,8 @@
       "wakes": "At once.",
       "example": {"value": "waves", "at_least": 2},
       "mistakes": [{"wrong": "An event on a switch being off, when it is off from the start", "right": "It would run at once. Use a second switch, or join it with something that happens later"}],
-      "sentence": "{value} is {equals|on}[ at least {at_least}][ at most {at_most}]",
-      "sentence_not": "{value} isn't {equals|on}[ at least {at_least}][ at most {at_most}]",
+      "sentence": ["{value} is {equals}", "{value} is at least {at_least}[ and at most {at_most}]", "{value} is at most {at_most}", "{value} is on"],
+      "sentence_not": ["{value} isn't {equals}", "{value} isn't between {at_least} and {at_most}", "{value} is less than {at_least}", "{value} is more than {at_most}", "{value} is off"],
       "under": "Switches",
       "menu": "Switch or number"
     },

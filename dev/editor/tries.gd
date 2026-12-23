@@ -35,6 +35,8 @@ func run(part := "") -> void:
 	await _strangers()
 	await _hostile()
 	await _assistant()
+	await _mission()
+	await _views()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -891,3 +893,381 @@ func _bad_asks() -> void:
 			good = false
 	ok("a wrong ask gets an answer in words", good)
 	ok("and changes nothing", JSON.stringify(edits.scenario) == before)
+
+
+# --- The mission ---------------------------------------------------------------------------------
+
+var mission: RefCounted:
+	get: return w.mission
+var sheet: Control:
+	get: return w._mission_sheet
+
+
+func _chip(spot: String) -> bool:
+	var chip: Variant = sheet._find_chip(sheet.now(), spot)
+	if chip == null:
+		return false
+	await t.click(chip.get_global_rect().get_center())
+	await t._wait(0.05)
+	return true
+
+
+## Types into the open list and takes the first that fits.
+func _take(text: String) -> void:
+	await t.write(text)
+	await t._wait(0.05)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+
+
+## "These units go over there when this unit notices an enemy", with the mouse and the keys alone.
+func _mission() -> void:
+	await escape(3)
+	# The tries before this one leave groups and triggers of their own.
+	for part in ["events", "groups", "people", "places", "talks", "goals", "values"]:
+		if edits.scenario.get(part) is Dictionary and not edits.scenario[part].is_empty():
+			edits.set_part([part], {})
+	await t.key(KEY_2, true)
+	ok("Ctrl+2 goes to the mission", desk.work == "mission" and desk.layer == "groups")
+	var works: int = edits.ids("works").size()
+	await look(0, 0, 1.6)
+	await t.push(mission.unit_name("rifles"))
+	ok("a unit is a tool", desk.tool.layer == "groups")
+	await t.click(on(-80, 40))
+	await t._wait(0.05)
+	ok("a click places a group", mission.ids("groups").size() == 1)
+	await t.shot("30-first-group")
+	desk.side = "east"
+	await t.click(on(60, -40))
+	await t.click(on(120, 60))
+	await escape(2)
+	var ids: Array = mission.ids("groups")
+	ok("three groups, two of them of the other side", ids.size() == 3 and mission.side_of(ids[2]) == "east")
+	await t.drag([on(120, 60), on(120, 90)])
+	ok("a group can be dragged", mission.entry(ids[2]).at[1] > 80)
+	await t.key(KEY_R)
+	ok("and turned", mission.entry(ids[2]).get("facing") != null)
+	await t.key(KEY_F2)
+	await t._wait(0.05)
+	await t.write("Patrol")
+	await t.key(KEY_ENTER)
+	ok("F2 gives it a name", mission.title(ids[2]) == "Patrol")
+	desk.choose([ids[1]])
+	await t.key(KEY_F2)
+	await t._wait(0.05)
+	await t.write("Lookout")
+	await t.key(KEY_ENTER)
+	await layer("areas")
+	desk.take_tool("areas", desk.kinds("areas")[0] if not desk.kinds("areas").is_empty() else "")
+	await t.drag([on(-20, -10), on(0, 5)])
+	await escape(2)
+	ok("an area is drawn", mission.ids("areas").size() == 1)
+	desk.choose([mission.ids("areas")[0]])
+	await t.key(KEY_F2)
+	await t._wait(0.05)
+	await t.write("Bridge")
+	await t.key(KEY_ENTER)
+	await t.shot("31-map")
+
+	desk.choose([ids[1]])
+	await t.key(KEY_T)
+	await t._wait(0.05)
+	ok("T asks what happens to it", w.blank.is_open())
+	await t.shot("32-when-this")
+	await _take("lost half")
+	await t._wait(0.05)
+	await _take("order a group")
+	await t._wait(0.2)
+	ok("and makes a trigger", mission.ids("triggers").size() == 1 and desk.layer == "triggers" and sheet.visible)
+	ok("the first empty blank is open", w.blank.is_open())
+	await t.shot("33-first-blank")
+	await _take("Patrol")
+	await t._wait(0.2)
+	ok("then the next one", w.blank.is_open())
+	await _take("Attack")
+	await t._wait(0.2)
+	await _take("Bridge")
+	await t._wait(0.2)
+	var trigger: Dictionary = mission.entry(mission.ids("triggers")[0])
+	ok("that's the whole trigger", _same(trigger.get("when"), {"half": mission.name_of(ids[1])}) and trigger.do.size() == 1 and trigger.do[0].order == mission.name_of(ids[2]) and trigger.do[0].do == "attack" and trigger.do[0].get("place") == mission.name_of(mission.ids("areas")[0]))
+	await t._wait(0.6)
+	ok("without a mistake in it", sheet.problems_at("do.0", true).is_empty() and sheet.problems_at("when", true).is_empty())
+	await t.shot("34-lines")
+	ok("the ground stayed as it was", edits.ids("works").size() == works)
+	var before := JSON.stringify(edits.scenario)
+	var count := 0
+	while mission.ids("groups").size() > 0 and count < 60:
+		await t.push(w._undo.tooltip_text)
+		count += 1
+	ok("all of it can be undone", mission.ids("groups").is_empty() and mission.ids("triggers").is_empty())
+	for i in count:
+		await t.push(w._redo.tooltip_text)
+	ok("and done again", JSON.stringify(edits.scenario) == before)
+	await t.key(KEY_1, true)
+	ok("Ctrl+1 goes back to the map", desk.work == "map" and not sheet.visible)
+
+
+## A mission with everything in it, put in at once, looked at and changed in all three views.
+func _views() -> void:
+	await escape(3)
+	for part in _example():
+		edits.set_part([part], _example()[part])
+	w.set_work("mission")
+	await look(20, 0, 1.3)
+	await t._wait(0.6)
+	await t.shot("40-mission")
+	await layer("triggers")
+	await t._wait(0.1)
+	await t.shot("41-all-lines")
+	desk.choose(["events.lookout_sees"])
+	desk.spots = ["do.1"]
+	desk.chosen_changed.emit()
+	await t._wait(0.2)
+	await t.shot("42-lines")
+	ok("each step is a line", sheet.now()._rows.size() >= 5)
+	var long: bool = not w.tell.about("if", "steps").get("soon", false)
+
+	# Moved, added, taken out.
+	var was := JSON.stringify(mission.entry(sheet.id))
+	await t.key(KEY_ENTER)
+	await t._wait(0.05)
+	ok("Enter asks for a step", w.blank.is_open())
+	await t.shot("43-add-a-step")
+	await _take("smoke")
+	await t._wait(0.2)
+	await _take("Bridge")
+	await t._wait(0.1)
+	ok("and puts it after the chosen one", mission.entry(sheet.id).do[2].get("smoke") == "bridge")
+	await t.key(KEY_DELETE)
+	ok("Del takes it out", JSON.stringify(mission.entry(sheet.id)) == was)
+	var rows: Array = sheet.now()._rows
+	var from: Rect2 = sheet.now().rect_of("do.0")
+	var to: Rect2 = sheet.now().end_rect()
+	await t.drag([from.position + Vector2(from.size.x - 30, 10), to.position + Vector2(20, -2)])
+	await t._wait(0.1)
+	ok("a line can be dragged to the end", mission.entry(sheet.id).do[-1].has("talk"))
+	await t.key(KEY_Z, true)
+	ok("and back", JSON.stringify(mission.entry(sheet.id)) == was)
+	ok("a chip opens its list", await _chip("do.0.talk") and w.blank.is_open())
+	await escape()
+	ok("Esc closes only the list", not w.blank.is_open() and sheet.id == "events.lookout_sees")
+
+	await t.key(KEY_2, true, true)
+	await t._wait(0.2)
+	ok("Ctrl+Shift+2 shows the nodes", sheet.view == "nodes" and sheet.now()._cards.has("do.0"))
+	await t.shot("44-nodes")
+	var overlaps := 0
+	var all: Array = sheet.now()._cards.values()
+	for i in all.size():
+		for j in i:
+			overlaps += int(Rect2(all[i].at, all[i].size).intersects(Rect2(all[j].at, all[j].size)))
+	ok("no card lies on another", overlaps == 0)
+	var card: Rect2 = sheet.now().rect_of("do.0")
+	await t.drag([card.position + Vector2(40, 10), card.position + Vector2(70, 160)])
+	await t._wait(0.1)
+	ok("a card can be put elsewhere", mission.nodes_of(sheet.id).has("do.0"))
+	mission.insert(sheet.id, "do", 0, [{"wait": "0:05"}])
+	ok("its place goes with it", mission.nodes_of(sheet.id).keys() == ["do.1"])
+	await t.shot("45-nodes-moved")
+	await t.push(say("nodes.tidy"))
+	ok("Tidy up puts it back", mission.nodes_of(sheet.id).is_empty())
+	mission.take_out(sheet.id, ["do.0"])
+	await t._wait(0.1)
+	if long:
+		# From the dot of "otherwise" to an empty spot.
+		var one: Dictionary = sheet.now()._cards["do.1"]
+		var dot: Vector2 = sheet.now().get_global_transform() * (sheet.now().pan + (one.at + Vector2(one.size.x, one.outs["else"])) * sheet.now().zoom)
+		await t.drag([dot, dot + Vector2(-60, 190)])
+		await t._wait(0.05)
+		ok("a dot pulled to an empty spot asks for a step", w.blank.is_open())
+		await _take("wait")
+		await t._wait(0.2)
+		await escape()
+		ok("and joins it there", mission.entry(sheet.id).do[1].get("else", [{}])[0].has("wait"))
+		await t.key(KEY_Z, true)
+	desk.choose([])
+	await t._wait(0.2)
+	await t.shot("46-all-nodes")
+	ok("all triggers have a card and the lines between them are found", sheet.now()._wires.size() >= 2 and sheet.now()._folders.size() == 3)
+
+	desk.choose(["events.lookout_sees"])
+	await t.key(KEY_3, true, true)
+	await t._wait(0.2)
+	ok("Ctrl+Shift+3 shows the script", sheet.view == "script" and sheet.now()._code.text.contains("lookout_sees"))
+	await t.shot("47-script")
+	var code: CodeEdit = sheet.now()._code
+	was = JSON.stringify(mission.entry(sheet.id))
+	code.grab_focus()
+	code.set_caret_line(code.get_line_count() - 1)
+	var line := 0
+	for i in code.get_line_count():
+		if code.get_line(i).contains("talk("):
+			line = i
+	code.set_caret_line(line)
+	code.set_caret_column(code.get_line(line).length())
+	await t.key(KEY_ENTER)
+	await t.write("wait(7")
+	await t._wait(0.3)
+	await t.key(KEY_ESCAPE)
+	code.text = code.text.replace("wait(7)", "wait(7")
+	sheet.now()._typed()
+	await t._wait(1.0)
+	ok("a mistake changes nothing", JSON.stringify(mission.entry(sheet.id)) == was and sheet.now()._note.visible)
+	await t.shot("48-script-mistake")
+	desk.choose(["events.begin"])
+	await t._wait(0.1)
+	desk.choose(["events.lookout_sees"])
+	await t._wait(0.1)
+	ok("the text is still there after a look elsewhere", code.text.contains("wait(7"))
+	code.text = code.text.replace("wait(7", "wait(7)")
+	sheet.now()._typed()
+	await t._wait(1.0)
+	ok("put right, it counts", mission.entry(sheet.id).do.any(func(s: Dictionary) -> bool: return s.has("wait")))
+	await t.push(w._undo.tooltip_text)
+	await t._wait(0.1)
+	ok("the undo button takes it back, and the text follows", JSON.stringify(mission.entry(sheet.id)) == was and not code.text.contains("wait(7"))
+	code.text = code.text.replace("\"lookout_sees\"", "\"seen\"")
+	sheet.now()._typed()
+	await t._wait(1.0)
+	ok("another name in the text renames it", mission.entry("events.seen") != null and mission.entry("events.lookout_sees") == null and sheet.id == "events.seen")
+	await t.push(w._undo.tooltip_text)
+	await escape(1)
+	desk.choose([])
+	await t._wait(0.3)
+	ok("the whole mission is one text", sheet.now()._code.text.contains("riker_dead") and sheet.now()._found.is_empty())
+	await t.shot("49-script-all")
+	sheet.show_as("lines")
+
+	for row in ["talks", "goals", "values"]:
+		await layer(row)
+		await t._wait(0.1)
+		await t.shot("5-" + row)
+	ok("a new line in a talk", await _new_talk_line())
+	await layer("people")
+	desk.choose(["people.riker"])
+	await t._wait(0.2)
+	await t.shot("53-person")
+	ok("a person is shown with their group", w.view.chosen.has("groups.guard"))
+	await t.key(KEY_DELETE)
+	await t._wait(0.1)
+	ok("deleting somebody a trigger names asks first", w._sheet != null and mission.entry("people.riker") != null)
+	await escape()
+	await layer("groups")
+	desk.choose(["groups.patrol"])
+	await t._wait(0.2)
+	await t.shot("54-group")
+	desk.choose(["groups.patrol", "groups.lookout"])
+	await t._wait(0.1)
+	await t.push(say("group.waits"))
+	ok("several groups are set at once", mission.entry("groups.patrol").get("waits") == true and mission.entry("groups.lookout").get("waits") == true)
+	await t.key(KEY_Z, true)
+	w._find.text = "movement at"
+	w._fill_list()
+	ok("the search reads what people say", w._list.get_child_count() == 1)
+	w._find.text = ""
+	await _many_triggers()
+	await _strange_mission()
+	await t.key(KEY_1, true)
+
+
+func _new_talk_line() -> bool:
+	await layer("talks")
+	await t._wait(0.1)
+	var many: int = mission.entry("talks.movement").lines.size()
+	await t.push(say("talk.add_line"))
+	return mission.entry("talks.movement").lines.size() + mission.entry("talks.opening").lines.size() > many + 1
+
+
+func _many_triggers() -> void:
+	var before: Dictionary = mission.all_of("events").duplicate(true)
+	var many := {}
+	for i in 1000:
+		many["event_%d" % i] = {"name": "Number %d" % i, "folder": "Part %d" % (i / 100), "when": {"after": "0:%02d" % (i % 60)}, "do": [{"set": "alarm", "to": true}]}
+		if i % 3 == 0:
+			many["event_%d" % i].when = {"after": "0:01", "since": "event_%d" % maxi(i - 7, 0)}
+	edits.set_part(["events"], many)
+	await layer("triggers")
+	for view in ["nodes", "lines"]:
+		var from := Time.get_ticks_msec()
+		sheet.show_as(view)
+		var took := Time.get_ticks_msec() - from
+		await t._wait(0.05)
+		ok("1,000 triggers as %s open in %d ms" % [view, took], took < 1500)
+	sheet.show_as("nodes")
+	await t.shot("55-a-thousand")
+	var made: int = sheet.now()._cards.values().filter(func(c: Dictionary) -> bool: return c.card != null).size()
+	ok("only cards in view are made", made < 80)
+	sheet.show_as("lines")
+	edits.undo()
+	ok("and are gone again", _same(mission.all_of("events"), before))
+
+
+## A file from somebody else that no checker has seen: the window has to stand.
+func _strange_mission() -> void:
+	var before := JSON.stringify(edits.scenario)
+	var bad := [null, true, 7, "x", [], {}, [[]], [null, 3], {"a": null}, "[b]bold[/b]\n\u202e", {"all": [{"any": 3}]}, {"not": {"not": {"not": null}}}]
+	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values"]:
+		var made := {}
+		for i in bad.size():
+			made["bad_%d" % i] = bad[i]
+			made["one_%d" % i] = {"name": bad[i], "when": bad[i], "do": bad[i], "units": bad[i], "at": bad[i], "side": bad[i], "lines": bad[i], "folder": bad[i], "people": bad[i],
+				"repeat": bad[i], "start": bad[i], "type": bad[i], "order": bad[i], "note": bad[i], "path": bad[i] if i % 2 == 1 else null, "text": bad[i], "seat": bad[i], "stays_true": bad[i], "blanks": bad[i], "kind": bad[i], "then_ask": bad[i]}
+			made["two_%d" % i] = {"when": {"half": bad[i]}, "do": [bad[i], {"order": bad[i], "do": bad[i]}, {"use": bad[i]}, {"if": bad[i], "then": bad[i]}, {"wait": bad[i]}], "do_": 1, "rides": bad[i]}
+		edits.set_part([part], made)
+	await t._wait(0.7)
+	for row in mission.PARTS:
+		await layer(row)
+		for view in ["lines", "nodes", "script"] if row == "triggers" else [""]:
+			if view != "":
+				sheet.show_as(view)
+			for id in mission.ids(row):
+				desk.choose([id])
+				await t.get_tree().process_frame
+				if row == "triggers":
+					for spot in sheet.now().spots() if view == "lines" else []:
+						desk.spots = [spot]
+						desk.chosen_changed.emit()
+	ok("a damaged mission can be looked at", true)
+	sheet.show_as("lines")
+	while JSON.stringify(edits.scenario) != before and edits.can_undo():
+		edits.undo()
+	desk.choose([])
+
+
+func _example() -> Dictionary:
+	var long: bool = not w.tell.about("if", "steps").get("soon", false)
+	var sees := {"notices": "lookout", "what": "west"} if not w.tell.about("notices", "conditions").get("soon", false) else {"enters": "bridge", "who": "west"}
+	var attack := {"order": "patrol", "do": "attack", "place": "bridge"}
+	return {
+		"places": {
+			"bridge": {"name": "Bridge", "at": [-20, 0], "radius": 30}, "command_post": {"name": "Command post", "at": [130, -60], "radius": 25},
+			"road": {"name": "The road", "path": [[-150, 20], [-60, 10], [40, 0], [130, -50]]},
+		},
+		"people": {
+			"riker": {"name": "Commander Riker", "side": "east", "soldier": true}, "dorn": {"name": "Dorn", "side": "east"}, "hale": {"name": "Hale", "side": "west"},
+		},
+		"groups": {
+			"first_platoon": {"name": "First platoon", "side": "west", "seat": "first", "units": ["rifles", "rifles", "recon"], "at": [-130, 30], "facing": 90},
+			"lookout": {"name": "Lookout", "side": "east", "owner": "story", "units": ["recon"], "at": [20, -90], "facing": 270},
+			"patrol": {"name": "Patrol", "side": "east", "owner": "story", "units": ["rifles", "rifles"], "at": [80, 70], "facing": 270},
+			"guard": {"name": "Riker's guard", "side": "east", "owner": "story", "units": ["rifles"], "at": "command_post", "people": ["riker"]},
+			"reserve": {"name": "Reserve", "side": "east", "owner": "story", "units": ["rifles"], "at": [170, 40], "waits": true},
+		},
+		"talks": {
+			"opening": {"kind": "story", "lines": [{"who": "hale", "say": "The bridge is right in front of us."}, {"who": "hale", "by": "near", "say": "Keep your heads down."}]},
+			"movement": {"kind": "battle", "lines": [{"who": "dorn", "say": "Movement at the river!"}]},
+		},
+		"goals": {"take_bridge": {"do": "take", "place": "bridge", "text": "Take the bridge"}, "no_noise": {"do": "story", "text": "Stay unseen", "optional": true}},
+		"values": {"alarm": {"type": "switch", "start": false}, "waves": {"type": "number", "start": 0, "least": 0}},
+		"events": {
+			"begin": {"name": "It begins", "folder": "The crossing", "when": {"after": "0:03"}, "do": [{"talk": "opening"}, {"start": "no_noise"}]},
+			"lookout_sees": {"name": "The lookout sees them", "folder": "The crossing", "note": "The patrol only goes if Riker can still give the order.", "when": sees, "stays_true": "0:03", "do": [
+				{"talk": "movement"},
+				{"if": {"not": {"dead": "riker"}}, "then": [attack, {"wait_until": {"arrived": "patrol"}, "give_up": "3:00"}], "else": [{"order": "patrol", "do": "withdraw", "place": "command_post"}]} if long else attack,
+				{"set": "alarm", "to": true}]},
+			"bridge_falls": {"name": "The bridge falls", "folder": "The crossing", "when": {"all": [{"holds": "bridge", "side": "west"}, {"value": "alarm"}]}, "do": [{"order": "guard", "do": "hold", "place": "command_post"}, {"fail": "no_noise"}]},
+			"riker_dead": {"name": "Riker is dead", "folder": "Riker", "when": {"dead": "riker"}, "do": [{"send": "reserve"}, {"order": "reserve", "do": "attack", "place": "command_post"}, {"event": "smoke", "on": true}]},
+			"post_taken": {"name": "The post is taken", "folder": "Riker", "when": {"all": [{"holds": "command_post", "side": "west"}, {"after": "2:00", "since": "riker_dead"}]}, "do": [{"finish": "take_bridge"}]},
+			"smoke": {"name": "Smoke for the guard", "off": true, "when": {"half": "guard"}, "do": [{"smoke": "command_post", "for": "0:40"}]},
+		},
+	}

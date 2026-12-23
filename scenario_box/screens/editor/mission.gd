@@ -1,0 +1,657 @@
+extends RefCounted
+## The mission inside the open scenario, for the window: which rows there are on the left, what they hold, what things are
+## called, and every change to them. The map's own things are in `desk.gd`.
+##
+## Changes go through `edits`, one step for undo each. An entry is changed as a whole, because undo remembers whole entries.
+## A spot is the way to a value inside an entry, such as "do.1.then.0.place".
+
+## The rows on the left, and the parts of the file they show. Areas and routes are both `places`.
+const PARTS := {
+	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
+	"talks": ["talks"], "goals": ["goals"], "values": ["values"],
+}
+const ON_MAP := ["areas", "routes", "groups"]
+const SHEETS := ["triggers", "talks", "goals", "values"]
+const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value"}
+
+var look: RefCounted
+var words := {}
+var edits: RefCounted
+var tell: RefCounted
+var map_data: RefCounted
+## Turns "@bridge.title" into words.
+var words_of: Callable
+## People that the whole pack shares. They can be used here, but not changed.
+var shared := {}
+## Unit types that the mission or its pack has made, as the reader worked them out.
+var own_units := {}
+
+
+func say(key: String, values := {}) -> String:
+	return look.say("map." + key, values)
+
+
+# --- What there is -------------------------------------------------------------------------------
+
+func all_of(part: String) -> Dictionary:
+	return edits.scenario[part] if edits != null and edits.scenario.get(part) is Dictionary else {}
+
+
+static func part_of(id: String) -> String:
+	var part := id.get_slice(".", 0)
+	return part if ONES.has(part) and id.length() > part.length() + 1 else ""
+
+
+static func name_of(id: String) -> String:
+	return id.substr(id.find(".") + 1)
+
+
+## "areas" for "places.bridge", or "" for something that doesn't belong to the mission.
+func row_of(id: String) -> String:
+	var part := part_of(id)
+	if part == "places":
+		var e: Variant = entry(id)
+		return "routes" if e is Dictionary and e.has("path") else "areas"
+	return "triggers" if part in ["events", "own_steps"] else part
+
+
+func entry(id: String) -> Variant:
+	var part := part_of(id)
+	var found: Variant = all_of(part).get(name_of(id)) if part != "" else null
+	return found if found is Dictionary else null
+
+
+func ids(row: String) -> Array:
+	var out := []
+	for part in PARTS.get(row, []):
+		for n in all_of(part):
+			var id := "%s.%s" % [part, n]
+			if entry(id) != null and (part != "places" or row_of(id) == row):
+				out.append(id)
+	return out
+
+
+## What people read: its own name, or the one in the file, made readable.
+func title(id: String) -> String:
+	var e: Variant = entry(id)
+	if e == null:
+		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
+	for key in ["name", "text"] if part_of(id) == "goals" else ["name"]:
+		if e is Dictionary and e.get(key) is String and e[key] != "":
+			return look.plain(read(e[key]), 60)
+	return readable(name_of(id))
+
+
+func readable(name: String) -> String:
+	var text: String = look.plain(name.replace("_", " "), 60)
+	return text.left(1).to_upper() + text.substr(1)
+
+
+func read(text: Variant) -> String:
+	return str(words_of.call(text)) if words_of.is_valid() else str(text)
+
+
+## The small words behind a name in the list.
+func about(id: String) -> String:
+	var e: Variant = entry(id)
+	if e == null:
+		return ""
+	match part_of(id):
+		"groups":
+			if _yes(e.get("waits")):
+				return say("mission.waits")
+			return title("seats." + e.seat) if e.get("seat") is String else say("led." + leader(e))
+		"events":
+			return say("mission.off") if _yes(e.get("off")) else ""
+		"own_steps":
+			return say("mission.own_step")
+		"people":
+			var with := group_with(name_of(id))
+			return title(with) if with != "" else ""
+		"values":
+			if e.get("start") is bool:
+				return say("mission.on" if e.start else "mission.off")
+			return look.plain(str(e.get("start", "")), 20)
+	return ""
+
+
+func folder(id: String) -> String:
+	var e: Variant = entry(id)
+	return look.plain(e.folder, 48) if e is Dictionary and e.get("folder") is String else ""
+
+
+static func _yes(value: Variant) -> bool:
+	return value is bool and value
+
+
+func side_of(id: String) -> String:
+	var part := part_of(id)
+	if id.begins_with("sides."):
+		return name_of(id)
+	var e: Variant = entry(id)
+	if part == "people" and e == null:
+		e = shared.get(name_of(id))
+	return e.side if e is Dictionary and part in ["groups", "people"] and e.get("side") is String else ""
+
+
+## Who leads a group: "story", "ai", "player" or "frozen".
+func leader(e: Dictionary) -> String:
+	if e.get("owner") is String:
+		return e.owner
+	if e.has("seat"):
+		return "player"
+	var side: Variant = all_of("sides").get(e.get("side"))
+	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
+
+
+## The group that a person is in, or "".
+func group_with(person: String) -> String:
+	var groups := all_of("groups")
+	for n in groups:
+		if groups[n] is Dictionary and groups[n].get("people") is Array and person in groups[n].people:
+			return "groups." + str(n)
+	return ""
+
+
+## The units of the game, and those that this mission has made for itself.
+func all_units() -> Dictionary:
+	var out: Dictionary = words.get("units", {}).duplicate()
+	out.merge(own_units)
+	return out
+
+
+func is_vehicle(unit: Variant) -> bool:
+	return unit is String and _unit(unit).get("vehicle", false)
+
+
+func _unit(unit: Variant) -> Dictionary:
+	var name := str(unit).get_slice(":", 0)
+	return own_units[name] if own_units.has(name) else words.get("units", {}).get(name, {})
+
+
+func men_in(unit: Variant) -> int:
+	if not unit is String:
+		return 0
+	var kind: String = unit.get_slice(":", 0)
+	return clampi(unit.get_slice(":", 1).to_int(), 0, 40) if unit.contains(":") else int(_unit(kind).get("men", 1))
+
+
+func unit_name(unit: Variant) -> String:
+	return str(_unit(unit).get("says", readable(str(unit).get_slice(":", 0))))
+
+
+# --- On the map ----------------------------------------------------------------------------------
+
+## Where a group stands at the start: at a point, in a place, or in whoever carries it. null: that can't be told.
+func stands(id: String) -> Variant:
+	var e: Variant = entry(id)
+	for i in 8:
+		if not e is Dictionary:
+			return null
+		var at: Variant = e.get("at")
+		if map_data.is_point(at):
+			return map_data.point(at)
+		if at is String:
+			var place: Variant = all_of("places").get(at)
+			if not place is Dictionary:
+				return null
+			var points: PackedVector2Array = map_data.points_of("places", place)
+			return points[0] if not points.is_empty() else null
+		e = all_of("groups").get(e.get("rides"))
+	return null
+
+
+## A group as the map shows it, with a point to stand at. Groups in the same spot stand side by side: `slot` counts them.
+func drawn(id: String) -> Dictionary:
+	var e: Variant = entry(id)
+	if not e is Dictionary:
+		return {}
+	if part_of(id) != "groups":
+		return e
+	var at: Variant = stands(id)
+	var units: Array = e.units if e.get("units") is Array else []
+	var made := {"kind": str(units[0]).get_slice(":", 0) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
+		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and not e.people.is_empty(), "slot": 0, "rides": e.has("rides") and not e.has("at")}
+	if map_data._is_number(e.get("facing")):
+		made["facing"] = e.facing
+	if at != null:
+		made["at"] = [at.x, at.y]
+	return made
+
+
+## Everything of these rows that has a place: [[id, layer, entry], ...], from bottom to top.
+func things(rows: Array) -> Array:
+	var out := []
+	var crowd := {}
+	for row in rows:
+		for id in ids(row):
+			var e := drawn(id)
+			var layer := part_of(id)
+			if map_data.points_of(layer, e).is_empty():
+				continue
+			if layer == "groups":
+				var spot := Vector2i(map_data.point(e.at) / 3.0)
+				e["slot"] = crowd.get(spot, 0)
+				crowd[spot] = e.slot + 1
+			out.append([id, layer, e])
+	return out
+
+
+# --- Words for values ----------------------------------------------------------------------------
+
+## What a value of this kind is called.
+func shown(kind: String, value: Variant) -> String:
+	var name := str(value)
+	match kind:
+		"time":
+			return look.clock(float(value)) if value is int or value is float else name.left(20)
+		"text":
+			return "“%s”" % look.plain(read(name), 60)
+		"who":
+			for part in ["groups", "sides", "people"]:
+				if all_of(part).has(name) or part == "people" and shared.has(name):
+					return title("%s.%s" % [part, name])
+			return name.left(48)
+		"place", "path":
+			return title("places." + name)
+		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat":
+			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
+		"ending":
+			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
+	var key := "word." + name
+	var text := say(key) if name.is_valid_identifier() and name.length() < 30 else ""
+	return look.plain(name.replace("_", " "), 60) if text == "" or text.ends_with(key) else text
+
+
+## "own", "enemy", "place" or "", for the colour of a blank.
+func colour_of(kind: String, value: Variant, mine: String) -> String:
+	if not value is String:
+		return ""
+	if kind in ["place", "path"]:
+		return "place"
+	var side := ""
+	match kind:
+		"group", "groups": side = side_of("groups." + value)
+		"side": side = value
+		"person": side = side_of("people." + value)
+		"who":
+			side = value if all_of("sides").has(value) else side_of(("groups." if all_of("groups").has(value) else "people.") + value)
+	return "" if side == "" else ("own" if side == mine else "enemy")
+
+
+## What can stand in a blank of this kind: [[value, text, small words], ...]. Empty for something to write, such as a time.
+func options(kind: String) -> Array:
+	var out := []
+	var add := func(part: String, after := "") -> void:
+		for n in all_of(part):
+			var id := "%s.%s" % [part, n]
+			out.append([str(n), title(id), after if after != "" else about(id)])
+	match kind:
+		"group", "groups": add.call("groups")
+		"who":
+			add.call("sides", say("mission.side"))
+			add.call("groups")
+			if words.get("conditions", {}).has("notices"):
+				add.call("people", say("one.person"))
+		"side": add.call("sides", " ")
+		"place", "path":
+			for id in ids("areas" if kind == "place" else "routes"):
+				out.append([name_of(id), title(id), ""])
+		"person":
+			add.call("people")
+			for n in shared:
+				if not all_of("people").has(n):
+					out.append([str(n), title("people." + str(n)), say("mission.shared")])
+		"goal": add.call("goals", " ")
+		"talk": add.call("talks", " ")
+		"value": add.call("values")
+		"event": add.call("events")
+		"own_step": add.call("own_steps", " ")
+		"stage":
+			for one in edits.scenario.stages if edits.scenario.get("stages") is Array else []:
+				out.append([str(one), readable(str(one)), ""])
+		"ending":
+			out = [["won", say("mission.won"), ""], ["lost", say("mission.lost"), ""]]
+			for n in all_of("endings"):
+				if not n in ["won", "lost"]:
+					out.append([str(n), title("endings." + str(n)), ""])
+		"yes_no": out = [[true, say("yes"), ""], [false, say("no"), ""]]
+		"order", "owner", "size", "ink", "skill", "temper", "sign", "protection":
+			var list: Variant = words.get(kind + "s", words.get(kind, {}))
+			for n in list if list is Dictionary else {}:
+				var means: Variant = list[n]
+				out.append([str(n), shown(kind, str(n)), look.plain(str(means.get("says", "")) if means is Dictionary else str(means), 160)])
+		_:
+			if kind.contains("|"):
+				for one in kind.split("|"):
+					out.append([one, shown("", one), ""])
+	return out
+
+
+# --- Changing ------------------------------------------------------------------------------------
+
+## A new entry. Its name in the file is made from `called`. Gives the id, or "" with `edits.why` when there is no more room.
+func add(part: String, new_entry: Dictionary, called: String) -> String:
+	var most := int(words.get("limits", {}).get(part, 300))
+	if all_of(part).size() >= most:
+		edits.why = say("hint.full", {"layer": say("layer." + ("triggers" if part in ["events", "own_steps"] else part)), "most": most})
+		return ""
+	var name := free_name(part, called)
+	_as_one(say("do.add", {"what": say("one." + ONES[part])}), func() -> void:
+		if not edits.scenario.get(part) is Dictionary:
+			edits.set_part([part], {})
+		edits.set_part([part, name], new_entry))
+	return "%s.%s" % [part, name]
+
+
+# Several changes as one step. Inside a step that somebody else began, they become a part of that one.
+func _as_one(text: String, how: Callable) -> void:
+	var inside: bool = not edits._open.is_empty()
+	if not inside:
+		edits.begin(text)
+	how.call()
+	if not inside:
+		edits.finish()
+
+
+func free_name(part: String, called: String) -> String:
+	var base := ""
+	for c in called.to_lower().left(40):
+		base += c if c in "abcdefghijklmnopqrstuvwxyz0123456789" else "_"
+	while base.contains("__"):
+		base = base.replace("__", "_")
+	base = base.lstrip("_0123456789").rstrip("_")
+	if base == "":
+		base = ONES[part]
+	# A group, a side and a seat may not share a name.
+	var used := all_of(part).duplicate()
+	if part in ["groups", "people"]:
+		for other in ["groups", "sides", "seats", "people"]:
+			used.merge(all_of(other))
+	var name := base
+	var i := 2
+	while used.has(name):
+		name = "%s_%d" % [base, i]
+		i += 1
+	return name
+
+
+## null takes a field away.
+func change(id: String, fields: Dictionary, text := "") -> bool:
+	var e: Variant = entry(id)
+	if e == null:
+		return false
+	var now: Dictionary = e.duplicate(true)
+	for key in fields:
+		if fields[key] == null:
+			now.erase(key)
+		else:
+			now[key] = fields[key]
+	return put(id, now, text)
+
+
+func put(id: String, whole: Variant, text := "") -> bool:
+	if entry(id) == null:
+		return false
+	_as_one(text if text != "" else say("do.change_one", {"what": title(id)}), func() -> void: edits.set_part([part_of(id), name_of(id)], whole))
+	return true
+
+
+func remove(some: Array) -> void:
+	some = some.duplicate()
+	_as_one(say("do.remove", {"count": some.size()}) if some.size() != 1 else say("do.remove_one", {"what": title(some[0])}), func() -> void:
+		for id in some:
+			if entry(id) != null:
+				edits.set_part([part_of(id), name_of(id)], null)
+				set_nodes(id, null))
+
+
+func duplicate_entry(id: String) -> String:
+	var e: Variant = entry(id)
+	if e == null:
+		return ""
+	var copy: Dictionary = e.duplicate(true)
+	var called := title(id)
+	if copy.has("name"):
+		copy["name"] = say("mission.copy_of", {"what": called}).left(48)
+	copy.erase("people")
+	return add(part_of(id), copy, name_of(id))
+
+
+# --- Inside an entry -----------------------------------------------------------------------------
+
+static func at_spot(whole: Variant, spot: String) -> Variant:
+	var here: Variant = whole
+	for key in spot.split(".") if spot != "" else PackedStringArray():
+		if here is Dictionary:
+			here = here.get(key)
+		elif here is Array and key.is_valid_int() and int(key) >= 0 and int(key) < here.size():
+			here = here[int(key)]
+		else:
+			return null
+	return here
+
+
+static func parent_of(spot: String) -> String:
+	return spot.left(maxi(spot.rfind("."), 0))
+
+
+static func last_of(spot: String) -> String:
+	return spot.substr(spot.rfind(".") + 1)
+
+
+## Puts a value there. null takes the field away, but keeps the place of a step in its list.
+func put_in(id: String, spot: String, value: Variant, text := "") -> bool:
+	var e: Variant = entry(id)
+	if e == null:
+		return false
+	var whole: Dictionary = e.duplicate(true)
+	if not _write(whole, spot, value):
+		return false
+	return put(id, whole, text)
+
+
+static func _write(whole: Dictionary, spot: String, value: Variant) -> bool:
+	var into: Variant = at_spot(whole, parent_of(spot))
+	var key := last_of(spot)
+	if into is Dictionary:
+		if value == null:
+			into.erase(key)
+		else:
+			into[key] = value
+		return true
+	if into is Array and key.is_valid_int() and int(key) <= into.size():
+		if int(key) == into.size():
+			into.append({})
+		into[int(key)] = value if value != null else {}
+		return true
+	return false
+
+
+## One more condition: all of them have to be true. Gives its spot.
+func add_condition(id: String, condition: Dictionary) -> String:
+	var before: Variant = entry(id).get("when")
+	if before == null or before is Dictionary and before.is_empty():
+		put_in(id, "when", condition)
+		return "when"
+	for both in ["all", "any"]:
+		if before is Dictionary and before.get(both) is Array:
+			var at: int = before[both].size()
+			put_in(id, "when.%s.%d" % [both, at], condition)
+			return "when.%s.%d" % [both, at]
+	put_in(id, "when", {"all": [before, condition]})
+	return "when.all.1"
+
+
+## Where the maker put the nodes of a trigger: {"do.1": [x, y]}.
+func nodes_of(id: String) -> Dictionary:
+	var desk: Variant = edits.scenario.get("desk")
+	var all: Variant = desk.get("nodes") if desk is Dictionary else null
+	return all[id] if all is Dictionary and all.get(id) is Dictionary else {}
+
+
+func set_nodes(id: String, where: Variant, text := "") -> void:
+	if where is Dictionary and where.is_empty():
+		where = null
+	if where == null and nodes_of(id).is_empty():
+		return
+	_as_one(text if text != "" else say("do.nodes"), func() -> void:
+		if not edits.scenario.get("desk") is Dictionary:
+			edits.set_part(["desk"], {})
+		if not edits.scenario.desk.get("nodes") is Dictionary:
+			edits.set_part(["desk", "nodes"], {})
+		edits.set_part(["desk", "nodes", id], where))
+
+
+## Steps get other numbers when one is put in, moved or taken out. The places of their nodes go with them.
+func _put_moved(id: String, whole: Dictionary, was: Dictionary, text: String) -> bool:
+	var before := nodes_of(id)
+	var after := {}
+	var now := {}
+	_each_step(whole.get("do"), "do", now)
+	for spot in now:
+		for old in was:
+			if before.has(old) and is_same(was[old], now[spot]):
+				after[spot] = before[old]
+	if before.has("when"):
+		after["when"] = before.when
+	_as_one(text if text != "" else say("do.change_one", {"what": title(id)}), func() -> void:
+		put(id, whole)
+		if after != before:
+			set_nodes(id, after))
+	return true
+
+
+# spot -> step, for every step.
+func _each_step(list: Variant, spot: String, into: Dictionary) -> void:
+	for i in list.size() if list is Array and into.size() < 5000 else 0:
+		into["%s.%d" % [spot, i]] = list[i]
+		for key in tell.inside(list[i]):
+			_each_step(list[i].get(key), "%s.%d.%s" % [spot, i, key], into)
+
+
+## New steps before number `at` of a list, such as "do" or "do.1.then".
+func insert(id: String, list: String, at: int, steps: Array, text := "") -> bool:
+	var e: Variant = entry(id)
+	if e == null:
+		return false
+	var whole: Dictionary = e.duplicate(true)
+	var into: Variant = at_spot(whole, list)
+	if into == null and _write(whole, list, []):
+		into = at_spot(whole, list)
+	if not into is Array:
+		return false
+	var was := {}
+	_each_step(whole.get("do"), "do", was)
+	for i in steps.size():
+		into.insert(clampi(at + i, 0, into.size()), steps[i])
+	return _put_moved(id, whole, was, text)
+
+
+func take_out(id: String, spots: Array, text := "") -> bool:
+	var e: Variant = entry(id)
+	if e == null:
+		return false
+	var whole: Dictionary = e.duplicate(true)
+	var was := {}
+	_each_step(whole.get("do"), "do", was)
+	# From the last to the first, so that the numbers of the others still hold.
+	var order := outermost(spots)
+	order.reverse()
+	for spot in order:
+		_cut_out(whole, spot)
+	return _put_moved(id, whole, was, text)
+
+
+static func _cut_out(whole: Dictionary, spot: String) -> void:
+	var from: Variant = at_spot(whole, parent_of(spot))
+	var key := last_of(spot)
+	if from is Array and key.is_valid_int() and int(key) < from.size():
+		from.remove_at(int(key))
+		# "All of these" with one condition left is that condition.
+		var both := last_of(parent_of(spot))
+		if both in ["all", "any"] and from.size() == 1:
+			_write(whole, parent_of(parent_of(spot)), from[0])
+	elif from is Dictionary:
+		from.erase(key)
+
+
+## Without those that lie inside another one, in the order in which they are read.
+static func outermost(spots: Array) -> Array:
+	var out := spots.filter(func(a: String) -> bool: return not spots.any(func(b: String) -> bool: return a != b and a.begins_with(b + ".")))
+	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return out
+
+
+## Moves a step to before number `at` of a list. Not into itself.
+func move_in(id: String, from: String, list: String, at: int, text := "") -> String:
+	var e: Variant = entry(id)
+	if e == null or list == from or list.begins_with(from + "."):
+		return ""
+	var whole: Dictionary = e.duplicate(true)
+	var step: Variant = at_spot(whole, from)
+	if not at_spot(whole, list) is Array and not _write(whole, list, []):
+		return ""
+	var was := {}
+	_each_step(whole.get("do"), "do", was)
+	# A mark in its place first, so that the spots still hold while the step goes in.
+	_write(whole, from, {"note": "", "gone": true})
+	var into: Variant = at_spot(whole, list)
+	if step == null or not into is Array:
+		return ""
+	into.insert(clampi(at, 0, into.size()), step)
+	var now := {"spot": ""}
+	_sweep(whole)
+	_find(whole, "", step, now)
+	return now.spot if _put_moved(id, whole, was, text) else ""
+
+
+## Moves a step and all that follow it in its list to before number `at` of another place.
+func move_rest(id: String, from: String, list: String, at: int) -> bool:
+	var whole: Dictionary = entry(id).duplicate(true)
+	var out_of: Variant = at_spot(whole, parent_of(from))
+	var first := int(last_of(from))
+	if not out_of is Array or first >= out_of.size() or range(first, out_of.size()).any(func(i: int) -> bool: return list.begins_with("%s.%d." % [parent_of(from), i])):
+		return false
+	var was := {}
+	_each_step(whole.get("do"), "do", was)
+	var into: Variant = at_spot(whole, list)
+	if into == null and _write(whole, list, []):
+		into = at_spot(whole, list)
+	if not into is Array:
+		return false
+	var steps: Array = out_of.slice(first)
+	out_of.resize(first)
+	if is_same(into, out_of) and at > first:
+		return false
+	for i in steps.size():
+		into.insert(clampi(at + i, 0, into.size()), steps[i])
+	return _put_moved(id, whole, was, "")
+
+
+static func _sweep(value: Variant) -> void:
+	if value is Array:
+		for i in range(value.size() - 1, -1, -1):
+			if value[i] is Dictionary and value[i].has("gone"):
+				value.remove_at(i)
+			else:
+				_sweep(value[i])
+	elif value is Dictionary:
+		for key in value:
+			_sweep(value[key])
+
+
+static func _find(value: Variant, at: String, what: Variant, now: Dictionary) -> void:
+	if is_same(value, what):
+		now.spot = at.trim_prefix(".")
+	elif value is Dictionary:
+		for key in value:
+			_find(value[key], "%s.%s" % [at, key], what, now)
+	elif value is Array:
+		for i in value.size():
+			_find(value[i], "%s.%d" % [at, i], what, now)
+
+
+## Where an entry is used: [{"id", "spot"}].
+func used_by(id: String) -> Array:
+	return edits.used_by(id)

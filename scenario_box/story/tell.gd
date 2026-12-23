@@ -1,0 +1,342 @@
+extends RefCounted
+## Says conditions, steps and whole events as sentences, from the patterns in words.json. It knows no window: the editor
+## makes its lines, nodes and lists from this, and an assistant can be told what an event does.
+##
+## A sentence is a list of bits: {"text": "order "}, or a blank: {"spot": "do.1.place", "field": "place", "kind": "place",
+## "value": "bridge"}. A blank without a value is still to be filled, unless it has `usual`: the words for leaving it out.
+## `shown` is there when the word list says how a value reads. A spot is the way to a value inside the entry.
+##
+## A pattern: {field} is a blank, {field|an enemy} has words for when it's left out, and what stands in [ ] is left out if
+## none of its fields is there. Of a list of patterns, the first whose fields are all there is taken.
+
+const DEEP := 12
+const SEVERAL := ["all", "any"]
+
+var words := {}
+## Called with a kind and a value, gives what people read: "lookout" becomes "Lookout".
+var names: Callable
+## The own steps of the mission.
+var own_steps := {}
+
+var _cut := {}              # pattern -> its pieces
+
+
+func setup(the_words: Dictionary) -> void:
+	words = the_words
+	_cut = {}
+
+
+# --- What an entry is ----------------------------------------------------------------------------
+
+## The word of a condition or step, or "" for something this version doesn't know. `part` is "conditions" or "steps".
+func word_of(entry: Variant, part: String) -> String:
+	if entry is Dictionary:
+		var known := about_all(part)
+		for key in entry:
+			if known.has(key):
+				return str(key)
+	return ""
+
+
+func about_all(part: String) -> Dictionary:
+	return words[part] if words.get(part) is Dictionary else {}
+
+
+func about(word: String, part: String) -> Dictionary:
+	var found: Variant = about_all(part).get(word)
+	return found if found is Dictionary else {}
+
+
+## An own step of the mission, or one that comes with the Box.
+func own_step(name: Variant) -> Dictionary:
+	var ready: Variant = words.get("ready", {}).get("own_steps", {})
+	for from in [own_steps, ready]:
+		if name is String and from is Dictionary and from.get(name) is Dictionary:
+			return from[name]
+	return {}
+
+
+## Every field a word may have, with its kind: {"order": "group", "do": "order", "place": "place"}. The needed ones come first.
+func fields(word: String, part: String, entry := {}) -> Dictionary:
+	var out := {word: str(about(word, part).get("takes", ""))}
+	for group in ["with", "may"]:
+		var more: Variant = about(word, part).get(group)
+		for key in more if more is Dictionary else {}:
+			out[str(key)] = str(more[key])
+	if part == "steps" and word == "use":
+		var blanks: Variant = own_step(entry.get("use")).get("blanks")
+		for key in blanks if blanks is Dictionary else {}:
+			out[str(key)] = str(blanks[key])
+	return out
+
+
+func needed(word: String, part: String, entry := {}) -> Array:
+	if part == "steps" and word == "use":
+		return fields(word, part, entry).keys()
+	var with: Variant = about(word, part).get("with")
+	return [word] + (with.keys() if with is Dictionary else [])
+
+
+## The fields of this step that hold steps themselves, in the order in which they are read: ["then", "else"].
+func inside(step: Variant) -> Array:
+	var word := word_of(step, "steps")
+	if word == "" or word == "use":
+		return []
+	var all := fields(word, "steps")
+	return all.keys().filter(func(key: String) -> bool: return all[key] == "steps")
+
+
+# --- Sentences -----------------------------------------------------------------------------------
+
+## A condition: {"word", "known", "bits"}. `all`, `any` and `not` are told with what is in them, in one line.
+func condition(entry: Variant, spot: String, turned := false, deep := 0) -> Dictionary:
+	if entry is Dictionary and deep < DEEP:
+		if entry.has("not"):
+			var made := condition(entry["not"], spot + ".not", not turned, deep + 1)
+			made["word"] = "not"
+			return made
+		for both in SEVERAL:
+			if entry.get(both) is Array and not entry[both].is_empty():
+				var bits := []
+				# "Not all of these" is "not this, or not that".
+				var between := " and " if (both == "all") != turned else " or "
+				for i in entry[both].size():
+					var one := condition(entry[both][i], "%s.%s.%d" % [spot, both, i], turned, deep + 1)
+					var framed: bool = one.word in SEVERAL
+					bits.append({"text": (between if i > 0 else "") + ("(" if framed else "")})
+					bits.append_array(one.bits)
+					if framed:
+						bits.append({"text": ")"})
+				return {"word": both, "known": true, "bits": _joined(bits)}
+	return _told(entry, spot, "conditions", turned, deep)
+
+
+func step(entry: Variant, spot: String) -> Dictionary:
+	return _told(entry, spot, "steps", false, 0)
+
+
+func goal(entry: Dictionary, spot := "") -> Dictionary:
+	var word: Variant = entry.get("do")
+	var known: Dictionary = about(word, "goals") if word is String else {}
+	if known.is_empty():
+		return {"word": "", "known": word == null, "bits": [{"spot": "do", "field": "do", "kind": "goal_word", "value": word}]}
+	return {"word": word, "known": true, "bits": _bits([_fitting(known.get("sentence", word), entry)], entry, spot, fields(word, "goals"), known, 0)}
+
+
+func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) -> Dictionary:
+	var kind := part.trim_suffix("s")
+	if entry == null or entry is Dictionary and entry.is_empty():
+		return {"word": "", "known": true, "bits": [{"spot": spot, "field": "", "kind": kind, "value": null}]}
+	var word := word_of(entry, part)
+	if word == "":
+		if entry is Dictionary and entry.keys() == ["note"]:
+			return {"word": "note", "known": true, "bits": [{"text": str(entry.note)}]}
+		var what: Variant = entry
+		for key in entry if entry is Dictionary else {}:
+			if key != "note":
+				what = key
+		return {"word": "", "known": false, "bits": [{"text": "something this version doesn't know: %s" % str(what).left(60)}]}
+	if word in SEVERAL:
+		return {"word": word, "known": true, "bits": [{"spot": spot + "." + word + ".0", "field": "", "kind": "condition", "value": null}]}
+	var known := about(word, part)
+	var patterns := [_fitting(known.get("sentence", _without_pattern(word, part)), entry)]
+	if turned:
+		patterns = [_fitting(known.sentence_not, entry)] if known.has("sentence_not") else ["it isn't true that ", patterns[0]]
+	if part == "steps" and word == "order" and entry.get("do") is String and about(entry.do, "orders").has("sentence"):
+		patterns = [_fitting(about(entry.do, "orders").sentence, entry)]
+	var kinds := fields(word, part, entry)
+	var bits := _bits(patterns, entry, spot, kinds, known, deep)
+	if part == "steps" and word == "order":
+		bits = _with_verb(bits, entry, spot)
+	if part == "steps" and entry.get("and_wait") is bool and entry.and_wait:
+		bits.append({"text": ", and wait until it's done"})
+		if entry.has("give_up"):
+			bits.append_array([{"text": ", at most "}, _blank("give_up", entry, spot, kinds, known)])
+	if part == "steps" and word == "use":
+		for key in kinds:
+			if key != "use":
+				bits.append_array([{"text": ", %s " % key.replace("_", " ")}, _blank(key, entry, spot, kinds, known)])
+	return {"word": word, "known": true, "bits": _joined(bits)}
+
+
+# What the group shall do is a blank as well: "order Patrol to [attack] Bridge".
+static func _with_verb(bits: Array, entry: Dictionary, spot: String) -> Array:
+	if bits.size() < 3 or not entry.get("do") is String or bits[1].get("field") != "order" or not str(bits[2].get("text", "")).begins_with(" to "):
+		return bits
+	var verb := str(bits[2].text).trim_prefix(" to ").strip_edges()
+	if verb == "" or verb.contains(","):
+		return bits
+	return bits.slice(0, 2) + [{"text": " to "}, {"spot": spot + ".do", "field": "do", "kind": "order", "value": entry.do, "shown": verb}, {"text": " "}] + bits.slice(3)
+
+
+func _bits(patterns: Array, entry: Dictionary, spot: String, kinds: Dictionary, known: Dictionary, deep: int) -> Array:
+	var bits := []
+	for pattern in patterns:
+		for piece in _pieces(pattern):
+			# "no" is the same as not saying it.
+			if piece.optional and not piece.parts.any(func(p: Dictionary) -> bool: return p.has("field") and entry.has(p.field) and not (entry[p.field] is bool and not entry[p.field])):
+				continue
+			for p in piece.parts:
+				if p.has("text"):
+					bits.append({"text": p.text})
+				elif kinds.get(p.field) == "condition" and entry.get(p.field) is Dictionary and not entry[p.field].is_empty() and deep < DEEP:
+					bits.append_array(condition(entry[p.field], (spot + "." if spot != "" else "") + p.field, false, deep + 1).bits)
+				else:
+					var one := _blank(p.field, entry, spot, kinds, known)
+					if p.has("usual") and one.value == null:
+						one["usual"] = p.usual
+					if not one.get("usual", one.get("shown", "-")).is_empty():
+						bits.append(one)
+	return _joined(bits)
+
+
+func _blank(field: String, entry: Dictionary, spot: String, kinds: Dictionary, known: Dictionary) -> Dictionary:
+	var one := {"spot": (spot + "." if spot != "" else "") + field, "field": field, "kind": kinds.get(field, "text"), "value": entry.get(field)}
+	var says: Variant = known.get("shown", {}).get(field) if known.get("shown") is Dictionary else null
+	if says is Dictionary and one.value != null and says.has(str(one.value)):
+		one["shown"] = str(says[str(one.value)])
+	return one
+
+
+# Texts beside each other become one, and where something was left out no double space stays.
+static func _joined(bits: Array) -> Array:
+	var out := []
+	for bit in bits:
+		if not bit.has("text"):
+			out.append(bit)
+			continue
+		var text: String = bit.text
+		var before := " " if out.is_empty() else (str(out.back().text) if out.back().has("text") else str(out.back().get("shown", "")))
+		if before.ends_with(" "):
+			text = text.trim_prefix(" ")
+		if text == "":
+			continue
+		if not out.is_empty() and out.back().has("text"):
+			out.back().text += text
+		else:
+			out.append({"text": text})
+	return out
+
+
+## The words of a sentence without its blanks: "order Patrol to attack Bridge".
+func plain(told: Dictionary) -> String:
+	var out := ""
+	for bit in told.bits:
+		out += str(bit.text) if bit.has("text") else shown(bit)
+	return out
+
+
+## What stands in a blank, or "…" if that is still to be said.
+func shown(bit: Dictionary) -> String:
+	if bit.has("shown"):
+		return bit.shown
+	if bit.value == null:
+		return bit.get("usual", "…")
+	return value_text(bit.kind, bit.value)
+
+
+func value_text(kind: String, value: Variant) -> String:
+	if value is Array:
+		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text("group" if kind == "groups" else kind, one)))
+	if value is Dictionary:
+		if value.get("of") is String:
+			return "all of " + value_text("side", value.of)
+		return "…"
+	if value is bool:
+		return "on" if value else "off"
+	if value is String and value.begins_with("$"):
+		return {"$it": "whoever set it off", "$seen": "who was noticed", "$seen_at": "where they were noticed"}.get(value, value.substr(1).replace("_", " "))
+	if value is String and value.begins_with("="):
+		return value.substr(1).strip_edges()
+	if value is float and value == floorf(value) and absf(value) < 1e9:
+		value = int(value)
+	return str(names.call(kind, value)) if names.is_valid() else str(value)
+
+
+## A whole event in two lines: {"when", "then"}.
+func event(entry: Dictionary) -> Dictionary:
+	var out := {"when": plain(condition(entry.get("when"), "when")), "then": ""}
+	if entry.get("stays_true") != null:
+		out.when += ", for " + value_text("time", entry.stays_true)
+	var said := []
+	_say_steps(entry.get("do"), said, 0)
+	out.then = ", ".join(said.slice(0, 8)) + (" …" if said.size() > 8 else "")
+	return out
+
+
+func _say_steps(list: Variant, said: Array, deep: int) -> void:
+	for one in list if list is Array and deep < DEEP else []:
+		if said.size() > 8:
+			return
+		var word := word_of(one, "steps")
+		if word == "aside" or one is Dictionary and one.keys() == ["note"]:
+			continue
+		said.append(plain(step(one, "do")))
+		for key in inside(one):
+			_say_steps(one.get(key), said, deep + 1)
+
+
+# --- The list "Add a step" -----------------------------------------------------------------------
+
+## [{"word", "text", "about", "under"}], in the order of the word list. What isn't built yet is left out.
+func menu(part: String) -> Array:
+	var out := []
+	for word in about_all(part):
+		var known := about(word, part)
+		if known.is_empty() or known.get("soon", false) or word == "use":
+			continue
+		out.append({"word": word, "text": title(word, part), "about": str(known.get("says", "")).replace("`", ""), "under": str(known.get("under", ""))})
+	return out
+
+
+func title(word: String, part: String) -> String:
+	return str(about(word, part).get("menu", word.replace("_", " ").capitalize()))
+
+
+# --- Patterns ------------------------------------------------------------------------------------
+
+# Of several patterns, the first one whose fields are all there, or else the last.
+func _fitting(patterns: Variant, entry: Dictionary) -> String:
+	for pattern in patterns if patterns is Array else []:
+		if _pieces(str(pattern)).all(func(piece: Dictionary) -> bool:
+				return piece.optional or piece.parts.all(func(p: Dictionary) -> bool: return not p.has("field") or p.has("usual") or entry.has(p.field))):
+			return str(pattern)
+	return str(patterns.back() if patterns is Array and not patterns.is_empty() else patterns)
+
+
+# A word from somewhere else, without a sentence: its name and its blanks.
+func _without_pattern(word: String, part: String) -> String:
+	var out := word.replace("_", " ") + " {" + word + "}"
+	for key in fields(word, part):
+		if key != word:
+			out += "[, %s {%s}]" % [key.replace("_", " "), key]
+	return out
+
+
+## [{"optional", "parts": [{"text"} or {"field", "usual"}]}]
+func _pieces(pattern: String) -> Array:
+	if _cut.has(pattern):
+		return _cut[pattern]
+	var out := []
+	var rest := pattern.left(400)
+	while rest != "":
+		var optional := rest[0] == "["
+		var end := rest.find("]" if optional else "[")
+		if end < 0:
+			end = rest.length()
+		var inner := rest.substr(1, end - 1) if optional else rest.left(end)
+		rest = rest.substr(end + int(optional))
+		var parts := []
+		while inner != "":
+			var from := inner.find("{")
+			var to := inner.find("}")
+			if from != 0 or to < 0:
+				parts.append({"text": inner if from <= 0 else inner.left(from)})
+				inner = "" if from <= 0 else inner.substr(from)
+				continue
+			var name := inner.substr(1, to - 1)
+			parts.append({"field": name.get_slice("|", 0), "usual": name.substr(name.find("|") + 1)} if name.contains("|") else {"field": name})
+			inner = inner.substr(to + 1)
+		out.append({"optional": optional, "parts": parts})
+	_cut[pattern] = out
+	return out

@@ -55,6 +55,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
 		"country.starts": _start(on, entry, line[0], alpha)
 		"places": _place(on, entry, line, s, alpha)
+		"groups": group(on, entry, line[0], s, alpha)
 		_:
 			on.draw_circle(line[0], 5.0, Color(INK, alpha), true, -1, true)
 
@@ -368,16 +369,129 @@ func _crater(on: CanvasItem, at: Vector2, r: float, alpha: float) -> void:
 
 
 func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
-	var colour := Color(INK, 0.6 * alpha)
+	var colour := Color(INK, 0.75 * alpha)
 	if line.size() > 1:
-		_dashes(on, line, colour, 1.6, 8.0, 6.0)
+		_dashes(on, line, colour, 1.8, 8.0, 6.0)
+		var way := line[-1] - line[-2]
+		if way.length() > 1.0:
+			head(on, line[-1], way.normalized(), colour, 11.0)
 	else:
 		_dashed_circle(on, line[0], maxf(_number(entry.get("radius"), 10.0) * s, 5.0), colour)
 
 
 
+# --- Groups --------------------------------------------------------------------------------------
+
+const GROUP_BOX := Vector2(36, 26)
+
+## Several groups in one spot stand side by side: how far this one is from the spot, in pixels.
+static func beside(entry: Dictionary) -> Vector2:
+	var i := int(entry.get("slot", 0))
+	var side := i % 5
+	return Vector2((ceilf(side / 2.0) * (1.0 if side % 2 == 1 else -1.0)) * 46.0, (i / 5) * 44.0)
+
+
+## The box around a group's spot, in pixels. Small when the map is seen from far away.
+static func group_box(entry: Dictionary, zoom: float) -> Rect2:
+	var size := GROUP_BOX * clampf(0.62 + zoom * 0.7, 0.62, 1.0)
+	return Rect2(beside(entry) - size * 0.5, size)
+
+
+func group(on: CanvasItem, entry: Dictionary, at: Vector2, zoom: float, alpha := 1.0) -> void:
+	var colour := Color(side_colour(entry.get("side")), alpha)
+	var box := group_box(entry, zoom)
+	box.position += at
+	var c := box.get_center()
+	if map_data._is_number(entry.get("facing")):
+		var way: Vector2 = map_data.direction(entry.facing)
+		var edge := c + way * (box.size.length() * 0.5 + 1.0)
+		on.draw_line(edge, edge + way * 7.0, colour, 2.0, true)
+		head(on, edge + way * 11.0, way, colour, 7.0)
+	on.draw_rect(box, Color(PAPER.lightened(0.35), alpha))
+	unit(on, str(entry.get("kind", "")), box, colour)
+	if entry.get("waits", false):
+		var around := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
+		_dashes(on, around, colour, 2.2, 5.0, 3.5)
+	else:
+		on.draw_rect(box, colour, false, 2.2)
+	if int(entry.get("more", 0)) > 0:
+		on.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + 3, box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
+	if entry.get("star", false):
+		var star := Vector2(box.end.x, box.position.y)
+		on.draw_circle(star, 8.0, colour, true, -1, true)
+		_star(on, star, 5.6, Color(1, 1, 1, alpha))
+
+
+func _star(on: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 10:
+		points.append(at + Vector2.UP.rotated(TAU * i / 10.0) * (r if i % 2 == 0 else r * 0.42))
+	on.draw_colored_polygon(points, colour)
+
+
+func head(on: CanvasItem, tip: Vector2, way: Vector2, colour: Color, long := 12.0) -> void:
+	var side := way.orthogonal() * long * 0.45
+	on.draw_colored_polygon(PackedVector2Array([tip, tip - way * long + side, tip - way * long - side]), colour)
+
+
+## The sign of a unit inside its box. Drawn, so that no picture file is needed. A unit without a sign gets a dot.
+func unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
+	var a := box.position
+	var b := box.end
+	var c := box.get_center()
+	var h := box.size.y
+	var wide := 1.7
+	var cross := func() -> void:
+		on.draw_line(a, b, colour, wide, true)
+		on.draw_line(Vector2(a.x, b.y), Vector2(b.x, a.y), colour, wide, true)
+	var hull := func() -> void:
+		var points := PackedVector2Array()
+		for i in 25:
+			points.append(c + Vector2(cos(TAU * i / 24.0) * h * 0.46, sin(TAU * i / 24.0) * h * 0.24))
+		on.draw_polyline(points, colour, wide, true)
+	match kind:
+		"rifles": cross.call()
+		"recon": on.draw_line(Vector2(a.x, b.y), Vector2(b.x, a.y), colour, wide, true)
+		"at": on.draw_polyline(PackedVector2Array([Vector2(a.x, b.y), Vector2(c.x, a.y), b]), colour, wide, true)
+		"mg":
+			on.draw_line(c + Vector2(0, h * 0.32), c - Vector2(0, h * 0.32), colour, wide, true)
+			on.draw_polyline(PackedVector2Array([c + Vector2(-h * 0.16, -h * 0.14), c - Vector2(0, h * 0.34), c + Vector2(h * 0.16, -h * 0.14)]), colour, wide, true)
+			on.draw_line(c + Vector2(-h * 0.2, h * 0.32), c + Vector2(h * 0.2, h * 0.32), colour, wide, true)
+		"mortar":
+			on.draw_arc(c + Vector2(0, h * 0.2), h * 0.13, 0, TAU, 16, colour, wide, true)
+			on.draw_line(c + Vector2(0, h * 0.07), c - Vector2(0, h * 0.34), colour, wide, true)
+			on.draw_polyline(PackedVector2Array([c + Vector2(-h * 0.14, -h * 0.17), c - Vector2(0, h * 0.35), c + Vector2(h * 0.14, -h * 0.17)]), colour, wide, true)
+		"engineers":
+			on.draw_polyline(PackedVector2Array([c + Vector2(-h * 0.4, h * 0.2), c + Vector2(-h * 0.4, -h * 0.18), c + Vector2(h * 0.4, -h * 0.18), c + Vector2(h * 0.4, h * 0.2)]), colour, wide, true)
+			on.draw_line(c + Vector2(0, -h * 0.18), c + Vector2(0, h * 0.2), colour, wide, true)
+		"medic":
+			on.draw_line(Vector2(c.x, a.y), Vector2(c.x, b.y), colour, wide, true)
+			on.draw_line(Vector2(a.x, c.y), Vector2(b.x, c.y), colour, wide, true)
+		"snipers":
+			on.draw_arc(c, h * 0.2, 0, TAU, 20, colour, wide, true)
+			for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				on.draw_line(c + way * h * 0.1, c + way * h * 0.36, colour, wide, true)
+		"truck":
+			on.draw_rect(Rect2(c + Vector2(-h * 0.45, -h * 0.26), Vector2(h * 0.9, h * 0.38)), colour, false, wide)
+			for x in [-0.26, 0.26]:
+				on.draw_circle(c + Vector2(h * x, h * 0.22), h * 0.09, colour, true, -1, true)
+		"tank": hull.call()
+		"apc":
+			hull.call()
+			cross.call()
+		"ifv":
+			hull.call()
+			cross.call()
+			on.draw_line(Vector2(a.x + 5, a.y), Vector2(a.x + 5, b.y), colour, wide, true)
+		_: on.draw_circle(c, h * 0.16, colour, true, -1, true)
+
+
 func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, colour := CHOSEN) -> void:
 	var line: PackedVector2Array = put * map_data.points_of(layer, entry)
+	if layer == "groups" and not line.is_empty():
+		var box := group_box(entry, put.get_scale().x)
+		on.draw_rect(Rect2(line[0] + box.position, box.size).grow(4.0), colour, false, 3.0)
+		return
 	var shape: String = "box" if layer == "changes" else map_data.shape_of(layer, entry)
 	if line.is_empty() or (line.size() < 2 and shape in ["line", "area"]):
 		return

@@ -76,6 +76,17 @@ The engine can say once, in `setup`, what it wants to know. The game layer looks
 
 `who` and `of` are a group, a person or a side. Anything else gets `null`. `changed` for `notices` comes when the count changes, not when they only move. What isn't 0 or false at the start is told once.
 
+### Telling what has changed
+
+Asking for everything four times a second costs time in a big battle. So `facts` may have two more functions. A game layer without them works as before.
+
+| Function | What it does |
+| --- | --- |
+| `watch(list)` | The engine calls it once, in `setup`, with the facts this scenario will ask about: `[{ "what": "group", "who": "column" }, { "what": "inside", "who": "west", "place": "bridge" }, { "what": "person", "who": "orlov" }]`. With `inside`, `who` is a group, a side or a person. The place in the list is the number of the fact |
+| `watched(number)` | The same answer that `group`, `inside`, `side_inside` or `person` would give now |
+
+When an answer has changed, the game layer says `{ "m": "changed", "watch": 4 }` with `hear`. The engine then forgets the old answer and looks at the events that ask about it. A change that isn't told is never noticed. For a fact that isn't in the list the engine still asks `group`, `inside`, `side_inside` or `person`.
+
 Whether a side *holds* a place, for how long, and what "half of them" means is worked out by the engine.
 
 ## Engine to game layer: orders

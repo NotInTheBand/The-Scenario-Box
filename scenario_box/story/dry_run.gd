@@ -124,6 +124,10 @@ func group(n: String):
 
 func inside(n: String, place: String) -> int:
 	var p: Dictionary = s.places[place]
+	if not s.groups.has(n) and s.get("people", {}).has(n):
+		for g in groups:
+			if n in s.groups[g].get("people", []):
+				return int(not dead.has(n) and inside(g, place) > 0)
 	if not groups.has(n) or not p.has("at"):
 		return 0
 	var at := _where(n)
@@ -167,7 +171,9 @@ func _place(n: String) -> void:
 	groups[n] = g
 
 
-func _spot(place: String, first := false) -> Array:
+func _spot(place, first := false) -> Array:
+	if place is Array:
+		return place
 	var p: Dictionary = s.places.get(place, {})
 	return p.get("at", (p.path[0] if first else p.path[-1]) if p.has("path") else [1e6, 1e6])
 

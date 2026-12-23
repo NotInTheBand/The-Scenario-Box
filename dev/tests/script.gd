@@ -25,6 +25,7 @@ const MISTAKES := [
 	["event(\"a\", { when = dead(\"riker\"), run = function(e) send(e.whom) end })", "e.who"],
 	["event(\"a\", { when = dead(\"riker\"), run = function(e) require(\"x\") end })", "small part of Lua"],
 	["event(\"a\", { when = men(\"b\"), run = function(e) wait(\"x) end })", "has no end"],
+	["event(\"a\", { when = dead(\"riker\"), run = function(e) wait(7\n if alive(\"b\") then end end })", "Here should be \",\", not"],
 	["send(\"b\")", "Steps belong into an event"],
 	["if alive(\"b\") then send(\"b\") end", "Only events, own steps and values"],
 	["event(\"a\", { when = 5, run = function(e) end })", "neither true nor false"],
@@ -90,9 +91,6 @@ func _init() -> void:
 	quit(2)                 # a part that can't be loaded stops this function, and then this counts
 	script_file = load(HOME + "format/script.gd")
 	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
-	# Until these words are in the list
-	words.conditions.merge({"notices": {"takes": "who", "may": {"what": "who", "how": "heard|seen", "at_least": "number"}}, "is": {"takes": "sum"}})
-	words.steps.merge({"warn": {"takes": "groups", "with": {"about": "who"}}, "nearest": {"takes": "groups", "with": {"to": "place"}, "may": {"at_least": "number", "calm": "yes_no"}, "gives": "group"}})
 	var only := OS.get_cmdline_user_args()
 	dice.seed = int(only[1]) if only.size() > 1 else 1
 	for m in get_method_list():
@@ -175,6 +173,50 @@ func test_mistakes_are_explained() -> void:
 		check(not found.is_empty(), "accepted: " + m[0])
 		if not found.is_empty():
 			check((found[0].text + " " + found[0].fix).contains(m[1]), "%s\n    says: %s %s" % [m[0], found[0].text, found[0].fix])
+
+
+func test_names_are_gone_after_their_block() -> void:
+	var event := "event(\"a\", { when = dead(\"riker\"), run = function(e) if alive(\"b\") then local x = 5 wait(x) %s end })"
+	check(not scripter().read(event % "end wait(x)").found.is_empty(), "x is used after its block")
+	for good in ["else local x = 6 wait(x) end", "end local x = 7 wait(x)"]:
+		var got: Dictionary = scripter().read(event % good)
+		check(got.found.is_empty(), "%s: %s" % [good, got.found])
+
+
+func test_whatever_has_no_form_comes_back() -> void:
+	var deep = {"wait": "0:01"}
+	for i in 300: deep = {"if": {"alive": "a"}, "then": [deep]}
+	var chain := {"any": []}
+	for i in 400: chain.any.append({"dead": "p%d" % i})
+	var parts := {
+		"values": {"good": {"type": "number", "start": 1}, "send": {"type": "number", "start": 1}, "my value": {"type": "switch", "start": true}, "odd": 5, "nothing": null, "more": {"type": "word", "start": "a", "of": ["a"], "x": {"y": [1, "2"]}}, "plain": {}},
+		"own_steps": {"good": {"blanks": {"who": "group"}, "do": [{"send": "$who"}]}, "send": {"blanks": {}, "do": []}, "my step": {"blanks": {}, "do": [{"wait": "0:01"}]}, "bare": {"do": [{"wait": "0:01"}]},
+			"more": {"blanks": {"who": "group"}, "do": [], "more": 5}, "odd": 5, "types": {"blanks": {"who": 7, "b c": "group"}, "do": []}, "name": {"blanks": {}, "do": [], "name": "Falls back"}},
+		"events": {"calls": {"when": {"dead": "riker"}, "do": [{"use": "more", "who": "a"}, {"use": "my step"}, {"use": "send"}, {"use": "bare"}]}, "odd": 5, "deep": {"when": {"dead": "riker"}, "do": [deep]}, "chain": {"when": chain, "do": []}}}
+	var x = scripter()
+	var text: String = x.write(parts)
+	var got: Dictionary = x.read(text)
+	check(got.found.is_empty(), str(got.found).left(300))
+	for part in parts:
+		check(got[part].keys() == parts[part].keys(), "%s: %s" % [part, got[part].keys()])
+		for n in parts[part]: check(JSON.stringify(got[part].get(n)) == JSON.stringify(JSON.parse_string(JSON.stringify(parts[part][n]))) if n == "deep" else x._same(got[part].get(n), parts[part][n]), "%s %s came back as something else" % [part, n])
+
+
+func test_a_hostile_script_is_read_quickly() -> void:
+	var wrong := "event(\"a\", { when = dead(x), run = function(e) end })"
+	var entries := ""
+	for i in 30000: entries += "a%d = 1, " % i
+	var texts := {"8,000 mistakes": (wrong + "\n").repeat(8000), "all on one line": (wrong + " ").repeat(8000), "30,000 entries": "a = number(1, { %s })" % entries,
+		"elseif": "event(\"a\", { when = dead(\"x\"), run = function(e) if alive(\"a\") then " + "elseif alive(\"a\") then ".repeat(5000) + "end end })",
+		"a long sum": "a = 1" + " + 1".repeat(50000), "a long or": "event(\"a\", { when = dead(\"x\")" + " or dead(\"x\")".repeat(20000) + ", run = function(e) end })",
+		"many nots": "a = " + "not ".repeat(50000) + "true", "brackets": "a = " + "(".repeat(50000), "a sum of sums": "a = " + ("(1" + " + 1".repeat(140) + ") + ").repeat(300) + "1"}
+	for n in texts:
+		var from := Time.get_ticks_msec()
+		var got: Dictionary = scripter().read(texts[n])
+		var took := Time.get_ticks_msec() - from
+		print("  %s: %d ms" % [n, took])
+		check(took < 4000, "%s took %d ms" % [n, took])
+		check(got.found.is_empty() == (n == "30,000 entries") and got.found.size() <= 100, "%s: %d mistakes" % [n, got.found.size()])
 
 
 func test_one_mistake_doesnt_hide_the_next_event() -> void:

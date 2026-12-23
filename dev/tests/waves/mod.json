@@ -1,0 +1,1 @@
+{ "id": "waves", "name": "Waves", "version": "1.0.0", "author": "Example", "description": "Tries if, repeats, results and sums of The Scenario Box.", "depends": ["scenario_box"] }

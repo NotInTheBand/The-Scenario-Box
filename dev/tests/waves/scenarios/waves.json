@@ -1,0 +1,322 @@
+{
+  "format": 1,
+  "version": "1.0",
+  "title": "@waves.title",
+  "minutes": 10,
+  "map": {
+    "code": "MADE-UP-CODE"
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "west",
+      "name": "Leader"
+    }
+  },
+  "places": {
+    "farm": {
+      "at": [
+        0,
+        0
+      ],
+      "radius": 50
+    },
+    "hill": {
+      "at": [
+        300,
+        0
+      ],
+      "radius": 50
+    }
+  },
+  "groups": {
+    "platoon": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": [
+        0,
+        10
+      ],
+      "facing": 90,
+      "seat": "leader"
+    },
+    "first": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "hill",
+      "waits": true
+    },
+    "second": {
+      "side": "east",
+      "units": [
+        "rifles",
+        "mg"
+      ],
+      "at": "hill",
+      "waits": true
+    }
+  },
+  "values": {
+    "wave": {
+      "type": "number",
+      "start": 0,
+      "note": "How often they came"
+    },
+    "lost": {
+      "type": "switch",
+      "start": false
+    }
+  },
+  "goals": {
+    "hold": {
+      "do": "story",
+      "text": "@waves.hold"
+    }
+  },
+  "talks": {
+    "more": {
+      "lines": [
+        {
+          "who": "hale",
+          "say": "@waves.more"
+        }
+      ]
+    },
+    "over": {
+      "lines": [
+        {
+          "who": "hale",
+          "say": "@waves.over"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "charge": {
+      "blanks": {
+        "who": "group",
+        "to": "place"
+      },
+      "do": [
+        {
+          "if": {
+            "not": {
+              "alive": "$who"
+            }
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "order": "$who",
+          "do": "attack",
+          "place": "$to",
+          "and_wait": true,
+          "give_up": "1:00",
+          "as": "done"
+        },
+        {
+          "if": {
+            "is": "=done"
+          },
+          "then": [
+            {
+              "set": "lost",
+              "to": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "events": {
+    "they_come": {
+      "when": {
+        "after": "0:10"
+      },
+      "do": [
+        {
+          "repeat": [
+            {
+              "add": "wave",
+              "by": 1
+            },
+            {
+              "wait": "=math.min(10 * i + 5, 60)",
+              "note": "Never more than a minute"
+            },
+            {
+              "if": {
+                "is": "=i == 1"
+              },
+              "then": [
+                {
+                  "send": "first"
+                },
+                {
+                  "use": "charge",
+                  "who": "first",
+                  "to": "farm"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "is": "=i == 2"
+                  },
+                  "then": [
+                    {
+                      "let": "left",
+                      "to": "=men(\"platoon\") - 2"
+                    },
+                    {
+                      "if": {
+                        "is": "=left > 3"
+                      },
+                      "then": [
+                        {
+                          "send": "second"
+                        },
+                        {
+                          "use": "charge",
+                          "who": "second",
+                          "to": "farm"
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "talk": "more"
+                    },
+                    {
+                      "each": [
+                        "first",
+                        "second"
+                      ],
+                      "as": "g",
+                      "do": [
+                        {
+                          "if": {
+                            "alive": "$g"
+                          },
+                          "then": [
+                            {
+                              "order": "$g",
+                              "do": "withdraw",
+                              "place": "hill"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "if": {
+                "value": "lost"
+              },
+              "then": [
+                {
+                  "break": true
+                }
+              ]
+            }
+          ],
+          "times": 3,
+          "as": "i"
+        },
+        {
+          "while": {
+            "any": [
+              {
+                "alive": "first"
+              },
+              {
+                "alive": "second"
+              }
+            ]
+          },
+          "do": [
+            {
+              "wait": "0:05"
+            }
+          ]
+        },
+        {
+          "aside": [
+            {
+              "smoke": "farm"
+            }
+          ]
+        },
+        {
+          "talk": "over"
+        },
+        {
+          "finish": "hold"
+        }
+      ],
+      "note": "They come one after the other, each a little later",
+      "name": "They come",
+      "folder": "Enemy"
+    },
+    "all_quiet": {
+      "when": {
+        "all": [
+          {
+            "value": "wave",
+            "at_least": 2
+          },
+          {
+            "is": "=men(\"first\") + men(\"second\") == 0"
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "order": "$g",
+              "do": "hold",
+              "place": "farm",
+              "spread": "=20 + wave * 10"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "desk": {
+    "nodes": {
+      "events.they_come": {
+        "do.0": [
+          10,
+          20
+        ]
+      }
+    },
+    "folded": []
+  }
+}

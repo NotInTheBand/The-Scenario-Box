@@ -1,87 +1,1128 @@
 {
-  "about": "The one list of words a scenario may use. The checker reads it, the story engine is tested against it, and docs/words.md is made from it. Fields under \"with\" are needed, those under \"may\" can be left out.",
+  "about": "The one list of words a scenario may use. The checker reads it, the story engine is tested against it, and docs/words.md, the assistant guide, the sentences and the script are made from it. Fields under \"with\" are needed, those under \"may\" can be left out. \"soon\" is on what isn't built yet, \"soon_fields\" on fields: the checker refuses them. How the entries are written is in docs/word-list.md.",
+  "kinds": {
+    "group": "The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.",
+    "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side.",
+    "who": "A group, a side or a person.",
+    "person": "The short name of a person, from `people`.",
+    "post": "The name of a post, from `posts`.",
+    "side": "`west` or `east`, or what the scenario calls its sides.",
+    "place": "The name of a place with a middle, from `places`. Also `$seen_at`.",
+    "path": "The name of a place that is a path.",
+    "time": "Minutes and seconds in quotes: `\"2:30\"`, `\"0:05\"`. In the script, seconds: `150`. Or a sum in seconds: `\"=30 + 10 * wave\"`.",
+    "text": "What players read. `\"@bridge.title\"` is looked up in `text/en.json`.",
+    "number": "A number, or a sum such as `\"=waves + 1\"`.",
+    "percent": "A number from 0 to 100.",
+    "yes_no": "`true` or `false`, without quotes.",
+    "anything": "`true`, `false`, a number or a word, or a sum.",
+    "sum": "Text that begins with `=`, see Sums.",
+    "name": "A name of your own for a result, in small letters. Used later with `$` before it.",
+    "value": "The name of a switch, number or word, from `values` or the campaign's `remember`.",
+    "event": "The name of an event.",
+    "goal": "The name of a goal.",
+    "talk": "The name of a talk.",
+    "stage": "One of `stages`.",
+    "ending": "`won`, `lost` or the name of one of `endings`.",
+    "own_step": "The name of one of `own_steps`.",
+    "condition": "One condition, `{ ... }`.",
+    "conditions": "A list of conditions, `[ ... ]`.",
+    "steps": "A list of steps, `[ ... ]`.",
+    "order": "One of the orders.",
+    "owner": "One of the owners.",
+    "size": "One of the sizes.",
+    "ink": "One of the inks.",
+    "protection": "One of the protections.",
+    "skill": "One of the skills.",
+    "temper": "One of the tempers.",
+    "sign": "One of the signs.",
+    "people": "A list of short names of people: `[\"riker\", \"voss\"]`."
+  },
   "conditions": {
-    "after": { "takes": "time", "may": { "since": "event" }, "says": "This much battle time has passed since the start, or since an event last ran.", "example": { "after": "0:30", "since": "ambush" } },
-    "enters": { "takes": "place", "with": { "who": "who" }, "may": { "share": "any|half|all", "at_least": "number" }, "says": "Men of a group or side are in the place. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left.", "example": { "enters": "bridge", "who": "column", "share": "half" } },
-    "holds": { "takes": "place", "with": { "side": "side" }, "says": "This side has men in the place and no other side does.", "example": { "holds": "bridge", "side": "west" } },
-    "gone": { "takes": "group", "says": "The group was on the field and has nobody left who can fight.", "example": { "gone": "guards" } },
-    "half": { "takes": "group", "says": "Half of the group or less is left.", "example": { "half": "column" } },
-    "alive": { "takes": "group", "says": "The group is on the field and has somebody left.", "example": { "alive": "column" } },
-    "men": { "takes": "group", "may": { "at_least": "number", "at_most": "number" }, "one_of": ["at_least", "at_most"], "says": "The group is on the field and has this many men who can fight.", "example": { "men": "platoon", "at_most": 6 } },
-    "vehicles": { "takes": "group", "may": { "at_least": "number", "at_most": "number" }, "one_of": ["at_least", "at_most"], "says": "The group is on the field and has this many vehicles that work.", "example": { "vehicles": "trucks", "at_least": 3 } },
-    "dead": { "takes": "person", "says": "This person has died.", "example": { "dead": "orlov" } },
-    "arrived": { "takes": "group", "says": "The group has carried out the last order it got.", "example": { "arrived": "column" } },
-    "gave_up": { "takes": "group", "says": "The group couldn't carry out the last order it got.", "example": { "gave_up": "column" } },
-    "started": { "takes": "goal", "says": "The goal was opened.", "example": { "started": "hold_bridge" } },
-    "done": { "takes": "goal", "says": "The goal is done.", "example": { "done": "take_bridge" } },
-    "failed": { "takes": "goal", "says": "The goal has failed.", "example": { "failed": "save_orlov" } },
-    "said": { "takes": "talk", "says": "The talk is over, with the answer to its question.", "example": { "said": "bridge_taken" } },
-    "value": { "takes": "value", "may": { "equals": "anything", "at_least": "number", "at_most": "number" }, "says": "A switch is on, or a number or word is what you ask for.", "example": { "value": "waves", "at_least": 2 } },
-    "chance": { "takes": "percent", "says": "True this many times out of a hundred. The dice are thrown once for each run of the event.", "example": { "chance": 30 } },
-    "all": { "takes": "conditions", "says": "Every one of these is true.", "example": { "all": [{ "gone": "guards" }, { "after": "2:00" }] } },
-    "any": { "takes": "conditions", "says": "At least one of these is true.", "example": { "any": [{ "gone": "guards" }, { "after": "2:00" }] } },
-    "not": { "takes": "condition", "says": "This isn't true.", "example": { "not": { "gone": "platoon" } } }
+    "after": {
+      "takes": "time",
+      "may": {"since": "event"},
+      "says": "This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run.",
+      "fields": {
+        "after": "How much battle time. A pause doesn't count.",
+        "since": "The event from whose last run the time counts. Left out: from the start of the battle."
+      },
+      "wakes": "Exactly when the time has come.",
+      "example": {"after": "0:30", "since": "ambush"},
+      "mistakes": [{"wrong": "`after` in the steps, to pause between two of them", "right": "The step `wait`. `after` is a question, not a pause"}],
+      "sentence": "it has been {after} since {since|the start}",
+      "sentence_not": "it hasn't been {after} since {since|the start} yet",
+      "under": "Time",
+      "menu": "Time has passed"
+    },
+    "enters": {
+      "takes": "place",
+      "with": {"who": "who"},
+      "may": {"share": "any|half|all", "at_least": "number"},
+      "says": "Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field.",
+      "fields": {
+        "enters": "The place.",
+        "who": "The group, side or person.",
+        "share": "How much of the group has to be there: `any` (one man, the usual), `half` or `all`. Only for a group.",
+        "at_least": "How many men have to be there, instead of `share`."
+      },
+      "usual": {"share": "any", "at_least": 1},
+      "least": {"at_least": 1},
+      "most": {"at_least": 600},
+      "wakes": "Within a quarter of a second.",
+      "example": {"enters": "bridge", "who": "column", "share": "half"},
+      "mistakes": [{"wrong": "`share` with a side", "right": "`at_least` with a number: nobody knows how many a side will still get"}, {"wrong": "A place with a radius under 15 metres", "right": "30 to 60 metres. In a small one, men may never quite stand inside"}],
+      "sentence": "{share|} {who} is in {enters}[, at least {at_least} of them]",
+      "sentence_not": "{share|} {who} isn't in {enters}[, at least {at_least} of them]",
+      "shown": {"share": {"any": "", "half": "half of", "all": "all of"}},
+      "under": "Places",
+      "menu": "Reaches a place"
+    },
+    "holds": {
+      "takes": "place",
+      "with": {"side": "side"},
+      "says": "This side has men in the place and no other side does.",
+      "fields": {"holds": "The place.", "side": "The side that has it to itself."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"holds": "bridge", "side": "west"},
+      "mistakes": [{"wrong": "Only `holds`, for a place that was fought over", "right": "Add `stays_true` beside `when`, such as `\"0:15\"`. Otherwise one man running through is enough"}],
+      "sentence": "{side} holds {holds}",
+      "sentence_not": "{side} doesn't hold {holds}",
+      "under": "Places",
+      "menu": "Holds a place"
+    },
+    "gone": {
+      "takes": "group",
+      "says": "The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed.",
+      "fields": {"gone": "The group."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"gone": "guards"},
+      "mistakes": [{"wrong": "The story only goes on when a big group is `gone`", "right": "`half`, or `men` with `at_most`. A single man who hides would hold everything up"}],
+      "sentence": "{gone} is gone",
+      "sentence_not": "{gone} isn't gone",
+      "under": "Groups",
+      "menu": "Is gone"
+    },
+    "half": {
+      "takes": "group",
+      "says": "Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field.",
+      "fields": {"half": "The group."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"half": "column"},
+      "sentence": "{half} has lost half",
+      "sentence_not": "{half} hasn't lost half",
+      "under": "Groups",
+      "menu": "Has lost half"
+    },
+    "alive": {
+      "takes": "group",
+      "says": "The group is on the field and has somebody left.",
+      "fields": {"alive": "The group. A person's death is asked with `dead`."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"alive": "column"},
+      "mistakes": [{"wrong": "`alive` with a person", "right": "`{\"not\": {\"dead\": \"riker\"}}`, in the script `not dead(\"riker\")`"}],
+      "sentence": "{alive} still has somebody",
+      "sentence_not": "{alive} has nobody on the field",
+      "under": "Groups",
+      "menu": "Has somebody left"
+    },
+    "men": {
+      "takes": "group",
+      "may": {"at_least": "number", "at_most": "number"},
+      "one_of": ["at_least", "at_most"],
+      "says": "The group is on the field and has this many men who can fight.",
+      "fields": {"men": "The group.", "at_least": "This many or more.", "at_most": "This many or fewer."},
+      "least": {"at_least": 0, "at_most": 0},
+      "most": {"at_least": 600, "at_most": 600},
+      "wakes": "Within a quarter of a second.",
+      "example": {"men": "platoon", "at_most": 6},
+      "mistakes": [{"wrong": "`at_most`: 0 for a group that was never sent", "right": "It isn't true for a group that isn't on the field. Ask for `gone` after sending it"}],
+      "sentence": "{men} has[ at least {at_least}][ at most {at_most}] men",
+      "sentence_not": "{men} doesn't have[ at least {at_least}][ at most {at_most}] men",
+      "under": "Groups",
+      "menu": "Number of men"
+    },
+    "vehicles": {
+      "takes": "group",
+      "may": {"at_least": "number", "at_most": "number"},
+      "one_of": ["at_least", "at_most"],
+      "says": "The group is on the field and has this many vehicles that work.",
+      "fields": {"vehicles": "The group.", "at_least": "This many or more.", "at_most": "This many or fewer."},
+      "least": {"at_least": 0, "at_most": 0},
+      "most": {"at_least": 600, "at_most": 600},
+      "wakes": "Within a quarter of a second.",
+      "example": {"vehicles": "trucks", "at_least": 3},
+      "sentence": "{vehicles} has[ at least {at_least}][ at most {at_most}] vehicles",
+      "sentence_not": "{vehicles} doesn't have[ at least {at_least}][ at most {at_most}] vehicles",
+      "under": "Groups",
+      "menu": "Number of vehicles"
+    },
+    "dead": {
+      "takes": "person",
+      "says": "This person has died. Somebody who lies wounded isn't dead yet.",
+      "fields": {"dead": "The person. They need `soldier`: true and a place in a group's `people`."},
+      "wakes": "At once.",
+      "example": {"dead": "orlov"},
+      "mistakes": [{"wrong": "`dead` with a group", "right": "`gone`"}, {"wrong": "`dead` for somebody who is only a voice", "right": "They can't die. Make them a soldier in a group"}],
+      "sentence": "{dead} is dead",
+      "sentence_not": "{dead} isn't dead",
+      "under": "People",
+      "menu": "Dies"
+    },
+    "arrived": {
+      "takes": "group",
+      "says": "The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done.",
+      "fields": {"arrived": "The group."},
+      "wakes": "At once.",
+      "example": {"arrived": "column"},
+      "mistakes": [{"wrong": "`arrived` for a player's group", "right": "`enters`. Players go where they like, without orders of yours"}],
+      "sentence": "{arrived} has done its last order",
+      "sentence_not": "{arrived} hasn't done its last order",
+      "under": "Groups",
+      "menu": "Has done its order"
+    },
+    "gave_up": {
+      "takes": "group",
+      "says": "The group couldn't carry out the last order it got. It found no way, took too long, or nobody was left.",
+      "fields": {"gave_up": "The group."},
+      "wakes": "At once.",
+      "example": {"gave_up": "column"},
+      "sentence": "{gave_up} couldn't do its last order",
+      "sentence_not": "{gave_up} hasn't given up its last order",
+      "under": "Groups",
+      "menu": "Couldn't do its order"
+    },
+    "started": {
+      "takes": "goal",
+      "says": "The goal was opened. Stays true after it is done or has failed.",
+      "fields": {"started": "The goal."},
+      "wakes": "At once.",
+      "example": {"started": "hold_bridge"},
+      "mistakes": [{"wrong": "`started` for \"open and not done yet\"", "right": "`all` of `started` and not `done`"}],
+      "sentence": "the goal {started} has been opened",
+      "sentence_not": "the goal {started} hasn't been opened",
+      "under": "Goals",
+      "menu": "Goal was opened"
+    },
+    "done": {
+      "takes": "goal",
+      "says": "The goal is done.",
+      "fields": {"done": "The goal."},
+      "wakes": "At once.",
+      "example": {"done": "take_bridge"},
+      "sentence": "the goal {done} is done",
+      "sentence_not": "the goal {done} isn't done",
+      "under": "Goals",
+      "menu": "Goal is done"
+    },
+    "failed": {
+      "takes": "goal",
+      "says": "The goal has failed.",
+      "fields": {"failed": "The goal."},
+      "wakes": "At once.",
+      "example": {"failed": "save_orlov"},
+      "sentence": "the goal {failed} has failed",
+      "sentence_not": "the goal {failed} hasn't failed",
+      "under": "Goals",
+      "menu": "Goal has failed"
+    },
+    "said": {
+      "takes": "talk",
+      "says": "The talk is over, with the answer to its question. Which answer it was stands in the switches that the choices set.",
+      "fields": {"said": "The talk."},
+      "wakes": "At once.",
+      "example": {"said": "bridge_taken"},
+      "mistakes": [{"wrong": "`said` with the answer that was given", "right": "Give each choice a `set` of its own, and ask for that switch with `value`"}],
+      "sentence": "the talk {said} is over",
+      "sentence_not": "the talk {said} isn't over",
+      "under": "Talks",
+      "menu": "Talk is over"
+    },
+    "value": {
+      "takes": "value",
+      "may": {"equals": "anything", "at_least": "number", "at_most": "number"},
+      "says": "A switch is on, or a number or word is what you ask for.",
+      "fields": {
+        "value": "The name of the switch, number or word, from `values`.",
+        "equals": "Exactly this. For a switch, leave it out to ask whether it is on.",
+        "at_least": "This number or more.",
+        "at_most": "This number or less."
+      },
+      "least": {"at_least": -1000000000, "at_most": -1000000000},
+      "most": {"at_least": 1000000000, "at_most": 1000000000},
+      "wakes": "At once.",
+      "example": {"value": "waves", "at_least": 2},
+      "mistakes": [{"wrong": "An event on a switch being off, when it is off from the start", "right": "It would run at once. Use a second switch, or join it with something that happens later"}],
+      "sentence": "{value} is {equals|on}[ at least {at_least}][ at most {at_most}]",
+      "sentence_not": "{value} isn't {equals|on}[ at least {at_least}][ at most {at_most}]",
+      "under": "Switches",
+      "menu": "Switch or number"
+    },
+    "chance": {
+      "takes": "percent",
+      "says": "True this many times out of a hundred. The dice are thrown once for each run of the event.",
+      "fields": {"chance": "0 is never, 100 is always."},
+      "least": {"chance": 0},
+      "most": {"chance": 100},
+      "wakes": "Doesn't change by itself. It counts when something beside it does.",
+      "example": {"chance": 30},
+      "mistakes": [{"wrong": "`chance` alone in `when`", "right": "It is thrown once, at the start. Join it with what has to happen first, in an `all`"}],
+      "sentence": "a chance of {chance} in 100 comes true",
+      "sentence_not": "a chance of {chance} in 100 doesn't come true",
+      "under": "Together",
+      "menu": "By chance"
+    },
+    "all": {
+      "takes": "conditions",
+      "says": "Every one of these is true.",
+      "fields": {"all": "A list of conditions."},
+      "wakes": "When one of them does.",
+      "example": {"all": [{"gone": "guards"}, {"after": "2:00"}]},
+      "sentence": "all of these",
+      "sentence_not": "not all of these",
+      "under": "Together",
+      "menu": "All of these"
+    },
+    "any": {
+      "takes": "conditions",
+      "says": "At least one of these is true.",
+      "fields": {"any": "A list of conditions."},
+      "wakes": "When one of them does.",
+      "example": {"any": [{"gone": "guards"}, {"after": "2:00"}]},
+      "sentence": "any of these",
+      "sentence_not": "none of these",
+      "under": "Together",
+      "menu": "Any of these"
+    },
+    "not": {
+      "takes": "condition",
+      "says": "This isn't true.",
+      "fields": {"not": "One condition."},
+      "wakes": "When it does.",
+      "example": {"not": {"gone": "platoon"}},
+      "mistakes": [{"wrong": "An event on something that isn't so at the start, such as \"no enemy in the farm\"", "right": "It runs at once. Join it with a goal, a switch or `after`"}],
+      "sentence": "not: {not}",
+      "sentence_not": "{not}",
+      "under": "Together",
+      "menu": "Not"
+    },
+    "notices": {
+      "takes": "who",
+      "may": {"what": "who", "how": "heard|seen", "at_least": "number", "kind": "any|men|vehicles"},
+      "says": "This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing.",
+      "fields": {
+        "notices": "Who notices: a group, a side or a person.",
+        "what": "Who is noticed: a group, side or person. Left out: any enemy.",
+        "how": "`seen` (the usual) or `heard`, which counts what was seen as well.",
+        "at_least": "How many different enemies they know of. Usually 1.",
+        "kind": "`men`, `vehicles` or `any` (the usual)."
+      },
+      "usual": {"how": "seen", "at_least": 1, "kind": "any"},
+      "least": {"at_least": 1},
+      "most": {"at_least": 20},
+      "wakes": "When what they know has changed: usually within a quarter of a second, up to about 1.5 seconds in a very big fight. Seconds of silence make them forget.",
+      "example": {"notices": "lookout", "what": "west", "how": "seen", "at_least": 3},
+      "mistakes": [{"wrong": "`notices` with the enemy's name first", "right": "First who notices, then who is noticed: `notices(\"lookout\", \"west\")`"}, {"wrong": "A lookout far from where the enemy comes by", "right": "Soldiers don't see across the map, and walls, woods, smoke and darkness hide people. Put them close"}, {"wrong": "`notices` for a `frozen` group", "right": "They don't look around. Give it to the story, with the order `hold`"}],
+      "sentence": "{notices} {how|sees} [at least {at_least} ]{kind|}{what|an enemy}",
+      "sentence_not": "{notices} doesn't {how|see} [at least {at_least} ]{kind|}{what|an enemy}",
+      "shown": {"how": {"seen": "sees", "heard": "hears or sees"}, "kind": {"any": "", "men": "men of ", "vehicles": "vehicles of "}},
+      "under": "Groups",
+      "menu": "Notices an enemy",
+      "soon": true
+    },
+    "shot_at": {
+      "takes": "who",
+      "says": "Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not.",
+      "fields": {"shot_at": "A group or a person."},
+      "wakes": "Usually within a quarter of a second, and again 3 seconds after the last shot.",
+      "example": {"shot_at": "patrol"},
+      "mistakes": [{"wrong": "`shot_at` to find out who shoots", "right": "`notices` tells that, with `$seen`"}],
+      "sentence": "{shot_at} is being shot at",
+      "sentence_not": "{shot_at} isn't being shot at",
+      "under": "Groups",
+      "menu": "Is shot at",
+      "soon": true
+    },
+    "wounded": {
+      "takes": "person",
+      "says": "This person lies on the ground badly wounded. A medic can bring them back; without help they die.",
+      "fields": {"wounded": "The person."},
+      "wakes": "At once.",
+      "example": {"wounded": "riker"},
+      "sentence": "{wounded} is badly wounded",
+      "sentence_not": "{wounded} isn't badly wounded",
+      "under": "People",
+      "menu": "Is badly wounded",
+      "soon": true
+    },
+    "captured": {
+      "takes": "who",
+      "says": "This person has given up, or everybody who is left of the group has.",
+      "fields": {"captured": "A person or a group."},
+      "wakes": "Usually within a quarter of a second.",
+      "example": {"captured": "riker"},
+      "sentence": "{captured} has given up",
+      "sentence_not": "{captured} hasn't given up",
+      "under": "People",
+      "menu": "Has given up",
+      "soon": true
+    },
+    "warned": {
+      "takes": "group",
+      "says": "A `warn` step has reached this group. Stays true.",
+      "fields": {"warned": "The group."},
+      "wakes": "At once.",
+      "example": {"warned": "reserve"},
+      "sentence": "{warned} has been warned",
+      "sentence_not": "{warned} hasn't been warned",
+      "under": "Groups",
+      "menu": "Has been warned",
+      "soon": true
+    },
+    "low_ammo": {
+      "takes": "group",
+      "says": "The group has less than a quarter of its ammunition left.",
+      "fields": {"low_ammo": "The group."},
+      "wakes": "At most 2 seconds late.",
+      "example": {"low_ammo": "platoon"},
+      "sentence": "{low_ammo} is running out of ammunition",
+      "sentence_not": "{low_ammo} has enough ammunition",
+      "under": "Groups",
+      "menu": "Is low on ammunition",
+      "soon": true
+    },
+    "vacant": {
+      "takes": "post",
+      "says": "Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could.",
+      "fields": {"vacant": "The post, from `posts`."},
+      "wakes": "At once.",
+      "example": {"vacant": "east_command"},
+      "mistakes": [{"wrong": "`vacant` for \"the commander is dead\"", "right": "`dead` with the person. `vacant` ends as soon as the next one takes over"}],
+      "sentence": "nobody holds {vacant}",
+      "sentence_not": "somebody holds {vacant}",
+      "under": "People",
+      "menu": "Post is vacant",
+      "soon": true
+    },
+    "held": {
+      "takes": "post",
+      "may": {"by": "person"},
+      "says": "Somebody holds this post, or this person does.",
+      "fields": {"held": "The post, from `posts`.", "by": "Who holds it. Left out: anybody."},
+      "wakes": "At once.",
+      "example": {"held": "east_command", "by": "voss"},
+      "sentence": "{by|somebody} holds {held}",
+      "sentence_not": "{by|anybody} doesn't hold {held}",
+      "under": "People",
+      "menu": "Post is held",
+      "soon": true
+    },
+    "is": {
+      "takes": "sum",
+      "says": "A sum or comparison comes true, or a step before gave a result. For what can stand in it, see Sums. 0, `false` and an empty result count as no.",
+      "fields": {"is": "The sum, as text that begins with `=`."},
+      "wakes": "When a value or group in it changes.",
+      "example": {"is": "=men(\"platoon\") > waves + 1"},
+      "mistakes": [{"wrong": "A number alone, such as `\"=waves\"`", "right": "`\"=waves > 0\"`"}],
+      "sentence": "{is}",
+      "sentence_not": "not {is}",
+      "under": "Switches",
+      "menu": "Sum or comparison"
+    }
   },
   "steps": {
-    "wait": { "takes": "time", "may": { "up_to": "time" }, "waits": true, "says": "Wait before the next step. With `up_to`, a random time between the two.", "example": { "wait": "0:05", "up_to": "0:10" } },
-    "wait_until": { "takes": "condition", "may": { "give_up": "time" }, "waits": true, "says": "Wait until this is true, or until `give_up` has passed.", "example": { "wait_until": { "gone": "guards" }, "give_up": "2:00" } },
-    "talk": { "takes": "talk", "waits": true, "says": "People speak. The next step waits until they are finished.", "example": { "talk": "bridge_taken" } },
-    "card": { "takes": "text", "may": { "sub": "text", "for": "time" }, "says": "A title across the screen, for 5 seconds unless you say otherwise.", "example": { "card": "@bridge.title", "sub": "@bridge.time" } },
-    "mark": { "takes": "text", "with": { "place": "place" }, "may": { "ink": "ink" }, "says": "Words on the map, at a place.", "example": { "mark": "@mark.column", "place": "ridge", "ink": "red" } },
-    "look": { "takes": "place", "may": { "text": "text" }, "says": "A marker, and a key to look there. The camera stays with the player.", "example": { "look": "ridge" } },
-    "send": { "takes": "group", "may": { "by": "appear|walk" }, "says": "A group that waits comes onto the field, and its first order begins.", "example": { "send": "column" } },
-    "order": { "takes": "group", "with": { "do": "order" }, "may": { "place": "place", "along": "path", "vehicle": "group", "forced": "yes_no", "spread": "number", "and_wait": "yes_no", "give_up": "time" }, "says": "Give an order. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed, at most `give_up` (3 minutes unless you say otherwise).", "example": { "order": "column", "do": "attack", "place": "bridge" } },
-    "owner": { "takes": "group", "with": { "to": "owner" }, "may": { "place": "place" }, "says": "Hand the group to the story, the AI, its player, or freeze it. For the AI, `place` is what it should take.", "example": { "owner": "column", "to": "ai", "place": "bridge" } },
-    "remove": { "takes": "group", "says": "Take the group off the field. Nobody counts as dead.", "example": { "remove": "column" } },
-    "explode": { "takes": "place", "may": { "size": "size" }, "says": "One explosion.", "example": { "explode": "bridge", "size": "large" } },
-    "fire": { "takes": "place", "may": { "size": "size", "for": "time" }, "says": "Artillery on the place, for 20 seconds unless you say otherwise.", "example": { "fire": "bridge", "for": "0:30" } },
-    "smoke": { "takes": "place", "may": { "for": "time" }, "says": "Smoke on the place.", "example": { "smoke": "ridge" } },
-    "start": { "takes": "goal", "says": "Open a goal that waits.", "example": { "start": "hold_bridge" } },
-    "finish": { "takes": "goal", "says": "The goal is done.", "example": { "finish": "warn_hale" } },
-    "fail": { "takes": "goal", "says": "The goal has failed.", "example": { "fail": "warn_hale" } },
-    "set": { "takes": "value", "with": { "to": "anything" }, "says": "Set a switch, number or word.", "example": { "set": "alarm", "to": true } },
-    "add": { "takes": "value", "with": { "by": "number" }, "says": "Add to a number. It stays within its limits.", "example": { "add": "waves", "by": 1 } },
-    "event": { "takes": "event", "with": { "on": "yes_no" }, "says": "Turn another event on or off.", "example": { "event": "pressure", "on": false } },
-    "stage": { "takes": "stage", "says": "Go to another stage. Events of the old one stop listening; steps that are under way go on.", "example": { "stage": "attack" } },
-    "use": { "takes": "own_step", "waits": true, "says": "Run one of your own steps, with its blanks filled in.", "example": { "use": "fall_back", "who": "column", "to": "ridge" } },
-    "expect": { "takes": "condition", "may": { "within": "time" }, "says": "Only counts in a test: passes if this becomes true in time. It changes nothing in the battle.", "example": { "expect": { "alive": "column" }, "within": "0:20" } },
-    "end": { "takes": "ending", "may": { "why": "text" }, "says": "The battle is over.", "example": { "end": "won_at_a_price", "why": "@end.price" } }
+    "wait": {
+      "takes": "time",
+      "may": {"up_to": "time"},
+      "waits": true,
+      "says": "Waits before the next step. With `up_to`, a random time between the two.",
+      "fields": {"wait": "How long.", "up_to": "The longest, for a random time."},
+      "example": {"wait": "0:05", "up_to": "0:10"},
+      "mistakes": [{"wrong": "`{\"wait\": 40}`", "right": "`{\"wait\": \"0:40\"}`. In the script it is `wait(40)`"}],
+      "sentence": "wait {wait}[ to {up_to}]",
+      "under": "On the way",
+      "menu": "Wait"
+    },
+    "wait_until": {
+      "takes": "condition",
+      "may": {"give_up": "time"},
+      "waits": true,
+      "says": "Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once.",
+      "fields": {"wait_until": "The condition.", "give_up": "The longest wait. Left out: for ever."},
+      "example": {"wait_until": {"gone": "guards"}, "give_up": "2:00"},
+      "mistakes": [{"wrong": "No `give_up` when something can go wrong", "right": "Give it one, or the event may hang for the rest of the battle"}],
+      "sentence": "wait until {wait_until}[, at most {give_up}]",
+      "under": "On the way",
+      "menu": "Wait until"
+    },
+    "talk": {
+      "takes": "talk",
+      "waits": true,
+      "says": "People speak. The next step waits until they are finished, and until a question at the end is answered.",
+      "fields": {"talk": "The talk, from `talks`."},
+      "example": {"talk": "bridge_taken"},
+      "mistakes": [{"wrong": "The line itself in `talk`", "right": "Its name. The lines stand in `talks`"}, {"wrong": "A step `ask`", "right": "There is none. A question is the `then_ask` of a talk, and each answer sets a switch"}],
+      "sentence": "play the talk {talk}",
+      "under": "People speak",
+      "menu": "People talk"
+    },
+    "card": {
+      "takes": "text",
+      "may": {"sub": "text", "for": "time"},
+      "says": "A title across the screen, for 5 seconds unless you say otherwise.",
+      "fields": {"card": "The title, such as `\"@bridge.title\"`.", "sub": "A smaller line below it.", "for": "How long it stays."},
+      "usual": {"for": "0:05"},
+      "example": {"card": "@bridge.title", "sub": "@bridge.time"},
+      "sentence": "show the title {card}[ with {sub}][ for {for}]",
+      "under": "On the map",
+      "menu": "Show a title"
+    },
+    "mark": {
+      "takes": "text",
+      "with": {"place": "place"},
+      "may": {"ink": "ink"},
+      "says": "Words on the map, at a place. They stay. Only the players see them.",
+      "fields": {"mark": "The words.", "place": "Where.", "ink": "`blue` (the usual), `red` or `black`."},
+      "usual": {"ink": "blue"},
+      "example": {"mark": "@mark.column", "place": "ridge", "ink": "red"},
+      "sentence": "write {mark} on the map at {place}[ in {ink}]",
+      "under": "On the map",
+      "menu": "Write on the map"
+    },
+    "look": {
+      "takes": "place",
+      "may": {"text": "text"},
+      "says": "A marker, and a key to look there. The camera stays with the player.",
+      "fields": {"look": "The place.", "text": "A few words at the marker."},
+      "example": {"look": "ridge"},
+      "sentence": "point the players to {look}[ with {text}]",
+      "under": "On the map",
+      "menu": "Point to a place"
+    },
+    "send": {
+      "takes": "group",
+      "may": {"by": "appear|walk"},
+      "says": "A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing.",
+      "fields": {"send": "The group. It needs `\"waits\": true`.", "by": "`appear` (the usual) or `walk`."},
+      "usual": {"by": "appear"},
+      "example": {"send": "column"},
+      "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}],
+      "sentence": "send in {send}[, {by}]",
+      "shown": {"by": {"appear": "standing there", "walk": "walking in"}},
+      "under": "Groups",
+      "menu": "Send a group in"
+    },
+    "order": {
+      "takes": "group",
+      "with": {"do": "order"},
+      "may": {
+        "place": "place",
+        "along": "path",
+        "vehicle": "group",
+        "forced": "yes_no",
+        "spread": "number",
+        "and_wait": "yes_no",
+        "give_up": "time",
+        "for": "time",
+        "rounds": "number",
+        "quiet": "yes_no"
+      },
+      "gives": "yes_no",
+      "says": "Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads.",
+      "fields": {
+        "order": "The group.",
+        "do": "What to do, see Orders.",
+        "place": "Where.",
+        "along": "A path instead of a place.",
+        "vehicle": "For `ride`: the group with the vehicles.",
+        "forced": "Don't stop to fight.",
+        "spread": "For `hold`: how far they may go from the middle, in metres.",
+        "and_wait": "Wait for the end of the order. Its result is then true if it was done.",
+        "give_up": "The longest wait with `and_wait`.",
+        "for": "For `search`: how long they look around.",
+        "rounds": "For `patrol`: how often. Left out: without end.",
+        "quiet": "For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet."
+      },
+      "usual": {"and_wait": false, "give_up": "3:00", "forced": false, "for": "0:45", "quiet": false},
+      "least": {"spread": 0, "rounds": 1},
+      "most": {"spread": 1000, "rounds": 100},
+      "example": {"order": "column", "do": "attack", "place": "bridge"},
+      "mistakes": [{"wrong": "An order to a group with the owner `ai` or `player`", "right": "First `owner` with `story`, then the order"}, {"wrong": "Two orders one after the other", "right": "The second replaces the first at once. Give the first one `and_wait`"}, {"wrong": "`order_and_wait(...)`", "right": "`order(\"a\", \"move\", \"mill\", { and_wait = true })`"}],
+      "sentence": "order {order} to {do}",
+      "under": "Groups",
+      "menu": "Give an order",
+      "soon_fields": ["for", "rounds", "quiet"]
+    },
+    "owner": {
+      "takes": "group",
+      "with": {"to": "owner"},
+      "may": {"place": "place"},
+      "says": "Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.",
+      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take."},
+      "example": {"owner": "column", "to": "ai", "place": "bridge"},
+      "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Give the group a `seat` first, and start it with `\"owner\": \"story\"`"}],
+      "sentence": "hand {owner} to {to}[, to take {place}]",
+      "shown": {"to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
+      "under": "Groups",
+      "menu": "Who leads a group"
+    },
+    "remove": {
+      "takes": "group",
+      "says": "Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`.",
+      "fields": {"remove": "The group."},
+      "example": {"remove": "column"},
+      "sentence": "take {remove} off the field",
+      "under": "Groups",
+      "menu": "Take a group away"
+    },
+    "explode": {
+      "takes": "place",
+      "may": {"size": "size"},
+      "says": "One explosion.",
+      "fields": {"explode": "The place.", "size": "`small`, `medium` (the usual) or `large`."},
+      "usual": {"size": "medium"},
+      "example": {"explode": "bridge", "size": "large"},
+      "sentence": "an explosion at {explode}[, {size}]",
+      "under": "On the map",
+      "menu": "Explosion"
+    },
+    "fire": {
+      "takes": "place",
+      "may": {"size": "size", "for": "time"},
+      "says": "Artillery on the place, for 20 seconds unless you say otherwise.",
+      "fields": {"fire": "The place.", "size": "`small`, `medium` (the usual) or `large`.", "for": "How long."},
+      "usual": {"size": "medium", "for": "0:20"},
+      "example": {"fire": "bridge", "for": "0:30"},
+      "sentence": "artillery on {fire}[, {size}][ for {for}]",
+      "under": "On the map",
+      "menu": "Artillery"
+    },
+    "smoke": {
+      "takes": "place",
+      "may": {"for": "time"},
+      "says": "Smoke on the place. Soldiers don't see through it.",
+      "fields": {"smoke": "The place.", "for": "How long new smoke comes."},
+      "usual": {"for": "0:20"},
+      "example": {"smoke": "ridge"},
+      "sentence": "smoke at {smoke}[ for {for}]",
+      "under": "On the map",
+      "menu": "Smoke"
+    },
+    "start": {
+      "takes": "goal",
+      "says": "Opens a goal that waits. Does nothing if it is open already.",
+      "fields": {"start": "The goal. It needs `\"waits\": true`."},
+      "example": {"start": "hold_bridge"},
+      "sentence": "open the goal {start}",
+      "under": "Goals",
+      "menu": "Open a goal"
+    },
+    "finish": {
+      "takes": "goal",
+      "says": "The goal is done. Does nothing if it is done or has failed already.",
+      "fields": {"finish": "The goal."},
+      "example": {"finish": "warn_hale"},
+      "sentence": "the goal {finish} is done",
+      "under": "Goals",
+      "menu": "Goal is done"
+    },
+    "fail": {
+      "takes": "goal",
+      "says": "The goal has failed. Does nothing if it is done or has failed already.",
+      "fields": {"fail": "The goal."},
+      "example": {"fail": "warn_hale"},
+      "sentence": "the goal {fail} has failed",
+      "under": "Goals",
+      "menu": "Goal has failed"
+    },
+    "set": {
+      "takes": "value",
+      "with": {"to": "anything"},
+      "says": "Set a switch, number or word.",
+      "fields": {"set": "The name, from `values`.", "to": "`true` or `false` for a switch, or a number, or one of its words."},
+      "least": {"to": -1000000000},
+      "most": {"to": 1000000000},
+      "example": {"set": "alarm", "to": true},
+      "sentence": "set {set} to {to}",
+      "under": "Switches",
+      "menu": "Set a switch or number"
+    },
+    "add": {
+      "takes": "value",
+      "with": {"by": "number"},
+      "says": "Add to a number. It stays within its limits.",
+      "fields": {"add": "The name of a number, from `values`.", "by": "How much. A number below 0 takes away."},
+      "least": {"by": -1000000000},
+      "most": {"by": 1000000000},
+      "example": {"add": "waves", "by": 1},
+      "mistakes": [{"wrong": "`{\"set\": \"waves\", \"to\": \"+1\"}`", "right": "`{\"add\": \"waves\", \"by\": 1}`, in the script `waves = waves + 1`"}],
+      "sentence": "add {by} to {add}",
+      "under": "Switches",
+      "menu": "Add to a number"
+    },
+    "event": {
+      "takes": "event",
+      "with": {"on": "yes_no"},
+      "says": "Turns another event on or off. One that is under way goes on.",
+      "fields": {"event": "The event.", "on": "`true` or `false`."},
+      "example": {"event": "pressure", "on": false},
+      "mistakes": [{"wrong": "`event` to start another event", "right": "It only lets it listen. For steps you need in two places, make an own step and `use` it"}],
+      "sentence": "turn {on} the event {event}",
+      "shown": {"on": {"true": "on", "false": "off"}},
+      "under": "On the way",
+      "menu": "Turn an event on or off"
+    },
+    "stage": {
+      "takes": "stage",
+      "says": "Goes to another stage. Events of the old one stop listening; steps that are under way go on.",
+      "fields": {"stage": "The stage, from `stages`."},
+      "example": {"stage": "attack"},
+      "sentence": "go to the stage {stage}",
+      "under": "On the way",
+      "menu": "Next stage"
+    },
+    "use": {
+      "takes": "own_step",
+      "waits": true,
+      "says": "Runs one of your own steps, with its blanks filled in. The next step waits until it is through.",
+      "fields": {"use": "The own step. Each of its blanks is a field here."},
+      "example": {"use": "fall_back", "who": "column", "to": "ridge"},
+      "sentence": "{use}",
+      "under": "Your own steps",
+      "menu": "Own step"
+    },
+    "expect": {
+      "takes": "condition",
+      "may": {"within": "time"},
+      "says": "Only counts in a test: passes if this becomes true in time. It changes nothing in the battle.",
+      "fields": {"expect": "The condition.", "within": "The time it has. Left out: it has to be true now."},
+      "usual": {"within": "0:00"},
+      "example": {"expect": {"alive": "column"}, "within": "0:20"},
+      "sentence": "in a test: expect that {expect}[ within {within}]",
+      "under": "On the way",
+      "menu": "Expect, in a test"
+    },
+    "end": {
+      "takes": "ending",
+      "may": {"why": "text"},
+      "says": "The battle is over.",
+      "fields": {"end": "`won`, `lost` or one of your `endings`.", "why": "One sentence for the closing screen."},
+      "example": {"end": "won_at_a_price", "why": "@end.price"},
+      "mistakes": [{"wrong": "`end` right after a `card` or a `mark`", "right": "They don't hold up the next step. Put a `wait` between them. After a `talk` none is needed"}],
+      "sentence": "the battle ends: {end}[, {why}]",
+      "under": "On the way",
+      "menu": "End the battle"
+    },
+    "warn": {
+      "takes": "groups",
+      "with": {"about": "who"},
+      "says": "Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear.",
+      "fields": {"warn": "The groups that are told.", "about": "The enemy. Usually `$seen`."},
+      "example": {"warn": ["guards", "reserve"], "about": "$seen"},
+      "mistakes": [{"wrong": "`warn` alone, to make them come", "right": "They only turn to the enemy. Give them an `order` too"}, {"wrong": "The one who saw it warns although dead by then", "right": "`wait` a few seconds, then `if` they are `alive`, `warn`"}],
+      "sentence": "warn {warn} about {about}",
+      "under": "Groups",
+      "menu": "Warn other groups",
+      "soon": true
+    },
+    "resume": {
+      "takes": "group",
+      "says": "Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none.",
+      "fields": {"resume": "The group."},
+      "example": {"resume": "patrol"},
+      "sentence": "{resume} goes on with its order from before",
+      "under": "Groups",
+      "menu": "Back to the old order",
+      "soon": true
+    },
+    "nearest": {
+      "takes": "groups",
+      "with": {"to": "place"},
+      "may": {"at_least": "number", "calm": "yes_no"},
+      "gives": "group",
+      "says": "Finds the group of these that is closest to the place. Gives an empty result if none fits. `as` names the result: with `\"as\": \"helper\"` the steps after it write `$helper`.",
+      "fields": {
+        "nearest": "The groups to choose from. Only those on the field count.",
+        "to": "The place.",
+        "at_least": "How many men it must still have.",
+        "calm": "Only one that isn't being shot at."
+      },
+      "usual": {"at_least": 1, "calm": false},
+      "least": {"at_least": 1},
+      "most": {"at_least": 600},
+      "example": {"nearest": ["reserve_1", "reserve_2"], "to": "bridge", "at_least": 6, "calm": true, "as": "helper"},
+      "mistakes": [{"wrong": "Using the result without asking whether there is one", "right": "`if` with `{\"is\": \"=helper\"}`, in the script `if helper then`"}],
+      "sentence": "find the group of {nearest} nearest to {to}[ with at least {at_least} men][, {calm}]",
+      "shown": {"calm": {"true": "not under fire", "false": ""}},
+      "under": "Groups",
+      "menu": "Find the nearest group",
+      "soon": true
+    },
+    "protect": {
+      "takes": "person",
+      "with": {"how": "protection"},
+      "says": "Changes how well this person is protected.",
+      "fields": {"protect": "The person.", "how": "`no`, `wounded_only` or `full`, see People."},
+      "example": {"protect": "riker", "how": "no"},
+      "sentence": "{protect} {how}",
+      "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but hardly killed", "full": "can't be hurt"}},
+      "under": "Groups",
+      "menu": "Protect a person",
+      "soon": true
+    },
+    "surrender": {
+      "takes": "who",
+      "says": "They give up. Does nothing for vehicles, and for a person who lies badly wounded.",
+      "fields": {"surrender": "A person or a group."},
+      "example": {"surrender": "riker"},
+      "mistakes": [{"wrong": "`surrender` when somebody is `wounded`", "right": "They can't any more. Ask for `not` `wounded` first"}],
+      "sentence": "{surrender} gives up",
+      "under": "Groups",
+      "menu": "Give up",
+      "soon": true
+    },
+    "kill": {
+      "takes": "person",
+      "says": "This person dies now, protected or not.",
+      "fields": {"kill": "The person."},
+      "example": {"kill": "riker"},
+      "sentence": "{kill} dies",
+      "under": "Groups",
+      "menu": "A person dies",
+      "soon": true
+    },
+    "if": {
+      "takes": "condition",
+      "with": {"then": "steps"},
+      "may": {"else": "steps"},
+      "says": "Goes one way or the other, once, now. It doesn't wait.",
+      "fields": {"if": "The condition.", "then": "The steps if it is true.", "else": "The steps if it isn't. Left out: nothing."},
+      "example": {"if": {"alive": "lookout"}, "then": [{"set": "alarm", "to": true}], "else": [{"wait": "0:30"}]},
+      "mistakes": [{"wrong": "`if` for something that happens later", "right": "An event of its own, or `wait_until` before it"}],
+      "sentence": "if {if}",
+      "under": "On the way",
+      "menu": "If"
+    },
+    "repeat": {
+      "takes": "steps",
+      "with": {"times": "number"},
+      "may": {"as": "name"},
+      "says": "Does these steps this many times. With `as`, the steps can use the number of the round, from 1.",
+      "fields": {"repeat": "The steps.", "times": "How often. May be a sum.", "as": "A name for the number of the round: with `\"as\": \"i\"` it is `$i`."},
+      "least": {"times": 0},
+      "most": {"times": 100},
+      "example": {"repeat": [{"add": "waves", "by": 1}, {"wait": "1:00"}], "times": 5},
+      "mistakes": [{"wrong": "`repeat` in the steps, for an event that should run again", "right": "The `repeat` beside `when`, in the script `again`"}],
+      "sentence": "do this {times} times",
+      "under": "On the way",
+      "menu": "Do several times"
+    },
+    "each": {
+      "takes": "groups",
+      "with": {"as": "name", "do": "steps"},
+      "says": "Does these steps for each group in turn.",
+      "fields": {
+        "each": "A list of groups, or `{\"of\": \"east\"}` for all groups of a side.",
+        "as": "The name for the group it is about: with `\"as\": \"g\"` it is `$g`.",
+        "do": "The steps."
+      },
+      "example": {"each": ["guards", "reserve"], "as": "g", "do": [{"order": "$g", "do": "withdraw", "place": "forest_road"}]},
+      "sentence": "for each of {each}",
+      "under": "On the way",
+      "menu": "For each group"
+    },
+    "while": {
+      "takes": "condition",
+      "with": {"do": "steps"},
+      "says": "Does these steps again and again as long as this is true. It rests at least a quarter of a second between two rounds, and ends after 1,000.",
+      "fields": {"while": "The condition, asked before each round.", "do": "The steps. Put a `wait` among them."},
+      "example": {"while": {"alive": "guards"}, "do": [{"fire": "bridge"}, {"wait": "1:00"}]},
+      "mistakes": [{"wrong": "`while` to wait for something", "right": "`wait_until`"}],
+      "sentence": "as long as {while}",
+      "under": "On the way",
+      "menu": "As long as"
+    },
+    "let": {
+      "takes": "name",
+      "with": {"to": "anything"},
+      "says": "Notes a result for the steps after it. It can't be changed later, and other events don't see it.",
+      "fields": {"let": "The name: with `\"let\": \"left\"` it is `$left`.", "to": "What it is, usually a sum."},
+      "example": {"let": "left", "to": "=3 - lost_posts"},
+      "mistakes": [{"wrong": "`let` for something that changes or that other events need", "right": "A number or switch in `values`"}],
+      "sentence": "note {let} as {to}",
+      "under": "Switches",
+      "menu": "Note a result"
+    },
+    "return": {
+      "takes": "yes_no",
+      "says": "Leaves this event or own step. No step stands after it.",
+      "fields": {"return": "Always `true`."},
+      "example": {"return": true},
+      "sentence": "stop here",
+      "under": "On the way",
+      "menu": "Stop here"
+    },
+    "break": {
+      "takes": "yes_no",
+      "says": "Leaves the nearest `repeat`, `each` or `while`. No step stands after it.",
+      "fields": {"break": "Always `true`."},
+      "example": {"break": true},
+      "sentence": "leave the repetition",
+      "under": "On the way",
+      "menu": "Leave the repetition"
+    },
+    "aside": {
+      "takes": "steps",
+      "says": "Steps that are set aside. They never run.",
+      "fields": {"aside": "The steps."},
+      "example": {"aside": [{"smoke": "ridge"}]},
+      "sentence": "set aside",
+      "under": "On the way",
+      "menu": "Set aside"
+    }
   },
   "orders": {
-    "move": { "needs": ["place", "along"], "says": "Go to the place, or along a path to its end. With `forced` they don't stop to fight." },
-    "attack": { "needs": ["place"], "says": "Take the place. Done when they are there and no enemy is." },
-    "hold": { "needs": ["place"], "says": "Stay in the place and fight from it. `spread` is how far they may go, in metres." },
-    "withdraw": { "needs": ["place", "along"], "says": "Get back to the place and avoid fighting." },
-    "ride": { "needs": ["vehicle"], "says": "Climb aboard. `vehicle` is a group with room for them. Then order that group to move." },
-    "unload": { "needs": [], "says": "Climb out where they are." }
+    "move": {
+      "needs": ["place", "along"],
+      "may": ["forced", "quiet"],
+      "says": "Go to the place, or along a path to its end. With `forced` they don't stop to fight.",
+      "sentence": "order {order} to go[ to {place}][ along {along}][, {forced}][, {quiet}]",
+      "menu": "Go there"
+    },
+    "attack": {
+      "needs": ["place"],
+      "says": "Take the place. Done when they are there and no enemy is.",
+      "sentence": "order {order} to attack {place}",
+      "menu": "Attack"
+    },
+    "hold": {
+      "needs": ["place"],
+      "may": ["spread", "quiet"],
+      "says": "Stay in the place and fight from it. `spread` is how far they may go, in metres.",
+      "sentence": "order {order} to hold {place}[, up to {spread} m around][, {quiet}]",
+      "menu": "Hold"
+    },
+    "withdraw": {
+      "needs": ["place", "along"],
+      "says": "Get back to the place and avoid fighting.",
+      "sentence": "order {order} to fall back[ to {place}][ along {along}]",
+      "menu": "Fall back"
+    },
+    "ride": {
+      "needs": ["vehicle"],
+      "says": "Climb aboard. `vehicle` is a group with room for them. Then order that group to move.",
+      "sentence": "order {order} to climb aboard {vehicle}",
+      "menu": "Climb aboard"
+    },
+    "unload": {"needs": [], "says": "Climb out where they are.", "sentence": "order {order} to climb out", "menu": "Climb out"},
+    "search": {
+      "needs": ["place"],
+      "may": ["for"],
+      "says": "Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy.",
+      "sentence": "order {order} to search {place}[ for {for}]",
+      "menu": "Search",
+      "soon": true
+    },
+    "patrol": {
+      "needs": ["along"],
+      "may": ["rounds"],
+      "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
+      "sentence": "order {order} to patrol along {along}[, {rounds} times]",
+      "menu": "Patrol",
+      "soon": true
+    }
   },
   "goals": {
-    "take": { "with": { "place": "place" }, "says": "The players' side holds the place." },
-    "hold": { "with": { "place": "place", "for": "time" }, "says": "The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds." },
-    "reach": { "with": { "place": "place" }, "may": { "group": "group", "share": "any|half|all" }, "says": "The group, or anyone of the players' side, is in the place." },
-    "destroy": { "with": { "group": "group" }, "says": "The group is gone." },
-    "survive": { "with": { "for": "time" }, "says": "This much time passes with someone of the players' side alive." },
-    "keep_alive": { "may": { "person": "person", "group": "group" }, "one_of": ["person", "group"], "says": "Done when the battle ends and they are alive. Fails when they die." },
-    "story": { "says": "Only `finish` and `fail` decide." }
+    "take": {
+      "with": {"place": "place"},
+      "says": "The players' side holds the place.",
+      "fields": {"place": "The place."},
+      "sentence": "take {place}",
+      "menu": "Take"
+    },
+    "hold": {
+      "with": {"place": "place", "for": "time"},
+      "says": "The players' side holds the place for this long. The time stops while an enemy is in it, and it fails if, after they held it once, only enemies are there for 30 seconds.",
+      "fields": {"place": "The place.", "for": "How long."},
+      "sentence": "hold {place} for {for}",
+      "menu": "Hold"
+    },
+    "reach": {
+      "with": {"place": "place"},
+      "may": {"group": "group", "share": "any|half|all"},
+      "says": "The group, or anyone of the players' side, is in the place.",
+      "fields": {
+        "place": "The place.",
+        "group": "Who has to come. Left out: anybody of the players' side, also somebody who is there already.",
+        "share": "`any` (one man, the usual), `half` or `all` of the group."
+      },
+      "sentence": "{share|} {group|somebody} reaches {place}",
+      "menu": "Reach",
+      "shown": {"share": {"any": "", "half": "half of", "all": "all of"}}
+    },
+    "destroy": {"with": {"group": "group"}, "says": "The group is gone.", "fields": {"group": "The group."}, "sentence": "destroy {group}", "menu": "Destroy"},
+    "survive": {
+      "with": {"for": "time"},
+      "says": "This much time passes with someone of the players' side alive.",
+      "fields": {"for": "How long."},
+      "sentence": "survive for {for}",
+      "menu": "Survive"
+    },
+    "keep_alive": {
+      "may": {"person": "person", "group": "group"},
+      "one_of": ["person", "group"],
+      "says": "Done when the battle ends and they are alive. Fails when they die.",
+      "fields": {"person": "The person.", "group": "Or the group."},
+      "sentence": "keep {person|}{group|} alive",
+      "menu": "Keep alive"
+    },
+    "story": {"says": "Only `finish` and `fail` decide.", "sentence": "decided by the story", "menu": "Decided by the story"}
   },
-  "owners": { "story": "Does what the events order, and defends itself.", "ai": "The game's AI leads it.", "player": "The player whose seat it has.", "frozen": "Doesn't move or react." },
-  "led_by": { "players": "People, by seat.", "story": "The events.", "ai": "The game's AI leads every group without another owner." },
-  "sizes": { "small": "", "medium": "", "large": "" },
-  "inks": { "blue": "", "red": "", "black": "" },
-  "needs": { "bases": "Bases and buying.", "fog": "Fog of war." },
-  "units": {
-    "rifles": { "men": 8, "says": "Rifle squad" },
-    "mg": { "men": 4, "says": "Machine gun team" },
-    "at": { "men": 4, "says": "Anti-tank team" },
-    "recon": { "men": 4, "says": "Scouts" },
-    "engineers": { "men": 6, "says": "Engineers" },
-    "mortar": { "men": 4, "pair": true, "says": "Mortar team" },
-    "snipers": { "men": 2, "pair": true, "says": "Sniper team" },
-    "medic": { "men": 1, "says": "Medic" },
-    "truck": { "vehicle": true, "says": "Truck" },
-    "apc": { "vehicle": true, "says": "Armoured carrier" },
-    "ifv": { "vehicle": true, "says": "Infantry fighting vehicle" },
-    "tank": { "vehicle": true, "says": "Tank" }
+  "sums": {
+    "soon": [
+      "notices(\"lookout\", \"west\")"
+    ],
+    "about": "A text that begins with `=` can stand wherever a number, a time or true/false is expected. In the script it is written without quotes and `=`.",
+    "may": {
+      "1.5": "Numbers, texts in quotes, `true` and `false`.",
+      "waves": "The name of a value. A result of a step or a counter as well, without `$`.",
+      "+ - * / %": "Dividing by zero gives 0.",
+      "== ~= < <= > >=": "Comparing. `~=` is \"not the same\".",
+      "and or not": "Joining.",
+      "men(\"platoon\")": "How many men the group has. 0 if it isn't on the field.",
+      "vehicles(\"trucks\")": "How many vehicles.",
+      "notices(\"lookout\", \"west\")": "How many enemies they know of.",
+      "math.min(a, b)": "The smaller one.",
+      "math.max(a, b)": "The bigger one.",
+      "math.floor(a)": "Rounded down.",
+      "math.abs(a)": "Without a minus.",
+      "math.random(1, 6)": "By chance, a whole number from the first to the second."
+    },
+    "mistakes": [{"wrong": "Names put together, such as `\"wave_\" .. i`", "right": "Write the names out in a list and go through it with `each`. The checker has to know every name"}]
+  },
+  "blanks": {
+    "it": {"kind": "group", "says": "The group that set the event off. For `notices`, the one that noticed. Empty if it was no group."},
+    "seen": {"kind": "group", "says": "The group that was noticed. Only in an event with `notices`."},
+    "seen_at": {"kind": "place", "says": "Where it was noticed. This place stays where it is, also when they move on. Only in an event with `notices`."}
+  },
+  "parts": {
+    "people": {
+      "about": "In `people`, of the pack or of one scenario. Someone who is only heard needs nothing but `name` and `side`.",
+      "fields": {
+        "name": {
+          "kind": "text",
+          "says": "What players read, up to 48 letters, with the rank as you like it. For a soldier only letters, digits, spaces, dots, hyphens and apostrophes."
+        },
+        "side": {"kind": "side", "says": "Whose side they are on."},
+        "soldier": {"kind": "yes_no", "says": "A man on the field is this person. Name them in the `people` of a group.", "usual": false},
+        "class": {"kind": "text", "says": "A unit type of your own or a word from the list of units: the first man of that type. Left out: one of the men in the group's `units`."},
+        "if_dead": {
+          "kind": "person",
+          "says": "Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `\"protected\": \"full\"`."
+        },
+        "voice": {"kind": "text", "says": "Not used yet. The sound of a line stands in the line itself."},
+        "picture": {"kind": "text", "says": "A picture from `media/` for the talks. Goes before `face`."},
+        "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
+        "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Left out: like the others of their group.", "soon": true},
+        "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance.", "soon": true},
+        "protected": {"kind": "protection", "says": "Whether they can be killed.", "usual": "no", "soon": true},
+        "leader": {"kind": "yes_no", "says": "Leads their squad from the start. One in each group.", "usual": false, "soon": true},
+        "sign": {"kind": "sign", "says": "Who sees their name above them.", "usual": "own_side", "soon": true}
+      }
+    },
+    "posts": {
+      "about": "In `posts` of a scenario. A post is a command that somebody takes over when its holder is out.",
+      "soon": true,
+      "fields": {
+        "side": {"kind": "side", "says": "Whose command it is."},
+        "held_by": {"kind": "people", "says": "The people who can hold it, in order. The first one who can has it at the start. Nobody gets it back."},
+        "takes": {"kind": "time", "says": "How long until the next one has taken over. Also how long somebody may lie wounded before they are out.", "usual": "0:20"},
+        "leads": {"kind": "groups", "says": "The groups under this command. Can be left out."},
+        "while_vacant": {
+          "kind": "go_on|hold",
+          "says": "`go_on`: nothing happens. `hold`: groups of `leads` that the AI leads stop and stay until somebody takes over.",
+          "usual": "go_on"
+        }
+      },
+      "example": {
+        "east_command": {"side": "east", "held_by": ["riker", "voss"], "takes": "0:20", "leads": ["guards", "reserve"], "while_vacant": "hold"}
+      }
+    },
+    "places": {
+      "about": "In `places`. A place has `at` and `radius`, or `path`, or it moves.",
+      "fields": {
+        "at": {"kind": "[x, z]", "says": "The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south."},
+        "radius": {"kind": "number", "says": "How far it reaches, in metres."},
+        "path": {"kind": "[[x, z], ...]", "says": "The points of a path."},
+        "around": {"kind": "who", "says": "Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard.", "soon": true},
+        "seen_by": {"kind": "group", "says": "Instead of `at`: where this group last noticed an enemy. Doesn't exist before that.", "soon": true}
+      },
+      "example": {
+        "riker_spot": {"around": "riker", "radius": 30},
+        "contact": {"seen_by": "lookout", "radius": 40}
+      }
+    }
+  },
+  "ready": {
+    "about": "Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.",
+    "soon": true,
+    "own_steps": {
+      "take_a_look": {
+        "says": "They go and look, and return to what they did if they find nobody.",
+        "menu": "Take a look",
+        "blanks": {"who": "group", "at": "place"},
+        "do": [{"order": "$who", "do": "search", "place": "$at", "and_wait": true, "give_up": "3:00"}, {"if": {"not": {"notices": "$who", "how": "heard"}}, "then": [{"resume": "$who"}]}]
+      },
+      "fall_back": {
+        "says": "Smoke, back to the place, and hold it.",
+        "menu": "Fall back",
+        "blanks": {"who": "group", "to": "place"},
+        "do": [{"smoke": "$to"}, {"order": "$who", "do": "withdraw", "place": "$to", "and_wait": true}, {"if": {"alive": "$who"}, "then": [{"order": "$who", "do": "hold", "place": "$to"}]}]
+      },
+      "raise_alarm": {
+        "says": "After some seconds the one who saw it warns another group, if still alive.",
+        "menu": "Raise the alarm",
+        "blanks": {"who": "group", "other": "group", "enemy": "group", "after": "time"},
+        "do": [{"wait": "$after"}, {"if": {"alive": "$who"}, "then": [{"warn": ["$other"], "about": "$enemy"}]}]
+      },
+      "counter_attack": {
+        "says": "The nearer of two groups that isn't under fire attacks the place, and holds it.",
+        "menu": "Counter-attack",
+        "blanks": {"first": "group", "second": "group", "at": "place"},
+        "do": [{"nearest": ["$first", "$second"], "to": "$at", "calm": true, "as": "helper"}, {"if": {"is": "=helper"}, "then": [{"order": "$helper", "do": "attack", "place": "$at", "and_wait": true}, {"if": {"alive": "$helper"}, "then": [{"order": "$helper", "do": "hold", "place": "$at"}]}]}]
+      },
+      "guard_person": {
+        "says": "They stay around somebody, wherever that person goes. The place has to be one with `around`.",
+        "menu": "Guard a person",
+        "blanks": {"who": "group", "near": "place"},
+        "do": [{"order": "$who", "do": "hold", "place": "$near"}]
+      }
+    }
+  },
+  "owners": {
+    "story": "Does what the events order, and defends itself.",
+    "ai": "The game's AI leads it.",
+    "player": "The player whose seat it has.",
+    "frozen": "Doesn't move or react."
+  },
+  "led_by": {
+    "players": "People, by seat.",
+    "story": "The events.",
+    "ai": "The game's AI leads every group without another owner."
+  },
+  "sizes": {
+    "small": "",
+    "medium": "",
+    "large": ""
+  },
+  "inks": {
+    "blue": "",
+    "red": "",
+    "black": ""
+  },
+  "protections": {
+    "no": "Like any other soldier.",
+    "wounded_only": "Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them.",
+    "full": "Nothing hurts them."
   },
   "skills": {
     "green": "As new men are",
@@ -90,55 +1131,36 @@
     "veteran": "Has seen nearly everything",
     "elite": "The highest"
   },
-  "unit_types": {
-    "about": "What an entry under `unit_types` can change about the unit it is made from. `for` says whether men, vehicles or both can have it. A `percent` is measured against the normal unit: 100 changes nothing, 200 is twice as much. What isn't written stays as in `from`.",
-    "example": { "from": "rifles", "name": "Commander", "men": ["marksman"], "skill": "veteran", "health": 150 },
-    "mistakes": [
-      "`\"health\": 1.5` is refused. Half as much again is `150`.",
-      "`\"men\": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `\"units\": [\"guard:4\"]`.",
-      "A type made from one with `\"health\": 150` doesn't add to it: `\"health\": 200` is twice the normal unit, not twice the other type."
-    ],
-    "deep": 8,
-    "fields": {
-      "health": { "menu": "Health", "type": "percent", "for": ["men", "vehicles"], "least": 25, "most": 250, "says": "How much it takes. More doesn't stop a shot that destroys a vehicle at once", "example": 150 },
-      "speed": { "menu": "Speed", "type": "percent", "for": ["men", "vehicles"], "least": 50, "most": 150, "says": "How fast it moves", "example": 120 },
-      "skill": { "menu": "Skill", "type": "skill", "for": ["men", "vehicles"], "says": "How experienced the men or the crew are. For men it already changes how they shoot, see and react, and the percentages below count from there", "example": "veteran" },
-      "special": { "menu": "Special forces", "type": "yes_no", "for": ["men"], "says": "Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing", "example": true },
-      "men": { "menu": "Men", "type": "roles", "for": ["men"], "says": "Who is in it, from the first to the last. If a group asks for more, the rest are riflemen", "example": ["gunner", "medic", "rifleman", "rifleman"] },
-      "uniform": { "menu": "Uniform", "type": "number", "for": ["men"], "least": 1, "most": 5, "says": "Which of the side's uniforms everybody wears. Without it, a mix as usual", "example": 3 },
-      "mark": { "menu": "Sign on the map", "type": "mark", "for": ["men"], "says": "The sign on the map. Without it, the game chooses one", "example": "recon" },
-      "sight": { "menu": "Sight", "type": "percent", "for": ["men"], "least": 25, "most": 200, "says": "How far they see", "example": 130 },
-      "accuracy": { "menu": "Accuracy", "type": "percent", "for": ["men"], "least": 50, "most": 400, "says": "How closely they shoot", "example": 150 },
-      "fire_rate": { "menu": "Rate of fire", "type": "percent", "for": ["men"], "least": 40, "most": 250, "says": "How fast they shoot", "example": 120 },
-      "damage": { "menu": "Damage", "type": "percent", "for": ["men"], "least": 25, "most": 300, "says": "How much their bullets do", "example": 120 },
-      "reaction": { "menu": "Reaction", "type": "percent", "for": ["men"], "least": 25, "most": 400, "says": "How quickly they react", "example": 150 },
-      "nerve": { "menu": "Nerve", "type": "percent", "for": ["men"], "least": 50, "most": 300, "says": "How well they bear being shot at", "example": 150 },
-      "aggression": { "menu": "Aggression", "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How eager they are to attack", "example": 130 },
-      "discipline": { "menu": "Discipline", "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How well they hold their fire and their place", "example": 130 },
-      "magazines": { "menu": "Magazines", "type": "number", "for": ["men"], "least": 0, "most": 40, "says": "Spare magazines for each man", "example": 10 },
-      "grenades": { "menu": "Grenades", "type": "number", "for": ["men"], "least": 0, "most": 12, "says": "Hand grenades for each man", "example": 4 },
-      "smokes": { "menu": "Smoke grenades", "type": "number", "for": ["men"], "least": 0, "most": 6, "says": "Smoke grenades for each man", "example": 2 },
-      "rockets": { "menu": "Rockets", "type": "number", "for": ["men"], "least": 1, "most": 12, "says": "Rockets for each man with a launcher. Others can't get any", "example": 4 },
-      "model": { "menu": "Vehicle", "type": "model", "for": ["vehicles"], "says": "Which vehicle it is, for either side. It has to be of the same kind as `from`", "example": "leopard" }
-    },
-    "roles": {
-      "rifleman": { "men": 1, "says": "Rifleman" },
-      "gunner": { "men": 1, "says": "Machine gunner" },
-      "marksman": { "men": 1, "says": "Marksman" },
-      "medic": { "men": 1, "says": "Medic" },
-      "support": { "men": 1, "says": "Support" },
-      "rocket": { "men": 1, "launcher": true, "says": "Man with an anti-tank rocket launcher" },
-      "anti_air": { "men": 1, "launcher": true, "says": "Man with an anti-aircraft launcher" },
-      "engineer": { "men": 1, "says": "Engineer" },
-      "drone": { "men": 1, "says": "Drone operator" },
-      "mortar": { "men": 2, "says": "Mortar, two men" },
-      "missile": { "men": 2, "says": "Anti-tank missile, two men" },
-      "sniper": { "men": 2, "says": "Sniper and spotter, two men" }
-    },
-    "marks": ["rifles", "mg", "at", "recon", "engineers", "mortar", "snipers", "anti_air", "missile", "support"],
-    "models": {
-      "maxxpro": "truck", "kozak": "truck", "stryker": "apc", "bradley": "ifv", "bmp": "ifv", "leopard": "tank", "t90": "tank"
-    }
+  "tempers": {
+    "steady": "Keeps calm under fire.",
+    "cautious": "Stays back and in cover.",
+    "bold": "Goes forward early.",
+    "jumpy": "Shoots early and ducks for long.",
+    "patient": "Waits for a good shot."
+  },
+  "signs": {
+    "own_side": "Only their own side sees it.",
+    "when_noticed": "Their own side always sees it, the enemy while they have them in sight.",
+    "always": "Everybody sees it.",
+    "never": "Nobody does."
+  },
+  "needs": {
+    "bases": "Bases and buying.",
+    "fog": "Fog of war."
+  },
+  "units": {
+    "rifles": {"men": 8, "says": "Rifle squad"},
+    "mg": {"men": 4, "says": "Machine gun team"},
+    "at": {"men": 4, "says": "Anti-tank team"},
+    "recon": {"men": 4, "says": "Scouts"},
+    "engineers": {"men": 6, "says": "Engineers"},
+    "mortar": {"men": 4, "pair": true, "says": "Mortar team"},
+    "snipers": {"men": 2, "pair": true, "says": "Sniper team"},
+    "medic": {"men": 1, "says": "Medic"},
+    "truck": {"vehicle": true, "says": "Truck"},
+    "apc": {"vehicle": true, "says": "Armoured carrier"},
+    "ifv": {"vehicle": true, "says": "Infantry fighting vehicle"},
+    "tank": {"vehicle": true, "says": "Tank"}
   },
   "map": {
     "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",
@@ -199,10 +1221,100 @@
     "starts": [2, 6]
   },
   "limits": {
-    "file_kb": 2048, "unit_types": 60, "men_in_type": 12, "text_letters": 600, "name_letters": 48, "groups": 200, "units_in_group": 40, "men": 600, "places": 300, "path_points": 100,
-    "events": 1000, "steps_in_list": 200, "talks": 500, "lines_in_talk": 100, "choices": 4, "own_step_depth": 8, "condition_depth": 12, "values": 300, "goals": 60,
-    "steps_in_moment": 500, "events_in_moment": 256, "waiting": 256,
-    "works": 500, "buildings": 200, "changes": 200, "craters": 500, "line_points": 64, "line_metres": 1000, "map_points": 16000,
-    "towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "pieces": 100
+    "file_kb": 2048,
+    "text_letters": 600,
+    "name_letters": 48,
+    "groups": 200,
+    "units_in_group": 40,
+    "men": 600,
+    "places": 300,
+    "path_points": 100,
+    "events": 1000,
+    "steps_in_list": 200,
+    "talks": 500,
+    "lines_in_talk": 100,
+    "choices": 4,
+    "own_step_depth": 8,
+    "condition_depth": 12,
+    "values": 300,
+    "goals": 60,
+    "steps_in_moment": 500,
+    "events_in_moment": 256,
+    "waiting": 256,
+    "works": 500,
+    "buildings": 200,
+    "changes": 200,
+    "craters": 500,
+    "line_points": 64,
+    "line_metres": 1000,
+    "map_points": 16000,
+    "towns": 25,
+    "roads": 80,
+    "rivers": 4,
+    "woods": 500,
+    "plateaus": 24,
+    "pieces": 100,
+    "step_depth": 8,
+    "times": 100,
+    "while_rounds": 1000,
+    "groups_in_list": 40,
+    "watched_groups": 60,
+    "sum_letters": 1000,
+    "people_on_field": 40,
+    "posts": 20,
+    "people_in_post": 6,
+    "desk_positions": 2000,
+    "unit_types": 60,
+    "men_in_type": 12
+  },
+  "unit_types": {
+    "about": "What an entry under `unit_types` can change about the unit it is made from. `for` says whether men, vehicles or both can have it. A `percent` is measured against the normal unit: 100 changes nothing, 200 is twice as much. What isn't written stays as in `from`.",
+    "example": { "from": "rifles", "name": "Commander", "men": ["marksman"], "skill": "veteran", "health": 150 },
+    "mistakes": [
+      "`\"health\": 1.5` is refused. Half as much again is `150`.",
+      "`\"men\": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `\"units\": [\"guard:4\"]`.",
+      "A type made from one with `\"health\": 150` doesn't add to it: `\"health\": 200` is twice the normal unit, not twice the other type."
+    ],
+    "deep": 8,
+    "fields": {
+      "health": { "menu": "Health", "type": "percent", "for": ["men", "vehicles"], "least": 25, "most": 250, "says": "How much it takes. More doesn't stop a shot that destroys a vehicle at once", "example": 150 },
+      "speed": { "menu": "Speed", "type": "percent", "for": ["men", "vehicles"], "least": 50, "most": 150, "says": "How fast it moves", "example": 120 },
+      "skill": { "menu": "Skill", "type": "skill", "for": ["men", "vehicles"], "says": "How experienced the men or the crew are. For men it already changes how they shoot, see and react, and the percentages below count from there", "example": "veteran" },
+      "special": { "menu": "Special forces", "type": "yes_no", "for": ["men"], "says": "Special forces: as skilled as anybody can be, and with more equipment. `skill` then does nothing", "example": true },
+      "men": { "menu": "Men", "type": "roles", "for": ["men"], "says": "Who is in it, from the first to the last. If a group asks for more, the rest are riflemen", "example": ["gunner", "medic", "rifleman", "rifleman"] },
+      "uniform": { "menu": "Uniform", "type": "number", "for": ["men"], "least": 1, "most": 5, "says": "Which of the side's uniforms everybody wears. Without it, a mix as usual", "example": 3 },
+      "mark": { "menu": "Sign on the map", "type": "mark", "for": ["men"], "says": "The sign on the map. Without it, the game chooses one", "example": "recon" },
+      "sight": { "menu": "Sight", "type": "percent", "for": ["men"], "least": 25, "most": 200, "says": "How far they see", "example": 130 },
+      "accuracy": { "menu": "Accuracy", "type": "percent", "for": ["men"], "least": 50, "most": 400, "says": "How closely they shoot", "example": 150 },
+      "fire_rate": { "menu": "Rate of fire", "type": "percent", "for": ["men"], "least": 40, "most": 250, "says": "How fast they shoot", "example": 120 },
+      "damage": { "menu": "Damage", "type": "percent", "for": ["men"], "least": 25, "most": 300, "says": "How much their bullets do", "example": 120 },
+      "reaction": { "menu": "Reaction", "type": "percent", "for": ["men"], "least": 25, "most": 400, "says": "How quickly they react", "example": 150 },
+      "nerve": { "menu": "Nerve", "type": "percent", "for": ["men"], "least": 50, "most": 300, "says": "How well they bear being shot at", "example": 150 },
+      "aggression": { "menu": "Aggression", "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How eager they are to attack", "example": 130 },
+      "discipline": { "menu": "Discipline", "type": "percent", "for": ["men"], "least": 0, "most": 200, "says": "How well they hold their fire and their place", "example": 130 },
+      "magazines": { "menu": "Magazines", "type": "number", "for": ["men"], "least": 0, "most": 40, "says": "Spare magazines for each man", "example": 10 },
+      "grenades": { "menu": "Grenades", "type": "number", "for": ["men"], "least": 0, "most": 12, "says": "Hand grenades for each man", "example": 4 },
+      "smokes": { "menu": "Smoke grenades", "type": "number", "for": ["men"], "least": 0, "most": 6, "says": "Smoke grenades for each man", "example": 2 },
+      "rockets": { "menu": "Rockets", "type": "number", "for": ["men"], "least": 1, "most": 12, "says": "Rockets for each man with a launcher. Others can't get any", "example": 4 },
+      "model": { "menu": "Vehicle", "type": "model", "for": ["vehicles"], "says": "Which vehicle it is, for either side. It has to be of the same kind as `from`", "example": "leopard" }
+    },
+    "roles": {
+      "rifleman": { "men": 1, "says": "Rifleman" },
+      "gunner": { "men": 1, "says": "Machine gunner" },
+      "marksman": { "men": 1, "says": "Marksman" },
+      "medic": { "men": 1, "says": "Medic" },
+      "support": { "men": 1, "says": "Support" },
+      "rocket": { "men": 1, "launcher": true, "says": "Man with an anti-tank rocket launcher" },
+      "anti_air": { "men": 1, "launcher": true, "says": "Man with an anti-aircraft launcher" },
+      "engineer": { "men": 1, "says": "Engineer" },
+      "drone": { "men": 1, "says": "Drone operator" },
+      "mortar": { "men": 2, "says": "Mortar, two men" },
+      "missile": { "men": 2, "says": "Anti-tank missile, two men" },
+      "sniper": { "men": 2, "says": "Sniper and spotter, two men" }
+    },
+    "marks": ["rifles", "mg", "at", "recon", "engineers", "mortar", "snipers", "anti_air", "missile", "support"],
+    "models": {
+      "maxxpro": "truck", "kozak": "truck", "stryker": "apc", "bradley": "ifv", "bmp": "ifv", "leopard": "tank", "t90": "tank"
+    }
   }
 }

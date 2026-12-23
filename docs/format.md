@@ -107,6 +107,32 @@ They can also be read and written as a script, see [script.md](script.md).
 - "10 seconds after the alarm" is `"when": { "value": "alarm" }, "stays_true": "0:10"`.
 - `"$it"` in a step is the group that set the event off: the one in the first condition that is met. With `enters` and a side, it is the first group of that side in the place.
 
+## Steps inside steps
+
+```json
+{ "if": { "alive": "lookout" }, "then": [ ... ], "else": [ ... ] }
+{ "repeat": [ ... ], "times": 5, "as": "i" }
+{ "each": ["guards", "reserve"], "as": "g", "do": [ { "order": "$g", "do": "hold", "place": "mill" } ] }
+{ "while": { "alive": "guards" }, "do": [ ... ] }
+{ "let": "left", "to": "=3 - lost_posts" }
+```
+
+- `if` asks once, now. `while` asks before every round, rests at least a quarter of a second between two rounds, and ends after 1,000. `repeat` goes up to 100 times.
+- `each` takes a list, or `{ "of": "east" }` for all groups of a side that are on the field and have somebody left.
+- `{ "break": true }` leaves the nearest repetition, `{ "return": true }` the event or own step. Nothing may stand after them. `{ "aside": [ ... ] }` holds steps that never run.
+- What `as` and `let` name can be used as `$i`, `$g` or `$left` in the steps after it, **inside the same list and the lists in it**. It can't be changed. What changes, or what other events have to see, is a value.
+- An `order` with `"and_wait": true` can give a result, too: with `"as": "done"`, `$done` is true if it was carried out.
+- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder` for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window.
+
+## Sums
+
+A text that begins with `=` is a sum, wherever a number, a time (then in seconds) or true/false is expected: `{ "wait": "=30 + 10 * wave" }`, `{ "is": "=men(\"platoon\") > waves + 1" }`. In texts for players, `=` is an ordinary letter.
+
+- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
+- A number by itself is neither true nor false: write `waves > 0`.
+- Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
+- `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
+
 ## Counting a group
 
 - Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.

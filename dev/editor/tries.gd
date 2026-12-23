@@ -38,6 +38,7 @@ func run(part := "") -> void:
 	await _assistant()
 	await _mission()
 	await _views()
+	await _writing_a_script()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -1523,6 +1524,98 @@ func _views() -> void:
 	await _many_triggers()
 	await _strange_mission()
 	await t.key(KEY_1, true)
+
+
+## What becomes of a text that isn't finished, or that somebody else gets in the way of.
+func _writing_a_script() -> void:
+	await escape(3)
+	w.set_work("mission")
+	# As it comes out of a file: every number with a point.
+	var mine: Dictionary = edits.scenario.duplicate(true)
+	mine.merge(_example(), true)
+	mine.values = {"waves": {"type": "number", "start": 3}, "trucks": {"type": "number", "start": 2}}
+	w.work_on(JSON.parse_string(JSON.stringify(mine)), true)
+	await escape(2)
+	w.set_work("mission")
+	await t._wait(0.3)
+	await layer("triggers")
+	await t._wait(0.1)
+	sheet.show_as("script")
+	await t._wait(0.3)
+	var view: Control = sheet.now()
+	var code: CodeEdit = view._code
+	var write := func(from: String, to: String, wait := 1.0) -> void:
+		ok("the script holds %s" % from, code.text.contains(from))
+		code.text = code.text.replace(from, to)
+		view._typed()
+		await t._wait(wait)
+	var steps: int = edits.steps().size()
+	await write.call("waves = 3", "waves = 4")
+	ok("only what was written is changed", edits.steps().size() == steps + 1 and edits.steps()[-1].ids == ["values.waves"])
+
+	var alone := func(id: String, e: Dictionary) -> void:
+		edits.set_part(["events", id], e)
+		desk.choose(["events." + id])
+		await t._wait(0.2)
+	await alone.call("pause", {"when": {"dead": "riker"}, "do": [{"wait": "0:05"}]})
+	var many: int = mission.all_of("events").size()
+	await write.call("event(\"pause\"", "event(\"Long Pause\"")
+	ok("what can't be a name is told, and makes no second trigger", mission.all_of("events").size() == many and view._note.visible and view._found.size() == 1)
+	view.throw_away()
+
+	# Nobody has to wait for the text before saving.
+	await write.call("wait(5)", "wait(6)", 0.0)
+	w._let_go()
+	ok("what was typed a moment ago is in it before it is saved", mission.entry("events.pause").do == [{"wait": "0:06"}])
+
+	# Half a text, then the same trigger in sentences, then the rest of the text.
+	await write.call("wait(6)", "wait(7")
+	sheet.show_as("lines")
+	mission.put_in("events.pause", "do.0.wait", "0:20")
+	sheet.show_as("script")
+	await t._wait(0.2)
+	await write.call("wait(7", "wait(7)")
+	ok("a change made elsewhere isn't written over without a word", mission.entry("events.pause").do == [{"wait": "0:20"}] and view._clash and view._note.visible)
+	await t.shot("55-script-clash")
+	await t.push(say("script.mine"))
+	ok("until the maker says so", mission.entry("events.pause").do == [{"wait": "0:07"}] and not view._note.visible)
+
+	# In the text of all triggers, only what both changed is asked about.
+	desk.choose([])
+	await t._wait(0.2)
+	await write.call("wait(7)", "wait(8", 0.8)
+	mission.put_in("events.riker_dead", "do", [{"wait": "0:33"}])
+	await write.call("wait(8", "wait(8)")
+	ok("two changes at different triggers both stay", mission.entry("events.riker_dead").do == [{"wait": "0:33"}] and mission.entry("events.pause").do == [{"wait": "0:08"}])
+
+	# What a campaign remembers is known here, too.
+	desk.choose(["events.pause"])
+	await t._wait(0.2)
+	var reader: Variant = w.files._reader
+	var made: RefCounted = w.files.as_pack(edits.scenario)
+	made.campaigns = {"war": {"missions": {"first": {"scenario": w.files.check_name()}}, "remember": {"bridge_held": {"type": "switch", "start": false}}}}
+	w.files._reader = made
+	if made.remembered(w.files.check_name()) == ["bridge_held"]:
+		await write.call("wait(8)", "bridge_held = true")
+		ok("a value that the campaign remembers can be written", mission.entry("events.pause").do == [{"set": "bridge_held", "to": true}])
+	else:
+		ok("the campaign of this try is one", false)
+	w.files._reader = reader
+
+	# Half a text doesn't follow into another mission.
+	await alone.call("pause", {"when": {"dead": "riker"}, "do": [{"wait": "0:05"}]})
+	await write.call("wait(5)", "wait(")
+	ok("Claude keeps off it", w.link.tools.unfinished.has("events.pause"))
+	var other: Dictionary = edits.scenario.duplicate(true)
+	other.events.pause.do = [{"wait": "0:44"}]
+	w.work_on(other, true)
+	await escape(2)
+	w.set_work("mission")
+	await layer("triggers")
+	desk.choose(["events.pause"])
+	await t._wait(0.3)
+	ok("another mission shows its own trigger", code.text.contains("wait(44)") and w.link.tools.unfinished.is_empty())
+	sheet.show_as("lines")
 
 
 func _new_talk_line() -> bool:

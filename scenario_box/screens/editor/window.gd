@@ -380,6 +380,7 @@ func _say(key: String, values := {}) -> String:
 func work_on(scenario: Dictionary, saved: bool) -> void:
 	_close_over()
 	_drop_changes()
+	_mission_sheet.forget()
 	var edits = desk.make_edits.call(scenario)
 	desk.edits = edits
 	mission.edits = edits
@@ -1714,6 +1715,13 @@ func _is_writing() -> bool:
 func finish_writing() -> void:
 	if _is_writing():
 		get_viewport().gui_get_focus_owner().release_focus()
+	_mission_sheet.settle()
+
+
+## The script reader, as this mission needs it: with its values, its own steps and what its campaigns remember.
+func script_now() -> RefCounted:
+	script_text.know(desk.edits.scenario, files.as_pack(desk.edits.scenario).remembered(files.check_name()))
+	return script_text
 
 
 ## The assistant changed these. The view goes there only if nothing of it is seen and the maker is doing nothing.
@@ -1915,6 +1923,8 @@ func _let_go() -> void:
 	var writing := get_viewport().gui_get_focus_owner()
 	if writing is LineEdit or writing is TextEdit:
 		writing.release_focus()
+	if desk.edits != null:
+		_mission_sheet.settle()
 
 
 func _escape() -> void:

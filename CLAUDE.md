@@ -117,6 +117,7 @@ What to know before changing them:
 - `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.
 - `docs/playing.md` has every way a player goes through these screens, and what holds everywhere. Keep it true.
 - The page remembers what was chosen in `_last` in `screens.gd`, also for "Open a lobby". `main.gd` looks for new packs when the window gets the focus back, but only while the page is in front.
+- In `page.gd` a row isn't an entry: the scenario played last has two rows, and search and filters leave some out. `_at` is the row, `_chosen` the place in `entries`, `_shown` leads from one to the other. `choose(i)` takes an entry and makes it visible.
 - `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
 - `signs.gd` puts names above people. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.

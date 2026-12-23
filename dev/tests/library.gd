@@ -242,6 +242,11 @@ func test_progress() -> void:
 	var p = read(lib.progress_file)
 	same([p["p/a"].times, p["p/a"].won, p["p/a"].best, p["p/a"].endings], [2.0, true, 90.0, ["won", "lost"]], "what is known of the first")
 	same(p["p/b"].times, 1.0, "how often the second was played")
+	check(library().began("p", "c") and library().began("p", "a"), "a battle that begins")
+	p = read(lib.progress_file)
+	same([p["p/c"].times, p["p/c"].won, p["p/c"].endings], [0.0, false, []], "one that was left before its end")
+	same([p["p/a"].times, p["p/a"].best], [2.0, 90.0], "one that was played before keeps what is known")
+	check(p["p/a"].last >= p["p/c"].last and p["p/c"].last > 0.0, "which was played last")
 
 
 ## On a full disk nothing is lost, and the player hears of it.

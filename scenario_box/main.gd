@@ -227,7 +227,7 @@ func _folders() -> Array:
 	var out := []
 	if DirAccess.dir_exists_absolute(MINE):
 		for n in DirAccess.get_directories_at(MINE):
-			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours")})
+			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours"), "mine": true})
 	var examples: String = api.mod_dir.path_join("examples")
 	for n in DirAccess.get_directories_at(examples):
 		out.append({"folder": examples.path_join(n), "name": _name_of(examples.path_join(n), n)})
@@ -411,6 +411,9 @@ func _start(message: Dictionary) -> void:
 
 
 func _told(message: Dictionary) -> void:
+	# A try from the editor is no progress.
+	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
+		library.began(library.id_of(_playing.pack), _playing.scenario)
 	match message.m:
 		"loading":
 			# The checks are behind us: now the page can go.

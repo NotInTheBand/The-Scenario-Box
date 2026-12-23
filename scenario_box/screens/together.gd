@@ -835,21 +835,7 @@ func _on_double(row: Button, does: Callable) -> void:
 
 
 func _field(hint: String, most: int) -> LineEdit:
-	var made := LineEdit.new()
-	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.placeholder_text = hint
-	made.max_length = most
-	made.context_menu_enabled = false
-	made.add_theme_font_override("font", look.font())
-	made.add_theme_font_size_override("font_size", 16)
-	made.add_theme_color_override("font_color", look.INK)
-	made.add_theme_color_override("font_placeholder_color", look.FAINT)
-	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.06), 14, 11))
-	var focus: StyleBoxFlat = look.box(Color.TRANSPARENT, 14, 11)
-	focus.set_border_width_all(1)
-	focus.border_color = look.GOLD
-	made.add_theme_stylebox_override("focus", focus)
-	return made
+	return look.field(hint, most)
 
 
 func _switch(key: String, on: bool, changed_: Callable) -> Button:

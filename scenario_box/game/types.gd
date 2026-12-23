@@ -39,10 +39,16 @@ func missing() -> Array:
 	return field.missing(NEEDS, VALUES, [])
 
 
-## Whether a scenario places any of its unit types, so that `missing` matters for it.
+## Whether a scenario places any of its unit types, or a person who is one, so that `missing` matters for it.
 static func used(s: Dictionary) -> bool:
 	var types: Dictionary = s.get("unit_types", {})
-	return s.get("groups", {}).values().any(func(g): return g.get("units", []).any(func(u): return types.has(String(u).get_slice(":", 0))))
+	var people: Dictionary = s.get("people", {})
+	for g in s.get("groups", {}).values():
+		if g.get("units", []).any(func(u): return types.has(String(u).get_slice(":", 0))):
+			return true
+		if g.get("people", []).any(func(p): return types.has(people.get(p, {}).get("class", ""))):
+			return true
+	return false
 
 
 ## The kinds of men behind a list of roles. Empty if the type leaves its men as they are.
@@ -59,20 +65,27 @@ func _kind(n: String) -> int:
 	return field.value("units/soldier_class.gd", "Kind", n)
 
 
-## Runs `place`, and gives everyone who arrives meanwhile the uniform of this type.
+## Runs `place`, and gives everyone who arrives meanwhile the uniform of this type. `first` are the types of those
+## who arrive before the others and dress for themselves.
 ## What was changed for that is put back at once, so nobody else is dressed differently.
-func dressed(type: Dictionary, team: int, place: Callable) -> Array:
-	var look := int(type.with.get("uniform", 0))
+func dressed(type: Dictionary, team: int, place: Callable, first := []) -> Array:
+	var looks: Array = ([type] + first).map(func(t): return int(t.get("with", {}).get("uniform", 0)))
+	if looks.max() < 1:
+		return place.call()
 	var faction = field.script("core/faction.gd")
 	var side: int = field.factions[team]
-	if look < 1 or look >= faction.looks(side):
-		return place.call()
+	looks = looks.map(func(look): return look if look > 0 and look < faction.looks(side) else 0)
 	var had: bool = faction._deal.has(side)
 	var hand = faction._deal.get(side)
-	var same := []
-	same.resize(2 * field.SQUAD)
-	same.fill(look)
-	faction._deal[side] = same
+	# The next to arrive takes the last. Who has no uniform of their own gets what they would have got anyway.
+	var ready: Array = hand.duplicate() if had else []
+	var theirs := []
+	for look in looks.slice(1):
+		theirs.push_front(look if look > 0 else ready.pop_back() if not ready.is_empty() else 1 + randi() % clampi(faction.looks(side) - 1, 1, 5))
+	if looks[0] > 0:
+		ready.resize(2 * field.SQUAD)
+		ready.fill(looks[0])
+	faction._deal[side] = ready + theirs
 	var made: Array = place.call()
 	if had:
 		faction._deal[side] = hand
@@ -95,10 +108,26 @@ func give(units: Array, type: Dictionary) -> void:
 			sq.set_meta(&"unit_figure", StringName(MARKS.get(type.with.mark, type.with.mark)))
 
 
-# The skill comes first, because the game works out other values from it.
+## A person who is made from a type. `enter` turns the man into the person, with a skill and a temper of their own.
+## That has to come after the type's skill, and before everything that counts from it.
+func give_person(man, type: Dictionary, enter: Callable) -> void:
+	_first(man, type.with)
+	enter.call()
+	_then(man, type.with)
+
+
 func _man(man, with: Dictionary) -> void:
+	_first(man, with)
+	_then(man, with)
+
+
+# The skill comes first, because the game works out other values from it.
+func _first(man, with: Dictionary) -> void:
 	if with.get("special") == true or with.has("skill"):
 		_skill(man, str(with.get("skill", "")), with.get("special") == true)
+
+
+func _then(man, with: Dictionary) -> void:
 	var cls = man.cls
 	if with.has("health"):
 		man.hp *= _times(with.health)

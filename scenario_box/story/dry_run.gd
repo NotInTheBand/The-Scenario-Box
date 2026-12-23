@@ -160,6 +160,8 @@ func _place(n: String) -> void:
 			g.men += 2
 		else:
 			g.men += int(u.get_slice(":", 1)) if u.contains(":") else int(unit.get("men", 1))
+	for p in s.groups[n].get("people", []):
+		g.men += int(s.get("people", {}).get(p, {}).has("class"))
 	g["men_at_start"] = g.men
 	g["vehicles_at_start"] = g.vehicles
 	groups[n] = g

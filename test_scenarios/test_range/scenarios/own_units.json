@@ -16,11 +16,15 @@
     "uniform_3": {"from": "rifles", "name": "Uniform 3", "men": ["rifleman", "rifleman"], "uniform": 3},
     "uniform_4": {"from": "rifles", "name": "Uniform 4", "men": ["rifleman", "rifleman"], "uniform": 4},
     "uniform_5": {"from": "rifles", "name": "Uniform 5", "men": ["rifleman", "rifleman"], "uniform": 5},
+    "commander": {"from": "rifles", "name": "Commander", "men": ["marksman"], "uniform": 5, "skill": "veteran", "health": 200},
     "tough": {"from": "rifles", "name": "Tough", "health": 250, "nerve": 300},
     "sharp": {"from": "rifles", "name": "Sharp", "accuracy": 400, "reaction": 300, "sight": 150},
     "old": {"from": "rifles", "name": "Elite", "skill": "elite"},
     "elite": {"from": "rifles", "name": "Special forces", "special": true, "mark": "recon"},
     "fast_tank": {"from": "tank", "name": "Fast tank", "speed": 140, "health": 200, "skill": "elite"}
+  },
+  "people": {
+    "commander": {"name": "Commander", "side": "west", "soldier": true, "class": "commander"}
   },
   "places": {
     "west_line_1": {"at": [-80, -16], "radius": 6},
@@ -50,7 +54,7 @@
     "watch_post": {"at": [-230, 0], "radius": 15}
   },
   "groups": {
-    "west_uniform_1": {"side": "west", "units": ["uniform_1"], "at": "west_line_1", "owner": "frozen"},
+    "west_uniform_1": {"side": "west", "units": ["uniform_1"], "people": ["commander"], "at": "west_line_1", "owner": "frozen"},
     "west_uniform_2": {"side": "west", "units": ["uniform_2"], "at": "west_line_2", "owner": "frozen"},
     "west_uniform_3": {"side": "west", "units": ["uniform_3"], "at": "west_line_3", "owner": "frozen"},
     "west_uniform_4": {"side": "west", "units": ["uniform_4"], "at": "west_line_4", "owner": "frozen"},

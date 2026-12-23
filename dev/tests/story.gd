@@ -76,6 +76,11 @@ const PLANTED := [
 	[P, "\"name\": \"@unit.guard\", ", "", "Text is missing"],
 	[P, "\"gunner\"", "\"guner\"", "guner"],
 	[P, "\"medic\", \"rifleman\", \"rifleman\"", "\"medic\", \"mortar\", \"mortar\", \"mortar\", \"mortar\", \"mortar\"", "between 1 and 12 men"],
+	[P, "\"soldier\": true, \"if_dead\"", "\"soldier\": true, \"class\": \"gaurd\", \"if_dead\"", "gaurd"],
+	[P, "\"soldier\": true, \"if_dead\"", "\"soldier\": true, \"class\": \"tank\", \"if_dead\"", "a person is a man"],
+	[P, "\"soldier\": true, \"if_dead\"", "\"soldier\": true, \"class\": \"snipers\", \"if_dead\"", "never comes alone"],
+	[P, "\"soldier\": true, \"if_dead\"", "\"soldier\": true, \"class\": \"old_guard\", \"if_dead\"", "no unit called"],
+	[P, "\"soldier\": true, \"if_dead\"", "\"class\": \"guard\", \"if_dead\"", "only a soldier is on the field"],
 ]
 
 var words: Dictionary
@@ -246,7 +251,7 @@ func test_unit_types_build_on_each_other() -> void:
 	var r = opened(PACK)[0]
 	var s: Dictionary = r.for_play("bridge")
 	var old: Dictionary = s.unit_types.old_guard
-	same(old, {"unit": "rifles", "vehicle": false, "says": "@unit.old_guard", "men": 6, "with": {"health": 150.0, "skill": "elite", "uniform": 3.0, "mark": "recon", "accuracy": 130.0},
+	same(old, {"unit": "rifles", "pair": false, "vehicle": false, "says": "@unit.old_guard", "men": 6, "with": {"health": 150.0, "skill": "elite", "uniform": 3.0, "mark": "recon", "accuracy": 130.0},
 		"roles": ["rifleman", "gunner", "rifleman", "medic", "rifleman", "rifleman"]}, "a type made from a type")
 	same([s.unit_types.carrier.unit, s.unit_types.carrier.vehicle, s.groups.column.counted_in], ["apc", true, "men"], "a vehicle")
 	same(r.for_play("long_way").unit_types.keys(), ["guard"], "a scenario sees only its own and those of the pack")
@@ -268,6 +273,60 @@ func test_unit_types_build_on_each_other() -> void:
 	r.found.clear()
 	checker.check()
 	check(r.found.any(func(f): return f.text.contains("at most 60")), "too many: " + checker.as_text())
+
+
+func test_a_person_can_be_a_unit_of_their_own() -> void:
+	var r = opened(PACK)[0]
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(r, func(path): return load(HOME + path))
+	var told := func(text: String) -> bool:
+		r.found.clear()
+		checker.check()
+		return r.found.any(func(f): return f.text.contains(text))
+	var orlov: Dictionary = r.pack.people.orlov
+	var men := func() -> int:
+		var dry = load(HOME + "story/dry_run.gd").new()
+		dry.s = r.for_play("bridge")
+		dry.units = dry.s.unit_types.merged(words.units, true)
+		dry._place("platoon")
+		return dry.groups.platoon.men
+	same(men.call(), 16, "without a class he is one of the men")
+	orlov["class"] = "guard"
+	same(men.call(), 17, "with one he comes in addition")
+	check(not told.call("orlov") and checker.errors() == 0, "nothing to complain about: " + checker.as_text())
+	r.scenarios.bridge.groups.platoon.units = ["rifles:1"]
+	check(not told.call("more people"), "he takes no place among the men")
+	r.scenarios.bridge.groups.platoon.units = []
+	check(not told.call("units.") and men.call() == 1, "a group can hold nobody else: " + checker.as_text())
+	r.scenarios.bridge.groups.platoon.units = ["tank"]
+	same(r.for_play("bridge").groups.platoon.counted_in, "men", "a tank and a person are counted in men")
+	r.scenarios.bridge.unit_types.guard = {"from": "rifles", "name": "x", "men": ["mortar"]}
+	check(told.call("never comes alone"), "the scenario's own guard begins with two men: " + checker.as_text())
+	for odd in [null, 5, "", [], {}, ["guard"], {"from": "guard"}, true]:
+		orlov["class"] = odd
+		r.found.clear()
+		checker.check()
+		check(checker.errors() > 0, "%s is no class" % str(odd))
+
+
+func test_every_field_of_a_unit_type_is_explained() -> void:
+	var about: Dictionary = words.unit_types
+	for n in about.fields:
+		var f: Dictionary = about.fields[n]
+		check(f.get("says", "") != "" and f.get("menu", "") != "" and f.has("example"), n + " has an explanation, a label and an example")
+	check(about.mistakes.size() in range(1, 4), "common mistakes")
+	var r = opened(PACK)[0]
+	r.scenarios.bridge.unit_types = {"whole": about.example}
+	for n in about.fields:
+		var f: Dictionary = about.fields[n]
+		r.scenarios.bridge.unit_types["with_" + n] = {"from": "rifles" if "men" in f["for"] else "tank", "name": "x", n: f.example}
+	r.scenarios.bridge.unit_types.with_rockets.men = ["rocket"]
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(r, func(path): return load(HOME + path))
+	r.found.clear()
+	checker.check()
+	var wrong: Array = r.found.filter(func(f): return "with_" in f.where or "whole" in f.where).map(func(f): return f.where + ": " + f.text)
+	check(wrong.is_empty(), "every example is right: " + str(wrong))
 
 
 func test_the_dry_run_knows_unit_types() -> void:

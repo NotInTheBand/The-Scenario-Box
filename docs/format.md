@@ -41,6 +41,11 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 `soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die).
 
+A person is one of the men in their group's `units`. With `"class": "commander"` they are a man of their own instead, made from that [unit type](#unit-types-in-packjson-or-in-a-scenario) or that word from the list of units:
+
+- They come in addition to `units`, in the same squad if there is room. A group may consist of nothing but such people, with `"units": []`.
+- They are the first man of the type. So its first man can't be a `sniper`, `mortar` or `missile`, who never come alone, and it can't be a vehicle.
+
 ## Unit types, in `pack.json` or in a scenario
 
 ```json

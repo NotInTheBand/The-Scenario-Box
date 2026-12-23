@@ -209,14 +209,18 @@ func test_a_hostile_script_is_read_quickly() -> void:
 	var texts := {"8,000 mistakes": (wrong + "\n").repeat(8000), "all on one line": (wrong + " ").repeat(8000), "30,000 entries": "a = number(1, { %s })" % entries,
 		"elseif": "event(\"a\", { when = dead(\"x\"), run = function(e) if alive(\"a\") then " + "elseif alive(\"a\") then ".repeat(5000) + "end end })",
 		"a long sum": "a = 1" + " + 1".repeat(50000), "a long or": "event(\"a\", { when = dead(\"x\")" + " or dead(\"x\")".repeat(20000) + ", run = function(e) end })",
-		"many nots": "a = " + "not ".repeat(50000) + "true", "brackets": "a = " + "(".repeat(50000), "a sum of sums": "a = " + ("(1" + " + 1".repeat(140) + ") + ").repeat(300) + "1"}
+		"many nots": "a = " + "not ".repeat(50000) + "true", "brackets": "a = " + "(".repeat(50000), "a sum of sums": "a = " + ("(1" + " + 1".repeat(140) + ") + ").repeat(300) + "1",
+		"a long text": "a = \"" + "x\\n".repeat(200000) + "\"", "a long name": "a = b" + ".b".repeat(240000)}
 	for n in texts:
 		var from := Time.get_ticks_msec()
 		var got: Dictionary = scripter().read(texts[n])
 		var took := Time.get_ticks_msec() - from
 		print("  %s: %d ms" % [n, took])
 		check(took < 4000, "%s took %d ms" % [n, took])
-		check(got.found.is_empty() == (n == "30,000 entries") and got.found.size() <= 100, "%s: %d mistakes" % [n, got.found.size()])
+		if n == "a long text":
+			from = Time.get_ticks_msec()
+			check(scripter().read(scripter().write(got))["values"].a.start == "x\n".repeat(200000) and Time.get_ticks_msec() - from < 8000, "written and read again")
+		check(got.found.is_empty() == (n in ["30,000 entries", "a long text"]) and got.found.size() <= 100, "%s: %d mistakes" % [n, got.found.size()])
 
 
 func test_one_mistake_doesnt_hide_the_next_event() -> void:

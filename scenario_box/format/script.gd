@@ -132,7 +132,7 @@ func read(text: String) -> Dictionary:
 
 func _say(line: int, text: String, fix: String, at := -1, to := -1) -> void:
 	if _found.size() < MISTAKES:
-		_found.append({"level": "error", "line": line, "text": text, "fix": fix, "at": at, "to": to})
+		_found.append({"level": "error", "line": line, "text": text.left(400), "fix": fix.left(400), "at": at, "to": to})
 
 
 # The first mistake of a statement counts; what follows from it only confuses.
@@ -222,37 +222,41 @@ func _split(text: String) -> bool:
 	return true
 
 
+# Pieces are joined at the end: adding letter by letter to a long text takes ever longer.
 func _string(text: String, at: int, line: int) -> Array:
 	var quote := text[at]
-	var out := ""
+	var out := PackedStringArray()
 	var i := at + 1
+	var from := i               # where the piece begins that is taken as it is
 	while i < text.length():
 		var c := text[i]
 		if c == quote:
-			return [out, i + 1]
+			out.append(text.substr(from, i - from))
+			return ["".join(out), i + 1]
 		if c == "\n":
 			break
 		if c != "\\":
-			out += c
 			i += 1
 			continue
+		out.append(text.substr(from, i - from))
 		var e := text.substr(i + 1, 1)
 		i += 2
 		match e:
-			"n": out += "\n"
-			"t": out += "\t"
-			"r": out += "\r"
-			"\\", "\"", "'": out += e
+			"n": out.append("\n")
+			"t": out.append("\t")
+			"r": out.append("\r")
+			"\\", "\"", "'": out.append(e)
 			_:
 				if e.is_valid_int():
 					var digits := e
 					while digits.length() < 3 and text.substr(i, 1).is_valid_int():
 						digits += text[i]
 						i += 1
-					out += String.chr(maxi(1, digits.to_int()))
+					out.append(String.chr(maxi(1, digits.to_int())))
 				else:
 					_say(line, "\\%s has no meaning in a text." % e, "For a backslash write \\\\.")
 					return []
+		from = i
 	_say(line, "This text has no end.", "Close it with %s on the same line." % quote)
 	return []
 
@@ -1162,10 +1166,11 @@ func _single() -> Dictionary:
 				return nothing
 			if t.v not in RESERVED:
 				_next()
-				var n: String = t.v
+				var parts := PackedStringArray([t.v])
 				while _is_op(".") or _is_op(":"):
 					_next()
-					n += "." + str(_next().v)
+					parts.append(str(_next().v))
+				var n := ".".join(parts)
 				if _cause != "" and n.begins_with(_cause + "."):
 					if not CAUSE.has(n.substr(_cause.length() + 1)):
 						_wrong("There is no %s." % n, "What set the event off: %s.who, who was seen: %s.seen, where: %s.seen_at" % [_cause, _cause, _cause], line)
@@ -1603,7 +1608,7 @@ static func _number(v) -> String:
 
 
 static func _quoted(text: String) -> String:
-	var out := ""
+	var out := PackedStringArray()
 	for c in text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t"):
-		out += c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0)
-	return "\"%s\"" % out
+		out.append(c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else "\\%03d" % c.unicode_at(0))
+	return "\"%s\"" % "".join(out)

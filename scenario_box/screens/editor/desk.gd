@@ -185,6 +185,39 @@ func forget() -> void:
 		spots = []
 
 
+## The chosen steps are only numbers. Before somebody else changes the trigger, or a change is undone, this keeps what they were,
+## and `follow_steps` finds them again afterwards. A step that isn't there any more isn't chosen any more, unless the maker's own
+## change of it was undone: then its list is as long as before.
+func held_steps() -> Dictionary:
+	var out := {}
+	for spot in spots if chosen.size() == 1 else []:
+		var list: Variant = mission.at_spot(entry(chosen[0]), mission.parent_of(spot))
+		out[spot] = [JSON.stringify(mission.at_spot(entry(chosen[0]), spot), "", true), list.size() if list is Array else -1]
+	return {"id": chosen[0], "steps": out} if not out.is_empty() else {}
+
+
+func follow_steps(held: Dictionary, own := false) -> void:
+	if held.is_empty() or chosen != [held.id] or entry(held.id) == null:
+		return
+	var now := []
+	for spot in held.steps:
+		var list: String = mission.parent_of(spot)
+		var there: Variant = mission.at_spot(entry(held.id), list)
+		if JSON.stringify(mission.at_spot(entry(held.id), spot), "", true) == held.steps[spot][0]:
+			now.append(spot)
+		elif there is Array:
+			var same: Array = range(there.size()).filter(func(i: int) -> bool: return JSON.stringify(there[i], "", true) == held.steps[spot][0])
+			if same.size() == 1:
+				now.append("%s.%d" % [list, same[0]])
+			elif own and there.size() == held.steps[spot][1]:
+				now.append(spot)
+		elif own and mission.at_spot(entry(held.id), spot) != null:
+			now.append(spot)
+	if now != spots:
+		spots = now
+		chosen_changed.emit()
+
+
 func points_of(id: String) -> PackedVector2Array:
 	return map_data.points_of(layer_of(id), drawn(id))
 

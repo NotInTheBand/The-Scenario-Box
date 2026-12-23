@@ -468,13 +468,13 @@ static func _write(whole: Dictionary, spot: String, value: Variant) -> bool:
 	return false
 
 
-## One more condition: all of them have to be true. Gives its spot.
-func add_condition(id: String, condition: Dictionary) -> String:
+## One more condition, in the list that is there. With `must`, it has to be true whatever the others are. Gives its spot.
+func add_condition(id: String, condition: Dictionary, must := false) -> String:
 	var before: Variant = entry(id).get("when")
 	if before == null or before is Dictionary and before.is_empty():
 		put_in(id, "when", condition)
 		return "when"
-	for both in ["all", "any"]:
+	for both in ["all"] if must else ["all", "any"]:
 		if before is Dictionary and before.get(both) is Array:
 			var at: int = before[both].size()
 			put_in(id, "when.%s.%d" % [both, at], condition)
@@ -558,8 +558,16 @@ func take_out(id: String, spots: Array, text := "") -> bool:
 	# From the last to the first, so that the numbers of the others still hold.
 	var order := outermost(spots)
 	order.reverse()
+	var lists := {}
 	for spot in order:
 		_cut_out(whole, spot)
+		if last_of(parent_of(spot)) in ["all", "any"]:
+			lists[parent_of(spot)] = true
+	# Only now, and the inner ones first, because this changes the spots of what is left.
+	var inner_first := lists.keys()
+	inner_first.sort_custom(func(a: String, b: String) -> bool: return a.count(".") > b.count(".") or a.count(".") == b.count(".") and a.naturalnocasecmp_to(b) > 0)
+	for list in inner_first:
+		_tidy(whole, list)
 	return _put_moved(id, whole, was, text)
 
 
@@ -568,12 +576,29 @@ static func _cut_out(whole: Dictionary, spot: String) -> void:
 	var key := last_of(spot)
 	if from is Array and key.is_valid_int() and int(key) < from.size():
 		from.remove_at(int(key))
-		# "All of these" with one condition left is that condition.
-		var both := last_of(parent_of(spot))
-		if both in ["all", "any"] and from.size() == 1:
-			_write(whole, parent_of(parent_of(spot)), from[0])
 	elif from is Dictionary:
 		from.erase(key)
+
+
+# "All of these" with one condition left is that condition. With none left it would always be true, so it goes as well.
+static func _tidy(whole: Dictionary, list: String) -> void:
+	var left: Variant = at_spot(whole, list)
+	var spot := parent_of(list)
+	if not left is Array or left.size() > 1:
+		return
+	if left.size() == 1:
+		_write(whole, spot, left[0])
+		return
+	while last_of(spot) == "not":
+		spot = parent_of(spot)
+	if spot == "when":
+		whole.erase("when")
+	elif at_spot(whole, parent_of(spot)) is Array:
+		_cut_out(whole, spot)
+		if last_of(parent_of(spot)) in ["all", "any"]:
+			_tidy(whole, parent_of(spot))
+	else:
+		_write(whole, spot, {})      # an "if" keeps its blank
 
 
 ## Without those that lie inside another one, in the order in which they are read.

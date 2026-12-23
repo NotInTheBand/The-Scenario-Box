@@ -1326,6 +1326,10 @@ func _step(at: String, step) -> void:
 					if _seen["send:" + step[b]] == null:
 						_seen.erase("send:" + step[b])
 		return
+	# Orders look at theirs themselves. What is usual anyway does no harm.
+	for key in about.get("soon_fields", []) if word != "order" else []:
+		if step.has(key) and not _is(step[key], str(about.get("usual", {}).get(key, ""))):
+			_say("error", "%s.%s" % [at, key], "\"%s\" is planned, but this version of the Box doesn't know it yet." % step[key])
 	if _is_list_in(about, word, value):
 		for n in _in_list(value):
 			_seen["order:" + n] = at          # whoever is picked from it may get an order

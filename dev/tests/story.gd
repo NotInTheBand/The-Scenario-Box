@@ -805,6 +805,7 @@ const WRONG_STEPS := [      # steps of an event, and a part of what the checker 
 	[[{"order": "first", "do": "hold", "place": "farm", "spread": 5000}], "from 0 to 1000"],
 	[[{"order": "first", "do": "hold", "place": "farm", "spread": 20}], "doesn't know it yet"],
 	[[{"order": "first", "do": "move", "place": "farm", "forced": true}], "doesn't know it yet"],
+	[[{"send": "second", "by": "walk"}], "doesn't know it yet"],
 	[[{"aside": [5]}], "entry with { }"],
 	[[{"note": 5}], "A comment is text"],
 	[[{"send": "=wave"}], "=wave"],

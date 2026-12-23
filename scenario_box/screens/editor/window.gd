@@ -378,6 +378,7 @@ func _say(key: String, values := {}) -> String:
 ## Begins to work on this scenario. `saved` is false for one that isn't in a file yet.
 func work_on(scenario: Dictionary, saved: bool) -> void:
 	_close_over()
+	_mission_sheet.forget()
 	var edits = desk.make_edits.call(scenario)
 	desk.edits = edits
 	mission.edits = edits
@@ -609,11 +610,17 @@ func save() -> void:
 
 
 func undo() -> void:
+	_mission_sheet.settle()
+	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.undo_text(), desk.edits.undo(), "undone")
+	desk.follow_steps(held, true)
 
 
 func redo() -> void:
+	_mission_sheet.settle()
+	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.redo_text(), desk.edits.redo(), "redone")
+	desk.follow_steps(held, true)
 
 
 func _step(text: String, ids: Array, how: String) -> void:
@@ -1653,7 +1660,7 @@ var _helper_late := false
 
 ## Nothing may be changed while the maker is in the middle of something.
 func hands_busy() -> bool:
-	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or _sheet != null or _picker != null or mode == "loading")
+	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _menu != null or _sheet != null or _picker != null or mode == "loading")
 
 
 func _is_writing() -> bool:
@@ -1665,6 +1672,13 @@ func _is_writing() -> bool:
 func finish_writing() -> void:
 	if _is_writing():
 		get_viewport().gui_get_focus_owner().release_focus()
+	_mission_sheet.settle()
+
+
+## The script reader, as this mission needs it: with its values, its own steps and what its campaigns remember.
+func script_now() -> RefCounted:
+	script_text.know(desk.edits.scenario, files.as_pack(desk.edits.scenario).remembered(files.check_name()))
+	return script_text
 
 
 ## The assistant changed these. The view goes there only if nothing of it is seen and the maker is doing nothing.
@@ -1863,6 +1877,8 @@ func _let_go() -> void:
 	var writing := get_viewport().gui_get_focus_owner()
 	if writing is LineEdit or writing is TextEdit:
 		writing.release_focus()
+	if desk.edits != null:
+		_mission_sheet.settle()
 
 
 func _escape() -> void:

@@ -9,6 +9,7 @@ extends RefCounted
 signal changed(ids: Array)
 
 const MOST_STEPS := 200
+const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 const WHOLE := ["briefing", "lists"]      # parts that mentions.gd names as a whole
 
 var scenario := {}
@@ -133,6 +134,8 @@ func rename(id: String, name: String) -> String:
 	var layer: Dictionary = _data.layer_in(scenario, parts[0])
 	if layer.has(name):
 		return _no("There is already something called \"%s\"." % name, "")
+	if _is_shared(parts[0], name):
+		return ""
 	var to: String = _data.id_of(parts[0], name)
 	var index := layer.keys().find(parts[1])
 	_step("Rename to %s" % name)
@@ -144,6 +147,15 @@ func rename(id: String, name: String) -> String:
 	others.erase(id)
 	_step_over([id, to] + others)
 	return to
+
+
+# An order or a condition says only "guard". So a group, a side, a seat, a person and a list may not come to share a name.
+func _is_shared(part: String, name: String) -> bool:
+	for other in ONE_NAME if part in ONE_NAME else []:
+		if other != part and scenario.get(other) is Dictionary and scenario[other].has(name):
+			_no("\"%s\" is already the name of something in \"%s\", and triggers couldn't tell the two apart." % [name, other], "")
+			return true
+	return false
 
 
 # A list of groups is no entry with fields, so it has no layer.
@@ -159,6 +171,8 @@ func _rename_list(old: String, name: String) -> String:
 		return _no("Names are small letters, digits and _, and begin with a letter.", "")
 	if lists.has(name):
 		return _no("There is already something called \"%s\"." % name, "")
+	if _is_shared("lists", name):
+		return ""
 	_step("Rename to %s" % name)
 	var others := _rename_mentions("lists." + old, name)
 	var groups = lists[old]

@@ -86,7 +86,7 @@ func next_mission(playing: Dictionary, reader, ending: String, won: bool, rememb
 				return {}
 			if not c.missions.get(to) is Dictionary or not reader.scenarios.has(str(c.missions[to].get("scenario", ""))):
 				return {}
-			var scenario: String = c.missions[to].scenario
+			var scenario := str(c.missions[to].scenario)
 			return {"pack": playing.pack, "scenario": scenario, "title": reader.words(reader.scenarios[scenario].get("title", scenario)),
 				"campaign": n, "mission": to, "remember": remember.duplicate(true)}
 	if not won:
@@ -119,6 +119,8 @@ static func _is_so(asked: Dictionary, remember: Dictionary) -> bool:
 	if asked.has("equals"):
 		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
 	if asked.has("at_least") or asked.has("at_most"):
+		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):
+			return false
 		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
 	return value is bool and value
 

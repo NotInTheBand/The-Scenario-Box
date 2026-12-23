@@ -280,9 +280,10 @@ func test_next_mission() -> void:
 	var leads := func(ending: String, remember: Dictionary) -> bool: return not lib.next_mission(here, reader, ending, true, remember, []).is_empty()
 	same([leads.call("won", {"trucks_saved": 3.0}), leads.call("won", {"trucks_saved": 2.0}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": true}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": false})],
 		[true, false, true, false], "where the ways with a condition lead")
-	for odd in [null, 3, [], {}, {"scenario": "bridge"}, {"scenario": "bridge", "next": 1}, {"scenario": "bridge", "next": [1]}, {"scenario": "bridge", "next": [{"if": 2}]}, {"scenario": "bridge", "next": [{"ended": "won", "to": "nowhere"}]}]:
+	for odd in [null, 3, [], {}, {"scenario": "bridge"}, {"scenario": "bridge", "next": 1}, {"scenario": "bridge", "next": [1]}, {"scenario": "bridge", "next": [{"if": 2}]}, {"scenario": "bridge", "next": [{"ended": "won", "to": "nowhere"}]},
+			{"scenario": "bridge", "next": [{"ended": "won", "if": {"value": "trucks_saved", "at_least": []}, "to": "odd"}]}]:
 		reader.campaigns.night_bridge.missions = {"odd": odd}
-		same(lib.next_mission(here, reader, "won", true, {}, []), {}, "a mission that is %s" % [odd])
+		same(lib.next_mission(here, reader, "won", true, {"trucks_saved": 3.0}, []), {}, "a mission that is %s" % [odd])
 	# Without a campaign: the next in the list, from the same mod or from ours.
 	reader.campaigns = {}
 	var entry := func(pack_: String, n: String, more := {}) -> Dictionary: return {"pack": pack_, "scenario": n, "title": n, "problems": []}.merged(more, true)

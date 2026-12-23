@@ -23,7 +23,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 - A quick way to test: start your scenario from the editor and come straight back to it.
 - Generated maps you can keep and change. A map editor is being built: trenches, buildings, towns, roads and rivers of your own. No part of it has run in the game yet.
 - Triggers in three ways: as sentences with blanks to fill in, as nodes, or as a short script. All three show the same trigger. Built, but tried outside the game only.
-- Your own AI assistant can join in: you tell Claude "put a commander with a few guards in this village", and it appears in the open editor, where you can undo it. Off unless you turn it on. Tried outside the game only.
+- Your own AI assistant can join in: you tell Claude "put a commander with a few guards in this village", and it appears in the open editor, where you can undo it. Off unless you turn it on. The Claude app needs a small helper for it, a separate download. Tried outside the game only.
 - Scenarios saved as readable text files, so you can also write them by hand or with an AI assistant, and check them for mistakes without starting the game.
 
 ### For mod developers

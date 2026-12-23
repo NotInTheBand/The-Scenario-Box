@@ -419,13 +419,17 @@ func _ordered(message: Dictionary, travel: float) -> void:
 					_due.erase(d)
 					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
 			_follows.erase(n)
+			if message["do"] == "stop":
+				_tell("%s: stop" % n)
+				engine.hear({"m": "done", "id": message.id})
+				return
 			_tell("%s: %s %s" % [n, message["do"], message.get("along", message.get("vehicle", _place_text(message)))])
 			if message.has("place") and _middle(message.place) == null:
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't anywhere yet." % message.place})
 				return
 			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
 			if groups.has(n) and not message["do"] in ["ride", "unload"]:
-				d["way"] = [_where(n)] + (s.places[message.along].path if message.has("along") else [_spot(message.get("place", message.get("at")))])
+				d["way"] = [_where(n)] + ((s.places[message.along].path if message["do"] == "patrol" else _rest_of(s.places[message.along].path, _where(n))) if message.has("along") else [_spot(message.get("place", message.get("at")))])
 				if message["do"] == "patrol":
 					var back: Array = s.places[message.along].path.duplicate()
 					back.reverse()
@@ -476,6 +480,20 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_due.append({"at": t + message.seconds, "message": message})
 			return
 	engine.hear({"m": "done", "id": message.id})
+
+
+## What is left of a path from where they are: it begins at the end of the stretch they are nearest to.
+static func _rest_of(path: Array, from: Array) -> Array:
+	var at := Vector2(from[0], from[1])
+	var least := INF
+	var next := 0
+	for i in path.size() - 1:
+		var a := Vector2(path[i][0], path[i][1])
+		var on_it := Geometry2D.get_closest_point_to_segment(at, a, Vector2(path[i + 1][0], path[i + 1][1]))
+		if at.distance_to(on_it) < least - 0.01:
+			least = at.distance_to(on_it)
+			next = i if on_it.is_equal_approx(a) else i + 1
+	return path.slice(next)
 
 
 ## Groups under way move evenly along their way, so they also pass the places in between.

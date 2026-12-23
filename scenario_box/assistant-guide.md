@@ -836,7 +836,7 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`notices`** (who, `what`? (who), `how`? (heard or seen), `at_least`? (number: 1 to 20), `kind`? (any or men or vehicles)) This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing. `notices("lookout", "west", { how = "seen" }) >= 3`
 - **`shot_at`** (who) Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not. `shot_at("patrol")`
 - **`wounded`** (person) This person lies on the ground badly wounded. A medic can bring them back; without help they die. `wounded("riker")`
-- **`captured`** (who) This person has given up, or everybody who is left of the group has. `captured("riker")`
+- **`captured`** (who) This person has given up, or everybody who is left of the group or side has. `captured("riker")`
 - **`warned`** (group) A `warn` step has reached this group. Stays true. `warned("reserve")`
 - **`vacant`** (post) Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could. `vacant("east_command")`
 - **`held`** (post, `by`? (person)) Somebody holds this post, or this person does. `held("east_command", "voss")`
@@ -887,7 +887,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 
 - group: The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.
 - groups: A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side.
-- who: A group, a side or a person. `shot_at` and `captured` take no side yet.
+- who: A group, a side or a person.
 - person: The short name of a person, from `people`.
 - place: The name of a place with a middle, from `places`. Also `$seen_at`.
 - path: The name of a place that is a path.
@@ -950,6 +950,7 @@ The `do` of an order.
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
 | `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ### Units
 
@@ -1010,7 +1011,7 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 
 ### Limits
 
-At most: file kb 2048, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

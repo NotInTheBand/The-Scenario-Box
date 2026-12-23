@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "desk"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -304,6 +304,7 @@ func _scenario(n: String) -> void:
 	_units = r.units_for(r.unit_types(_s))
 	for e in _part("people"):
 		_person(e, _people, "people." + e)
+	_lists()
 	_several("groups", "groups")
 	_several("places", "places")
 	_several("events", "events")
@@ -384,6 +385,33 @@ func _sides_and_seats() -> void:
 			_known(at + ".if_empty", seat.if_empty, seats, "seat")
 		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and players > 0:
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
+
+
+## Several groups under one name, for conditions and for steps that go through them.
+func _lists() -> void:
+	var lists := _part("lists")
+	_several("lists", "lists")
+	for n in lists:
+		var at := "lists.%s" % n
+		if not r.is_name(n):
+			_say("error", "lists", "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % str(n).left(60))
+		for part in [["groups", "group"], ["sides", "side"], ["seats", "seat"]]:
+			if _part(part[0]).has(n):
+				_say("error", at, "There is a %s called \"%s\" too. Give the list another name." % [part[1], n])
+		if _people.has(n):
+			_say("error", at, "There is a person called \"%s\" too. Give the list another name." % n)
+		var list := _list(lists[n], at)
+		if lists[n] is Array and (list.is_empty() or list.size() > r.limit("groups_in_list", 40)):
+			_say("error", at, "This is a list of 1 to %d groups." % r.limit("groups_in_list", 40))
+		for i in list.size():
+			if _known("%s[%d]" % [at, i], list[i], _part("groups"), "group") and list.find(list[i]) < i:
+				_say("error", "%s[%d]" % [at, i], "\"%s\" is in this list twice." % list[i])
+
+
+## The groups of a list, or nothing if this isn't the name of one.
+func _in_list(value) -> Array:
+	var list = _part("lists").get(value) if value is String else null
+	return list.filter(func(n): return n is String and _part("groups").has(n)) if list is Array else []
 
 
 func _places() -> void:
@@ -648,6 +676,8 @@ func _groups() -> void:
 					_say("error", at + ".people", "\"%s\" is already in the group \"%s\"." % [p, where[p]])
 				if who.has("side") and not _is(who.side, g.get("side")):
 					_say("warning", at + ".people", "\"%s\" belongs to another side." % p)
+				if not who.has("class") and _is(who.get("soldier"), true) and men - own == before + units.size() and _has_vehicle(g) and units.all(func(u): return _has_vehicle({"units": [u]})):
+					_say("warning", at + ".people", "This group has only vehicles, so no man in it becomes \"%s\". Put them into a group with men, or give them a \"class\"." % p)
 				where[p] = n
 		if g.has("seat") and _known(at + ".seat", g.seat, _part("seats"), "seat") and not _is(_entry(_part("seats"), g.seat).get("side"), g.get("side")):
 			_say("error", at + ".seat", "This seat is on another side.")
@@ -966,7 +996,7 @@ func _taken_alive(at: String, steps, known: Array) -> void:
 			var p := _entry(_people, who)
 			var safe := _is(p.get("if_dead"), "protected") or _is(p.get("protected"), "wounded_only") or _is(p.get("protected"), "full")
 			if not safe and not known.any(func(c): return _says_alive(c, who)):
-				_say("warning", here, "\"%s\" may be dead by then. Ask for \"not\" \"dead\" first, or protect them with \"protected\": \"wounded_only\"." % who)
+				_say("warning", here, "\"%s\" may be dead by then. Ask for \"not\" \"dead\" first, or protect them with \"protected\": \"full\"." % who)
 		for key in INNER:
 			if step.get(key) is Array:
 				var more := known
@@ -1077,7 +1107,11 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 		"each":
 			var name := _new_name(at + ".as", step.get("as")) if step.has("as") else ""
 			var names := []
-			if step.each is Dictionary:
+			if step.each is Dictionary and step.each.has("list"):
+				_unknown(at + ".each", step.each, ["list"])
+				_known(at + ".each.list", step.each.list, _part("lists"), "list")
+				names = _in_list(step.each.list)
+			elif step.each is Dictionary:
 				_unknown(at + ".each", step.each, ["of"])
 				_kind(at + ".each.of", "side", step.each.get("of"))
 				names = _part("groups").keys().filter(func(n): return _is(_entry(_part("groups"), n).get("side"), step.each.get("of")))
@@ -1142,7 +1176,11 @@ func _step(at: String, step) -> void:
 					if _seen["send:" + step[b]] == null:
 						_seen.erase("send:" + step[b])
 		return
-	_kind("%s.%s" % [at, word], about.takes, value)
+	if _is_list_in(about, word, value):
+		for n in _in_list(value):
+			_seen["order:" + n] = at          # whoever is picked from it may get an order
+	else:
+		_kind("%s.%s" % [at, word], about.takes, value)
 	if value is String:
 		_seen["%s:%s" % [word, value]] = at
 	if word == "order":
@@ -1248,12 +1286,11 @@ func _condition(at: String, c, deep: int) -> void:
 	if c.values().has("$seen_at"):
 		_say("error", at, "A condition can't ask about \"$seen_at\". Declare a place with \"seen_by\" and ask about that.")
 		return
-	_kind("%s.%s" % [at, word], about.takes, value)
+	if not _is_list_in(about, word, value):
+		_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
 	if word in ["notices", "shot_at", "captured", "wounded"] and value is String and not value.begins_with("$"):
 		_somebody[at] = value
-	if word in ["shot_at", "captured"] and value is String and _part("sides").has(value) and not _part("groups").has(value):
-		_say("error", at, "\"%s\" is a side. This asks about a group or a person." % value)
 	if word == "notices":
 		_notices(at, c)
 	if word == "held" and c.get("by") is String and _part("posts").has(value) and _part("posts")[value] is Dictionary:
@@ -1286,7 +1323,10 @@ func _condition(at: String, c, deep: int) -> void:
 func _notices(at: String, c: Dictionary) -> void:
 	_notice = _notice or not _turned
 	if c.notices is String:
-		_noticing[c.notices] = true
+		for n in _in_list(c.notices) if not _in_list(c.notices).is_empty() else [c.notices]:
+			_noticing[n] = true
+		if maxi(1, _in_list(c.notices).size()) * maxi(1, _in_list(c.get("what")).size()) > r.limit("watched_groups", 60):
+			_say("error", at, "These two lists make more than %d pairs to watch. Ask about a side instead of one of them." % r.limit("watched_groups", 60))
 		if _is(_entry(_part("groups"), c.notices).get("owner") if _part("groups").has(c.notices) else null, "frozen") and not _seen.has("owner:" + c.notices):
 			_say("note", at, "\"%s\" begins frozen, and frozen men notice nothing." % c.notices)
 	var ours := _side_of(c.notices)
@@ -1300,6 +1340,11 @@ func _side_of(who) -> String:
 		return ""
 	if _part("sides").has(who):
 		return who
+	if not _in_list(who).is_empty():
+		var sides := {}
+		for n in _in_list(who):
+			sides[_side_of(n)] = true
+		return sides.keys()[0] if sides.size() == 1 else ""
 	for part in [_part("groups"), _people]:
 		if part.has(who):
 			var side = _entry(part, who).get("side")
@@ -1346,9 +1391,10 @@ func _fields(at: String, entry: Dictionary, about: Dictionary, base: Array, what
 		if not entry.has(key):
 			_say("error", at, "This %s needs \"%s\"." % [what, key])
 		else:
-			_kind("%s.%s" % [at, key], need[key], entry[key])
+			if not _is_list_in(about, key, entry[key]):
+				_kind("%s.%s" % [at, key], need[key], entry[key])
 	for key in may:
-		if entry.has(key):
+		if entry.has(key) and not _is_list_in(about, key, entry[key]):
 			_kind("%s.%s" % [at, key], may[key], entry[key])
 	for key in entry:
 		if about.get("least", {}).has(key) or about.get("most", {}).has(key):
@@ -1357,6 +1403,11 @@ func _fields(at: String, entry: Dictionary, about: Dictionary, base: Array, what
 		_say("error", at, "This %s needs %s." % [what, " or ".join(about.one_of.map(func(k): return "\"%s\"" % k))])
 	if what != "goal":
 		_unknown(at, entry, base + need.keys() + may.keys())
+
+
+## Whether a list of groups stands where this word can take one. "lists" in words.json names those fields.
+func _is_list_in(about: Dictionary, key: String, value) -> bool:
+	return value is String and key in about.get("lists", []) and _part("lists").has(value)
 
 
 ## Whether a number is within the limits that the word list gives for this field.
@@ -1416,7 +1467,8 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
 				var what: Dictionary = e.args[0]
 				if what.k == "text":
-					_kind(at, "group", what.v)
+					if not _part("lists").has(what.v):
+						_kind(at, "group", what.v)
 				elif _sum_kind(at, what) != "group":
 					_say("error", at, "%s(...) needs a group." % e.f)
 				return "number"
@@ -1424,7 +1476,8 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 				var ask := {}
 				for i in e.args.size():
 					if e.args[i].k == "text":
-						_kind(at, "who", e.args[i].v)
+						if not _part("lists").has(e.args[i].v):
+							_kind(at, "who", e.args[i].v)
 						ask[["notices", "what"][i]] = e.args[i].v
 					elif not _sum_kind(at, e.args[i]) in ["group", "side", "person"]:
 						_say("error", at, "notices(...) needs a group, a side or a person.")
@@ -1510,6 +1563,9 @@ func _kind(at: String, kind: String, value) -> void:
 			_say("error", at, "There is no blank called \"%s\" here." % value, _near(value, _blanks.keys().map(func(b): return "$" + b)))
 		elif not _blank_fits(str(_blanks[blank]), kind):
 			_say("error", at, "The blank \"%s\" is a %s, and this has to be a %s." % [value, _blanks[blank], kind.replace("_", " ")])
+		return
+	if kind in ["group", "groups", "who"] and value is String and _part("lists").has(value):
+		_say("error", at, "\"%s\" is a list of groups, and this doesn't take one. Go through it: { \"each\": { \"list\": \"%s\" }, \"as\": \"g\", \"do\": [ ... \"$g\" ... ] }." % [value, value])
 		return
 	match kind:
 		"time":

@@ -239,7 +239,7 @@ Bullets hit them or passed close by in the last 3 seconds, whether they know the
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `shot_at` | who | A group or a person. |
+| `shot_at` | who | A group, a side or a person. |
 
 ```json
 {"shot_at": "patrol"}
@@ -327,11 +327,11 @@ Noticed: at once.
 
 #### `captured`
 
-This person has given up, or everybody who is left of the group has.
+This person has given up, or everybody who is left of the group or side has.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `captured` | who | A person or a group. |
+| `captured` | who | A person, a group or a side. |
 
 ```json
 {"captured": "riker"}
@@ -732,7 +732,7 @@ Does these steps for each group in turn.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `each` | groups | A list of groups, or `{"of": "east"}` for all groups of a side. |
+| `each` | groups | A list of groups, `{"list": "trucks"}` for one of `lists`, or `{"of": "east"}` for all groups of a side. The last two take only groups that have somebody left. |
 | `as` | name | The name for the group it is about: with `"as": "g"` it is `$g`. |
 | `do` | steps | The steps. |
 
@@ -1251,7 +1251,7 @@ What goes into a field.
 | --- | --- |
 | group | The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group. |
 | groups | A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side. |
-| who | A group, a side or a person. `shot_at` and `captured` take no side yet. |
+| who | A group, a side or a person. |
 | person | The short name of a person, from `people`. |
 | post | The name of a post, from `posts`. |
 | side | `west` or `east`, or what the scenario calls its sides. |
@@ -1405,6 +1405,7 @@ The `do` of an order.
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
 | `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ## Units
 
@@ -1548,6 +1549,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | times | 100 |
 | while rounds | 1000 |
 | groups in list | 40 |
+| lists | 60 |
 | watched groups | 60 |
 | sum letters | 1000 |
 | people on field | 40 |

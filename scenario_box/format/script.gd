@@ -788,7 +788,7 @@ func _for(path: String):
 			return null
 		if from.k == "call" and from.f in ["ipairs", "pairs"] and from.args.size() == 1:
 			from = from.args[0]
-		var list = {"of": _data(from.args[0])} if from.k == "call" and from.f == "groups_of" and from.args.size() == 1 else _data(from)
+		var list = {"of": _data(from.args[0])} if from.k == "call" and from.f == "groups_of" and from.args.size() == 1 else ({"list": _data(from.args[0])} if from.k == "call" and from.f == "groups_in" and from.args.size() == 1 else _data(from))
 		if _bad:
 			return null
 		if not list is Array and not list is Dictionary:
@@ -1397,8 +1397,8 @@ func _step_text(s: Dictionary, deep: int, room: String) -> String:
 			return "%s%swhile %s do\n%s%send\n" % [note, room, _condition_text(bare["while"]), _block_text(bare["do"], deep + 1), room]
 		var n = bare.get("as")
 		var list = bare.get("each")
-		if keys.size() == 3 and n is String and _ident(n) and (list is Array or list is Dictionary and list.keys() == ["of"]):
-			return note + room + _loop_text("for _, %s in ipairs(%s) do" % [n, _plain(list) if list is Array else "groups_of(%s)" % _plain(list.of)], n, bare["do"], deep)
+		if keys.size() == 3 and n is String and _ident(n) and (list is Array or list is Dictionary and list.keys() in [["of"], ["list"]]):
+			return note + room + _loop_text("for _, %s in ipairs(%s) do" % [n, _plain(list) if list is Array else ("groups_of(%s)" % _plain(list.of) if list.has("of") else "groups_in(%s)" % _plain(list.list))], n, bare["do"], deep)
 	if bare.get("repeat") is Array and bare.has("times") and keys.size() == (3 if bare.has("as") else 2):
 		var n = bare.get("as", "_")
 		if n is String and (n == "_" or _ident(n)):

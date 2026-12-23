@@ -26,7 +26,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 ## Calling the engine
 
 ```gdscript
-engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "test": false}
+engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "chosen": {"brings": "medic"}, "test": false}
 engine.hear(message)      # from the game layer or the screens; kept until the next tick
 engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
 engine.for_game()         # Array of orders since the last call, oldest first
@@ -164,7 +164,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word), and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |

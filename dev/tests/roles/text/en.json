@@ -1,0 +1,20 @@
+{
+  "ridge.title": "The ridge",
+  "ridge.about": "Take it back before dawn.",
+  "ridge.goal": "Take the ridge",
+  "role.riker": "Commander Riker",
+  "role.riker.about": "He held this ridge last winter and lost it.",
+  "role.riker.more": "His men would follow him anywhere.",
+  "role.riker.troops": "A rifle squad, and what he brings",
+  "role.riker.wins": "The ridge is yours",
+  "role.riker.strong": "Holding ground",
+  "role.riker.weak": "Armour",
+  "role.scouts": "The Quiet Ones",
+  "kind.character": "Character",
+  "kind.class": "Class",
+  "brings": "Riker brings",
+  "brings.medic": "A second medic",
+  "brings.medic.about": "More of the wounded come back.",
+  "brings.engineers": "Engineers",
+  "brings.gun": "A machine gun"
+}

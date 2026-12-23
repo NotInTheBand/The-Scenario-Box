@@ -12,15 +12,43 @@ def code(value):
     return f"`{json.dumps(value, ensure_ascii=False)}`"
 
 
-def built(words):
-    """Without the words that the checker still refuses."""
-    return {n: w for n, w in words.items() if not w.get("soon")}
+SCRIPTS = json.loads((HOME / "dev/script_examples.json").read_text("utf-8"))
+
+
+def limits_of(w, f):
+    least, most = w.get("least", {}).get(f), w.get("most", {}).get(f)
+    return "" if least is None or abs(most) >= 1e9 else f"{least} to {most}"
+
+
+def kind(k):
+    return " or ".join(f"`{x}`" for x in k.split("|")) if "|" in k else k.replace("_", " ")
+
+
+def in_full(words, part):
+    """Every word with all its fields, under its headings."""
+    out = []
+    for heading in dict.fromkeys(w["under"] for w in words[part].values()):
+        out += [f"### {heading}", ""]
+        for n, w in ((n, w) for n, w in words[part].items() if w["under"] == heading):
+            out += [f"#### `{n}`", "", ("**Not built yet.** " if "soon" in w else "") + w["says"], ""]
+            out += ["| | What goes in | Meaning |", "| --- | --- | --- |"]
+            kinds = {n: w["takes"], **w.get("with", {}), **w.get("may", {})}
+            for f, k in kinds.items():
+                usual = w.get("usual", {}).get(f)
+                more = [x for x in (limits_of(w, f), f"usually {code(usual)}" if usual is not None else "") if x]
+                out.append(f"| `{f}`{'?' if f in w.get('may', {}) else ''} | {kind(k)}{' (' + ', '.join(more) + ')' if more else ''} | {'Not built yet. ' if f in w.get('soon_fields', []) else ''}{w['fields'][f]} |")
+            out += ["", "```json", json.dumps(w["example"], ensure_ascii=False), "```", "```lua", SCRIPTS[part][n], "```", ""]
+            if "wakes" in w:
+                out += [f"Noticed: {w['wakes'][0].lower() + w['wakes'][1:]}", ""]
+            if "gives" in w:
+                out += [f"Gives a result: {kind(w['gives'])}. `as` names it.", ""]
+            out += [f"- **Not:** {m['wrong']}. **But:** {m['right']}." for m in w.get("mistakes", [])] + [""] * ("mistakes" in w)
+    return out
 
 
 def rows(words):
-    for word, w in built(words).items():
-        later = w.get("soon_fields", [])
-        more = [f"`{f}`" for f in w.get("with", {})] + [f"`{f}`?" for f in w.get("may", {}) if f not in later]
+    for word, w in words.items():
+        more = [f"`{f}`" for f in w.get("with", {})] + [f"`{f}`?" for f in w.get("may", {})]
         yield f"| `{word}` | {w.get('says', '')} | {', '.join(more)} | {code(w['example']) if 'example' in w else ''} |"
 
 
@@ -81,11 +109,6 @@ def map_part(words):
     return out + [""]
 
 
-def sums_part(sums):
-    out = ["", "## Sums", "", sums["about"], "", "| In a sum | Meaning |", "| --- | --- |"]
-    return out + [f"| `{n}` | {says} |" for n, says in sums["may"].items() if n not in sums.get("soon", [])]
-
-
 def page(words):
     out = ["# Every word a scenario may use", "",
            "Made from `scenario_box/format/words.json` by `dev/words_page.py`. Change it there. How the files fit together is in "
@@ -93,22 +116,36 @@ def page(words):
     for title, part, intro in (
             ("Conditions", "conditions", "Used in `when`, `wait_until`, `if`, `while` and `expect`."),
             ("Steps", "steps", "Used in `do`, one after the other. `\"meanwhile\": true` lets the next step begin without waiting for this one.")):
-        out += [f"## {title}", "", intro, "", "| Word | Meaning | Also in it | Example |", "| --- | --- | --- | --- |", *rows(words[part]), ""]
-    out += ["## Goals", "", "The `do` of a goal.", "", "| Word | Meaning | Also in it |", "| --- | --- | --- |"]
+        out += [f"## {title}", "", intro, "", *in_full(words, part)]
+    out += ["## Kinds", "", "What goes into a field.", "", "| Kind | |", "| --- | --- |", *(f"| {n.replace('_', ' ')} | {s} |" for n, s in words["kinds"].items()), ""]
+    out += ["## Sums", "", words["sums"]["about"], "", "| | |", "| --- | --- |", *(f"| `{n}` | {'Not built yet. ' if n in words['sums'].get('soon', []) else ''}{s} |" for n, s in words["sums"]["may"].items()), ""]
+    out += [f"- **Not:** {m['wrong']}. **But:** {m['right']}." for m in words["sums"]["mistakes"]] + [""]
+    out += ["## Blanks that are filled in for you", "", *(f"- `${n}`: {b['says']}" for n, b in words["blanks"].items()), ""]
+    for n, p in words["parts"].items():
+        out += [f"## {n.capitalize()}", "", ("**Not built yet.** " if "soon" in p else "") + p["about"], "", "| Field | What goes in | Meaning |", "| --- | --- | --- |"]
+        out += [f"| `{f}` | {kind(x['kind'])}{' (' + str(x['least']) + ' to ' + str(x['most']) + ')' if 'least' in x else ''}{', usually ' + code(x['usual']) if 'usual' in x else ''} | {x['says']}{' Not built yet.' if 'soon' in x else ''} |" for f, x in p["fields"].items()]
+        out += [""] + (["```json", json.dumps(p["example"], ensure_ascii=False), "```", ""] if "example" in p else [])
+    out += ["## Ready-made steps", "", ("**Not built yet.** " if "soon" in words["ready"] else "") + words["ready"]["about"], ""]
+    out += [f"- `{n}` with {', '.join(f'`{b}` ({k})' for b, k in o['blanks'].items())}: {o['says']}" for n, o in words["ready"]["own_steps"].items()] + [""]
+    out += rest(words)
+    return "\n".join(out) + "\n"
+
+
+def rest(words):
+    out = ["## Goals", "", "The `do` of a goal.", "", "| Word | Meaning | Also in it |", "| --- | --- | --- |"]
     out += [r.rsplit("|", 2)[0] + "|" for r in rows(words["goals"])]
     out += ["", "## Orders", "", "The `do` of an order.", "", "| Word | Meaning | Needs |", "| --- | --- | --- |"]
-    out += [f"| `{n}` | {o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in built(words["orders"]).items()]
-    out += sums_part(words["sums"])
+    out += [f"| `{n}` | {'Not built yet. ' if 'soon' in o else ''}{o['says']} | {' or '.join(f'`{x}`' for x in o['needs'])} |" for n, o in words["orders"].items()]
     out += ["", "## Units", "", "`\"rifles\"` is a whole one, `\"rifles:6\"` is one with exactly 6 men. How many men a whole one has may differ in the game.", "",
             "| Word | Meaning |", "| --- | --- |", *(f"| `{n}` | {u['says']} |" for n, u in words["units"].items())]
     out += ["", *types_part(words), *map_part(words)]
     out += ["## Short lists", ""]
-    for title, part in (("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
+    for title, part in (("Protection of a person", "protections"), ("Skill", "skills"), ("Temper", "tempers"), ("Sign", "signs"), ("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
         out.append(f"- **{title}:** " + " ".join(f"`{n}`: {s}" for n, s in words[part].items()))
     out += [f"- **Sizes:** {', '.join(words['sizes'])}. **Inks:** {', '.join(words['inks'])}.", "", "## Limits", "",
             "A scenario from a stranger mustn't freeze the game, so there are upper limits.", "", "| What | At most |", "| --- | --- |"]
     out += [f"| {n.replace('_', ' ')} | {v} |" for n, v in words["limits"].items()]
-    return "\n".join(out) + "\n"
+    return out
 
 
 if __name__ == "__main__":

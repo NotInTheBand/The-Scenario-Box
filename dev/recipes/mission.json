@@ -1,0 +1,423 @@
+{
+ "about": "The mission that the recipes belong to, so that dev/tests/words.gd can check and play them. Made up. Recipes whose words aren't built yet are only read.",
+ "mod": {
+  "id": "recipes",
+  "name": "Recipes",
+  "version": "1.0.0",
+  "author": "Test",
+  "description": "Test",
+  "depends": [
+   "scenario_box"
+  ]
+ },
+ "pack": {
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": [
+   "en"
+  ],
+  "campaigns": [],
+  "scenarios": [
+   "recipes"
+  ],
+  "people": {
+   "base": {
+    "name": "Base",
+    "side": "west"
+   },
+   "riker": {
+    "name": "Cdr. Riker",
+    "side": "east",
+    "soldier": true,
+    "if_dead": "voss"
+   },
+   "voss": {
+    "name": "Lt. Voss",
+    "side": "east",
+    "soldier": true,
+    "if_dead": "nobody"
+   }
+  }
+ },
+ "scenario": {
+  "format": 1,
+  "version": "1.0",
+  "title": "@t",
+  "about": "@t",
+  "minutes": 20,
+  "map": {
+   "code": "NOT-CHOSEN-YET",
+   "game": "0.1.261"
+  },
+  "sides": {
+   "west": {
+    "led_by": "players"
+   },
+   "east": {
+    "led_by": "story"
+   }
+  },
+  "seats": {
+   "leader": {
+    "side": "west",
+    "name": "@t"
+   }
+  },
+  "ends_by": "events",
+  "places": {
+   "start": {
+    "at": [
+     0,
+     300
+    ],
+    "radius": 40
+   },
+   "mill": {
+    "at": [
+     -100,
+     0
+    ],
+    "radius": 40
+   },
+   "bridge": {
+    "at": [
+     0,
+     60
+    ],
+    "radius": 40
+   },
+   "village": {
+    "at": [
+     60,
+     120
+    ],
+    "radius": 60
+   },
+   "command_post": {
+    "at": [
+     120,
+     -300
+    ],
+    "radius": 40
+   },
+   "second_trench": {
+    "at": [
+     60,
+     -120
+    ],
+    "radius": 40
+   },
+   "forest_road": {
+    "at": [
+     260,
+     -420
+    ],
+    "radius": 40
+   },
+   "north_path": {
+    "path": [
+     [
+      -80,
+      -120
+     ],
+     [
+      40,
+      -160
+     ],
+     [
+      150,
+      -140
+     ]
+    ]
+   },
+   "riker_spot": {
+    "around": "riker",
+    "radius": 30
+   }
+  },
+  "groups": {
+   "platoon": {
+    "side": "west",
+    "units": [
+     "rifles",
+     "rifles",
+     "mg"
+    ],
+    "at": "start",
+    "seat": "leader"
+   },
+   "lookout": {
+    "side": "east",
+    "units": [
+     "snipers"
+    ],
+    "at": "mill",
+    "order": {
+     "do": "hold",
+     "place": "mill"
+    }
+   },
+   "patrol": {
+    "side": "east",
+    "units": [
+     "rifles:6"
+    ],
+    "at": "command_post",
+    "order": {
+     "do": "move",
+     "along": "north_path"
+    }
+   },
+   "guards": {
+    "side": "east",
+    "units": [
+     "rifles"
+    ],
+    "at": "command_post",
+    "people": [
+     "riker",
+     "voss"
+    ],
+    "order": {
+     "do": "hold",
+     "place": "command_post"
+    }
+   },
+   "reserve": {
+    "side": "east",
+    "units": [
+     "rifles",
+     "rifles"
+    ],
+    "at": "command_post",
+    "order": {
+     "do": "hold",
+     "place": "command_post"
+    }
+   },
+   "first_line": {
+    "side": "east",
+    "units": [
+     "rifles"
+    ],
+    "at": "bridge",
+    "order": {
+     "do": "hold",
+     "place": "bridge"
+    }
+   },
+   "second_line": {
+    "side": "east",
+    "units": [
+     "rifles"
+    ],
+    "at": "second_trench",
+    "order": {
+     "do": "hold",
+     "place": "second_trench"
+    }
+   },
+   "wave_1": {
+    "side": "east",
+    "units": [
+     "rifles:6"
+    ],
+    "at": "forest_road",
+    "waits": true,
+    "order": {
+     "do": "attack",
+     "place": "village"
+    }
+   },
+   "wave_2": {
+    "side": "east",
+    "units": [
+     "rifles:6"
+    ],
+    "at": "forest_road",
+    "waits": true,
+    "order": {
+     "do": "attack",
+     "place": "village"
+    }
+   },
+   "wave_3": {
+    "side": "east",
+    "units": [
+     "rifles:6"
+    ],
+    "at": "forest_road",
+    "waits": true,
+    "order": {
+     "do": "attack",
+     "place": "village"
+    }
+   }
+  },
+  "values": {
+   "alarm": {
+    "type": "switch",
+    "start": false
+   },
+   "press_on": {
+    "type": "switch",
+    "start": false
+   },
+   "go_home": {
+    "type": "switch",
+    "start": false
+   },
+   "lost_places": {
+    "type": "number",
+    "start": 0,
+    "least": 0,
+    "most": 3
+   }
+  },
+  "goals": {
+   "take_riker_alive": {
+    "do": "story",
+    "optional": true,
+    "text": "@t"
+   }
+  },
+  "talks": {
+   "contact": {
+    "kind": "battle",
+    "lines": [
+     {
+      "who": "base",
+      "say": "@t"
+     }
+    ]
+   },
+   "riker_down": {
+    "kind": "battle",
+    "lines": [
+     {
+      "who": "base",
+      "say": "@t"
+     }
+    ]
+   },
+   "nobody_left": {
+    "kind": "battle",
+    "lines": [
+     {
+      "who": "base",
+      "say": "@t"
+     }
+    ]
+   },
+   "voss_leads": {
+    "kind": "battle",
+    "lines": [
+     {
+      "who": "base",
+      "say": "@t"
+     }
+    ]
+   },
+   "press_on_or_not": {
+    "kind": "story",
+    "lines": [
+     {
+      "who": "base",
+      "say": "@t"
+     }
+    ],
+    "then_ask": {
+     "text": "@t",
+     "within": "0:20",
+     "asked": "west",
+     "choices": [
+      {
+       "say": "@t",
+       "set": {
+        "press_on": true
+       }
+      },
+      {
+       "say": "@t",
+       "set": {
+        "go_home": true
+       },
+       "otherwise": true
+      }
+     ]
+    }
+   }
+  },
+  "posts": {
+   "east_command": {
+    "side": "east",
+    "held_by": [
+     "riker",
+     "voss"
+    ],
+    "takes": "0:20",
+    "leads": [
+     "guards",
+     "reserve"
+    ],
+    "while_vacant": "hold"
+   }
+  },
+  "events": {
+   "the_end": {
+    "when": {
+     "after": "15:00"
+    },
+    "do": [
+     {
+      "finish": "take_riker_alive"
+     },
+     {
+      "end": "won"
+     }
+    ]
+   }
+  }
+ },
+ "text": {
+  "t": "Words"
+ },
+ "dry": {
+  "scenario": "recipes",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [
+   {
+    "at": "1:00",
+    "put": "platoon",
+    "place": "bridge"
+   },
+   {
+    "at": "2:00",
+    "kill": "first_line",
+    "leave": 3
+   },
+   {
+    "at": "3:00",
+    "die": "riker"
+   },
+   {
+    "at": "4:00",
+    "kill": "second_line",
+    "leave": 2
+   },
+   {
+    "at": "6:00",
+    "kill": "wave_1"
+   },
+   {
+    "at": "7:00",
+    "kill": "first_line"
+   }
+  ],
+  "expect": {
+   "ending": "won"
+  }
+ }
+}

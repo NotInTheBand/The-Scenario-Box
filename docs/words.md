@@ -943,7 +943,7 @@ A group that waits comes onto the field, and its first order begins. The next st
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `send` | group | The group. It needs `"waits": true`. |
-| `by`? | `appear` or `walk` (usually `"appear"`) | `appear` (the usual) or `walk`. |
+| `by`? | `appear` or `walk` (usually `"appear"`) | Not built yet. `appear` (the usual) or `walk`. |
 
 ```json
 {"send": "column"}

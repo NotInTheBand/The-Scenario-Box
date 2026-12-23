@@ -14,7 +14,7 @@ const GRACE := 1.5         # the enemy still sees a sign this long after losing 
 
 const NEEDS := {
 	"units/veterancy.gd": ["enlist"],
-	"units/service_record.gd": ["first", "last", "nick", "grade", "xp", "reaction", "aggression", "discipline", "patience", "call_name"],
+	"units/service_record.gd": ["id", "first", "last", "nick", "grade", "xp", "reaction", "aggression", "discipline", "patience", "call_name"],
 	"units/soldier.gd": ["record", "seen_t", "downed_t", "take_damage", "went_down"],
 	"ai/squad.gd": ["make_leader"],
 	"ai/surrender.gd": ["force"],
@@ -200,4 +200,8 @@ func _sign(n: String, on: bool, to: String) -> void:
 		signs[to] = true
 	else:
 		signs.erase(to)
-	told.call({"m": "sign", "who": n, "on": on, "to": to})
+	var message := {"m": "sign", "who": n, "on": on, "to": to}
+	# The same number on every computer in the match, so that the others find the man, too.
+	if is_instance_valid(_men.get(n)) and _men[n].record != null:
+		message["soldier"] = _men[n].record.id
+	told.call(message)

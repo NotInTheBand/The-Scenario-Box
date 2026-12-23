@@ -290,7 +290,7 @@ func _told(message: Dictionary) -> void:
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "where": battle.where})
+		"seat": _playing.seat, "alone": alone, "host": host, "words": _reader.words, "picture": _picture, "where": battle.where if host else online.match_.where})
 
 
 func _left(message: Dictionary) -> void:

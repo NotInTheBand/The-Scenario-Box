@@ -11,6 +11,8 @@ var look: RefCounted
 var window: CanvasLayer
 ## Folders of packs that can be opened as a copy.
 var examples := []
+## The folder of the mod, for the files that aren't scripts.
+var home := ""
 ## Other places for the maker's files, for tests.
 var folders := {}
 
@@ -27,7 +29,8 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 	_words_list = words_list
 	for file in FILES:
 		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
-	for path in ["format/map_data.gd", "edit/edits.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd"]:
+	for path in ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd",
+			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd"]:
 		_scripts[path] = load_part.call(path)
 	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
 		return false
@@ -74,9 +77,12 @@ func open() -> void:
 	desk.symbols = symbols
 	desk.map_data = _map_data
 	desk.pieces = pieces
+	var mentions = _scripts["edit/mentions.gd"].new()
+	mentions.setup(_words_list, _map_data)
 	desk.make_edits = func(scenario: Dictionary) -> RefCounted:
 		var made = _scripts["edit/edits.gd"].new()
 		made.setup(_map_data, scenario)
+		made.mentions = mentions
 		return made
 	window = _scripts.window.new()
 	window.look = look
@@ -89,6 +95,11 @@ func open() -> void:
 	window.examples = examples
 	window.pieces_folder = folders.get("pieces", window.pieces_folder)
 	window.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	var link = _scripts["assistant/link.gd"].new()
+	link.home = home
+	link.folder = folders.get("assistant", link.folder)
+	window.link = link
+	window.make_link = func() -> void: link.setup(window, _words_list, _load)
 	window.closed.connect(func() -> void:
 		close()
 		closed.emit())

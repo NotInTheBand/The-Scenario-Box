@@ -8,6 +8,7 @@ The planned layout, from the bottom up:
 | --- | --- | --- |
 | `format/` | Reads, checks and writes scenario files, their maps and reusable pieces. The same code runs in the game and outside it. `words.json` is the one list of conditions and steps, from which the editor, the checker and the guide for AI assistants are made | Nothing else |
 | `edit/` | Every change that an editor can make to a scenario's map, with undo and redo. No windows in it | `format/` |
+| `assistant/` | Lets an AI assistant such as Claude work on the mission that is open in the editor, when the maker turns it on ([`docs/assistant.md`](../docs/assistant.md)) | `edit/`, `format/`, `story/`, the editor's window |
 | `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. What it says to the others is in [`docs/messages.md`](../docs/messages.md) | `format/` |
 | `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend. Also changes the map for a scenario, and holds the walk view of the map editor ([`docs/walk-view.md`](../docs/walk-view.md)) | Messages from `story/`, `format/` |
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, and the map editor's window in `screens/editor/`. Shows what it is told and decides nothing. The editor changes a scenario only through `edit/` | Messages from `story/` |

@@ -1,0 +1,285 @@
+extends Node
+## The letterbox between the open editor and an assistant such as Claude, which runs in a program of its own on this PC.
+## docs/assistant.md says how it works. No port is opened and nothing goes to the internet from here.
+##
+## It is off until the maker turns it on, and goes with the editor, which closes when a lobby or a match begins.
+## Everything in the folder may have been written by anybody, so only names of the expected form are looked at, sizes
+## are limited, and what an ask holds is checked in tools.gd.
+
+signal changed
+
+const FOLDER := "user://scenario_box/assistant"
+const LOOK_EVERY := 0.1
+const BEAT_EVERY := 2.0
+const MOST_KB := 1024
+const HALF_WRITTEN := 1.0        # seconds that a file may take to be written
+const HANDS_BUSY := 10.0         # how long an ask waits while the maker drags something
+const PICTURE := Vector2i(1200, 900)
+const MOST_ANSWERS := 60
+
+var window: CanvasLayer
+var tools: RefCounted
+var home := ""                   # the folder of the mod
+var folder := FOLDER
+var on := false
+var may_change := true           # or it may only look
+var last_ask := -1.0             # seconds since the start of the game
+var why := ""
+
+var _reader: RefCounted
+var _wait_look := 0.0
+var _wait_beat := 0.0
+var _working := false
+var _broken := {}                # file -> since when it can't be read
+var _waiting_since := -1.0
+var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json$")
+var _answers := []
+var _pictures := 0
+var _me := ""                    # tells this window from another one that uses the same folder
+
+
+func setup(the_window: CanvasLayer, words_list: Dictionary, load_part: Callable) -> void:
+	window = the_window
+	tools = load_part.call("assistant/tools.gd").new()
+	tools.setup(window, words_list, load_part)
+	tools.guide = FileAccess.get_file_as_string(home.path_join("assistant-guide.md"))
+	tools.picture = _take_picture
+	_reader = load_part.call("format/reader.gd").new()
+	_reader.words_list = words_list
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func path() -> String:
+	return ProjectSettings.globalize_path(folder)
+
+
+func turn_on() -> bool:
+	why = ""
+	for n in ["asks", "answers", "pictures"]:
+		if DirAccess.make_dir_recursive_absolute(folder.path_join(n)) != OK:
+			why = "The folder %s can't be made." % path()
+			return false
+		_empty(n)
+	for file in [["tools.json", "tools.json"], ["server.js", "server.js"], ["letterbox.md", "CLAUDE.md"], ["letterbox.md", "AGENTS.md"]]:
+		if not _write(file[1], FileAccess.get_file_as_string(home.path_join("assistant").path_join(file[0]))):
+			return false
+	_write("GUIDE.md", tools.guide)
+	_write(".mcp.json", JSON.stringify({"mcpServers": {"scenario-box": {"command": "node", "args": ["server.js"]}}}, "  "))
+	_make_extension()
+	on = true
+	_me = "%d-%d" % [OS.get_process_id(), get_instance_id()]
+	_beat()
+	changed.emit()
+	return true
+
+
+func _beat() -> void:
+	_wait_beat = BEAT_EVERY
+	_write("state.json", JSON.stringify({"open": true, "at": int(Time.get_unix_time_from_system()), "version": 1, "by": _me,
+		"mission": window.files.words(window.desk.edits.scenario.get("title", "")) if window.desk.edits != null else ""}))
+
+
+## Two windows with one letterbox would each answer half of the asks. The one that was turned on last keeps it.
+func _is_taken_over() -> bool:
+	var file := folder.path_join("state.json")
+	if not FileAccess.file_exists(file) or FileAccess.get_size(file) > 10000:
+		return false
+	var json := JSON.new()
+	return json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary and json.data.get("by", _me) is String and json.data.get("by", _me) != _me
+
+
+func turn_off() -> void:
+	if not on:
+		return
+	on = false
+	for file in ["state.json"]:
+		DirAccess.remove_absolute(folder.path_join(file))
+	for n in ["asks", "answers", "pictures"]:
+		_empty(n)
+	last_ask = -1.0
+	tools.pins = []
+	tools.fresh = {}
+	changed.emit()
+
+
+func _exit_tree() -> void:
+	turn_off()
+
+
+## The extension for the Claude app: a zip with the same little program, which knows this folder.
+func _make_extension() -> void:
+	var list = JSON.parse_string(FileAccess.get_file_as_string(home.path_join("assistant/tools.json")))
+	var manifest := {
+		"manifest_version": "0.3", "name": "scenario-box", "display_name": "The Scenario Box", "version": str(list.version),
+		"description": "Lets Claude see and change the mission that is open in The Scenario Box's editor.",
+		"author": {"name": "The Scenario Box"}, "license": "GPL-3.0-only",
+		"server": {"type": "node", "entry_point": "server.js", "mcp_config": {
+			"command": "node", "args": ["${__dirname}/server.js"], "env": {"SCENARIO_BOX_LETTERBOX": path()}}},
+		"tools": list.tools.map(func(t: Dictionary) -> Dictionary: return {"name": t.name, "description": t.title}),
+		"compatibility": {"platforms": ["win32", "darwin", "linux"], "runtimes": {"node": ">=18.0.0"}},
+	}
+	var zip := ZIPPacker.new()
+	if zip.open(folder.path_join("scenario-box.mcpb")) != OK:
+		return
+	for file in [["manifest.json", JSON.stringify(manifest, "  ")], ["server.js", FileAccess.get_file_as_string(home.path_join("assistant/server.js"))],
+			["tools.json", FileAccess.get_file_as_string(home.path_join("assistant/tools.json"))]]:
+		zip.start_file(file[0])
+		zip.write_file(file[1].to_utf8_buffer())
+		zip.close_file()
+	zip.close()
+
+
+# --- Asks and answers
+
+func _process(seconds: float) -> void:
+	if not on:
+		return
+	_wait_beat -= seconds
+	if _wait_beat <= 0.0:
+		if _step_down():
+			return
+		_beat()
+	_wait_look -= seconds
+	if _wait_look > 0.0 or _working:
+		return
+	_wait_look = LOOK_EVERY
+	var dir := DirAccess.open(folder.path_join("asks"))
+	if dir == null:
+		return
+	var names := Array(dir.get_files()).filter(func(n: String) -> bool: return _name.search(n) != null and not dir.is_link(n))
+	names.sort()
+	if not names.is_empty() and not _step_down():
+		_take(names[0])
+
+
+func _step_down() -> bool:
+	if not _is_taken_over():
+		return false
+	on = false                       # the folder belongs to the other one now, so nothing in it is touched
+	last_ask = -1.0
+	why = window.look.say("map.help.taken")
+	changed.emit()
+	return true
+
+
+func _take(file: String) -> void:
+	var from := folder.path_join("asks").path_join(file)
+	var size := FileAccess.get_size(from)
+	if size > MOST_KB * 1024:
+		DirAccess.remove_absolute(from)
+		_answer(file, {"ok": false, "text": "This ask is too large: %d KB, at most %d." % [size / 1024, MOST_KB]})
+		return
+	_reader.found = []
+	var ask = _reader.parse("your ask", FileAccess.get_file_as_string(from))
+	var now := Time.get_ticks_msec() / 1000.0
+	if ask == null:
+		# Some programs write a file bit by bit.
+		if not _broken.has(file):
+			_broken[file] = now
+		if now - _broken[file] > HALF_WRITTEN:
+			_broken.erase(file)
+			DirAccess.remove_absolute(from)
+			var f: Dictionary = _reader.found[0] if not _reader.found.is_empty() else {"where": "", "text": "It can't be read."}
+			_answer(file, {"ok": false, "text": "This ask isn't right%s. %s" % [", " + f.where if f.where != "" else "", f.text]})
+		return
+	_broken.erase(file)
+	var tool := str(ask.get("tool", ""))
+	if tool in ["change", "take_back"] and not may_change:
+		DirAccess.remove_absolute(from)
+		_answer(file, {"ok": false, "text": "Your person lets you only look at this mission. Nothing was changed. Tell them what you would do, or ask them to press \"Claude\" at the top and allow changes."})
+		return
+	if tool in ["change", "take_back", "show"] and window.hands_busy():
+		if _waiting_since < 0.0:
+			_waiting_since = now
+		if now - _waiting_since < HANDS_BUSY:
+			return
+		_waiting_since = -1.0
+		DirAccess.remove_absolute(from)
+		_answer(file, {"ok": false, "text": "Your person is in the middle of drawing or answering something in the editor. Nothing was changed. Try again in a moment."})
+		return
+	_waiting_since = -1.0
+	DirAccess.remove_absolute(from)
+	_working = true
+	if tool in ["change", "take_back"]:
+		window.finish_writing()
+	last_ask = now
+	var with = ask.get("with", {})
+	var answer: Dictionary = await tools.use(tool, with) if with is Dictionary else {"ok": false, "text": "\"with\" has entries with names, inside { }."}
+	_working = false
+	if not on:
+		return
+	_answer(file, answer)
+	changed.emit()
+
+
+func _answer(file: String, answer: Dictionary) -> void:
+	_write("answers/" + file, JSON.stringify(answer))
+	_answers.append(file)
+	while _answers.size() > MOST_ANSWERS:
+		DirAccess.remove_absolute(folder.path_join("answers").path_join(_answers.pop_front()))
+
+
+# Beside it first and then swapped, so that nobody reads half a file.
+func _write(file: String, text: String) -> bool:
+	var to := folder.path_join(file)
+	var f := FileAccess.open(to + ".part", FileAccess.WRITE)
+	if f == null:
+		why = "%s can't be written." % ProjectSettings.globalize_path(to)
+		return false
+	f.store_string(text)
+	f.close()
+	return DirAccess.rename_absolute(to + ".part", to) == OK
+
+
+func _empty(part: String) -> void:
+	var dir := DirAccess.open(folder.path_join(part))
+	if dir != null:
+		for n in dir.get_files():
+			dir.remove(n)
+
+
+# --- A picture of the plan
+
+func _take_picture(area: Rect2) -> String:
+	if DisplayServer.get_name() == "headless":
+		return ""
+	var port := SubViewport.new()
+	port.size = PICTURE
+	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var view: Control = window.copy_of_view()
+	port.add_child(view)
+	add_child(port)
+	view.size = Vector2(PICTURE)
+	view.fit(area, 0.0)
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var image := port.get_texture().get_image()
+	port.queue_free()
+	if image == null or image.is_empty():
+		return ""
+	_pictures = _pictures % 6 + 1
+	var file := "pictures/%d.png" % _pictures
+	return path().path_join(file) if image.save_png(folder.path_join(file)) == OK else ""
+
+
+# --- What the maker points at
+
+func pin(p: Vector2) -> void:
+	var used: Array = tools.pins.map(func(one: Dictionary) -> String: return one.name)
+	var name := ""
+	for c in "ABCDEFGHI":
+		if name == "" and not c in used:
+			name = c
+	if name == "":
+		name = tools.pins.pop_front().name
+	tools.pins.append({"name": name, "at": p.snappedf(0.1), "when": Time.get_ticks_msec() / 1000.0})
+	changed.emit()
+
+
+func clear_pins() -> void:
+	tools.pins = []
+	changed.emit()
+
+
+func clicked(p: Vector2) -> void:
+	tools.clicked = {"at": p, "when": Time.get_ticks_msec() / 1000.0}

@@ -7,6 +7,7 @@ const BATTLE := 7        # the kind of battle that holds only what somebody puts
 const GROUND := 8        # its ground comes from a map code
 const STAY := 1          # its goal for a side: stay where you are
 const SQUAD := 12        # most men in one squad
+const CLOSE := 50.0      # metres from which a squad storms. The game ends a storm by itself after a short while
 
 
 ## Men of each kind of unit, in the order in which they are taken when a scenario asks for fewer.
@@ -30,10 +31,10 @@ const NEEDS := {
 	"modes/sandbox_hand.gd": ["squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
 	"ai/field_general.gd": ["setup_group", "idle_step"],
-	"ai/squad.gd": ["order_move", "alive", "cmd", "objective", "waypoints"],
+	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
-	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "stop", "cancel_orders"],
+	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "has_orders", "stop", "cancel_orders"],
 	"vehicles/troop_bay.gd": ["order_aboard", "embark", "unload", "release_claims", "can_take"],
 	"ui/command.gd": ["select_units", "selected_squad", "selected_men", "selected_vehicles"],
 	"ui/fog_of_war.gd": ["setup", "reveal_all", "show_markers"],
@@ -375,7 +376,11 @@ func only_select(may: Callable) -> void:
 func stay(units: Array) -> void:
 	for sq in squads_of(able(units)):
 		_let_go_of(sq)
+		var on_foot: Array = sq.alive().filter(func(b): return not is_instance_valid(b.body.carrier)).map(func(b): return b.body)
 		script("modes/sandbox_goals.gd").hold_squad(sq)
+		# The game holds no squad of which somebody sits in a vehicle, and the others would walk on.
+		if not on_foot.is_empty() and on_foot.size() < sq.alive().size():
+			sq.order_move(average(on_foot))
 	for u in able(units):
 		if not is_man(u) and u.get("heli") == null:
 			u.stop()
@@ -384,24 +389,56 @@ func stay(units: Array) -> void:
 ## `how` is one of the names under Cmd in VALUES.
 func go(units: Array, how: String, at: Vector3) -> void:
 	for sq in squads_of(able(units)):
-		_let_go_of(sq)
-		if how == "MOVE":
-			sq.order_move(at)
-			continue
-		sq.waypoints.clear()
-		sq.breach = 0
-		sq.breach_at = Vector3.INF
-		sq.breach_into = Vector3.INF
-		sq.cmd = value("ai/squad.gd", "Cmd", how)
-		sq.cmd_at = at
-		sq.objective = at
-		if sq.drill != null:
-			sq.drill.firm = false
-		sq.sent_alone.clear()
-		for m in sq.alive():
-			m.clear_order(true)
+		_send_squad(sq, how, at)
 	for u in able(units):
 		if not is_man(u):
+			u.order_to(at)
+
+
+# Whoever storms from far away stops halfway, so they walk until they are close. They shoot back on the way.
+func _send_squad(sq, how: String, at: Vector3) -> void:
+	_let_go_of(sq)
+	if how == "MOVE" or how == "ASSAULT" and not _close(sq, at):
+		sq.order_move(at)
+		return
+	sq.waypoints.clear()
+	sq.breach = 0
+	sq.breach_at = Vector3.INF
+	sq.breach_into = Vector3.INF
+	sq.cmd = value("ai/squad.gd", "Cmd", how)
+	sq.cmd_at = at
+	sq.objective = at
+	if sq.drill != null:
+		sq.drill.firm = false
+	sq.sent_alone.clear()
+	for m in sq.alive():
+		m.clear_order(true)
+
+
+static func _close(sq, at: Vector3) -> bool:
+	return flat(sq.centre()).distance_to(flat(at)) <= CLOSE
+
+
+## Keeps an attack going: squads that walked storm once they are close, and with `again` also those whose storm is over.
+## `led` is true for a group with a player. Then only squads that are still on our order are touched.
+func press(units: Array, at: Vector3, again: bool, led: bool) -> void:
+	var storm := value("ai/squad.gd", "Cmd", "ASSAULT")
+	var walk := value("ai/squad.gd", "Cmd", "MOVE")
+	for sq in squads_of(able(units)):
+		var ours: bool = flat(sq.cmd_at).distance_to(flat(at)) < 1.0
+		if sq.cmd == storm and ours or led and not ours:
+			continue
+		if sq.cmd == walk and ours:
+			if _close(sq, at):
+				_send_squad(sq, "ASSAULT", at)
+		elif again:
+			_send_squad(sq, "ASSAULT", at)
+
+
+## Sends on the vehicles that stopped before they were there.
+func drive_on(units: Array, at: Vector3, radius: float) -> void:
+	for u in able(units):
+		if not is_man(u) and not u.has_orders() and flat(u.global_position).distance_to(flat(at)) > radius:
 			u.order_to(at)
 
 

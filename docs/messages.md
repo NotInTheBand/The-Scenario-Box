@@ -112,6 +112,8 @@ An order with `along` begins at the stretch of the path that the group is neares
 
 In place of `place`, a message may have a point: `at`: `[x, z]`, with `radius`. A place that moves is followed: when it is more than 15 m from where the group was sent, the order is given again, at most every 3 seconds. A group that holds such a place says `done` once and goes on following. Where nobody was seen yet, such a place is nowhere, and an order to it is answered with `failed`.
 
+In an `attack`, squads walk until they are 50 m from the middle of the place and then storm. A storm that comes to a halt begins again after about 12 seconds, for as long as the order runs. Vehicles that stop on the way are sent on. A group with a player keeps whatever other order its player gave.
+
 A new order for a group replaces the one before. The old one is answered with `failed` and `"why": "replaced"`.
 
 Where groups stand at the start isn't an order. The game layer reads it from the scenario, places every group without `waits`, and says `placed`. The engine then gives their first orders and owners as messages, like all later ones.

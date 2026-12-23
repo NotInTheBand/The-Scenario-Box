@@ -85,6 +85,7 @@ What to know before changing them:
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
 - `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
+- The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.

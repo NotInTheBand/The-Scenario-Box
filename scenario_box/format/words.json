@@ -730,7 +730,7 @@
       "with": {"to": "place"},
       "may": {"at_least": "number", "calm": "yes_no"},
       "gives": "group",
-      "says": "Finds the group of these that is closest to the place. Gives an empty result if none fits. `as` names the result: with `\"as\": \"helper\"` the steps after it write `$helper`.",
+      "says": "Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `\"as\": \"helper\"` the steps after it write `$helper`.",
       "fields": {
         "nearest": "The groups to choose from. Only those on the field count.",
         "to": "The place.",
@@ -871,7 +871,7 @@
     "move": {
       "needs": ["place", "along"],
       "may": ["forced", "quiet"],
-      "says": "Go to the place, or along a path to its end. With `forced` they don't stop to fight.",
+      "says": "Go to the place, or along a path to its end. With `forced` they don't stop to fight. Once there, they stay.",
       "sentence": "order {order} to go[ to {place}][ along {along}][, {forced}][, {quiet}]",
       "menu": "Go there"
     },
@@ -884,7 +884,7 @@
     "hold": {
       "needs": ["place"],
       "may": ["spread", "quiet"],
-      "says": "Stay in the place and fight from it. `spread` is how far they may go, in metres.",
+      "says": "Go to the place, stay there and fight from it. `spread` is how far they may go, in metres.",
       "sentence": "order {order} to hold {place}[, up to {spread} m around][, {quiet}]",
       "menu": "Hold"
     },
@@ -1034,7 +1034,7 @@
         "at": {"kind": "[x, z]", "says": "The middle, in metres from the middle of the map. `x` grows to the east, `z` to the south."},
         "radius": {"kind": "number", "says": "How far it reaches, in metres."},
         "path": {"kind": "[[x, z], ...]", "says": "The points of a path."},
-        "around": {"kind": "who", "says": "Instead of `at`: goes where this group or person goes. With `hold` it makes a bodyguard."},
+        "around": {"kind": "who", "says": "Instead of `at`: goes where this group or person goes, and stays where they fell. With `hold` it makes a bodyguard."},
         "seen_by": {"kind": "group", "says": "Instead of `at`: where this group last noticed an enemy. Doesn't exist before that."}
       },
       "example": {

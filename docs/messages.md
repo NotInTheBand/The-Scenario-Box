@@ -126,7 +126,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, and for tests `stage`, `seed`, `test` | `loading` | `part`: `"checking"`, `"map"`, `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |

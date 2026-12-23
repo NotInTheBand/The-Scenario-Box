@@ -20,6 +20,8 @@ var load_part: Callable          # "story/engine.gd" -> script
 var words_list := {}
 var field
 var war
+var land                         # land.gd: what the scenario changes on its map
+var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var is_ := Is.IDLE
 
 var _reader
@@ -43,12 +45,18 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	words_list = words_list_
 	var field_script = load_part.call("game/field.gd")
 	var war_script = load_part.call("game/war.gd")
-	if not field_script is GDScript or not war_script is GDScript:
+	var land_script = load_part.call("game/land.gd")
+	var data_script = load_part.call("format/map_data.gd")
+	if not (field_script is GDScript and war_script is GDScript and land_script is GDScript and data_script is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
 	field.tree = tree
 	war = war_script.new()
+	var map_data = data_script.new()
+	map_data.setup(words_list)
+	land = land_script.new()
+	land.setup(field, map_data)
 	return true
 
 
@@ -93,6 +101,9 @@ func hear(message: Dictionary) -> void:
 func start(message: Dictionary) -> void:
 	if is_ != Is.IDLE:
 		return
+	if busy.is_valid() and busy.call() != "":
+		_start = message.duplicate(true)
+		return _problem(busy.call())
 	is_ = Is.LOADING
 	_run += 1
 	var run := _run
@@ -141,20 +152,32 @@ func _check() -> bool:
 	if not field.knows_code(str(_s.map.code)):
 		_problem("This version of Defilade doesn't know the map code of this scenario: %s" % str(_s.map.code).left(40))
 		return false
+	if land.has_work(_s.map):
+		lost = land.missing()
+		if not lost.is_empty():
+			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+			_problem("This scenario changes its map, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
+			return false
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
-	_teams = {}
-	for side in _s.sides:
-		if _s.sides[side].get("led_by") == "players" and not 0 in _teams.values():
-			_teams[side] = 0
-	for side in _s.sides:
-		if not _teams.has(side):
-			_teams[side] = 1 if _teams.values().has(0) else 0
+	_teams = teams_of(_s.sides)
 	if _s.sides.size() > 2:
 		_problem("This scenario has more than two sides, and The Scenario Box can't do that yet.")
 		return false
 	return true
+
+
+## Which of the game's two sides each side of a scenario is. The first that players lead is the first.
+static func teams_of(sides: Dictionary) -> Dictionary:
+	var teams := {}
+	for side in sides:
+		if sides[side].get("led_by") == "players" and not 0 in teams.values():
+			teams[side] = 0
+	for side in sides:
+		if not teams.has(side):
+			teams[side] = 1 if teams.values().has(0) else 0
+	return teams
 
 
 # "west" and "east" look like it. Other names get what is left.
@@ -173,6 +196,16 @@ func _faction(team: int) -> int:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
+	told.emit({"m": "loading", "part": "works", "share": 0.6})
+	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
+	if run != _run:
+		return
+	if not field.is_open():
+		return _gone()
+	# The mission goes on without what couldn't be built. The maker reads here what is missing.
+	for x in changed:
+		if x.why != "":
+			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
 	_groups = {}
 	_orders = {}
@@ -677,6 +710,7 @@ func _leave(then: String) -> void:
 	_run += 1
 	get_tree().paused = false
 	_let_go_of_engine()
+	land.give_back()
 	field.leave()
 	await _wait_for_menu()
 	_all_left(then)
@@ -690,6 +724,7 @@ func _gone() -> void:
 	_run += 1
 	log_line.emit("The battle was ended from outside.")
 	_let_go_of_engine()
+	land.give_back()
 	field.give_back()
 	await _wait_for_menu()
 	_all_left("menu")
@@ -729,6 +764,7 @@ func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_let_go_of_engine()
+	land.give_back()
 	field.leave()
 	await _wait_for_menu()
 	_problem(text)

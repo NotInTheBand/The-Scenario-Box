@@ -74,9 +74,10 @@ func script(path: String) -> GDScript:
 
 
 ## What this needs and the game doesn't have. Empty is good. Nothing is started otherwise.
-func missing() -> Array:
+## land.gd asks with lists of its own.
+func missing(needs := NEEDS, values := VALUES, game_needs := GAME_NEEDS) -> Array:
 	var out := []
-	for path in NEEDS:
+	for path in needs:
 		var s := script(path)
 		if s == null:
 			out.append(path)
@@ -85,16 +86,16 @@ func missing() -> Array:
 		for list in [s.get_script_method_list(), s.get_script_property_list(), s.get_property_list()]:
 			for x in list:
 				has.append(x["name"])
-		for n in NEEDS[path]:
+		for n in needs[path]:
 			if not n in has:
 				out.append(path + ": " + n)
-	for path in VALUES:
-		for list in VALUES[path]:
-			for n in VALUES[path][list]:
+	for path in values:
+		for list in values[path]:
+			for n in values[path][list]:
 				if script(path) != null and value(path, list, n) < 0:
 					out.append("%s: %s.%s" % [path, list, n])
 	var g := game()
-	for n in GAME_NEEDS:
+	for n in game_needs:
 		if g == null or not g.has_method(n):
 			out.append("game: " + n)
 	return out

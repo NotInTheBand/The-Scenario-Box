@@ -62,6 +62,14 @@ What to know before changing them:
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding and `again` on the same ground are the ones to look at first.
 
+## Changing the map
+
+- `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
+- `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
+- `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
+- `game/walk.gd` switches the game's own input and screen off while it is open. `_put_back` switches them on again on every way out. So add there whatever you switch.
+- Not tried in the real game yet (December 2026): everything here.
+
 ## Screens
 
 - `screens.gd` is the only door: `show_page`, `begin_scenario`, `show(message)`, `tick(battle_time)`, `close_page`, `end_scenario`, and the signal `said(message)`. It decides nothing.

@@ -7,6 +7,7 @@ const KEY := KEY_F7        # opens the page when the button can't be put into th
 var api
 var screens: Node
 var battle: Node
+var walk: Node             # the walk view of the map editor
 var menu: Node
 var library: RefCounted
 var words_list := {}
@@ -34,8 +35,12 @@ func _mod_init(the_api) -> void:
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(api.log_info)
+	battle.busy = func(): return "Go back from the map to the editor first." if walk.is_open() else ""
+	walk.may_start = _why_no_walk
+	walk.log_line.connect(api.log_info)
 	add_child(screens)
 	add_child(battle)
+	add_child(walk)
 	add_child(menu)
 	set_process(true)
 
@@ -43,18 +48,20 @@ func _mod_init(the_api) -> void:
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
-	for path in ["screens/screens.gd", "game/battle.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd", "story/engine.gd"]:
+	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd", "story/engine.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
 	battle = _part("game/battle.gd").new()
+	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
 	library = _part("format/library.gd").new()
 	library.load_part = _part
 	library.words_list = words_list
 	library.language = TranslationServer.get_locale().left(2)
 	return not words_list.is_empty() and screens.setup(func(file): return _part("screens/" + file), words) \
-		and battle.setup(_part, words_list, api.get_game, api.get_tree())
+		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
+		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of)
 
 
 func _part(path: String) -> GDScript:
@@ -112,6 +119,13 @@ func _said(message: Dictionary) -> void:
 			_start(message)
 		_:
 			battle.hear(message)
+
+
+# The walk view loads a map of its own, so the same holds for it as for a battle.
+func _why_no_walk() -> String:
+	if api.is_online_mp() or api.is_in_match():
+		return "Leave the lobby or match first."
+	return "Leave the scenario first." if battle.is_ != battle.Is.IDLE else ""
 
 
 func _start(message: Dictionary) -> void:

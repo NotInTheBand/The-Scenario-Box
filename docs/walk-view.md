@@ -1,0 +1,61 @@
+# The walk view
+
+The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera, `marks.gd` draws outlines and handles, `land.gd` changes the map. The same `land.gd` applies a scenario's changes when a battle starts.
+
+**It has only run in a stand-in for the game so far.** See "Not tried yet" at the end.
+
+## Two ways in
+
+- **Editor:** `walk.use(edits)`, then messages through `walk.hear(message)`, and answers through the signal `walk.told(message)`. The map window and the walk view share one `edits`. Both change things only through it, and both listen to its `changed`.
+- **Battle:** `land.lay(map, teams, progress)` before the groups are placed, `land.give_back()` when it is over.
+
+## To the walk view
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `walk` | `at`, `facing` | Build the map of `edits.scenario` and go there |
+| `go` | `at` | Move the camera |
+| `tool` | `layer`, `kind`, `fields` | What the next click places. An empty `layer` puts the tool down |
+| `chosen` | `ids` | These are chosen now |
+| `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
+| `back` | `esc`? | Leave and clean up. With `"esc": true` it first lets go of a line that is half drawn, and then doesn't leave |
+
+## From the walk view
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `loading` | `part`: `"map"`, `"works"`; `share` | |
+| `walking` | `half` | Ready |
+| `built` | `id`, `state`, `why` | `there`, `later` (only after the map is built again) or `refused` |
+| `pointed` | `at`, and `id` or `house` | What is under the pointer |
+| `chosen` | `ids` | The maker chose something in the map |
+| `problem` | `text` | In words for the maker |
+| `left` | `at`, `facing`, `warning`? | Gone, and everything is switched back |
+
+## Keys and mouse
+
+| | |
+| --- | --- |
+| W A S D or arrows, Shift | Fly, faster |
+| Q, E | Turn the camera |
+| Right button held | Look around |
+| Wheel | Closer, further |
+| Click | Choose, or place |
+| Drag a thing, a point, or the round handle | Move it, bend the line, turn it |
+| R, Shift+R | Turn by 15 degrees, buildings by 90 |
+| Enter, double click, right click, or the first point again | Finish a line |
+| Backspace | Take the last point back |
+
+Clicks on the window's own parts don't reach the map. The middle of the window has to let the mouse through (`MOUSE_FILTER_IGNORE`).
+
+## How things are built
+
+- Order at a start: changed buildings, new buildings, works with trenches first, craters. Ways and cover are worked out once, at the end.
+- In the editor only what changed is taken away and built again, once the hand has rested for a moment. What stands in or beside a changed trench is built again with it.
+- Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
+- A building of the map that was brought down can't stand up again on the standing map. Undo then says `later`.
+- Every value of an entry is checked once more before the game gets it, although the checker has seen it.
+
+## Not tried yet
+
+In the real game, nothing of this. To look at first: filling a trench again, taking buildings away, whether men use placed trenches, guns and sandbags, and whether ways, sight and cover know the added buildings.

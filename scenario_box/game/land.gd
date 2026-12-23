@@ -1,0 +1,831 @@
+extends RefCounted
+## Everything a scenario changes on a map that already stands: digs trenches, lays wire and mines, puts up
+## guns, walls and buildings, brings buildings down, marks craters. And takes them away again for the walk view.
+## The entries are those of docs/map.md. Only this file calls the game for them; after an update, `missing`
+## says what is no longer there. A thing that can't be built is left out, with the reason, and the rest goes on.
+
+const LAYERS := ["changes", "buildings", "works", "craters"]     # in the order in which they are built
+## Trenches come before what stands in or beside them.
+const WORKS := ["trench", "comm_trench", "sap", "dugout", "foxhole", "ditch", "wall", "tank_traps", "wire", "mines", "sandbags", "gun_nest", "net"]
+const DUG := {"trench": "FIRE", "comm_trench": "COMMS", "sap": "SAP", "foxhole": "PIT", "dugout": "DUGOUT"}
+const STYLES := {"zigzag": "zigzag", "bays": "bays"}      # everything else is dug as it was drawn
+const LAID := {"wire": "wire", "tank_traps": "traps", "net": "net", "ditch": ""}     # our word: the game's, "" is looked up
+const ON_TRENCH := ["sandbags", "gun_nest", "net"]     # laid anew when a trench near them changes
+const GRID := 3.6                # mines, walls and guns stand on this grid
+const SMALL := Vector2(10, 9)    # a house below this is one of the small village houses
+const MOST_POINTS := 64
+const FLOOR := 2.8               # height of one floor, near enough for choosing a building with the mouse
+
+const NEEDS := {
+	"core/game.gd": ["trench", "walls", "nests", "terrain_batch", "_terrain_owed", "collapse_fx"],
+	"modes/campaign_build.gd": ["timing", "slicing"],
+	"world/trench.gd": ["runs", "strokes", "lines", "mines", "nests", "parapets", "plan_stroke", "dig_strokes_now", "blocked_at",
+		"line_handler", "lay_line_now", "remove_line_sections", "line_crowds", "cell_of", "centre_of", "place_mine", "rebuild",
+		"can_place_nest", "plan_job", "finish_works", "remove_nest", "stake_sandbags", "parapet_near", "_cut_stroke_ground"],
+	"world/trench_runs.gd": ["sdf", "remove_run"],
+	"world/trench_brush.gd": ["make", "ok_stretches", "pit_ring", "dugout_box", "style_named", "length_of", "resample", "dense", "ok_runs"],
+	"world/wall_net.gd": ["can_place", "raise_wall", "demolish", "has"],
+	"world/ditch_line.gd": [],
+	"world/arena.gd": ["boxes", "buildings", "frames", "blocks", "craters", "half", "next_house_look", "_no_build", "way", "upper_slots",
+		"_spawn_building", "raise_block", "fit_refusal", "ground_free", "building_at", "box_indices_in", "remove_box", "index_now",
+		"_recull_planting_within"],
+	"world/village_house.gd": ["deal", "orient"],
+	"world/building_frame.gd": ["state"],
+	"world/panel_damage.gd": ["fall_now"],
+	"world/crater_field.gd": ["stamp", "clear_all"],
+	"world/gen_ruins.gd": ["scar"],
+}
+## What only looking around needs.
+const LOOK_NEEDS := {"world/terraces.gd": ["y_at", "ray_ground"], "core/game.gd": ["camera", "look_at_ground", "set_showcase_view", "_cam_yaw"]}
+const GAME_NEEDS := ["rebuild_terrain", "rebuild_terrain_owed", "_collapse_building"]
+const VALUES := {
+	"world/front_works.gd": {"Kind": ["FIRE", "COMMS", "SAP", "PIT", "DUGOUT"]},
+	"world/building_frame.gd": {"State": ["FALLEN"]},
+}
+
+var field                        # field.gd: the way to the game
+var map_data                     # format/map_data.gd
+
+var _teams := {}                 # side -> team
+var _arena                       # the ground that `_built` belongs to
+var _built := {}                 # id -> {entry, state, why} and what came of it, see the _lay_... functions
+var _followed := Vector3.INF     # where the game's camera was sent last: x, z and how wide
+var _game_was := {}              # what was switched in the game while we build
+
+
+func setup(field_, map_data_) -> void:
+	field = field_
+	map_data = map_data_
+
+
+func missing() -> Array:
+	return field.missing(NEEDS, VALUES, GAME_NEEDS)
+
+
+func missing_for_looking() -> Array:
+	return field.missing(LOOK_NEEDS, {}, [])
+
+
+## Whether a scenario changes anything here, so that `missing` matters for it.
+static func has_work(map: Dictionary) -> bool:
+	return LAYERS.any(func(layer): return map.get(layer) is Dictionary and not map[layer].is_empty())
+
+
+# --- All of it ---------------------------------------------------------------------------------
+
+## Builds everything of this map, or what is no longer there after the field was cleared. `each` is told the
+## share that is done. Gives what came of each thing: [{"id", "state", "why"}].
+func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
+	_teams = teams
+	_look_at_ground()
+	var all := []
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				all.append([layer + "." + n, map[layer][n]])
+	if all.is_empty():
+		return []
+	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
+	var out := []
+	for i in all.size():
+		var id: String = all[i][0]
+		if not _still_there(id):
+			_open()
+			_lift(id)
+			await _lay(id, all[i][1])
+			_close()
+		out.append(told_of(id))
+		if i % 4 == 3:
+			if each.is_valid():
+				each.call(float(i + 1) / all.size())
+			await field.frames(1)
+			if not field.is_open():
+				return out
+	await settle()
+	return out
+
+
+## The entries (null: gone) of these ids have changed: takes away what was built from them and builds it anew.
+## For the walk view. Gives what came of each, also of others that had to be built again.
+func change(entries: Dictionary, teams: Dictionary) -> Array:
+	_teams = teams
+	_look_at_ground()
+	var todo := entries.duplicate()
+	_open()
+	for id in entries:
+		_lift(id)
+	for id in _built.keys():
+		# Something may fit now that didn't before, and what stands on a trench goes with it.
+		if not todo.has(id) and (_built[id].state == "refused" or _hangs_on(id, entries)):
+			todo[id] = _built[id].entry
+			_lift(id)
+	var all := todo.keys().filter(func(id): return todo[id] is Dictionary).map(func(id): return [id, todo[id]])
+	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
+	var out := []
+	for x in all:
+		await _lay(x[0], x[1])
+		out.append(told_of(x[0]))
+	for id in entries:
+		if entries[id] == null:
+			if _built.has(id):
+				out.append({"id": id, "state": "later", "why": _built[id].why})
+			else:
+				out.append({"id": id, "state": "there", "why": ""})
+	_close()
+	field.game().rebuild_terrain_owed()
+	return out
+
+
+func told_of(id: String) -> Dictionary:
+	return {"id": id, "state": _built[id].state, "why": _built[id].why} if _built.has(id) else {"id": id, "state": "refused", "why": ""}
+
+
+## Men find their ways, their cover and what they can see anew.
+func settle() -> void:
+	var g: Node = field.game()
+	g.arena.index_now()
+	g._terrain_owed.clear()
+	await g.rebuild_terrain()
+
+
+## Nothing of ours outlives the ground: with it, all of this goes. So there is only our own list to forget,
+## and a switch to put back if the game went away in the middle. The game may already have freed the ground.
+func give_back() -> void:
+	_close()
+	_built.clear()
+	_arena = null
+	_followed = Vector3.INF
+
+
+# New ground, new list.
+func _look_at_ground() -> void:
+	var now = field.game().arena
+	if not is_same(now, _arena):
+		_built.clear()
+		_arena = now
+
+
+func _turn_of(x: Array) -> int:
+	var layer: String = x[0].get_slice(".", 0)
+	return LAYERS.find(layer) * 100 + (WORKS.find(str(x[1].get("kind", ""))) if layer == "works" else 0)
+
+
+# While we build, the game does each step at once instead of over many frames, and works out ways and cover
+# once at the end instead of after every piece.
+func _open() -> void:
+	if not _game_was.is_empty():
+		return
+	var g: Node = field.game()
+	var build: GDScript = field.script("modes/campaign_build.gd")
+	_game_was = {"timing": build.timing, "slicing": build.slicing, "batch": g.terrain_batch, "dust": g.collapse_fx}
+	build.timing = false
+	build.slicing = false
+	g.terrain_batch = true
+	g.collapse_fx = null
+
+
+func _close() -> void:
+	if _game_was.is_empty():
+		return
+	var build: GDScript = field.script("modes/campaign_build.gd")
+	build.timing = _game_was.timing
+	build.slicing = _game_was.slicing
+	var g: Node = field.game()
+	if g != null and is_instance_valid(g):
+		g.terrain_batch = _game_was.batch
+		if is_instance_valid(_game_was.dust):
+			g.collapse_fx = _game_was.dust
+	_game_was = {}
+
+
+# After the field was cleared for another go: guns and sandbags are gone, trenches and buildings are not.
+func _still_there(id: String) -> bool:
+	if not _built.has(id):
+		return false
+	var b: Dictionary = _built[id]
+	if b.state != "there" or not id.begins_with("works."):
+		return true
+	return DUG.has(b.entry.kind)
+
+
+func _hangs_on(id: String, entries: Dictionary) -> bool:
+	if not id.begins_with("works.") or not str(_built[id].entry.kind) in ON_TRENCH:
+		return false
+	var here: Rect2 = map_data.bounds_of("works", _built[id].entry).grow(8.0)
+	for other in entries:
+		if other.begins_with("works."):
+			for entry in [entries[other], _built.get(other, {}).get("entry")]:
+				if entry is Dictionary and DUG.has(entry.get("kind")) and here.intersects(map_data.bounds_of("works", entry)):
+					return true
+	return false
+
+
+# --- One thing ---------------------------------------------------------------------------------
+
+func _lay(id: String, entry: Dictionary) -> void:
+	if _built.has(id):         # it couldn't be taken away, so it can't be built anew either
+		_built[id].entry = entry.duplicate(true)
+		return
+	var layer := id.get_slice(".", 0)
+	var kind := str(entry.get("kind", ""))
+	var b := {"entry": entry.duplicate(true), "state": "there", "why": ""}
+	_built[id] = b
+	var wrong := _wrong(layer, entry)
+	if wrong != "":
+		return _refuse(b, wrong)
+	match layer:
+		"changes":
+			_ruin(b, entry)
+		"buildings":
+			await _raise(b, entry)
+		"craters":
+			_crater(b, entry)
+		"works":
+			if DUG.has(kind):
+				_dig(b, entry, kind)
+			elif LAID.has(kind):
+				_lay_line(b, entry, kind)
+			else:
+				call("_lay_" + kind, b, entry)
+
+
+# The checker has looked at every scenario that is played. But one that is just being made may have anything
+# in it, and the game believes whatever it is handed.
+func _wrong(layer: String, entry: Dictionary) -> String:
+	var kinds: Array = map_data.kinds(layer)
+	if not kinds.is_empty() and not entry.get("kind") in kinds:
+		return "This version of The Scenario Box doesn't know this kind of thing."
+	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	if points.size() < (2 if map_data.shape_of(layer, entry) == "line" else 1) or points.size() > MOST_POINTS:
+		return "It has no place on the map, or too few or too many points."
+	var half: float = field.game().arena.half
+	for p in points:
+		if absf(p.x) > half or absf(p.y) > half:
+			return "This lies outside the map."
+	var fields: Dictionary = map_data.fields_of(layer, entry)
+	for f in fields:
+		if not entry.has(f):
+			if fields[f].needed and f != "side":
+				return "It has no \"%s\" yet." % str(fields[f].get("text", f)).to_lower()
+			continue
+		var values = entry[f] if fields[f].type == "size" else [entry[f]]
+		if not values is Array or fields[f].type == "size" and values.size() != 2:
+			return "Its size can't be read."
+		for i in values.size() if fields[f].has("least") else 0:
+			var least = fields[f].least[i] if fields[f].least is Array else fields[f].least
+			var most = fields[f].most[i] if fields[f].most is Array else fields[f].most
+			if not (values[i] is int or values[i] is float) or not (values[i] >= least and values[i] <= most):
+				return "\"%s\" has to be between %s and %s." % [fields[f].get("text", f), least, most]
+	return ""
+
+
+# Takes away what was built from an entry. If the game has no way back, it stays in the list as "later".
+func _lift(id: String) -> void:
+	if not _built.has(id):
+		return
+	var b: Dictionary = _built[id]
+	if b.state == "later":
+		return
+	if b.state == "refused" or not b.has("lift") or b.lift.call(b):
+		_built.erase(id)
+		return
+	b.state = "later"
+	b.why = "This shows only after the map is built again."
+
+
+func _refuse(b: Dictionary, why: String) -> void:
+	b.state = "refused"
+	b.why = why
+
+
+## Why a new thing doesn't fit here, or "". Changes nothing. For the picture under the pointer.
+func fits(layer: String, entry: Dictionary) -> String:
+	var kind := str(entry.get("kind", ""))
+	if layer == "buildings":
+		return _no_room(entry)
+	if layer != "works":
+		return ""
+	if kind == "gun_nest":
+		return "" if _trench().can_place_nest(_cell(_at(entry)), true) else NO_GUN
+	if kind in ["foxhole", "dugout"]:
+		return _no_hole(entry, kind)
+	var half: float = field.game().arena.half - 6.0
+	for p in map_data.points_of(layer, entry):
+		if absf(p.x) > half or absf(p.y) > half:
+			return "This is too close to the edge of the map."
+	return ""
+
+
+# --- Small helpers -----------------------------------------------------------------------------
+
+func _trench():
+	return field.game().trench
+
+
+func _brush() -> GDScript:
+	return field.script("world/trench_brush.gd")
+
+
+static func _at(entry: Dictionary) -> Vector2:
+	return Vector2(entry.at[0], entry.at[1])
+
+
+static func _in_3d(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y)
+
+
+func _cell(p: Vector2) -> Vector2i:
+	return _trench().cell_of(_in_3d(p))
+
+
+# Where the enemy is.
+func _front(entry: Dictionary) -> Vector2:
+	var a: float = deg_to_rad(map_data.facing_of(entry))
+	return Vector2(sin(a), -cos(a))
+
+
+func _team(entry: Dictionary) -> int:
+	return _teams.get(entry.get("side"), 0)
+
+
+func _line(entry: Dictionary) -> PackedVector2Array:
+	return map_data.points_of("works", entry)
+
+
+# Points along a line, this far apart, with both ends.
+func _along(entry: Dictionary, step: float) -> PackedVector2Array:
+	return _brush().resample(_line(entry), step)
+
+
+# --- Trenches ----------------------------------------------------------------------------------
+
+func _dig(b: Dictionary, entry: Dictionary, kind: String) -> void:
+	var t = _trench()
+	var brush := _brush()
+	var number: int = field.value("world/front_works.gd", "Kind", DUG[kind])
+	var front := _front(entry)
+	var lines := []
+	if entry.has("at"):
+		var why := _no_hole(entry, kind)
+		if why != "":
+			return _refuse(b, why)
+		lines = [brush.pit_ring(_at(entry)) if kind == "foxhole" else brush.dugout_box(_at(entry), front.orthogonal())]
+	else:
+		var made: Dictionary = brush.make(_line(entry), brush.style_named(STYLES.get(entry.get("shape"), "drawn")), front, t.runs)
+		if not made.get("ok", false):
+			return _refuse(b, "This trench is too short. It needs at least 4 metres.")
+		lines = brush.ok_stretches(made.line, number, t, t.runs, field.game().arena.half)
+		if lines.is_empty():
+			return _refuse(b, "There is no room for this trench. Buildings, roads, rock or water are in the way.")
+		_say_if_partly(b, lines, brush.length_of(made.line))
+	b.strokes = []
+	for line in lines:
+		var id: int = t.plan_stroke(line, number, front, _team(entry))
+		if id != 0:
+			b.strokes.append(id)
+	if b.strokes.is_empty():
+		return _refuse(b, "The game couldn't dig this trench.")
+	t.dig_strokes_now(b.strokes, true)
+	b.lift = _fill
+
+
+func _no_hole(entry: Dictionary, kind: String) -> String:
+	var t = _trench()
+	var at := _at(entry)
+	var reach := 1.5 if kind == "foxhole" else 2.5
+	if t.blocked_at(_in_3d(at), reach):
+		return "Something stands here, or the ground is a road, rock or water."
+	# A dugout may touch a trench, because its way in lies there.
+	if t.runs.sdf(at.x, at.y) < (reach + 1.0 if kind == "foxhole" else 0.0):
+		return "There already is a trench here."
+	var half: float = field.game().arena.half - 6.0
+	return "This is too close to the edge of the map." if absf(at.x) > half or absf(at.y) > half else ""
+
+
+func _say_if_partly(b: Dictionary, lines: Array, wanted: float) -> void:
+	var got := 0.0
+	for line in lines:
+		got += _brush().length_of(line)
+	if got < wanted * 0.9:
+		b.why = "Only part of it fits here: %d of %d metres." % [roundi(got), roundi(wanted)]
+
+
+# The game never fills a trench in, so look whether it worked.
+func _fill(b: Dictionary) -> bool:
+	var t = _trench()
+	var ground := Rect2()
+	var middles := []
+	for id in b.strokes:
+		var s = t.strokes.get(id)
+		if s == null:
+			continue
+		middles.append(s.line[s.line.size() / 2] if not b.entry.has("at") else _at(b.entry))
+		var r: Rect2 = t.runs.remove_run(s.ri)
+		t.strokes.erase(id)
+		if r.has_area():
+			ground = r if not ground.has_area() else ground.merge(r)
+	if ground.has_area():
+		t._cut_stroke_ground(ground, true)
+	# Another trench may cross this one just there, so one filled spot is enough.
+	return middles.is_empty() or middles.any(func(p): return t.runs.sdf(p.x, p.y) > 0.0)
+
+
+# --- Wire, traps, ditches, nets ----------------------------------------------------------------
+
+func _lay_line(b: Dictionary, entry: Dictionary, kind: String) -> void:
+	var t = _trench()
+	var team := _team(entry)
+	var job: String = LAID[kind]
+	if job == "":
+		job = str(field.script("world/ditch_line.gd").get_script_constant_map().get("JOB", ""))
+	var how = t.line_handler(job)
+	if how == null:
+		return _refuse(b, "This version of Defilade can't lay this.")
+	var made: Dictionary = how.layout(_line(entry), team, {"front": _front(entry), "rows": 1})
+	var dense: PackedVector2Array = _brush().dense(made.line)
+	if dense.size() < 2:
+		return _refuse(b, "This line is too short.")
+	var good: PackedByteArray = how.check(dense, team, made) if how.get_method_argument_count("check") > 2 else how.check(dense, team)
+	var lines := []
+	b.lines = []
+	for r in _brush().ok_runs(good, dense, 1.8):
+		var line: PackedVector2Array = _brush().resample(dense.slice(r.x, r.y + 1), 1.0)
+		var id: int = t.lay_line_now(line, job, team, {"front": _front(entry), "rows": 1})
+		if id == 0:
+			continue
+		if t.lines[id].laid.has(1):
+			lines.append(line)
+			b.lines.append(id)
+	if lines.is_empty():
+		return _refuse(b, "A net needs a trench of the same side under it." if kind == "net" else "There is no room for this line. Buildings, roads, trenches or other works are in the way.")
+	_say_if_partly(b, lines, _brush().length_of(made.line))
+	b.lift = _take_line
+
+
+func _take_line(b: Dictionary) -> bool:
+	var t = _trench()
+	var all := []
+	for id in b.lines:
+		if t.lines.has(id):
+			for k in t.lines[id].laid.size():
+				all.append([id, k])
+	t.remove_line_sections(all, true)
+	return true
+
+
+# --- What stands on the grid -------------------------------------------------------------------
+
+func _lay_mines(b: Dictionary, entry: Dictionary) -> void:
+	var t = _trench()
+	var back := -_front(entry) * GRID
+	var wanted := {}
+	for row in clampi(int(entry.get("rows", 2)), 1, 5):
+		for p in _along(entry, GRID):
+			wanted[_cell(p + back * row)] = true
+	b.cells = wanted.keys().filter(func(c): return t.place_mine(c, _team(entry)))
+	t.rebuild()
+	if b.cells.is_empty():
+		return _refuse(b, "There is no room for mines here.")
+	if b.cells.size() < wanted.size() * 0.9:
+		b.why = "Only %d of %d mines fit here." % [b.cells.size(), wanted.size()]
+	b.lift = _take_mines
+
+
+func _take_mines(b: Dictionary) -> bool:
+	for c in b.cells:
+		_trench().mines.erase(c)
+	_trench().rebuild()
+	return true
+
+
+func _lay_wall(b: Dictionary, entry: Dictionary) -> void:
+	var walls = field.game().walls
+	var way := steps(_along(entry, GRID * 0.25), _cell)
+	b.cells = way.filter(func(c): return walls.can_place(c) and walls.raise_wall(c, _team(entry)))
+	if b.cells.is_empty():
+		return _refuse(b, "There is no room for a wall here.")
+	if b.cells.size() < way.size() * 0.9:
+		b.why = "Only %d of %d pieces of the wall fit here." % [b.cells.size(), way.size()]
+	b.lift = _take_wall
+
+
+## The cells a line goes through, without going over a corner, so that a wall has no gaps.
+static func steps(line: PackedVector2Array, cell: Callable) -> Array:
+	var out := []
+	for p in line:
+		var c: Vector2i = cell.call(p)
+		if not out.is_empty():
+			var last: Vector2i = out[-1]
+			if c.x != last.x and c.y != last.y and not Vector2i(c.x, last.y) in out:
+				out.append(Vector2i(c.x, last.y))
+		if not c in out:
+			out.append(c)
+	return out
+
+
+func _take_wall(b: Dictionary) -> bool:
+	for c in b.cells:
+		field.game().walls.demolish(c)
+	return true
+
+
+const NO_GUN := "There is no room for a machine gun here."
+
+func _lay_gun_nest(b: Dictionary, entry: Dictionary) -> void:
+	var t = _trench()
+	var g: Node = field.game()
+	var c := _cell(_at(entry))
+	var front := _front(entry)
+	var before: Array = g.nests.duplicate()
+	if not t.can_place_nest(c, true) or not t.plan_job(c, "hmg", _team(entry), {"yaw": atan2(front.x, front.y)}, true):
+		return _refuse(b, NO_GUN)
+	t.finish_works([c])
+	var made: Array = g.nests.filter(func(n): return not n in before)
+	if made.is_empty():
+		return _refuse(b, NO_GUN)
+	b.nests = made
+	b.lift = _take_nest
+
+
+func _take_nest(b: Dictionary) -> bool:
+	var t = _trench()
+	for n in b.nests:
+		if not is_instance_valid(n):
+			continue
+		field.game().nests.erase(n)
+		var c = t.nests.find_key(n)
+		if c == null or not t.remove_nest(c):
+			n.queue_free()
+	return true
+
+
+func _lay_sandbags(b: Dictionary, entry: Dictionary) -> void:
+	var t = _trench()
+	var before: Array = t.parapets.duplicate()
+	var at := _in_3d(_at(entry))
+	var c: Vector2i = t.stake_sandbags(at, _team(entry)) if t.parapet_near(at, 1.5) == null else t.NONE
+	if c != t.NONE:
+		t.finish_works([c])
+	b.bags = t.parapets.filter(func(x): return not x in before)
+	if b.bags.is_empty():
+		return _refuse(b, "Sandbags need a fire trench right beside them, with a free edge.")
+	b.lift = _take_bags
+
+
+func _take_bags(b: Dictionary) -> bool:
+	for x in b.bags:
+		if is_instance_valid(x):
+			x.release()
+			x.queue_free()
+	return true
+
+
+# --- Craters -----------------------------------------------------------------------------------
+
+func _crater(b: Dictionary, entry: Dictionary) -> void:
+	field.game().arena.craters.stamp(_in_3d(_at(entry)), float(entry.get("radius", 4)), 1.0)
+	b.lift = _take_crater
+
+
+# The marks can only be wiped away all together. So put back those of the map, then ours.
+func _take_crater(b: Dictionary) -> bool:
+	var craters = field.game().arena.craters
+	craters.clear_all()
+	field.script("world/gen_ruins.gd").scar(field.game())
+	for id in _built:
+		var other: Dictionary = _built[id]
+		if id.begins_with("craters.") and not is_same(other, b):
+			craters.stamp(_in_3d(_at(other.entry)), float(other.entry.get("radius", 4)), 1.0)
+	return true
+
+
+# --- Buildings ---------------------------------------------------------------------------------
+
+func _raise(b: Dictionary, entry: Dictionary) -> void:
+	var why := _no_room(entry)
+	if why != "":
+		return _refuse(b, why)
+	var arena = field.game().arena
+	var r: Rect2 = map_data.footprint(entry)
+	var size: Vector2 = map_data.size_of(entry)
+	var kind := str(entry.kind)
+	var seed_ := maxi(1, int(entry.get("seed", 1)))
+	var floors := int(entry.get("floors", 5 if kind == "block" else 1))
+	for i in arena.box_indices_in(r):
+		if _is_in_way(arena.boxes[i], r):
+			arena.remove_box(i)
+	var children: Array = arena.get_children()
+	b.boxes = [arena.boxes.size(), 0]
+	b.index = arena.buildings.size()
+	var slots: int = arena.upper_slots.size()
+	var front := _front(entry)
+	if kind == "block":
+		await arena.raise_block(r, floors, seed_, front.x + front.y > 0.0)
+	else:
+		if kind == "house" and (size.x < SMALL.x or size.y < SMALL.y):
+			arena.next_house_look = {"vhouse": _small_house(entry, size, seed_)}
+		await arena._spawn_building(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn")
+		arena.next_house_look = {}
+	if arena.buildings.size() != b.index + 1:
+		return _refuse(b, "The game couldn't put up this building.")
+	b.boxes[1] = arena.boxes.size()
+	b.slots = arena.upper_slots.slice(slots)
+	b.nodes = arena.get_children().filter(func(n): return not n in children)
+	b.keep = r
+	arena._recull_planting_within(r.grow(1.0))
+	b.lift = _take_building
+	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
+	b.boxes[1] = arena.boxes.size()          # with the rubble
+	b.nodes = arena.get_children().filter(func(n): return not n in children)
+
+
+# The game knows its houses by their number, so the place in its list stays, as for one that has fallen.
+func _take_building(b: Dictionary) -> bool:
+	var arena = field.game().arena
+	for i in range(b.boxes[0], b.boxes[1]):
+		arena.remove_box(i)
+	var house = arena.buildings[b.index]
+	house.fallen = true
+	house.wings.clear()
+	house.upper_slots.clear()
+	arena.frames[b.index] = null
+	arena.upper_slots = arena.upper_slots.filter(func(s): return not s in b.slots)
+	arena.blocks = arena.blocks.filter(func(x): return not x in b.nodes)
+	for list in [arena._no_build, arena.way.keep if arena.way != null else []]:
+		for i in range(list.size() - 1, -1, -1):
+			if b.keep.grow(1.0).encloses(list[i]):
+				list.remove_at(i)
+	for n in b.nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	arena._recull_planting_within(b.keep.grow(1.0))
+	return true
+
+
+# 0 north, 1 south, 2 west, 3 east.
+static func _side_number(front: Vector2) -> int:
+	if absf(front.x) > 0.5:
+		return 2 if front.x < 0.0 else 3
+	return 0 if front.y < 0.0 else 1
+
+
+# One of the many small houses, made to fit the size in the scenario.
+func _small_house(entry: Dictionary, size: Vector2, seed_: int) -> Dictionary:
+	var look: Dictionary = field.script("world/village_house.gd").deal(seed_, size.x, size.y, 1 if seed_ % 2 else -1)
+	if look.is_empty():
+		return look
+	look.w = size.x - look.vd
+	look.d = size.y
+	var front := _front(entry).round()
+	field.script("world/village_house.gd").orient(look, Vector2(1, 0) if front.x == 0.0 else Vector2(0, 1), -front)
+	return look
+
+
+func _no_room(entry: Dictionary) -> String:
+	var g: Node = field.game()
+	var r: Rect2 = map_data.footprint(entry)
+	var why: String = g.arena.fit_refusal(_in_3d(r.get_center()), r.size)
+	for x in [["off", "This is too close to the edge of the map."], ["a road", "This building would stand on a road."],
+			["a start", "This is too close to where a side starts."], ["a flag", "This is too close to a point both sides fight for."]]:
+		if why.begins_with(x[0]):
+			return x[1]
+	if why != "":
+		return "This is too close to another building or a place that is kept free."
+	if not g.arena.ground_free(r, 0.3, true):
+		return "The ground isn't free here. Water, rock or a kept place is in the way."
+	for i in g.arena.box_indices_in(r):
+		var box: Dictionary = g.arena.boxes[i]
+		if box.get("fixed", false) and _is_in_way(box, r):
+			return "Something solid already stands here."
+	var t = g.trench
+	for i in ceili(r.size.x / 1.5) + 1:
+		for k in ceili(r.size.y / 1.5) + 1:
+			var p := (r.position + Vector2(i, k) * 1.5).min(r.end)
+			if t.runs.sdf(p.x, p.y) < 0.8 or t.line_crowds(p, 1.0) or t.mines.has(_cell(p)) or t.nests.has(_cell(p)):
+				return "A trench or other work is in the way."
+	return ""
+
+
+static func _is_in_way(box: Dictionary, r: Rect2) -> bool:
+	if box.get("dead", false):
+		return false
+	return r.intersects(Rect2(box.center.x - box.size.x * 0.5, box.center.z - box.size.z * 0.5, box.size.x, box.size.z))
+
+
+# --- Bringing buildings down -------------------------------------------------------------------
+
+func _ruin(b: Dictionary, entry: Dictionary) -> void:
+	var arena = field.game().arena
+	var house = arena.building_at(_in_3d(_at(entry)), 0.0)
+	if house == null:
+		return _refuse(b, "There is no building here any more. Has the map changed?")
+	var damage := int(entry.get("damage", 100))
+	if damage <= 0:
+		return
+	_bring_down(arena.buildings.find(house), damage, 1 + absi(int(house.centre.x) * 31 + int(house.centre.z)))
+	b.lift = func(_b): return false       # nothing puts a ruined building up again
+
+
+# Only blocks can lose a part. Everything else falls as a whole.
+func _bring_down(i: int, damage: int, seed_: int) -> void:
+	if i < 0 or damage <= 0:
+		return
+	var g: Node = field.game()
+	for block in g.arena.blocks:
+		if is_same(block.building, g.arena.buildings[i]):
+			var left := floors_left(block.layout.sections.size(), block.storeys, damage, seed_)
+			for section in left.size():
+				if left[section] < block.storeys:
+					block.damage.fall_now(section, left[section])
+			return
+	if g.arena.frames[i] != null:
+		g.arena.frames[i].state = field.value("world/building_frame.gd", "State", "FALLEN")
+		g._collapse_building(i, null)
+
+
+## How many floors each section of a block keeps, so that about `damage` percent of all is gone. The same
+## numbers give the same ruin, on every PC.
+static func floors_left(sections: int, floors: int, damage: int, seed_: int) -> Array:
+	var left := []
+	left.resize(sections)
+	left.fill(floors)
+	var gone := roundi(sections * floors * clampi(damage, 0, 100) / 100.0)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_
+	var from := dice.randi_range(0, 1) * (sections - 1)     # it is worst at one end
+	for n in gone:
+		var best := 0
+		var most := -INF
+		for s in sections:
+			var weight: float = left[s] - absi(s - from) * 1.3 + dice.randf() * 0.8
+			if left[s] > 0 and weight > most:
+				most = weight
+				best = s
+		left[best] -= 1
+	return left
+
+
+# --- Looking at what stands --------------------------------------------------------------------
+
+## How high the ground is there: the top of a hill, or 0.
+func ground_at(p: Vector2) -> float:
+	return field.script("world/terraces.gd").y_at(_in_3d(p))
+
+
+## Where a ray meets the ground, or INF.
+func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
+	var hill: Vector3 = field.script("world/terraces.gd").ray_ground(from, way)
+	if hill != Vector3.INF:
+		return hill
+	return from + way * (from.y / -way.y) if way.y < -0.002 and from.y > 0.0 else Vector3.INF
+
+
+## Grass, snow and shadows are drawn around the game's own camera. So it comes along with ours.
+func follow(p: Vector2, wide: float) -> void:
+	var to := Vector3(p.x, wide, p.y)
+	if _followed != Vector3.INF and _followed.distance_to(to) < 2.0:
+		return
+	_followed = to
+	field.game().look_at_ground(_in_3d(p))
+	field.game().set_showcase_view(wide, field.game()._cam_yaw)
+
+
+## The building of the map at a point, in the words of the survey, or {}. Buildings we added aren't among them.
+func house_at(p: Vector2) -> Dictionary:
+	var arena = field.game().arena
+	var house = arena.building_at(_in_3d(p), 0.0)
+	if house == null:
+		return {}
+	var i: int = arena.buildings.find(house)
+	for id in _built:
+		if id.begins_with("buildings.") and _built[id].get("index", -1) == i:
+			return {}
+	var out := {"at": [snappedf(house.centre.x, 0.1), snappedf(house.centre.z, 0.1)], "size": [snappedf(house.rect.size.x, 0.1), snappedf(house.rect.size.y, 0.1)],
+		"facing": 0, "kind": "house", "floors": 1}
+	if house.is_church:
+		out.kind = "church"
+	elif house.is_barn:
+		out.kind = "barn"
+	for block in arena.blocks:
+		if is_same(block.building, house):
+			out.kind = "block"
+			out.floors = block.storeys
+	return out
+
+
+## Whether both points are in one building.
+func is_same_house(a: Vector2, b: Vector2) -> bool:
+	var arena = field.game().arena
+	if a.distance_to(b) < 2.0:
+		return true
+	var house = arena.building_at(_in_3d(a), 0.0)
+	return house != null and is_same(house, arena.building_at(_in_3d(b), 0.0))
+
+
+## How high a building of a scenario is, about.
+static func height_of(entry: Dictionary) -> float:
+	if int(entry.get("damage", 0)) >= 100:
+		return 1.5
+	if entry.get("kind") == "block":
+		return FLOOR * int(entry.get("floors", 5)) + 1.0
+	return 12.0 if entry.get("kind") == "church" else 6.0

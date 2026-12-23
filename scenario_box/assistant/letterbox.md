@@ -53,6 +53,6 @@ Speak of people and places, not of ids and JSON. Never invent a word: `words` ha
   ] } }
 ```
 
-A trigger can also be sent as text, `{ "script": "event(...)" }` in place of a `put`, and read with `read` and `"script": true`. The guide's chapter "Triggers as a script" says how.
+A trigger can also be sent as text, `{ "script": "event(...)" }` in place of a `put`, and read with `read` and `"script": true`. The guide's chapter "Events as a script" says how.
 
 Everything a mission can hold is in `GUIDE.md`, with every word at its end.

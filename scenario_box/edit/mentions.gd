@@ -7,10 +7,8 @@ extends RefCounted
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
-const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people", "posts"]}
+const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people"]}
 const FIELDS := {
-	"places": {"around": "who", "seen_by": "group"},
-	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"seats": {"side": "side", "if_empty": "seat"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
 	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},
@@ -20,6 +18,10 @@ const FIELDS := {
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"places": {"around": "who", "seen_by": "group"},
 }
+## The same for a dry run, which lies in a file of its own.
+const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
+	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"]}
+const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals"}
 const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
 
@@ -108,6 +110,32 @@ func _steps(list: Variant, at: String, deep: int) -> void:
 				_fields(own.blanks, step, "%s.%d" % [at, i])
 			continue
 		_word(_w.steps, step, "%s.%d" % [at, i], deep)
+
+
+## The dry run with the new name in place of the old one. The same as before if it doesn't name this one.
+static func renamed_in_dry_run(plan: Dictionary, part: String, old: String, new: String) -> Dictionary:
+	var out := plan.duplicate(true)
+	for x in out.then if out.get("then") is Array else []:
+		if x is Dictionary:
+			for f in IN_DRY_RUN:
+				if part in IN_DRY_RUN[f] and x.get(f) is String and x[f] == old:
+					x[f] = new
+	if out.get("expect") is Dictionary:
+		for f in EXPECTED:
+			var value = out.expect.get(f)
+			if EXPECTED[f] != part:
+				continue
+			if value is Array:
+				out.expect[f] = value.map(func(n: Variant) -> Variant: return new if n is String and n == old else n)
+			elif value is String and value == old:
+				out.expect[f] = new
+	var keys: String = {"talks": "answers", "seats": "seats"}.get(part, "")
+	if out.get(keys) is Dictionary and out[keys].has(old):
+		var with_new := {}
+		for n in out[keys]:
+			with_new[new if n is String and n == old else n] = out[keys][n]
+		out[keys] = with_new
+	return out
 
 
 func _condition(c: Variant, at: String, deep: int) -> void:

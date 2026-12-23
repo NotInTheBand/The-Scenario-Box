@@ -128,6 +128,44 @@ func opened_mission():
 	return e
 
 
+func test_mentions_follow_posts_and_moving_places() -> void:
+	var m := mission()
+	m.posts = {"command": {"side": "east", "held_by": ["riker", "voss"], "leads": ["guard", "patrol"]}}
+	m.places.riker_spot = {"around": "riker", "radius": 30}
+	m.places.last_seen = {"seen_by": "patrol", "radius": 40}
+	m.events.headless = {"when": {"any": [{"vacant": "command"}, {"held": "command", "by": "voss"}]}, "do": [{"order": "patrol", "do": "attack", "place": "riker_spot"}]}
+	m.events.sees = {"when": {"notices": "patrol", "what": "squad"}, "do": [{"warn": ["guard"], "about": "$seen"}]}
+	var e = opened(m)
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	for pair in [["people.riker", "boss"], ["groups.guard", "watch"], ["groups.patrol", "walkers"], ["posts.command", "lead"], ["places.riker_spot", "boss_spot"]]:
+		same(e.rename(pair[0], pair[1]), "%s.%s" % [pair[0].get_slice(".", 0), pair[1]], "%s can be renamed" % pair[0])
+	same(e.entry("posts.lead"), {"side": "east", "held_by": ["boss", "voss"], "leads": ["watch", "walkers"]}, "a post follows its people and groups")
+	same(e.entry("places.boss_spot").around, "boss", "a place around somebody follows")
+	same(e.entry("places.last_seen").seen_by, "walkers", "and one that shows what somebody saw")
+	same(e.entry("events.headless"), {"when": {"any": [{"vacant": "lead"}, {"held": "lead", "by": "voss"}]}, "do": [{"order": "walkers", "do": "attack", "place": "boss_spot"}]}, "conditions about a post follow")
+	same(e.entry("events.sees"), {"when": {"notices": "walkers", "what": "squad"}, "do": [{"warn": ["watch"], "about": "$seen"}]}, "noticing and warning follow")
+
+
+func test_dry_runs_follow_new_names() -> void:
+	var m = load(HOME + "edit/mentions.gd")
+	var plan := {"scenario": "x", "note": "guard", "seats": {"guard": true}, "answers": {"guard": 1, "call": 2},
+		"then": [{"at": "1:00", "kill": "guard"}, {"at": "1:10", "notice": "guard", "what": "squad"}, {"at": "2:00", "die": "guard"}, {"at": "3:00", "put": "squad", "place": "guard"}, {"at": "3:00", "shoot_at": "guard"}, 7],
+		"expect": {"ending": "guard", "ran": ["guard", "dies"], "never": ["later"], "done": ["guard"]}}
+	var before := plan.duplicate(true)
+	var made: Dictionary = m.renamed_in_dry_run(plan, "groups", "guard", "watch")
+	same(plan, before, "the old one stays as it is")
+	same([made.then[0].kill, made.then[1].notice, made.then[2].die, made.then[3].place, made.then[4].shoot_at], ["watch", "watch", "guard", "guard", "watch"], "a group, not what else has its name")
+	same([made.expect, made.answers, made.seats, made.note], [plan.expect, plan.answers, plan.seats, plan.note], "nothing else")
+	same(m.renamed_in_dry_run(plan, "places", "guard", "p").then[3].place, "p", "a place")
+	same(m.renamed_in_dry_run(plan, "events", "guard", "e").expect, {"ending": "guard", "ran": ["e", "dies"], "never": ["later"], "done": ["guard"]}, "an event")
+	same(m.renamed_in_dry_run(plan, "goals", "guard", "g").expect.done, ["g"], "a goal")
+	same(m.renamed_in_dry_run(plan, "endings", "guard", "z").expect.ending, "z", "an ending")
+	same(m.renamed_in_dry_run(plan, "talks", "guard", "t").answers, {"t": 1, "call": 2}, "a talk, in its place")
+	for bad_plan in [{}, {"then": 3, "expect": [], "answers": "x"}, {"then": [null, []], "expect": {"ran": 4, "ending": []}}]:
+		same(m.renamed_in_dry_run(bad_plan, "events", "a", "b"), bad_plan, "a damaged one stays as it is")
+
+
 func test_every_part_can_be_edited() -> void:
 	var known: Array = load(HOME + "format/checker.gd").get_script_constant_map().PARTS.keys() + ["unit_types"]
 	var parts: Array = data.SCENARIO_LAYERS.duplicate()

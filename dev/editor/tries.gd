@@ -697,7 +697,7 @@ func riker(at: Vector2) -> Array:
 		{"put": "groups.patrol", "as": {"side": "east", "units": ["rifles", "mg"], "at": "camp"}},
 		{"put": "groups.squad", "as": {"side": "west", "units": ["rifles", "rifles"], "at": "our_start", "seat": "first"}},
 		{"put": "goals.kill_riker", "as": {"do": "destroy", "group": "guard", "text": "Find Commander Riker"}},
-		{"put": "events.alarm", "as": {"when": {"enters": "outpost", "who": "west"}, "do": [{"order": "patrol", "do": "move", "place": "outpost"}]}},
+		{"put": "events.alarm", "as": {"when": {"notices": "lookout", "what": "west"}, "do": [{"order": "patrol", "do": "move", "place": "outpost"}, {"warn": ["patrol"], "about": "$seen"}]}},
 		{"put": "events.riker_dies", "as": {"when": {"dead": "riker"}, "do": [{"order": "patrol", "do": "attack", "place": "command_post"}]}},
 	]
 
@@ -759,7 +759,7 @@ func _assistant() -> void:
 		if t.options.has("shots") and image != null:
 			image.save_png(t.options.shots.path_join("assistant-picture.png"))
 
-	got = await ask("try", {"then": [{"at": "1:00", "put": "squad", "place": "outpost"}, {"at": "3:00", "die": "riker"}, {"at": "5:00", "kill": "guard"}], "expect": {"ran": ["alarm", "riker_dies"], "ending": "won"}})
+	got = await ask("try", {"then": [{"at": "1:00", "put": "squad", "place": "outpost"}, {"at": "1:10", "notice": "lookout", "what": "squad"}, {"at": "3:00", "die": "riker"}, {"at": "5:00", "kill": "guard"}], "expect": {"ran": ["alarm", "riker_dies"], "ending": "won"}})
 	ok("a dry run plays it", got.ok and not got.text.contains("Not as expected") and got.text.contains("won"))
 	got = await ask("try", {"minutes": 3, "expect": {"never": ["alarm", "riker_dies"]}})
 	ok("and shows that nothing comes without a reason", got.ok and not got.text.contains("Not as expected"))
@@ -853,6 +853,8 @@ func _assistant() -> void:
 	w.undo()
 	ok("and comes back with one undo", not desk.is_drawn("country.woods"))
 
+	await _four_wishes(at)
+
 	var state := FileAccess.open(box.path_join("state.json"), FileAccess.WRITE)
 	state.store_string("{\"open\": true, \"by\": \"another\"}")
 	state.close()
@@ -863,6 +865,88 @@ func _assistant() -> void:
 	w.link.turn_off()
 	ok("off means nothing listens", not FileAccess.file_exists(box.path_join("state.json")) and (await ask("look")).is_empty())
 	DirAccess.remove_absolute(box.path_join("asks/ask_%d.json" % _asked))
+
+
+## The mission this was built for, wish by wish: "put some NPCs there", a commander, a lookout with a unit type of its own,
+## "these go over there when this one notices an enemy", "and a counter-attack when Commander Riker dies".
+func _four_wishes(at: Vector2) -> void:
+	for part in ["events", "groups", "people", "places", "talks", "goals", "values", "unit_types"]:
+		if edits.scenario.get(part) is Dictionary and not edits.scenario[part].is_empty():
+			edits.set_part([part], {})
+	await ask("look")
+	var spot := func(x: float, z: float) -> Array: return [at.x + x, at.y + z]
+	var wishes := {
+		"Commander Riker and his guard": [
+			{"put": "places.command_post", "as": {"at": spot.call(0, 0), "radius": 25}},
+			{"put": "places.our_start", "as": {"at": [at.x * 0.3, at.y * 0.3], "radius": 30}},
+			{"put": "people.riker", "as": {"name": "Commander Riker", "side": "east", "soldier": true, "skill": "veteran", "leader": true, "sign": "when_noticed"}},
+			{"put": "groups.guard", "as": {"side": "east", "units": ["rifles:6"], "at": "command_post", "people": ["riker"], "owner": "story", "order": {"do": "hold", "place": "command_post"}}},
+			{"put": "groups.squad", "as": {"side": "west", "units": ["rifles", "rifles"], "at": "our_start", "seat": "first"}},
+			{"put": "goals.kill_riker", "as": {"do": "story", "text": "Find Commander Riker"}}],
+		"Three lookouts who see far, and a patrol": [
+			{"put": "unit_types.watchers", "as": {"from": "rifles", "name": "Watchers", "men": ["rifleman", "rifleman", "rifleman"], "sight": 140}},
+			{"put": "places.outpost", "as": {"at": spot.call(-150, 20), "radius": 40}},
+			{"put": "places.camp", "as": {"at": spot.call(120, -60), "radius": 30}},
+			{"put": "groups.lookout", "as": {"side": "east", "units": ["watchers"], "at": "outpost", "owner": "story", "order": {"do": "hold", "place": "outpost"}}},
+			{"put": "groups.patrol", "as": {"side": "east", "units": ["rifles"], "at": "camp", "owner": "story"}}],
+		"The patrol comes when the lookout notices an enemy": [
+			{"script": "event(\"lookout_sees\", {\n  when = notices(\"lookout\", \"west\"),\n  run = function(e)\n    warn({ \"patrol\" }, e.seen)\n    order(\"patrol\", \"move\", \"outpost\")\n  end,\n})"}],
+		"A counter-attack when Commander Riker dies": [
+			{"put": "places.reserve_camp", "as": {"at": spot.call(260, 80), "radius": 30}},
+			{"put": "groups.reserve", "as": {"side": "east", "units": ["rifles", "rifles"], "at": "reserve_camp", "owner": "story", "waits": true}},
+			{"put": "goals.beat_reserve", "as": {"do": "destroy", "group": "reserve", "waits": true, "text": "Beat back the counter-attack"}},
+			{"put": "events.riker_dies", "as": {"when": {"dead": "riker"}, "do": [{"start": "beat_reserve"}, {"finish": "kill_riker"}, {"send": "reserve"}, {"order": "reserve", "do": "attack", "place": "command_post"}]}}],
+	}
+	var first: int = w.link.tools.made.size()
+	var good := true
+	for what in wishes:
+		var got := await ask("change", {"what": what, "wish": what, "do": wishes[what]})
+		if got.get("ok") != true:
+			print("        refused: ", got.get("text"))
+			good = false
+	ok("the whole mission comes from four wishes", good and w.link.tools.made.size() == first + 4)
+	var through := {"then": [{"at": "1:00", "put": "squad", "place": "outpost"}, {"at": "1:10", "notice": "lookout", "what": "squad"}, {"at": "4:00", "die": "riker"}, {"at": "8:00", "kill": "reserve"}],
+		"expect": {"ran": ["lookout_sees", "riker_dies"], "done": ["kill_riker", "beat_reserve"], "ending": "won"}}
+	var got := await ask("try", through)
+	ok("it plays from the lookout to the counter-attack and its end", got.ok and not got.text.contains("Not as expected") and got.text.contains("reserve: attack command_post"))
+	got = await ask("try", {"minutes": 5, "expect": {"never": ["lookout_sees", "riker_dies"]}})
+	ok("and nothing of it happens by itself", got.ok and not got.text.contains("Not as expected"))
+
+	var before: String = JSON.stringify(edits.scenario)
+	await t.key(KEY_2, true)
+	await layer("triggers")
+	var shown := true
+	for id in ["events.lookout_sees", "events.riker_dies"]:
+		desk.choose([id])
+		for view in ["lines", "nodes", "script"]:
+			sheet.show_as(view)
+			await t._wait(0.05)
+			shown = shown and sheet.view == view and sheet.id == id
+			if id == "events.lookout_sees":
+				await t.shot("assistant-sees-" + view)
+	ok("both triggers show as sentences, nodes and script, and none of it changes the mission", shown and JSON.stringify(edits.scenario) == before)
+	sheet.show_as("lines")
+	await escape(3)
+	await t.key(KEY_1, true)
+
+	# Each wish alone, while the others stay.
+	var had := {}
+	for i in range(3, -1, -1):
+		var one: Dictionary = w.link.tools.made[first + i]
+		var was: String = JSON.stringify(edits.scenario)
+		got = await ask("take_back", {"step": one.step})
+		var left := true
+		for id in one.ids:
+			left = left and edits.entry(id) == null
+		had[i] = got.get("ok") == true and left
+		# The last one is simply undone, so it comes back with redo.
+		if i == 3:
+			w.redo()
+		else:
+			w.undo()
+		had[i] = had[i] and JSON.stringify(edits.scenario) == was
+		await ask("look")
+	ok("each of the four can be taken back alone", had.values() == [true, true, true, true])
 
 
 func _bad_asks() -> void:

@@ -156,7 +156,7 @@
     {
       "name": "change",
       "title": "Change the mission",
-      "description": "Changes the open mission, all of the list or nothing, as one step that your person can undo. The checker runs first: if a new error would come in, nothing changes and you are told how to mend it. Each change in `do` is one of:\n{\"put\": id, \"as\": entry} makes an entry or replaces it whole.\n{\"set\": id, \"to\": {field: value}} changes only these fields, null takes one away. \"do.1.place\" is a field inside, lists count from 0.\n{\"drop\": id or ids} takes away.\n{\"move\": id or ids, \"by\": [east, south]} or \"to\": spot. {\"turn\": id or ids, \"degrees\": clockwise}.\n{\"rename\": id, \"name\": new name} also changes everything that names it.\n{\"script\": text} makes or replaces the triggers in the text and leaves all others alone. Read the chapter \"Triggers as a script\" first.\nPut everything that belongs to one wish into one call. Write texts for players directly, not as \"@key\". Look up words you aren't sure of with `words`.",
+      "description": "Changes the open mission, all of the list or nothing, as one step that your person can undo. The checker runs first: if a new error would come in, nothing changes and you are told how to mend it. Each change in `do` is one of:\n{\"put\": id, \"as\": entry} makes an entry or replaces it whole.\n{\"set\": id, \"to\": {field: value}} changes only these fields, null takes one away. \"do.1.place\" is a field inside, lists count from 0.\n{\"drop\": id or ids} takes away.\n{\"move\": id or ids, \"by\": [east, south]} or \"to\": spot. {\"turn\": id or ids, \"degrees\": clockwise}.\n{\"rename\": id, \"name\": new name} also changes everything that names it.\n{\"script\": text} makes or replaces the triggers in the text and leaves all others alone. Read the chapter \"Events as a script\" first.\nPut everything that belongs to one wish into one call. Write texts for players directly, not as \"@key\". Look up words you aren't sure of with `words`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -231,7 +231,7 @@
             "items": {
               "type": "object"
             },
-            "description": "[{\"at\": \"2:00\", \"die\": \"riker\"}, {\"at\": \"3:00\", \"kill\": \"guard\", \"leave\": 2}, {\"at\": \"1:00\", \"put\": \"squad\", \"place\": \"mill\"}]"
+            "description": "[{\"at\": \"2:00\", \"die\": \"riker\"}, {\"at\": \"3:00\", \"kill\": \"guard\", \"leave\": 2}, {\"at\": \"1:00\", \"put\": \"squad\", \"place\": \"mill\"}, {\"at\": \"1:10\", \"notice\": \"lookout\", \"what\": \"squad\"}]. Also \"shoot_at\": group, \"wound\" and \"capture\": person. Nobody notices anything unless you say so."
           },
           "answers": {
             "type": "object"

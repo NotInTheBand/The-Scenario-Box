@@ -224,6 +224,13 @@ func leave_match() -> void:
 	match_.leave()
 
 
+## The mod is being taken out while the game runs on: out of the match and out of our lobby.
+func let_go() -> void:
+	leave_match()
+	lobby.leave()
+	room.leave()
+
+
 func _match_told(message: Dictionary) -> void:
 	if message.m == "in":
 		_here = false

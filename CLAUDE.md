@@ -73,6 +73,8 @@ What to know before changing them:
 ## Battles
 
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
+- `_mod_unload` in `main.gd` runs when the mod is switched off or reloaded in a running game, and we are freed right after it. So whatever takes something from the game or the player needs a `let_go` that gives it back at once, without waiting for a frame. When the game closes it does nothing.
+- The page finds packs in the mods folders by itself, because DefiladeSE only looks at the start and on Reload Mods. Packs with a script of their own wait for DefiladeSE.
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
 - `game/field.gd` calls the game during a battle, apart from `types.gd`, `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
 - `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.

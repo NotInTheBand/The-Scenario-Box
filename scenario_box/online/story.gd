@@ -16,6 +16,7 @@ const KINDS := {
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "ink": "text"}, "look": {"place": "text", "text": "text"},
+	"sign": {"who": "text", "on": "yes"},
 	"end": {"result": "text", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
 
@@ -31,6 +32,7 @@ var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
 var _here := {}                      # id -> {"seat", "wait", "queue"}: who is in the battle
+var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _next := 0.0
 var _running := false
 
@@ -49,6 +51,7 @@ func end() -> void:
 	sides = {}
 	expected = []
 	_here = {}
+	_signs = {}
 	_next = 0.0
 
 
@@ -64,6 +67,11 @@ func is_for(message: Dictionary, seat: String) -> bool:
 func pass_on(message: Dictionary) -> void:
 	if not _running or host != 0 or not KINDS.has(message.get("m")):
 		return
+	if message.m == "sign":
+		if message.get("on") == true:
+			_signs[[message.get("who"), message.get("to")]] = message
+		else:
+			_signs.erase([message.get("who"), message.get("to")])
 	for id in _here:
 		if is_for(message, _here[id].seat):
 			_send(id, {"m": "story", "show": clean(message)})
@@ -103,7 +111,7 @@ func _send(id: int, message: Dictionary) -> void:
 
 
 func _whole(id: int) -> void:
-	for message in picture.call():
+	for message in picture.call() + _signs.values():
 		if is_for(message, _here[id].seat):
 			_here[id].queue.append({"m": "story", "show": clean(message)})
 

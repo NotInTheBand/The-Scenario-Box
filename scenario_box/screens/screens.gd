@@ -7,9 +7,14 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "tips", "manager"]
 
 var look: RefCounted
+## The lines about our mod manager, and the sheet behind them.
+var tips: RefCounted
+## The manager that is there, "" for none, and where to get it.
+var manager_version := ""
+var manager_page := ""
 
 var _scripts := {}
 var _page: CanvasLayer
@@ -18,6 +23,7 @@ var _signs: CanvasLayer
 var _ending: CanvasLayer
 var _sheet: CanvasLayer
 var _together: CanvasLayer
+var _manager: CanvasLayer
 var _entries := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
@@ -34,7 +40,42 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 		_scripts[file] = script
 	look = _scripts.look.new()
 	look.words = words
+	tips = _scripts.tips.new()
+	tips.setup(look, show_manager)
+	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
 	return true
+
+
+## What `link.gd` knows about the manager.
+func know_manager(version: String, page: String, want_tips: bool) -> void:
+	manager_version = version
+	manager_page = page
+	tips.there = version != ""
+	tips.on = want_tips
+
+
+func show_manager() -> void:
+	close_manager()
+	# As a weak reference, because the page may be filled anew meanwhile.
+	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
+	_manager = _scripts.manager.new()
+	_manager.look = look
+	_manager.tips = tips
+	_manager.version = manager_version
+	_manager.address = manager_page
+	_manager.closed.connect(func() -> void:
+		close_manager()
+		var had = before.get_ref()
+		if had != null and had.is_visible_in_tree():
+			had.grab_focus()
+		elif _page != null:
+			_page.take_focus())
+	add_child(_manager)
+
+
+func close_manager() -> void:
+	_remove(_manager)
+	_manager = null
 
 
 func show_page(entries: Array, blocked := "") -> void:
@@ -45,6 +86,8 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page = _scripts.page.new()
 		_page.look = look
 		_page.plan_script = _scripts.plan
+		_page.tips = tips
+		_page.manager.connect(show_manager)
 		_page.entries = entries
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
@@ -62,8 +105,18 @@ func show_page(entries: Array, blocked := "") -> void:
 
 
 func close_page() -> void:
+	close_manager()
 	_remove(_page)
 	_page = null
+
+
+## Chooses a scenario on the open page. `pack` is its folder.
+func choose(pack: String, scenario: String) -> void:
+	if _page == null:
+		return
+	for i in _entries.size():
+		if _entries[i].pack == pack and _entries[i].scenario == scenario:
+			_page.choose(i)
 
 
 func page_is_open() -> bool:
@@ -75,6 +128,7 @@ func show_together(entries: Array, blocked := "") -> void:
 	close_together()
 	_together = _scripts.together.new()
 	_together.look = look
+	_together.tips = tips
 	_together.entries = entries
 	_together.blocked = blocked
 	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
@@ -82,6 +136,7 @@ func show_together(entries: Array, blocked := "") -> void:
 
 
 func close_together() -> void:
+	close_manager()
 	_remove(_together)
 	_together = null
 
@@ -274,6 +329,7 @@ func _end(message: Dictionary) -> void:
 	_ending = _scripts.ending.new()
 	_ending.look = look
 	_ending.saved_war_script = _scripts.saved_war
+	_ending.tips = tips
 	_ending.ending = shown
 	_ending.chosen.connect(func(what: String) -> void:
 		var goes: bool = what in ["page", "menu"]
@@ -289,6 +345,7 @@ func _show_sheet(text: String) -> void:
 	_sheet = _scripts.sheet.new()
 	_sheet.look = look
 	_sheet.saved_war_script = _scripts.saved_war
+	_sheet.tips = tips
 	_sheet.text = text
 	_sheet.put_back.connect(func() -> void: said.emit({m = "put_back"}))
 	_sheet.closed.connect(func() -> void:

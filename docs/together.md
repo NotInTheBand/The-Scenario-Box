@@ -36,6 +36,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_id`, `sbx_title`, `sbx_print` | Pack, title, and the first 16 letters of the parcel's fingerprint |
 | `sbx_seats`, `sbx_kind` | Number of seats, and `versus` or `together` |
 | `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
+| `sbx_needs` | The mods the scenario needs, such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -87,7 +88,7 @@ If the host leaves, the lobby closes for all: nobody else's computer has the sto
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed` and `game_page`. It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 

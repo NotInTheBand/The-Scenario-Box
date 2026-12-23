@@ -8,6 +8,7 @@ extends CanvasLayer
 ##   picture            Texture2D, or missing: then a sketch is drawn from `plan` (see plan.gd)
 ##   mods               names of other mods it needs
 ##   problems           why it can't be played; empty when it can
+##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   progress           {won, times, best, endings: [{title, seen}]}, may be missing
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
@@ -20,17 +21,21 @@ signal together
 ## Only for what came from another player.
 signal keep(pack: String, yes: bool)
 signal delete(pack: String)
+## What our mod manager adds.
+signal manager
 
 const LIST_WIDE := 400.0
 
 var look: RefCounted
 var plan_script: GDScript
+var tips: RefCounted
 var entries := []
 ## Shown instead of Play when nothing can be started at all, for example after an update of the game.
 var blocked := ""
 
 var _root: Control
 var _list: VBoxContainer
+var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
 var _rows: Array[Button] = []
 var _chosen := -1
@@ -71,7 +76,10 @@ func _ready() -> void:
 	_detail = look.column()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_child(_detail)
-	all.add_child(look.gap(22))
+	all.add_child(look.gap(14))
+	_tip = tips.line("blocked" if blocked != "" else "page")
+	all.add_child(_tip)
+	all.add_child(look.gap(14))
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	var back: Button = look.button(look.say("page.back"))
@@ -81,6 +89,9 @@ func _ready() -> void:
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	var ours: Button = look.button(look.say("page.manager"))
+	ours.pressed.connect(func() -> void: manager.emit())
+	foot.add_child(ours)
 	var others: Button = look.button(look.say("page.together"))
 	others.pressed.connect(func() -> void: together.emit())
 	foot.add_child(others)
@@ -204,6 +215,8 @@ func choose(i: int) -> void:
 		_detail.remove_child(child)
 		child.queue_free()
 	_detail.add_child(_sheet(entries[i]))
+	# One line about it is enough at a time.
+	tips.rest(_tip, not (entries[i].get("lacks", []) as Array).is_empty())
 
 
 func _sheet(entry: Dictionary) -> Control:
@@ -268,6 +281,8 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(received)
 		_add_received(received, entry)
 
+	if not (entry.get("lacks", []) as Array).is_empty():
+		under.add_child(tips.line("needs"))
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
@@ -367,6 +382,9 @@ func _show_empty() -> void:
 	_list.add_child(look.label(look.say("page.empty"), 19, look.INK, 560))
 	_list.add_child(look.gap(6))
 	_list.add_child(look.paragraph(look.say("page.empty_help"), 6, 15, look.SOFT))
+	_list.add_child(look.gap(14))
+	_list.add_child(tips.line("empty", true))
+	tips.rest(_tip, true)
 
 
 func _play() -> void:
@@ -380,7 +398,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.pressed:
+	# The sheet about the manager lies over the page and has the keys.
+	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
 		return
 	var used := true
 	match event.keycode:

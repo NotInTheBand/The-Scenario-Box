@@ -18,16 +18,14 @@ var _files := []                     # [index of the mod, folder, path in it]
 var _hashes := {}                    # index -> HashingContext
 
 
-## `mods`: [{"id", "name", "version", "folder"}] of the mods that run.
+## `mods`: [{"id", "name", "version", "folder"}] of the mods that run, in load order. The list keeps that order, the code doesn't depend on it.
 func begin(mods: Array) -> void:
 	done = false
 	_begun = true
 	_mods = []
 	_files = []
 	_hashes = {}
-	var sorted := mods.duplicate()
-	sorted.sort_custom(func(a, b): return str(a.id) < str(b.id))
-	for m in sorted.slice(0, MOST_MODS):
+	for m in mods.slice(0, MOST_MODS):
 		var i := _mods.size()
 		_mods.append([str(m.id).left(64), str(m.name).left(80), str(m.version).left(24), ""])
 		_hashes[i] = HashingContext.new()
@@ -43,10 +41,13 @@ func step() -> void:
 		var f: Array = _files.pop_front()
 		_hashes[f[0]].update((f[2].to_lower() + "\n").to_utf8_buffer() + _print_of(f[1].path_join(f[2])))
 		return
-	var all := ""
 	for i in _mods.size():
 		_mods[i][3] = _hashes[i].finish().hex_encode().left(12)
-		all += "%s %s\n" % [_mods[i][0], _mods[i][3]]
+	var sorted := _mods.duplicate()
+	sorted.sort_custom(func(a, b): return a[0] < b[0])
+	var all := ""
+	for m in sorted:
+		all += "%s %s\n" % [m[0], m[3]]
 	code = all.sha256_text().left(12)
 	_hashes = {}
 	done = true

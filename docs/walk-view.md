@@ -37,7 +37,7 @@ The part of the map editor where the maker flies through the built map and digs,
 | | |
 | --- | --- |
 | W A S D or arrows, Shift | Fly, faster |
-| Q, E | Turn the camera |
+| Q, E | Down, up |
 | Right button held | Look around |
 | Wheel | Closer, further |
 | Click | Choose, or place |

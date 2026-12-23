@@ -3,7 +3,7 @@ extends RefCounted
 ## For renaming something everywhere, and for "what uses this?". What a word takes comes from words.json.
 ##
 ## of(scenario) gives [{"id": "events.alarm", "spot": "do.0.place", "to": "places.mill"}, ...]. `id` is the entry that names
-## something, or "briefing". A name inside a sum such as "=men(\"guard\") > 3" also has "from" and "letters", where it stands
+## something, or "briefing" or "lists" as a whole. A name inside a sum such as "=men(\"guard\") > 3" also has "from" and "letters", where it stands
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
@@ -51,6 +51,12 @@ func of(scenario: Dictionary) -> Array:
 	var briefing = scenario.get("briefing")
 	for i in briefing.size() if briefing is Array else 0:
 		_fields(LINE, briefing[i], str(i))
+	# A list is no entry with fields, only names of groups.
+	_id = "lists"
+	var lists = scenario.get("lists")
+	for n in lists if lists is Dictionary else {}:
+		if lists[n] is Array:
+			_see("group", lists[n], str(n), 0)
 	var out := _out
 	_s = {}
 	_out = []
@@ -178,6 +184,8 @@ func _see(kind: String, value: Variant, at: String, deep: int) -> void:
 	elif value is Dictionary:
 		if value.has("of"):             # all groups of a side
 			_see("side", value.of, at + ".of", deep + 1)
+		if value.get("list") is String and value.list != "":
+			_out.append({"id": _id, "spot": at + ".list", "to": "lists." + value.list})
 	elif value is String and value.begins_with("="):
 		_look_in_sum(value, at)
 	elif kind == "unit" and value is String:
@@ -199,6 +207,9 @@ func _part_for(kind: String, name: String) -> String:
 	for part in could:
 		if _data.layer_in(_s, part).has(name):
 			return part
+	# Where a group can stand, a list of them often can, too.
+	if "groups" in could and _s.get("lists") is Dictionary and _s.lists.has(name):
+		return "lists"
 	return could[0] if not could.is_empty() else ""
 
 

@@ -290,7 +290,7 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			online.hear(message)
 		"keep", "delete":
 			var place := _received_as(message.pack)
@@ -440,13 +440,13 @@ func _open_together() -> void:
 	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
 	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
-	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why)
+	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why, _lobby_picture)
 	online.show_again()
 
 
 # The host: the same battle as alone, only that it waits for the others and tells them the story.
 func _start_together(message: Dictionary) -> void:
-	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats})
+	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen})
 	if battle.is_ == battle.Is.IDLE:
 		return online.battle_over()
 	online.begin_host(_reader.for_play(message.scenario), message.seats)
@@ -508,8 +508,19 @@ func _packs_with(id: String) -> Array:
 
 # A picture from the pack, decoded from its bytes, never through the engine's own loading.
 func _picture(file: String) -> Texture2D:
-	var size: Vector2i = _reader.png_size(file)
-	if size.x < 1 or size.y < 1 or maxi(size.x, size.y) > _reader.MOST_PIXELS:
+	return _picture_in(_reader, file)
+
+
+# From the scenario of the lobby we are in.
+func _lobby_picture(file: String) -> Texture2D:
+	return _picture_in(online.room.reader(), file)
+
+
+func _picture_in(reader, file: String) -> Texture2D:
+	if reader == null:
+		return null
+	var size: Vector2i = reader.png_size(file)
+	if size.x < 1 or size.y < 1 or maxi(size.x, size.y) > reader.MOST_PIXELS:
 		return null
 	var image := Image.new()
-	return ImageTexture.create_from_image(image) if image.load_png_from_buffer(_reader.bytes(file)) == OK else null
+	return ImageTexture.create_from_image(image) if image.load_png_from_buffer(reader.bytes(file)) == OK else null

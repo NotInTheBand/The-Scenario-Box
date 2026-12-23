@@ -197,6 +197,7 @@ func computer(id: int, name_: String, mods := []) -> Computer:
 	r.taker = part("send/taker.gd").new(); r.taker.letters = r.letters; r.taker.parcels = r.parcels; r.taker.check = check
 	r.taker.store = part("send/store.gd").new(); r.taker.store.parcels = r.parcels; r.taker.store.home = home + "/%d" % id
 	r.notes = part("online/notes.gd").new(); r.notes.lobby = c.lobby; r.notes.letters = r.letters; r.notes.clock = func(t, speed): c.times.append([t, speed])
+	r.cast = part("online/cast.gd").new()
 	r.same = part("online/same.gd").new(); r.same.begin(mods)
 	r.manager = part("manager/link.gd"); r.page_of = func(id: String) -> int: return 57 if id == "winter" else 0
 	r.open_pack = open_pack
@@ -261,6 +262,132 @@ func test_the_whole_way() -> void:
 	is_true(g.said.size() == count, "only once")
 	h.room.match_over(); g.room.match_over(); pass_time(1.0)
 	is_true(meeting.state == "open" and not h.room.running and g.said.size() == count, "back in the lobby afterwards")
+
+
+# --- Roles ---
+
+# A host and others who have the scenario of dev/tests/roles, with `more` roles added.
+func ridge(names: Array, more := {}) -> Array:
+	var folder := home + "/ridge/roles"
+	copy(ProjectSettings.globalize_path("res://dev/tests/roles"), folder)
+	var file := folder + "/scenarios/ridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s.seats.merge(more)
+	put(file, JSON.stringify(s, "", false))
+	var h := computer(HOST, "Host")
+	h.room.open(folder, "ridge"); come_in(h, "Mira"); pass_time(0.2)
+	var out := [h]
+	for i in names.size():
+		var g := computer(i + 2, names[i]); g.packs = [folder]; come_in(g, names[i]); out.append(g); pass_time(6.0)
+	return out
+
+
+func role_in(c: Computer, seat: String) -> Dictionary:
+	return c.room.view().seats.filter(func(x): return x.seat == seat)[0]
+
+
+func test_picking_a_role() -> void:
+	var all_ := ridge(["Oskar"], {"tanks": {"side": "west", "name": "Tank platoon", "if_empty": "ai"}, "voss": {"side": "east", "name": "Colonel Voss"}})
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	is_true(h.room.seat_of(HOST) == "commander" and h.room.seat_of(2) == "scouts" and g.room.seat_of(2) == "scouts", "everybody has a role at first")
+	var r := role_in(g, "commander")
+	is_true(r.name == "Commander Riker" and r.kind == "Character" and r.about.size() == 2 and r.who == "Mira" and r.face and r.empty == "ai", "all about a role: %s" % r)
+	is_true(r.choices.size() == 1 and r.choices[0].name == "Riker brings" and r.choices[0].of[0] == {"answer": "medic", "name": "A second medic", "about": "More of the wounded come back."} and r.picks == {"brings": "medic"}, "with its choice: %s" % [r])
+	is_true(role_in(g, "scouts").troops == "Rifle squad" and role_in(g, "scouts").unit == "rifles", "troops from its groups if the maker wrote nothing: %s" % role_in(g, "scouts").troops)
+	g.room.sit("tanks"); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "tanks" and g.room.seat_of(2) == "tanks" and role_in(h, "tanks").who == "Oskar" and role_in(h, "scouts").free, "a free one")
+	g.room.sit("commander", {"brings": "gun"}); pass_time(2.0)
+	is_true(g.room.seat_of(2) == "tanks" and person(h, "Oskar").wish == "Commander Riker", "one that is taken stays with whoever has it, and the wish is shown")
+	h.room.sit("voss"); pass_time(2.0)
+	is_true(h.room.seat_of(HOST) == "voss" and meeting.members[HOST].seat.begins_with("e") and meeting.members[2].seat.begins_with("w"), "the game's seats follow the side: %s" % [meeting.members])
+	g.room.sit("commander", {"brings": "gun"}); pass_time(2.0)
+	is_true(g.room.seat_of(2) == "tanks", "the same wish again is no new one")
+	g.room.sit("commander", {"brings": "engineers"}); pass_time(2.0)
+	is_true(g.room.seat_of(2) == "commander" and role_in(h, "commander").picks.brings == "engineers", "with what they picked inside of it")
+	var list: Array = h.room.listed([{"lobby": 1, "host": "Mira", "people": 2, "state": "open", "same_game": true, "locked": false, "removed": false, "marks": meeting.data}])
+	is_true(list[0].roles == [{"side": "West", "roles": [{"name": "Commander Riker", "taken": true}, {"name": "The Quiet Ones", "taken": false}, {"name": "Tank platoon", "taken": false}]}, {"side": "East", "roles": [{"name": "Colonel Voss", "taken": true}]}], "roles in the list: %s" % [list[0].get("roles")])
+	is_true(h.room.start() == "" and h.said.back().chosen == {"brings": "engineers"} and h.said.back().seat == "voss" and h.said.back().seats == ["commander"], "into the battle with it: %s" % h.said.back())
+	g.room.sit("tanks"); meeting.members[2].marks["sbx_wish"] = g.room.cast.wish("tanks", {}); pass_time(3.0)
+	is_true(h.room.seat_of(2) == "commander", "nothing changes once it has begun")
+	h.room.match_over(); g.room.match_over(); pass_time(2.0)
+	is_true(h.room.seat_of(HOST) == "voss", "the roles stay for another round")
+
+
+func test_the_host_decides() -> void:
+	var all_ := ridge(["Oskar", "Ines"], {"tanks": {"side": "west", "name": "Tank platoon"}, "voss": {"side": "east", "name": "Colonel Voss"}})
+	var h: Computer = all_[0]; var g: Computer = all_[1]; var i: Computer = all_[2]
+	is_true(h.room.seat_of(3) == "tanks", "Ines has the third")
+	g.room.sit("scouts"); pass_time(2.0)
+	var oskar: int = person(h, "Oskar").number
+	is_true(h.room.cast_do({"do": "give", "number": oskar, "seat": "tanks"}) == "", "gives"); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "tanks" and h.room.seat_of(3) == "scouts" and i.room.seat_of(3) == "scouts", "two swap")
+	is_true(g.room.view().given == ["The Quiet Ones", "Tank platoon"] and not g.room.view().may_pick and i.room.view().given == [], "Oskar is told: %s" % [g.room.view().given])
+	g.room.sit("voss"); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "tanks" and person(h, "Oskar").wish == "Colonel Voss" and g.room.view().given == [], "a wish doesn't undo it")
+	h.room.cast_do({"do": "keep", "number": oskar, "on": false}); pass_time(2.0)
+	g.room.sit("voss", {}); g.room.sit("scouts"); pass_time(2.0); g.room.sit("voss"); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "voss" and g.room.view().may_pick, "until they may pick again")
+	h.room.cast_do({"do": "give", "number": oskar, "seat": ""}); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "" and g.room.seat_of(2) == "" and not g.room.view().may_pick and h.room.view().advice.any(func(a): return a[0] == "together.advice.no_seat"), "without a role")
+	h.room.cast_do({"do": "give", "number": oskar, "seat": "commander"}); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "commander" and h.room.seat_of(HOST) == "tanks", "and the host's own, too. Whoever loses one gets a free one")
+	h.room.cast_do({"do": "pick", "number": oskar, "choice": "brings", "answer": "gun"}); pass_time(1.0)
+	g.room.sit("commander", {"brings": "engineers"}); pass_time(2.0)
+	is_true(role_in(g, "commander").picks.brings == "gun", "also what is inside of it")
+	h.room.pick_by_host(true); pass_time(1.0)
+	i.room.sit("tanks"); pass_time(2.0)
+	is_true(i.room.view().by_host and not i.room.view().may_pick and h.room.seat_of(3) == "scouts" and person(h, "Ines").wish == "Tank platoon", "only the host gives out roles")
+	g.room.cast_do({"do": "give", "number": person(g, "Ines").number, "seat": "tanks"}); g.room.pick_by_host(false); pass_time(1.0)
+	is_true(h.room.seat_of(3) == "scouts" and h.room.view().by_host, "and nobody else")
+	meeting.members.erase(3); pass_time(1.0)
+	is_true(role_in(h, "scouts").free, "somebody who leaves makes room")
+
+
+# Two scenarios of a pack have the same fingerprint and may have roles of the same name. A wish is for one of them.
+func test_roles_of_another_scenario_of_the_pack() -> void:
+	var all_ := ridge(["Oskar"], {"tanks": {"side": "west", "name": "Tank platoon"}})
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	var folder := home + "/ridge/roles"
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/pack.json"))
+	pack.scenarios.append("valley"); put(folder + "/pack.json", JSON.stringify(pack, "", false))
+	put(folder + "/scenarios/valley.json", FileAccess.get_file_as_string(folder + "/scenarios/ridge.json"))
+	h.room.choose(folder, "ridge"); g.packs = []; pass_time(12.0); g.room.taker.yes(); pass_time(12.0)
+	g.room.sit("tanks"); pass_time(2.0)
+	is_true(g.room.seat_of(2) == "tanks", "wished for in the first: %s" % g.room.seat_of(2))
+	h.room.choose(folder, "valley"); pass_time(12.0)
+	is_true(g.room.scenario == "valley" and g.room.seat_of(2) == "scouts" and h.room.seat_of(2) == "scouts", "and not taken along into the second: %s %s" % [g.room.scenario, h.room.seat_of(2)])
+	is_true(meeting.members[2].seat.begins_with("w"), "with a seat of the game")
+
+
+func test_full_sides_and_hostile_marks() -> void:
+	var more := {}
+	for n in ["a", "b", "c"]: more[n] = {"side": "west", "name": n.to_upper()}
+	var all_ := ridge(["Bo", "Cy", "Di"], more)
+	var h: Computer = all_[0]; var d: Computer = all_[3]
+	is_true(h.room.seat_of(2) != "" and h.room.seat_of(3) != "" and h.room.seat_of(4) == "" and role_in(h, "c").full, "three on a side, whatever the scenario has")
+	is_true(h.room.cast_do({"do": "give", "number": person(h, "Di").number, "seat": "c"}) != "", "and the host is told why")
+	var before: String = meeting.data.sbx_cast
+	var key: String = "%s.%s" % [meeting.data.sbx_print, meeting.data.sbx_scenario]
+	for text in ["", ";", "x;a", "%s;nobody" % key, "%s;" % key, "|".repeat(5000), "%s;commander=1;brings=gun" % key, "0000000000000000;c"]:
+		meeting.members[2].marks["sbx_wish"] = text; pass_time(1.2)
+		is_true(meeting.data.sbx_cast == before, "a wish that makes no sense: %s" % text.left(40))
+	var p := key
+	for text in ["", "x|a=2", p, p + "|a", p + "|nobody=2|a=x", p + "|a=2|a=3|b=2", p + "|a=1|b=2|c=3|commander=4", p + "|commander=2;brings=nonsense;x=y", "|".repeat(9000)]:
+		d.room.cast.read(text)
+		is_true(d.room.cast.roles.size() <= 3 and d.room.cast.roles.values().all(func(x): return x.id > 0) and d.room.view().has("seats"), "a cast that makes no sense: %s" % text.left(40))
+	d.room.cast.read(p + "|a=2|a=3|b=2")
+	is_true(d.room.cast.roles.keys() == ["a"], "nobody has two, and no role has two")
+	var list = part("online/cast.gd")
+	for text in ["", "[", "{}", "[1]", "[[1,2]]", "[[\"W\",[1,\"\",\"+A\"]]]", "[[\"W\",[]],[],[],[]]", "[".repeat(1400)]:
+		is_true(list.read_list(text, part("send/parcel.gd").shown).size() <= 2, "a list that makes no sense")
+	# Another wish every moment: at most one a second is looked at.
+	h.room.cast_do({"do": "give", "number": person(h, "Cy").number, "seat": ""}); pass_time(1.0)
+	var changes := 0
+	for k in 40:
+		meeting.members[2].marks["sbx_wish"] = h.room.cast.wish(["c", "b"][k % 2], {})
+		var was: String = meeting.data.sbx_cast
+		h.room._next = 0.0; pass_time(0.1); changes += int(meeting.data.sbx_cast != was)
+	is_true(changes <= 6, "too many wishes: %d" % changes)
 
 
 func test_late_and_not_ready() -> void:

@@ -20,11 +20,13 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 | `game/lobby.gd` | The only one that touches the game's lobby: finding, opening, joining, seats, the way into the match |
 | `game/joined.gd` | A match on somebody else's computer: in, out, the copy of the saved war |
 | `online/room.gd` | What happens in a lobby: marks, sending, seats, ready, what the window shows. Knows neither the game nor Steam |
+| `online/cast.gd` | Who has which role, and what they picked inside of it. Knows no window and no Steam |
 | `online/story.gd` | The story for everybody in the battle, and their answers |
 | `online/notes.gd` | Carries both during a match, as notes in the lobby |
 | `online/same.gd` | Which mods run, as fingerprints |
 | `online/online.gd` | Puts them together. `main.gd` talks only to this one |
 | `screens/together.gd` | The window |
+| `screens/roles.gd` | Its parts about roles: rows, a role in full, the sheet on which the host changes something |
 
 ## Marks
 
@@ -34,9 +36,12 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | --- | --- |
 | `sbx` | Version of these rules, now `1` |
 | `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | Pack, scenario, title, and the first 16 letters of the parcel's fingerprint. All scenarios of a pack have the same fingerprint |
-| `sbx_seats`, `sbx_kind` | Number of seats, and `versus` or `together` |
+| `sbx_seats`, `sbx_kind` | How many can play (at most 3 for each side, whatever the number of roles), and `versus` or `together` |
 | `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
 | `sbx_needs` | The mods the scenario needs, such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
+| `sbx_roles` | For the list: `[["West", ["+Commander Riker", "-Tank platoon"]]]`, `+` for taken. Names cut at 24 letters, 1,500 in all |
+| `sbx_cast` | Who has which role, see below. Only this counts |
+| `sbx_pick` | `all`, or `host` when only the host gives out roles |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -44,12 +49,26 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | --- | --- |
 | `sbx` | `1:` and the version of their Box |
 | `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, `missing` |
+| `sbx_wish` | The role they would like, see below. Only a wish |
 | `sbx_have` | Which scenario `ready` is about: fingerprint, `.` and name, as on the lobby. `ready` for another one doesn't count |
 | `sbx_ready` | `1` when they want to begin. The game's own mark is always given, because the game starts only when everybody has it |
 | `sbx_line` | `1` while their own connection waits for the host |
 | `sbx_clock` | On the host: word of the match, battle time, and how fast it runs |
 | `sbx_note`, `sbx_note` and a number | Notes during a match: a guest's for the host, and the host's for the guest with this number |
 | `sbx_mods`, `sbx_share` | One short code for all mods, and `1` once they agree to compare |
+
+## Roles
+
+What a role is stands in [format.md](format.md#roles). Players only wish, and the host's computer decides. So two people who want the same role, a swap and a change by the host are all the same thing.
+
+- `sbx_wish`: `<fingerprint>.<scenario>;riker;brings=medic`. The host looks at no more than one change a second from each player, and at 400 letters of it. A wish for another scenario doesn't count.
+- `sbx_cast`: `<the same>|riker=<Steam number>;brings=medic|...`. Behind the number, `!` means that the host gave the role, `*` that the host picked inside of it. `-=<Steam number>` is somebody whom the host left without a role. Everybody checks it against the scenario, because the host is a stranger, too.
+- Whoever comes in and has the Box gets the first free role, so that nobody has to pick anything. A free role goes to whoever wishes for it. A taken one stays with whoever has it, and the host sees the wish.
+- **The host has the last word.** They can give anybody any role (whoever has it gets the other one in exchange), pick inside of it, or leave somebody without one. That stays, whatever the player wishes, until the host lets them pick again or they leave. The player reads what they were given and what they had picked.
+- Three people can play on a side. More roles are fine, and `if_empty` counts for those without a player.
+- From the start of the match on, the cast stays as it is. So whoever comes back finds their role again, and another round begins with the same roles. Whoever comes in for the first time during a match has none.
+- The game knows nothing of roles. It has three seats a side, and everybody can take one only for themselves. So each Box looks for a free one on the side of its role until it has one (`_sit`). Whoever has none yet when the host starts isn't waited for, and the host is told before.
+- `room.gd` hands what was picked to the battle as `chosen`.
 
 ## Messages between computers
 
@@ -89,11 +108,12 @@ If the host leaves, the lobby closes for all: nobody else's computer has the sto
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`), `who_picks` (`by_host`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 
 - More than three players a side. The game has no seats for them in this kind of match.
+- Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - Whether those who join see added buildings is unknown.
 - On a joined computer nothing stops a player from giving orders to somebody else's groups, if the game allows it.
 - Campaigns together, and saving in the middle.

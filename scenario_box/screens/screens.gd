@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "tips", "manager"]
+const FILES := ["look", "plan", "portrait", "page", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -123,12 +123,18 @@ func page_is_open() -> bool:
 	return _page != null
 
 
-## The window for playing together (together.gd). `blocked`: why that isn't possible.
-func show_together(entries: Array, blocked := "") -> void:
+## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
+## the scenario in the lobby -> Texture2D or null.
+func show_together(entries: Array, blocked := "", picture := Callable()) -> void:
 	close_together()
 	_together = _scripts.together.new()
 	_together.look = look
 	_together.tips = tips
+	_together.roles = _scripts.roles.new()
+	_together.roles.look = look
+	_together.roles.portrait_script = _scripts.portrait
+	_together.roles.picture = picture
+	_together.roles.win = _together
 	_together.entries = entries
 	_together.blocked = blocked
 	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))

@@ -1022,6 +1022,23 @@ func _leave(then: String) -> void:
 	_all_left(then)
 
 
+## The mod is being taken out while the game runs on. Without us a battle has no story and no ending, so it ends here.
+## We are freed right afterwards: whatever waits for a later frame doesn't come back.
+func let_go() -> void:
+	if is_ == Is.IDLE:
+		return
+	is_ = Is.LEAVING
+	_run += 1
+	get_tree().paused = false
+	log_line.emit("The scenario was ended, because the mod is being reloaded or switched off.")
+	_let_go_of_engine()
+	land.give_back()
+	field.leave()
+	types.forget()
+	if war.can_put_back():
+		log_line.emit("Your saved war isn't what it was before this scenario. A copy is in %s." % ProjectSettings.globalize_path(war.copies))
+
+
 # The player left through the game's own menu, or the game ended the battle.
 func _gone() -> void:
 	if is_ in [Is.IDLE, Is.LEAVING]:

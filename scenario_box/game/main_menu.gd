@@ -93,6 +93,21 @@ func give_back() -> void:
 	_hidden = null
 
 
+## The mod is being taken out: the menu comes back, without our button. The next copy of the mod adds its own.
+func let_go() -> void:
+	set_process(false)
+	give_back()
+	if is_instance_valid(_button):
+		var menu := _menu()
+		if menu != null and menu.get("_buttons") is Array:
+			menu.get("_buttons").erase(_button)
+		if _button.get_parent() != null:
+			_button.get_parent().remove_child(_button)
+		_button.queue_free()
+	_button = null
+	works = false
+
+
 ## The game made a new menu after a map that our editor had opened. The editor is still there, so hide it again.
 func hide_new() -> void:
 	var menu := _menu()

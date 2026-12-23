@@ -226,6 +226,19 @@ func _leave() -> void:
 	_all_left(last)
 
 
+## The mod is being taken out while the game runs on. We are freed right afterwards, so nothing can wait for the menu.
+func let_go() -> void:
+	if is_ == Is.IDLE:
+		return
+	is_ = Is.LEAVING
+	_run += 1
+	_stop_drag()
+	_put_back()
+	_field.leave()
+	if _war.can_put_back():
+		log_line.emit("Your saved war isn't what it was before. A copy is in %s." % ProjectSettings.globalize_path(_war.copies))
+
+
 # The player left through the game's own menu.
 func _gone() -> void:
 	if is_ in [Is.IDLE, Is.LEAVING]:

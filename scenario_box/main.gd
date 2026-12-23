@@ -56,6 +56,24 @@ func _mod_init(the_api) -> void:
 	set_process(true)
 
 
+# DefiladeSE calls this when the mod is switched off and on Reload Mods, and frees us right afterwards. So nothing here may
+# wait for a later frame. The player gets back whatever we had taken: the menu, their mouse, and a game with its own rules.
+func _mod_unload() -> void:
+	# When the game closes, all of that ends anyway, and parts of the game may already be gone.
+	if not is_processing() or api.get_se().get("_shutting_down") == true:
+		return
+	set_process(false)
+	online.let_go()
+	battle.let_go()
+	walk.let_go()
+	battle.maps.end()      # a map may have been on its way
+	editor.close()
+	screens.end_scenario()
+	screens.close_page()
+	screens.close_together()
+	menu.let_go()
+
+
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
@@ -135,7 +153,7 @@ func _open_page() -> void:
 
 func _show_page() -> void:
 	var gone: Array = battle.field.missing()
-	screens.show_page(library.entries(_folders() + _received(), api.get_se().mods.keys()),
+	screens.show_page(library.entries(_folders() + _received(), _running().keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
 
 
@@ -152,6 +170,36 @@ func _folders() -> Array:
 	for id in mods:
 		if id != api.mod_id:
 			out.append({"folder": mods[id].dir, "name": str(mods[id].manifest.get("name", id))})
+	return out + _new_packs(mods)
+
+
+# DefiladeSE looks for mods when the game starts and on Reload Mods. Packs that were put there since then are only data,
+# so they can be played at once. One with a script of its own has to wait until DefiladeSE has started it.
+func _new_packs(mods: Dictionary) -> Array:
+	var out := []
+	var known := mods.keys()
+	var places = api.get_se().get("mod_search_dirs")
+	for place in places if places is Array else []:
+		for n in DirAccess.get_directories_at(str(place)):
+			var folder: String = str(place).path_join(n)
+			if not FileAccess.file_exists(folder.path_join("pack.json")) or not FileAccess.file_exists(folder.path_join("mod.json")):
+				continue
+			var json := JSON.new()
+			var mod = json.data if json.parse(FileAccess.get_file_as_string(folder.path_join("mod.json"))) == OK else null
+			if not mod is Dictionary or str(mod.get("id", n)) in known or FileAccess.file_exists(folder.path_join(str(mod.get("entry", "main.gd")))):
+				continue
+			known.append(str(mod.get("id", n)))
+			out.append({"folder": folder, "name": str(mod.get("name", n))})
+	return out
+
+
+# The mods that really run. DefiladeSE also lists those that are switched off or didn't start.
+func _running() -> Dictionary:
+	var mods: Dictionary = api.get_se().mods
+	var out := {}
+	for id in mods:
+		if mods[id].get("status", "loaded") == "loaded":
+			out[id] = mods[id]
 	return out
 
 
@@ -344,7 +392,7 @@ func _open_together() -> void:
 		menu.hide_new()
 	_was_online = true
 	var gone: Array = battle.field.missing()
-	var mods: Dictionary = api.get_se().mods
+	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
 	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
 	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why)

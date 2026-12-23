@@ -700,7 +700,7 @@ func _drop_wire(held: Dictionary, on: String) -> void:
 	var mission: RefCounted = sheet.mission
 	if sheet.id == "":
 		if on != "" and on != held.spot and mission.part_of(on) == "events":
-			mission.add_condition(on, {"after": "0:01", "since": mission.name_of(held.spot)})
+			mission.add_condition(on, {"after": "0:01", "since": mission.name_of(held.spot)}, true)
 			sheet.window.toast(say("nodes.waits_for", {"what": mission.title(on), "first": mission.title(held.spot)}))
 		return
 	if held.has("off"):

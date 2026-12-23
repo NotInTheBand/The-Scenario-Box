@@ -224,6 +224,10 @@ func _look_in_sum(text: String, at: String) -> void:
 	for found in _sum.search_all(text.left(2000)):
 		var group := 1 if found.get_string(1) != "" else 2
 		var name := found.get_string(group)
+		# way == "guard" compares a word. Only what stands in the brackets of a call is somebody's name.
+		var before := text.left(found.get_start()).strip_edges(false, true)
+		if group == 1 and not (before.ends_with(",") or before.ends_with("(") and before.length() > 1 and before[-2].is_valid_identifier()):
+			continue
 		if name == "" or group == 2 and not _data.layer_in(_s, "values").has(name):
 			continue
 		var to := _part_for("who", name) if group == 1 else "values"

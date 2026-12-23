@@ -88,14 +88,14 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 
 | `m` | Also in it | `done` means |
 | --- | --- | --- |
-| `send` | `group`, `by`: `"appear"` or `"walk"` | They are on the field. The engine then gives their first order as a message of its own |
+| `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet) | They are on the field. The engine then gives their first order as a message of its own |
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
-| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place`, for `player` the `seat` | Handed over |
+| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat` | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
 | `remove` | `group` | Gone, without counting as dead |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
 | `kill` | `who`: a person | They are dead |
-| `surrender` | `who`: a person or a group | At least one of them gave up |
+| `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
 | `end` | `result`: `"won"` or `"lost"`, `ending`, `why` | The battle has stopped. The last order there is |
 
@@ -105,8 +105,8 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `attack` | Most are there, and no enemy who can fight is |
 | `hold` | They have reached it. They go on holding |
 | `stop` | At once. They stop where they are and defend themselves. Whoever rides in a vehicle stays aboard; the vehicle is a group of its own |
-| `ride` | Everyone who can is aboard `vehicle` (a group) |
-| `unload` | Everyone is out |
+| `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |
+| `unload` | Everyone is out, except a man who drives because the crew is dead |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
 | `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
 

@@ -1,0 +1,623 @@
+extends RefCounted
+## What the editor's window knows: the open scenario, what is chosen, which layer and tool are in hand,
+## what is hidden or locked. It has no controls. The window shows it, and the hand and the details panel ask it.
+##
+## The scenario itself belongs to `edits`. Whatever changes it goes through there.
+
+signal chosen_changed
+signal layer_changed
+signal tool_changed
+signal seen_changed
+signal told(text: String)
+signal menu_wanted(at: Vector2, p: Vector2)
+signal pointer_at(p: Vector2)
+
+const MOST_RAMPS := 12           # as map_check.gd has it
+const LAND := "country."
+## From bottom to top on the paper, so from the last to the first when somebody points at something.
+const ORDER := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads",
+	"places", "craters", "changes", "buildings", "works", "country.starts"]
+
+var look: RefCounted
+var map_data: RefCounted
+var edits: RefCounted
+var pieces: RefCounted
+var symbols: RefCounted
+## What the map looks like, from the game. It never goes into the scenario by itself.
+var survey := {}
+## The land that comes from the code, layer by layer. A survey shows what is drawn instead of it, so what
+## the code gives is kept from the last survey in which the layer wasn't drawn.
+var code_land := {}
+
+var chosen := []
+var layer := "works"
+var tool := {"layer": "", "kind": ""}
+var side := ""
+var hidden := {}
+var locked := {}
+var snap_grid := true
+var snap_things := true
+var grid := 5.0
+var pointer_inside := false
+
+var make_edits: Callable
+## Turns "@bridge.title" into words. May be empty.
+var words_of: Callable
+var _things := []
+var _things_known := false
+
+
+func say(key: String, values := {}) -> String:
+	return look.say("map." + key, values)
+
+
+func tell(text: String) -> void:
+	if text != "":
+		told.emit(text)
+
+
+func pointer_moved(p: Vector2) -> void:
+	pointer_at.emit(p)
+
+
+# --- Things --------------------------------------------------------------------------------------
+
+static func layer_of(id: String) -> String:
+	return id.left(id.rfind("."))
+
+
+static func name_of(id: String) -> String:
+	return id.substr(id.rfind(".") + 1)
+
+
+static func is_land(which: String) -> bool:
+	return which.begins_with(LAND)
+
+
+## Is this layer of the land drawn by hand? Otherwise it comes from the map's code.
+func is_drawn(which: String) -> bool:
+	if not is_land(which):
+		return true
+	var country = edits.scenario.get("map", {}).get("country")
+	return country is Dictionary and country.get(which.substr(LAND.length())) is Dictionary
+
+
+func _surveyed(which: String) -> Dictionary:
+	return code_land.get(which.substr(LAND.length()), {}) if is_land(which) and not is_drawn(which) else {}
+
+
+func take_survey(now: Dictionary) -> void:
+	if now.get("code") != survey.get("code"):
+		code_land = {}
+	survey = now
+	for n in now.country if now.get("country") is Dictionary else {}:
+		if not is_drawn(LAND + n) and now.country[n] is Dictionary:
+			code_land[n] = now.country[n]
+
+
+## A thing by its id, also when it is part of the land that still comes from the code.
+func entry(id: String) -> Variant:
+	var found = edits.entry(id)
+	if found == null:
+		found = _surveyed(layer_of(id)).get(name_of(id))
+	return found
+
+
+func ids(which: String) -> Array:
+	if is_drawn(which):
+		return edits.ids(which)
+	return _surveyed(which).keys().map(func(n: String) -> String: return which + "." + n)
+
+
+## [[id, layer, entry], ...] from bottom to top, only what is to be seen.
+func things() -> Array:
+	if not _things_known and edits != null:
+		_things = []
+		for which in ORDER:
+			if hidden.has(which):
+				continue
+			for id in ids(which):
+				var found = entry(id)
+				if found is Dictionary and not map_data.points_of(which, found).is_empty():
+					_things.append([id, which, found])
+		_things_known = true
+	return _things
+
+
+## Call this after every change, before anything is drawn.
+func forget() -> void:
+	_things_known = false
+	chosen = chosen.filter(func(id: String) -> bool: return entry(id) != null)
+
+
+func points_of(id: String) -> PackedVector2Array:
+	return map_data.points_of(layer_of(id), entry(id))
+
+
+## The point by which a thing is held while it moves: for a line its first point, so that it clicks into the grid.
+func hold_of(id: String) -> Vector2:
+	var line := points_of(id)
+	return line[0] if shape_of(id) in ["line", "area"] and not line.is_empty() else map_data.middle_of(layer_of(id), entry(id))
+
+
+func shape_of(id: String) -> String:
+	return map_data.shape_of(layer_of(id), entry(id))
+
+
+func is_locked(id: String) -> bool:
+	var found = entry(id)
+	return locked.has(layer_of(id)) or (found is Dictionary and found.get("locked") == true)
+
+
+## The topmost thing at `p`. The layer in hand comes first. The land is only chosen while a layer of the
+## land is in hand, because otherwise every click would find a wood.
+func thing_at(p: Vector2, room: float) -> String:
+	var found := ""
+	var all := things()
+	for i in range(all.size() - 1, -1, -1):
+		var thing: Array = all[i]
+		var land := is_land(thing[1])
+		if is_locked(thing[0]) or (land and not is_land(layer)) or (thing[1] == "places" and layer != "places"):
+			continue
+		if _is_hit(thing, p, room):
+			if thing[1] == layer:
+				return thing[0]
+			if found == "":
+				found = thing[0]
+	return found
+
+
+func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
+	if thing[1] == "changes":
+		return map_data.footprint(symbols.stood(thing[2])).grow(room).has_point(p)
+	return map_data.is_hit(thing[1], thing[2], p, room)
+
+
+func house_at(p: Vector2) -> Dictionary:
+	for house in survey.get("houses", []):
+		if map_data.footprint(house).grow(2.0).has_point(p):
+			return house
+	return {}
+
+
+# --- Choosing ------------------------------------------------------------------------------------
+
+func choose(which: Array) -> void:
+	var now := which.filter(func(id: String) -> bool: return entry(id) != null)
+	if now == chosen:
+		return
+	chosen = now
+	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return layer_of(id) == layer):
+		layer = layer_of(chosen[0])
+		layer_changed.emit()
+	chosen_changed.emit()
+
+
+func choose_also(id: String) -> void:
+	var with: Array = edits.with_parts([id])
+	if with.is_empty():
+		with = [id]
+	var now := chosen.duplicate()
+	for one in with:
+		if id in chosen:
+			now.erase(one)
+		elif not one in now:
+			now.append(one)
+	choose(now)
+
+
+## Everything that lies in the area as a whole.
+func choose_in(area: Rect2, before: Array) -> void:
+	var now := before.duplicate()
+	for thing in things():
+		var land := is_land(thing[1])
+		if is_locked(thing[0]) or land != is_land(layer) or (land and thing[1] != layer) or (thing[1] == "places") != (layer == "places"):
+			continue
+		if not thing[0] in now and area.encloses(map_data.bounds_of(thing[1], thing[2])):
+			now.append(thing[0])
+	choose(now)
+
+
+func choose_all() -> void:
+	choose(ids(layer).filter(func(id: String) -> bool: return not is_locked(id)) if not hidden.has(layer) else [])
+
+
+func bounds_of_chosen() -> Rect2:
+	var out := Rect2()
+	for id in chosen:
+		var one: Rect2 = map_data.bounds_of(layer_of(id), entry(id))
+		out = one if id == chosen[0] else out.merge(one)
+	return out
+
+
+func chosen_locked() -> bool:
+	return chosen.any(is_locked)
+
+
+func can_turn() -> bool:
+	if chosen.is_empty() or chosen_locked():
+		return false
+	return chosen.size() > 1 or shape_of(chosen[0]) in ["line", "area", "box"] or map_data.fields_of(layer_of(chosen[0]), entry(chosen[0])).has("facing")
+
+
+# --- Layers and tools ----------------------------------------------------------------------------
+
+func take_layer(which: String) -> void:
+	if which == layer:
+		return
+	layer = which
+	if tool.layer != "":
+		take_tool("", "")
+	if chosen.any(func(id: String) -> bool: return layer_of(id) != which):
+		choose([])
+	layer_changed.emit()
+
+
+func take_tool(which: String, kind: String) -> void:
+	if tool.layer == which and tool.kind == kind:
+		return
+	tool = {"layer": which, "kind": kind}
+	if which != "":
+		if hidden.has(which):
+			show_layer(which, true)
+		if which != layer:
+			layer = which
+			layer_changed.emit()
+		choose([])
+	tool_changed.emit()
+
+
+func show_layer(which: String, on: bool) -> void:
+	if on:
+		hidden.erase(which)
+	else:
+		hidden[which] = true
+		choose(chosen.filter(func(id: String) -> bool: return layer_of(id) != which))
+	_things_known = false
+	seen_changed.emit()
+
+
+func lock_layer(which: String, on: bool) -> void:
+	if on:
+		locked[which] = true
+		choose(chosen.filter(func(id: String) -> bool: return layer_of(id) != which))
+	else:
+		locked.erase(which)
+	seen_changed.emit()
+
+
+## [""] for a layer that has only one kind.
+func kinds(which: String) -> Array:
+	var all: Array = map_data.kinds(which)
+	return all if not all.is_empty() else ([""] if map_data.about(which).has("one") else [])
+
+
+func kind_name(which: String, kind: String) -> String:
+	return str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which)))
+
+
+## The name of a thing for people: its own, or its kind and number.
+func title_of(id: String) -> String:
+	var found = entry(id)
+	if found is Dictionary and found.get("name") is String and found.name != "":
+		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
+	return look.plain(name_of(id).replace("_", " ").capitalize(), 60)
+
+
+
+func tool_shape() -> String:
+	if tool.layer == "":
+		return ""
+	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
+
+
+## A new thing as the tool would make it, with these points.
+func entry_with_tool(line: PackedVector2Array) -> Dictionary:
+	if line.is_empty():
+		return {}
+	var made: Dictionary = map_data.fresh(tool.layer, tool.kind, line[0])
+	if made.is_empty():
+		return {}
+	var points := []
+	for p in line:
+		points.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
+	match tool_shape():
+		"line": made["points"] = points
+		"area": made["outline"] = points
+	if tool.layer == "works" or tool.layer == "country.starts":
+		made["side"] = side
+	return made
+
+
+## Says so and gives false when a layer can't hold that much more.
+func has_room(which: String, more := 1) -> bool:
+	var n := which.trim_prefix(LAND)
+	var most := int(map_data.w.starts[1]) if n == "starts" else int(map_data.limits.get(n, 100))
+	if ids(which).size() + more <= most:
+		return true
+	edits.why = ""
+	tell(say("hint.full", {"layer": say("layer." + which), "most": most}))
+	return false
+
+
+func add_with_tool(at: Vector2) -> String:
+	if not has_room(tool.layer):
+		return ""
+	own(tool.layer)
+	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
+
+
+func add_line_with_tool(line: PackedVector2Array) -> void:
+	if not has_room(tool.layer):
+		return
+	var made := entry_with_tool(line)
+	edits.begin(say("do.add", {"what": kind_name(tool.layer, tool.kind)}))
+	own(tool.layer)
+	var id: String = edits.add(tool.layer, made)
+	if id == "":
+		tell(edits.why)
+		edits.cancel()
+		return
+	edits.finish()
+	choose([id])
+
+
+## While the mouse is still down after placing: pull to say where it looks, or how large it is.
+func aim(id: String, p: Vector2, free: bool) -> void:
+	var which := layer_of(id)
+	var found: Dictionary = entry(id)
+	var middle: Vector2 = map_data.middle_of(which, found)
+	var way := p - middle
+	if way.length() < 0.5:
+		return
+	if found.has("radius"):
+		var about: Dictionary = map_data.fields_of(which, found).get("radius", {"least": 1, "most": 300})
+		edits.change(id, {"radius": clampf(snappedf(way.length(), float(about.get("step", 1))), about.least, about.most)})
+	elif which == "buildings":
+		edits.change(id, {"facing": posmod(roundi((rad_to_deg(way.angle()) + 90.0) / 90.0) * 90, 360)})
+	elif which == "works" and map_data.fields_of(which, found).has("facing"):
+		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
+
+
+func change_house(house: Dictionary) -> void:
+	for id in edits.ids("changes"):
+		if map_data.middle_of("changes", edits.entry(id)).distance_to(Vector2(house.at[0], house.at[1])) < 2.0:
+			choose([id])
+			return
+	if not has_room("changes"):
+		return
+	var was := {}
+	for key in ["kind", "size", "sections", "facing", "floors"]:
+		if house.has(key):
+			was[key] = house[key]
+	var id: String = edits.add("changes", {"at": house.at.duplicate(), "damage": 100, "was": was})
+	if id == "":
+		tell(edits.why)
+	else:
+		choose([id])
+
+
+# --- Changing ------------------------------------------------------------------------------------
+
+## Land that comes from the code can't be changed there. So the first change copies its layer into the scenario.
+func own(which: String) -> void:
+	if is_drawn(which):
+		return
+	var n := which.substr(LAND.length())
+	edits.take_over(which, {"country": {n: code_land.get(n, {})}})
+	tell(say("hint.now_yours", {"layer": say("layer." + which)}))
+
+
+## Land from the code gives way to what is drawn: a new river makes the game lay the roads anew. Who wants
+## to keep the land as it is takes all of it.
+func own_all() -> void:
+	edits.begin(say("land.all"))
+	for n in code_land:
+		if not is_drawn(LAND + n):
+			edits.take_over(LAND + n, {"country": {n: code_land[n]}})
+	edits.finish()
+	tell(say("hint.all_yours"))
+
+
+func is_all_drawn() -> bool:
+	return code_land.keys().all(func(n: String) -> bool: return is_drawn(LAND + n))
+
+
+func own_chosen() -> void:
+	for id in chosen:
+		own(layer_of(id))
+
+
+## One step for undo: `how` gets the ids and does the work.
+func do(text: String, how: Callable) -> void:
+	if chosen.is_empty():
+		return
+	if chosen_locked():
+		tell(say("hint.locked"))
+		return
+	edits.begin(text)
+	own_chosen()
+	how.call(chosen.duplicate())
+	if edits.why != "":
+		tell(edits.why)
+	edits.finish()
+
+
+func set_fields(fields: Dictionary, only := "") -> void:
+	do(say("do.change"), func(all: Array) -> void:
+		for id in all:
+			if only == "" or layer_of(id) == only:
+				edits.change(id, fields))
+
+
+func remove() -> void:
+	do(say("do.remove", {"count": chosen.size()}), func(all: Array) -> void: edits.remove(all))
+
+
+func turn(degrees: float) -> void:
+	do(say("do.turn"), func(all: Array) -> void: edits.turn(all, degrees, bounds_of_chosen().get_center()))
+
+
+func mirror() -> void:
+	do(say("do.mirror"), func(all: Array) -> void: edits.mirror(all, bounds_of_chosen().get_center()))
+
+
+func nudge(by: Vector2) -> void:
+	do(say("do.move", {"count": chosen.size()}), func(all: Array) -> void: edits.move(all, by))
+
+
+## The enemy is on the other side: turns what a line or spot looks at by half a circle.
+func swap_facing() -> void:
+	do(say("do.swap"), func(all: Array) -> void:
+		for id in all:
+			if map_data.fields_of(layer_of(id), entry(id)).has("facing"):
+				edits.change(id, {"facing": posmod(roundi(map_data.facing_of(entry(id))) + 180, 360)}))
+
+
+func change_kind(id: String, kind: String) -> void:
+	var which := layer_of(id)
+	var now: Dictionary = entry(id)
+	var usual: Dictionary = map_data.fresh(which, kind, map_data.middle_of(which, now))
+	var fields := {"kind": kind}
+	# What the new kind doesn't know goes. What it needs, or has within other limits, starts as usual.
+	var old: Dictionary = map_data.fields_of(which, now)
+	var new: Dictionary = map_data.fields_of(which, usual)
+	for f in old:
+		if now.has(f) and not new.has(f):
+			fields[f] = null
+	for f in new:
+		var differs: bool = not old.has(f) or old[f].get("least") != new[f].get("least") or old[f].get("most") != new[f].get("most") or old[f].get("step") != new[f].get("step")
+		if differs and f != "side":
+			fields[f] = usual.get(f)
+		elif new[f].needed and not now.has(f):
+			fields[f] = side if f == "side" else usual.get(f)
+	set_fields(fields)
+
+
+## The same building in another of its many looks.
+func roll_look() -> void:
+	do(say("do.change"), func(all: Array) -> void:
+		for id in all:
+			edits.change(id, {"seed": randi_range(1, 999999)}))
+
+
+func lock_thing(id: String, on: bool) -> void:
+	if not edits.change(id, {"locked": true if on else null}):
+		tell(edits.why)
+	chosen_changed.emit()
+
+
+## A new ramp goes to the middle of the longest side that has none yet.
+func add_ramp(id: String, wide: float) -> void:
+	var line := points_of(id)
+	var all: Array = entry(id).get("ramps", []).duplicate(true)
+	if all.size() >= MOST_RAMPS:
+		tell(say("hint.ramps", {"most": MOST_RAMPS}))
+		return
+	var best := -1.0
+	var at := Vector2.ZERO
+	for i in line.size():
+		var middle := line[i].lerp(line[(i + 1) % line.size()], 0.5)
+		var long := line[i].distance_to(line[(i + 1) % line.size()])
+		if all.any(func(r: Variant) -> bool: return r is Dictionary and r.get("at") is Array and Vector2(r.at[0], r.at[1]).distance_to(middle) < wide):
+			long *= 0.01
+		if long > best:
+			best = long
+			at = middle
+	all.append({"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "width": wide})
+	set_fields({"ramps": all})
+
+
+## On to the middle of the next side.
+func move_ramp(id: String, i: int) -> void:
+	var line := points_of(id)
+	var all: Array = entry(id).get("ramps", []).duplicate(true)
+	var at := Vector2(all[i].at[0], all[i].at[1])
+	var near := 0
+	var best := INF
+	for k in line.size():
+		var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[k], line[(k + 1) % line.size()]))
+		if d < best:
+			best = d
+			near = k
+	var next := (near + 1) % line.size()
+	var middle := line[next].lerp(line[(next + 1) % line.size()], 0.5)
+	all[i]["at"] = [snappedf(middle.x, 0.1), snappedf(middle.y, 0.1)]
+	set_fields({"ramps": all})
+
+
+func remove_point(id: String, i: int) -> bool:
+	if is_locked(id):
+		return false
+	edits.begin(say("do.bend"))
+	own(layer_of(id))
+	var good: bool = edits.remove_point(id, i)
+	edits.finish()
+	if not good:
+		tell(edits.why)
+	return good
+
+
+func give_back(which: String) -> void:
+	edits.give_back(which)
+	choose([])
+
+
+# --- Copies and pieces ---------------------------------------------------------------------------
+
+func copy() -> Dictionary:
+	if chosen.is_empty():
+		return {}
+	var from: Array = chosen.filter(func(id: String) -> bool: return edits.entry(id) != null)
+	if from.size() < chosen.size():
+		# A copy of something that comes from the code: take it from a scenario of its own.
+		var other = make_edits.call({"map": {"country": code_land.duplicate(true)}, "sides": edits.scenario.get("sides", {})})
+		return other.copy(chosen.filter(func(id: String) -> bool: return edits.entry(id) == null))
+	return edits.copy(from)
+
+
+func sides_for_piece() -> Dictionary:
+	var other := side
+	for name in edits.scenario.get("sides", {}):
+		if name != side:
+			other = name
+			break
+	return {"own": side, "enemy": other}
+
+
+func lay_out(piece: Dictionary, degrees: int, mirrored: bool) -> RefCounted:
+	var other = make_edits.call({"map": {}, "sides": edits.scenario.get("sides", {}).duplicate(true)})
+	other.place(piece, Vector2.ZERO, degrees, mirrored, sides_for_piece())
+	return other
+
+
+func place_piece(piece: Dictionary, at: Vector2, degrees: int, mirrored: bool) -> Array:
+	for which in map_data.layers():
+		var more: int = map_data.layer_in({"map": piece}, which).size()
+		if more > 0 and not has_room(which, more):
+			return []
+	edits.begin(say("do.place", {"what": look.plain(piece.get("name", ""), 40)}))
+	for part in piece.get("country", {}) if piece.get("country") is Dictionary else {}:
+		if not piece.country[part].is_empty():
+			own(LAND + part)
+	var made: Array = edits.place(piece, at, degrees, mirrored, sides_for_piece())
+	if made.is_empty():
+		edits.cancel()
+	else:
+		edits.finish()
+	return made
+
+
+# --- Snapping ------------------------------------------------------------------------------------
+
+func snap(p: Vector2, room: float, without: Array, reverse: bool) -> Dictionary:
+	var to := []
+	if snap_things != reverse:
+		to = ["point", "trench", "road", "edge"]
+	if snap_grid != reverse:
+		to.append("grid")
+	return map_data.snap(p, edits.scenario, survey, {"grid": grid, "room": room, "without": without, "to": to})
+
+
+func open_menu(at: Vector2, p: Vector2) -> void:
+	menu_wanted.emit(at, p)

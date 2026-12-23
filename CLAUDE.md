@@ -70,6 +70,11 @@ What to know before changing them:
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
+- `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.
+- A drawn map is put in between two frames, once the land is there and before anything is built on it. `begin` waits for that moment and `end` tells whether it came. If it didn't, the battle isn't started.
+- The survey and the walk view get scenarios that no checker has seen. So `usable` in `country.gd` keeps only as much as `words.json` allows, and what would keep the game busy for long (winding rivers, dozens of bridges) is left out and named in `problems`.
+- What isn't drawn stays as the code made it, unless something drawn is in its way or changes where it belongs. So the order in `draw` matters.
+- `dev/tests/country.gd` tries what works without the game. The rest was tried outside the repository, never in the real game (December 2026).
 - Not tried in the real game yet (December 2026): everything. Men per unit, vehicles, shells from above, riding and `again` on the same ground are the ones to look at first.
 
 ## Changing the map
@@ -87,6 +92,11 @@ What to know before changing them:
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
+- The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
+- The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
+- `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
+- Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
+- In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
 - After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 
 ## Rules for the mod

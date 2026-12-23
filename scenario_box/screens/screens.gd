@@ -45,6 +45,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.entries = entries
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
+		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
 		add_child(_page)

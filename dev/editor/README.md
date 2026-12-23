@@ -1,0 +1,18 @@
+# The map editor without the game
+
+A small Godot project that opens the editor's window, clicks, drags and types as a maker would, and checks what ends up in the scenario. It loads the scripts from `scenario_box/` as text, as DefiladeSE does. Needs Godot 4.7.1.
+
+```
+godot --path dev/editor -- --play                    # use the editor yourself
+godot --path dev/editor                              # all tries, about 45 seconds
+godot --headless --path dev/editor -- --only=land    # one part of them
+godot --path dev/editor -- --shots=/some/folder      # also save pictures (the folder has to be there)
+```
+
+It ends with "All tries passed." or names what failed, and the exit code says the same. A mistake inside a script counts as a failure. On a computer without a screen, put `xvfb-run -a` in front, or use `--headless`, which takes no pictures.
+
+- The parts are the functions in `tries.gd`: `draw_works`, `choose_and_move`, `bend_and_turn`, `buildings_and_craters`, `copies_and_pieces`, `land`, `layers_and_details`, `problems`, `files`, `walk`, `large`, `strangers` and `hostile`. Each can run alone, so several can run side by side. `undo_everything` needs all that came before it.
+- `made_up_land.gd` and `made_up_game.gd` stand in for the game: they answer the messages of [`docs/map.md`](../../docs/map.md) with a land of their own. The walk view is an empty grey middle here.
+- Files go into a folder of their own and are removed at the end. With `--play` they stay in the temporary folder.
+
+**Nothing here says how the editor behaves in the real game.** To try there: whether keys and mouse reach only the window, whether the game's menu stays hidden behind it, and whether the way to the walk view and back holds.

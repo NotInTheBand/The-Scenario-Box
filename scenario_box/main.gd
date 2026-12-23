@@ -2,6 +2,7 @@ extends Node
 ## DefiladeSE starts this. It loads the parts of the mod and passes messages between them, nothing more.
 ## What the parts say to each other is in docs/messages.md of the repository.
 
+const MINE := "user://scenario_box/mine"      # what the player builds
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -9,6 +10,7 @@ var screens: Node
 var battle: Node
 var walk: Node             # the walk view of the map editor
 var menu: Node
+var editor: Node           # the map editor's window
 var library: RefCounted
 var words_list := {}
 
@@ -16,6 +18,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _reader: RefCounted
 var _unknown := {}
+var _was_online := false   # a lobby was already there when our page or the editor opened
 
 
 func _mod_init(the_api) -> void:
@@ -42,6 +45,11 @@ func _mod_init(the_api) -> void:
 	add_child(battle)
 	add_child(walk)
 	add_child(menu)
+	editor.said.connect(_edit_said)
+	editor.closed.connect(_open_page)
+	walk.told.connect(_walk_told)
+	battle.maps.told.connect(editor.hear)
+	add_child(editor)
 	set_process(true)
 
 
@@ -49,20 +57,22 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
+	editor = _part("screens/editor/editor.gd").new()
 	library = _part("format/library.gd").new()
 	library.load_part = _part
 	library.words_list = words_list
 	library.language = TranslationServer.get_locale().left(2)
 	return not words_list.is_empty() and screens.setup(func(file): return _part("screens/" + file), words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
-		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of)
+		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
+		and editor.setup(_part, screens.look, words_list)
 
 
 func _part(path: String) -> GDScript:
@@ -72,8 +82,27 @@ func _part(path: String) -> GDScript:
 
 
 func _process(_seconds: float) -> void:
+	_make_room()
 	if screens.page_is_open() and menu.menu_is_back():
 		screens.close_page()
+	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
+	if editor.is_open() and not walk.is_open() and menu.menu_is_back():
+		editor.close()
+
+
+# An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
+# Maps and battles that we started ourselves don't count. What isn't saved is kept.
+func _make_room() -> void:
+	var online: bool = api.is_online_mp()
+	var called: bool = online and not _was_online
+	_was_online = online and _was_online
+	if walk.is_open() or battle.is_ != battle.Is.IDLE or not (called or api.is_in_match()):
+		return
+	if editor.is_open() or screens.page_is_open():
+		api.log_info("Closed the window of The Scenario Box, because a lobby or match began.")
+		editor.close()
+		screens.close_page()
+		menu.give_back()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -86,14 +115,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _open_page() -> void:
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
+	_was_online = api.is_online_mp()
 	var gone: Array = battle.field.missing()
 	screens.show_page(library.entries(_folders(), api.get_se().mods.keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
 
 
-# Our own examples, and every mod with a pack in it.
+# What the player made, our own examples, and every mod with a pack in it.
 func _folders() -> Array:
 	var out := []
+	if DirAccess.dir_exists_absolute(MINE):
+		for n in DirAccess.get_directories_at(MINE):
+			out.append({"folder": MINE.path_join(n), "name": screens.look.say("page.yours")})
 	var examples: String = api.mod_dir.path_join("examples")
 	for n in DirAccess.get_directories_at(examples):
 		out.append({"folder": examples.path_join(n), "name": _name_of(examples.path_join(n), n)})
@@ -118,8 +151,36 @@ func _said(message: Dictionary) -> void:
 			menu.give_back()
 		"start":
 			_start(message)
+		"build":
+			_open_editor()
 		_:
 			battle.hear(message)
+
+
+# --- The map editor ----------------------------------------------------------------------------
+
+func _open_editor() -> void:
+	screens.close_page()
+	_was_online = api.is_online_mp()
+	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
+	editor.open()
+
+
+func _edit_said(message: Dictionary) -> void:
+	match message.m:
+		"settings", "roll", "survey":
+			battle.maps.hear(message)
+		"walk":
+			walk.use(editor.edits())
+			walk.hear(message)
+		_:
+			walk.hear(message)
+
+
+func _walk_told(message: Dictionary) -> void:
+	if message.m == "left" and editor.is_open():
+		menu.hide_new()
+	editor.hear(message)
 
 
 # The walk view loads a map of its own, so the same holds for it as for a battle.

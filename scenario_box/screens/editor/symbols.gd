@@ -1,0 +1,462 @@
+extends RefCounted
+
+const PAPER := Color("d6d1bd")
+const INK := Color("2a2622")
+const WATER := Color("8fb0bd")
+const BANK := Color("5f8494")
+const WOOD := Color("a9b48c")
+const TREE := Color("7d8f62")
+const HIGH := [Color("cbbf9c"), Color("bdab82")]
+const SLOPE := Color("8a7650")
+const TOWN := Color("c4b8a2")
+const ROAD := Color("f2ecd8")
+const ROAD_EDGE := Color("85775c")
+const HOUSE := Color("8b7d6e")
+const BLUE := Color("1d4f91")
+const RED := Color("a83226")
+const CHOSEN := Color("ff7a1a")
+
+var map_data: RefCounted
+var sides := []
+var _trees := {}
+
+
+func side_colour(side: Variant) -> Color:
+	var i := -1
+	if side is String:
+		i = ["own", "enemy"].find(side) if side in ["own", "enemy"] and not side in sides else sides.find(side)
+	return INK if i < 0 else (BLUE if i == 0 else RED)
+
+
+func place(points: PackedVector2Array, put: Transform2D) -> PackedVector2Array:
+	return put * points
+
+
+func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, look := "") -> void:
+	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	if points.is_empty():
+		return
+	var line := place(points, put)
+	var s := put.get_scale().x
+	var alpha := 0.55 if look == "ghost" else 1.0
+	if line.size() < 2 and map_data.shape_of(layer, entry) in ["line", "area"]:
+		# Half a line can come from a damaged file. It has to be seen to be mended.
+		on.draw_circle(line[0], 5.0, Color(RED, alpha), true, -1, true)
+		return
+	match layer:
+		"works": _work(on, entry, line, s, alpha)
+		"buildings": _building(on, entry, put, alpha)
+		"changes": _change(on, entry, put, alpha)
+		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
+		"country.towns": _town(on, entry, line[0], s, alpha)
+		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
+		"country.rivers": _river(on, line, maxf(_number(entry.get("width"), 20.0) * s, 2.5), alpha)
+		"country.woods": _wood(on, entry, points, line, put, alpha)
+		"country.plateaus": _plateau(on, entry, line, put, alpha)
+		"country.starts": _start(on, entry, line[0], alpha)
+		"places": _place(on, entry, line, s, alpha)
+		_:
+			on.draw_circle(line[0], 5.0, Color(INK, alpha), true, -1, true)
+
+
+
+func _town(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: float) -> void:
+	var r := _number(entry.get("radius"), 60.0) * s
+	on.draw_circle(at, r, Color(TOWN, 0.75 * alpha), true, -1, true)
+	if str(entry.get("kind")) == "industry":
+		on.draw_arc(at, r - 2.0, 0, TAU, 64, Color(HOUSE, 0.5 * alpha), 4.0, true)
+
+
+func town_edge(on: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
+	_dashed_circle(on, at, r, colour)
+
+
+func _road(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float) -> void:
+	if line.size() < 2:
+		return
+	on.draw_polyline(line, Color(ROAD_EDGE, alpha), wide + 2.0, true)
+	_joints(on, line, (wide + 2.0) * 0.5, Color(ROAD_EDGE, alpha))
+	on.draw_polyline(line, Color(ROAD, alpha), wide, true)
+	_joints(on, line, wide * 0.5, Color(ROAD, alpha))
+
+
+func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float) -> void:
+	if line.size() < 2:
+		return
+	on.draw_polyline(line, Color(BANK, alpha), wide + 2.5, true)
+	_joints(on, line, (wide + 2.5) * 0.5, Color(BANK, alpha))
+	on.draw_polyline(line, Color(WATER, alpha), wide, true)
+	_joints(on, line, wide * 0.5, Color(WATER, alpha))
+	if alpha == 1.0 and wide > 9.0:
+		_along(line, 90.0, func(at: Vector2, way: Vector2) -> void:
+			var side := way.orthogonal() * 3.2
+			on.draw_polyline(PackedVector2Array([at - way * 4.0 + side, at + way * 3.0, at - way * 4.0 - side]), Color(BANK, 0.8), 1.3, true))
+
+
+func _joints(on: CanvasItem, line: PackedVector2Array, r: float, colour: Color) -> void:
+	if r < 2.5 or colour.a < 1.0:
+		return
+	for i in range(1, line.size() - 1):
+		on.draw_circle(line[i], r, colour, true, -1, true)
+
+
+func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	_fill(on, line, Color(WOOD, 0.85 * alpha))
+	_outline(on, line, Color(TREE, alpha), 1.4)
+	var s := put.get_scale().x
+	if s < 0.18:
+		return
+	for tree in _trees_in(points, _number(entry.get("density"), 60.0)):
+		on.draw_circle(put * Vector2(tree.x, tree.y), maxf(tree.z * s, 1.2), Color(TREE, 0.62 * alpha), true, -1, true)
+
+
+func _trees_in(points: PackedVector2Array, density: float) -> PackedVector3Array:
+	var key := hash([points, density])
+	if _trees.has(key):
+		return _trees[key]
+	if _trees.size() > 400:
+		_trees.clear()
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	# A spacing that gives a small wood its trees and keeps a large one affordable.
+	var step := maxf(lerpf(17.0, 9.0, clampf(density, 0, 100) / 100.0), sqrt(box.get_area() / 420.0))
+	var out := PackedVector3Array()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = key
+	var y := box.position.y
+	while y < box.end.y:
+		var x := box.position.x
+		while x < box.end.x:
+			var p := Vector2(x + dice.randf() * step, y + dice.randf() * step)
+			if Geometry2D.is_point_in_polygon(p, points):
+				out.append(Vector3(p.x, p.y, dice.randf_range(0.2, 0.34) * step))
+			x += step
+		y += step
+	_trees[key] = out
+	return out
+
+
+func _plateau(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var level := clampi(int(_number(entry.get("level"), 1.0)), 1, 2)
+	_fill(on, line, Color(HIGH[level - 1], 0.9 * alpha))
+	_outline(on, line, Color(SLOPE, alpha), 1.6)
+	var ramps := []
+	var s := put.get_scale().x
+	for ramp in entry.get("ramps", []) if entry.get("ramps") is Array else []:
+		if ramp is Dictionary and is_point(ramp.get("at")):
+			ramps.append([put * Vector2(ramp.at[0], ramp.at[1]), _number(ramp.get("width"), 14.0) * s * 0.5])
+	var around := line.duplicate()
+	around.append(line[0])
+	var turn := -1.0 if Geometry2D.is_polygon_clockwise(line) else 1.0
+	_along(around, 7.0, func(at: Vector2, way: Vector2) -> void:
+		for ramp in ramps:
+			if at.distance_to(ramp[0]) < ramp[1]:
+				return
+		on.draw_line(at, at + way.orthogonal() * turn * (7.0 if level == 1 else 10.0), Color(SLOPE, 0.8 * alpha), 1.2, true))
+	for ramp in ramps:
+		on.draw_circle(ramp[0], maxf(ramp[1], 4.0), Color(ROAD, 0.9 * alpha), true, -1, true)
+		on.draw_arc(ramp[0], maxf(ramp[1], 4.0), 0, TAU, 24, Color(SLOPE, alpha), 1.2, true)
+
+
+func _start(on: CanvasItem, entry: Dictionary, at: Vector2, alpha: float) -> void:
+	var colour := Color(side_colour(entry.get("side")), alpha)
+	on.draw_circle(at, 4.0, colour, true, -1, true)
+	on.draw_line(at, at + Vector2(0, -26), colour, 2.0, true)
+	on.draw_colored_polygon(PackedVector2Array([at + Vector2(1, -26), at + Vector2(20, -21), at + Vector2(1, -14)]), colour)
+
+
+func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, fade := 1.0) -> void:
+	var s := put.get_scale().x
+	for street in _list(survey_.get("streets")):
+		var points := points_in(street.get("points"))
+		if points.size() > 1:
+			on.draw_polyline(put * points, Color(ROAD, 0.95 * fade), maxf(_number(street.get("width"), 6.0) * s, 1.2), true)
+	for bridge in _list(survey_.get("bridges")):
+		if is_point(bridge.get("at")):
+			var at: Vector2 = put * Vector2(bridge.at[0], bridge.at[1])
+			var way := Vector2.UP.rotated(deg_to_rad(_number(bridge.get("facing"), 0.0)))
+			var side := way.orthogonal() * maxf(5.0 * s, 4.0)
+			for d in [-1.0, 1.0]:
+				var a: Vector2 = at + side * d
+				var long := way * maxf(14.0 * s, 7.0)
+				on.draw_polyline(PackedVector2Array([a - long + side * d * 0.6, a - long * 0.7, a + long * 0.7, a + long + side * d * 0.6]), Color(INK, fade), 1.6, true)
+	if s < 0.12:
+		return
+	for house in _list(survey_.get("houses")):
+		if not is_point(house.get("at")) or not seen.has_point(Vector2(house.at[0], house.at[1])):
+			continue
+		var box: Rect2 = put * map_data.footprint(house)
+		on.draw_rect(box, Color(HOUSE, fade))
+		if s > 0.5:
+			on.draw_rect(box, Color(INK, 0.45 * fade), false, 1.0)
+
+
+
+func _work(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
+	var colour := Color(side_colour(entry.get("side")), alpha)
+	var facing := deg_to_rad(map_data.facing_of(entry))
+	var ahead := Vector2(sin(facing), -cos(facing))
+	# Signs grow a little when somebody comes closer, but they never vanish.
+	var big := clampf(s * 1.6, 3.2, 9.0)
+	var kind := str(entry.get("kind", ""))
+	match kind:
+		"trench":
+			line = _shaped(line, big * 1.6, str(entry.get("shape")))
+			_teeth(on, line, ahead, big, colour)
+		"comm_trench":
+			line = _shaped(line, big * 1.6, str(entry.get("shape")))
+			on.draw_polyline(line, colour, 2.2, true)
+		"sap":
+			_dashes(on, line, colour, 2.2, 9.0, 5.0)
+		"ditch":
+			on.draw_polyline(line, colour, 2.0, true)
+			_along(line, big * 2.6, func(at: Vector2, way: Vector2) -> void:
+				var out := way.orthogonal()
+				on.draw_colored_polygon(PackedVector2Array([at - way * big * 0.8, at + way * big * 0.8, at + out * big * 1.1]), colour))
+		"wire":
+			on.draw_polyline(line, Color(colour, 0.5 * alpha), 1.0, true)
+			_along(line, big * 2.0, func(at: Vector2, way: Vector2) -> void:
+				for d in [Vector2(0.6, 0.6), Vector2(0.6, -0.6)]:
+					var leg: Vector2 = (way * d.x + way.orthogonal() * d.y) * big
+					on.draw_line(at - leg, at + leg, colour, 1.5, true))
+		"mines":
+			var rows := clampi(int(_number(entry.get("rows"), 2.0)), 1, 5)
+			on.draw_polyline(line, Color(colour, 0.35 * alpha), 1.0, true)
+			for row in rows:
+				var back := -ahead * maxf(4.0 * s, big * 1.3) * row
+				var shifted := PackedVector2Array()
+				for p in line:
+					shifted.append(p + back)
+				_along(shifted, big * 2.2, func(at: Vector2, _way: Vector2) -> void:
+					on.draw_circle(at, big * 0.42, colour, true, -1, true))
+		"tank_traps":
+			_along(line, big * 2.2, func(at: Vector2, _way: Vector2) -> void:
+				var up := Vector2(0, -big * 0.9)
+				on.draw_polyline(PackedVector2Array([at + up, at + up.rotated(TAU / 3), at - up.rotated(TAU / 6), at + up]), colour, 1.5, true))
+		"wall":
+			on.draw_polyline(line, colour, 6.0, true)
+			on.draw_polyline(line, Color(PAPER, alpha), 2.6, true)
+		"sandbags":
+			for i in 3:
+				on.draw_arc(line[0] + Vector2((i - 1) * big * 0.95, big * 0.35), big * 0.5, -PI, 0, 8, colour, 1.9, true)
+			for i in 2:
+				on.draw_arc(line[0] + Vector2((i - 0.5) * big * 0.95, -big * 0.2), big * 0.5, -PI, 0, 8, colour, 1.9, true)
+		"net":
+			_dashes(on, line, colour, 1.4, 3.0, 3.0)
+			_along(line, big * 2.4, func(at: Vector2, way: Vector2) -> void:
+				var across := way.orthogonal() * big
+				on.draw_polyline(PackedVector2Array([at - way * big, at + across, at + way * big, at - across, at - way * big]), colour, 1.2, true))
+		"foxhole":
+			on.draw_arc(line[0], big, facing - PI, facing, 14, colour, 2.4, true)
+		"dugout":
+			var side := ahead.orthogonal()
+			var c := line[0]
+			on.draw_colored_polygon(PackedVector2Array([c + (ahead + side) * big, c + (ahead - side) * big, c - (ahead + side) * big, c + (side - ahead) * big]), Color(colour, 0.35 * alpha))
+			on.draw_polyline(PackedVector2Array([c - (ahead - side) * big, c + (ahead + side) * big, c + (ahead - side) * big, c - (ahead + side) * big]), colour, 2.2, true)
+		"gun_nest":
+			var c := line[0]
+			var side := ahead.orthogonal()
+			on.draw_arc(c, big * 1.1, facing - PI, facing, 16, colour, 2.4, true)
+			on.draw_line(c - ahead * big * 0.6, c + ahead * big * 2.5, colour, 2.0, true)
+			on.draw_polyline(PackedVector2Array([c + ahead * big * 1.7 + side * big * 0.6, c + ahead * big * 2.5, c + ahead * big * 1.7 - side * big * 0.6]), colour, 2.0, true)
+		_:
+			on.draw_polyline(line, colour, 2.0, true) if line.size() > 1 else on.draw_circle(line[0], 5.0, colour, true, -1, true)
+
+
+func _teeth(on: CanvasItem, line: PackedVector2Array, ahead: Vector2, big: float, colour: Color) -> void:
+	var out := PackedVector2Array()
+	for i in line.size() - 1:
+		var a := line[i]
+		var b := line[i + 1]
+		var long := a.distance_to(b)
+		if long < 0.5:
+			continue
+		var way := (b - a) / long
+		var up := way.orthogonal()
+		if up.dot(ahead) < 0.0:
+			up = -up
+		up *= big * 0.75
+		var count := maxi(1, roundi(long / (big * 3.0)))
+		var step := long / count
+		out.append(a)
+		for k in count:
+			var from := a + way * step * k
+			out.append_array([from + way * step * 0.28, from + way * step * 0.28 + up, from + way * step * 0.72 + up, from + way * step * 0.72])
+		out.append(b)
+	if out.size() > 1:
+		on.draw_polyline(out, colour, 2.4, true)
+
+
+# Zigzag goes from side to side. Bays stand out squarely, one after the other.
+func _shaped(line: PackedVector2Array, big: float, shape: String) -> PackedVector2Array:
+	if not shape in ["zigzag", "bays"]:
+		return line
+	var out := PackedVector2Array([line[0]])
+	var side := [1.0]
+	_along(line, big * (2.2 if shape == "zigzag" else 2.8), func(at: Vector2, way: Vector2) -> void:
+		var up := way.orthogonal() * big * 0.5
+		if shape == "bays":
+			out.append(at - up * side[0])
+		out.append(at + up * side[0])
+		side[0] = -side[0])
+	out.append(line[-1])
+	return out
+
+
+func _building(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) -> void:
+	var box: Rect2 = put * map_data.footprint(entry)
+	if box.size.x < 5.0 or box.size.y < 5.0:
+		box = box.grow_individual(maxf(0, 2.5 - box.size.x * 0.5), maxf(0, 2.5 - box.size.y * 0.5), maxf(0, 2.5 - box.size.x * 0.5), maxf(0, 2.5 - box.size.y * 0.5))
+	var damage := _number(entry.get("damage"), 0.0)
+	on.draw_rect(box, Color(INK, (0.78 if damage < 100.0 else 0.25) * alpha))
+	on.draw_rect(box, Color(INK, alpha), false, 1.6)
+	var ahead := Vector2.UP.rotated(deg_to_rad(_number(entry.get("facing"), 0.0)))
+	var c := box.get_center()
+	var front := c + ahead * box.size * 0.5
+	if damage > 0.0:
+		_rubble(on, box, damage, Color(PAPER if damage < 100.0 else INK, 0.9 * alpha))
+	match entry.get("kind"):
+		"church":
+			var r := minf(box.size.x, box.size.y) * 0.3
+			on.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(PAPER, alpha), 2.0, true)
+			on.draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.7, -r * 0.3), Color(PAPER, alpha), 2.0, true)
+		"barn":
+			on.draw_line(box.position, box.end, Color(PAPER, 0.7 * alpha), 1.2, true)
+			on.draw_line(Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), Color(PAPER, 0.7 * alpha), 1.2, true)
+	# The door shows where the front is.
+	if minf(box.size.x, box.size.y) > 9.0:
+		var side := ahead.orthogonal() * 3.0
+		on.draw_colored_polygon(PackedVector2Array([front + side, front + ahead * 5.0, front - side]), Color(INK, alpha))
+
+
+func _rubble(on: CanvasItem, box: Rect2, damage: float, colour: Color) -> void:
+	var count := clampi(int(damage / 14.0), 2, 7)
+	for i in count:
+		var t := (i + 0.5) / count
+		var a := box.position + Vector2(box.size.x * t, 0)
+		var b := box.position + Vector2(box.size.x * maxf(t - 0.25, 0.0), box.size.y)
+		on.draw_line(a, b, colour, 1.2, true)
+
+
+func stood(entry: Dictionary) -> Dictionary:
+	var out := {"size": [12, 10], "facing": 0}
+	if entry.get("was") is Dictionary:
+		out.merge(entry.was, true)
+	out["at"] = entry.get("at")
+	if not map_data.footprint(out).has_area():
+		out = {"size": [12, 10], "at": entry.get("at")}
+	return out
+
+
+func _change(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) -> void:
+	var box: Rect2 = put * map_data.footprint(stood(entry))
+	box = box.grow(maxf(0.0, 4.0 - minf(box.size.x, box.size.y) * 0.5))
+	var damage := _number(entry.get("damage"), 100.0)
+	on.draw_rect(box, Color(PAPER.darkened(0.12), alpha))
+	_rubble(on, box, maxf(damage, 30.0), Color(RED, 0.9 * alpha))
+	on.draw_rect(box, Color(RED, alpha), false, 1.8)
+
+
+func _crater(on: CanvasItem, at: Vector2, r: float, alpha: float) -> void:
+	on.draw_circle(at, r, Color(SLOPE.darkened(0.25), 0.55 * alpha), true, -1, true)
+	on.draw_arc(at, r, 0, TAU, 24, Color(INK, 0.85 * alpha), 1.3, true)
+	for i in 8:
+		var way := Vector2.RIGHT.rotated(TAU * i / 8.0)
+		on.draw_line(at + way * r, at + way * (r + minf(r * 0.45, 4.0)), Color(INK, 0.7 * alpha), 1.1, true)
+
+
+
+func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
+	var colour := Color(INK, 0.6 * alpha)
+	if line.size() > 1:
+		_dashes(on, line, colour, 1.6, 8.0, 6.0)
+	else:
+		_dashed_circle(on, line[0], maxf(_number(entry.get("radius"), 10.0) * s, 5.0), colour)
+
+
+
+func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, colour := CHOSEN) -> void:
+	var line: PackedVector2Array = put * map_data.points_of(layer, entry)
+	var shape: String = "box" if layer == "changes" else map_data.shape_of(layer, entry)
+	if line.is_empty() or (line.size() < 2 and shape in ["line", "area"]):
+		return
+	var s := put.get_scale().x
+	match shape:
+		"line":
+			var wide := maxf(_number(entry.get("width"), 0.0) * s, 6.0) + 9.0
+			on.draw_polyline(line, Color(colour, 0.5), wide, true)
+		"area":
+			_outline(on, line, Color(colour, 0.9), 3.0)
+		"box":
+			on.draw_rect((put * map_data.footprint(stood(entry) if layer == "changes" else entry)).grow(5.0), Color(colour, 0.9), false, 3.0)
+		"circle":
+			on.draw_arc(line[0], maxf(_number(entry.get("radius"), 4.0) * s, 4.0) + 3.0, 0, TAU, 48, Color(colour, 0.9), 3.0, true)
+		_:
+			on.draw_circle(line[0], 17.0, Color(colour, 0.35), true, -1, true)
+			on.draw_arc(line[0], 17.0, 0, TAU, 32, Color(colour, 0.9), 1.6, true)
+
+
+
+func _fill(on: CanvasItem, line: PackedVector2Array, colour: Color) -> void:
+	# An outline that crosses itself can't be filled. Its line is still shown, and the checker says why.
+	if line.size() >= 3 and not Geometry2D.triangulate_polygon(line).is_empty():
+		on.draw_colored_polygon(line, colour)
+
+
+func _outline(on: CanvasItem, line: PackedVector2Array, colour: Color, wide: float) -> void:
+	var closed := line.duplicate()
+	closed.append(line[0])
+	on.draw_polyline(closed, colour, wide, true)
+
+
+func _dashed_circle(on: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
+	var count := clampi(int(r * 0.45), 10, 90)
+	for i in count:
+		var from := TAU * i / count
+		on.draw_arc(at, r, from, from + TAU / count * 0.55, 4, colour, 1.6, true)
+
+
+func _dashes(on: CanvasItem, line: PackedVector2Array, colour: Color, wide: float, dash: float, room: float) -> void:
+	_along(line, dash + room, func(at: Vector2, way: Vector2) -> void:
+		on.draw_line(at - way * dash * 0.5, at + way * dash * 0.5, colour, wide, true))
+
+
+func _along(line: PackedVector2Array, step: float, each: Callable) -> void:
+	var long := 0.0
+	for i in line.size() - 1:
+		long += line[i].distance_to(line[i + 1])
+	if long < 0.5:
+		return
+	step = maxf(step, long / 600.0)
+	var next := minf(step * 0.5, long * 0.5)
+	var gone := 0.0
+	for i in line.size() - 1:
+		var part := line[i].distance_to(line[i + 1])
+		if part <= 0.0:
+			continue
+		var way := (line[i + 1] - line[i]) / part
+		while next <= gone + part:
+			each.call(line[i] + way * (next - gone), way)
+			next += step
+		gone += part
+
+
+static func is_point(value: Variant) -> bool:
+	return value is Array and value.size() == 2 and (value as Array).all(func(n: Variant) -> bool: return (n is float or n is int) and is_finite(n))
+
+
+static func points_in(value: Variant) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in value if value is Array else []:
+		if is_point(p):
+			out.append(Vector2(p[0], p[1]))
+	return out
+
+
+static func _list(value: Variant) -> Array:
+	return (value as Array).filter(func(x: Variant) -> bool: return x is Dictionary) if value is Array else []
+
+
+static func _number(value: Variant, otherwise: float) -> float:
+	return clampf(value, -5000.0, 5000.0) if (value is float or value is int) and is_finite(value) else otherwise

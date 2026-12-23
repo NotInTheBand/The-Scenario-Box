@@ -2,6 +2,7 @@
 // Hands an assistant's tool calls to the editor of The Scenario Box and brings back the answers (MCP over stdio).
 // It only writes asks into the editor's letterbox folder and reads answers from it. It opens no connection, starts no
 // program, and needs nothing but Node 18. docs/assistant.md in the repository describes the letterbox.
+// This is a download of its own. The mod works without it and never starts it.
 //
 //   node server.js                         for an app that speaks MCP
 //   node server.js look                    one ask by hand

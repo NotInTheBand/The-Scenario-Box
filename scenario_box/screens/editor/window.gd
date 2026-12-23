@@ -142,6 +142,7 @@ func _ready() -> void:
 	halves.add_child(_make_left())
 	halves.add_child(_make_middle())
 	halves.add_child(_make_right())
+	desk.before_choosing = _finish_details
 	desk.chosen_changed.connect(_chosen_changed)
 	desk.layer_changed.connect(_layer_changed)
 	desk.tool_changed.connect(_tool_changed)
@@ -378,6 +379,7 @@ func _say(key: String, values := {}) -> String:
 ## Begins to work on this scenario. `saved` is false for one that isn't in a file yet.
 func work_on(scenario: Dictionary, saved: bool) -> void:
 	_close_over()
+	_drop_changes()
 	_mission_sheet.forget()
 	var edits = desk.make_edits.call(scenario)
 	desk.edits = edits
@@ -448,23 +450,31 @@ func _sides_in_order() -> Array:
 
 
 func open_file(folder: String, name: String, copy := false) -> void:
+	if not copy:
+		var file: String = files.kept_file(folder, name)
+		if file == _dropping:
+			_drop_changes()
+		# Asked before anything is opened. Otherwise somebody who goes back here would save this scenario into that file.
+		var kept: Dictionary = files.kept_scenario(folder, name)
+		if not kept.is_empty():
+			ask_people(_say("kept.title"), _say("kept.text_both" if files.is_kept_older(folder, name) else "kept.text"), [
+				[_say("kept.take"), func() -> void: _open_now(folder, name, false, kept)],
+				[_say("kept.leave"), func() -> void:
+					if _open_now(folder, name, false):
+						files.forget_kept(file)]])
+			return
+	_open_now(folder, name, copy)
+
+
+func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	var scenario: Dictionary = files.open(folder, name)
 	if scenario.is_empty():
 		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
-		return
+		return false
 	if copy:
 		files.make_copy()
-		work_on(scenario, false)
-		return
-	var kept: Dictionary = files.kept_scenario()
-	if kept.is_empty():
-		work_on(scenario, true)
-		return
-	ask_people(_say("kept.title"), _say("kept.text"), [
-		[_say("kept.take"), func() -> void: work_on(kept, false)],
-		[_say("kept.leave"), func() -> void:
-			files.drop_kept()
-			work_on(scenario, true)]])
+	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
+	return true
 
 
 func make_new() -> void:
@@ -546,7 +556,7 @@ func _process(seconds: float) -> void:
 	_wait_look += seconds
 	if _wait_look > 2.0:
 		_wait_look = 0.0
-		if files.changed_outside():
+		if _sheet == null and _empty == null and files.changed_outside():
 			_read_outside()
 
 var _list_late := false
@@ -572,7 +582,10 @@ func _mark_saved() -> void:
 func keep() -> void:
 	_since_kept = 0.0
 	_unkept = false
-	if not files.keep(desk.edits.scenario):
+	if is_saved():
+		# Everything was taken back. An older copy would be offered as newer work.
+		files.drop_kept()
+	elif not files.keep(desk.edits.scenario):
 		toast(_say("keep.failed"))
 	_fill_top()
 
@@ -598,26 +611,52 @@ func hands_off(ids: Dictionary) -> void:
 		link.tools.unfinished = ids
 
 
-func save() -> void:
+## The window goes away. What isn't saved is kept, also what still stands in an open field.
+func put_away() -> void:
 	if desk.edits == null:
 		return
+	finish_writing()
+	hand.stop()
+	keep()
+
+
+## `then` is called once everything is in the file.
+func save(then := Callable()) -> void:
+	if desk.edits == null:
+		return
+	_let_go()
+	if files.is_changed_outside():
+		ask_people(_say("outside.title"), _say("outside.text_save"), [
+			[_say("outside.take"), _read_outside.bind(true)],
+			[_say("outside.over"), _save_now.bind(then)],
+			[_say("close"), Callable()]])
+		return
+	_save_now(then)
+
+
+func _save_now(then: Callable) -> void:
 	if files.save(desk.edits.scenario):
 		_mark_saved()
-		toast(_say("saved.done"))
+		if files.too_much != "":
+			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
+		else:
+			toast(_say("saved.done"))
+			if then.is_valid():
+				then.call()
 	else:
 		ask_people(_say("saved.failed"), _say("saved.failed_text"), [[_say("close"), Callable()]])
 	_fill_top()
 
 
 func undo() -> void:
-	_mission_sheet.settle()
+	_let_go()
 	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.undo_text(), desk.edits.undo(), "undone")
 	desk.follow_steps(held, true)
 
 
 func redo() -> void:
-	_mission_sheet.settle()
+	_let_go()
 	var held: Dictionary = desk.held_steps()
 	_step(desk.edits.redo_text(), desk.edits.redo(), "redone")
 	desk.follow_steps(held, true)
@@ -636,7 +675,7 @@ func _step(text: String, ids: Array, how: String) -> void:
 
 
 ## An assistant or a text editor wrote the file while it was open here.
-func _read_outside() -> void:
+func _read_outside(at_once := false) -> void:
 	var now: Dictionary = files.read_again()
 	if now.is_empty():
 		toast(_say("outside.broken", {"why": files.why}), 8.0)
@@ -653,9 +692,10 @@ func _read_outside() -> void:
 				edits.set_part([key], now[key])
 		edits.finish()
 		_mark_saved()
+		files.drop_kept()
 		_changed(["country"])
 		desk.chosen_changed.emit()
-	if is_saved():
+	if at_once or is_saved():
 		take.call()
 		toast(_say("outside.taken"), 6.0)
 	else:
@@ -1664,7 +1704,14 @@ var _helper_late := false
 
 ## Nothing may be changed while the maker is in the middle of something.
 func hands_busy() -> bool:
-	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _menu != null or _sheet != null or _picker != null or mode == "loading")
+	return desk.edits != null and (_is_writing() and _last_key < 5.0 or hand.busy() or _is_pressing() or blank.is_open() or _menu != null or _sheet != null or _picker != null or _empty != null or mode == "loading")
+
+
+# What was typed belongs to the thing it was typed for, also when the next one is clicked already.
+func _finish_details() -> void:
+	var at := get_viewport().gui_get_focus_owner()
+	if at != null and _details.is_ancestor_of(at):
+		_let_go()
 
 
 func _is_writing() -> bool:
@@ -1764,6 +1811,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false
 	if blank.is_open():
 		return blank.key(event)
+	# While something hangs at the mouse, only what lets go of it or turns it: the rest would pull it away under the hand.
+	if hand.doing != "" and not (event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_R, KEY_M, KEY_PLUS, KEY_EQUAL, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT] and not ctrl or ctrl and event.keycode == KEY_Z and not event.shift_pressed):
+		return true
 	if ctrl and event.keycode in [KEY_1, KEY_2] and not event.shift_pressed:
 		set_work("map" if event.keycode == KEY_1 else "mission")
 		return true
@@ -1796,8 +1846,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			KEY_Y: redo()
 			KEY_C: copy()
 			KEY_X:
-				copy()
-				remove_chosen()
+				if copy():
+					remove_chosen()
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
 			KEY_A: desk.choose_all()
@@ -1910,6 +1960,7 @@ func _escape_over() -> void:
 		_close_picker()
 	elif _empty != null:
 		if desk.edits != null:
+			_dropping = ""
 			_drop_empty()
 		else:
 			closed.emit()
@@ -1918,16 +1969,24 @@ func _escape_over() -> void:
 # --- Copies --------------------------------------------------------------------------------------
 
 ## The clipboard holds a piece as text, so that it can go to another map, to a friend or to an assistant and back.
-func copy() -> void:
+func copy() -> bool:
+	if desk.chosen.is_empty():
+		return false
 	if desk.work == "mission":
-		return
+		toast(_say("copy.not_mission"))
+		return false
 	var piece: Dictionary = desk.copy()
-	if piece.is_empty():
-		return
+	var count := 0
+	for which in desk.map_data.layers():
+		count += desk.map_data.layer_in({"map": piece}, which).size()
+	if count == 0:
+		toast(_say("copy.not_these"))
+		return false
 	_copied = files.writer.to_text(piece)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		DisplayServer.clipboard_set(_copied)
-	toast(_say("copy.done", {"count": desk.chosen.size()}), 2.0)
+	toast(_say("copy.done" if count == desk.chosen.size() else "copy.some", {"count": count, "all": desk.chosen.size()}), 2.0 if count == desk.chosen.size() else 5.0)
+	return count == desk.chosen.size()
 
 
 func paste() -> void:
@@ -1947,14 +2006,22 @@ func paste() -> void:
 
 func duplicate_chosen() -> void:
 	if desk.work == "mission":
-		if desk.chosen.size() == 1:
-			var made: String = mission.duplicate_entry(desk.chosen[0])
-			if made == "":
+		if desk.chosen.is_empty():
+			return
+		desk.edits.begin(_say("menu.duplicate"))
+		var made := []
+		for id in desk.chosen:
+			var one: String = mission.duplicate_entry(id)
+			if one == "":
 				toast(desk.edits.why)
-				return
-			desk.choose([made])
-			if desk.map_data.is_point(desk.entry(made).get("at")):
-				desk.nudge(Vector2(20, 20))
+				break
+			made.append(one)
+			var at: Variant = desk.entry(one).get("at")
+			if desk.map_data.is_point(at):
+				mission.put_in(one, "at", desk.map_data.to_data(desk.map_data.point(at) + Vector2(20, 20)))
+		desk.edits.finish()
+		if not made.is_empty():
+			desk.choose(made)
 		return
 	var piece: Dictionary = desk.copy()
 	if piece.is_empty():
@@ -2019,7 +2086,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	var free: bool = any and not desk.chosen_locked()
 	if desk.work == "mission":
 		if any:
-			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen, desk.chosen.size() == 1)
+			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 			add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 			add.call("menu.used", "", show_used.bind(desk.chosen[0]), desk.chosen.size() == 1)
 			add.call("menu.remove", _say("key.delete"), remove_chosen, free)
@@ -2154,15 +2221,21 @@ func _ask_leave(then: Callable) -> void:
 		then.call()
 		return
 	ask_people(_say("leave.title"), _say("leave.text"), [
-		[_say("top.save"), func() -> void:
-			save()
-			if is_saved():
-				then.call()],
+		[_say("top.save"), save.bind(then)],
 		[_say("leave.drop"), func() -> void:
-			files.drop_kept()
-			_mark_saved()
+			_dropping = files.kept_file()
 			then.call()],
 		[_say("leave.stay"), Callable()]])
+
+## The safety copy of what the maker said they don't want to save. It goes once something else is opened or the editor
+## is left. Until then Esc still leads back to the changes.
+var _dropping := ""
+
+
+func _drop_changes() -> void:
+	if _dropping != "":
+		files.forget_kept(_dropping)
+		_dropping = ""
 
 
 ## The first page: new, the maker's own, and examples to take apart.
@@ -2187,15 +2260,9 @@ func show_start() -> void:
 	var new_one: Button = parts.main_button(_say("start.new"), make_new)
 	new_one.custom_minimum_size = Vector2(190, 42)
 	row.add_child(new_one)
-	var kept: Dictionary = files.kept_new()
-	if not kept.is_empty():
-		var again: Button = parts.button(_say("start.kept", {"what": look.plain(kept.get("title", ""), 40)}), func() -> void:
-			files.fresh("")
-			work_on(kept, false))
-		again.custom_minimum_size.y = 42
-		row.add_child(again)
 	var out: Button = parts.button(_say("start.leave"), func() -> void:
-		if desk.edits != null:
+		if desk.edits != null and _dropping != "":
+			_drop_changes()
 			_mark_saved()
 		closed.emit())
 	out.custom_minimum_size.y = 42
@@ -2207,8 +2274,32 @@ func show_start() -> void:
 	var halves: HBoxContainer = look.row(40)
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
-	halves.add_child(_start_list(_say("start.mine"), files.own(), false, _say("start.none")))
+	var mine: Control = _start_list(_say("start.mine"), files.own(), false, _say("start.none"))
+	halves.add_child(mine)
+	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
+	if not lost.is_empty():
+		_fill_lost(mine, lost)
 	halves.add_child(_start_list(_say("start.examples"), files.in_folders(examples), true, ""))
+
+
+# Scenarios that were never saved, above the ones that were.
+func _fill_lost(into: Control, lost: Array) -> void:
+	var rows: VBoxContainer = look.column(2)
+	for one in lost.slice(0, 20):
+		var b: Button = parts.button(_say("start.kept", {"what": look.plain(one.title, 40)}), func() -> void:
+			var scenario: Dictionary = files.take_kept(one.file)
+			if not scenario.is_empty():
+				work_on(scenario, false))
+		b.custom_minimum_size.y = 40
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.add_theme_font_size_override("font_size", 15)
+		rows.add_child(b)
+	into.add_child(rows)
+	into.move_child(rows, 2)
+	into.add_child(look.gap(10))
+	into.move_child(into.get_child(-1), 3)
 
 
 func _start_list(title: String, all: Array, copy_: bool, none: String) -> Control:
@@ -2386,6 +2477,8 @@ func hear(message: Dictionary) -> void:
 			elif mode == "loading":
 				_set_mode("map")
 				ask_people(_say("walk.failed"), str(message.get("text", "")), [[_say("close"), Callable()]])
+			elif mode == "walking":
+				toast(str(message.get("text", "")), 6.0)
 			elif _waiting_survey and int(message.get("ask", _ask)) == _ask:
 				_waiting_survey = false
 				view.stale = false

@@ -328,6 +328,8 @@ func _engine_start() -> Dictionary:
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"
+	if _start.has("others"):
+		out["host"] = seat                # with others, a tied vote goes by the host
 	for other in _start.get("others", []):
 		out.seats[other] = "player"
 	return out

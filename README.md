@@ -30,7 +30,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 
 - A base to build on: your mod could add new kinds of events and steps, which scenario makers then use without programming.
 - Ready-made test scenarios that put your mod into a certain situation, so you can try the same thing again after each change.
-- Help from [Defilade Mod Management](https://github.com/NotInTheBand/Defilade-Mod-Manager), our mod manager, for example to start a test scenario with the mods you choose. This would be an extra. Everything in The Scenario Box should work without it.
+- Help from [Defilade Mod Management](https://github.com/NotInTheBand/Defilade-Mod-Manager), our mod manager, for example to turn on the mods a scenario needs, or to see which lobbies are open. This would be an extra. Everything in The Scenario Box should work without it.
 
 How these fit together is still being planned.
 

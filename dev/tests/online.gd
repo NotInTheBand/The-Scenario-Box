@@ -90,10 +90,20 @@ class FakeLobby:
 	func people(): return m.members.keys().map(func(id): return {"id": id, "name": m.members[id].name, "seat": m.members[id].seat, "ready": m.members[id].ready})
 	func lets_in(id): return m.members.has(id) and not id in m.out
 	func at_the_door(): return my in m.out
+	## Steam brings news late, and only the newest version of each player's marks: [shortest, longest] seconds between two looks.
+	var slow := []
+	var _old := {}               # id -> marks as they were seen last
+	var _news := {}              # id -> seconds until they are seen anew
+	func pass_time(seconds):
+		for id in m.members if not slow.is_empty() else {}:
+			_news[id] = _news.get(id, 0.0) - seconds
+			if _news[id] <= 0.0:
+				_news[id] = randf_range(slow[0], slow[1])
+				_old[id] = m.members[id].marks.duplicate()
 	func mark(key): return m.data.get(key, "")
 	func set_mark(key, value):
 		if i_am_host(): m.data[key] = value
-	func mark_of(id, key): return m.members.get(id, {}).get("marks", {}).get(key, "")
+	func mark_of(id, key): return (_old.get(id, {}) if not slow.is_empty() and id != my else m.members.get(id, {}).get("marks", {})).get(key, "")
 	func set_my_mark(key, value):
 		if not m.members.has(my): return
 		if mark_of(my, key) != value: writes += 1
@@ -102,7 +112,7 @@ class FakeLobby:
 	func take_seat(seat):
 		if not m.members.values().any(func(p): return p.seat == seat): m.members[my].seat = seat
 	var removes := []
-	func can_go_in(): return not i_am_host() and m.state in ["ready", "playing"]
+	func can_go_in(): return not i_am_host() and lets_in(my) and m.state in ["ready", "playing"]
 	func can_remove(): return i_am_host() and m.state == "open"
 	func remove(id): removes.append(id); m.members.erase(id); return ""
 	func set_ready(yes): m.members[my].ready = yes
@@ -188,6 +198,7 @@ func computer(id: int, name_: String, mods := []) -> Computer:
 	r.taker.store = part("send/store.gd").new(); r.taker.store.parcels = r.parcels; r.taker.store.home = home + "/%d" % id
 	r.notes = part("online/notes.gd").new(); r.notes.lobby = c.lobby; r.notes.letters = r.letters; r.notes.clock = func(t, speed): c.times.append([t, speed])
 	r.same = part("online/same.gd").new(); r.same.begin(mods)
+	r.manager = part("manager/link.gd"); r.page_of = func(id: String) -> int: return 57 if id == "winter" else 0
 	r.open_pack = open_pack
 	r.mine_with = func(pack_id): return c.packs.filter(func(f): return f.get_file() == pack_id)
 	r.sides_of = part("game/battle.gd").teams_of
@@ -207,6 +218,7 @@ func pass_time(seconds: float, until := Callable()) -> void:
 	while t < seconds and not (until.is_valid() and until.call()):
 		t += STEP
 		for c in all.values():
+			c.lobby.pass_time(STEP)
 			if meeting.members.has(c.id): c.room.tick(STEP)
 
 
@@ -260,8 +272,9 @@ func test_late_and_not_ready() -> void:
 	g.room.taker.yes(); pass_time(30.0)
 	is_true(g.said.is_empty() and no_line(h) and no_line(g), "and nothing is sent during the match")
 	is_true(g.room.taker.state == "getting" and g.room.view().advice.any(func(a): return a[0] == "together.advice.after_match"), "Bo is told when it comes: %s" % [g.room.view().advice])
-	h.room.match_over(); g.room._match_open = false; pass_time(12.0)
+	h.room.match_over(); pass_time(12.0)
 	is_true(g.room.taker.state == "ready", "and it comes by itself afterwards: " + g.room.taker.state)
+	is_true(g.said.is_empty() and not g.room.running, "without going into a match that is long over: %s" % [g.said])
 
 
 func test_late_with_the_scenario() -> void:
@@ -468,7 +481,7 @@ func test_mods() -> void:
 	var mod := func(id, version, folder): return {"id": id, "name": id.to_upper(), "version": version, "folder": home + "/" + folder}
 	var h := hosted("res://dev/tests/night_bridge", [mod.call("x", "1", "a"), mod.call("y", "1", "b")])
 	var same_ := computer(2, "Bo", [mod.call("y", "1", "b"), mod.call("x", "1", "a")]); come_in(same_, "Bo")
-	var other := computer(3, "Cy", [mod.call("x", "1", "c"), mod.call("z", "2", "b")]); come_in(other, "Cy")
+	var other := computer(3, "Cy", [mod.call("z", "2", "b"), mod.call("x", "1", "c")]); come_in(other, "Cy")
 	pass_time(4.0)
 	is_true(h.room.view().mods.differs == ["Cy"], "differs, and says who: %s" % h.room.view().mods)
 	is_true(h.room.view().mods.with.is_empty() and other.room.view().mods.with.is_empty(), "no list before both said yes")
@@ -480,6 +493,7 @@ func test_mods() -> void:
 	for d in list: kinds[d.id] = d.kind
 	is_true(kinds == {"x": "changed", "y": "extra", "z": "missing"}, "what differs: %s" % [list])
 	is_true(not other.room.view().mods.with.is_empty(), "on both sides")
+	is_true(h.room.view().mods.with[0].all == [["z", "Z", "2"], ["x", "X", "1"]], "all of theirs in load order, to copy: %s" % [h.room.view().mods.with[0]])
 	put(home + "/a/readme.txt", "changed")
 	var s = part("online/same.gd").new(); s.begin([mod.call("x", "1", "a"), mod.call("y", "1", "b")])
 	while not s.done: s.step()
@@ -536,7 +550,12 @@ func test_listed() -> void:
 	is_true(l.about.length() > 5 and not l.about.begins_with("@") and l.minutes == 20, "what it is about, and how long: %s" % l)
 	row.marks.merge({"sbx_about": "\u202e" + "x".repeat(9000), "sbx_minutes": "-99999999999999999999"}, true); l = h.room.listed([row])[0]
 	is_true(l.about.length() <= 300 and not "\u202e" in l.about and l.minutes == 0, "a stranger's words are cut and cleaned")
-	row.marks.erase("sbx_about"); row.marks.erase("sbx_minutes")
+	is_true(l.needs == [], "it needs no other mod")
+	row.marks.sbx_needs = "winter:57,../../x,roads:abc,b[i]d"; l = h.room.listed([row])[0]
+	is_true(l.needs == [{"id": "winter", "page": 57}, {"id": "roads", "page": 0}], "the mods it needs, and nothing else: %s" % [l.needs])
+	h.room._parcel.needs = ["winter", "roads"]
+	is_true(h.room._marks().sbx_needs == "winter:57,roads", "the host names them")
+	row.marks.erase("sbx_about"); row.marks.erase("sbx_minutes"); row.marks.erase("sbx_needs")
 	is_true(h.room.listed([row])[0].about == "", "a lobby without them")
 
 
@@ -546,6 +565,193 @@ func test_quiet() -> void:
 	var before := g.lobby.writes
 	pass_time(20.0)
 	is_true(g.lobby.writes == before, "marks are written only when they change")
+
+
+# The game may open the match while somebody still has to give the password, or something else is missing for it.
+func test_match_opens_while_at_the_door() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; meeting.out = [2]; come_in(g, "Bo"); pass_time(2.0)
+	h.room.start(); meeting.state = "ready"; g.room.match_open(); pass_time(2.0)
+	is_true(g.said.is_empty() and not g.room.running, "nobody sets off at a closed door: %s" % [g.said])
+	meeting.out = []; pass_time(2.0)
+	is_true(g.said.map(func(m): return m.m) == ["play_guest"], "but goes in as soon as the game lets them")
+
+
+func test_start_right_after_a_change() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	var h := hosted(folder)
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	is_true(person(h, "Bo").state == "ready", "Bo has the first version")
+	var s = JSON.parse_string(FileAccess.get_file_as_string(folder + "/scenarios/bridge.json")); s["note"] = "changed"
+	put(folder + "/scenarios/bridge.json", JSON.stringify(s))
+	h.room.start()
+	is_true(h.room.start() == "" and h.lobby.waited == 0, "who has only the version from before isn't waited for: %d" % h.lobby.waited)
+	meeting.state = "ready"; g.room.match_open(); pass_time(3.0)
+	is_true(g.said.is_empty(), "and doesn't go into a match with another scenario: %s" % [g.said])
+	h.room.match_over(); pass_time(15.0)
+	is_true(person(h, "Bo").state == "ready" and h.room.start() == "" and h.lobby.waited == 1, "the new one comes afterwards")
+
+
+# Both have the same fingerprint, because every .json of a pack goes along.
+func test_another_scenario_of_the_same_pack() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	for installed in [false, true]:
+		meeting = Meeting.new(); all = {}
+		var h := hosted(folder)
+		var g := computer(2, "Bo"); g.packs = [folder] if installed else []; come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+		is_true(g.room.scenario == "bridge", "first the one: " + g.room.scenario)
+		h.room.choose(folder, "long_way"); pass_time(8.0)
+		is_true(g.room.scenario == "long_way" and person(h, "Bo").state == "ready", "then the other one (installed: %s): %s" % [installed, g.room.scenario])
+		h.room.start()
+		meeting.state = "ready"; g.room.match_open(); pass_time(2.0)
+		is_true(g.said.back().get("scenario") == "long_way", "with the same scenario on both sides: %s" % [g.said])
+		for c in all.values(): c.room.leave()
+
+
+func test_seat_for_another_scenario() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	var h := hosted(folder)
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	var s = JSON.parse_string(FileAccess.get_file_as_string(folder + "/scenarios/bridge.json")); s["note"] = "changed"
+	put(folder + "/scenarios/bridge.json", JSON.stringify(s))
+	meeting.members[2].seat = "e3"
+	h.room.choose(folder, "bridge"); pass_time(15.0)
+	is_true(g.room.taker.state == "ready" and g.room.seat_of(2) != "", "everybody gets a seat of the new scenario: %s" % meeting.members[2].seat)
+
+
+# A connection may break off in the lobby. What was on its way then is lost.
+func test_a_connection_that_breaks_off() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	var cut := func() -> void:
+		for e in g.steam.ends.values(): e.box.clear()
+		for e in g.steam.ends.keys(): g.steam.closeConnection(e, 0, "", false)
+	for k in 200:
+		if h.steam.sent.get(2, 0) > 0: break
+		g.room.tick(STEP); h.room.tick(STEP)
+	is_true(g.steam.ends.values().any(func(e): return not e.box.is_empty()), "the offer is on its way")
+	cut.call(); pass_time(60.0)
+	is_true(g.room.taker.state == "offered", "the question comes again: \"%s\"" % g.room.taker.state)
+	g.room.taker.yes(); pass_time(5.0, func(): return h.steam.sent.get(2, 0) > 6000)
+	cut.call(); pass_time(60.0)
+	is_true(g.room.taker.state == "ready", "and the scenario goes on: \"%s\"" % g.room.taker.state)
+	pass_time(60.0); var sent: int = h.steam.sent[2]; pass_time(60.0)
+	is_true(h.steam.sent[2] == sent, "then it's quiet")
+
+
+# Five guests at once, and the host's marks together stay below what Steam takes for one member.
+func test_notes_for_five() -> void:
+	var h := hosted(); var guests := []
+	for id in range(2, 7):
+		var g := computer(id, "G%d" % id); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "G%d" % id); guests.append(g)
+	pass_time(3.0); h.room.start(); meeting.state = "ready"
+	for g in guests: g.room.match_open()
+	pass_time(3.0)
+	for g in guests: g.said.clear()
+	var most := 0; var sent := 0
+	for k in 60:
+		for g in guests:
+			if h.room.notes.post(g.id, {"m": "story", "show": {"m": "card", "text": "%d " % k + "x".repeat(590)}}): sent += 1
+		pass_time(STEP)
+		most = maxi(most, meeting.members[HOST].marks.values().reduce(func(sum, v): return sum + v.length(), 0))
+	for k in 400:
+		pass_time(STEP)
+		most = maxi(most, meeting.members[HOST].marks.values().reduce(func(sum, v): return sum + v.length(), 0))
+	is_true(most < 8192, "all of the host's marks together: %d" % most)
+	is_true(guests.reduce(func(sum, g): return sum + heard(g).size(), 0) == sent and sent > 50, "and everything arrives: %d" % sent)
+
+
+# Steam brings the notes late and leaves versions out, and guests come and go. What the others see has to be the same in the end.
+func test_slow_steam() -> void:
+	for lap in 6:
+		seed(100 + lap)
+		wipe(home); meeting = Meeting.new(); all = {}
+		var h := hosted(); var guests := []
+		for id in [2, 3]:
+			var g := computer(id, "G%d" % id); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "G%d" % id); guests.append(g)
+		pass_time(3.0); h.room.start(); meeting.state = "ready"
+		for c in all.values(): c.lobby.slow = [0.2, 1.0 + lap]
+		var told := []; var goals := {}
+		var story = a_story(); story.post = h.room.notes.post; story.seat_of = func(id): return {2: "left", 3: "right"}[id]
+		story.picture = func(): return goals.values()
+		h.room.said.connect(func(m): if m.m == "heard": story.hear(m.from, m.message))
+		for g in guests:
+			g.set_meta("sees", {}); g.set_meta("here", false); g.set_meta("order", [])
+			var theirs = a_story(HOST); theirs.post = g.room.notes.post; g.set_meta("story", theirs)
+			g.room.said.connect(func(m):
+				if m.m == "play_guest": g.set_meta("here", false); g.get_meta("sees").clear(); g.get_meta("order").clear()
+				elif m.m == "heard": theirs.hear(m.from, m.message))
+			theirs.show.connect(func(m):
+				if m.m == "goal": g.get_meta("sees")[m.goal] = float(m.have)
+				elif m.m == "card": g.get_meta("order").append(int(m.text)))
+			g.room.match_open()
+		var t := 0.0
+		for k in 1600:
+			t += STEP
+			if k < 1200 and k % 7 == 0:
+				var n := "goal_%d" % (randi() % 5)
+				goals[n] = {"m": "goal", "to": "everyone", "goal": n, "state": "open", "have": k}
+				story.pass_on(goals[n])
+				told.append(k); story.pass_on({"m": "card", "to": "everyone", "text": str(k)})
+			for g in guests:
+				if g.room.running and not g.get_meta("here"): g.set_meta("here", g.get_meta("story").here())
+				if k < 1000 and randf() < 0.002 and g.room.running: g.room.match_over()
+				elif not g.room.running and randf() < 0.02 and g.room.can_go_in(): g.room.go_in()
+			story.tick_host(STEP, t, h.room.in_battle())
+			pass_time(STEP)
+		for g in guests:
+			var now := {}
+			for n in goals: now[n] = float(goals[n].have)
+			is_true(g.get_meta("sees") == now, "lap %d: the same goals: %s %s" % [lap, g.get_meta("sees"), now])
+			var order: Array = g.get_meta("order")
+			is_true(order == told.slice(told.size() - order.size()), "lap %d: every card since they came in, once and in order: %d of %d" % [lap, order.size(), told.size()])
+		for c in all.values(): c.room.leave()
+
+
+class Errors extends Logger:
+	var texts := []
+	func _log_error(_f, file, line, code, rationale, _e, type, _b): if type == ERROR_TYPE_SCRIPT or type == ERROR_TYPE_ERROR: texts.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+# Somebody who changed their copy of the Box may put anything anywhere. A wrong kind of value stops nothing here.
+func test_wrong_kinds_everywhere() -> void:
+	var h := hosted(); var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	var print_: String = g.room.taker.parcel.print; var parcel: Dictionary = g.room.taker.parcel.duplicate(true)
+	var story = a_story(); var guest_story = a_story(HOST)
+	story.seat_of = func(_id): return "left"
+	story.picture = func(): return []
+	story.post = func(_to, _m): return true
+	var good := [{"m": "want", "print": print_, "ask": 1, "files": [0]}, {"m": "got", "print": print_, "ask": 1, "bytes": 5}, {"m": "state", "print": print_, "state": "asked"},
+		{"m": "offer", "print": print_, "parcel": parcel}, {"m": "mods", "list": [["a", "b", "c", "d"]]}, {"m": "answer", "do": "choice", "ask": 1, "choice": 1}, {"m": "answer", "do": "here"}]
+	for kind in story.KINDS:
+		good.append({"m": "story", "show": {"m": kind, "who": "x", "ask": 1, "choices": ["a"], "goals": {"a": "b"}, "losses": {"west": {"men": 1}}, "text": "x", "at": [1, 2]}})
+	var log := Errors.new(); OS.add_logger(log)
+	var nasty := [null, true, -1, 1.5, 1e300, "", "x", [], [null], [[]], {}, {"m": {}}, "9".repeat(400)]
+	var count := 0
+	for message in good:
+		for key in message.keys() + (message.show.keys().map(func(k): return "show/" + k) if message.has("show") else []) + (parcel.keys().map(func(k): return "parcel/" + k) if message.has("parcel") else []):
+			for x in nasty:
+				var bad_: Dictionary = message.duplicate(true)
+				if "/" in key: bad_[key.get_slice("/", 0)][key.get_slice("/", 1)] = x
+				else: bad_[key] = x
+				var bytes: PackedByteArray = h.room.letters.text(bad_)
+				h.room._hear(2, bytes); g.room.taker._offer_wait = 0.0; g.room._hear(HOST, bytes)
+				var read: Dictionary = h.room.letters.read(bytes)
+				if not read.is_empty():
+					h.room._hear_note(2, read); g.room._hear_note(HOST, read)
+					story._here = {}; story.hear(2, read); guest_story.hear(HOST, read)
+				count += 1
+		h.room.tick(STEP); g.room.tick(STEP); h.room.view(); g.room.view()
+	for raw in ["\\ud800", "\\udc00x", "\\ud800\\ud800", "\\u00", "\\uzzzz", "\\x", "\\u0000"]:
+		h.room.letters.read(PackedByteArray([1]) + ("{\"m\":\"x\",\"t\":\"%s\"}" % raw).to_ascii_buffer())
+	is_true(h.room.letters.read(h.room.letters.text({"m": "x", "t": "\\u0000"})).get("t") == "\\u0000", "the same letters as plain text are fine")
+	OS.remove_logger(log)
+	var once := {}
+	for e in log.texts: once[e] = true
+	is_true(once.is_empty() and count > 1000, "%d messages: %s" % [count, "\n".join(once.keys())])
 
 
 # --- The story for everyone --------------------------------------------------------------------------------------
@@ -593,6 +799,45 @@ func test_story() -> void:
 	is_true(engine.back() == {"m": "seat", "seat": "right", "state": "empty"}, "somebody who leaves")
 	h.expected = ["left"]; h.tick_host(0.1, 31.0, [3])
 	is_true(engine.back() == {"m": "seat", "seat": "left", "state": "empty"}, "and somebody who never came")
+
+
+# A step may name a point instead of a place.
+func test_story_with_points() -> void:
+	var s = a_story()
+	for kind in ["mark", "look"]:
+		is_true(s.clean({"m": kind, "text": "x", "at": [12.5, -40], "radius": 15.0}).get("at") == [12.5, -40], kind + ": the point goes along")
+		for at in [[1], [1, 2, 3], ["a", 1], [NAN, 1], [[1], 2], {"x": 1}, "x"]:
+			is_true(not s.clean({"m": kind, "at": at}).has("at"), "no such point: %s" % [at])
+
+
+func test_story_seats() -> void:
+	var engine := []; var h = a_story(); var seats := {2: "right", 3: "left"}
+	h.seat_of = func(id): return seats[id]
+	h.picture = func(): return []
+	h.post = func(_to, _m): return true
+	h.answer.connect(func(m): engine.append([m.seat, m.state]))
+	h.hear(2, {"m": "answer", "do": "here"}); seats[2] = "foe"; h.tick_host(3.0, 5.0, [2]); h.hear(2, {"m": "answer", "do": "here"})
+	is_true(engine == [["right", "player"], ["right", "empty"], ["foe", "player"]], "in again on another seat: the old one is empty: %s" % [engine])
+	h.hear(3, {"m": "answer", "do": "here"}); h.expected = ["assault"]; engine.clear(); h.tick_host(0.1, 31.0, [])
+	is_true(engine == [["foe", "empty"], ["left", "empty"], ["assault", "empty"]], "the lobby is gone: nobody has a seat any more: %s" % [engine])
+	engine.clear(); seats[3] = "right"; seats[2] = "right"
+	for id in [2, 3]: h.hear(id, {"m": "answer", "do": "here"})
+	h.tick_host(0.1, 32.0, [3])
+	is_true(not ["right", "empty"] in engine, "a seat that somebody else has by now isn't empty: %s" % [engine])
+
+
+# So much waits that the rest comes as a new picture. What has to go from the screen still goes.
+func test_story_too_much() -> void:
+	var h = a_story(); var way := [false]; var sent := []
+	h.seat_of = func(_id): return "left"
+	h.picture = func(): return [{"m": "goal", "goal": "x"}]
+	h.post = func(_to, m):
+		if way[0]: sent.append(m.show.m)
+		return way[0]
+	h.hear(2, {"m": "answer", "do": "here"}); h.pass_on({"m": "answered", "ask": 1, "choice": 1})
+	for k in 300: h.pass_on({"m": "card", "text": "x"})
+	way[0] = true; h.tick_host(0.1, 5.0, [2])
+	is_true(sent.size() < 210 and sent.count("answered") == 1 and sent.count("goal") == 1, "%d: %s" % [sent.size(), sent.slice(0, 4)])
 
 
 func test_story_from_strangers() -> void:

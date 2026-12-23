@@ -110,7 +110,7 @@ func _row(raw) -> Dictionary:
 	var door: GDScript = field.script("core/lobby_door.gd")
 	var out := {"lobby": id, "host": _link.lobby_data(id, "host"), "people": _link.member_count(id), "state": _link.lobby_data(id, "state"),
 		"same_game": _link.lobby_data(id, "build") == _build(), "locked": door.listed_lock(_link, id) == true, "removed": door.listed_out(_link, id) == true, "marks": {}}
-	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open", "sbx_about", "sbx_minutes"]:
+	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open", "sbx_about", "sbx_minutes", "sbx_needs"]:
 		out.marks[key] = _link.lobby_data(id, key)
 	return out
 
@@ -233,8 +233,9 @@ func _look() -> void:
 		return
 	if not i_am_host() and not _said_open and _lb.joinable_now():
 		_match_up()
-	if _lb.state == "open":
+	if _lb.state in ["open", "starting"]:       # Steam may leave out "open" between two matches
 		_said_open = false
+	if _lb.state == "open":
 		_started = false
 	changed.emit()
 
@@ -250,7 +251,8 @@ func _out(why: String) -> void:
 
 
 func _match_up() -> void:
-	if not _said_open and ours != 0 and not i_am_host():
+	# At the game's own door, nobody can go in yet. `_look` asks again.
+	if not _said_open and ours != 0 and not i_am_host() and _lb.joinable_now():
 		_said_open = true
 		match_is_open.emit()
 

@@ -22,6 +22,8 @@ var taker                             # send/taker.gd, for those who join
 var parcels                           # send/parcel.gd
 var letters                           # send/letters.gd
 var same                              # online/same.gd
+var manager                           # manager/link.gd, only for how a lobby names the mods it needs
+var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods, or 0
 var open_pack: Callable               # (folder) -> reader, or null
 var mine_with: Callable               # (id) -> [folder] of packs on this computer with this id
 var sides_of: Callable                # (scenario's sides) -> {side: 0 or 1}
@@ -45,6 +47,8 @@ var _share_mods := false
 var _their_mods := {}                 # id -> list, only after both said yes
 var _ready := false
 var _seated := false
+var _sat_for := ""                    # the scenario whose seats that was about
+var _looked_for := ""                 # what my own packs were searched for last
 var _match_open := false
 var _mods_seen := ""
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
@@ -99,9 +103,9 @@ func _marks() -> Dictionary:
 	for seat in s.get("seats", {}).values():
 		seats += 1
 		sides[seat.get("side", "")] = true
-	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
+	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0)))}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
 
 ## lobby.entered leads here.
@@ -159,6 +163,8 @@ func _forget() -> void:
 	_share_mods = false
 	_ready = false
 	_seated = false
+	_sat_for = ""
+	_looked_for = ""
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -209,7 +215,7 @@ func _look() -> void:
 	for p in lobby.people():
 		var id: int = p.id
 		now[id] = {"name": parcels.shown(str(p.name), 40), "seat": p.seat, "box": _has_box(id), "version": parcels.shown(lobby.mark_of(id, "sbx").get_slice(":", 1), 20),
-			"state": lobby.mark_of(id, "sbx_state"), "ready": lobby.mark_of(id, "sbx_ready") == "1", "mods": lobby.mark_of(id, "sbx_mods")}
+			"state": _state_of(id), "ready": lobby.mark_of(id, "sbx_ready") == "1", "mods": lobby.mark_of(id, "sbx_mods")}
 		if role == "host" and id != lobby.me():
 			_look_after(id, now[id])
 	for id in _people:
@@ -226,6 +232,17 @@ func _look() -> void:
 		_send_mods()
 	_sit()
 	changed.emit()
+
+
+# What somebody has. "ready" counts only for what the lobby plays now, or a match could begin with two scenarios.
+func _state_of(id: int) -> String:
+	var state: String = lobby.mark_of(id, "sbx_state")
+	return "" if state == "ready" and lobby.mark_of(id, "sbx_have") != _wanted() else state
+
+
+# The scenario of this lobby, as a mark: two scenarios of one pack have the same fingerprint.
+func _wanted() -> String:
+	return "%s.%s" % [lobby.mark("sbx_print"), lobby.mark("sbx_scenario")]
 
 
 # Our own connection and a match never run beside each other: Steam tells the whole game about every connection, and
@@ -273,13 +290,18 @@ func _look_after(id: int, p: Dictionary) -> void:
 
 func _look_at_mine() -> void:
 	var state: String = taker.state
+	var wanted := _wanted()
+	# The host has picked another one, and it isn't here yet.
+	if state == "ready" and "%s.%s" % [taker.parcel.print.left(16), taker.parcel.scenario] != wanted:
+		state = ""
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
-		if own != pack:
+		if own != pack or wanted != _looked_for:
+			_looked_for = wanted
 			pack = own
 			scenario = _own_scenario() if pack != "" else ""
-		state = "ready" if pack != "" else "missing"
+		state = "ready" if scenario != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
 		scenario = taker.parcel.scenario
@@ -290,8 +312,16 @@ func _look_at_mine() -> void:
 		_reader = null
 	elif _reader == null or _reader.folder != pack:
 		_reader = open_pack.call(pack)
+	if scenario != _sat_for:              # its seats may be others
+		_sat_for = scenario
+		_seated = false
+	if state == "ready":
+		lobby.set_my_mark("sbx_have", wanted)
 	lobby.set_my_mark("sbx_state", state if state in ["getting", "ready", "refused", "missing"] else "asked" if state in ["offered"] else "no" if state in ["no", "lost"] else "")
-	if state == "ready" and _match_open and not running:
+	if lobby.state() == "open":           # that match is over
+		_match_open = false
+	# The game has the last word on who gets in: somebody may still have to give the password.
+	if state == "ready" and _match_open and not running and lobby.can_go_in():
 		_go_in()
 
 
@@ -322,13 +352,10 @@ func _own(id := "") -> Dictionary:
 	return _print_of[id]
 
 
-# Without a list from the host, only the title tells which scenario of the pack it is.
 func _own_scenario() -> String:
 	var r = open_pack.call(pack)
-	for n in r.scenarios if r != null else {}:
-		if parcels.shown(r.words(r.scenarios[n].get("title", n)), 80) == lobby.mark("sbx_title"):
-			return n
-	return ""
+	var name_: String = lobby.mark("sbx_scenario")
+	return name_ if r != null and r.scenarios.has(name_) else ""
 
 
 # --- Messages over our own line --------------------------------------------------------------------------
@@ -523,6 +550,7 @@ func listed(rows: Array) -> Array:
 			continue
 		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
 			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
+			"needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
 			"versus": m.sbx_kind == "versus", "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
 			"locked": r.locked, "removed": r.removed, "box": m.sbx == RULES,
 			"have": parcels.is_name(m.sbx_id) and _own(m.sbx_id).values().any(func(p): return p.left(16) == m.sbx_print)})
@@ -628,7 +656,8 @@ func _missing_mods(needs: Array) -> Array:
 	return needs.filter(func(n): return not n in here)
 
 
-# {"mine": shown or not, "wants": names of those who show theirs, "differs": names of those with another code, "list": [...]}
+# {"mine": shown or not, "wants": names of those who show theirs, "differs": names of those with another code,
+# "with": [{"name", "list": what differs, "all": every mod of theirs in load order}]}
 func _mods_view() -> Dictionary:
 	var out := {"done": same.done, "shared": _share_mods, "wants": [], "differs": [], "with": []}
 	for id in _people:
@@ -645,7 +674,8 @@ func _mods_view() -> Dictionary:
 					d.name = parcels.shown(d.name, 60)
 					d.mine = parcels.shown(d.mine, 24)
 					d.theirs = parcels.shown(d.theirs, 24)
-				out.with.append({"name": p.name, "list": list})
+				var whole: Array = _their_mods[id].map(func(m): return [parcels.shown(m[0], 64), parcels.shown(m[1], 80), parcels.shown(m[2], 24)])
+				out.with.append({"name": p.name, "list": list, "all": whole})
 	return out
 
 

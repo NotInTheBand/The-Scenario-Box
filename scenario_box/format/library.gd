@@ -66,16 +66,17 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 			var n: String = f.file.get_file().get_basename() if f.file.begins_with("scenarios/") else ""
 			wrong[n] = wrong.get(n, []) + ["%s: %s" % [f.file, f.text]]
 	var needs := _needs(place.folder)
+	var lacks := needs.filter(func(id): return not id in installed)
 	var out := []
 	for n in reader.scenarios:
 		var s: Dictionary = reader.scenarios[n]
 		var problems: Array = wrong.get("", []) + wrong.get(n, [])
-		for id in needs:
-			if not id in installed:
-				problems.append("It needs the mod \"%s\", which isn't there." % id)
+		for id in lacks:
+			problems.append("It needs the mod \"%s\", which isn't there or is off." % id)
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
+		out.back()["lacks"] = lacks
 	return out if not out.is_empty() or wrong.is_empty() else [_broken(place, reader)]
 
 

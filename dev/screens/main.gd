@@ -24,6 +24,7 @@ func _ready() -> void:
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(message: Dictionary) -> void: said.append(message))
 	add_child(screens)
+	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	var back := CanvasLayer.new()
 	back.layer = -5
 	backdrop = TextureRect.new()
@@ -101,8 +102,42 @@ func _menu_and_page() -> void:
 	screens.show_page([])
 	tester_menu.hide()
 	await _shot("5-page-empty")
+	_check("a tip about the mod manager on an empty page", _shows(words["tip.empty"]))
 	screens.close_page()
+	await _manager()
 	tester_menu.queue_free()
+
+
+# The tips about our mod manager and the sheet behind them.
+func _manager() -> void:
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("one line at the bottom", _shows(words["tip.page"]))
+	screens.choose("night", "one")
+	await _wait(0.1)
+	_check("a certain scenario can be chosen, and one more line where a mod is missing", screens._page._chosen == 4 and _shows(words["tip.needs"]))
+	said.clear()
+	screens.show_manager()
+	await _shot("5b-manager")
+	await _key(KEY_DOWN)
+	await _key(KEY_ESCAPE)
+	_check("the keys belong to the sheet until it is closed", screens._manager == null and screens.page_is_open() and screens._page._chosen == 4 and said.is_empty())
+	screens.tips.want(false)
+	await _wait(0.1)
+	_check("tips can be hidden, all at once", said == [{m = "tips", on = false}] and not _any_tip())
+	screens.close_page()
+	screens.know_manager("0.6.1", "nexusmods.com/defilade/mods/208", true)
+	screens.show_page(_entries())
+	screens.choose("night", "one")
+	await _wait(0.1)
+	_check("who has it isn't told to get it", not _shows(words["tip.page"]) and _shows(words["tip.needs.have"]))
+	await _shot("5c-manager-there")
+	screens.close_page()
+	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
+
+
+func _any_tip() -> bool:
+	return screens.find_children("*", "PanelContainer", true, false).any(func(p: Control) -> bool: return p.has_meta("tip") and p.is_visible_in_tree())
 
 
 func _battle() -> void:
@@ -372,7 +407,7 @@ func _entries() -> Array:
 			progress = {won = true, times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
 		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
 		{pack = "box_examples", scenario = "convoy", group = "Examples", title = "Convoy", minutes = 10, players = [1], about = "Six trucks, one road.", plan = {id = "convoy"}},
-		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"],
+		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"], lacks = ["Winter Vehicles"],
 			problems = ["It needs the mod \"Winter Vehicles\", which isn't installed or is turned off.", "It was made for a newer Scenario Box. Yours is 0.1, it needs 0.2."]},
 	]
 

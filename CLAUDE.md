@@ -44,7 +44,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/map.gd` does the same for maps. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/map.gd` does the same for maps, and `dev/tests/manager.gd` for the files shared with our mod manager. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
 
@@ -121,7 +121,8 @@ What to know before changing them:
 - Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
 - Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
 - Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.
-- The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go.
+- The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go (`put_away`). A scenario without a file has a safety copy of its own (`new_<time>_<number>.json`), with the people and words of the pack it was copied from. A safety copy goes only once its work is saved, taken back, or given up by the maker and something else is open.
+- `_nothing_lost` in `dev/editor/tries.gd` tries the ways in which a maker's work could vanish. Add to it whenever something new can close, replace or empty what is open.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
@@ -147,6 +148,13 @@ What to know before changing them:
 - `room.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
+
+## Our mod manager
+
+- `docs/manager.md` has the files that go between the Box and the manager, and the rules for tips about it. Keep it true: the manager's `scenarios.rs` reads and writes the same files.
+- `manager/link.gd` is the only file that touches them, and `screens/tips.gd` makes every line about the manager. `_hear_manager` in `main.gd` does what the player asked for there.
+- After a change run `dev/tests/manager.gd`. The wishes are tried with the whole mod outside the repository.
+- Tips name things that only a coming version of the manager can do. So that version has to be out before the Box is.
 
 ## Rules for the mod
 

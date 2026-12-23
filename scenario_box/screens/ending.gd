@@ -9,6 +9,7 @@ signal chosen(what: String)
 
 var look: RefCounted
 var saved_war_script: GDScript
+var tips: RefCounted
 var ending := {}
 ## About the saved war, or null.
 var note: Control
@@ -92,6 +93,8 @@ func _ready() -> void:
 		note.text = ending.warning
 		note.put_back.connect(func() -> void: chosen.emit("put_back"))
 		all.add_child(note)
+		all.add_child(look.gap(12))
+		all.add_child(tips.line("war"))
 
 	all.add_child(look.gap(36))
 	var foot: HBoxContainer = look.row(12)

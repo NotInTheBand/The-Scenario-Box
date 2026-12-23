@@ -7,6 +7,7 @@ signal closed
 
 var look: RefCounted
 var saved_war_script: GDScript
+var tips: RefCounted
 var text := ""
 var note: Control
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	note.text = text
 	note.put_back.connect(func() -> void: put_back.emit())
 	all.add_child(note)
+	all.add_child(tips.line("war"))
 	_close = look.button(look.say("war.close"), true)
 	_close.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_close.pressed.connect(func() -> void: closed.emit())
@@ -49,7 +51,7 @@ func answer(good: bool, what: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventKey:
+	if not event is InputEventKey or get_parent().get("_manager") != null:
 		return
 	get_viewport().set_input_as_handled()
 	if not event.pressed or event.echo:

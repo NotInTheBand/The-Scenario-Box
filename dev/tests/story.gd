@@ -1270,6 +1270,18 @@ func test_choices() -> void:
 		for i in 2: p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": votes[0][i], "seat": ["one", "two"][i]})
 		p.run(1)
 		same([p.shown("answered")[0].choice, p.shown("answered")[0].by], [votes[1], "vote"], "a vote, where the host breaks a tie")
+	var tie := {"seats": {"one": "player", "two": "player"}}
+	for host in ["one", "two", ""]:            # the host may sit in any seat, or in none
+		p = play(ask(), tie.merged({"host": host})).run(5)
+		var number = p.shown("ask")[0].ask
+		for v in [["one", 1], ["two", 2]]: p.e.hear({"m": "answer", "ask": number, "choice": v[1], "seat": v[0]})
+		p.run(1)
+		same(p.shown("answered")[0].choice, {"one": 1, "two": 2, "": p.shown("ask")[0]["default"]}[host], "a tie goes by the host in seat \"%s\"" % host)
+	p = play(ask(), tie).run(5)
+	p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": 2, "seat": "one"}); p.run(1)
+	same(p.shown("answered").size(), 0, "the other one is still thinking")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"}); p.run(1)
+	same(p.shown("answered").map(func(m): return m.choice), [2], "and nobody waits for somebody who left")
 	p = play(ask("two")).run(5)
 	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat")
 
@@ -1852,6 +1864,39 @@ func test_mistakes_about_noticing() -> void:
 func seen(p: Play, key: String, count: int, by := "us", whom := "them", at := [12.34, 5.0]) -> void:
 	p.f.known["notices " + key] = {"count": count, "by": by, "seen": whom, "at": at} if count > 0 else {"count": 0}
 	p.f.tell()
+
+
+# Before a battle the engine follows what each blank may stand for. Own steps that swap their blanks, and sums of several
+# blanks, multiply that without end.
+func test_blanks_that_multiply_dont_hold_up_the_start() -> void:
+	var groups := {}
+	var names := range(9).map(func(i): return "b%d" % i)
+	var blanks := {}
+	for i in 40:
+		groups["g%d" % i] = {"side": "east", "units": ["rifles"], "at": "hill"}
+	for b in names:
+		blanks[b] = "group"
+	var own := {"s30": {"blanks": blanks, "do": [{"wait": "0:01"}, {"if": {"captured": "ben"}, "then": [{"card": "x"}]}]}}
+	for k in 30:
+		var one := {"use": "s%d" % (k + 1)}
+		var two := one.duplicate()
+		for j in 9:
+			one[names[j]] = "$" + names[j]
+			two[names[j]] = "$" + names[k % 8 + 1 if j == k % 8 else k % 8 if j == k % 8 + 1 else j]
+		own["s%d" % k] = {"blanks": blanks, "do": [one, two]}
+	var first := {"use": "s0"}
+	for j in 9:
+		first[names[j]] = "g%d" % j
+	var sum := [{"if": {"is": "=men(a) + men(b) + men(c) + men(d) > 3"}, "then": [{"card": "x"}]}]
+	for n in ["a", "b", "c", "d"]:
+		sum = [{"each": groups.keys(), "as": n, "do": sum}]
+	for part in [{"groups": groups, "own_steps": own, "events": {"e": ev({"after": "9:01"}, [first])}}, {"groups": groups, "events": {"e": ev({"after": "9:01"}, sum)}}]:
+		var from := Time.get_ticks_msec()
+		var p := play(part, {}, true)
+		check(Time.get_ticks_msec() - from < 4000, "ready in time")
+		check(str(p.e.what_happened()).contains("too much to watch"), "and it says so")
+		if part.has("own_steps"):
+			check(p.f.list.any(func(x): return x.what == "captured" and x.who == "ben"), "what has no blank is watched all the same")
 
 
 func test_noticing() -> void:

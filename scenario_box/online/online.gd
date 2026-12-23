@@ -24,6 +24,7 @@ var match_                           # game/joined.gd
 var store
 var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
 var battle                           # battle.gd
+var page_of := func(_id: String) -> int: return 0     # a mod's page on Nexus Mods, 0 for unknown
 
 var _view := {}
 var _known := false
@@ -38,7 +39,7 @@ var _here := false                   # the host knows that this computer is in t
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "format/checker.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -84,6 +85,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 				return "%s: %s" % [f.file, f.text]
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.same = parts["online/same.gd"].new()
+	room.manager = parts["manager/link.gd"]
+	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
 	room.mine_with = mine_with
 	room.sides_of = battle.teams_of
@@ -212,7 +215,7 @@ func may_go_on() -> bool:
 
 ## What the engine says. False if it isn't for the player at this computer.
 func pass_on(message: Dictionary, seat: String) -> bool:
-	if not is_playing() or not is_host():
+	if not story.tells():
 		return true
 	story.pass_on(message)
 	return story.is_for(message, seat)
@@ -224,8 +227,8 @@ func choose(ask: int, choice: int) -> void:
 
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
+	story.end()
 	if is_host():
-		story.end()
 		room.match_over()
 
 
@@ -277,19 +280,22 @@ func _room_said(message: Dictionary) -> void:
 
 
 func _left(why: String) -> void:
-	story.end()
+	# The host's battle goes on without the others. Then `_process` finds their seats empty.
+	if not story.tells():
+		story.end()
 	room.leave()
 	_view = {}
 	window.emit({"m": "out", "text": why})
 
 
 func _process(seconds: float) -> void:
+	if story.tells():
+		story.tick_host(seconds, battle.time(), room.in_battle() if is_playing() else [])
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
-		story.tick_host(seconds, battle.time(), room.in_battle())
 	elif match_.is_ == match_.Is.IN:
 		if not _here:
 			_here = story.here()

@@ -41,7 +41,27 @@ static func media_of(p: Dictionary) -> Array:
 func came(p: Dictionary) -> void:
 	var key: String = p.print.left(16)
 	var before := _read(key)
-	_write(key, {"parcel": p, "came": _now(), "played": before.get("played", 0), "keep": before.get("keep", false)})
+	_write(key, {"parcel": _both(before, p), "came": _now(), "played": before.get("played", 0), "keep": before.get("keep", false)})
+
+
+## A pack that is here already, and the host plays this scenario of it.
+func used(p: Dictionary) -> void:
+	var note := _read(p.print.left(16))
+	if not note.is_empty() and note.parcel.scenario != p.scenario:
+		note.parcel = _both(note, p)
+		_write(p.print.left(16), note)
+
+
+# Each scenario of a pack names voices and pictures of its own. The note keeps all of them, because all may be missing.
+func _both(note: Dictionary, p: Dictionary) -> Dictionary:
+	var out := p.duplicate(true)
+	var has := {}
+	for f in p.files:
+		has[f[0].to_lower()] = true
+	for f in note.get("parcel", {}).get("files", []):
+		if not has.has(f[0].to_lower()):
+			out.files.append(f)
+	return out if parcels.why_not(out) == "" else p
 
 
 func played(key: String) -> void:

@@ -9,8 +9,10 @@ const RUN := "sbx_run"               # on the lobby: a new word for each match, 
 const CLOCK := "sbx_clock"           # on the host: battle time and how fast it runs
 const NOTE := "sbx_note"             # on a guest. On the host with the guest's number behind it
 const EVERY := 0.5                   # seconds between two versions of a note
-const MOST := 7000                   # letters in a note. Steam takes 8,192 bytes
-const PART := 3000                   # longer messages are sent in parts
+# Letters in all notes of this computer together. Steam takes 8,192 bytes, and whether that is for each mark or for all of
+# a player's marks isn't clear from its papers. So the notes for several guests share it.
+const MOST := 7000
+const PART := 1000                   # longer messages are sent in parts
 const MOST_PARTS := 128 * 1024       # of one message, as in letters.gd
 const MOST_WAITING := 2 * MOST
 const OFF := 0.5                     # seconds that the others' clocks may be wrong
@@ -154,14 +156,17 @@ func _meet(id: int) -> void:
 		return
 	if not _lines.has(id) or _lines[id].name != name:
 		_lines[id] = _new_line(name)
+		for other in _lines:                       # each has less room now
+			_lines[other].changed = true
 	_read(id, text)
 
 
 # First line: name, the last part that came from the other one, number of the first part here. Then one part a line.
 func _note(line: Dictionary) -> String:
 	var text := "%s %d %d" % [line.name, line.got, line.first]
+	var most := maxi(MOST / maxi(_lines.size(), 1), PART + 100)
 	for part in line.out:
-		if text.length() + part.length() + 1 > MOST:
+		if text.length() + part.length() + 1 > most:
 			break
 		text += "\n" + part
 	return text

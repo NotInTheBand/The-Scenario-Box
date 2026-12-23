@@ -1093,6 +1093,18 @@ func test_choices() -> void:
 		for i in 2: p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": votes[0][i], "seat": ["one", "two"][i]})
 		p.run(1)
 		same([p.shown("answered")[0].choice, p.shown("answered")[0].by], [votes[1], "vote"], "a vote, where the host breaks a tie")
+	var tie := {"seats": {"one": "player", "two": "player"}}
+	for host in ["one", "two", ""]:            # the host may sit in any seat, or in none
+		p = play(ask(), tie.merged({"host": host})).run(5)
+		var number = p.shown("ask")[0].ask
+		for v in [["one", 1], ["two", 2]]: p.e.hear({"m": "answer", "ask": number, "choice": v[1], "seat": v[0]})
+		p.run(1)
+		same(p.shown("answered")[0].choice, {"one": 1, "two": 2, "": p.shown("ask")[0]["default"]}[host], "a tie goes by the host in seat \"%s\"" % host)
+	p = play(ask(), tie).run(5)
+	p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": 2, "seat": "one"}); p.run(1)
+	same(p.shown("answered").size(), 0, "the other one is still thinking")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"}); p.run(1)
+	same(p.shown("answered").map(func(m): return m.choice), [2], "and nobody waits for somebody who left")
 	p = play(ask("two")).run(5)
 	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat")
 

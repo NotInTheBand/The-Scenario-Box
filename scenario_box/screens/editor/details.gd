@@ -1,0 +1,367 @@
+extends PanelContainer
+## The right side of the window: what the chosen things are and what can be set on them. Which fields there are
+## comes from the word list, so a new kind needs nothing here.
+
+var look: RefCounted
+var parts: RefCounted
+var desk: RefCounted
+var window: CanvasLayer
+
+var _all: VBoxContainer
+var _x: LineEdit
+var _z: LineEdit
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_all = look.column(9)
+	add_child(parts.scroll(parts.padded(_all, 18, 16, 14, 16)))
+
+
+func fill() -> void:
+	parts.clear(_all)
+	_x = null
+	_z = null
+	if desk.edits == null:
+		return
+	if desk.chosen.is_empty():
+		_map()
+	elif desk.chosen.size() == 1:
+		_one(desk.chosen[0])
+	else:
+		_many()
+
+
+## While something is being moved, only the numbers of its place follow.
+func follow() -> void:
+	if _x == null or not is_instance_valid(_x) or desk.chosen.size() != 1:
+		return
+	var at: Vector2 = desk.map_data.middle_of(desk.layer_of(desk.chosen[0]), desk.entry(desk.chosen[0]))
+	_x.text = parts.number_text(snappedf(at.x, 0.1))
+	_z.text = parts.number_text(snappedf(at.y, 0.1))
+
+
+# --- Nothing chosen: the map ---------------------------------------------------------------------
+
+func _map() -> void:
+	var map: Dictionary = desk.edits.scenario.get("map", {})
+	_all.add_child(look.heading(desk.say("info.map")))
+	var code := str(map.get("code", ""))
+	_all.add_child(look.paragraph(code if code != "" else desk.say("info.no_map"), 2, 17, look.INK, 600))
+	if window.view.half > 0.0:
+		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
+	var row: HBoxContainer = look.row(6)
+	row.add_child(parts.button(desk.say("info.other"), window.open_picker))
+	if code != "":
+		row.add_child(parts.button(desk.say("info.copy_code"), func() -> void:
+			DisplayServer.clipboard_set(code)
+			desk.tell(desk.say("info.code_copied"))))
+	_all.add_child(row)
+	var drawn := []
+	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.starts"]:
+		if desk.is_drawn(which):
+			drawn.append(desk.say("layer." + which))
+	_all.add_child(look.gap(4))
+	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
+	_all.add_child(look.gap(6))
+	_all.add_child(look.rule())
+	_all.add_child(look.gap(2))
+	_all.add_child(look.heading(desk.say("info.keys")))
+	for i in range(1, 10):
+		var line: String = desk.say("info.key_%d" % i)
+		var both: HBoxContainer = look.row(10)
+		var key: Label = look.label(line.get_slice("|", 0), 13, look.SOFT, 560)
+		key.custom_minimum_size.x = 104
+		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		both.add_child(key)
+		both.add_child(look.paragraph(line.get_slice("|", 1), 2, 13, look.FAINT))
+		_all.add_child(both)
+
+
+# --- One thing -----------------------------------------------------------------------------------
+
+func _one(id: String) -> void:
+	var layer: String = desk.layer_of(id)
+	var entry: Dictionary = desk.entry(id)
+	var from_code: bool = desk.edits.entry(id) == null
+	var free: bool = not desk.is_locked(id)
+	_all.add_child(look.heading(desk.kind_name(layer, str(entry.get("kind", "")))))
+	if from_code or not free or layer in ["places", "groups"]:
+		_all.add_child(look.paragraph(desk.title_of(id), 2, 19, look.INK, 640))
+	else:
+		var name: LineEdit = parts.field(desk.name_of(id), func(text: String) -> void: _rename(id, text), "", 48)
+		name.add_theme_font_override("font", look.font(600))
+		name.add_theme_font_size_override("font_size", 16)
+		name.tooltip_text = desk.say("one.name_tip")
+		_all.add_child(name)
+	if from_code:
+		_all.add_child(look.paragraph(desk.say("one.from_code"), 4, 13, look.FAINT))
+	if not free:
+		_all.add_child(look.paragraph(desk.say("one.locked"), 3, 13, look.WARN))
+	elif layer != "places":
+		_kinds(layer, entry)
+		_all.add_child(look.gap(2))
+		_fields([id])
+		_place(id, layer, entry)
+	_all.add_child(look.gap(4))
+	_buttons(free)
+	if not from_code:
+		_all.add_child(look.gap(4))
+		if free:
+			var note: LineEdit = parts.field(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
+			_all.add_child(note)
+		var lock: Button = parts.check(desk.say("one.lock"), entry.get("locked") == true, func(on: bool) -> void: desk.lock_thing(id, on))
+		_all.add_child(lock)
+
+
+## Another kind of the same shape can take its place without being drawn again.
+func _kinds(layer: String, entry: Dictionary) -> void:
+	var shape: String = desk.map_data.shape_of(layer, entry)
+	var same := []
+	for kind in desk.kinds(layer):
+		if kind != "" and desk.map_data.shape_of(layer, {"kind": kind}) == shape:
+			same.append([kind, desk.kind_name(layer, kind)])
+	if same.size() < 2:
+		return
+	var pick := OptionButton.new()
+	_dress(pick)
+	for one in same:
+		pick.add_item(one[1])
+		if parts.same(one[0], entry.get("kind")):
+			pick.select(pick.item_count - 1)
+	pick.item_selected.connect(func(i: int) -> void: desk.change_kind(desk.chosen[0], same[i][0]))
+	_all.add_child(parts.pair(desk.say("one.kind"), pick))
+
+
+func _dress(pick: OptionButton) -> void:
+	pick.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.custom_minimum_size = Vector2(178, 32)
+	pick.clip_text = true
+	pick.add_theme_font_override("font", look.font(480))
+	pick.add_theme_font_size_override("font_size", 14)
+	for state in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = look.box(parts.DEEP if state == "normal" else Color(1, 1, 1, 0.1), 10, 5)
+		box.set_border_width_all(1)
+		box.border_color = parts.EDGE
+		pick.add_theme_stylebox_override(state, box)
+	var menu := pick.get_popup()
+	menu.add_theme_font_override("font", look.font(480))
+	menu.add_theme_font_size_override("font_size", 14)
+	var back: StyleBoxFlat = look.box(parts.PANEL, 6, 6)
+	back.set_border_width_all(1)
+	back.border_color = parts.EDGE
+	menu.add_theme_stylebox_override("panel", back)
+	menu.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.1), 6, 4))
+
+
+func _rename(id: String, text: String) -> void:
+	var now: String = desk.edits.rename(id, text.strip_edges().to_lower().replace(" ", "_"))
+	if now == "":
+		desk.tell(desk.edits.why)
+		fill()
+	else:
+		desk.choose([now])
+
+
+func _place(id: String, layer: String, entry: Dictionary) -> void:
+	var at: Vector2 = desk.map_data.middle_of(layer, entry)
+	var most: float = maxf(window.view.half, 100.0) * 1.5
+	var row: HBoxContainer = look.row(6)
+	var go := func(value: float, east: bool) -> void:
+		var now: Vector2 = desk.map_data.middle_of(layer, desk.entry(id))
+		desk.nudge(Vector2(value - now.x, 0) if east else Vector2(0, value - now.y))
+	_x = parts.number(snappedf(at.x, 0.1), -most, most, 0.1, go.bind(true))
+	_z = parts.number(snappedf(at.y, 0.1), -most, most, 0.1, go.bind(false))
+	for one in [_x, _z]:
+		one.custom_minimum_size.x = 70
+		row.add_child(one)
+	_all.add_child(parts.pair(desk.say("one.place"), row, "m"))
+	if desk.map_data.shape_of(layer, entry) == "line":
+		var points: PackedVector2Array = desk.points_of(id)
+		_all.add_child(parts.pair(desk.say("one.length"), look.label(desk.say("one.length_is", {"long": roundi(desk.map_data.length_of(points)), "count": points.size()}), 14, look.INK)))
+
+
+# --- What can be set -----------------------------------------------------------------------------
+
+## Only fields that all of these have.
+func _fields(ids: Array) -> void:
+	var all := {}
+	for i in ids.size():
+		var one: Dictionary = desk.map_data.fields_of(desk.layer_of(ids[i]), desk.entry(ids[i]))
+		if i == 0:
+			all = one
+			continue
+		for f in all.keys():
+			if not one.has(f) or one[f].get("type") != all[f].get("type") or one[f].get("least") != all[f].get("least") or one[f].get("most") != all[f].get("most"):
+				all.erase(f)
+	for f in all:
+		_field(f, all[f], ids)
+
+
+func _field(f: String, about: Dictionary, ids: Array) -> void:
+	var entry: Dictionary = desk.entry(ids[0])
+	var value: Variant = entry.get(f, about.get("usual"))
+	if f == "facing":
+		value = desk.map_data.facing_of(entry)
+	var mixed: bool = ids.any(func(id: String) -> bool:
+		return not parts.same(desk.map_data.facing_of(desk.entry(id)) if f == "facing" else desk.entry(id).get(f, about.get("usual")), value))
+	if about.get("type") in ["number", "percent", "degrees"] and not (value is int or value is float):
+		value = about.get("usual", about.get("least", 0))
+	var give := func(now: Variant) -> void: desk.set_fields({f: now})
+	var text := str(about.get("text", f))
+	match about.get("type"):
+		"side":
+			_tall(text, parts.choice(window.side_choices(), null if mixed else value, give))
+		"choice":
+			var choices := []
+			for one in about.get("choices", {}):
+				choices.append([one, str(about.choices[one])])
+			_tall(text, parts.choice(choices, null if mixed else value, give))
+		"degrees":
+			if int(about.get("step", 1)) == 90:
+				_tall(text, parts.choice([[0, desk.say("way.north")], [90, desk.say("way.east")], [180, desk.say("way.south")], [270, desk.say("way.west")]], null if mixed else int(value), give))
+			else:
+				var row: HBoxContainer = look.row(6)
+				row.add_child(parts.button(desk.say("one.swap"), desk.swap_facing, "", "X"))
+				row.add_child(_number(value, 0, 359, 1, mixed, give))
+				_all.add_child(parts.pair(text, row, "°"))
+		"number", "percent":
+			var least := float(about.get("least", 0))
+			var most := float(about.get("most", 1000))
+			var step := float(about.get("step", 1))
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width"] else "")
+			if most <= least:
+				return
+			if (most - least) / step <= 1.0:
+				# Only two values: a house stands or it is a ruin.
+				_tall(text, parts.choice([[least, desk.say("one.whole") if f == "damage" else parts.number_text(least)], [most, desk.say("one.ruin") if f == "damage" else parts.number_text(most)]], null if mixed else float(value), give))
+				return
+			var both: HBoxContainer = look.row(8)
+			both.add_child(_slider(float(value) if value != null else least, least, most, step, give))
+			both.add_child(_number(value, least, most, step, mixed, give))
+			_all.add_child(parts.pair(text, both, unit))
+		"size":
+			if mixed or not desk.map_data.is_point(value):
+				return
+			var row: HBoxContainer = look.row(6)
+			for i in 2:
+				var n: LineEdit = parts.number(value[i], about.least[i], about.most[i], float(about.get("step", 0.5)), func(now: float) -> void:
+					var size: Array = desk.entry(ids[0]).get("size", value).duplicate()
+					size[i] = now
+					give.call(size))
+				n.custom_minimum_size.x = 70
+				row.add_child(n)
+			row.add_child(look.label("m", 13, look.FAINT))
+			row.get_child(-1).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_tall(text, row)
+		"dice":
+			_all.add_child(parts.pair(text, parts.button(desk.say("one.dice"), desk.roll_look, "", desk.say("one.dice_tip"))))
+		"text":
+			if ids.size() == 1:
+				var field: LineEdit = parts.field(desk.words_of.call(value) if value is String and desk.words_of.is_valid() else str(value if value != null else ""), func(now: String) -> void: give.call(now if now != "" else null), "", 60)
+				field.custom_minimum_size.x = 178
+				field.size_flags_horizontal = Control.SIZE_FILL
+				_all.add_child(parts.pair(text, field))
+		"ramps":
+			if ids.size() == 1:
+				_ramps(ids[0], text, about, entry.get("ramps", []) if entry.get("ramps") is Array else [])
+
+
+func _tall(text: String, what: Control) -> void:
+	var made: VBoxContainer = look.column(5)
+	made.add_child(look.label(text, 14, look.SOFT))
+	made.add_child(what)
+	_all.add_child(made)
+
+
+func _number(value: Variant, least: float, most: float, step: float, mixed: bool, give: Callable) -> LineEdit:
+	var made: LineEdit = parts.number(float(value) if value != null else least, least, most, step, give)
+	made.custom_minimum_size.x = 62
+	if mixed:
+		made.text = ""
+		made.placeholder_text = desk.say("one.mixed")
+		# Then every number counts as new, also the one that some of them have already.
+		made.set_meta("was", INF)
+	return made
+
+
+func _slider(value: float, least: float, most: float, step: float, give: Callable) -> HSlider:
+	var made := HSlider.new()
+	made.focus_mode = Control.FOCUS_NONE
+	made.min_value = least
+	made.max_value = most
+	made.step = step
+	made.value = value
+	made.custom_minimum_size = Vector2(104, 20)
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	made.scrollable = false
+	var line: StyleBoxFlat = look.box(Color(1, 1, 1, 0.16), 0, 1.5)
+	var full: StyleBoxFlat = look.box(look.GOLD, 0, 1.5)
+	made.add_theme_stylebox_override("slider", line)
+	made.add_theme_stylebox_override("grabber_area", full)
+	made.add_theme_stylebox_override("grabber_area_highlight", full)
+	# Only the end of a pull is a change, so one pull is one step for undo.
+	made.drag_ended.connect(func(different: bool) -> void:
+		if different:
+			give.call(made.value))
+	return made
+
+
+func _ramps(id: String, text: String, about: Dictionary, ramps: Array) -> void:
+	var made: VBoxContainer = look.column(5)
+	made.add_child(look.label(text, 14, look.SOFT))
+	for i in ramps.size():
+		if not ramps[i] is Dictionary:
+			continue
+		var row: HBoxContainer = look.row(6)
+		row.add_child(_number(desk.map_data._number(ramps[i].get("width"), about.usual), about.least, about.most, about.step, false, func(now: float) -> void:
+			var all: Array = desk.entry(id).ramps.duplicate(true)
+			all[i]["width"] = now
+			desk.set_fields({"ramps": all})))
+		row.add_child(look.label("m", 13, look.FAINT))
+		row.add_child(parts.button("", desk.move_ramp.bind(id, i), "turn", desk.say("ramp.move")))
+		row.add_child(parts.button("", func() -> void:
+			var all: Array = desk.entry(id).ramps.duplicate(true)
+			all.remove_at(i)
+			desk.set_fields({"ramps": all}), "trash", desk.say("menu.remove")))
+		made.add_child(row)
+	made.add_child(parts.button(desk.say("ramp.add"), desk.add_ramp.bind(id, float(about.usual)), "plus"))
+	_all.add_child(made)
+
+
+# --- Several things ------------------------------------------------------------------------------
+
+func _many() -> void:
+	_all.add_child(look.heading(desk.say("many.chosen")))
+	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
+	var counts := {}
+	for id in desk.chosen:
+		var layer: String = desk.layer_of(id)
+		var key := [layer, str(desk.entry(id).get("kind", ""))]
+		counts[key] = counts.get(key, 0) + 1
+	var words := PackedStringArray()
+	for key in counts:
+		words.append("%d × %s" % [counts[key], desk.kind_name(key[0], key[1])])
+	_all.add_child(look.paragraph(", ".join(words), 5, 13, look.SOFT))
+	_all.add_child(look.gap(2))
+	var free: bool = not desk.chosen_locked()
+	if free:
+		_fields(desk.chosen)
+	_all.add_child(look.gap(4))
+	_buttons(free)
+	_all.add_child(parts.button(desk.say("pieces.save_these"), window.save_piece))
+
+
+func _buttons(free: bool) -> void:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	row.add_child(parts.button(desk.say("menu.duplicate"), window.duplicate_chosen, "", "Ctrl+D"))
+	if free:
+		if desk.can_turn():
+			row.add_child(parts.button(desk.say("menu.turn"), window.turn_by_key.bind(false), "", "R"))
+		if desk.chosen.size() > 1 or desk.shape_of(desk.chosen[0]) in ["line", "area"]:
+			row.add_child(parts.button(desk.say("menu.mirror"), desk.mirror, "", "M"))
+		row.add_child(parts.button("", desk.remove, "trash", desk.say("menu.remove")))
+	_all.add_child(row)

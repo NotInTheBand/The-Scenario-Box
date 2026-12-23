@@ -1,0 +1,338 @@
+extends RefCounted
+## The small things the editor's window is made of: buttons, fields, rows and signs.
+## Colours and type come from `look.gd`. Every text goes through `look.plain`, as on the other screens.
+
+const PANEL := Color(0.082, 0.094, 0.104)
+const DEEP := Color(0.05, 0.058, 0.066)
+const EDGE := Color(1, 1, 1, 0.1)
+const LIT := Color(1, 1, 1, 0.07)
+const HIGH := 32.0
+
+var look: RefCounted
+
+
+## A flat sheet for a part of the window. `side` is where its thin line runs.
+func sheet(side := "", padding := 0.0) -> PanelContainer:
+	var made := PanelContainer.new()
+	var box: StyleBoxFlat = look.box(PANEL, padding, padding)
+	box.set_corner_radius_all(0)
+	box.border_color = EDGE
+	match side:
+		"left": box.border_width_left = 1
+		"right": box.border_width_right = 1
+		"top": box.border_width_top = 1
+		"bottom": box.border_width_bottom = 1
+		"all": box.set_border_width_all(1)
+	made.add_theme_stylebox_override("panel", box)
+	return made
+
+
+func padded(what: Control, left := 16, top := 12, right := -1, bottom := -1) -> MarginContainer:
+	var made := MarginContainer.new()
+	made.add_theme_constant_override("margin_left", left)
+	made.add_theme_constant_override("margin_top", top)
+	made.add_theme_constant_override("margin_right", left if right < 0 else right)
+	made.add_theme_constant_override("margin_bottom", top if bottom < 0 else bottom)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(what)
+	return made
+
+
+## An everyday button. `sign` is one of the signs below, or nothing. It never takes the keyboard from
+## the map, except with Tab.
+func button(text: String, press: Callable, sign := "", tip := "") -> Button:
+	var made := Button.new()
+	_dress(made, text, tip)
+	if sign != "":
+		_add_sign(made, sign, text != "")
+	if press.is_valid():
+		made.pressed.connect(press)
+	return made
+
+
+func main_button(text: String, press: Callable) -> Button:
+	var made := button(text, press)
+	var dark := Color(0.08, 0.075, 0.06)
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		made.add_theme_color_override(state, dark)
+	made.add_theme_stylebox_override("normal", _frame(look.GOLD, look.GOLD))
+	made.add_theme_stylebox_override("hover", _frame(look.GOLD.lightened(0.2), look.GOLD))
+	made.add_theme_stylebox_override("pressed", _frame(look.GOLD.darkened(0.1), look.GOLD))
+	made.add_theme_font_override("font", look.font(640))
+	return made
+
+
+## A button that stays down. Buttons of one `group` take turns.
+func toggle(text: String, group: ButtonGroup, sign := "", tip := "") -> Button:
+	var made := button(text, Callable(), sign, tip)
+	made.toggle_mode = true
+	made.button_group = group
+	made.add_theme_stylebox_override("normal", _frame(Color.TRANSPARENT, Color.TRANSPARENT))
+	made.add_theme_stylebox_override("pressed", _frame(Color(look.GOLD, 0.16), Color(look.GOLD, 0.75)))
+	made.add_theme_stylebox_override("hover_pressed", _frame(Color(look.GOLD, 0.22), look.GOLD))
+	return made
+
+
+func _dress(made: Button, text: String, tip: String) -> void:
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.text = look.plain(text, 80)
+	made.tooltip_text = tip
+	made.focus_mode = Control.FOCUS_NONE
+	made.custom_minimum_size.y = HIGH
+	made.add_theme_font_override("font", look.font(520))
+	made.add_theme_font_size_override("font_size", 14)
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		made.add_theme_color_override(state, look.INK)
+	made.add_theme_color_override("font_disabled_color", Color(look.FAINT, 0.6))
+	made.add_theme_stylebox_override("normal", _frame(LIT, EDGE))
+	made.add_theme_stylebox_override("hover", _frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
+	made.add_theme_stylebox_override("pressed", _frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
+	made.add_theme_stylebox_override("disabled", _frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
+	made.add_theme_stylebox_override("focus", _frame(Color.TRANSPARENT, look.GOLD))
+
+
+func _frame(fill: Color, edge: Color) -> StyleBoxFlat:
+	var made: StyleBoxFlat = look.box(fill, 12, 5)
+	made.set_border_width_all(1)
+	made.border_color = edge
+	return made
+
+
+func _add_sign(made: Button, kind: String, beside_text: bool) -> void:
+	var sign := Sign.new()
+	sign.kind = kind
+	sign.colour = look.INK
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(sign)
+	made.set_meta("sign", sign)
+	sign.anchor_top = 0.5
+	sign.anchor_bottom = 0.5
+	sign.offset_top = -9
+	sign.offset_bottom = 9
+	if beside_text:
+		made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			if made.has_theme_stylebox_override(state):
+				made.get_theme_stylebox(state).content_margin_left = 38
+		sign.offset_left = 11
+		sign.offset_right = 29
+	else:
+		made.custom_minimum_size.x = 36
+		sign.anchor_left = 0.5
+		sign.anchor_right = 0.5
+		sign.offset_left = -9
+		sign.offset_right = 9
+
+
+## One line of text to fill in. `done` gets the text once, when it is finished and different.
+func field(text: String, done: Callable, hint := "", most := 80) -> LineEdit:
+	var made := LineEdit.new()
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.text = look.plain(text, most)
+	made.placeholder_text = hint
+	made.max_length = most
+	made.custom_minimum_size.y = HIGH
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.add_theme_font_override("font", look.font(460))
+	made.add_theme_font_size_override("font_size", 14)
+	made.add_theme_color_override("font_color", look.INK)
+	made.add_theme_color_override("font_placeholder_color", look.FAINT)
+	made.add_theme_color_override("caret_color", look.GOLD)
+	made.add_theme_color_override("selection_color", Color(look.GOLD, 0.3))
+	var normal: StyleBoxFlat = look.box(DEEP, 10, 5)
+	normal.set_border_width_all(1)
+	normal.border_color = EDGE
+	var lit: StyleBoxFlat = normal.duplicate()
+	lit.border_color = look.GOLD
+	made.add_theme_stylebox_override("normal", normal)
+	made.add_theme_stylebox_override("focus", lit)
+	made.add_theme_stylebox_override("read_only", normal)
+	made.set_meta("was", made.text)
+	var finish := func() -> void:
+		if made.text != made.get_meta("was"):
+			made.set_meta("was", made.text)
+			done.call(made.text)
+	if done.is_valid():
+		made.text_submitted.connect(func(_t: String) -> void:
+			finish.call()
+			if is_instance_valid(made) and made.is_inside_tree():
+				made.release_focus())
+		made.focus_exited.connect(finish)
+	return made
+
+
+## A number to fill in. What isn't a number, or is outside, goes back to what was there.
+func number(value: float, least: float, most: float, step: float, done: Callable) -> LineEdit:
+	var shown := number_text(value)
+	var made: LineEdit = field(shown, Callable())
+	made.size_flags_horizontal = Control.SIZE_FILL
+	made.custom_minimum_size.x = 76
+	made.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	made.set_meta("was", value)
+	var finish := func() -> void:
+		var text := made.text.strip_edges().replace(",", ".")
+		var was: float = made.get_meta("was")
+		if not text.is_valid_float() or not is_finite(text.to_float()):
+			made.text = number_text(was)
+			return
+		var now := clampf(snappedf(text.to_float(), step), least, most)
+		made.text = number_text(now)
+		if not is_equal_approx(now, was):
+			made.set_meta("was", now)
+			done.call(now)
+	made.text_submitted.connect(func(_t: String) -> void:
+		finish.call()
+		if is_instance_valid(made) and made.is_inside_tree():
+			made.release_focus())
+	made.focus_exited.connect(finish)
+	return made
+
+
+## Compares values from a file, where anything can stand. In GDScript, comparing a text with a number is an error.
+static func same(a: Variant, b: Variant) -> bool:
+	var numbers := (a is int or a is float) and (b is int or b is float)
+	return (numbers or typeof(a) == typeof(b)) and a == b
+
+
+static func number_text(value: float) -> String:
+	return str(int(roundf(value))) if is_equal_approx(value, roundf(value)) else str(snappedf(value, 0.01))
+
+
+## A few choices side by side. `choices` is a list of [value, text].
+func choice(choices: Array, chosen: Variant, done: Callable, one_line := false) -> Control:
+	var made: Container = look.row(4) if one_line else HFlowContainer.new()
+	if not one_line:
+		made.add_theme_constant_override("h_separation", 4)
+		made.add_theme_constant_override("v_separation", 4)
+	var group := ButtonGroup.new()
+	for one in choices:
+		var b := toggle(one[1], group)
+		b.add_theme_stylebox_override("normal", _frame(DEEP, EDGE))
+		b.button_pressed = same(one[0], chosen)
+		b.pressed.connect(func() -> void: done.call(one[0]))
+		made.add_child(b)
+	return made
+
+
+func check(text: String, on: bool, done: Callable) -> Button:
+	var made := button(text, Callable(), "box_on" if on else "box")
+	made.toggle_mode = true
+	made.button_pressed = on
+	for state in ["normal", "hover", "pressed"]:
+		var flat: StyleBoxFlat = _frame(LIT if state == "hover" else Color.TRANSPARENT, Color.TRANSPARENT)
+		flat.content_margin_left = 38
+		made.add_theme_stylebox_override(state, flat)
+	made.toggled.connect(func(now: bool) -> void:
+		made.get_meta("sign").kind = "box_on" if now else "box"
+		done.call(now))
+	return made
+
+
+func scroll(inside: Control) -> ScrollContainer:
+	var made := ScrollContainer.new()
+	made.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	made.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.add_child(inside)
+	return made
+
+
+## Name on the left, something to fill in on the right.
+func pair(name: String, what: Control, unit := "") -> HBoxContainer:
+	var made: HBoxContainer = look.row(8)
+	var label: Label = look.label(name, 14, look.SOFT)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	made.add_child(label)
+	made.add_child(what)
+	if unit != "":
+		var after: Label = look.label(unit, 13, look.FAINT)
+		after.custom_minimum_size.x = 16
+		after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		made.add_child(after)
+	return made
+
+
+func clear(what: Node) -> void:
+	for child in what.get_children():
+		what.remove_child(child)
+		child.queue_free()
+
+
+## Drawn signs, so that no picture file and no special letter is needed. 18 by 18.
+class Sign extends Control:
+	var kind := "":
+		set(value):
+			kind = value
+			queue_redraw()
+	var colour := Color.WHITE:
+		set(value):
+			colour = value
+			queue_redraw()
+
+	func _line(points: Array, wide := 1.6) -> void:
+		var out := PackedVector2Array()
+		for p in points:
+			out.append(Vector2(p[0], p[1]))
+		draw_polyline(out, colour, wide, true)
+
+	func _draw() -> void:
+		draw_set_transform((size - Vector2(18, 18)) * 0.5)
+		match kind:
+			"select":
+				draw_colored_polygon(PackedVector2Array([Vector2(4, 2), Vector2(4, 15), Vector2(7.6, 11.6), Vector2(10, 16.4), Vector2(12.2, 15.3), Vector2(9.9, 10.7), Vector2(14.4, 10.4)]), colour)
+			"pan":
+				_line([[9, 2], [9, 16]]); _line([[2, 9], [16, 9]])
+				_line([[7, 4], [9, 2], [11, 4]]); _line([[7, 14], [9, 16], [11, 14]])
+				_line([[4, 7], [2, 9], [4, 11]]); _line([[14, 7], [16, 9], [14, 11]])
+			"undo", "redo":
+				var turn := func(p: Array) -> Array: return [18.0 - p[0], p[1]] if kind == "redo" else p
+				_line([turn.call([6, 3]), turn.call([2.6, 6.4]), turn.call([6, 9.8])])
+				_line([turn.call([3, 6.4]), turn.call([11, 6.4]), turn.call([14.4, 8]), turn.call([15, 11]), turn.call([13.4, 13.8]), turn.call([10, 14.6]), turn.call([7, 14.6])])
+			"eye", "eye_off":
+				_line([[1.5, 9], [4.5, 5.6], [9, 4.2], [13.5, 5.6], [16.5, 9], [13.5, 12.4], [9, 13.8], [4.5, 12.4], [1.5, 9]], 1.3)
+				if kind == "eye":
+					draw_circle(Vector2(9, 9), 2.4, colour, true, -1, true)
+				else:
+					_line([[3, 15], [15, 3]])
+			"lock", "lock_open":
+				draw_rect(Rect2(4, 8, 10, 7.5), colour, kind == "lock", -1.0 if kind == "lock" else 1.4)
+				if kind == "lock":
+					_line([[6, 8], [6, 5], [7.4, 3], [10.6, 3], [12, 5], [12, 8]], 1.5)
+				else:
+					_line([[6, 8], [6, 4.4], [7.4, 2.4], [10.6, 2.4], [12, 4.4]], 1.5)
+			"snap":
+				_line([[4, 3], [4, 9], [5.4, 12.6], [9, 14], [12.6, 12.6], [14, 9], [14, 3]], 3.0)
+				draw_rect(Rect2(2, 2, 4, 2.6), Color(0.05, 0.06, 0.07)); draw_rect(Rect2(12, 2, 4, 2.6), Color(0.05, 0.06, 0.07))
+				draw_rect(Rect2(2.4, 1.6, 3.2, 1.8), colour); draw_rect(Rect2(12.4, 1.6, 3.2, 1.8), colour)
+			"box", "box_on":
+				draw_rect(Rect2(2.5, 2.5, 13, 13), Color(colour, 0.6), false, 1.4)
+				if kind == "box_on":
+					_line([[5, 9], [8, 12], [13, 5.6]], 2.0)
+			"plus":
+				_line([[9, 3], [9, 15]]); _line([[3, 9], [15, 9]])
+			"minus":
+				_line([[3, 9], [15, 9]])
+			"cross":
+				_line([[4, 4], [14, 14]]); _line([[14, 4], [4, 14]])
+			"warn":
+				_line([[9, 2.4], [16.4, 15.4], [1.6, 15.4], [9, 2.4]], 1.5)
+				_line([[9, 7], [9, 11]], 1.8); draw_circle(Vector2(9, 13.2), 1.1, colour)
+			"good":
+				draw_arc(Vector2(9, 9), 7, 0, TAU, 28, colour, 1.4, true)
+				_line([[5.6, 9.2], [8, 11.6], [12.6, 6.6]])
+			"fit":
+				_line([[2, 6], [2, 2], [6, 2]]); _line([[12, 2], [16, 2], [16, 6]])
+				_line([[16, 12], [16, 16], [12, 16]]); _line([[6, 16], [2, 16], [2, 12]])
+			"trash":
+				_line([[3, 5], [15, 5]]); _line([[7, 5], [7, 3], [11, 3], [11, 5]], 1.3)
+				_line([[4.6, 5], [5.4, 15.4], [12.6, 15.4], [13.4, 5]])
+			"turn":
+				draw_arc(Vector2(9, 9.5), 5.8, -0.6, TAU - 1.7, 24, colour, 1.6, true)
+				_line([[9.6, 0.8], [9.0, 4.0], [12.4, 4.8]])
+			"down":
+				_line([[5, 7], [9, 11.4], [13, 7]])
+			_:
+				draw_circle(Vector2(9, 9), 3, colour, true, -1, true)

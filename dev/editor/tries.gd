@@ -1,0 +1,596 @@
+extends RefCounted
+## What is tried, one part after the other. Each works with the mouse and the keys, and looks into the scenario.
+
+var t: Node
+
+var w: CanvasLayer:
+	get: return t.editor.window
+var desk: RefCounted:
+	get: return w.desk
+var edits: RefCounted:
+	get: return w.desk.edits
+
+
+## `part`: only this one, after a map was chosen. So several can run side by side.
+func run(part := "") -> void:
+	await _start_and_picker()
+	if part != "":
+		if part != "draw_works":
+			_put_works()
+			await look(0, 0, 1.6)
+		await call("_" + part)
+		return
+	await _draw_works()
+	await _choose_and_move()
+	await _bend_and_turn()
+	await _buildings_and_craters()
+	await _copies_and_pieces()
+	await _land()
+	await _layers_and_details()
+	await _undo_everything()
+	await _problems()
+	await _files()
+	await _walk()
+	await _large()
+	await _hostile()
+
+
+## What is on the map after `_draw_works`, for a part that is tried alone.
+func _put_works() -> void:
+	for one in [["trench", "west", [[-100, 0], [-40, -10], [20, 5]]], ["wire", "west", [[-100, -40], [20, -35]]], ["gun_nest", "west", [-60, 10]],
+			["mines", "west", [[-90, -60], [-40, -65], [10, -60]]], ["trench", "east", [[-90, -110], [10, -110]]]]:
+		edits.add("works", {"kind": one[0], "side": one[1], "at" if one[0] == "gun_nest" else "points": one[2]})
+
+
+func say(key: String, values := {}) -> String:
+	return t.look.say("map." + key, values)
+
+
+func ok(what: String, good: bool) -> void:
+	t._check(what, good)
+
+
+## From metres on the map to the window.
+func on(x: float, z: float) -> Vector2:
+	return w.view.get_global_transform() * w.view.to_screen(Vector2(x, z))
+
+
+func look(x: float, z: float, zoom: float) -> void:
+	w.view.zoom = zoom
+	w.view.refresh()
+	w.view.go_to(Vector2(x, z))
+	await t._wait(0.05)
+
+
+func points(id: String) -> Array:
+	return edits.entry(id).get("points", edits.entry(id).get("outline", []))
+
+
+func layer(which: String) -> void:
+	await t.click(w._layer_rows[which].get_global_rect().position + Vector2(40, 14))
+	await t._wait(0.05)
+
+
+func escape(times := 1) -> void:
+	for i in times:
+		await t.key(KEY_ESCAPE)
+
+
+# --- Beginning -----------------------------------------------------------------------------------
+
+func _start_and_picker() -> void:
+	t.editor.open()
+	await t.shot("1-start")
+	ok("New asks for a name", await t.push(say("start.new")))
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("then the picker shows a map", w._picker != null and w._picker.seen.size() == 1)
+	for i in 3:
+		await t.push(say("pick.roll"))
+		await t._wait(0.2)
+	await t.push("Small")
+	await t.push(say("pick.roll"))
+	await t._wait(0.2)
+	ok("the settings count", w._picker.seen.back().code.begins_with("W1") and w._picker.seen.size() == 5)
+	t.game.fails = true
+	await t.push(say("pick.roll"))
+	await t._wait(0.2)
+	ok("a refusal of the game is shown", w._picker._cover.visible and w._picker._note.text.begins_with("The game has changed") and w._picker._use.disabled)
+	t.game.fails = false
+	w._picker.show_one(2)
+	await t.shot("2-picker")
+	await t.push(say("pick.use"))
+	await t._wait(0.2)
+	ok("the map is in the scenario", edits.scenario.map.code == "W2-MADE-UP-3" and edits.scenario.map.land.length() == 12 and w._picker == null)
+	ok("only its code, not the game's land", not JSON.stringify(edits.scenario).contains("Kessel"))
+	await t.shot("3-map")
+
+
+func _draw_works() -> void:
+	await look(0, 0, 1.6)
+	await t.push("Fire trench")
+	for p in [[-100, 0], [-40, -10], [20, 5]]:
+		await t.click(on(p[0], p[1]))
+	await t.shot("4-drawing")
+	await t.key(KEY_BACKSPACE)
+	ok("Backspace takes a point back", w.hand.draft.size() == 2)
+	await t.click(on(20, 5))
+	await t.key(KEY_ENTER)
+	ok("a trench is drawn point by point", edits.ids("works") == ["works.trench_1"] and points("works.trench_1") == [[-100, 0], [-40, -10], [20, 5]] and edits.entry("works.trench_1").side == "west")
+	ok("it is chosen, and the tool stays in hand", desk.chosen == ["works.trench_1"] and desk.tool.kind == "trench")
+	await t.shot("5-drawn")
+	await t.push("Barbed wire")
+	await t.click(on(-100, -40))
+	await t.click(on(20, -37))
+	await t.click(on(60, -60), MOUSE_BUTTON_RIGHT)
+	ok("a right click ends a line", edits.ids("works").size() == 2 and points("works.wire_1").size() == 2)
+	await t.push("Gun nest")
+	await t.drag([on(-60, 12), on(-60, -30)])
+	ok("pulling turns what is placed", edits.entry("works.gun_nest_1").facing == 0 and edits.entry("works.gun_nest_1").at == [-60, 10])
+	await t.push("Minefield")
+	await t.drag([on(-90, -60), on(-40, -66), on(10, -60)])
+	ok("a line can be drawn in one pull", edits.ids("works").size() == 4 and points("works.mines_1").size() < 6)
+	await t.push("East")
+	await t.push("Fire trench")
+	await t.click(on(-90, -110))
+	await t.click(on(10, -110), MOUSE_BUTTON_LEFT, true)
+	await t.key(KEY_ENTER)
+	ok("the other side gets its own", edits.entry("works.trench_2").side == "east")
+	await t.click(on(200, 200))
+	await t.key(KEY_ESCAPE)
+	ok("Esc drops a line that is half drawn", w.hand.draft.is_empty() and edits.ids("works").size() == 5 and desk.tool.kind == "trench")
+	await t.key(KEY_ESCAPE)
+	ok("and then the tool", desk.tool.layer == "")
+
+
+# --- Choosing, moving, bending -------------------------------------------------------------------
+
+func _choose_and_move() -> void:
+	await escape(2)
+	await t.click(on(-70, -5))
+	ok("a click chooses", desk.chosen == ["works.trench_1"])
+	await t.click(on(-60, 10), MOUSE_BUTTON_LEFT, true)
+	ok("with Shift one more", desk.chosen.size() == 2)
+	await t.click(on(120, 100))
+	ok("a click on nothing lets go", desk.chosen.is_empty())
+	await t.drag([on(-130, -90), on(50, 40)])
+	ok("a frame chooses what lies in it", desk.chosen.size() == 4 and not "works.trench_2" in desk.chosen)
+	var before: Array = points("works.trench_1").duplicate(true)
+	var steps: int = edits._done.size()
+	await t.drag([on(-70, -5), on(-40, 25)])
+	ok("dragging moves all of them alike", points("works.trench_1")[0] == [before[0][0] + 30, before[0][1] + 30] and edits.entry("works.gun_nest_1").at == [-30, 40])
+	ok("as one step", edits._done.size() == steps + 1)
+	await t.shot("6-several")
+	await t.key(KEY_Z, true)
+	ok("Ctrl+Z puts them back", points("works.trench_1") == before and edits.entry("works.gun_nest_1").at == [-60, 10])
+	await t.key(KEY_Y, true)
+	await t.key(KEY_Z, true)
+	await escape()
+	await t.click(on(-70, -5))
+	await t.key(KEY_RIGHT)
+	await t.key(KEY_DOWN, false, true)
+	ok("the arrow keys move it", points("works.trench_1")[0] == [-99, 10])
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
+	var was: Vector2 = w.view.centre
+	await t.drag([on(100, 100), on(60, 80)], MOUSE_BUTTON_RIGHT)
+	ok("the right button moves the map", w.view.centre.is_equal_approx(was + Vector2(40, 20)) and w._menu == null)
+	await look(0, 0, 1.6)
+
+
+func _bend_and_turn() -> void:
+	await t.click(on(-70, -5))
+	await t.drag([on(-40, -10), on(-40, -25)])
+	ok("a point can be dragged", points("works.trench_1")[1] == [-40, -25])
+	await t.drag([on(-70, -12.5), on(-75, -30)])
+	ok("the mark between two points makes a new one", points("works.trench_1").size() == 4 and points("works.trench_1")[1] == [-75, -30])
+	await t.click(on(-75, -30))
+	await t.key(KEY_DELETE)
+	ok("Del takes a chosen point away", points("works.trench_1").size() == 3 and edits.entry("works.trench_1") != null)
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
+	ok("and undo brings the line back", points("works.trench_1") == [[-100, 0], [-40, -10], [20, 5]])
+	var handle: Vector2 = w.view.get_global_transform() * w.hand._turn_handle()
+	var middle: Vector2 = on(-40, -2.5)
+	await t.drag([handle, middle + Vector2(60, -60), middle + Vector2(90, 0)])
+	var line: Array = points("works.trench_1")
+	ok("the handle turns it", absf(line[2][0] - line[0][0]) < 12.0 and line[2][1] - line[0][1] > 110.0)
+	await t.shot("7-turned")
+	await t.key(KEY_Z, true)
+	var faced: float = desk.map_data.facing_of(edits.entry("works.trench_1"))
+	await t.key(KEY_X)
+	ok("X faces it the other way", absf(absf(edits.entry("works.trench_1").facing - faced) - 180) < 1)
+	await t.key(KEY_Z, true)
+
+
+func _buildings_and_craters() -> void:
+	await escape(2)
+	await layer("buildings")
+	await t.push("Farmhouse")
+	await t.drag([on(100, -60), on(140, -60)])
+	var farm = edits.entry("buildings.farm_1")
+	ok("a farm is placed and faces where it was pulled", farm != null and farm.at == [100, -60] and farm.facing == 90)
+	await t.push("Block of flats")
+	await t.click(on(140, -100))
+	await t.push("Church")
+	await t.click(on(60, -90))
+	ok("and more of them", edits.ids("buildings").size() == 3)
+	await layer("craters")
+	await t.push("Crater")
+	await t.drag([on(90, -30), on(98, -30)])
+	ok("a crater grows while pulled", edits.entry("craters.crater_1").radius > 6)
+	await layer("changes")
+	await t.push(desk.kind_name("changes", ""))
+	var house: Dictionary = desk.survey.houses[0]
+	await look(house.at[0], house.at[1], 3.0)
+	await t.click(on(house.at[0], house.at[1]))
+	ok("a click ruins a building of the map", edits.ids("changes").size() == 1 and edits.entry(edits.ids("changes")[0]).was.size == house.size)
+	await t.click(on(house.at[0], house.at[1]))
+	ok("only once", edits.ids("changes").size() == 1)
+	await t.shot("8-ruined")
+	await escape(2)
+	await look(60, -60, 2.4)
+	await layer("buildings")
+	await t.click(on(100, -60))
+	await t.shot("9-buildings")
+
+
+# --- Copies --------------------------------------------------------------------------------------
+
+func _copies_and_pieces() -> void:
+	await look(0, 0, 1.6)
+	await layer("works")
+	await t.drag([on(-130, -80), on(50, 40)])
+	var count: int = edits.ids("works").size()
+	await t.key(KEY_C, true)
+	var text: String = w._copied
+	ok("the copy is readable text", text.begins_with("{") and text.contains("\"trench\"") and text.contains("\"own\""))
+	await t.key(KEY_V, true)
+	ok("pasting holds it at the pointer", not w.hand.placing.is_empty())
+	await t.key(KEY_R)
+	await t.move_to(on(150, 90))
+	await t.shot("10-pasting")
+	await t.click(on(150, 90))
+	ok("a click places it", edits.ids("works").size() == count + 4 and desk.chosen.size() == 4)
+	await t.key(KEY_DELETE)
+	ok("Del deletes all of it", edits.ids("works").size() == count)
+	await t.drag([on(-130, -80), on(50, 40)])
+	await t.click(on(-70, -5), MOUSE_BUTTON_RIGHT)
+	ok("a right click opens the menu", w._menu != null)
+	await t.shot("11-menu")
+	await t.push(say("menu.piece"))
+	await t.write("Strongpoint")
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("a piece is saved and listed", desk.pieces.list(w.pieces_folder).size() == 1 and w._list.get_child_count() == 1)
+	await escape(2)
+	await t.click(w._list.get_child(0).get_global_rect().get_center())
+	await t.key(KEY_M)
+	await t.move_to(on(-120, 110))
+	await t.shot("12-piece")
+	await t.click(on(-120, 110))
+	ok("and placed from there", edits.ids("works").size() == count + 4 and desk.chosen.all(func(id: String) -> bool: return edits.entry(id).get("part_of", "") != ""))
+	await escape()
+	await t.click(on(120, 40))
+	await t.click(on(-120 + 60, 110 + 25))
+	var id: String = desk.thing_at(desk.points_of(edits.ids("works").back())[0], 3.0)
+	desk.choose(edits.with_parts([id]))
+	ok("its parts are chosen together", desk.chosen.size() == 4)
+	await t.key(KEY_D, true)
+	ok("Ctrl+D doubles them", edits.ids("works").size() == count + 8)
+	await t.key(KEY_Z, true)
+	await t.push(say("list.things"))
+	await escape(2)
+
+
+# --- The land ------------------------------------------------------------------------------------
+
+func _land() -> void:
+	await layer("country.woods")
+	ok("land from the code isn't in the file", not edits.scenario.map.has("country"))
+	var there: int = desk.ids("country.woods").size()
+	await look(200, 0, 0.8)
+	await t.push("Wood")
+	await t.drag([on(260, -150), on(330, -190), on(420, -150), on(400, -60), on(300, -50), on(262, -140)])
+	ok("the first stroke makes the layer one's own", edits.ids("country.woods").size() == there + 1)
+	var name: String = edits.ids("country.woods").back()
+	ok("an outline drawn by hand has few corners", points(name).size() in range(4, 20))
+	ok("as one step", edits.undo_text().contains("wood") or edits.undo_text().contains("Wood"))
+	await t._wait(1.0)
+	ok("then the land is worked out anew", "survey" in t.game.heard and not w.view.stale)
+	await t.key(KEY_Z, true)
+	ok("one undo gives all of it back to the code", not desk.is_drawn("country.woods") and desk.ids("country.woods").size() == there)
+	await t.key(KEY_Y, true)
+	await escape(2)
+	await layer("country.towns")
+	var town: String = desk.ids("country.towns")[0]
+	var c: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
+	await look(c.x, c.y, 0.8)
+	await t.drag([on(c.x, c.y), on(c.x + 60, c.y + 40)])
+	ok("a town of the code can be dragged right away", desk.is_drawn("country.towns") and desk.map_data.middle_of("country.towns", edits.entry(town)).distance_to(c + Vector2(60, 40)) < 4.0)
+	await t._wait(0.9)
+	await t.shot("13-land")
+	ok("the rest can be kept as it is", await t.push(say("land.all")) and desk.is_all_drawn() and t.button(say("land.all")) == null)
+	await t._wait(0.9)
+	await layer("country.roads")
+	var roads: int = edits.ids("country.roads").size()
+	await t.push("Road")
+	await t.click(on(c.x + 60, c.y + 40))
+	await t.click(on(c.x - 100, c.y + 120))
+	await t.click(on(c.x - 200, c.y + 100))
+	await t.key(KEY_ENTER)
+	ok("a road is drawn", edits.ids("country.roads").size() == roads + 1)
+	await layer("country.plateaus")
+	await t.push("Plateau")
+	await look(-300, -250, 0.8)
+	for p in [[-420, -330], [-300, -350], [-250, -260], [-330, -200], [-430, -240]]:
+		await t.click(on(p[0], p[1]))
+	await t.click(on(-420, -330))
+	var hill: String = edits.ids("country.plateaus").back()
+	ok("a click on the first corner closes an outline", points(hill).size() == 5)
+	await t.push(say("ramp.add"))
+	ok("it gets a ramp", edits.entry(hill).ramps.size() == 1)
+	await t._wait(0.9)
+	await t.shot("14-high-ground")
+	ok("giving a layer back", await t.push(say("land.back")) and not desk.is_drawn("country.plateaus"))
+	await escape(2)
+	w.view.fit(w.view.whole(), 24.0)
+	await t.shot("15-whole")
+
+
+# --- Left and right ------------------------------------------------------------------------------
+
+func _layers_and_details() -> void:
+	await look(0, 0, 1.6)
+	await layer("works")
+	desk.show_layer("works", false)
+	await t.click(on(-70, -5))
+	ok("what is hidden can't be chosen", desk.chosen.is_empty())
+	desk.show_layer("works", true)
+	desk.lock_layer("works", true)
+	await t.click(on(-70, -5))
+	ok("nor what is locked", desk.chosen.is_empty())
+	desk.lock_layer("works", false)
+	await t.click(on(-70, -5))
+	await t.push(say("one.lock"))
+	ok("one thing can be locked", edits.entry("works.trench_1").get("locked") == true)
+	await t.key(KEY_DELETE)
+	ok("then it can't be deleted", edits.entry("works.trench_1") != null)
+	await t.push(say("one.lock"))
+	ok("and unlocked", not edits.entry("works.trench_1").has("locked"))
+	await t.push("Zigzag")
+	ok("the panel sets a field", edits.entry("works.trench_1").shape == "zigzag")
+	desk.change_kind("works.trench_1", "wire")
+	ok("another kind leaves out what it doesn't know", edits.entry("works.trench_1").kind == "wire" and not edits.entry("works.trench_1").has("shape") and edits.entry("works.trench_1").side == "west")
+	await t.key(KEY_Z, true)
+	var name: LineEdit = w._details._all.get_child(1)
+	await t.click(name.get_global_rect().get_center())
+	name.select_all()
+	await t.write("Front line")
+	await t.key(KEY_ENTER)
+	ok("it can be renamed", edits.entry("works.front_line") != null and desk.chosen == ["works.front_line"])
+	await t.key(KEY_Z, true)
+	await t.key(KEY_A, true)
+	ok("Ctrl+A chooses the layer", desk.chosen.size() == edits.ids("works").size())
+	await t.push("East")
+	ok("a field is set on all of them", edits.ids("works").all(func(id: String) -> bool: return edits.entry(id).side == "east"))
+	await t.shot("16-many")
+	await t.key(KEY_Z, true)
+	w._find.text = "gun"
+	w._fill_list()
+	ok("names can be searched", w._list.get_child_count() >= 1 and w._list.get_child_count() < 4)
+	w._find.text = ""
+	w._fill_list()
+	await escape(2)
+
+
+func _undo_everything() -> void:
+	var now := JSON.stringify(edits.scenario)
+	var steps := 0
+	while edits.can_undo():
+		await t.key(KEY_Z, true)
+		steps += 1
+	ok("%d steps back lead to an empty scenario" % steps, steps > 20 and edits.scenario.map == {"code": ""})
+	# There may be more to redo than was there at first.
+	for i in steps:
+		await t.key(KEY_Y, true)
+	ok("and forward to the same as before", JSON.stringify(edits.scenario) == now)
+
+
+
+func _problems() -> void:
+	await escape(2)
+	await look(0, 0, 1.6)
+	var c: Array = desk.survey.houses[1].at
+	edits.add("buildings", {"kind": "farm", "at": c, "size": [10, 9], "facing": 0, "floors": 1, "seed": 3})
+	edits.add("works", {"kind": "gun_nest", "at": [5000, 0], "facing": 0})
+	await t._wait(0.7)
+	ok("mistakes are found by themselves", w.found.size() >= 2)
+	w.view.go_to(Vector2(300, 300))
+	var first: Dictionary = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("works.gun_nest"))[0]
+	w._go_to_problem(first)
+	await t._wait(0.1)
+	ok("a click on one leads there", desk.chosen == [first.id])
+	await look(c[0], c[1], 2.4)
+	await t.shot("17-problems")
+	await t.push(say("top.walk"))
+	ok("with mistakes, walking asks first", w._sheet != null and w.mode == "map")
+	await t.shot("18-ask")
+	await escape()
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
+	await t._wait(0.6)
+
+
+# --- Files ---------------------------------------------------------------------------------------
+
+func _files() -> void:
+	var before := JSON.stringify(edits.scenario)
+	w.keep()
+	ok("a copy is kept before the first save", not w.files.kept_new().is_empty())
+	await t.key(KEY_S, true)
+	ok("Ctrl+S saves", w.is_saved() and w.files.is_mine() and w.files.kept_new().is_empty())
+	var folder: String = w.files.folder
+	var name: String = w.files.name
+	ok("as a pack of its own", name == "my_first_map" and FileAccess.file_exists(folder.path_join("mod.json")) and FileAccess.file_exists(folder.path_join("pack.json")))
+	await t.push(say("top.files"))
+	await t._wait(0.1)
+	ok("it is on the first page", w.files.own().size() == 1 and t.button("My first map") != null)
+	await t.shot("19-start-with-mine")
+	w.open_file(folder, name)
+	await t._wait(0.3)
+	ok("opened again it is the same", _same(edits.scenario, JSON.parse_string(before)))
+	ok("and counts as saved", w.is_saved())
+	edits.remove([edits.ids("works")[0]])
+	w.keep()
+	await t._wait(0.1)
+	var kept_works: int = edits.ids("works").size()
+	w._mark_saved()
+	w.show_start()
+	w.open_file(folder, name)
+	await t._wait(0.1)
+	ok("newer work that wasn't saved is offered", w._sheet != null)
+	await t.push(say("kept.take"))
+	await t._wait(0.2)
+	ok("and taken", edits.ids("works").size() == kept_works and not w.is_saved())
+	await t.key(KEY_S, true)
+	# An assistant writes the file while it is open here.
+	var file := folder.path_join("scenarios/%s.json" % name)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	data.map.works["from_outside"] = {"kind": "foxhole", "side": "west", "at": [10, 30], "facing": 0}
+	await t._wait(1.1)
+	w.files.writer.save(file, data)
+	await t._wait(2.6)
+	ok("a change from outside is taken over", edits.entry("works.from_outside") != null)
+	await t.key(KEY_Z, true)
+	ok("and can be undone", edits.entry("works.from_outside") == null)
+	edits.add("craters", {"at": [0, 40], "radius": 3})
+	await t.push(say("top.files"))
+	ok("leaving asks about changes", w._sheet != null)
+	await escape()
+	ok("Esc stays", w._sheet == null and w._empty == null)
+	w.open_file(t.editor.examples[0], "last_truck", true)
+	await t._wait(0.1)
+	ok("an example opens as a copy, and asks for a map", w._picker != null and not w.files.is_mine())
+	await escape()
+	w.view.fit(w._everything())
+	await t.shot("20-example")
+	ok("its places are shown", desk.ids("places").size() > 5)
+	await t.key(KEY_S, true)
+	ok("saving it makes a pack of one's own", w.files.is_mine() and w.files.own().size() == 2)
+	w.open_file(folder, name)
+	await t._wait(0.3)
+
+
+## The same content, whatever the order and whether 5 is 5.0.
+static func _same(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		return a.size() == b.size() and a.keys().all(func(k: Variant) -> bool: return b.has(k) and _same(a[k], b[k]))
+	if a is Array and b is Array:
+		return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _same(a[i], b[i]))
+	return a == b
+
+
+func _walk() -> void:
+	t.game.heard.clear()
+	w.found = []
+	w._start_walk()
+	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
+	await t._wait(0.6)
+	ok("then the middle is free", w.mode == "walking" and not w.view.visible and not w._cover.visible)
+	await t.shot("21-walking")
+	var middle: Vector2 = w.view.get_global_rect().get_center()
+	await t.move_to(middle)
+	ok("and the mouse gets through to the map", w.get_viewport().gui_get_hovered_control() == null)
+	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
+	await t.move_to(tile)
+	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)
+	await t.push("Foxhole")
+	ok("the walk view hears about the tool", t.game.heard.count("tool") >= 2)
+	edits.add("works", {"kind": "foxhole", "side": "west", "at": [0, 0], "facing": 0})
+	ok("and about changes", "show" in t.game.heard)
+	w.hear({"m": "chosen", "ids": [edits.ids("works")[0]]})
+	ok("what is chosen there is chosen here", desk.chosen == [edits.ids("works")[0]])
+	w.hear({"m": "built", "id": edits.ids("works")[0], "state": "refused", "why": "The ground is too wet here."})
+	await t._wait(0.5)
+	ok("what couldn't be built is a problem", w.found.any(func(f: Dictionary) -> bool: return f.text == "The ground is too wet here."))
+	await escape(2)
+	await t._wait(0.2)
+	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))
+
+
+## A map with as much on it as may be: does it stay quick?
+func _large() -> void:
+	edits.begin("Many")
+	for i in 400:
+		var p := Vector2(i % 25 - 12, i / 25 - 8) * 45.0
+		edits.add("works", {"kind": ["trench", "wire", "gun_nest", "mines"][i % 4], "side": "west", "at": [p.x, p.y], "points": [[p.x, p.y], [p.x + 20, p.y + 6], [p.x + 38, p.y]], "facing": 0})
+	for i in 300:
+		edits.add("craters", {"at": [i % 20 * 50 - 500, i / 20 * 60 - 400], "radius": 4})
+	edits.finish()
+	w.view.fit(w.view.whole(), 24.0)
+	await t._wait(0.8)
+	await layer("craters")
+	await t.shot("22-large")
+	var worst := 0.0
+	await t.press(on(30, 30), true, MOUSE_BUTTON_RIGHT)
+	for i in 30 if DisplayServer.get_name() != "headless" else 0:
+		var from := Time.get_ticks_usec()
+		w.view.zoom_by(1.01, Vector2(300, 300))
+		await RenderingServer.frame_post_draw
+		worst = maxf(worst, (Time.get_ticks_usec() - from) / 1000.0)
+	await t.press(on(30, 30), false, MOUSE_BUTTON_RIGHT)
+	print("        slowest picture with 700 things while zooming: %d ms on this computer, without a graphics card" % worst)
+	var from := Time.get_ticks_usec()
+	w.check()
+	print("        looking for mistakes: %d ms" % ((Time.get_ticks_usec() - from) / 1000))
+	await t.key(KEY_Z, true)
+
+
+## A file from a stranger, or one that somebody damaged by hand.
+func _hostile() -> void:
+	var tag := "[img]user://x.tres[/img]"
+	var bad := [null, 5, "x", [], {}, [1, "a"], 1e308, -1, tag, {"at": [1]}, [[0, 0]], true]
+	var good := {"format": 1, "title": tag.repeat(20), "sides": {"west": {"led_by": "players"}, "east": {}}, "places": {"a": {"at": [0, 0], "radius": 30}}, "map": {"code": "W2-X", "works": {
+		"t": {"kind": "trench", "side": "west", "points": [[0, 0], [40, 0]]}, "g": {"kind": "gun_nest", "side": "west", "at": [0, 20], "facing": 0}, "m": {"kind": "mines", "side": "east", "points": [[0, 9], [40, 9]], "rows": 3}},
+		"buildings": {"b": {"kind": "house", "at": [50, 50], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1, "damage": 0}, "f": {"kind": "block", "at": [90, 50], "sections": 2, "facing": 90, "floors": 4, "seed": 1}},
+		"changes": {"c": {"at": [10, 50], "damage": 100, "was": {"size": [10, 8], "facing": 0}}}, "craters": {"k": {"at": [5, 5], "radius": 3}},
+		"country": {"woods": {"w": {"outline": [[0, 0], [90, 0], [90, 90]], "density": 50}}, "plateaus": {"p": {"outline": [[100, 0], [190, 0], [190, 90]], "level": 1, "ramps": [{"at": [100, 0], "width": 14}]}},
+			"towns": {"n": {"kind": "town", "at": [-90, 0], "radius": 60, "name": tag}}, "roads": {"r": {"points": [[-90, 0], [90, -90]]}}, "rivers": {"v": {"points": [[-90, 90], [90, 120]], "width": 20}}, "starts": {"s": {"at": [0, 90], "side": "west"}}}}}
+	var ways := []
+	_ways(good, [], ways)
+	var tried := 0
+	for way in ways:
+		for i in 2:
+			var one: Dictionary = good.duplicate(true)
+			var here: Variant = one
+			for key in way.slice(0, -1):
+				here = here[key]
+			here[way[-1]] = bad[(tried * 5 + i * 3) % bad.size()]
+			tried += 1
+			if w.files.wrong_shape(one) != "":
+				continue
+			w.work_on(one, true)
+			w._close_picker()
+			desk.choose_all()
+			# The thing that was damaged is looked at by itself, too.
+			for id in edits.ids():
+				if way.size() > 2 and str(id).ends_with("." + str(way[2])) or way.size() > 3 and str(id).ends_with("." + str(way[3])):
+					desk.choose([id])
+			await t.get_tree().process_frame
+	await t._wait(0.2)
+	ok("%d damaged scenarios are shown without a script error" % tried, t.catcher.errors.is_empty())
+	w.work_on(good, true)
+	w.view.fit(Rect2(-160, -110, 380, 260))
+	await t._wait(0.2)
+	await t.shot("23-tags")
+	ok("tags stay text", not w._title.text.is_empty() and w._root.find_children("*", "RichTextLabel", true, false).is_empty())
+
+
+func _ways(value: Variant, way: Array, out: Array) -> void:
+	for key in value.keys() if value is Dictionary else range(value.size()):
+		var next := way + [key]
+		out.append(next)
+		if value[key] is Dictionary or value[key] is Array:
+			_ways(value[key], next, out)

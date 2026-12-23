@@ -1,0 +1,1652 @@
+extends CanvasLayer
+## The editor's window. On the left the layers and what lies in them, in the middle the map or, while walking,
+## nothing, so that the built map behind it is seen. On the right the chosen things and what is wrong.
+##
+## It never calls the game. What it needs from there goes out through `said` and comes back through `hear`,
+## with the messages in docs/map.md. Every change goes through `desk.edits`.
+
+signal said(message: Dictionary)
+signal closed
+
+const LEFT := 264.0
+const RIGHT := 330.0
+const GROUPS := [
+	["group.upon", ["works", "buildings", "changes", "craters"]],
+	["group.land", ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.starts"]],
+	["group.scenario", ["places"]],
+]
+const MOST_ROWS := 150
+const KEEP_EVERY := 20.0
+const CHECK_AFTER := 0.35
+const SURVEY_AFTER := 0.7
+const PIECES := "user://scenario_box/pieces"
+
+var look: RefCounted
+var parts: RefCounted
+var symbols: RefCounted
+var desk: RefCounted
+var hand: RefCounted
+var files: RefCounted
+var checker: RefCounted
+var scripts := {}
+## Folders of scenarios that can be opened as a copy: the examples.
+var examples := []
+var pieces_folder := PIECES
+
+var view: Control
+var mode := "map"              # "map", "loading", "walking"
+var found := []
+
+var _root: Control
+var _title: Button
+var _saved: Label
+var _undo: Button
+var _redo: Button
+var _count: Button
+var _walk: Button
+var _layers: VBoxContainer
+var _layer_rows := {}
+var _list: VBoxContainer
+var _list_kind := "things"
+var _find: LineEdit
+var _middle: Control
+var _strip: HFlowContainer
+var _strip_box: Control
+var _side_box: Control
+var _land_note: Control
+var _hint: Label
+var _where: Label
+var _toast: PanelContainer
+var _toast_text: Label
+var _toast_left := 0.0
+var _details: Control
+var _problems: VBoxContainer
+var _problem_box: Control
+var _menu: Control
+var _sheet: Control
+var _picker: Control
+var _empty: Control
+var _cover: Control
+var _cover_text: Label
+var _wait_check := -1.0
+var _wait_survey := -1.0
+var _wait_look := 0.0
+var _since_kept := 0.0
+var _unkept := false
+var _never_saved := false
+var _ask := 0
+var _waiting_survey := false
+var _built := {}
+var _things_dirty := false
+var _copied := ""
+var _alt := false
+
+
+func _ready() -> void:
+	layer = 52
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	var all: VBoxContainer = look.column(0)
+	all.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(all)
+	all.add_child(_make_top())
+	var halves: HBoxContainer = look.row(0)
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(halves)
+	halves.add_child(_make_left())
+	halves.add_child(_make_middle())
+	halves.add_child(_make_right())
+	desk.chosen_changed.connect(_chosen_changed)
+	desk.layer_changed.connect(_layer_changed)
+	desk.tool_changed.connect(_tool_changed)
+	desk.seen_changed.connect(func() -> void:
+		_fill_layers()
+		view.refresh())
+	desk.told.connect(toast)
+	desk.menu_wanted.connect(_open_menu)
+	desk.pointer_at.connect(_show_where)
+	show_start()
+
+
+# --- The parts of the window ---------------------------------------------------------------------
+
+func _make_top() -> Control:
+	var bar: PanelContainer = parts.sheet("bottom")
+	bar.custom_minimum_size.y = 52
+	var row: HBoxContainer = look.row(8)
+	bar.add_child(parts.padded(row, 14, 9))
+	row.add_child(parts.button(_say("top.files"), _ask_leave.bind(show_start), "", _say("top.files_tip")))
+	row.add_child(look.gap(0, 4))
+	_title = parts.button("", _rename_scenario, "", _say("top.rename"))
+	_title.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 8, 5))
+	_title.add_theme_font_override("font", look.font(660))
+	_title.add_theme_font_size_override("font_size", 17)
+	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.custom_minimum_size.x = 300
+	_title.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(_title)
+	_saved = look.label("", 13, look.FAINT)
+	_saved.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_saved.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_saved)
+	_undo = parts.button("", undo, "undo")
+	_redo = parts.button("", redo, "redo")
+	row.add_child(_undo)
+	row.add_child(_redo)
+	row.add_child(look.gap(0, 8))
+	_count = parts.button(" ", func() -> void: _problem_box.visible = not _problem_box.visible, "good")
+	row.add_child(_count)
+	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
+	_walk = parts.main_button(_say("top.walk"), _walk_or_back)
+	row.add_child(_walk)
+	return bar
+
+
+func _make_left() -> Control:
+	var side: PanelContainer = parts.sheet("right")
+	side.custom_minimum_size.x = LEFT
+	var all: VBoxContainer = look.column(0)
+	side.add_child(all)
+	_layers = look.column(0)
+	all.add_child(parts.padded(_layers, 8, 10, 8, 8))
+	all.add_child(look.rule())
+	var tabs: HBoxContainer = look.row(4)
+	var group := ButtonGroup.new()
+	for kind in ["things", "pieces"]:
+		var b: Button = parts.toggle(_say("list." + kind), group)
+		b.button_pressed = kind == _list_kind
+		b.pressed.connect(func() -> void:
+			_list_kind = kind
+			_fill_list())
+		tabs.add_child(b)
+	all.add_child(parts.padded(tabs, 12, 10, 12, 6))
+	_find = parts.field("", Callable(), _say("list.find"))
+	_find.text_changed.connect(func(_t: String) -> void: _fill_list())
+	all.add_child(parts.padded(_find, 12, 0, 12, 8))
+	_list = look.column(0)
+	all.add_child(parts.padded(parts.scroll(_list), 8, 0, 4, 8))
+	all.get_child(-1).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return side
+
+
+func _make_middle() -> Control:
+	_middle = look.column(0)
+	_middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_strip_box = parts.sheet("bottom")
+	_strip = HFlowContainer.new()
+	_strip.add_theme_constant_override("h_separation", 2)
+	_strip.add_theme_constant_override("v_separation", 2)
+	_strip_box.add_child(parts.padded(_strip, 8, 6))
+	_middle.add_child(_strip_box)
+
+	var stage := Control.new()
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.clip_contents = true
+	_middle.add_child(stage)
+	view = scripts.map_view.new()
+	view.look = look
+	view.symbols = symbols
+	view.map_data = desk.map_data
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view.things = desk.things
+	view.names_of = _name_on_map
+	view.focus_mode = Control.FOCUS_CLICK
+	view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	view.draw_over = _draw_over
+	view.gui_input.connect(_view_input)
+	view.mouse_entered.connect(func() -> void: desk.pointer_inside = true)
+	view.mouse_exited.connect(func() -> void:
+		desk.pointer_inside = false
+		view.refresh_over())
+	stage.add_child(view)
+	hand = scripts.hand.new()
+	hand.desk = desk
+	hand.view = view
+	hand.look = look
+	hand.symbols = symbols
+
+	_side_box = parts.sheet("all")
+	_side_box.position = Vector2(12, 12)
+	stage.add_child(_side_box)
+	_land_note = parts.sheet("all")
+	_land_note.position = Vector2(12, 12)
+	stage.add_child(_land_note)
+
+	_toast = parts.sheet("all")
+	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
+	_toast_text.custom_minimum_size.x = 460
+	_toast.add_child(parts.padded(_toast_text, 16, 11))
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast.offset_bottom = -18
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.visible = false
+	stage.add_child(_toast)
+
+	_cover = ColorRect.new()
+	_cover.color = Color(parts.DEEP, 0.92)
+	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover_text = look.paragraph("", 3, 18, look.INK, 560)
+	_cover_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cover_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cover_text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.add_child(_cover_text)
+	_cover.visible = false
+	stage.add_child(_cover)
+
+	var foot: PanelContainer = parts.sheet("top")
+	foot.custom_minimum_size.y = 34
+	_middle.add_child(foot)
+	var row: HBoxContainer = look.row(6)
+	foot.add_child(parts.padded(row, 12, 3, 8))
+	_hint = look.label("", 13, look.SOFT)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_hint)
+	_where = look.label("", 13, look.FAINT)
+	_where.custom_minimum_size.x = 110
+	_where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_where)
+	row.add_child(look.gap(0, 6))
+	var things: Button = _switch(_say("foot.snap"), desk.snap_things, func(on: bool) -> void: desk.snap_things = on, _say("foot.snap_tip"))
+	row.add_child(things)
+	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
+	row.add_child(grid)
+	row.add_child(parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit")))
+	return _middle
+
+
+func _switch(text: String, on: bool, done: Callable, tip: String) -> Button:
+	var made: Button = parts.toggle(text, null, "", tip)
+	made.custom_minimum_size.y = 26
+	made.add_theme_font_size_override("font_size", 13)
+	made.button_pressed = on
+	made.toggled.connect(done)
+	return made
+
+
+func _make_right() -> Control:
+	var side: PanelContainer = parts.sheet("left")
+	side.custom_minimum_size.x = RIGHT
+	var all: VBoxContainer = look.column(0)
+	side.add_child(all)
+	_details = scripts.details.new()
+	_details.look = look
+	_details.parts = parts
+	_details.desk = desk
+	_details.window = self
+	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(_details)
+	_problem_box = look.column(0)
+	_problem_box.custom_minimum_size.y = 250
+	_problem_box.add_child(look.rule())
+	_problem_box.add_child(parts.padded(look.heading(_say("problems.title"), look.SOFT), 16, 12, 16, 6))
+	_problems = look.column(2)
+	_problem_box.add_child(parts.padded(parts.scroll(_problems), 8, 0, 4, 8))
+	_problem_box.get_child(-1).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(_problem_box)
+	return side
+
+
+func _say(key: String, values := {}) -> String:
+	return look.say("map." + key, values)
+
+
+# --- Opening -------------------------------------------------------------------------------------
+
+## Begins to work on this scenario. `saved` is false for one that isn't in a file yet.
+func work_on(scenario: Dictionary, saved: bool) -> void:
+	_close_over()
+	var edits = desk.make_edits.call(scenario)
+	desk.edits = edits
+	desk.survey = {}
+	desk.code_land = {}
+	desk.words_of = files.words
+	desk.side = _players_side()
+	desk.tool = {"layer": "", "kind": ""}
+	desk.chosen = []
+	desk.forget()
+	symbols.sides = _sides_in_order()
+	edits.changed.connect(_changed)
+	edits.mark_saved()
+	_never_saved = not saved
+	_unkept = not saved
+	_built = {}
+	view.survey = {}
+	view.half = desk.map_data.half_of(_table(scenario.get("map")))
+	view.chosen = {}
+	_things_dirty = false
+	refresh_all()
+	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
+	_wait_check = 0.0
+	var code := str(scenario.get("map", {}).get("code", ""))
+	if code == "" or code.begins_with("NOT-CHOSEN"):
+		open_picker()
+	else:
+		ask_survey()
+	said.emit({"m": "tool", "layer": "", "kind": "", "fields": {}})
+
+
+func _everything() -> Rect2:
+	var out := Rect2()
+	for thing in desk.things():
+		var one: Rect2 = desk.map_data.bounds_of(thing[1], thing[2])
+		out = one if out == Rect2() else out.merge(one)
+	return out.grow(40.0) if out != Rect2() else view.whole()
+
+
+func _players_side() -> String:
+	var sides: Dictionary = _table(desk.edits.scenario.get("sides"))
+	for name in sides:
+		if parts.same(_table(sides[name]).get("led_by"), "players"):
+			return name
+	return sides.keys()[0] if not sides.is_empty() else ""
+
+
+func _sides_in_order() -> Array:
+	var mine := _players_side()
+	var out := [mine]
+	for name in _table(desk.edits.scenario.get("sides")):
+		if name != mine:
+			out.append(name)
+	return out
+
+
+func open_file(folder: String, name: String, copy := false) -> void:
+	var scenario: Dictionary = files.open(folder, name)
+	if scenario.is_empty():
+		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
+		return
+	if copy:
+		files.make_copy()
+		work_on(scenario, false)
+		return
+	var kept: Dictionary = files.kept_scenario()
+	if kept.is_empty():
+		work_on(scenario, true)
+		return
+	ask_people(_say("kept.title"), _say("kept.text"), [
+		[_say("kept.take"), func() -> void: work_on(kept, false)],
+		[_say("kept.leave"), func() -> void:
+			files.drop_kept()
+			work_on(scenario, true)]])
+
+
+func make_new() -> void:
+	ask_for_text(_say("new.title"), _say("new.name"), _say("new.go"), func(text: String) -> void:
+		work_on(files.fresh(text), false))
+
+
+# --- Every change --------------------------------------------------------------------------------
+
+func _changed(ids: Array) -> void:
+	desk.forget()
+	_things_dirty = true
+	_unkept = true
+	_wait_check = CHECK_AFTER
+	for id in ids:
+		if str(id).begins_with("country"):
+			_wait_survey = SURVEY_AFTER
+			view.stale = true
+		if str(id).begins_with("sides"):
+			symbols.sides = _sides_in_order()
+	if _wait_survey == SURVEY_AFTER:
+		_fill_land_note.call_deferred()
+	if mode == "walking":
+		said.emit({"m": "show", "ids": ids})
+
+
+func _process(seconds: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= seconds
+		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
+		_toast.visible = _toast_left > 0.0
+	if desk.edits == null:
+		return
+	if _things_dirty:
+		_things_dirty = false
+		_mark_chosen()
+		view.refresh()
+		if not hand.busy():
+			_fill_layers()
+			_fill_list()
+			_details.fill()
+		else:
+			_details.follow()
+			_list_late = true
+		_fill_top()
+	elif _list_late and not hand.busy():
+		_list_late = false
+		_fill_layers()
+		_fill_list()
+		_details.fill()
+	if _wait_check >= 0.0 and not hand.busy():
+		_wait_check -= seconds
+		if _wait_check < 0.0:
+			check()
+	if _wait_survey >= 0.0 and not hand.busy():
+		_wait_survey -= seconds
+		if _wait_survey < 0.0:
+			ask_survey()
+	_since_kept += seconds
+	if _unkept and _since_kept > KEEP_EVERY and not hand.busy():
+		keep()
+	_wait_look += seconds
+	if _wait_look > 2.0:
+		_wait_look = 0.0
+		if files.changed_outside():
+			_read_outside()
+
+var _list_late := false
+
+
+## Is everything in the file? A new scenario, a copy and work that was only kept aren't, even without a change.
+func is_saved() -> bool:
+	return desk.edits == null or (desk.edits.is_saved() and not _never_saved)
+
+
+func _mark_saved() -> void:
+	desk.edits.mark_saved()
+	_never_saved = false
+	_unkept = false
+
+
+func keep() -> void:
+	_since_kept = 0.0
+	_unkept = false
+	if not files.keep(desk.edits.scenario):
+		toast(_say("keep.failed"))
+	_fill_top()
+
+
+func check() -> void:
+	found = checker.check(desk.edits.scenario, desk.survey)
+	for id in _built:
+		if _built[id].state == "refused" and desk.entry(id) != null:
+			found.push_front({"level": "error", "id": id, "text": str(_built[id].get("why", ""))})
+	_fill_problems()
+	_fill_top()
+
+
+func save() -> void:
+	if desk.edits == null:
+		return
+	if files.save(desk.edits.scenario):
+		_mark_saved()
+		toast(_say("saved.done"))
+	else:
+		ask_people(_say("saved.failed"), _say("saved.failed_text"), [[_say("close"), Callable()]])
+	_fill_top()
+
+
+func undo() -> void:
+	_step(desk.edits.undo_text(), desk.edits.undo(), "undone")
+
+
+func redo() -> void:
+	_step(desk.edits.redo_text(), desk.edits.redo(), "redone")
+
+
+func _step(text: String, ids: Array, how: String) -> void:
+	if ids.is_empty():
+		return
+	desk.choose(ids.filter(func(id: Variant) -> bool: return desk.edits.entry(str(id)) != null and not desk.hidden.has(desk.layer_of(str(id)))) if ids.size() <= 200 else [])
+	toast(_say(how, {"what": text}), 1.6)
+
+
+## An assistant or a text editor wrote the file while it was open here.
+func _read_outside() -> void:
+	var now: Dictionary = files.read_again()
+	if now.is_empty():
+		toast(_say("outside.broken", {"why": files.why}), 8.0)
+		return
+	var take := func() -> void:
+		hand.stop()
+		var edits = desk.edits
+		edits.begin(_say("outside.step"))
+		for key in edits.scenario.keys():
+			if not now.has(key):
+				edits.set_part([key], null)
+		for key in now:
+			if edits.scenario.get(key) != now[key]:
+				edits.set_part([key], now[key])
+		edits.finish()
+		_mark_saved()
+		_changed(["country"])
+		desk.chosen_changed.emit()
+	if is_saved():
+		take.call()
+		toast(_say("outside.taken"), 6.0)
+	else:
+		ask_people(_say("outside.title"), _say("outside.text"), [[_say("outside.take"), take], [_say("outside.leave"), Callable()]])
+
+
+# --- Filling -------------------------------------------------------------------------------------
+
+func refresh_all() -> void:
+	_mark_chosen()
+	_fill_top()
+	_fill_layers()
+	_fill_strip()
+	_fill_list()
+	_details.fill()
+	_fill_problems()
+	view.refresh()
+
+
+func _fill_top() -> void:
+	var edits = desk.edits
+	var open: bool = edits != null
+	_title.text = look.plain(files.words(edits.scenario.get("title", "")), 60) if open else ""
+	_title.disabled = not open
+	_saved.text = "" if not open else _say("saved.yes" if is_saved() else ("saved.kept" if not _unkept else "saved.no"))
+	_undo.disabled = not open or not edits.can_undo()
+	_redo.disabled = not open or not edits.can_redo()
+	_undo.tooltip_text = _say("top.undo", {"what": edits.undo_text()}) if open and edits.can_undo() else _say("top.nothing_to_undo")
+	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
+	for b in [_undo, _redo]:
+		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
+	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
+	_count.text = _say("problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
+	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
+	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
+	_count.get_meta("sign").colour = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	_walk.text = _say("top.back" if mode != "map" else "top.walk")
+	_walk.disabled = not open or mode == "loading"
+
+
+func _fill_layers() -> void:
+	parts.clear(_layers)
+	_layer_rows.clear()
+	if desk.edits == null:
+		return
+	for group in GROUPS:
+		if group[1] == ["places"] and desk.ids("places").is_empty():
+			continue
+		var title: HBoxContainer = look.row(0)
+		title.add_child(parts.padded(look.heading(_say(group[0])), 8, 8, 8, 4))
+		_layers.add_child(title)
+		for which in group[1]:
+			_layers.add_child(_layer_row(which))
+
+
+func _layer_row(which: String) -> Control:
+	var row := Button.new()
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size.y = 29
+	var on: bool = desk.layer == which
+	for state in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = look.box(Color(look.GOLD, 0.13) if on else Color(1, 1, 1, 0.0 if state == "normal" else 0.05), 8, 2)
+		if on:
+			box.border_width_left = 2
+			box.border_color = look.GOLD
+		row.add_theme_stylebox_override(state, box)
+	row.pressed.connect(desk.take_layer.bind(which))
+	var hidden: bool = desk.hidden.has(which)
+	var inside: HBoxContainer = look.row(2)
+	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 10
+	row.add_child(inside)
+	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else look.INK, 560 if on else 480)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	inside.add_child(name)
+	var count: int = desk.ids(which).size()
+	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
+	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
+	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inside.add_child(after)
+	inside.add_child(look.gap(0, 4))
+	inside.add_child(_small("lock" if desk.locked.has(which) else "lock_open", desk.locked.has(which), func() -> void: desk.lock_layer(which, not desk.locked.has(which)), _say("layer.lock")))
+	inside.add_child(_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye")))
+	_layer_rows[which] = row
+	return row
+
+
+func _small(sign: String, strong: bool, press: Callable, tip: String) -> Button:
+	var made: Button = parts.button("", press, sign, tip)
+	made.custom_minimum_size = Vector2(28, 26)
+	made.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	made.get_meta("sign").colour = look.GOLD if strong else Color(look.FAINT, 0.75)
+	made.get_meta("sign").scale = Vector2(0.86, 0.86)
+	made.get_meta("sign").pivot_offset = Vector2(9, 9)
+	return made
+
+
+func _fill_strip() -> void:
+	parts.clear(_strip)
+	if desk.edits == null:
+		return
+	_strip.add_child(_tile("", "", _say("tool.select")))
+	for kind in desk.kinds(desk.layer):
+		_strip.add_child(_tile(desk.layer, kind, desk.kind_name(desk.layer, kind)))
+	_fill_side()
+	_fill_land_note()
+	_show_hint()
+
+
+func _tile(which: String, kind: String, text: String) -> Button:
+	var made: Button = parts.toggle("", null, "", text)
+	made.custom_minimum_size = Vector2(97, 66)
+	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
+	made.button_pressed = on
+	made.pressed.connect(func() -> void:
+		made.set_pressed_no_signal(on)
+		desk.take_tool(which, kind))
+	var picture := Control.new()
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	picture.offset_bottom = 34
+	if which == "":
+		var sign = parts.Sign.new()
+		sign.kind = "select"
+		sign.colour = look.INK
+		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sign.set_anchors_preset(Control.PRESET_FULL_RECT)
+		picture.add_child(sign)
+	else:
+		picture.draw.connect(_draw_tile.bind(picture, which, kind))
+	made.add_child(picture)
+	var label: Label = look.label(text, 12, look.INK if on else look.SOFT, 500)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.add_theme_constant_override("line_spacing", -3)
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.offset_top = 33
+	label.offset_left = 1
+	label.offset_right = -1
+	label.offset_bottom = -2
+	made.add_child(label)
+	return made
+
+
+## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.
+func _draw_tile(on: Control, which: String, kind: String) -> void:
+	var paper := Rect2(on.size.x * 0.5 - 25, 6, 50, 26)
+	on.draw_rect(paper, symbols.PAPER)
+	var middle := paper.get_center()
+	var entry: Dictionary = desk.map_data.fresh(which, kind, Vector2.ZERO)
+	if entry.is_empty():
+		return
+	var s := 1.0
+	match "box" if which == "changes" else desk.map_data.shape_of(which, entry):
+		"line":
+			entry["points"] = [[-20, 3], [20, 3]] if which == "works" else [[-24, 6], [-6, -2], [8, 3], [24, -6]]
+			entry["width"] = 5 if which == "country.roads" else 7
+			entry["facing"] = 0
+			if which == "works":
+				entry["rows"] = 1
+			else:
+				entry.erase("facing")
+		"area":
+			entry["outline"] = [[-18, 2], [-8, -9], [10, -8], [19, 1], [8, 9], [-10, 9]]
+			entry["density"] = 100
+			entry.erase("ramps")
+		"circle":
+			entry["radius"] = 9
+		"box":
+			if which == "changes":
+				entry["was"] = {"size": [16, 14], "facing": 0}
+			else:
+				entry["facing"] = 180
+				var size: Vector2 = desk.map_data.size_of(entry)
+				s = 1.0 if size.x <= 0.0 else minf(40.0 / size.x, 18.0 / size.y)
+		_:
+			if which == "country.starts":
+				middle += Vector2(-7, 12)
+			else:
+				middle += Vector2(0, 2)
+	if which == "works":
+		entry["side"] = "?"
+	symbols.draw(on, which, entry, Transform2D(0.0, Vector2(s, s), 0.0, middle))
+
+
+func _fill_side() -> void:
+	_side_box.visible = desk.tool.layer in ["works", "country.starts"] and _table(desk.edits.scenario.get("sides")).size() > 1
+	if not _side_box.visible:
+		return
+	parts.clear(_side_box)
+	var row: HBoxContainer = look.row(6)
+	_side_box.add_child(parts.padded(row, 12, 6, 6))
+	var name: Label = look.label(_say("tool.for"), 13, look.SOFT)
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name)
+	row.add_child(parts.choice(side_choices(), desk.side, func(value: String) -> void: desk.side = value, true))
+	_side_box.reset_size()
+
+
+func side_choices() -> Array:
+	return symbols.sides.map(func(n: String) -> Array: return [n, n.replace("_", " ").capitalize()])
+
+
+## Says where a layer of the land comes from, because that decides what a change does.
+func _fill_land_note() -> void:
+	var which: String = desk.layer
+	_land_note.visible = desk.is_land(which) and not _side_box.visible
+	if not _land_note.visible:
+		return
+	parts.clear(_land_note)
+	var row: HBoxContainer = look.row(12)
+	_land_note.add_child(parts.padded(row, 12, 6, 6))
+	var text: Label = look.label(_say("land.drawn" if desk.is_drawn(which) else "land.code"), 13, look.SOFT)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	if desk.is_drawn(which):
+		row.add_child(parts.button(_say("land.back"), func() -> void: desk.give_back(which), "", _say("land.back_tip")))
+	if not desk.is_all_drawn():
+		row.add_child(parts.button(_say("land.all"), desk.own_all, "", _say("land.all_tip")))
+	elif not desk.is_drawn(which):
+		text.custom_minimum_size.y = 32
+	_land_note.reset_size()
+
+
+func _fill_list() -> void:
+	parts.clear(_list)
+	_find.get_parent().visible = _list_kind == "things"
+	if desk.edits == null:
+		return
+	if _list_kind == "pieces":
+		_fill_pieces()
+		return
+	var wanted := _find.text.strip_edges().to_lower()
+	var all: Array = []
+	if wanted == "":
+		all = desk.ids(desk.layer)
+	else:
+		for which in desk.ORDER:
+			all.append_array(desk.ids(which).filter(func(id: String) -> bool: return desk.title_of(id).to_lower().contains(wanted) or id.contains(wanted)))
+	for id in all.slice(0, MOST_ROWS):
+		_list.add_child(_thing_row(id))
+	if all.is_empty():
+		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else "list.empty"), 4, 13, look.FAINT), 8, 6))
+	elif all.size() > MOST_ROWS:
+		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
+
+
+func _thing_row(id: String) -> Button:
+	var row: Button = parts.button(desk.title_of(id), func() -> void:
+		if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT):
+			desk.choose_also(id)
+		else:
+			desk.choose([id])
+			look_at_thing(id))
+	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.clip_text = true
+	row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.custom_minimum_size.y = 27
+	row.add_theme_font_size_override("font_size", 13)
+	row.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.1) if id in desk.chosen else Color.TRANSPARENT, 8, 2))
+	row.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.13 if id in desk.chosen else 0.05), 8, 2))
+	row.add_theme_stylebox_override("pressed", look.box(Color(1, 1, 1, 0.13), 8, 2))
+	row.set_meta("id", id)
+	return row
+
+
+func _fill_pieces() -> void:
+	var all: Array = desk.pieces.list(pieces_folder)
+	for one in all:
+		if one.get("broken", false):
+			var why: Array = one.get("found", [])
+			_list.add_child(parts.padded(look.paragraph(_say("pieces.broken", {"what": one.name, "why": str(why[0].get("text", "")) if not why.is_empty() else ""}), 4, 13, look.WARN), 8, 6))
+			continue
+		var row := Button.new()
+		row.focus_mode = Control.FOCUS_NONE
+		row.custom_minimum_size.y = 64
+		row.tooltip_text = look.plain(one.get("about", ""), 200)
+		row.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT))
+		row.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.06)))
+		row.add_theme_stylebox_override("pressed", look.box(Color(1, 1, 1, 0.1)))
+		var inside: HBoxContainer = look.row(10)
+		inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+		inside.offset_left = 8
+		inside.offset_top = 5
+		inside.offset_bottom = -5
+		row.add_child(inside)
+		var read: Dictionary = desk.pieces.read(one.file)
+		if not read.get("piece") is Dictionary or read.piece.is_empty():
+			continue
+		inside.add_child(_picture_of(read.piece))
+		var words: VBoxContainer = look.column(1)
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name: Label = look.label(one.name, 14, look.INK, 540)
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.add_child(name)
+		words.add_child(look.label(_say("pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
+		inside.add_child(words)
+		row.pressed.connect(func() -> void:
+			hand.hold_copy(read.piece)
+			_show_hint())
+		_list.add_child(row)
+	if all.is_empty():
+		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 6))
+
+
+func _picture_of(piece: Dictionary) -> Control:
+	var made: Control = scripts.map_view.new()
+	made.look = look
+	made.symbols = symbols
+	made.map_data = desk.map_data
+	made.plain = true
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.custom_minimum_size = Vector2(72, 54)
+	var laid = desk.lay_out(piece, 0, false)
+	var things := []
+	var area := Rect2()
+	for id in laid.ids():
+		var which: String = desk.layer_of(id)
+		things.append([id, which, laid.entry(id)])
+		var one: Rect2 = desk.map_data.bounds_of(which, laid.entry(id))
+		area = one if things.size() == 1 else area.merge(one)
+	made.things = func() -> Array: return things
+	made.resized.connect(func() -> void: made.fit(area, 6.0))
+	return made
+
+
+func _fill_problems() -> void:
+	parts.clear(_problems)
+	for f in found.slice(0, 60):
+		_problems.add_child(_problem_row(f))
+	if found.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good"), 3, 13, look.FAINT), 8, 2))
+
+
+func _problem_row(f: Dictionary) -> Control:
+	var row := PanelContainer.new()
+	var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 8, 6)
+	var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 8, 6)
+	row.add_theme_stylebox_override("panel", usual)
+	var inside: HBoxContainer = look.row(10)
+	row.add_child(inside)
+	var mark = parts.Sign.new()
+	mark.kind = "" if f.level == "note" else "warn"
+	mark.colour = {"error": look.THEIRS, "warning": look.WARN}.get(f.level, look.FAINT)
+	mark.custom_minimum_size = Vector2(18, 18)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(mark)
+	var words: VBoxContainer = look.column(1)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.add_child(words)
+	var id := str(f.get("id", ""))
+	if id != "" and desk.entry(id) != null:
+		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
+	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
+	text.custom_minimum_size.x = 240
+	words.add_child(text)
+	if id != "" or f.get("at") is Array:
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
+		row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
+		row.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				_go_to_problem(f))
+	return row
+
+
+func _go_to_problem(f: Dictionary) -> void:
+	var id := str(f.get("id", ""))
+	if id != "" and desk.entry(id) != null:
+		var which: String = desk.layer_of(id)
+		if desk.hidden.has(which):
+			desk.show_layer(which, true)
+		desk.take_tool("", "")
+		desk.choose([id])
+		look_at_thing(id)
+	elif symbols.is_point(f.get("at")):
+		go_to(Vector2(f.at[0], f.at[1]))
+
+
+func look_at_thing(id: String) -> void:
+	var which: String = desk.layer_of(id)
+	var area: Rect2 = desk.map_data.bounds_of(which, desk.entry(id))
+	if mode == "walking":
+		said.emit({"m": "go", "at": _pair(area.get_center())})
+	elif not view.seen(-30.0).encloses(area) or maxf(area.size.x, area.size.y) * view.zoom < 12.0:
+		view.zoom = clampf(view.zoom, 0.8, 3.0) if area.size.length() * view.zoom < view.size.y * 0.8 else view.zoom
+		if (area.size * view.zoom).x > view.size.x or (area.size * view.zoom).y > view.size.y:
+			view.fit(area)
+		view.go_to(area.get_center())
+
+
+func go_to(p: Vector2) -> void:
+	if mode == "walking":
+		said.emit({"m": "go", "at": _pair(p)})
+	else:
+		view.zoom = maxf(view.zoom, 1.2)
+		view.go_to(p)
+
+
+# --- What the desk says --------------------------------------------------------------------------
+
+func _mark_chosen() -> void:
+	view.chosen = {}
+	for id in desk.chosen:
+		view.chosen[id] = true
+
+
+func _chosen_changed() -> void:
+	hand.point = -1
+	_mark_chosen()
+	view.refresh()
+	_details.fill()
+	for row in _list.get_children():
+		if row.has_meta("id"):
+			var on: bool = row.get_meta("id") in desk.chosen
+			row.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.1) if on else Color.TRANSPARENT, 8, 2))
+	_show_hint()
+	if mode == "walking" and not _quiet:
+		said.emit({"m": "chosen", "ids": desk.chosen.duplicate()})
+
+var _quiet := false
+
+
+func _layer_changed() -> void:
+	_fill_layers()
+	_fill_strip()
+	_fill_list()
+	_details.fill()
+	view.refresh()
+
+
+func _tool_changed() -> void:
+	hand.draft.clear()
+	_fill_strip()
+	_details.fill()
+	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
+	view.refresh_over()
+	if mode == "walking":
+		var fields := {"side": desk.side} if desk.tool.layer == "works" else {}
+		said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": fields})
+
+
+func _show_where(p: Vector2) -> void:
+	_where.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
+
+
+func _show_hint() -> void:
+	var key := "hint.select"
+	if mode == "walking":
+		key = "hint.walking"
+	elif not hand.placing.is_empty():
+		key = "hint.copy"
+	elif desk.tool.layer == "changes":
+		key = "hint.changes"
+	elif desk.tool.layer != "":
+		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
+	elif desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]:
+		key = "hint.bend"
+	elif not desk.chosen.is_empty():
+		key = "hint.chosen"
+	_hint.text = _say(key)
+
+
+func _name_on_map(id: String) -> String:
+	var entry = desk.entry(id)
+	if not entry is Dictionary:
+		return ""
+	if desk.layer_of(id) == "country.starts":
+		return str(entry.get("side", "")).replace("_", " ").capitalize()
+	if desk.layer_of(id) == "places" or entry.has("name"):
+		return desk.title_of(id)
+	return ""
+
+
+func toast(text: String, seconds := 4.0) -> void:
+	_toast_text.text = look.plain(text, 300)
+	_toast_left = seconds
+	_toast.modulate.a = 1.0
+	_toast.visible = true
+	_toast.reset_size()
+
+
+func _draw_over(on: Control) -> void:
+	if desk.edits == null:
+		return
+	hand.draw(on)
+	# How long a stretch on the map is.
+	var step: float = view.grid_step()
+	while step * view.zoom < 70.0:
+		step *= 2.0
+	var from := Vector2(18, on.size.y - 18)
+	var wide: float = step * view.zoom
+	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), Color(symbols.PAPER, 0.9), 4.0, true)
+	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), symbols.INK, 1.6, true)
+	view.write(on, from + Vector2(wide * 0.5, -9), "%d m" % roundi(step), 12)
+	if view.stale:
+		view.write(on, Vector2(on.size.x * 0.5, 24), _say("land.working"), 14)
+
+
+# --- Mouse and keys ------------------------------------------------------------------------------
+
+func _view_input(event: InputEvent) -> void:
+	if desk.edits == null or mode != "map":
+		return
+	if event is InputEventMouseButton and event.pressed:
+		_close_menu()
+		var writing := get_viewport().gui_get_focus_owner()
+		if writing is LineEdit:
+			writing.release_focus()
+	if hand.input(event):
+		view.accept_event()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not event is InputEventKey:
+		return
+	if event.keycode == KEY_SPACE and hand != null:
+		hand.hold_space(event.pressed)
+	if event.keycode == KEY_ALT:
+		view.refresh_over()
+	if not event.pressed:
+		return
+	var writing := get_viewport().gui_get_focus_owner() is LineEdit
+	if _key(event, writing):
+		get_viewport().set_input_as_handled()
+
+
+func _key(event: InputEventKey, writing: bool) -> bool:
+	var ctrl := event.ctrl_pressed or event.meta_pressed
+	if _sheet != null or _picker != null or _empty != null:
+		if event.keycode == KEY_ESCAPE:
+			_escape_over()
+			return true
+		return false
+	if desk.edits == null:
+		return false
+	if ctrl and event.keycode == KEY_S:
+		_let_go()
+		save()
+		return true
+	if writing:
+		if event.keycode == KEY_ESCAPE:
+			get_viewport().gui_get_focus_owner().release_focus()
+			return true
+		return false
+	if ctrl:
+		match event.keycode:
+			KEY_Z:
+				if hand.stop():
+					pass
+				elif event.shift_pressed:
+					redo()
+				else:
+					undo()
+			KEY_Y: redo()
+			KEY_C: copy()
+			KEY_X:
+				copy()
+				desk.remove()
+			KEY_V: paste()
+			KEY_D: duplicate_chosen()
+			KEY_A: desk.choose_all()
+			KEY_F: _find.grab_focus()
+			KEY_G: _group()
+			_: return false
+		return true
+	match event.keycode:
+		KEY_ESCAPE:
+			_escape()
+			return true
+		KEY_DELETE:
+			if hand.point >= 0 and desk.chosen.size() == 1:
+				desk.remove_point(desk.chosen[0], hand.point)
+				hand.point = -1
+			else:
+				desk.remove()
+			return true
+	if mode != "map":
+		return false
+	match event.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if hand.draft.is_empty():
+				return false
+			hand.finish_draft()
+		KEY_BACKSPACE:
+			if hand.draft.is_empty():
+				desk.remove()
+			else:
+				hand.undo_draft()
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			var way: Vector2 = {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}[event.keycode]
+			if desk.chosen.is_empty():
+				view.pan(-way * 60.0)
+			else:
+				desk.nudge(way * (10.0 if event.shift_pressed else 1.0))
+		KEY_R:
+			turn_by_key(event.shift_pressed)
+		KEY_M:
+			if hand.placing.is_empty():
+				desk.mirror()
+			else:
+				hand.mirror_copy()
+		KEY_X: desk.swap_facing()
+		KEY_V: desk.take_tool("", "")
+		KEY_F:
+			view.fit(desk.bounds_of_chosen().grow(20.0) if not desk.chosen.is_empty() else view.whole(), 24.0)
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD: view.zoom_by(1.3, view.size * 0.5)
+		KEY_MINUS, KEY_KP_SUBTRACT: view.zoom_by(1.0 / 1.3, view.size * 0.5)
+		_:
+			if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+				var kinds: Array = desk.kinds(desk.layer)
+				var i: int = event.keycode - KEY_1
+				if i < kinds.size():
+					desk.take_tool(desk.layer, kinds[i])
+				return true
+			return false
+	return true
+
+
+func turn_by_key(back: bool) -> void:
+	if not hand.placing.is_empty():
+		hand.turn_copy(-90 if back else 90)
+	elif desk.can_turn():
+		var step: float = 90.0 if desk.edits.turn_step(desk.chosen) >= 90 else 15.0
+		desk.turn(-step if back else step)
+
+
+# A field that is being filled in counts first.
+func _let_go() -> void:
+	var writing := get_viewport().gui_get_focus_owner()
+	if writing is LineEdit:
+		writing.release_focus()
+
+
+func _escape() -> void:
+	if _menu != null:
+		_close_menu()
+	elif mode == "walking":
+		if desk.tool.layer != "":
+			desk.take_tool("", "")
+		else:
+			said.emit({"m": "back", "esc": true})
+	elif hand.stop():
+		_show_hint()
+	elif desk.tool.layer != "":
+		desk.take_tool("", "")
+	else:
+		desk.choose([])
+
+
+func _escape_over() -> void:
+	if _sheet != null:
+		_drop_sheet()
+	elif _picker != null:
+		_close_picker()
+	elif _empty != null:
+		if desk.edits != null:
+			_drop_empty()
+		else:
+			closed.emit()
+
+
+# --- Copies --------------------------------------------------------------------------------------
+
+## The clipboard holds a piece as text, so that it can go to another map, to a friend or to an assistant and back.
+func copy() -> void:
+	var piece: Dictionary = desk.copy()
+	if piece.is_empty():
+		return
+	_copied = files.writer.to_text(piece)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(_copied)
+	toast(_say("copy.done", {"count": desk.chosen.size()}), 2.0)
+
+
+func paste() -> void:
+	if mode != "map":
+		toast(_say("copy.not_here"))
+		return
+	var read: Dictionary = desk.pieces.from_text((DisplayServer.clipboard_get() if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD) else _copied).left(1024 * 1024))
+	if not read.get("piece") is Dictionary or read.piece.is_empty():
+		var why: Array = read.get("found", [])
+		toast(_say("copy.nothing") if why.is_empty() else _say("copy.wrong", {"why": why[0].text}))
+		return
+	hand.hold_copy(read.piece)
+	_show_hint()
+
+
+func duplicate_chosen() -> void:
+	var piece: Dictionary = desk.copy()
+	if piece.is_empty():
+		return
+	var middle: Vector2 = desk.bounds_of_chosen().get_center()
+	var ids: Array = desk.place_piece(piece, middle + Vector2(10, 10), 0, false)
+	if not ids.is_empty():
+		desk.choose(ids)
+
+
+func _group() -> void:
+	if desk.chosen.size() < 2:
+		return
+	var used := {}
+	for id in desk.edits.ids():
+		var part = desk.edits.entry(id)
+		if part is Dictionary and part.has("part_of"):
+			used[part.part_of] = true
+	var i := 1
+	while used.has("group_%d" % i):
+		i += 1
+	desk.set_fields({"part_of": "group_%d" % i})
+	toast(_say("group.done"), 3.0)
+
+
+func save_piece() -> void:
+	var piece: Dictionary = desk.copy()
+	if piece.is_empty():
+		return
+	ask_for_text(_say("pieces.name_it"), "", _say("pieces.save"), func(text: String) -> void:
+		piece["name"] = text
+		if desk.pieces.save(pieces_folder, piece) == "":
+			toast(desk.pieces.why)
+			return
+		_list_kind = "pieces"
+		_fill_list()
+		toast(_say("pieces.saved", {"what": text})))
+
+
+# --- The menu of the right mouse button ----------------------------------------------------------
+
+func _open_menu(at: Vector2, _p: Vector2) -> void:
+	_close_menu()
+	_menu = parts.sheet("all")
+	var all: VBoxContainer = look.column(0)
+	_menu.add_child(parts.padded(all, 4, 4))
+	var add := func(key: String, keys: String, press: Callable, on := true) -> void:
+		var b: Button = parts.button(_say(key), func() -> void:
+			_close_menu()
+			press.call())
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(230, 30)
+		b.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 12, 4))
+		b.disabled = not on
+		var hint: Label = look.label(keys, 12, look.FAINT)
+		hint.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+		hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		hint.offset_right = -12
+		b.add_child(hint)
+		all.add_child(b)
+	var any: bool = not desk.chosen.is_empty()
+	var free: bool = any and not desk.chosen_locked()
+	if any:
+		add.call("menu.copy", "Ctrl+C", copy)
+		add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
+		add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
+		add.call("menu.mirror", "M", desk.mirror, free)
+		if desk.chosen.any(func(id: String) -> bool: return desk.layer_of(id) == "works"):
+			add.call("menu.swap", "X", desk.swap_facing, free)
+		if desk.chosen.size() > 1:
+			add.call("menu.group", "Ctrl+G", _group, free)
+		add.call("menu.piece", "", save_piece)
+		add.call("menu.remove", _say("key.delete"), desk.remove, free)
+	add.call("menu.paste", "Ctrl+V", paste)
+	if not any:
+		add.call("menu.all", "Ctrl+A", desk.choose_all)
+	view.add_child(_menu)
+	_menu.reset_size()
+	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)
+
+
+func _close_menu() -> void:
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+
+
+# --- Sheets over the window ----------------------------------------------------------------------
+
+func _over() -> Control:
+	var cover := ColorRect.new()
+	cover.color = Color(0.02, 0.025, 0.03, 0.7)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(cover)
+	return cover
+
+
+## A question with at most three answers. `answers`: [[text, what to do], ...], the usual one first.
+func ask_people(title: String, text: String, answers: Array) -> void:
+	_drop_sheet()
+	_sheet = _over()
+	var all := _sheet_inside(title, text)
+	all.add_child(_answers(answers))
+
+
+func ask_for_text(title: String, usual: String, go: String, done: Callable) -> void:
+	_drop_sheet()
+	_sheet = _over()
+	var all := _sheet_inside(title, "")
+	var field: LineEdit = parts.field(usual, Callable(), "", 60)
+	field.custom_minimum_size.y = 38
+	all.add_child(field)
+	all.add_child(look.gap(4))
+	var take := func() -> void:
+		var text := look.plain(field.text, 60) as String
+		if text == "":
+			field.grab_focus()
+			return
+		_drop_sheet()
+		done.call(text)
+	field.text_submitted.connect(func(_t: String) -> void: take.call())
+	var row: HBoxContainer = look.row(8)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(parts.button(_say("close"), _drop_sheet))
+	row.add_child(parts.main_button(go, take))
+	all.add_child(row)
+	field.grab_focus()
+	field.select_all()
+
+
+func _sheet_inside(title: String, text: String) -> VBoxContainer:
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sheet.add_child(middle)
+	var pane: PanelContainer = parts.sheet("all")
+	middle.add_child(pane)
+	var all: VBoxContainer = look.column(12)
+	all.custom_minimum_size.x = 480
+	pane.add_child(parts.padded(all, 26, 22))
+	all.add_child(look.paragraph(title, 2, 20, look.INK, 640))
+	if text != "":
+		all.add_child(look.paragraph(text, 8, 15, look.SOFT))
+		all.add_child(look.gap(6))
+	return all
+
+
+func _answers(answers: Array) -> Control:
+	var row: HBoxContainer = look.row(8)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	for i in range(answers.size() - 1, -1, -1):
+		var press := func() -> void:
+			_drop_sheet()
+			if answers[i][1].is_valid():
+				answers[i][1].call()
+		row.add_child(parts.main_button(answers[i][0], press) if i == 0 else parts.button(answers[i][0], press))
+	return row
+
+
+func _drop_sheet() -> void:
+	if _sheet != null:
+		_sheet.queue_free()
+		_sheet = null
+
+
+func _drop_empty() -> void:
+	if _empty != null:
+		_empty.queue_free()
+		_empty = null
+
+
+func _close_over() -> void:
+	_drop_sheet()
+	_drop_empty()
+	_close_picker()
+	_close_menu()
+
+
+func _rename_scenario() -> void:
+	ask_for_text(_say("top.rename"), files.words(desk.edits.scenario.get("title", "")), _say("ok"), func(text: String) -> void:
+		desk.edits.set_part(["title"], text)
+		_changed([]))
+
+
+## What to do with changes that aren't saved, before something else opens.
+func _ask_leave(then: Callable) -> void:
+	_let_go()
+	if desk.edits == null or is_saved():
+		then.call()
+		return
+	ask_people(_say("leave.title"), _say("leave.text"), [
+		[_say("top.save"), func() -> void:
+			save()
+			if is_saved():
+				then.call()],
+		[_say("leave.drop"), func() -> void:
+			files.drop_kept()
+			_mark_saved()
+			then.call()],
+		[_say("leave.stay"), Callable()]])
+
+
+## The first page: new, the maker's own, and examples to take apart.
+func show_start() -> void:
+	if mode != "map":
+		said.emit({"m": "back"})
+	_close_over()
+	_empty = _over()
+	_empty.color = parts.DEEP
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_empty.add_child(middle)
+	var all: VBoxContainer = look.column(0)
+	all.custom_minimum_size = Vector2(860, 620)
+	middle.add_child(all)
+	all.add_child(look.label(_say("start.title"), 34, look.INK, 700))
+	all.add_child(look.gap(6))
+	all.add_child(look.paragraph(_say("start.about"), 3, 16, look.SOFT))
+	all.add_child(look.gap(22))
+	var row: HBoxContainer = look.row(8)
+	all.add_child(row)
+	var new_one: Button = parts.main_button(_say("start.new"), make_new)
+	new_one.custom_minimum_size = Vector2(190, 42)
+	row.add_child(new_one)
+	var kept: Dictionary = files.kept_new()
+	if not kept.is_empty():
+		var again: Button = parts.button(_say("start.kept", {"what": look.plain(kept.get("title", ""), 40)}), func() -> void:
+			files.fresh("")
+			work_on(kept, false))
+		again.custom_minimum_size.y = 42
+		row.add_child(again)
+	var out: Button = parts.button(_say("start.leave"), func() -> void:
+		if desk.edits != null:
+			_mark_saved()
+		closed.emit())
+	out.custom_minimum_size.y = 42
+	var space: Control = look.gap()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(space)
+	row.add_child(out)
+	all.add_child(look.gap(26))
+	var halves: HBoxContainer = look.row(40)
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(halves)
+	halves.add_child(_start_list(_say("start.mine"), files.own(), false, _say("start.none")))
+	halves.add_child(_start_list(_say("start.examples"), files.in_folders(examples), true, ""))
+
+
+func _start_list(title: String, all: Array, copy_: bool, none: String) -> Control:
+	var made: VBoxContainer = look.column(0)
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.size_flags_stretch_ratio = 1.0
+	made.add_child(look.heading(title, look.GOLD.lerp(look.FAINT, 0.35)))
+	made.add_child(look.gap(8))
+	var rows: VBoxContainer = look.column(2)
+	made.add_child(parts.scroll(rows))
+	for one in all.slice(0, 100):
+		var b: Button = parts.button(one.title, func() -> void: open_file(one.folder, one.name, copy_))
+		b.custom_minimum_size.y = 40
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.add_theme_font_size_override("font_size", 15)
+		if not copy_:
+			var date: Label = look.label(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 12, look.FAINT)
+			date.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+			date.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			date.offset_right = -14
+			b.add_child(date)
+			for state in ["normal", "hover", "pressed"]:
+				b.get_theme_stylebox(state).content_margin_right = 140
+		rows.add_child(b)
+	if all.is_empty() and none != "":
+		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
+	return made
+
+
+# --- Choosing a map ------------------------------------------------------------------------------
+
+func open_picker() -> void:
+	_close_picker()
+	_picker = scripts.picker.new()
+	_picker.look = look
+	_picker.parts = parts
+	_picker.desk = desk
+	_picker.view_script = scripts.map_view
+	_picker.symbols = symbols
+	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places"))
+	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
+	_picker.closed.connect(_close_picker)
+	_picker.taken.connect(_take_map)
+	_root.add_child(_picker)
+	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
+	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
+		_picker.add(now, desk.survey)
+
+
+func _close_picker() -> void:
+	if _picker != null:
+		_picker.queue_free()
+		_picker = null
+
+
+func _take_map(code: String, survey: Dictionary) -> void:
+	_close_picker()
+	desk.edits.begin(_say("do.map"))
+	desk.edits.set_part(["map", "code"], code)
+	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
+	desk.edits.set_part(["map", "land"], desk.map_data.fingerprint(survey))
+	# Land drawn for another map would lie across this one.
+	if desk.edits.scenario.map.get("country") != null:
+		desk.edits.set_part(["map", "country"], null)
+	desk.edits.finish()
+	_take_survey(survey)
+	view.fit(view.whole(), 24.0)
+	_changed([])
+
+
+func ask_survey() -> void:
+	if str(_table(desk.edits.scenario.get("map")).get("code", "")) == "":
+		return
+	_ask += 1
+	_waiting_survey = true
+	view.stale = true
+	view.refresh()
+	said.emit({"m": "survey", "ask": _ask, "map": desk.edits.scenario.map.duplicate(true)})
+
+
+func _take_survey(survey: Dictionary) -> void:
+	desk.take_survey(survey)
+	view.survey = survey
+	var before: float = view.half
+	view.half = desk.map_data.half_of(desk.edits.scenario.map, survey)
+	view.stale = false
+	desk.forget()
+	refresh_all()
+	if before <= 0.0 and view.half > 0.0:
+		view.fit(view.whole(), 24.0)
+	_wait_check = 0.0
+
+
+# --- To the walk view and back -------------------------------------------------------------------
+
+func _walk_or_back() -> void:
+	_let_go()
+	if mode == "walking":
+		said.emit({"m": "back"})
+		return
+	hand.stop()
+	check()
+	if found.any(func(f: Dictionary) -> bool: return f.level == "error"):
+		_problem_box.visible = true
+		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), Callable()], [_say("walk.anyway"), _start_walk]])
+	else:
+		_start_walk()
+
+
+func _start_walk() -> void:
+	keep()
+	_built = {}
+	_set_mode("loading")
+	_cover_text.text = _say("walk.loading")
+	said.emit({"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0})
+
+
+func _set_mode(now: String) -> void:
+	mode = now
+	_cover.visible = mode == "loading"
+	view.visible = mode == "map"
+	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip_box.visible = mode != "loading"
+	_fill_top()
+	_show_hint()
+
+
+## Everything that the game layer answers.
+func hear(message: Dictionary) -> void:
+	if desk.edits == null:
+		return
+	match message.get("m"):
+		"settings", "rolled":
+			if _picker != null:
+				_picker.hear(message)
+		"surveyed":
+			if int(message.get("ask", 0)) == _ask:
+				_waiting_survey = false
+				_take_survey(message.survey)
+		"loading":
+			if mode == "loading":
+				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
+		"walking":
+			_set_mode("walking")
+			said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": {}})
+			said.emit({"m": "chosen", "ids": desk.chosen.duplicate()})
+		"built":
+			_built[str(message.get("id", ""))] = message
+			if message.get("state") == "later":
+				toast(_say("walk.later"))
+			elif message.get("state") == "refused":
+				_wait_check = CHECK_AFTER
+		"chosen":
+			_quiet = true
+			desk.choose(message.get("ids", []))
+			_quiet = false
+		"pointed":
+			if symbols.is_point(message.get("at")):
+				_show_where(Vector2(message.at[0], message.at[1]))
+		"left":
+			_set_mode("map")
+			if symbols.is_point(message.get("at")):
+				view.go_to(Vector2(message.at[0], message.at[1]))
+			desk.forget()
+			refresh_all()
+			if str(message.get("warning", "")) != "":
+				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
+		"problem":
+			if _picker != null:
+				_picker.hear(message)
+			elif mode == "loading":
+				_set_mode("map")
+				ask_people(_say("walk.failed"), str(message.get("text", "")), [[_say("close"), Callable()]])
+			elif _waiting_survey and int(message.get("ask", _ask)) == _ask:
+				_waiting_survey = false
+				view.stale = false
+				view.refresh()
+				toast(str(message.get("text", "")), 8.0)
+
+
+static func _pair(p: Vector2) -> Array:
+	return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+
+
+static func _table(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}

@@ -105,7 +105,7 @@ static func id_of(folder: String) -> String:
 
 # Whether the parts shown on the page have the right shape, in a scenario with mistakes.
 static func _is_whole(s: Dictionary) -> bool:
-	return s.get("title", "") is String and s.get("about", "") is String and s.get("minutes", 1) is float and s.get("tried_with", []) is Array \
+	return s.get("title", "") is String and s.get("about", "") is String and s.get("minutes", 1.0) is float and s.get("tried_with", []) is Array \
 		and ["places", "groups", "goals", "seats", "endings"].all(func(k): return s.get(k, {}) is Dictionary and s.get(k, {}).values().all(func(x): return x is Dictionary))
 
 

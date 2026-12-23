@@ -1,0 +1,28 @@
+{
+  "scenario": "ridge",
+  "seed": 1,
+  "minutes": 10,
+  "then": [
+    {
+      "at": "1:00",
+      "put": "guard",
+      "place": "ridge"
+    },
+    {
+      "at": "1:10",
+      "kill": "enemy"
+    }
+  ],
+  "expect": {
+    "ending": "won",
+    "ran": [
+      "patched_up"
+    ],
+    "never": [
+      "cleared"
+    ],
+    "done": [
+      "take_ridge"
+    ]
+  }
+}

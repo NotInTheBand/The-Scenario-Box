@@ -293,8 +293,10 @@ func _set_up(run: int) -> void:
 		if p.has("around") and not p.around in _around:
 			_around.append(p.around)
 	var short := []
+	var engine_script = load_part.call("story/engine.gd")
+	var chosen: Dictionary = engine_script.chosen_in(_s, _picked())
 	for n in _in_order():
-		if _s.groups[n].get("waits", false) != true:
+		if _s.groups[n].get("waits", false) != true and not engine_script.is_left_out(_s.groups[n], chosen):
 			if not _place(n):
 				short.append(n)
 			await get_tree().process_frame
@@ -305,7 +307,7 @@ func _set_up(run: int) -> void:
 				return
 	if "fog" in _s.get("needs", []):
 		field.fog_on()
-	_engine = load_part.call("story/engine.gd").new()
+	_engine = engine_script.new()
 	_engine.setup(_s, self, _engine_start())
 	_engine.hear({"m": "placed", "missing": short})
 	if not short.is_empty():
@@ -314,9 +316,14 @@ func _set_up(run: int) -> void:
 	told.emit({"m": "ready"})
 
 
+# What was picked inside of the roles. The engine looks whether the scenario offers it.
+func _picked() -> Dictionary:
+	return _start.chosen if _start.get("chosen") is Dictionary else {}
+
+
 func _engine_start() -> Dictionary:
 	var out := {"seed": int(_start.get("seed", randi() % 1000000)), "stage": str(_start.get("stage", "")),
-		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}}
+		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked()}
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"

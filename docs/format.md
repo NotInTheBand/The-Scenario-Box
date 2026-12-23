@@ -78,9 +78,9 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }` |
 | `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
-| `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"` |
+| `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
-| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start) |
+| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)) |
 | `unit_types` | Units of your own, see above |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
@@ -91,6 +91,42 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order |
 | `endings`, `ends_by`, `wiped_out` | See below |
+
+## Roles
+
+Every seat is a role: a character, a class, a faction, whatever the scenario needs. Two against one or one against the AI is as good as three beside each other. `side` and `name` are enough. The rest is what players read before they take it, and what they can pick inside of it. **The lobby doesn't show the rest yet (December 2026).**
+
+```json
+"seats": {
+  "riker": {
+    "side": "west", "name": "@role.riker", "kind": "@kind.character",
+    "about": ["@role.riker.about", "@role.riker.past"], "person": "riker",
+    "troops": "@role.riker.troops", "wins": "@role.riker.wins", "strong": "@role.riker.strong", "weak": "@role.riker.weak",
+    "if_empty": "ai",
+    "choices": {
+      "brings": {
+        "name": "@brings", "value": "brings",
+        "of": { "medic": { "name": "@brings.medic", "about": "@brings.medic.about" }, "engineers": { "name": "@brings.engineers" } }
+      }
+    }
+  }
+},
+"values": { "brings": { "type": "word", "start": "medic", "of": ["medic", "engineers"] } },
+"groups": {
+  "medics":   { "side": "west", "units": ["medic"], "at": "camp", "seat": "riker", "with": { "brings": "medic" } },
+  "builders": { "side": "west", "units": ["engineers"], "at": "camp", "seat": "riker", "with": { "brings": "engineers" } }
+}
+```
+
+- What each field means and how long it may be is in [words.md](words.md#seats).
+- **A choice fills a value** of the type `word` before the battle, and its answers are exactly the words of this value. Each choice has a value of its own. What the value has as `start` counts when nobody has the role or nothing was picked.
+- **`with`** on a group: it is only there if this was picked. A list allows several answers, and with several values all of them have to fit. It looks at the start of the battle only: setting the value later neither brings nor takes a group. A group that isn't there counts like one that was never sent: `alive` and `gone` are both untrue, `men` is 0, and orders and `send` do nothing.
+- Events can ask for the value like for any other: `{ "value": "brings", "equals": "engineers" }`.
+- At most 12 roles, 6 on a side. **Only 3 people can play on a side,** also in roles without troops, because the game has no more seats. For the other roles `if_empty` counts.
+- The texts of all roles are on every player's computer, so none of them is secret.
+- A dry run picks with `"chosen": { "brings": "engineers" }`. Without it, the start of each value counts.
+
+`dev/tests/roles` is a small example.
 
 ## Values
 

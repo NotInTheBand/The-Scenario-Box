@@ -8,6 +8,7 @@ const HOME := "res://scenario_box/"
 const PACK := "res://dev/tests/night_bridge"
 const WAVES := "res://dev/tests/waves"       # if, repeats, results and sums
 const LOOKOUT := "res://dev/tests/lookout"   # noticing, warnings, moving places and named soldiers
+const ROLES := "res://dev/tests/roles"       # roles, what is picked inside of them, and groups that depend on it
 const S := "scenarios/bridge.json"
 const L := "scenarios/long_way.json"
 const C := "campaigns/night_bridge.json"
@@ -475,6 +476,121 @@ func test_damaged_steps_inside_steps_break_nothing() -> void:
 
 func test_damaged_noticing_breaks_nothing() -> void:
 	damaged(LOOKOUT, "lookout", "found", 1200)
+
+
+func test_damaged_roles_break_nothing() -> void:
+	damaged(ROLES, "ridge", "engineers", 1200)
+
+
+# --- Roles
+
+const ROLE_MISTAKES := [
+	["seats.commander.kind", "@role.riker.more", "at most 24 fit"],
+	["seats.commander.about", [], "list of 1 to 6"],
+	["seats.commander.about", ["a", "b", "c", "d", "e", "f", "g"], "list of 1 to 6"],
+	["seats.commander.person", "rikr", "rikr"],
+	["seats.commander.picture", "media/none.png", "no picture"],
+	["seats.commander.wins", 4, "Text is missing"],
+	["seats.commander.weak", "@role.none", "not in text"],
+	["seats.commander.join_late", "free", "planned"],
+	["join_late", "back", "planned"],
+	["seats.commander.choices", [1], "{ }"],
+	["seats.commander.choices.brings.value", "bring", "bring"],
+	["seats.commander.choices.brings.of", {"medic": {"name": "A"}}, "between 2 and 6"],
+	["seats.commander.choices.brings.of", {"medic": {"name": "A"}, "gun": {"name": "B"}}, "the same words"],
+	["seats.scouts.choices", {"too": {"name": "Too", "value": "brings", "of": {"medic": {"name": "A"}, "gun": {"name": "B"}, "engineers": {"name": "C"}}}}, "another choice already"],
+	["values.brings", {"type": "number", "start": 1}, "isn't a value of the type"],
+	["groups.medics.with", {}, "what has to be picked"],
+	["groups.medics.with", {"brings": []}, "one of the answers"],
+	["groups.medics.with", {"brings": "medics"}, "medics"],
+	["groups.medics.with", {"alarm": "medic"}, "alarm"],
+	["goals.take_ridge", {"do": "reach", "text": "@ridge.goal", "place": "ridge", "group": "medics"}, "may be missing"],
+]
+
+
+func test_mistakes_in_roles() -> void:
+	var o := opened(ROLES)
+	same(o[0].found.filter(func(f): return not f.where.begins_with("map")).map(func(f): return f.text), [], "the example is right")
+	for wrong in ROLE_MISTAKES:
+		var s: Dictionary = _changed(o[0], wrong[0], wrong[1])
+		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
+		o[0].scenarios.ridge = s
+	var many := {}
+	for i in 7:
+		many["r%d" % i] = {"side": "west", "name": "R"}
+	_changed(o[0], "seats", many)
+	check(o[0].found.any(func(f): return f.text.contains("7 seats on the side")), "seven roles on one side")
+
+
+# Checks with one thing changed. Gives the scenario as it was, to put back.
+func _changed(reader, spot: String, value) -> Dictionary:
+	var before: Dictionary = reader.scenarios.ridge
+	var s: Dictionary = before.duplicate(true)
+	var into := s
+	var way := spot.split(".")
+	for key in way.slice(0, -1):
+		into = into[key]
+	into[way[-1]] = value
+	reader.scenarios.ridge = s
+	reader.found.clear()
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(reader, func(path): return load(HOME + path))
+	checker.check()
+	return before
+
+
+func test_men_are_counted_for_the_largest_answer() -> void:
+	var o := opened(ROLES)
+	var crowd := []
+	crowd.resize(26)
+	crowd.fill("rifles:12")                 # 312 men
+	var s: Dictionary = o[0].scenarios.ridge
+	s.groups.medics.units = crowd
+	s.groups.builders.units = crowd.duplicate()
+	_changed(o[0], "minutes", 5)
+	check(not o[0].found.any(func(f): return f.text.contains("men and vehicles")), "two crowds of which one comes: %s" % str(o[0].found))
+	s.groups.builders["with"] = {"brings": ["medic", "gun"]}
+	o[0].scenarios.ridge = s
+	_changed(o[0], "minutes", 5)
+	check(o[0].found.any(func(f): return f.text.contains("men and vehicles")), "both come with the medic")
+
+
+func test_what_a_player_picks() -> void:
+	var reader = opened(ROLES)[0]
+	var s: Dictionary = reader.for_play("ridge")
+	for x in [[{}, "medic", ["builders", "late_help"]], [{"brings": "gun"}, "gun", ["medics", "builders"]], [{"brings": "engineers"}, "engineers", ["medics"]],
+			[{"brings": "tanks"}, "medic", ["builders", "late_help"]], [{"brings": 4, "other": "gun"}, "medic", ["builders", "late_help"]]]:
+		var e = load(HOME + "story/engine.gd").new()
+		var f := Facts.new()
+		e.setup(s, f, {"seats": {"commander": "player", "scouts": "player"}, "chosen": x[0]})
+		var kept: Dictionary = e.save()
+		same(kept["values"].brings, x[1], "the value after %s" % x[0])
+		same(kept.groups.keys().filter(func(n): return kept.groups[n]["is"] == "left_out"), x[2], "left out after %s" % x[0])
+		for i in 400:
+			e.tick(0.1)
+		var told: Array = e.for_game()
+		same(told.filter(func(m): return m.get("group", "") in x[2]), [], "nobody is told about a group that isn't there, after %s" % x[0])
+		same(told.any(func(m): return m.m == "send" and m.group == "late_help"), x[1] != "medic", "the late ones come after %s" % x[0])
+		e.let_go()
+
+
+func test_the_dry_run_knows_choices() -> void:
+	var reader = opened(ROLES)[0]
+	var dry = load(HOME + "story/dry_run.gd")
+	for x in [[{"brings": "gun"}, ""], [{"brings": "tanks"}, "can be"], [{"brings": 1}, "can be"], [{"other": "gun"}, "no role"], [3, "entries with names"]]:
+		var said: String = "".join(dry.mistakes({"scenario": "ridge", "chosen": x[0]}, reader.scenarios, reader.pack.people))
+		check(said == "" if x[1] == "" else said.contains(x[1]), "chosen %s: %s" % [x[0], said])
+
+
+func test_renaming_follows_roles() -> void:
+	var reader = opened(ROLES)[0]
+	var mentions = load(HOME + "edit/mentions.gd").new()
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(words)
+	mentions.setup(words, data)
+	var spots: Array = mentions.used_by(reader.scenarios.ridge, "values.brings").map(func(m): return m.id + " " + m.spot)
+	for spot in ["seats.commander choices.brings.value", "groups.medics with.brings", "events.cleared when.all.0.value"]:
+		check(spot in spots, "%s is known: %s" % [spot, spots])
 
 
 func damaged(pack: String, scenario: String, dry_run: String, times: int) -> void:

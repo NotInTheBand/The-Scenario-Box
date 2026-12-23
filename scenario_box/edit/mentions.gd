@@ -9,7 +9,7 @@ extends RefCounted
 
 const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "person": ["people"]}
 const FIELDS := {
-	"seats": {"side": "side", "if_empty": "seat"},
+	"seats": {"side": "side", "if_empty": "seat", "person": "person"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
 	"goals": {"after": "goal", "heard_by": "hearer", "place": "place", "group": "group", "person": "person"},
 	"talks": {"heard_by": "hearer"},
@@ -71,8 +71,15 @@ func used_by(scenario: Dictionary, id: String) -> Array:
 func _entry(part: String, e: Dictionary) -> void:
 	_fields(FIELDS.get(part, {"side": "side"} if not part in _data.SCENARIO_LAYERS else {}), e, "")
 	match part:
+		"seats":
+			var choices = e.get("choices")
+			for n in choices if choices is Dictionary else {}:
+				_fields({"value": "value"}, choices[n], "choices.%s" % n)
 		"groups":
 			_fields(_w.steps.order.may, e.get("order"), "order")
+			var needs = e.get("with")
+			for v in needs if needs is Dictionary else {}:
+				_out.append({"id": _id, "spot": "with.%s" % v, "to": "values." + str(v), "key": true})
 		"events":
 			_condition(e.get("when"), "when", 0)
 			_steps(e.get("do"), "do", 0)

@@ -120,11 +120,13 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_m.remember[n] = s.remember[n].get("start", _nothing(s.remember[n]))
 		if start.get("remember", {}).has(n):
 			_m.remember[n] = _within(s.remember[n], start.remember[n])
+	var chosen := chosen_in(s, start.get("chosen", {}))
+	_m["values"].merge(chosen, true)
 	for n in _order_of_events:
 		_m.events[n] = {"on": s.events[n].get("off", false) != true, "runs": 0, "last": -1.0, "held": -1.0, "dice": {}, "dice_at": -1.0}
 	for n in _part("groups"):
 		var g: Dictionary = s.groups[n]
-		_m.groups[n] = {"is": "waits" if g.get("waits", false) else "here", "owner": "", "place": "", "order": 0, "went": ""}
+		_m.groups[n] = {"is": "left_out" if is_left_out(g, chosen) else "waits" if g.get("waits", false) else "here", "owner": "", "place": "", "order": 0, "went": ""}
 	for n in _part("goals"):
 		_m.goals[n] = {"state": "waits", "since": 0.0, "held": 0.0, "lost": 0.0, "had": false, "shown": -1, "shown_at": -10.0}
 	var seats: Dictionary = start.get("seats", {})
@@ -135,6 +137,23 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_never_sleep = start.get("never_sleep", false)
 	_lay_to_sleep()
 	_watch()
+
+
+## What the players picked inside of their roles, as value -> word. Whatever isn't one of the answers counts as not picked,
+## and then the value has its start. The game layer and the dry run ask here as well, so that all three leave out the same groups.
+static func chosen_in(scenario: Dictionary, picked: Dictionary) -> Dictionary:
+	var out := {}
+	for seat in scenario.get("seats", {}).values():
+		for choice in seat.get("choices", {}).values():
+			var word = picked.get(choice.value)
+			out[choice.value] = word if word is String and choice.of.has(word) else scenario["values"][choice.value].start
+	return out
+
+
+## Whether a group isn't in this battle, because something else was picked. `chosen` comes from chosen_in.
+static func is_left_out(group: Dictionary, chosen: Dictionary) -> bool:
+	var needs: Dictionary = group.get("with", {})
+	return needs.keys().any(func(n): return not chosen.get(n) in (needs[n] if needs[n] is Array else [needs[n]]))
 
 
 # --- Making steps and conditions ready, once
@@ -996,7 +1015,7 @@ func _step_look(_run, step) -> void:
 func _step_send(run, step) -> void:
 	var state: Dictionary = _m.groups[step.send]
 	if state["is"] != "waits":
-		_note(run.event, "send", "\"%s\" was sent before." % step.send)
+		_note(run.event, "send", ("\"%s\" isn't in this battle, because something else was picked." if state["is"] == "left_out" else "\"%s\" was sent before.") % step.send)
 		return
 	state["is"] = "comes"
 	_wake("group " + step.send)

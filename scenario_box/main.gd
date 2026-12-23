@@ -366,7 +366,8 @@ func _told(message: Dictionary) -> void:
 			if message.part == "placing":
 				_begin_screens(not _playing.has("others"))
 		"end":
-			library.remember(library.id_of(_playing.pack), _playing.scenario, message.ending, message.result == "won", float(message.seconds))
+			var mine: Array = screens.how_it_ended(message)
+			library.remember(library.id_of(_playing.pack), _playing.scenario, mine[0], mine[1], float(message.seconds))
 		"left":
 			_left(message)
 		"problem":

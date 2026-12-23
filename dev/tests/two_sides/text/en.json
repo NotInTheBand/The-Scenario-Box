@@ -1,0 +1,16 @@
+{
+  "mill.title": "The Mill",
+  "mill.about": "One mill, and two sides that want it.",
+  "mill.goal.west": "Hold the mill for three minutes",
+  "mill.goal.east": "Hold the mill for three minutes",
+  "seat.west": "Hale's platoon",
+  "seat.east": "Voss's platoon",
+  "talk.west": "The mill is ours if we get there first.",
+  "talk.east": "They want the mill. They won't have it.",
+  "ask.west": "Where from?",
+  "ask.north": "From the north",
+  "ask.south": "From the south",
+  "mark.north": "Over here",
+  "truce.title": "The mill burns",
+  "truce": "It is worth nothing to anybody now."
+}

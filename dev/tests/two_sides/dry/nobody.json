@@ -1,0 +1,21 @@
+{
+  "scenario": "mill",
+  "seed": 1,
+  "minutes": 10,
+  "then": [
+    {
+      "at": "1:00",
+      "put": "west_men",
+      "place": "mill"
+    },
+    {
+      "at": "1:30",
+      "put": "east_men",
+      "place": "mill"
+    }
+  ],
+  "expect": {
+    "ending": "burnt_down",
+    "winner": "nobody"
+  }
+}

@@ -71,6 +71,8 @@ func fill() -> void:
 func _goal_words(id: String) -> String:
 	var e: Dictionary = sheet.mission.entry(id)
 	var out := []
+	if e.get("side") is String:
+		out.append(sheet.mission.title("sides." + e.side))
 	if sheet.mission._yes(e.get("optional")):
 		out.append(say("goal.optional"))
 	if sheet.mission._yes(e.get("waits")):

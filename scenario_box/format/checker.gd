@@ -16,11 +16,11 @@ const PARTS := {
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with"],
 	"values": ["type", "start", "least", "most", "of"],
-	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "place", "group", "person", "for", "share"],
+	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
-	"endings": ["result", "title", "text"],
+	"endings": ["result", "title", "text", "side"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -49,6 +49,7 @@ var _s := {}                # the scenario being checked
 var _file := ""
 var _used := {}             # text keys
 var _people := {}
+var _led := []              # the sides that people lead
 var _units := {}            # every word a group may use, see `units_for` in reader.gd
 var _remember := {}
 var _blanks := {}           # blanks, counters and results that can be used here, with their kind
@@ -226,6 +227,8 @@ func _campaign(n: String) -> void:
 		var mission := _entry(missions, m, at)
 		_known(at, mission.get("scenario"), r.scenarios, "scenario")
 		var s = r.scenarios.get(mission.get("scenario"), {})
+		if s.get("sides") is Dictionary and s.sides.values().filter(func(x): return x is Dictionary and _is(x.get("led_by"), "players")).size() > 1:
+			_say("error", at, "In a mission of a campaign, players lead only one side.")
 		var endings := {"won": 1, "lost": 1}
 		if s.get("endings") is Dictionary:
 			endings.merge(s.endings)
@@ -356,19 +359,19 @@ func _labels(at: String, e: Dictionary) -> void:
 
 func _sides_and_seats() -> void:
 	var sides := _part("sides")
-	var players := 0
+	_led = []
 	for n in sides:
 		var side := _entry(sides, n)
 		if side.has("name"):
 			_text("sides.%s" % n, side.name)
 		if _known("sides.%s.led_by" % n, side.get("led_by"), w.led_by, "leader") and side.led_by == "players":
-			players += 1
+			_led.append(n)
 		if _part("groups").has(n) or _part("seats").has(n):
 			_say("error", "sides.%s" % n, "A side can't have the same name as a group or a seat.")
 		if n == "everyone":
 			_say("error", "sides.%s" % n, "This name is taken: it means every player.")
-	if players > 1:
-		_say("error", "sides", "Only one side can be led by \"players\" so far.")
+	if _led.size() > 2:
+		_say("error", "sides", "At most two sides can be led by \"players\".")
 	if sides.size() > 3:
 		_say("error", "sides", "There can be at most 3 sides.")
 	_choices = {}
@@ -378,14 +381,14 @@ func _sides_and_seats() -> void:
 	for n in seats:
 		var at := "seats.%s" % n
 		var seat := _entry(seats, n)
-		if _known(at, seat.get("side"), sides, "side") and players > 0 and not _is(_entry(sides, seat.side).get("led_by"), "players"):
+		if _known(at, seat.get("side"), sides, "side") and not _led.is_empty() and not _is(_entry(sides, seat.side).get("led_by"), "players"):
 			_say("error", at, "A seat has to be on a side that is led by \"players\".")
 		_text(at, seat.get("name"))
 		if _part("groups").has(n) or n == "everyone":
 			_say("error", at, "A seat can't have the same name as a group, nor be called \"everyone\".")
 		if seat.has("if_empty") and not seat.if_empty in ["ai", "leave_out"]:
 			_known(at + ".if_empty", seat.if_empty, seats, "seat")
-		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and players > 0:
+		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and not _led.is_empty():
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
 		_role(at, seat)
 	_several("seats", "seats")
@@ -393,8 +396,30 @@ func _sides_and_seats() -> void:
 		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
 		if here > r.limit("seats_on_side", 6):
 			_say("error", "seats", "There are %d seats on the side \"%s\", at most %d." % [here, n, r.limit("seats_on_side", 6)])
+		if here == 0 and _against() and n in _led:
+			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
+
+
+## Whether people lead two sides, and so play against each other.
+func _against() -> bool:
+	return _led.size() == 2
+
+
+## The side that something counts for has to be one that people lead.
+func _for_players(at: String, side) -> bool:
+	if not _known(at, side, _part("sides"), "side"):
+		return false
+	if not side in _led:
+		_say("error", at, "No player is on this side.")
+	return side in _led
+
+
+## Between two sides, what isn't meant for anybody in particular is seen by the enemy too.
+func _seen_by_both(at: String, entry: Dictionary, key: String) -> void:
+	if _against() and not entry.has(key):
+		_say("warning", at, "Both sides get this, so the enemy does as well. Say for whom it is with \"%s\", or write \"%s\": \"everyone\"." % [key, key])
 
 
 ## What players read about a role before they take it, and what they can pick inside of it.
@@ -642,6 +667,8 @@ func _endings() -> void:
 				_say("error", at, "\"%s\" can't have another result." % n)
 		else:
 			_known(at + ".result", e.get("result"), {"won": 1, "lost": 1}, "result")
+		if e.has("side"):
+			_for_players(at + ".side", e.side)
 		for key in ["title", "text"]:
 			if e.has(key):
 				_text("%s.%s" % [at, key], e[key])
@@ -649,6 +676,15 @@ func _endings() -> void:
 		_known("ends_by", _s.ends_by, {"goals": 1, "events": 1}, "way to end")
 	if _s.has("wiped_out"):
 		_known("wiped_out", _s.wiped_out, {"lost": 1, "goes_on": 1}, "choice")
+
+
+## An `end` step. Between two sides it has to be clear who has won.
+func _whose_ending(at: String, step: Dictionary, ending: String) -> void:
+	var about := _entry(_part("endings"), ending) if _part("endings").has(ending) else {}
+	if step.get("side") is String and not step.side.begins_with("$") and _part("sides").has(step.side):
+		_for_players(at + ".side", step.side)
+	elif _against() and not step.has("side") and not about.has("side") and _is(about.get("result", ending), "won"):
+		_say("error", at, "Players lead two sides here, so say who has won: \"side\": \"%s\" or \"%s\"." % _led)
 
 
 func _stages() -> void:
@@ -702,11 +738,15 @@ func _goals() -> void:
 		if g.has("after"):
 			_known(at + ".after", g.after, goals, "goal")
 		if _known(at + ".do", g.get("do"), w.goals, "kind of goal"):
-			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "heard_by"], "goal")
+			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "heard_by", "side"], "goal")
+		if g.has("side"):
+			_for_players(at + ".side", g.side)
+		elif _against():
+			_say("error", at, "Players lead two sides here, so say whose goal this is: \"side\": \"%s\" or \"%s\"." % _led)
 		if _may_be_left_out(g.get("group")):
 			_say("warning", at, "\"%s\" may be missing, because it depends on what a player picks. Then nobody can do this goal." % g.group)
 		if _is(g.get("do"), "reach") and not g.has("after") and not _is(g.get("waits"), true):
-			var there := _already_in(g.get("place"), g.get("group"))
+			var there := _already_in(g.get("place"), g.get("group"), g.get("side"))
 			if there != "":
 				_say("warning", at, "\"%s\" is already in this place when the battle begins, so the goal is done at once." % there)
 		var seen := {n: true}
@@ -719,8 +759,8 @@ func _goals() -> void:
 			step = _entry(goals, step).get("after")
 
 
-## A group that stands in a place from the start: the one asked for, or any of the players' side.
-func _already_in(place, group) -> String:
+## A group that stands in a place from the start: the one asked for, or any of the goal's side.
+func _already_in(place, group, side) -> String:
 	var p := _entry(_part("places"), place)
 	if not _is_point(p.get("at")) or not _is_number(p.get("radius", 30)):
 		return ""
@@ -728,7 +768,7 @@ func _already_in(place, group) -> String:
 		var g := _entry(_part("groups"), n)
 		if group != null and not _is(n, group) or _is(g.get("waits"), true):
 			continue
-		if group == null and (not g.get("side") is String or not _is(_entry(_part("sides"), g.side).get("led_by"), "players")):
+		if group == null and not (_is(g.get("side"), side) if side is String else g.get("side") in _led):
 			continue
 		var from = _entry(_part("groups"), g.rides).get("at") if g.has("rides") else g.get("at")
 		var start := {"at": from} if from is Array else _entry(_part("places"), from)
@@ -947,6 +987,8 @@ func _talk(at: String, t: Dictionary) -> void:
 		_known(at + ".kind", t.kind, _as_set(KINDS_OF_TALK), "kind of talk")
 	if t.has("heard_by"):
 		_heard_by(at + ".heard_by", t.heard_by)
+	elif t.has("lines"):
+		_seen_by_both(at, t, "heard_by")
 	var lines := _list(t.get("lines", []), at + ".lines")
 	if lines.is_empty() and not t.has("then_ask"):
 		_say("error", at, "Nobody says anything here.")
@@ -964,6 +1006,8 @@ func _talk(at: String, t: Dictionary) -> void:
 	if ask.has("asked") and _known(at + ".asked", ask.asked, _both_of(_part("sides"), _part("seats")), "side or seat"):
 		if _part("sides").has(ask.asked) and not _is(_entry(_part("sides"), ask.asked).get("led_by"), "players"):
 			_say("error", at + ".asked", "No player is on this side.")
+	elif not ask.has("asked") and _against():
+		_say("error", at, "Players lead two sides here, so say who is asked, with \"asked\".")
 	var choices := _list(ask.get("choices"), at + ".choices")
 	if choices.size() < 2 or choices.size() > r.limit("choices", 4):
 		_say("error", at, "There are between 2 and %d choices." % r.limit("choices", 4))
@@ -1348,6 +1392,10 @@ func _step(at: String, step) -> void:
 		return
 	_fields(at, step, about, [word, "meanwhile"] + (["as"] if about.has("gives") else []), "step")
 	_result(at, step, about)
+	if word in ["card", "mark", "look"]:
+		_seen_by_both(at, step, "to")
+	if word == "end" and value is String:
+		_whose_ending(at, step, value)
 	if word in ["set", "add"] and value is String and _all_values().has(value):
 		if word == "set" and step.has("to"):
 			_fits(at, value, step.to)
@@ -1518,6 +1566,10 @@ func _can_end() -> void:
 		won = won or e == "won" or _is(_entry(_part("endings"), e).get("result"), "won")
 	if not won and not (ends.is_empty() and not counts):
 		_say("warning", "events", "No way to win was found.")
+	if _against() and by_goals and counts:
+		for side in _led:
+			if not goals.any(func(g): return _is(g.get("side"), side) and not _is(g.get("optional"), true)):
+				_say("note", "sides.%s" % side, "This side has no goal that counts, so it wins only when the other side fails or has nobody left.")
 	for e in _part("endings"):
 		if not e in ends and not e in ["won", "lost"]:
 			_say("warning", "endings.%s" % e, "No event leads to this ending.")
@@ -1751,6 +1803,8 @@ func _kind(at: String, kind: String, value) -> void:
 					_say("error", at, "\"%s\" is a path. Here it needs a place with \"at\"." % value)
 				elif not is_path and kind == "path":
 					_say("error", at, "\"%s\" is a single place. Here it needs one with \"path\"." % value)
+		"hearer":
+			_heard_by(at, value)
 		"who":
 			var groups := _both_of(_part("groups"), _part("sides"))
 			_known(at, value, _both_of(groups, _people), "group, side or person")
@@ -1782,7 +1836,7 @@ func _kind(at: String, kind: String, value) -> void:
 
 
 func _blank_fits(blank: String, kind: String) -> bool:
-	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side", "person"]) or (kind in NUMBERS and blank in NUMBERS)
+	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side", "person"]) or (kind == "hearer" and blank in ["side", "seat"]) or (kind in NUMBERS and blank in NUMBERS)
 
 
 ## The one word of a step or condition, or "" after saying what is wrong.

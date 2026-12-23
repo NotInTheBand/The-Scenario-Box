@@ -47,12 +47,15 @@ var _token := RegEx.create_from_string("[A-Za-z_][A-Za-z0-9_]*|\\d+\\.\\d+(?:[eE
 
 func setup(the_words: Dictionary) -> void:
 	words = the_words
+	know({})
 
 
 ## The values and own steps of the rest of the mission, for a script that holds only a part of it, such as one event.
 func know(mission: Dictionary, remembered := []) -> void:
 	_known_values = remembered.duplicate()
 	_known_functions = {}
+	for n in words.get("ready", {}).get("own_steps", {}):
+		_known_functions[n] = words.ready.own_steps[n].blanks.keys()
 	if mission.get("values") is Dictionary:
 		_known_values += mission["values"].keys()
 	for n in mission.get("own_steps") if mission.get("own_steps") is Dictionary else {}:
@@ -1003,7 +1006,8 @@ func _compared(e: Dictionary):
 		var c = _call(e.l, "conditions")
 		if _bad:
 			return null
-		if not c.has("at_least") and not c.has("at_most"):
+		var most: bool = words.get("conditions", {}).get(e.l.f, {}).get("may", {}).has("at_most")
+		if not c.has("at_least") and not c.has("at_most") and (most or e.op in [">", ">="]):
 			match e.op:
 				">=": c["at_least"] = e.r.v
 				"<=": c["at_most"] = e.r.v
@@ -1046,8 +1050,8 @@ func _sum_text(e: Dictionary, around: int) -> String:
 				if e.args.size() != need:
 					_wrong("%s takes %d numbers." % [e.f, need], "", e.line)
 				return "%s(%s)" % [e.f, ", ".join(e.args.map(func(a): return _sum_text(a, 0)))]
-			if e.f in COUNTED and e.args.size() == 1:
-				return "%s(%s)" % [e.f, _sum_text(e.args[0], 0)]
+			if e.f in COUNTED and (e.args.size() == 1 or e.f == "notices" and e.args.size() == 2):
+				return "%s(%s)" % [e.f, ", ".join(e.args.map(func(a): return _sum_text(a, 0)))]
 	if e.k == "call" and _word_of("steps", e.f) == "" and _word_of("conditions", e.f) == "":
 		_wrong("There is nothing called %s." % e.f, "The words are in words.md." if _nearest(e.f, "steps") == "" else "Did you mean %s?" % _nearest(e.f, "steps"), e.line)
 		return ""
@@ -1536,7 +1540,7 @@ static func _adds_up(e: Dictionary) -> bool:
 			return _adds_up(e.l) and _adds_up(e.r)
 		"call":
 			if e.f in COUNTED:
-				return e.args.size() == 1 and e.args[0].k in ["text", "name"] and _adds_up(e.args[0])
+				return e.args.size() in ([1, 2] if e.f == "notices" else [1]) and e.args.all(func(a): return a.k in ["text", "name"] and _adds_up(a))
 			return e.f.begins_with("math.") and MATH.get(e.f.trim_prefix("math."), -1) == e.args.size() and e.args.all(_adds_up)
 	return false
 

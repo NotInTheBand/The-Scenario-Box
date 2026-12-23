@@ -1,0 +1,11 @@
+{
+  "scenario": "lookout", "seed": 1, "minutes": 15, "travel": "0:20",
+  "then": [
+    { "at": "0:30", "put": "squad", "place": "post" },
+    { "at": "0:31", "notice": "lookout", "what": "squad", "count": 5 },
+    { "at": "1:30", "notice": "lookout", "what": "squad", "how": "no" },
+    { "at": "2:00", "shoot_at": "riker", "for": "0:05" },
+    { "at": "3:00", "wound": "riker" }
+  ],
+  "expect": { "ending": "won", "ran": ["seen", "warned", "under_fire", "hurt", "takes_over", "nobody", "taken"], "done": ["take_riker"] }
+}

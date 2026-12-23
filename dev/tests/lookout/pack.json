@@ -1,0 +1,8 @@
+{
+  "format": 1, "languages": ["en"], "scenarios": ["lookout"],
+  "people": {
+    "hale": { "name": "Capt. Hale", "side": "west" },
+    "riker": { "name": "Cmdr. Riker", "side": "east", "soldier": true, "skill": "elite", "temper": "bold", "protected": "wounded_only", "leader": true, "sign": "when_noticed", "if_dead": "nobody" },
+    "voss": { "name": "Lt. Voss", "side": "east", "soldier": true, "if_dead": "nobody" }
+  }
+}

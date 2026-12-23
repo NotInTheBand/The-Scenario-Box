@@ -18,17 +18,26 @@ class Facts:
 	func inside(n, place): return places.get(n + " " + place, 0)
 	func side_inside(n, place): return places.get(n + " " + place, 0)
 	func person(_n): return "well"
+	func notices(_who): return null
+	func shot_at(_who): return null
 
 
 ## The game layer to come: it says what has changed.
 class Watching extends Facts:
 	var list := []
 	var numbers := {}
+	var known := {}
+	var shot := {}
+	func notices(who): return known.get(who, {"count": 0})
+	func shot_at(who): return shot.get(who, false)
+	func where(_n): return [0, 0]
 	func watch(what: Array) -> void:
 		list = what
 		for i in list.size(): numbers["%s %s %s" % [list[i].what, list[i].who, list[i].get("place", "")]] = i
 	func watched(i: int):
 		var x: Dictionary = list[i]
+		if x.what == "notices": return notices(x.who)
+		if x.what == "shot_at": return shot_at(x.who)
 		return group(x.who) if x.what == "group" else (person(x.who) if x.what == "person" else inside(x.who, x.place))
 
 
@@ -61,9 +70,10 @@ func scenario() -> Dictionary:
 		func(i): return {"all": [{"half": "g%d" % (i % 40)}, {"value": "alarm"}]},
 		func(i): return {"any": [{"gone": "g%d" % (i % 40)}, {"holds": "p%d" % (i % 10), "side": "east"}, {"after": "9:00"}]},
 		func(i): return {"is": "=men(\"g%d\") + men(\"g%d\") < n + 6" % [i % 40, (i + 7) % 40]},
-		func(i): return {"all": [{"not": {"arrived": "g%d" % (i % 40)}}, {"men": "g%d" % (i % 40), "at_most": 4}, {"enters": "p%d" % (i % 10), "who": "west", "at_least": 5}]}]
+		func(i): return {"all": [{"not": {"arrived": "g%d" % (i % 40)}}, {"men": "g%d" % (i % 40), "at_most": 4}, {"enters": "p%d" % (i % 10), "who": "west", "at_least": 5}]},
+		func(i): return {"all": [{"notices": "g%d" % (i % 40)}, {"not": {"shot_at": "g%d" % (i % 40)}}]}]
 	for i in 200:
-		s.events["e%d" % i] = {"when": conditions[i % 5].call(i), "repeat": {"rest": "0:20"}, "do": [
+		s.events["e%d" % i] = {"when": conditions[i % 6].call(i), "repeat": {"rest": "0:20"}, "do": [
 			{"if": {"alive": "g%d" % (i % 40)}, "then": [{"order": "g%d" % (i % 40), "do": "hold", "place": "p%d" % (i % 10)}], "else": [{"add": "n", "by": 1}]}, {"wait": "0:02"}, {"set": "alarm", "to": i % 2 == 0}]}
 	for i in 20:
 		s.events["w%d" % i] = {"when": {"after": "0:01"}, "do": [{"while": {"after": "0:00"}, "do": [{"wait_until": {"all": [{"half": "g%d" % i}, {"enters": "p1", "who": "g%d" % i}]}, "give_up": "0:30"}]}]}
@@ -89,6 +99,13 @@ func measure(facts: Facts) -> Array:
 			if dice.randi() % 3 == 0:
 				facts.men[n] = clampi(facts.men[n] + dice.randi() % 5 - 2, 0, 10)
 				changed.append("group %s " % n)
+			elif facts is Watching and dice.randi() % 3 == 0:
+				if dice.randi() % 2:
+					facts.known[n] = {"count": dice.randi() % 4, "by": n, "seen": "g0", "at": [5, 5]}
+					changed.append("notices %s " % n)
+				else:
+					facts.shot[n] = dice.randi() % 2 == 0
+					changed.append("shot_at %s " % n)
 			else:
 				var place := "p%d" % (dice.randi() % 10)
 				var who: String = n if dice.randi() % 3 else ["west", "east"][dice.randi() % 2]

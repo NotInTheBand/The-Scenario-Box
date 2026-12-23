@@ -1331,7 +1331,7 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `temper` | temper | What they are like in a fight. Left out: by chance. |
 | `protected` | protection, usually `"no"` | Whether they can be killed. |
 | `leader` | yes no, usually `false` | Leads their squad from the start. One in each group. |
-| `sign` | sign, usually `"own_side"` | Who sees their name above them. Not built yet. |
+| `sign` | sign, usually `"own_side"` | Who sees their name above them. |
 
 ## Posts
 

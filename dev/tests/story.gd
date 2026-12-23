@@ -1416,7 +1416,7 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["people.riker", {"name": "Riker", "side": "east", "soldier": true, "face": 5}, "doesn't know it yet"],
 	["people.riker", {"name": "Riker; 7", "side": "east", "soldier": true}, "appears without the rest"],
 	["people.hale", {"name": "Hale", "side": "west", "skill": "green"}, "Only somebody with"],
-	["people.riker", {"name": "Riker", "side": "east", "soldier": true, "sign": "never"}, "doesn't know it yet"],
+	["people.riker", {"name": "Riker", "side": "east", "soldier": true, "sign": "nevr"}, "nevr"],
 ]
 
 

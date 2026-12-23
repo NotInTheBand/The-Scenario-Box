@@ -41,7 +41,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 `soldier` means that a man on the field is this person: put them into a group with `"people": ["orlov"]`. `if_dead` says what becomes of their lines: another person's name (they say it instead), `"nobody"` (the line is left out) or `"protected"` (they can't die, the older way of writing `"protected": "full"`).
 
-A soldier can be more than a name: `skill`, `temper`, `protected` (`"no"`, `"wounded_only"`, `"full"`), and `leader` (leads the squad from the start, one in each group). [words.md](words.md) explains the choices. At most 40 people with a name are on the field. Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes of the name.
+A soldier can be more than a name: `skill`, `temper`, `protected` (`"no"`, `"wounded_only"`, `"full"`), `leader` (leads the squad from the start, one in each group) and `sign` (who sees the name above them). [words.md](words.md) explains the choices. At most 40 people with a name are on the field. Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes of the name.
 
 A person is one of the men in their group's `units`. With `"class": "commander"` they are a man of their own instead, made from that [unit type](#unit-types-in-packjson-or-in-a-scenario) or that word from the list of units:
 

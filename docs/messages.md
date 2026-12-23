@@ -136,8 +136,8 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
-| `mark` | `mark` (a number), `text`, `place`, `ink` | Words on the map |
-| `look` | `place`, `text` | Marker, and a key to look there. The camera stays with the player |
+| `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words on the map |
+| `look` | `place` (or a point: `at` with `radius`), `text` | Marker, and a key to look there. The camera stays with the player |
 | `end` | `result`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 

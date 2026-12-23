@@ -514,6 +514,7 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 - `temper`: What they are like in a fight. Left out: by chance. `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - `protected`: Whether they can be killed. `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.
 - `leader`: Leads their squad from the start. One in each group.
+- `sign`: Who sees their name above them. `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 
 For the player to go for him, let somebody say where he is, or mark the place. `"protected": "full"` until the last act keeps him for the finale; the step `protect` changes it.
 

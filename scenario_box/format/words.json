@@ -1008,7 +1008,7 @@
         "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance."},
         "protected": {"kind": "protection", "says": "Whether they can be killed.", "usual": "no"},
         "leader": {"kind": "yes_no", "says": "Leads their squad from the start. One in each group.", "usual": false},
-        "sign": {"kind": "sign", "says": "Who sees their name above them.", "usual": "own_side", "soon": true}
+        "sign": {"kind": "sign", "says": "Who sees their name above them.", "usual": "own_side"}
       }
     },
     "posts": {

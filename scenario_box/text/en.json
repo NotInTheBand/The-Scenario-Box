@@ -265,6 +265,7 @@
   "map.help.only_look": "Only let it look",
   "map.help.allow": "Let it change things",
   "map.help.looks": "Claude is connected and may only look.",
+  "map.help.taken": "Turned off here, because Claude works in another window of the editor now.",
   "map.help.how": "How to connect",
   "map.help.waiting": "On. Claude hasn't looked in yet.",
   "map.help.heard": "Claude is connected.",

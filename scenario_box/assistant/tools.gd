@@ -580,7 +580,7 @@ func spots_of(ids: Array) -> Rect2:
 	var any := false
 	for id in ids:
 		var at: String = id
-		if id.begins_with("groups."):
+		if id.begins_with("groups.") and not _on_map(id):
 			at = "places." + str(_table(_value(id)).get("at", ""))
 		var e = _value(at) if _on_map(at) else null
 		if e is Dictionary and not map_data.points_of(desk.layer_of(at), e).is_empty():
@@ -678,7 +678,8 @@ func _way(id: String) -> Array:
 
 func _on_map(id: String) -> bool:
 	var parts: Array = map_data.split(id)
-	return not parts.is_empty() and (parts[0] == "places" or not parts[0] in map_data.SCENARIO_LAYERS)
+	return not parts.is_empty() and (parts[0] == "places" or not parts[0] in map_data.SCENARIO_LAYERS \
+		or parts[0] == "groups" and map_data.is_point(_table(edits.entry(id)).get("at")))
 
 
 func _value(id: String) -> Variant:

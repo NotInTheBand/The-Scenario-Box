@@ -819,6 +819,11 @@ func _assistant() -> void:
 	ok("and goes on afterwards", got.ok and edits.scenario.about == "A hunt for one man.")
 
 	await _bad_asks()
+	var listed: Array = JSON.parse_string(FileAccess.get_file_as_string(t.box.path_join("assistant/tools.json"))).tools.map(func(one: Dictionary) -> String: return one.name)
+	var known := true
+	for tool in listed:
+		known = known and not (await ask(tool)).text.contains("There is no tool")
+	ok("every tool that is listed is there", known and (await ask("format_disk")).text.contains("There is no tool"))
 
 	# The land from the code becomes the maker's own with the first change, as it does by hand.
 	var wood: String = desk.ids("country.woods")[0]
@@ -827,6 +832,13 @@ func _assistant() -> void:
 	w.undo()
 	ok("and comes back with one undo", not desk.is_drawn("country.woods"))
 
+	var state := FileAccess.open(box.path_join("state.json"), FileAccess.WRITE)
+	state.store_string("{\"open\": true, \"by\": \"another\"}")
+	state.close()
+	got = await ask("look")
+	ok("a second window that was turned on takes over", got.is_empty() and not w.link.on and w.link.why != "" and FileAccess.file_exists(box.path_join("state.json")))
+	w.link.turn_on()
+	ok("and can be taken back from", (await ask("look")).ok)
 	w.link.turn_off()
 	ok("off means nothing listens", not FileAccess.file_exists(box.path_join("state.json")) and (await ask("look")).is_empty())
 	DirAccess.remove_absolute(box.path_join("asks/ask_%d.json" % _asked))

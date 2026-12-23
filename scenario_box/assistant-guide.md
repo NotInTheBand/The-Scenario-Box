@@ -2,6 +2,8 @@
 
 You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game. Everything you need is on this page. People can use it just as well.
 
+**If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then. This page still tells you what a mission can hold.
+
 **The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check here still has to be tried in the game, because you can't see the map or judge a fight.
 
 - [What a scenario is](#what-a-scenario-is)

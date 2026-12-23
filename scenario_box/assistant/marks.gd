@@ -33,10 +33,9 @@ func _groups(on: Control, view: Control, put: Transform2D) -> void:
 	var stacked := {}
 	for n in groups:
 		var g: Dictionary = tools._table(groups[n])
-		var place := str(g.get("at", ""))
-		if g.has("rides"):
-			place = str(tools._table(groups.get(str(g.rides))).get("at", ""))
-		var from: Dictionary = tools._table(places.get(place))
+		var stands = tools._table(groups.get(str(g.rides))).get("at") if g.has("rides") else g.get("at")
+		var place := str(stands)
+		var from: Dictionary = {"at": stands} if tools.map_data.is_point(stands) else tools._table(places.get(place))
 		if tools.map_data.points_of("places", from).is_empty():
 			continue
 		var middle: Vector2 = put * tools.map_data.middle_of("places", from)
@@ -44,7 +43,7 @@ func _groups(on: Control, view: Control, put: Transform2D) -> void:
 		_order(on, put, g, places, middle, colour)
 		var row: int = stacked.get(place, 0)
 		stacked[place] = row + 1
-		_flag(on, view, n, g, middle + Vector2(0, row * 22.0), colour)
+		_flag(on, view, n, g, middle + Vector2(0, 20.0 + row * 22.0), colour)      # below the name of the place
 
 
 # A box with the usual cross for men, or a bar for vehicles.

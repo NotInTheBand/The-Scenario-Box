@@ -54,6 +54,7 @@ func fill() -> void:
 
 func _place() -> void:
 	if box != null and box.get_parent() is Control:
+		box.reset_size()
 		box.position = Vector2(box.get_parent().size.x - box.size.x - 12, 12)
 
 

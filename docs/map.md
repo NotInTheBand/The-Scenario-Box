@@ -101,12 +101,24 @@ Plain scripts without a window and without the game. `(x, z)` is a `Vector2` in 
 | Script | What it does |
 | --- | --- |
 | `format/map_data.gd` | What a thing is: its kind, points, width, facing, what can be set on it (`fields_of`), whether the pointer is on it (`is_hit`), where a new point clicks into place (`snap`), a new one with everything usual filled in (`fresh`) |
-| `edit/edits.gd` | Every change, with undo and redo |
+| `edit/edits.gd` | Every change, with undo and redo, for all parts of a scenario: `events.alarm` is an id like `works.trench_1` |
+| `edit/mentions.gd` | Which entries name which others. `edits` uses it for `used_by` and `rename` |
+| `edit/ground.gd` | Questions about the land: what lies around a spot, how far one sees |
 | `format/map_check.gd` | `check(scenario, survey)`: what is wrong, worst first: `{"level", "id", "at", "where", "text", "near"}`. `error`: can't be played. `warning`: probably not meant |
 | `format/pieces.gd` | `from_text(text)` and `read(path)` give `{"piece", "found"}`; `list(folder)`, `save(folder, piece)`, `why` |
 | `format/writer.gd` | `to_text(data)`: JSON that people can read. `save(path, data)` writes beside the file and then swaps |
 
 **The windows share one `edits` for the open scenario, and nobody changes the scenario in another way.** `changed(ids)` names what is new, different or gone. A drag is `begin(text)`, many calls, `finish()`, and becomes one step. A call that can't be done changes nothing, returns `""`, `false` or `[]`, and says in `why` what stood in the way.
+
+More of `edits`, for triggers and for two who work on one mission:
+
+| Call | |
+| --- | --- |
+| `put_in(id, spot, value, insert)`, `take_out(id, spot)`, `move_in(id, from, to)` | Inside one entry. A spot is `"do.1.then.0.place"`, lists count from 0. `to` is counted before the line is taken out |
+| `used_by(id)`, `rename(id, name)` | `[{"id", "spot", "to"}]`. Renaming changes them all, in the same step |
+| `begin(text, by, request)` | `by` is `"maker"` or `"claude"`. Steps with the same `request` belong to one wish |
+| `steps()`, `last_step()`, `has_step(step)`, `since(step)` | What was done, and what was changed after a step and by whom |
+| `take_back(step)` | Undoes one older step and leaves the entries that were changed since: `{"ids", "kept"}`. It is a new step |
 
 ### The survey
 

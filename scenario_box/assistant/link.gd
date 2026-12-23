@@ -35,6 +35,7 @@ var _waiting_since := -1.0
 var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json$")
 var _answers := []
 var _pictures := 0
+var _me := ""                    # tells this window from another one that uses the same folder
 
 
 func setup(the_window: CanvasLayer, words_list: Dictionary, load_part: Callable) -> void:
@@ -66,9 +67,25 @@ func turn_on() -> bool:
 	_write(".mcp.json", JSON.stringify({"mcpServers": {"scenario-box": {"command": "node", "args": ["server.js"]}}}, "  "))
 	_make_extension()
 	on = true
-	_wait_beat = 0.0
+	_me = "%d-%d" % [OS.get_process_id(), get_instance_id()]
+	_beat()
 	changed.emit()
 	return true
+
+
+func _beat() -> void:
+	_wait_beat = BEAT_EVERY
+	_write("state.json", JSON.stringify({"open": true, "at": int(Time.get_unix_time_from_system()), "version": 1, "by": _me,
+		"mission": window.files.words(window.desk.edits.scenario.get("title", "")) if window.desk.edits != null else ""}))
+
+
+## Two windows with one letterbox would each answer half of the asks. The one that was turned on last keeps it.
+func _is_taken_over() -> bool:
+	var file := folder.path_join("state.json")
+	if not FileAccess.file_exists(file) or FileAccess.get_size(file) > 10000:
+		return false
+	var json := JSON.new()
+	return json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary and json.data.get("by", _me) is String and json.data.get("by", _me) != _me
 
 
 func turn_off() -> void:
@@ -119,9 +136,9 @@ func _process(seconds: float) -> void:
 		return
 	_wait_beat -= seconds
 	if _wait_beat <= 0.0:
-		_wait_beat = BEAT_EVERY
-		_write("state.json", JSON.stringify({"open": true, "at": int(Time.get_unix_time_from_system()), "version": 1,
-			"mission": window.files.words(window.desk.edits.scenario.get("title", "")) if window.desk.edits != null else ""}))
+		if _step_down():
+			return
+		_beat()
 	_wait_look -= seconds
 	if _wait_look > 0.0 or _working:
 		return
@@ -131,8 +148,18 @@ func _process(seconds: float) -> void:
 		return
 	var names := Array(dir.get_files()).filter(func(n: String) -> bool: return _name.search(n) != null and not dir.is_link(n))
 	names.sort()
-	if not names.is_empty():
+	if not names.is_empty() and not _step_down():
 		_take(names[0])
+
+
+func _step_down() -> bool:
+	if not _is_taken_over():
+		return false
+	on = false                       # the folder belongs to the other one now, so nothing in it is touched
+	last_ask = -1.0
+	why = window.look.say("map.help.taken")
+	changed.emit()
+	return true
 
 
 func _take(file: String) -> void:

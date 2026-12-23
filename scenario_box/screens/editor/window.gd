@@ -1142,7 +1142,7 @@ func go_to_area(area: Rect2) -> void:
 		return
 	if mode == "walking":
 		said.emit({"m": "go", "at": _pair(area.get_center())})
-	elif not view.seen(-30.0).encloses(area):
+	elif not view.seen(-30.0).encloses(area) or area.size.length() < view.seen().size.length() * 0.5:
 		view.fit(area.grow(60.0))
 
 

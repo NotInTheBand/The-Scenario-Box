@@ -66,6 +66,24 @@ func _list() -> void:
 	_check("searching", _button("row3") != null and _button("row1") == null and find.has_focus())
 	find.text = ""
 	find.text_changed.emit("")
+	_button("together.only.no_password").button_pressed = true
+	await _wait(0.1)
+	_check("without a password", _button("row2") == null and _button("row1") != null and _shows("3 of 4"))
+	_button("together.only.no_password").button_pressed = false
+	_press_on("together.kind.")
+	_press_on("together.kind.")
+	await _wait(0.1)
+	_check("against each other", _button("row3") != null and _button("row1") == null)
+	await _shot("3b-filtered")
+	_press_on("together.kind.")
+	await _wait(0.1)
+	var order := _all("Button").map(func(b): return b.get_meta("id", "")).filter(func(n): return n.begins_with("row"))
+	_check("most players first, and what can't be joined last: %s" % [order], order == ["row3", "row1", "row2", "row4"])
+	_press_on("together.sort.")
+	await _wait(0.1)
+	order = _all("Button").map(func(b): return b.get_meta("id", "")).filter(func(n): return n.begins_with("row"))
+	_check("A to Z: %s" % [order], order == ["row3", "row2", "row1", "row4"])
+	find.grab_focus()
 	said.clear()
 	await _key(KEY_ESCAPE)
 	_check("Escape leaves the text field first", said.is_empty() and not find.has_focus())
@@ -103,6 +121,14 @@ func _host() -> void:
 	said.clear()
 	await _wait(0.1)
 	_check("the text field keeps the focus for the next line", write.has_focus())
+	_check("nobody removes themselves", _button("remove0") == null)
+	_press_on("remove3")
+	await _wait(0.1)
+	_check("asks once more", said.is_empty() and _shows_button(words["together.remove_sure"]))
+	await _shot("5b-remove")
+	_press_on("remove3")
+	_check("removing", said == [{"m": "remove", "number": 3}])
+	said.clear()
 	_press_on("sit_scouts")
 	_press_on("start")
 	_check("a free seat, and starting", said == [{"m": "sit", "seat": "scouts"}, {"m": "start_together"}])
@@ -143,6 +169,15 @@ func _guest() -> void:
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("9-guest-by-hand")
 	v = v.duplicate(true)
+	v.question = {}
+	v.can_go_in = true
+	v.state = "playing"
+	screens.tell_together({"m": "room", "view": v})
+	said.clear()
+	await _wait(0.1)
+	_press_on("go_in")
+	_check("into the battle again", said == [{"m": "go_in"}])
+	v = v.duplicate(true)
 	v.door = true
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("10-guest-password")
@@ -182,7 +217,7 @@ func _entries() -> Array:
 
 
 func _lobby(id: int, title: String, host: String, people: int, seats: int, more := {}) -> Dictionary:
-	var out := {"lobby": id, "title": title, "host": host, "people": people, "seats": seats, "versus": false, "state": "open", "same_game": true, "locked": false, "removed": false, "box": true, "have": false}
+	var out := {"lobby": id, "title": title, "host": host, "people": people, "seats": seats, "versus": false, "about": "Hold out until help comes.", "minutes": 10 + id, "state": "open", "same_game": true, "locked": false, "removed": false, "box": true, "have": false}
 	out.merge(more, true)
 	return out
 
@@ -197,8 +232,8 @@ func _view(role: String) -> Dictionary:
 		"seats": [{"seat": "escort", "name": "Escort", "side": "west", "side_name": "West", "who": "Mira", "mine": role == "host", "free": false}, {"seat": "truck", "name": "Truck", "side": "west", "side_name": "West", "who": "Oskar", "mine": role != "host", "free": false},
 			{"seat": "scouts", "name": "Scouts", "side": "west", "side_name": "West", "who": "", "mine": false, "free": true}, {"seat": "hunters", "name": "Hunters", "side": "east", "side_name": "East", "who": "Tariq", "mine": false, "free": false}],
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
-		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "state": "open",
-		"ready": false, "can_media": false, "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}
+		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
+		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}
 
 
 # --- Help -----------------------------------------------------------------------------------------------------------
@@ -230,6 +265,10 @@ func _press_on(id: String) -> void:
 	_check("there is a button " + id, b != null and not b.disabled)
 	if b != null and not b.disabled:
 		b.pressed.emit()
+
+
+func _shows_button(text: String) -> bool:
+	return _all("Button").any(func(b): return b.text == text.to_upper())
 
 
 func _shows(text: String) -> bool:

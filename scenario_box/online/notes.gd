@@ -92,6 +92,11 @@ func post(to: int, message: Dictionary) -> bool:
 	return true
 
 
+## Whether this player is in the battle, on the host.
+func has(id: int) -> bool:
+	return _lines.has(id)
+
+
 ## The host's battle time, every frame.
 func set_time(time: float) -> void:
 	_time = time
@@ -143,6 +148,9 @@ func _meet(id: int) -> void:
 	var text: String = lobby.mark_of(id, NOTE)
 	var name := text.get_slice("\n", 0).get_slice(" ", 0)
 	if name.length() > 32 or not name.begins_with(_run + "."):
+		if text == "" and _lines.has(id):          # out of the battle, but still in the lobby
+			_lines.erase(id)
+			lobby.set_my_mark(_mine(id), "")
 		return
 	if not _lines.has(id) or _lines[id].name != name:
 		_lines[id] = _new_line(name)

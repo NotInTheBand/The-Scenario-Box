@@ -101,6 +101,10 @@ class FakeLobby:
 	func seats(): return ["w1", "w2", "w3", "e1", "e2", "e3"]
 	func take_seat(seat):
 		if not m.members.values().any(func(p): return p.seat == seat): m.members[my].seat = seat
+	var removes := []
+	func can_go_in(): return not i_am_host() and m.state in ["ready", "playing"]
+	func can_remove(): return i_am_host() and m.state == "open"
+	func remove(id): removes.append(id); m.members.erase(id); return ""
 	func set_ready(yes): m.members[my].ready = yes
 	func lines(): return m.lines
 	func say(text): m.lines.append([m.members[my].name, text])
@@ -344,6 +348,16 @@ func test_notes() -> void:
 	is_true(not h.room.notes.post(2, {"m": "story"}), "nothing for somebody who left")
 
 
+func test_in_again() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	is_true(h.room.in_battle() == [2] and not g.room.view().can_go_in, "Bo is in the battle")
+	g.room.match_over(); pass_time(6.0)
+	is_true(h.room.in_battle() == [] and g.said.is_empty() and g.room.view().can_go_in, "out, still in the lobby, and not pulled in again")
+	is_true(no_line(g) and no_line(h), "without a connection of ours")
+	g.room.go_in(); pass_time(2.0)
+	is_true(g.said.map(func(m): return m.m) == ["play_guest"] and h.room.in_battle() == [2], "in again: %s" % [g.said])
+
+
 func test_clock() -> void:
 	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
 	var state := [0.0, 0.0, 0.0]     # time, what the guest shows, largest difference
@@ -500,6 +514,30 @@ func test_hostile_marks() -> void:
 	for data in [{}, {"sbx_id": "../../x", "sbx_title": "t".repeat(9000), "sbx_print": "x"}, {"sbx_id": "con", "sbx_title": "\u202e", "sbx_print": "a".repeat(16)}]:
 		meeting.data = data; g.room.taker.leave(); g.room.taker.host = HOST; g.lobby.api = null; g.room._look(); v = g.room.view()
 		is_true(v.title.length() <= 80 and g.room.pack == "", "nonsense from a host")
+
+
+func test_removing() -> void:
+	var h := hosted(); var g := computer(2, "Bo"); come_in(g, "Bo"); var x := computer(3, "Eve"); come_in(x, "Eve"); pass_time(2.0)
+	is_true(h.room.view().can_remove and not g.room.view().can_remove, "only the host removes")
+	var bo: int = person(h, "Bo").number; var eve: int = person(h, "Eve").number
+	meeting.members.erase(2); pass_time(1.0)
+	is_true(person(h, "Eve").number == eve and h.room.remove(bo) == "" and h.lobby.removes.is_empty(), "a click on somebody who just left hits nobody else")
+	h.room.remove(person(h, "Ana").number); g.room.remove(eve); h.room.remove(77)
+	is_true(h.lobby.removes.is_empty(), "never the host, nobody unknown, and not by a guest")
+	h.room.remove(eve); pass_time(1.0)
+	is_true(h.lobby.removes == [3] and person(h, "Eve").is_empty() and h.steam.ends.is_empty(), "gone, and so is the connection")
+	h.room.start()
+	is_true(not h.room.view().can_remove, "not during a match")
+
+
+func test_listed() -> void:
+	var h := hosted(); var row := {"lobby": 5, "host": "Ana", "people": 1, "state": "open", "same_game": true, "locked": false, "removed": false, "marks": meeting.data.duplicate()}
+	var l: Dictionary = h.room.listed([row])[0]
+	is_true(l.about.length() > 5 and not l.about.begins_with("@") and l.minutes == 20, "what it is about, and how long: %s" % l)
+	row.marks.merge({"sbx_about": "\u202e" + "x".repeat(9000), "sbx_minutes": "-99999999999999999999"}, true); l = h.room.listed([row])[0]
+	is_true(l.about.length() <= 300 and not "\u202e" in l.about and l.minutes == 0, "a stranger's words are cut and cleaned")
+	row.marks.erase("sbx_about"); row.marks.erase("sbx_minutes")
+	is_true(h.room.listed([row])[0].about == "", "a lobby without them")
 
 
 func test_quiet() -> void:

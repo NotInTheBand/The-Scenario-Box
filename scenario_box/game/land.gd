@@ -87,19 +87,26 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 		return []
 	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
 	var out := []
+	var arena = _arena
 	for i in all.size():
 		var id: String = all[i][0]
 		if not _still_there(id):
 			_open()
-			_lift(id)
+			if id.begins_with("works."):
+				_lift(id)
+			else:
+				_built.erase(id)       # the game took it away itself, so there is nothing to lift
 			await _lay(id, all[i][1])
+			if not _stands(arena):
+				_close_after(arena)
+				return out
 			_close()
 		out.append(told_of(id))
 		if i % 4 == 3:
 			if each.is_valid():
 				each.call(float(i + 1) / all.size())
 			await field.frames(1)
-			if not field.is_open():
+			if not _stands(arena):
 				return out
 	await settle()
 	return out
@@ -122,8 +129,12 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	var all := todo.keys().filter(func(id): return todo[id] is Dictionary).map(func(id): return [id, todo[id]])
 	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
 	var out := []
+	var arena = _arena
 	for x in all:
 		await _lay(x[0], x[1])
+		if not _stands(arena):
+			_close_after(arena)
+			return out
 		out.append(told_of(x[0]))
 	for id in entries:
 		if entries[id] == null:
@@ -145,7 +156,33 @@ func settle() -> void:
 	var g: Node = field.game()
 	g.arena.index_now()
 	g._terrain_owed.clear()
-	await g.rebuild_terrain()
+	await _finished(g.rebuild_terrain, _arena)
+
+
+# Whether this is still the ground we build on. The player can leave through the game's own menu at any moment,
+# and then the game frees it. So ask this after every wait, before touching anything.
+func _stands(arena) -> bool:
+	return is_instance_valid(arena) and is_same(arena, _arena) and field.is_open() and is_same(field.game().arena, arena)
+
+
+# Waits until the game has done something, or until its ground is gone: what the game had begun there never
+# comes to an end then, and neither would we. False if the ground is gone.
+func _finished(what: Callable, arena) -> bool:
+	var done := [false]
+	var begin := func() -> void:
+		await what.call()
+		done[0] = true
+	begin.call()
+	while not done[0] and _stands(arena):
+		await field.frames(1)
+	return _stands(arena)
+
+
+# The ground went away while we built. If give_back was here meanwhile, the switches are back already, and
+# they may be somebody else's by now.
+func _close_after(arena) -> void:
+	if is_same(arena, _arena):
+		_close()
 
 
 ## Nothing of ours outlives the ground: with it, all of this goes. So there is only our own list to forget,
@@ -198,14 +235,20 @@ func _close() -> void:
 	_game_was = {}
 
 
-# After the field was cleared for another go: guns and sandbags are gone, trenches and buildings are not.
+# After the field was cleared for another go. Trenches and buildings are left alone if they are still there, so
+# look. Other works are always taken away and laid anew, whether anything is left of them or not.
 func _still_there(id: String) -> bool:
 	if not _built.has(id):
 		return false
 	var b: Dictionary = _built[id]
-	if b.state != "there" or not id.begins_with("works."):
+	if b.state != "there":
 		return true
-	return DUG.has(b.entry.kind)
+	if b.has("house"):
+		var houses: Array = field.game().arena.buildings
+		return b.index < houses.size() and is_same(houses[b.index], b.house) and (b.house.fallen or not b.fell)
+	if id.begins_with("works."):
+		return DUG.has(b.entry.kind) and b.strokes.all(func(s): return _trench().strokes.has(s))
+	return true
 
 
 func _hangs_on(id: String, entries: Dictionary) -> bool:
@@ -620,11 +663,13 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	var slots: int = arena.upper_slots.size()
 	var front := _front(entry)
 	if kind == "block":
-		await arena.raise_block(r, floors, seed_, front.x + front.y > 0.0)
+		if not await _finished(arena.raise_block.bind(r, floors, seed_, front.x + front.y > 0.0), arena):
+			return
 	else:
 		if kind == "house" and (size.x < SMALL.x or size.y < SMALL.y):
 			arena.next_house_look = {"vhouse": _small_house(entry, size, seed_)}
-		await arena._spawn_building(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn")
+		if not await _finished(arena._spawn_building.bind(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn"), arena):
+			return
 		arena.next_house_look = {}
 	if arena.buildings.size() != b.index + 1:
 		return _refuse(b, "The game couldn't put up this building.")
@@ -637,6 +682,8 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
 	b.boxes[1] = arena.boxes.size()          # with the rubble
 	b.nodes = arena.get_children().filter(func(n): return not n in children)
+	b.house = arena.buildings[b.index]
+	b.fell = b.house.fallen
 
 
 # The game knows its houses by their number, so the place in its list stays, as for one that has fallen.
@@ -722,7 +769,10 @@ func _ruin(b: Dictionary, entry: Dictionary) -> void:
 	var damage := int(entry.get("damage", 100))
 	if damage <= 0:
 		return
-	_bring_down(arena.buildings.find(house), damage, 1 + absi(int(house.centre.x) * 31 + int(house.centre.z)))
+	b.index = arena.buildings.find(house)
+	_bring_down(b.index, damage, 1 + absi(int(house.centre.x) * 31 + int(house.centre.z)))
+	b.house = house
+	b.fell = house.fallen
 	b.lift = func(_b): return false       # nothing puts a ruined building up again
 
 

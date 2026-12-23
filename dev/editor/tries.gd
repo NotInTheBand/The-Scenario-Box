@@ -379,7 +379,7 @@ func _layers_and_details() -> void:
 	desk.change_kind("works.trench_1", "wire")
 	ok("another kind leaves out what it doesn't know", edits.entry("works.trench_1").kind == "wire" and not edits.entry("works.trench_1").has("shape") and edits.entry("works.trench_1").side == "west")
 	await t.key(KEY_Z, true)
-	var name: LineEdit = w._details._all.get_child(1)
+	var name: LineEdit = w._details._all.find_children("*", "LineEdit", true, false)[0]
 	await t.click(name.get_global_rect().get_center())
 	name.select_all()
 	await t.write("Front line")

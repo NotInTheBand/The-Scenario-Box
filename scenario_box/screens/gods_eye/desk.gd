@@ -265,6 +265,8 @@ func show_picture(now: Dictionary) -> void:
 	chosen.fill(now)
 	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
+	if not hand.chosen.is_empty() and _did.visible and _did_label.text == kit.told(look.say("eye.need_chosen")):
+		_did.hide()          # they have done what it asks for
 	_open_tab_now()
 	if _help != null and _help == _command:
 		_command.fill()

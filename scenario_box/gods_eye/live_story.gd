@@ -775,7 +775,7 @@ func _title(id: String) -> String:
 				return _source.words(entry[key]).left(60)
 		if part == "events":
 			var said := _event_in_words(entry, n.begins_with("eye_"))
-			return _short(said.then if said.when.ends_with(" it was added") else said.when)
+			return _short(said.then if said.when.ends_with(" it was added") or said.when.ends_with(" after the start") else said.when)
 	return n.replace("_", " ") if n != "" else part
 
 

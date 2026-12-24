@@ -484,7 +484,10 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue", "unqueue"] and units != null and not off.has("units") and not off.has("control"):
+	if action.a in ["order", "clear_queue", "unqueue", "own", "players"] and units != null and not off.has("units") and not off.has("control"):
+		var parts: Array = units.apart(action)
+		if not parts.is_empty():
+			return _both(parts)
 		var later = units.after_the_ride(action)
 		if later != null:
 			return later
@@ -500,6 +503,21 @@ func _one(action: Dictionary) -> Dictionary:
 		battle.nudge()
 		for x in action.get("who", []):
 			_touched[x] = true
+	return done
+
+
+# The same for those who ride in and for the others. If the others can't do it, nobody does.
+func _both(parts: Array) -> Dictionary:
+	var done := _one(parts[-1])
+	if parts.size() == 1 or not done.get("ok", false):
+		return done
+	var more := _one(parts[0])
+	if not more.get("ok", false):
+		return done
+	for key in ["made", "undo", "ended"]:
+		if done.get(key) is Array or more.get(key) is Array:
+			done[key] = (more[key] if more.get(key) is Array else []) + (done[key] if done.get(key) is Array else [])
+	done["text"] = ". ".join([done.get("text", ""), more.get("text", "")].filter(func(x): return x != ""))
 	return done
 
 

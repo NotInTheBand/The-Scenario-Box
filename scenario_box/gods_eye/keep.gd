@@ -114,8 +114,8 @@ func load_state(saved: Dictionary) -> void:
 		and e.made.all(func(n): return n is String)).slice(-MOST).duplicate(true) if had is Array else []
 	for e in _log:
 		e.back = false             # nothing from before the save can be taken back
-		e["ended"] = e.ended.filter(func(x): return x is Dictionary and x.get("cars") is String and x.get("to") in ["player", "ai", "story"] \
-			and (x.get("left") is int or x.get("left") is float) and x.get("there") is Array and x.there.all(func(n): return n is String)) if e.get("ended") is Array else []
+		e["ended"] = e.ended.filter(func(x): return x is Dictionary and x.get("cars") is String and (x.get("later") in ["player", "ai", "story"] or x.get("to") in ["player", "ai", "story"] \
+			and (x.get("left") is int or x.get("left") is float) and x.get("there") is Array and x.there.all(func(n): return n is String))) if e.get("ended") is Array else []
 
 
 # --- Keeping ---------------------------------------------------------------------------------------
@@ -442,14 +442,14 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 				if c.group in who and at > 0 and not action.has("back"):
 					c.steps.remove_at(at)
 		"own":
-			for n in who:
+			for n in _not_for_later(who, e):
 				var to := str(action.get("owner", "story"))
 				# Without a seat a group belongs to a player only if players may lead it.
 				if to == "player" and not made.groups[n].has("seat"):
 					made.groups[n]["players"] = true
 				_moment(moments, e.t).append({"owner": n, "to": to})
 		"players":
-			for n in who:
+			for n in _not_for_later(who, e):
 				if e.t <= AT_ONCE:
 					made.groups[n]["players"] = action.on
 				else:
@@ -548,6 +548,11 @@ static func _free(among: Dictionary, wanted: String) -> String:
 
 
 # A step or order in a file names its places. So a point that the host clicked becomes a place, one for each spot.
+# The host said who leads them once they have ridden in. That is in the steps of the ride already.
+static func _not_for_later(who: Array, e: Dictionary) -> Array:
+	return who.filter(func(n): return not e.get("ended", []).any(func(x): return x.has("later") and x.get("men") == n))
+
+
 # Somebody rides in, and later the host decided otherwise: the steps go no further than they came, and whoever was to lead them
 # in the end leads them from that moment on.
 static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -> void:
@@ -556,6 +561,11 @@ static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -
 			continue
 		for x in e.get("ended", []):
 			if x.cars != arrived.made[1]:
+				continue
+			if x.has("later"):
+				for step in steps:
+					if step.has("owner"):
+						step["to"] = x.later
 				continue
 			steps.resize(clampi(steps.size() - int(x.left) + 1, 2, steps.size()))
 			for key in ["and_wait", "give_up"]:

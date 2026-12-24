@@ -44,6 +44,7 @@ const THENS := {
 	"attack": {"order": "who", "do": "attack", "place": null},
 	"move": {"order": "who", "do": "move", "place": null},
 	"hold": {"order": "who", "do": "hold", "place": null},
+	"lie_in_wait": {"order": "who", "do": "hold", "place": null, "quiet": true},
 	"fall_back": {"use": "fall_back", "who": "who", "to": null},
 	"search": {"order": "who", "do": "search", "place": null},
 	"stop": {"order": "who", "do": "stop"},

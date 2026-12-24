@@ -111,6 +111,8 @@ class Facts:
 	func inside(n, place): return places.get(n + " " + place, 0)
 	func side_inside(n, place): return places.get(n + " " + place, 0)
 	func person(n): return people.get(n, "well")
+	var brings := []
+	func may_yet_come(side: String) -> bool: return side in brings
 	func men(n: String, count: int): groups[n] = {"men": count, "vehicles": 0, "men_at_start": 10, "vehicles_at_start": 0}
 
 
@@ -1738,6 +1740,14 @@ func test_nobody_left() -> void:
 	p.run(5)
 	p.f.men("us", 1)
 	check(not p.run(30).e.ended(), "a medic helped somebody up")
+	p = play({})
+	p.f.brings = ["west"]
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(60).e.ended(), "the host above can still bring somebody")
+	p.f.brings = []
+	check(not p.run(9).e.ended(), "and then ten seconds as always")
+	same(p.run(4).shown("end").map(func(m): return m.ending), ["lost"], "nobody came")
 
 
 func test_men_the_story_leads_keep_nobody_in_the_battle() -> void:

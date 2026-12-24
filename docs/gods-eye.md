@@ -235,6 +235,7 @@ Only the host's computer runs the mode. As far as we know from reading, the game
 
 - **That it is in use** (`eye`): when the host goes in or out, and from the first change on that the battle was changed. Whoever comes in later hears it too.
 - **Whose groups a player can't lead now** (`reins`), as the numbers the game gave the men and vehicles. It goes to one player, only when it has changed, and the newest list replaces one that still waits. The host's computer decides; the list only keeps a guest from giving orders that wouldn't count.
+- **That the host leads units of theirs for now** (`eye_led`), because otherwise men seem to walk off by themselves or not to shoot any more. It goes to the player whose units they are, at most every 20 seconds, and says that an order of theirs takes them back.
 - **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
 - **The closing screen** says for everyone that the host changed the battle.
 

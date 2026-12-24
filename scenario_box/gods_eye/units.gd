@@ -780,7 +780,7 @@ func act_split(a: Dictionary) -> Dictionary:
 		var all: Array = battle.scenario().groups[old].get("units", []).duplicate()
 		for unit in _joined[n]:
 			all.erase(unit)
-		battle.scenario().groups[old]["units"] = all
+		_write_units(old, all)
 		_joined.erase(n)
 	else:
 		_split_off[n] = old
@@ -816,7 +816,7 @@ func act_join(a: Dictionary) -> Dictionary:
 	for n in names.slice(1):
 		if _split_off.get(n) != names[0]:       # or they are in its "units" anyway
 			_joined[n] = battle.scenario().groups[n].get("units", [])
-			battle.scenario().groups[names[0]]["units"] = battle.scenario().groups[names[0]].get("units", []) + _joined[n]
+			_write_units(names[0], battle.scenario().groups[names[0]].get("units", []) + _joined[n])
 		undo.append({"a": "split", "name": n, "who": _of(n).map(func(u): return hand.number(u))})
 		_move_over(battle._units(n).duplicate(), battle._groups[n], first)
 		for u in battle._units(names[0]):
@@ -828,6 +828,13 @@ func act_join(a: Dictionary) -> Dictionary:
 	else:
 		_go_on(names[0], true)
 	return _yes("%d groups are one now" % names.size(), undo, [names[0]])
+
+
+# If the story refuses, because that is too much for one group, only what it says about them is out of date.
+func _write_units(n: String, list: Array) -> void:
+	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+	entry["units"] = list
+	mode.story.add("groups", n, entry)
 
 
 # From one group into another, with squads of their own.

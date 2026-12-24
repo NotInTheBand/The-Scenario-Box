@@ -517,7 +517,8 @@ func _told(message: Dictionary) -> void:
 		library.began(library.id_of(_playing.pack), _playing.scenario)
 	# The host may have ended it from above. The closing screen waits until that is written down, too.
 	if message.m == "end" and eye != null and eye.is_busy():
-		return _told.call_deferred(message)
+		_told.call_deferred(message)
+		return
 	var own := {}
 	match message.m:
 		"loading":

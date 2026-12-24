@@ -35,7 +35,8 @@ func fill(all: VBoxContainer) -> void:
 	if desk.chosen.size() > 1:
 		_several()
 		return
-	if _id == "":
+	# What was chosen may be gone, because it was taken back.
+	if _id == "" or mission.entry(_id) == null:
 		if desk.layer == "triggers":
 			_about_triggers()
 		else:

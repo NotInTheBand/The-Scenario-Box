@@ -450,6 +450,15 @@ func test_near_another_unit() -> void:
 		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
 
 
+func test_lying_in_wait() -> void:
+	act({"a": "order", "who": ["c"], "do": "hold", "near": "told"})
+	var got := act({"a": "order", "who": ["c", "told"], "do": "hold", "quiet": true})
+	check(got.ok and got.text.contains("in wait"), got.text)
+	same([b.orders.c.get("quiet"), b.orders.c.get("place"), b.orders.told.get("place")], [true, "eye_near_told", "mill"], "each where it holds")
+	undo(got)
+	same([b.orders.c.get("place"), b.orders.c.get("quiet") == true], ["eye_near_told", false], "and back")
+
+
 func test_what_makes_no_sense() -> void:
 	for a in [{"who": [], "do": "stop"}, {"who": ["later"], "do": "stop"}, {"who": ["x"], "do": "stop"}, {"who": ["a"], "do": "dance"}, {"who": ["a"], "do": "wait", "seconds": 5},
 			{"who": ["a"], "do": "wait", "seconds": INF, "queue": true}, {"who": ["a"], "do": "move", "at": [NAN, 0]}]:

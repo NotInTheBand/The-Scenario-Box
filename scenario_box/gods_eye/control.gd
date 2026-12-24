@@ -4,7 +4,7 @@ extends RefCounted
 ## through the story engine (`mode.story.do`), so that triggers, saving and the picture on the screen know of it.
 ## Player orders go first: the first one takes a group over, and what the host had planned for it is dropped.
 
-const FIELDS := ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for"]      # of an order, as in a scenario
+const FIELDS := ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for", "quiet"]      # of an order, as in a scenario
 const MOST_IN_QUEUE := 20
 const MOST_AT_ONCE := 200            # groups in one action
 const STEPS := 120                   # handed to the story at once. A list may have 200
@@ -151,6 +151,8 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		var step: Dictionary = order.duplicate(true)
 		if aims.has(n):
 			step["place"] = aims[n]
+		elif step["do"] == "hold" and not step.has("place"):
+			step["place"] = _where_it_stays(n)
 		var before := _as_before(n)
 		var why := _add(n, step) if queue or order["do"] == "wait" else _tell(n, step)
 		if why == "":
@@ -162,6 +164,15 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		return _no(whys[0] if not whys.is_empty() else "Nobody of them can do that now.")
 	var text := "%s: %s" % [_named(who) if whys.is_empty() else "%d of %d groups" % [given, who.size()], _in_words(order, queue)]
 	return {"ok": true, "made": got.made, "undo": got.undo + undo, "text": text + ("" if whys.is_empty() else ". " + str(whys[0]))}
+
+
+# Where a group holds, or else where it is.
+func _where_it_stays(n: String):
+	var now: Dictionary = _about(n).get("order", {})
+	if now.get("do") == "hold" and now.has("place"):
+		return now.place
+	var at := _spot(n)
+	return [snappedf(at.x, 0.1), snappedf(at.y, 0.1)] if at.is_finite() else []
 
 
 func act_clear_queue(action: Dictionary) -> Dictionary:
@@ -753,7 +764,7 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 	if now.owner == "player":
 		return "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
-		return "Is where it was told to stay"
+		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"
@@ -1024,8 +1035,8 @@ func _count(i: int) -> String:
 
 func _in_words(order: Dictionary, queue: bool) -> String:
 	if order.get("place") is String and order.place.begins_with(NEAR):
-		return {"attack": "goes after \"%s\"", "hold": "stays with \"%s\"", "move": "goes to \"%s\"", "search": "looks for \"%s\""}[order["do"]] % _title(order.place.trim_prefix(NEAR)) + (
+		return {"attack": "goes after \"%s\"", "hold": "lies in wait around \"%s\"" if order.get("quiet") == true else "stays with \"%s\"", "move": "goes to \"%s\"", "search": "looks for \"%s\""}[order["do"]] % _title(order.place.trim_prefix(NEAR)) + (
 			", after what it is doing" if queue else "")
-	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
+	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "lies in wait there" if order.get("quiet") == true else "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
 		"resume": "goes on", "search": "searches there", "ride": "gets in", "unload": "gets out", "wait": "waits"}.get(order["do"], str(order["do"]))
 	return what + (", after what it is doing" if queue else "")

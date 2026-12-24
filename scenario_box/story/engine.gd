@@ -664,7 +664,7 @@ func _command(n: String, o: Dictionary) -> int:
 		_wake("group " + n)
 		return 0
 	var message := {"m": "order", "group": n, "do": o.do}
-	for key in ["along", "vehicle", "forced", "spread", "rounds"]:
+	for key in ["along", "vehicle", "forced", "spread", "rounds", "quiet"]:
 		if o.has(key):
 			message[key] = o[key]
 	if o.has("place"):
@@ -674,7 +674,7 @@ func _command(n: String, o: Dictionary) -> int:
 	if o.do != "stop" or state.get("current", {}).get("do") != "stop":        # twice "stop" still leads back to what was before
 		state["before"] = state.get("current", {})
 	state["current"] = {}
-	for key in ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for"]:
+	for key in ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for", "quiet"]:
 		if o.has(key):
 			state.current[key] = o[key]
 	state.went = ""

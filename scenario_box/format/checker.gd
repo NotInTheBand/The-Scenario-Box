@@ -1693,7 +1693,7 @@ func _order(at: String, o: Dictionary, base: Array, group) -> void:
 		if o.has(key):
 			_kind("%s.%s" % [at, key], about.may[key], o[key])
 			_within("%s.%s" % [at, key], key, o[key], about)
-	for key in ["for", "rounds"]:
+	for key in ["for", "rounds", "quiet"]:
 		if o.has(key):
 			_kind("%s.%s" % [at, key], about.may[key], o[key])
 			_within("%s.%s" % [at, key], key, o[key], about)

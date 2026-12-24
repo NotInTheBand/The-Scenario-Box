@@ -32,7 +32,7 @@ const FOLLOWING := 200           # microseconds for following orders in one tick
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
 const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicle": TYPE_STRING, "way": TYPE_ARRAY, "leg": TYPE_INT, "left": TYPE_FLOAT,
 	"since": TYPE_FLOAT, "again": TYPE_BOOL, "out_first": TYPE_BOOL, "look": TYPE_FLOAT, "radius": TYPE_FLOAT, "moves": TYPE_BOOL, "given": TYPE_FLOAT,
-	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT}
+	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT, "quiet": TYPE_BOOL}
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
 const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
@@ -464,7 +464,7 @@ func _begin() -> void:
 # Whose it was stays known, for a group that comes once more.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
+		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
 
 
 # Groups others ride in come first.
@@ -963,7 +963,7 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "lent", "aim", "seated", "sent"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "lent", "aim", "seated", "sent", "quiet"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
@@ -1136,6 +1136,8 @@ func _take_over(story: Dictionary) -> String:
 	for n in _groups:
 		if _groups[n].owner == "ai" and _groups[n].general == null:
 			_give_to_ai(n, _groups[n].aim if _groups[n].aim != Vector3.INF else _enemies_of(n))
+		if _groups[n].quiet:
+			_groups[n].quiet = field.lie_in_wait(_units(n), true)
 	_begun = true
 	_paused = get_tree().paused
 	is_ = Is.RUNNING
@@ -1372,6 +1374,8 @@ func _put_back(n: String) -> void:
 		_give_to_ai(n, g.aim)
 	else:
 		field.stay(_units(n))
+		if g.quiet:
+			field.lie_in_wait(_units(n), true)
 		if g.owner == "frozen":
 			field.hold_still(_units(n), true)
 
@@ -1650,7 +1654,8 @@ func _order(n: String, message: Dictionary) -> void:
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
-		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0))}
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
+		"quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -1725,6 +1730,7 @@ func _give(n: String, o: Dictionary) -> void:
 
 
 func _drop_order(n: String, why: String) -> void:
+	_rise(n)
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
@@ -1800,6 +1806,7 @@ func _follow(n: String, o: Dictionary) -> void:
 			o.since = _clock
 			o.left = INF
 			o.stands = false
+			_rise(n)
 			_give(n, o)
 	if o.stands:
 		return
@@ -1899,8 +1906,7 @@ func _arrive(n: String, o: Dictionary) -> void:
 	if o["do"] != "hold" or not o.moves:
 		return _finish(n, o)
 	o.stands = true
-	if _groups[n].owner == "story":
-		field.stay(_units(n))
+	_stay(n, o)
 	if not o.answered:
 		o.answered = true
 		_done(o.id)
@@ -1908,9 +1914,26 @@ func _arrive(n: String, o: Dictionary) -> void:
 
 func _finish(n: String, o: Dictionary) -> void:
 	_orders.erase(n)
-	if _groups[n].owner == "story" and not o["do"] in ["ride", "unload"]:
-		field.stay(_units(n))
+	if not o["do"] in ["ride", "unload"]:
+		_stay(n, o)
 	_done(o.id)
+
+
+# Nobody holds their fire any more.
+func _rise(n: String) -> void:
+	if _groups[n].quiet:
+		_groups[n].quiet = false
+		field.lie_in_wait(_units(n), false)
+
+
+func _stay(n: String, o: Dictionary) -> void:
+	if _groups[n].owner != "story":
+		return
+	field.stay(_units(n))
+	if o.quiet:
+		_groups[n].quiet = field.lie_in_wait(_units(n), true)
+		if not _groups[n].quiet:
+			log_line.emit("This version of the game can't let \"%s\" hold their fire. They hold the place all the same." % n)
 
 
 func _enemy_in(n: String, at: Vector3, radius: float) -> bool:

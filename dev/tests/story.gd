@@ -1075,7 +1075,7 @@ const WRONG_STEPS := [      # steps of an event, and a part of what the checker 
 	[[{"note": 5}], "A comment is text"],
 	[[{"send": "=wave"}], "=wave"],
 	[[{"warn": ["first"], "about": "$seen"}], "no blank called"],
-	[[{"order": "first", "do": "hold", "place": "farm", "quiet": true}], "doesn't know it yet"],
+	[[{"order": "first", "do": "move", "place": "farm", "quiet": true}], "has no \"quiet\""],
 	[[{"order": "first", "do": "hold", "place": "farm", "for": "0:10"}], "has no \"for\""],
 	[[{"order": "first", "do": "search"}], "needs \"place\""],
 	[[{"nearest": ["first"], "to": "farm"}], "\"as\""],

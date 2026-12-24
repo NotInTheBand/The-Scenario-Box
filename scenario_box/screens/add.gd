@@ -25,14 +25,11 @@ var _picker: FileDialog
 func _ready() -> void:
 	layer = 54
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	add_child(look.shade(look.SHEET))
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(middle)
-	var pane: PanelContainer = look.pane(36, look.GOLD, Color(look.GLASS, 0.97))
+	var pane: PanelContainer = look.pane(36, look.ACCENT, Color(look.GLASS, 1.0))
 	pane.custom_minimum_size.x = WIDE
 	middle.add_child(pane)
 	_all = look.column(14)
@@ -128,7 +125,7 @@ func _about(pack: Dictionary, alone: bool) -> Control:
 	out.add_child(look.paragraph(look.plain(pack.name, 80), 2, 26 if alone else 18, look.INK, 660))
 	var by: String = look.say("version.by" if pack.author != "" and pack.version != "" else "version.only" if pack.version != "" else "version.only_by" if pack.author != "" else "version.none",
 		{version = look.plain(pack.version, 24), name = look.plain(pack.author, 60)})
-	out.add_child(look.label(by, 14, look.GOLD, 520))
+	out.add_child(look.label(by, 14, look.ACCENT, 520))
 	if alone and (pack.titles.size() > 1 or pack.titles.size() == 1 and pack.titles[0] != pack.name):
 		out.add_child(look.paragraph(look.say("add.holds", {titles = ", ".join(pack.titles.slice(0, 8).map(func(t): return look.plain(t, 60)))}), 3, 15, look.SOFT))
 	if pack.change != "new":

@@ -1009,6 +1009,10 @@ func test_story_with_points() -> void:
 		is_true(s.clean({"m": kind, "text": "x", "at": [12.5, -40], "radius": 15.0}).get("at") == [12.5, -40], kind + ": the point goes along")
 		for at in [[1], [1, 2, 3], ["a", 1], [NAN, 1], [[1], 2], {"x": 1}, "x"]:
 			is_true(not s.clean({"m": kind, "at": at}).has("at"), "no such point: %s" % [at])
+	for kind in ["goal", "mark", "look"]:
+		is_true(s.clean({"m": kind, "spot": [12.5, 3.0, -40]}).get("spot") == [12.5, 3.0, -40], kind + ": where it stands goes along")
+		for spot in [[1, 2], [1, 2, "3"], [NAN, 0, 0], "ridge"]:
+			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
 
 
 func test_story_seats() -> void:

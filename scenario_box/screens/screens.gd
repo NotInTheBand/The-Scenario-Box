@@ -9,6 +9,11 @@ signal said(message: Dictionary)
 
 const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
 
+## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
+const LOOK_KEY := KEY_F5
+const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
+const MOST_LOOKS := 3
+
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
@@ -22,6 +27,9 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
+var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
+var _look_number := 0
+var _now := 0.0
 var _ending: CanvasLayer
 var _testing: CanvasLayer      # only for a battle started from the editor
 var _briefing: CanvasLayer
@@ -41,7 +49,7 @@ var _entries := []
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
-## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer),
+## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer), `can_look` (whether `look_at` can be done),
 ## and for the briefing: `plan` (see plan.gd) and `units` (name of a kind of unit to what it is called).
 var _play := {}
 
@@ -89,6 +97,8 @@ func close_options() -> void:
 		show_page(_entries, blocked)
 	if _talk != null:
 		_talk.restyle()
+	if _signs != null:
+		_signs.restyle()
 	if _pause != null:
 		pause(false)
 		pause(true)
@@ -229,6 +239,7 @@ func tell_together(message: Dictionary) -> void:
 func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
+	_now = 0.0
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -259,6 +270,7 @@ func end_scenario() -> void:
 	_talk = null
 	_remove(_signs)
 	_signs = null
+	_looks.clear()
 	_remove(_ending)
 	_ending = null
 	_remove(_testing)
@@ -281,6 +293,9 @@ func tick(battle_time: float) -> void:
 		_talk.tick(battle_time)
 	if _testing != null:
 		_testing.tick(battle_time)
+	_now = battle_time
+	while not _looks.is_empty() and _looks[0].until <= battle_time:
+		_drop_look()
 
 
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.
@@ -372,15 +387,18 @@ func show(message: Dictionary) -> bool:
 			_talk.close_ask()
 		"goal":
 			_talk.show_goal(_goal(message))
+			_goal_sign(message)
 		"sign":
 			_sign(message)
 		"mark":
-			_talk.show_notice(_words(message.get("text", "")), look.GOLD)
+			_mark(message)
+		"look":
+			_look_there(message)
 		"trouble":
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"end":
 			_end(message)
-		"stage", "look", "paused":
+		"stage", "paused":
 			pass
 		_:
 			return false
@@ -468,6 +486,71 @@ func _sign(message: Dictionary) -> void:
 		_signs.turn_on(who, name, _colour(person.get("side", "")), to)
 
 
+# The game layer says where something is on the ground: [x, y, z]. INF without it.
+static func _spot(message: Dictionary) -> Vector3:
+	var spot = message.get("spot")
+	return Vector3(spot[0], spot[1], spot[2]) if spot is Array and spot.size() == 3 and spot.all(func(n) -> bool: return (n is float or n is int) and is_finite(n)) else Vector3.INF
+
+
+# An open goal stands where it has to be done.
+func _goal_sign(message: Dictionary) -> void:
+	if _signs == null:
+		return
+	var id := ["goal", str(message.get("goal", ""))]
+	var at := _spot(message)
+	var words := _words(message.get("text", ""))
+	if message.get("state") == "open" and at != Vector3.INF and words != "":
+		_signs.put(id, words, look.GOLD, at, false, "open")
+	else:
+		_signs.take(id)
+
+
+# Words that stay on the map. They are also said once, because the place may be anywhere.
+func _mark(message: Dictionary) -> void:
+	var words := _words(message.get("text", ""))
+	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
+	var at := _spot(message)
+	if _signs != null and at != Vector3.INF and words != "":
+		var id := ["mark", int(message.get("mark", 0))]
+		# A picture of the whole story brings those again that are there already.
+		if _signs.has(id):
+			return
+		_signs.put(id, words, ink, at)
+	_talk.show_notice(words, ink)
+
+
+func _look_there(message: Dictionary) -> void:
+	var words := _words(message.get("text", ""))
+	var at := _spot(message)
+	if _signs == null or at == Vector3.INF:
+		if words != "":
+			_talk.show_notice(words, look.ACCENT)
+		return
+	while _looks.size() >= MOST_LOOKS:
+		_drop_look()
+	_look_number += 1
+	var id := ["look", _look_number]
+	_looks.append({"id": id, "spot": at, "until": _now + LOOK_FOR * look.pace})
+	_signs.put(id, words if words != "" else look.say("look.here"), look.ACCENT, at, true, "", look.say("look.key") if _play.get("can_look", false) else "")
+
+
+func _drop_look() -> void:
+	var gone: Dictionary = _looks.pop_front()
+	if _signs != null:
+		_signs.take(gone.id)
+
+
+# To the newest place first, and with each press to the one before it.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _looks.is_empty() or not event.pressed or event.echo or event.keycode != LOOK_KEY or _signs == null or not _play.get("can_look", false) \
+			or _pause != null or _briefing != null:
+		return
+	var to: Dictionary = _looks.pop_back()
+	_looks.push_front(to)
+	said.emit({m = "look_at", spot = [to.spot.x, to.spot.y, to.spot.z]})
+	get_viewport().set_input_as_handled()
+
+
 func _ask(message: Dictionary) -> void:
 	var seats: Array = message.get("seats", [])
 	var choices := []
@@ -545,6 +628,7 @@ func _end(message: Dictionary) -> void:
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
+	_looks.clear()
 	_remove(_testing)
 	_testing = null
 	_remove(_ending)

@@ -55,11 +55,16 @@ const VALUES := {
 	"vehicles/vehicle.gd": {"Kind": ["MAXXPRO", "KOZAK", "STRYKER", "BRADLEY", "BMP", "LEOPARD", "T90"]},
 }
 
+## For showing a place. Without them a scenario is played all the same, only less conveniently.
+const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
+const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
+
 var get_game: Callable
 var tree: SceneTree
 var factions := [0, 1]
 
 var _scripts := {}
+var _has := {}            # what `_can` was asked: list of names -> whether they are all there
 var _generals := []
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
@@ -231,6 +236,29 @@ func begin() -> bool:
 ## Battle time. It stands still in a pause, and begins again when the field is cleared.
 func clock() -> float:
 	return float(game().sim_time)
+
+
+# --- Looking -----------------------------------------------------------------------------------
+
+func _can(needs: Dictionary) -> bool:
+	if not _has.has(needs):
+		_has[needs] = missing(needs, {}, []).is_empty()
+	return _has[needs]
+
+
+## How high the ground is there, 0 if the game can't say.
+func height_at(at: Vector3) -> float:
+	return float(script("world/terraces.gd").y_at(Vector3(at.x, 0.0, at.z))) if _can(HEIGHT_NEEDS) else 0.0
+
+
+func can_look() -> bool:
+	return _can(LOOK_NEEDS)
+
+
+## Turns the player's view to a place. Only when the player asks for it.
+func look_at(at: Vector3) -> void:
+	if can_look() and game() != null:
+		game().look_at_ground(Vector3(at.x, 0.0, at.z))
 
 
 # --- Units -------------------------------------------------------------------------------------

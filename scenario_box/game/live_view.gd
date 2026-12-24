@@ -987,6 +987,13 @@ func _draw_places() -> Array:
 		var at := Vector2(s.at[0], s.at[1])
 		_marks.ring(at, s.radius, NEW, 2.0)
 		words.append({"at": _marks.on_ground(at), "text": s.says})
+	# Where a player who calls the host was looking. It comes from their computer, so its shape is looked at once more.
+	var calls = _picture.get("others", {}).get("calls") if _picture.get("others") is Dictionary else null
+	for c in calls if calls is Array else []:
+		if c is Dictionary and _land.map_data.is_point(c.get("at")):
+			var at: Vector2 = _land.map_data.point(c.at)
+			_marks.ring(at, _pixels(at, 26.0), NEW, 3.0)
+			words.append({"at": _marks.on_ground(at), "text": _look.plain(c.get("name", ""), 32)})
 	return words
 
 

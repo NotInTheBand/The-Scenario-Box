@@ -1553,6 +1553,7 @@ var sheet: Control:
 
 
 func _chip(spot: String) -> bool:
+	await t.still()
 	var chip: Variant = sheet._find_chip(sheet.now(), spot)
 	if chip == null:
 		return false
@@ -2415,6 +2416,16 @@ func _roles() -> void:
 	await t.push(say("seat.add_group"))
 	await _take("First platoon")
 	ok("a group is given to the role", mission.entry("groups.first_platoon").seat == mission.name_of(id))
+	# The check comes while the button is held down.
+	mission.change(id, {"if_empty": "ai"})
+	var press: Vector2 = t.button(say("seat.add_choice")).get_global_rect().get_center()
+	await t.move_to(press)
+	await t.press(press, true)
+	await t._wait(0.6)
+	await t.press(press, false)
+	ok("a button that is held down for long still works", w._sheet != null)
+	w._drop_sheet()
+	w.undo()
 	await t.push(say("seat.add_choice"))
 	await _answer_with("They bring")
 	await _answer_with("A medic")

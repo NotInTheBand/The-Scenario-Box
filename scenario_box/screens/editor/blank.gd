@@ -191,6 +191,13 @@ func _open(near: Rect2, hint: String) -> void:
 var _near := Rect2()
 
 
+## The blank lies somewhere else now, because the sentence around it was laid out anew.
+func move_to(near: Rect2) -> void:
+	if is_open():
+		_near = near
+		_lay_out()
+
+
 func _foot(text: String, press: Callable) -> void:
 	_find.get_parent().get_node("Foot").add_child(parts.button(text, press))
 

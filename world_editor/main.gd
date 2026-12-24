@@ -36,6 +36,9 @@ func _ready() -> void:
 		return get_tree().quit(1)
 	editor.closed.connect(get_tree().quit)
 	editor.open()
+	if options.has("check"):
+		_tries = preload("res://self_check.gd").new()
+		return _tries.run(self, options.check)
 	_offer_to_bring()
 	if options.has("try") and ResourceLoader.exists("res://tries.gd"):
 		_tries = load("res://tries.gd").new()
@@ -49,6 +52,7 @@ func start() -> bool:
 	if not (words is Dictionary and ours is Dictionary and list is Dictionary) or _part("screens/look.gd") == null:
 		return false
 	_words = words.merged(ours, true)
+	_words["map.saved.done"] = _say("saved.with_game" if home.game != "" else "saved.no_game")
 	_words["map.start.about"] = _say("start.about") + "\n" + _where()
 	var look: RefCounted = _part("screens/look.gd").new()
 	look.words = _words
@@ -136,9 +140,22 @@ func _offer_to_bring() -> void:
 		[_say("bring.no"), Callable()]])
 
 
+func _how_to_play() -> void:
+	var w: CanvasLayer = editor.window
+	var saved: bool = w.is_saved()
+	var text := _say("play.first_save") if not saved else ""
+	text += _say("play.with_game" if home.game != "" else "play.no_game", {"name": w.files.words(w.desk.edits.scenario.get("title", ""))})
+	var answers := [[w._say("close"), Callable()]]
+	if not saved:
+		answers.push_front([w._say("top.save"), w.save])
+	w.ask_people(_say("play.title"), text, answers)
+
+
 # --- The 3D view
 
 func _said(message: Dictionary) -> void:
+	if message.m == "play":
+		return _how_to_play()
 	if message.m == "walk":
 		var edits: RefCounted = editor.edits()
 		walk.use(edits, editor.stage())

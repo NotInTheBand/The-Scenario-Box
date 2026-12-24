@@ -5,7 +5,12 @@ talks, goals and triggers. It is the same editor as in The Scenario Box, a mod f
 
 HOW TO START
   Unpack the whole folder first, then {start}
-{warning}
+{warning}  "How to.html" shows with pictures how to make and save a first mission.
+
+BUILDING WITH CLAUDE
+  Double-click "Claude helper.mcpb" once and press Install in the Claude app. Then open a mission here,
+  press "Claude" at the top and turn it on. "How to.html" says what to do if that doesn't work.
+
 WHAT YOU NEED TO KNOW
   - Playing a mission needs Defilade with The Scenario Box. If Defilade is on this PC, missions that
     you save here are in the game's list under Scenarios.

@@ -257,6 +257,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 	desk.chosen_changed.emit()
 	# The chip may be gone after that: its place is what counts.
 	var near := chip_rect(spot, chip)
+	_follow.call_deferred(spot)
 	if bit.kind == "condition":
 		ask_word("conditions", near, func(entry: Dictionary) -> void:
 			mission.put_in(trigger, spot, entry)
@@ -274,6 +275,14 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 			mission.put_in(trigger, spot, value)
 		if and_next:
 			next_blank(step), not bit.field in must, window.blanks_for(bit.kind, bit.field, tell.about(word, part) if word != "" else {}), str(bit.field))
+
+
+# The lines were just built anew and have their places only a frame later.
+func _follow(spot: String) -> void:
+	await get_tree().process_frame
+	var chip: Variant = _find_chip(now(), spot)
+	if chip != null:
+		window.blank.move_to(chip.get_global_rect())
 
 
 func chip_rect(spot: String, chip: Variant = null) -> Rect2:
@@ -340,8 +349,11 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 		for n in ready.get("own_steps", {}) if not ready.get("soon", false) else {}:
 			all.append([{"use": str(n)}, str(ready.own_steps[n].get("menu", n)), str(ready.own_steps[n].get("says", "")).get_slice(". ", 0), say("under.ready")])
 		under += [say("under.own"), say("under.ready")]
-	all.sort_custom(func(a: Array, b: Array) -> bool: return under.find(a[3]) < under.find(b[3]))
-	window.blank.choose_from(near, all, say("list.find_word"), func(word: Variant) -> void:
+	# Only the headings are put in order. Below them it stays as in the word list, where the usual ones come first.
+	var sorted := []
+	for heading in under:
+		sorted.append_array(all.filter(func(one: Array) -> bool: return one[3] == heading))
+	window.blank.choose_from(near, sorted, say("list.find_word"), func(word: Variant) -> void:
 		done.call(fresh(word, part) if word is String else word.duplicate()))
 
 

@@ -25,7 +25,11 @@ func run(the_main: Node, folder: String) -> void:
 	OS.add_logger(catcher)
 	DirAccess.make_dir_recursive_absolute(out)
 	w = main.editor.window
+	if main.options.has("how-to"):
+		await _how_to()
+		return main.get_tree().quit(0 if catcher.errors.is_empty() else 1)
 	await _bring()
+	await _first_time()
 	await _example()
 	await _view()
 	await _new_land()
@@ -95,6 +99,55 @@ func _bring() -> void:
 	ok("only data is copied", not FileAccess.file_exists(main.home.folder.path_join("mine/old_one/main.gd")))
 	ok("and it is not offered again", main.home.left_behind(main.own).is_empty())
 	await picture("2-start")
+
+
+# Where somebody new to it got stuck or was sent the wrong way.
+func _first_time() -> void:
+	w.open_file("res://example", "commander_riker", true)
+	await until(func() -> bool: return not w.desk.survey.is_empty())
+	var left := [false]
+	w._ask_leave(func() -> void: left[0] = true)
+	ok("an example that was only looked at is left without a question", left[0] and w._sheet == null)
+	w.set_work("mission")
+	w.new_entry("triggers")
+	await wait(0.3)
+	var sheet: Control = w._mission_sheet
+	var id: String = sheet.id
+	sheet.next_blank("when")
+	ok("the list of conditions opens", await until(func() -> bool: return w.blank.is_open(), 2.0))
+	await wait(0.2)
+	var under: Rect2 = sheet.chip_rect("when")
+	ok("under the blank and not over it", w.blank._over.get_child(0).get_global_rect().position.y >= under.end.y)
+	var names: Array = w.blank._all.map(func(one: Array) -> String: return one[1])
+	ok("with the usual ones first", names.find("Is gone") < names.find("Notices an enemy"))
+	w.blank.close()
+	w._helper.pressed.emit()
+	ok("the sheet about Claude opens", w._helper_panel.box.visible)
+	w._escape()
+	ok("and Escape closes it", not w._helper_panel.box.visible and w._mission_sheet.visible)
+	w.check()
+	w._walk_or_back()
+	ok("an unfinished trigger doesn't hold up the 3D view", w._sheet == null and await until(func() -> bool: return w.mode == "walking"))
+	ok("and the list of triggers doesn't lie over it", not w._mission_sheet.visible)
+	w._walk_or_back()
+	await until(func() -> bool: return w.mode == "map")
+	main.editor.edits().remove([id])
+	w.play_it()
+	var offers: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == w._say("top.save"))
+	ok("Play it offers to save", offers.size() == 1)
+	offers[0].pressed.emit()
+	ok("and saves", await until(func() -> bool: return w.is_saved()))
+	ok("in words that fit this program", w._toast_text.text == main._say("saved.with_game"))
+	main.get_window().mode = Window.MODE_WINDOWED
+	main.get_window().size = Vector2i(1366, 740)
+	w.dry_run()
+	await wait(0.4)
+	var out_of: Array = w.dry._let.filter(func(b: Button) -> bool: return b.get_global_rect().end.x > w.dry.get_global_rect().end.x + 1.0)
+	ok("in a small window every button of the dry run can be reached", w.mode == "dry" and out_of.is_empty())
+	await picture("2-small-dry-run")
+	w.leave_dry_run()
+	main.get_window().size = Vector2i(1600, 900)
+	await wait(0.2)
 
 
 func _example() -> void:
@@ -212,3 +265,74 @@ func _unknown() -> void:
 	w._start_walk()
 	ok("and has no 3D view", await until(func() -> bool: return w._sheet != null) and w.mode == "map")
 	await picture("12-unknown")
+
+
+# --- The pictures of the page "How to"
+
+func _how_to() -> void:
+	w._drop_sheet()
+	main.get_window().mode = Window.MODE_WINDOWED
+	main.get_window().size = Vector2i(1280, 720)
+	await wait(0.3)
+	w.show_start()
+	await _shot("1-open", _button("Commander Riker"))
+	w.open_file("res://example", "commander_riker", true)
+	await until(func() -> bool: return not w.desk.survey.is_empty())
+	w.set_work("mission")
+	w.desk.take_tool("groups", "rifles")
+	await wait(0.2)
+	var at: Vector2 = w.view.get_global_rect().position + Vector2(210, 330)
+	await pull(at, at)
+	await _shot("2-units", Rect2(at - Vector2(34, 30), Vector2(68, 74)), _button(w._say("tool.groups.rifles")))
+	w.desk.choose([])
+	w.new_entry("triggers")
+	await wait(0.2)
+	var id: String = w._mission_sheet.id
+	main.editor.edits().change(id, {"name": "Corrin is ours", "when": {"holds": "corrin", "side": "west"}, "do": [{"talk": main.editor.edits().scenario.talks.keys()[0]}, {"wait": "0:05"}]})
+	await wait(0.3)
+	w._mission_sheet.id = id
+	await _shot("3-trigger", w._mission_sheet.now().get_global_rect().grow_side(SIDE_RIGHT, -w._mission_sheet.now().size.x * 0.4).grow_side(SIDE_BOTTOM, -w._mission_sheet.now().size.y * 0.5))
+	main.editor.edits().change(id, {"when": null})
+	await wait(0.8)
+	await _shot("4-check", w._problem_box.get_global_rect())
+	main.editor.edits().undo()
+	await wait(0.8)
+	w.set_work("mission")
+	w.desk.take_layer("groups")
+	w.save()
+	await wait(0.3)
+	await _shot("5-save", _button(w._say("top.save")))
+	w.play_it()
+	await wait(0.3)
+	await _shot("6-play", Rect2())
+	w._drop_sheet()
+	w.link.turn_on()
+	w._helper_panel.box.visible = true
+	w._helper_panel.fill()
+	await wait(0.4)
+	await _shot("7-claude", w._helper.get_global_rect())
+
+
+func _button(text: String) -> Rect2:
+	for b in w.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and (b.text == text or b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)):
+			return b.get_global_rect()
+	return Rect2()
+
+
+## A picture with rings around what the text beside it is about.
+func _shot(name: String, first: Rect2, second := Rect2()) -> void:
+	var over := CanvasLayer.new()
+	over.layer = 120
+	var rings := Control.new()
+	rings.draw.connect(func() -> void:
+		for r: Rect2 in [first, second]:
+			if r.has_area():
+				rings.draw_rect(r.grow(5), Color("ffb347"), false, 4.0, true))
+	over.add_child(rings)
+	main.add_child(over)
+	w._toast_left = 0.01
+	await wait(0.4)
+	await RenderingServer.frame_post_draw
+	main.get_viewport().get_texture().get_image().save_jpg(out.path_join(name + ".jpg"), 0.85)
+	over.queue_free()

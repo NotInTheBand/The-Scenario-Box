@@ -173,6 +173,7 @@ var _since_kept := 0.0
 var _unkept := false
 var _mission_errors := -1          # how many mistakes keep the mission from being played. -1: has to be counted again
 var _never_saved := false
+var _is_copy := false              # of an example, so without a change of the maker's there is nothing to lose
 var _ask := 0
 var _waiting_survey := false
 var _built := {}
@@ -623,6 +624,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	_held = []
 	first_steps.begin()
 	_never_saved = not saved
+	_is_copy = false
 	_unkept = not saved
 	_mission_errors = -1
 	_built = {}
@@ -693,6 +695,7 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	if copy:
 		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
+	_is_copy = copy
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
@@ -877,12 +880,15 @@ func keep() -> void:
 
 var _keep_failed := false
 
+var _map_errors := 0             # those of `found` that are about the map itself
+
 
 func check() -> void:
 	found = checker.check(desk.edits.scenario, desk.survey)
 	for id in _built:
 		if _built[id].state == "refused" and desk.entry(id) != null:
 			found.push_front({"level": "error", "id": id, "text": str(_built[id].get("why", ""))})
+	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _mission_found()
 		_mission_errors = _errors_in(more)
@@ -2477,6 +2483,8 @@ func _escape() -> void:
 		_close_menu()
 	elif stop_picking():
 		pass
+	elif _helper_panel.box.visible and hand.doing == "" and desk.tool.layer == "":
+		_helper_panel.box.visible = false
 	elif in_field() and hand.stop():
 		_show_hint()
 	elif in_field() and _mission_sheet.visible:
@@ -2849,6 +2857,10 @@ func _ask_leave(then: Callable) -> void:
 	if desk.edits == null or is_saved():
 		then.call()
 		return
+	if _is_copy and desk.edits.is_saved() and _mission_sheet.unfinished().is_empty():
+		_dropping = files.kept_file()       # an example that was only looked at
+		then.call()
+		return
 	ask_people(_say("leave.title"), _say("leave.text" if _mission_sheet.unfinished().is_empty() else "leave.text_script"), [
 		[_say("top.save"), save.bind(then)],
 		[_say("leave.drop"), func() -> void:
@@ -3211,7 +3223,8 @@ func _walk_or_back() -> void:
 		said.emit({"m": "back"})
 		return
 	check()
-	if found.any(func(f: Dictionary) -> bool: return f.level == "error"):
+	# A trigger that isn't finished keeps nothing from being built.
+	if _map_errors > 0:
 		_problem_box.visible = true
 		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), Callable()], [_say("walk.anyway"), _start_walk]])
 	else:
@@ -3220,6 +3233,8 @@ func _walk_or_back() -> void:
 
 func _start_walk() -> void:
 	keep()
+	if _mission_sheet.visible:
+		desk.take_layer("groups")            # or the list of triggers would lie over the view
 	_built = {}
 	_land_shown = _land_drawn()
 	_again.visible = false

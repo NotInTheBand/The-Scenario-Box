@@ -6,6 +6,7 @@ extends Control
 ## the run begins anew and is played up to that time, and it comes out the same each time.
 
 const BUDGET := 12           # thousandths of a second in a picture
+const HIGH := 196
 const SPEEDS := [1, 4, 16]
 const REACTS := 1.5          # seconds until a trigger has surely heard of something
 const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
@@ -70,14 +71,21 @@ func _say(key: String, values := {}) -> String:
 
 
 func setup() -> void:
-	custom_minimum_size.y = 196
+	custom_minimum_size.y = HIGH
 	var back: PanelContainer = parts.sheet("top")
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var all: VBoxContainer = look.column(4)
 	back.add_child(parts.padded(all, 14, 10, 14, 8))
+	# In a narrow window what can happen gets a line of its own.
+	var both := HFlowContainer.new()
+	both.add_theme_constant_override("h_separation", 8)
+	both.add_theme_constant_override("v_separation", 6)
+	all.add_child(both)
 	var row: HBoxContainer = look.row(8)
-	all.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(row)
+	both.sort_children.connect(_make_room.bind(both), CONNECT_DEFERRED)
 	_start = parts.button(_say("start"), to_start, "", _say("start_tip"))
 	_play = parts.button(_say("play"), func() -> void: play(not playing), "", _say("play_tip"))
 	_play.custom_minimum_size.x = 72
@@ -90,9 +98,8 @@ func setup() -> void:
 	_clock.custom_minimum_size.x = 76
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(_clock)
-	var room: Control = look.gap()
-	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(room)
+	row = look.row(8)
+	both.add_child(row)
 	var label: Label = look.label(_say("let"), 14, look.SOFT)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
@@ -129,6 +136,12 @@ func setup() -> void:
 	below.size_flags_vertical = Control.SIZE_FILL
 	below.custom_minimum_size.y = 230
 	side.add_child(below)
+
+
+func _make_room(rows: HFlowContainer) -> void:
+	var high := HIGH + 40.0 * maxi(rows.get_line_count() - 1, 0)
+	if custom_minimum_size.y != high:
+		custom_minimum_size.y = high
 
 
 # --- Beginning and ending ------------------------------------------------------------------------
@@ -681,7 +694,7 @@ func _x_of(t: float) -> float:
 
 
 func _draw_time() -> void:
-	if run == null:
+	if run == null or _time.size.x < 100.0:      # not laid out yet, and no step would be wide enough below
 		return
 	var font: Font = look.font(480)
 	var y := 42.0

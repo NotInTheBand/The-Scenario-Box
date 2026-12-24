@@ -643,6 +643,11 @@ func _beside(who: Array, order: Dictionary, together: bool) -> Dictionary:
 	return out
 
 
+## The same for units.gd, for a group that is taken away or joined to another and may come back.
+func as_before(n: String) -> Array:
+	return _as_before(n) if mode.engine().about_group(n).get("is") == "here" else []
+
+
 # Ordinary actions that lead back to how a group is led now.
 func _as_before(n: String) -> Array:
 	var now: Dictionary = mode.engine().about_group(n)

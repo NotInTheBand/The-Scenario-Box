@@ -30,6 +30,7 @@ var field
 var hand                          # game/hand_of_host.gd
 
 var _mentions                     # edit/mentions.gd
+var _units_then := {}             # the same for one that had been set apart from that group before
 var _joined := {}                 # group that went into another -> its "units" until then
 var _split_off := {}              # group that was made out of a part of another -> that one
 
@@ -60,6 +61,7 @@ func missing() -> Array:
 ## A new battle has begun.
 func begin() -> void:
 	_joined = {}
+	_units_then = {}
 	_split_off = {}
 	hand.begin()
 
@@ -670,7 +672,8 @@ func _hulls(units: Array) -> int:
 	return units.filter(func(u): return not field.is_man(u)).size()
 
 
-## Into a vehicle at once, without walking there. Who finds no seat stays where he is.
+## Into a vehicle at once, without walking there. Who finds no seat stays where he is. `again` is only for undo: they sat there
+## before, so their orders go on, and if somebody else has the seat by now the rest is taken back all the same.
 func act_board(a: Dictionary) -> Dictionary:
 	var men := things(a.who).filter(field.is_man)
 	var into := things([a.vehicle]).filter(func(u): return not field.is_man(u))
@@ -688,8 +691,8 @@ func act_board(a: Dictionary) -> Dictionary:
 	field.board(men, into, true)
 	var seated := men.filter(func(m): return is_instance_valid(m.carrier))
 	if seated.is_empty():
-		return _no("There is no free seat.")
-	for n in _by_group(a.who):
+		return _no("There is no free seat.") if not a.get("again", false) else _yes("Somebody else has their seats", [])
+	for n in _by_group(a.who) if not a.get("again", false) else {}:
 		if battle._groups[n].owner == "ai":
 			battle._give_to_ai(n, battle._groups[n].aim)
 		elif battle._orders.has(n):
@@ -779,6 +782,7 @@ func act_remove(a: Dictionary) -> Dictionary:
 		text += ". Undo can't bring back %s" % ("a vehicle of this kind" if gone.size() == 1 else "%d of the vehicles" % gone.size())
 	var undo := []
 	var whole := []
+	var led := []                  # what they were doing goes on after undo
 	for n in by:
 		if by[n].all(func(u): return u in gone):
 			if _is_whole(n, by[n]):
@@ -789,6 +793,8 @@ func act_remove(a: Dictionary) -> Dictionary:
 		elif _is_whole(n, by[n]):
 			undo.append(_return_of(n))
 			whole.append(n)
+			if mode.control != null:
+				led.append_array(mode.control.as_before(n))
 		else:
 			var g: Dictionary = battle._groups[n]
 			# They come back as a group of their own, joined to the old one.
@@ -803,7 +809,7 @@ func act_remove(a: Dictionary) -> Dictionary:
 			hand.remove(by[n])
 			_leave(g, by[n])
 	_take_away(whole)
-	return _yes(text, undo + seats if not undo.is_empty() else [])
+	return _yes(text, undo + seats + led if not undo.is_empty() else [])
 
 
 # The actions that seat everybody again who rides in one of these, or is one of these and rides. Whoever drives stays out of it.
@@ -815,7 +821,7 @@ func _seats(units: Array) -> Array:
 				var car: String = hand.number(m.carrier)
 				if not hand.number(m) in by.get_or_add(car, []):
 					by[car].append(hand.number(m))
-	return by.keys().map(func(car): return {"a": "board", "who": by[car], "vehicle": car})
+	return by.keys().map(func(car): return {"a": "board", "who": by[car], "vehicle": car, "again": true})
 
 
 # Whole groups, and their entries if the host made them and nothing in the story names them. All at once, because each
@@ -873,7 +879,9 @@ func act_split(a: Dictionary) -> Dictionary:
 		_write_units(old, all)
 		_joined.erase(n)
 	else:
+		entry.units = _units_then.get(n, entry.units)
 		_split_off[n] = old
+	_units_then.erase(n)
 	for x in ["players", "seat"]:
 		if battle.scenario().groups[old].has(x):
 			entry[x] = battle.scenario().groups[old][x]
@@ -904,10 +912,14 @@ func act_join(a: Dictionary) -> Dictionary:
 			return _no("Somebody with a name leads their own group. Choose that one first.")
 	var undo := []
 	for n in names.slice(1):
-		if _split_off.get(n) != names[0]:       # or they are in its "units" anyway
+		if _split_off.get(n) == names[0]:       # they are in its "units" anyway
+			_units_then[n] = battle.scenario().groups[n].get("units", [])
+		else:
 			_joined[n] = battle.scenario().groups[n].get("units", [])
 			_write_units(names[0], battle.scenario().groups[names[0]].get("units", []) + _joined[n])
 		undo.append({"a": "split", "name": n, "who": _of(n).map(func(u): return hand.number(u))})
+		if mode.control != null:
+			undo.append_array(mode.control.as_before(n))
 		_move_over(battle._units(n).duplicate(), battle._groups[n], first)
 		for u in battle._units(names[0]):
 			if is_instance_valid(u):

@@ -17,6 +17,13 @@ const WORDS := {
 		"goal": {"takes": "text", "with": {"side": "side"}, "sentence": "give {side} a new goal: {goal}", "menu": "New goal", "under": "Goals"},
 	},
 }
+## How the ready-made steps read in a trigger.
+const READY_STEPS := {
+	"fall_back": "{who} fall back to {to} under smoke",
+	"raise_alarm": "{who} warn {other} of {enemy} after {after}",
+	"counter_attack": "{first} or {second} attack {at}, whoever is nearer",
+	"guard_person": "{who} stay at {near}",
+}
 ## What is offered, most used first. "who" becomes the units it is about, "others" the side against them, "own" their side.
 const WHENS := {
 	"sees": {"notices": "who", "what": null},
@@ -67,9 +74,19 @@ const MAY_BE_EMPTY := ["what", "from"]
 
 ## The word list with ours in it, for tell.gd.
 static func with_our_words(words: Dictionary) -> Dictionary:
-	var out := words.duplicate()
+	var out := with_sentences(words)
 	for part in WORDS:
 		out[part] = words.get(part, {}).merged(WORDS[part])
+	return out
+
+
+## Only the sentences, for triggers that are there already.
+static func with_sentences(words: Dictionary) -> Dictionary:
+	var out := words.duplicate()
+	out["ready"] = words.get("ready", {}).duplicate(true)
+	for n in READY_STEPS:
+		if out.ready.get("own_steps", {}).has(n):
+			out.ready.own_steps[n]["sentence"] = READY_STEPS[n]
 	return out
 
 
@@ -175,7 +192,7 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 	if step.has("bring"):
 		var n := "new_group_%d" % with.get("groups", {}).size()
 		var units: Array = step.bring if step.bring is Array else [step.bring]
-		with.get_or_add("groups", {})[n] = {"side": step.side, "units": units, "at": step.at, "waits": true}
+		with.get_or_add("groups", {})[n] = {"side": step.side, "units": units, "at": step.at.slice(0, 2) if step.at is Array else step.at, "waits": true}
 		do.append({"send": n, "anew": true} if again else {"send": n})
 		if step["do"] != "stop":
 			do.append({"order": n, "do": step["do"], "place": step.place})

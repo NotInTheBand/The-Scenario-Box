@@ -567,7 +567,7 @@ func test_orders_about_units_that_move() -> void:
 	var all: Dictionary = o[0].scenario()
 	same(all.places.size(), before + 2, "one place for each group they go to")
 	same(all.places[all.events[did.made[0]]["do"][0].place].around, "platoon", "it moves with them")
-	check(o[0].events()[did.made[0]].then.contains("where"), o[0].events()[did.made[0]].then)
+	check(o[0].events()[did.made[0]].then.contains("the position of"), o[0].events()[did.made[0]].then)
 	var back: Dictionary = quick.draft_of(all.events[did.made[0]], all)
 	same([back.do[0].place, back.do[1].fire, back.do[2].place], [quick.NEAR + "platoon", quick.NEAR + "platoon", "$where_they_are"], "and can be changed")
 	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok and o[0].scenario().places.size() == before, "nothing is left")
@@ -582,6 +582,19 @@ func test_handing_over_and_names_with_an_at() -> void:
 	check(did.ok, "a group without a seat, and a button with an at: %s" % did.get("why", ""))
 	var back: Dictionary = quick.draft_of(o[0].scenario().events[did.made[0]], o[0].scenario())
 	same(back.do, [{"owner": "platoon", "to": "player"}], "changed later it is one step again")
+
+
+func test_all_usual_ones_are_on_the_screen() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var tab: Dictionary = part("screens/gods_eye/triggers.gd").get_script_constant_map()
+	for pair in [[quick.WHENS, tab.WHEN_GROUPS], [quick.THENS, tab.THEN_GROUPS]]:
+		var shown := []
+		for title in pair[1]:
+			shown.append_array(pair[1][title])
+		var all: Array = pair[0].keys()
+		shown.sort()
+		all.sort()
+		same(shown, all, "each once")
 
 
 func test_another_when_leaves_no_step_without_its_place() -> void:

@@ -7,6 +7,7 @@ extends RefCounted
 
 const REINS_EVERY := 1.0             # seconds between two lists of who can't be led
 const SAY_AGAIN := 20.0             # seconds before a guest reads once more that somebody isn't theirs to lead
+const LED_EVERY := 20.0             # seconds until the same player reads again that the host leads units of theirs
 const LATE := 5.0                    # seconds after which the host reads that somebody gets the story late
 const HEAVY := 250                   # men and vehicles together from which joined players see the battle late
 const MOST_NUMBERS := 2000
@@ -30,6 +31,7 @@ var _ever := false                   # the others have heard of it in this battl
 var _written := {}                   # places and people as everybody has them in their file
 var _due := {}                       # id -> seconds until the next look at whom they can't lead
 var _told := {}                      # id -> the last list of units they can't lead
+var _led := {}                       # id -> {"units", "wait": [seconds, seconds]}: groups of theirs that the host leads now, as they have heard it
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
@@ -51,6 +53,7 @@ func end() -> void:
 	_written = {}
 	_due = {}
 	_told = {}
+	_led = {}
 	_full = {}
 	_said = 0.0
 	_reins = {}
@@ -101,6 +104,7 @@ func tick_host(seconds: float, here: Dictionary) -> void:
 		if not here.has(id):
 			_due.erase(id)
 			_told.erase(id)
+			_led.erase(id)
 	# Going through 500 men and vehicles takes half a millisecond, so only one player gets their turn in a frame.
 	var turn := 0
 	for id in here:
@@ -116,6 +120,23 @@ func tick_host(seconds: float, here: Dictionary) -> void:
 	if message != _told.get(turn, {"m": "reins", "men": "", "vehicles": ""}):
 		story.tell(turn, message)
 		_told[turn] = message
+	if _used and battle.has_method("borrowed"):
+		_tell_led(turn, battle.borrowed(here[turn]))
+
+
+# Otherwise their men seem to walk off by themselves, or not to shoot any more. `now`: group -> whether it holds its fire.
+func _tell_led(id: int, now: Dictionary) -> void:
+	var l: Dictionary = _led.get_or_add(id, {"units": {}, "wait": [0.0, 0.0]})
+	for i in 2:
+		l.wait[i] -= REINS_EVERY
+	var fresh := now.keys().filter(func(n): return not l.units.has(n) or now[n] and not l.units[n])
+	if not fresh.is_empty():
+		var quiet := fresh.any(func(n): return now[n])
+		if l.wait[int(quiet)] > 0.0:
+			return                       # said when the time is up, if it is still so
+		story.tell(id, {"m": "eye_led", "quiet": quiet})
+		l.wait[int(quiet)] = LED_EVERY
+	l.units = now
 
 
 ## Who may lead what isn't what it was. Several changes at once make one list.

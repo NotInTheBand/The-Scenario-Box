@@ -1381,3 +1381,24 @@ func test_eye_numbers() -> void:
 	for i in 50:
 		var list := range(300).filter(func(_n): return randf() < 0.4)
 		is_true(eye.in_full(eye.in_short(list)) == list, "any list")
+
+
+# So much at once that the line starts over: what has to go from the others' screens still goes.
+func test_eye_line_starts_over() -> void:
+	var e := eyes([2]); var g: Dictionary = e.guests[2]
+	e.eye.showed(true, false); e.story.pass_on({"m": "goal", "to": "everyone", "goal": "eye_goal_1", "state": "open", "text": "x"}); run_eyes(e, 3.0)
+	all[2].lobby.slow = [3.0, 4.0]
+	for i in 60: e.story.pass_on({"m": "card", "to": "everyone", "text": "long words ".repeat(50)})
+	e.story.pass_on({"m": "goal", "to": "everyone", "goal": "eye_goal_1", "state": "gone"}); e.eye.showed(false, false)
+	for i in 400: e.story.pass_on({"m": "card", "to": "everyone", "text": "long words ".repeat(50)})
+	run_eyes(e, 90.0)
+	is_true({"m": "eye", "on": false, "used": false} in g.seen, "the host isn't in there any more")
+	is_true(g.seen.any(func(m): return m.m == "goal" and m.state == "gone"), "and the goal is gone")
+	free_eyes(e)
+
+
+func test_eye_end() -> void:
+	var e := eyes([2, 3])
+	e.eye.showed(true, true); e.story.pass_on({"m": "end", "to": "everyone", "result": "won"}); run_eyes(e, 3.0)
+	is_true([2, 3].all(func(i): return e.guests[i].seen.any(func(m): return m.m == "end" and m.helped)), "the closing screen says that the host changed the battle")
+	free_eyes(e)

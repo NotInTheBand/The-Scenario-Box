@@ -268,6 +268,10 @@ static func _take_new(made: Dictionary, raw: Dictionary, live: Dictionary) -> vo
 				if part == "groups":
 					made.groups[n].erase("counted_in")
 					_name_points(made, made.groups[n].get("order"))
+			elif part == "groups":           # somebody in it got a name
+				var named: Array = live.groups[n].get("people", []).filter(func(p): return not p in raw.groups[n].get("people", []))
+				if not named.is_empty() and made.groups.has(n):
+					made.groups[n]["people"] = made.groups[n].get("people", []) + named
 		# What the host took away stays away.
 		for n in raw.get(part, {}):
 			if part == "events" and live.has(part) and not live[part].has(n) and made[part].has(n):

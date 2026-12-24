@@ -68,6 +68,7 @@ Try it with `dev/screens/gods_eye.tscn`.
 | `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
 | `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
 | `board` | Seats men in a vehicle at once |
+| `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
 | `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
 
 - `who` holds groups, `"#412"` for a man and `"#v7"` for a vehicle. Who comes back has a new number, and the old one still finds them.

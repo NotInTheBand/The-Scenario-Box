@@ -181,7 +181,7 @@ func start(message: Dictionary) -> void:
 	is_ = Is.OPEN
 	set_process(true)
 	set_process_unhandled_input(true)
-	told.emit({"m": "walking", "half": float(_field.game().arena.half)})
+	told.emit({"m": "walking", "half": float(_field.game().arena.half), "follows": land.get("follows") == true})
 	for x in all:
 		_built(x)
 
@@ -654,8 +654,9 @@ func _put(double: bool) -> void:
 	if _tool.layer == "changes":
 		return _change_house()
 	var e := _in_hand()
-	# An outline needs to be seen from above, and it shows only once the map is built again.
-	if map_data.shape_of(_tool.layer, e) == "area":
+	# The land belongs to the window's hand, which first copies what the map's code made. Without that, one drawn road would take
+	# the place of all others.
+	if str(_tool.layer).begins_with("country."):
 		told.emit({"m": "problem", "text": "Go back to the map to draw this."})
 		return
 	if map_data.shape_of(_tool.layer, e) != "line":
@@ -682,7 +683,7 @@ func _finish_line() -> void:
 
 
 func _add(e: Dictionary) -> void:
-	var most: int = int(map_data.w.starts[1]) if _tool.layer == "country.starts" else int(map_data.limits.get(_tool.layer.trim_prefix("country."), 100))
+	var most := int(map_data.limits.get(_tool.layer, 100))
 	if map_data.layer_in(edits.scenario, _tool.layer).size() >= most:
 		told.emit({"m": "problem", "text": "There is no more room: a map can have at most %d of these." % most})
 		return

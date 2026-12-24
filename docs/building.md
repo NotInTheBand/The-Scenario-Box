@@ -34,7 +34,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, ruins and craters, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
-4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes and triggers. Esc leads back.
+4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. After a change to the land, "Build it again" shows the new ground from the same spot. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
 
@@ -76,6 +76,10 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
 **Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
+
+**Sounds and faces** has the music, the recordings and the pictures of a mission. Files come in with **Add files**, or by dropping `.ogg`, `.png` and `.jpg` files onto the window. The mission is saved first, because the files go into its folder. A recording finds its line by its name: `bridge_taken_2.ogg` is the second line of the talk "Bridge taken". **Copy the lines to record** puts every line that has no recording yet into the clipboard, with the name its file should get, for whoever speaks them. The loudspeaker beside a line in **Talks** and in the **Briefing**, or in the panel of an ending, chooses a recording by hand, and a person or a role gets a face in its panel. Music starts at a moment of the mission or from a trigger. A file that something uses can't be deleted, and a copy of a mission takes its files along.
+
+**Still open:** other kinds of sound files have to be turned into `.ogg` elsewhere, for example with Audacity.
 
 ## 6. With Claude
 

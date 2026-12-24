@@ -756,9 +756,12 @@ func about(n: String) -> Dictionary:
 	var order: Dictionary = now.order
 	if mine.get("wait", 0.0) > 0.0:
 		order = {"do": "wait", "seconds": ceilf(mine.wait)}
+	var rides: bool = mode.units != null and mode.units.has_method("rides_in") and mode.units.rides_in(n)
+	if rides:
+		order = {"do": "arrive"}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by),
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else "On the way in. Hold Shift to say what they do afterwards",
 		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
 
 
@@ -796,6 +799,9 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
 		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
+	var ride: String = mode.units.about_the_ride(n) if mode.units != null and mode.units.has_method("about_the_ride") else ""
+	if ride != "":
+		return ride
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"

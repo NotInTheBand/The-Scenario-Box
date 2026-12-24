@@ -118,6 +118,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	text.text_submitted.connect(func(_t: String) -> void: _new_line(i + 1))
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
+	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))
 	var before := _said_before(all, i)
 	var up: Button = parts.button("", func() -> void: _swap(before, i), "up", say("menu.up"))
 	up.disabled = before < 0

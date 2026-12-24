@@ -380,6 +380,12 @@ class Sign extends Control:
 				draw_rect(Rect2(2.5, 2.5, 13, 13), Color(colour, 0.6), false, 1.4)
 				if kind == "box_on":
 					_line([[5, 9], [8, 12], [13, 5.6]], 2.0)
+			"sound":
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 7), Vector2(5, 7), Vector2(9, 3.4), Vector2(9, 14.6), Vector2(5, 11), Vector2(2, 11)]), colour)
+				draw_arc(Vector2(9.4, 9), 3.2, -0.9, 0.9, 10, colour, 1.4, true)
+				draw_arc(Vector2(9.4, 9), 6.2, -0.9, 0.9, 12, colour, 1.4, true)
+			"play":
+				draw_colored_polygon(PackedVector2Array([Vector2(5, 3), Vector2(15, 9), Vector2(5, 15)]), colour)
 			"plus":
 				_line([[9, 3], [9, 15]]); _line([[3, 9], [15, 9]])
 			"minus":

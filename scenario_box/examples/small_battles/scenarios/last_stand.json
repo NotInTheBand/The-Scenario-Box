@@ -6,7 +6,7 @@
   "minutes": 10,
   "tried_with": [],
   "needs": [],
-  "note": "Shows attacks in waves, an optional goal, and help that arrives. The map needs a building in the middle that can be defended from all sides. x grows to the east, z to the south.",
+  "note": "Shows attacks in waves, an optional goal, and help that arrives. Still without a map: it needs a chapel, or another strong building standing alone, that can be defended from all sides, and none of the maps we looked at has one. x grows to the east, z to the south.",
   "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },

@@ -7,11 +7,11 @@
   "minutes": 2,
   "tried_with": [],
   "needs": [],
-  "note": "Any open map will do. The two men are placed so far apart that they shouldn't meet, and they are frozen.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Any open map will do, this one has a wide field. The two men are placed so far apart that they shouldn't meet, and they are frozen.",
+  "map": { "code": "W3-0C7T-R0H0W2-F-3PWJI", "game": "0.1.261" },
   "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
   "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
-  "places": { "west_end": { "at": [-300, 0], "radius": 15 }, "east_end": { "at": [300, 0], "radius": 15 } },
+  "places": { "west_end": { "at": [42, -368], "radius": 15 }, "east_end": { "at": [-478, -68], "radius": 15 } },
   "groups": {
     "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" },
     "far_man": { "side": "east", "units": ["rifles:1"], "at": "east_end", "owner": "frozen" }

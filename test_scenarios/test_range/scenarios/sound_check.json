@@ -6,15 +6,15 @@
   "minutes": 1,
   "tried_with": [],
   "needs": [],
-  "note": "Any open map will do. Nobody fights. The recordings are made-up sounds, so that nobody has to have a say in them.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Any open map will do, this one has a wide field. Nobody fights. The recordings are made-up sounds, so that nobody has to have a say in them.",
+  "map": { "code": "W3-0C7T-R0H0W2-F-3PWJI", "game": "0.1.261" },
   "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
   "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
   "people": {
     "low": { "name": "@sound.low", "side": "west", "picture": "media/low.png" },
     "high": { "name": "@sound.high", "side": "west", "picture": "media/high.png" }
   },
-  "places": { "west_end": { "at": [-300, 0], "radius": 15 } },
+  "places": { "west_end": { "at": [42, -368], "radius": 15 } },
   "groups": { "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" } },
   "music": {
     "calm": { "file": "media/calm.ogg", "for": ["briefing", "battle"], "loudness": 60 },

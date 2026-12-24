@@ -1,6 +1,6 @@
 # Scenarios that come with the mod
 
-**None of these has been played in the game yet.** Strengths and times are guesses until then. In `small_battles` and `cold_engine` the maps aren't chosen, so the map code is `NOT-CHOSEN-YET`, and the places are distances from the middle of a map that a person still has to pick. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
+**None of these has been played in the game yet.** Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel* still has no map, because none of those had a chapel, so its code is `NOT-CHOSEN-YET` and it can't be started. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |

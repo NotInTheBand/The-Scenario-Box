@@ -401,6 +401,10 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 
 ## `goal`: goal, order (its place in the list), state, text, optional, have, need, unit.
 func show_goal(goal: Dictionary) -> void:
+	if goal.state == "gone":                   # the host took it back
+		_goals.erase(goal.goal)
+		_show_goals()
+		return
 	var before = _goals.get(goal.goal)
 	_goals[goal.goal] = goal
 	_show_goals()

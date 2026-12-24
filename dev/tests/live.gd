@@ -150,6 +150,17 @@ func test_live_run_stop_and_listen() -> void:
 	same(marks(p.run(5)), ["1", "1", "2"], "on again, although it was used up")
 
 
+func test_live_a_timer_set_off_early() -> void:
+	var p := begun()
+	p.e.live_add("events", "a", ev({"after": "0:00"}, [{"wait": "1:00"}, {"card": "x"}, {"wait": "0:02"}, {"card": "y"}]))
+	p.run(1)
+	p.e.live_run("a")
+	same(marks(p.run(0.2)), ["x"], "it doesn't wait for its minute")
+	p.e.live_run("a")
+	same(marks(p.run(0.2)), ["x", "x"], "once more, also without the minute")
+	same(marks(p.run(70)).size(), 4, "both go on, and nothing comes later")
+
+
 func test_live_too_much_stops_only_that() -> void:
 	var p := begun({"events": {"mine": ev({"after": "0:05"}, [{"card": "mission"}])}})
 	var loop := [{"repeat": [{"repeat": [{"add": "n", "by": 1}], "times": 100}], "times": 100}]

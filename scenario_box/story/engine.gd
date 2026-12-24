@@ -3482,11 +3482,21 @@ func live_run(n: String) -> String:
 		return why
 	_hear_now()
 	_steps = 0
+	_note(n, "", "is set off by the host")
+	# "In five minutes" is a wait at the start. Whoever sets it off now doesn't want to wait for it, nor see it happen twice.
+	var is_timer: bool = s.events[n].when is Dictionary and s.events[n].when.keys() == ["after"] and _time(s.events[n].when.after) == 0.0 \
+		and _events_[n].do.size() > 1 and _events_[n].do[0].has("wait")
+	if is_timer:
+		for run in _m.runs:
+			if run.event == n and run.stack.size() == 1 and run.stack[0].pc == 1 and run.stack[0].own == "" and run.stack[0]["in"].is_empty() \
+					and run.wait != null and run.wait["for"] == "time":
+				run.wait.until = _m.t
+				_sleeps.erase(run.n)
+				return ""
 	_m.events[n].runs += 1
 	_m.events[n].last = _m.t
 	_wake("event " + n)
-	_note(n, "", "is set off by the host")
-	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
+	_begin_run(n, [{"own": "", "in": [], "pc": 1 if is_timer else 0, "fill": {}}])
 	return ""
 
 

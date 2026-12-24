@@ -591,7 +591,8 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy():
+	# Not while a button is held down: what the check finds makes the sheet anew, and the click would be lost.
+	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()

@@ -130,6 +130,8 @@ func _mod_unload() -> void:
 	screens.close_page()
 	screens.close_together()
 	menu.let_go()
+	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
+	diary.close()
 
 
 func _load_parts() -> bool:

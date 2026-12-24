@@ -18,6 +18,7 @@ const GOALS_TOP := 292.0
 const KEY := KEY_F6
 
 var covered := false                   # something else stands where the goals are
+var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
 var now := 0.0
@@ -101,10 +102,13 @@ func _make_room() -> void:
 
 func _add_goals_box() -> void:
 	_goals_box = look.pane(16, look.GOLD, Color(look.GLASS, 0.8))
-	_goals_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_goals_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_goals_box.set_anchors_preset(Control.PRESET_TOP_LEFT if at_left else Control.PRESET_TOP_RIGHT)
+	_goals_box.grow_horizontal = Control.GROW_DIRECTION_END if at_left else Control.GROW_DIRECTION_BEGIN
 	_goals_box.offset_top = GOALS_TOP
-	_goals_box.offset_right = -12
+	if at_left:
+		_goals_box.offset_left = 12
+	else:
+		_goals_box.offset_right = -12
 	_goals_box.custom_minimum_size.x = GOALS_WIDE * (1.0 + (look.big - 1.0) * 0.6)
 	_goals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goals_box.hide()

@@ -12,7 +12,10 @@ var camera: Camera3D
 var ground: Callable             # Vector2 -> height
 var map_data
 
-var _mesh := ImmediateMesh.new()
+var _mesh := ArrayMesh.new()
+var _kept := MeshInstance3D.new()       # what `keep` drew, which stays until it is drawn anew
+var _lines := {}                        # the points of a line on the ground, bent over its hills
+var _lines_since := 0
 var _corners := PackedVector3Array()
 var _colours := PackedColorArray()
 var _frame := -1
@@ -46,6 +49,12 @@ func _init() -> void:
 	_rings.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rings.extra_cull_margin = 16384.0
 	add_child(_rings)
+	_kept.mesh = ArrayMesh.new()
+	_kept.material_override = paint
+	_kept.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_kept.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_kept.extra_cull_margin = 16384.0
+	add_child(_kept)
 
 
 func wipe() -> void:
@@ -56,14 +65,30 @@ func wipe() -> void:
 
 
 func show_all() -> void:
-	_mesh.clear_surfaces()
+	_fill(_mesh)
+
+
+## Whatever `draw` draws stays through `wipe`, until the next call. For what only changes with the camera or a few times a second.
+func keep(draw: Callable) -> void:
+	var corners := _corners
+	var colours := _colours
+	_corners = PackedVector3Array()
+	_colours = PackedColorArray()
+	draw.call()
+	_fill(_kept.mesh)
+	_corners = corners
+	_colours = colours
+
+
+func _fill(into: ArrayMesh) -> void:
+	into.clear_surfaces()
 	if _corners.is_empty():
 		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in _corners.size():
-		_mesh.surface_set_color(_colours[i])
-		_mesh.surface_add_vertex(_corners[i])
-	_mesh.surface_end()
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = _corners
+	parts[Mesh.ARRAY_COLOR] = _colours
+	into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
 
 
 func on_ground(p: Vector2) -> Vector3:
@@ -106,15 +131,32 @@ static func _one_ring() -> ArrayMesh:
 # --- Shapes ------------------------------------------------------------------------------------
 
 func line(points: PackedVector2Array, colour: Color, thick := 2.5, closed := false) -> void:
+	var on := _bent(points, closed)
+	for i in range(1, on.size()):
+		_band(on[i - 1], on[i], colour, thick)
+
+
+# Asking for the height of the ground is what costs, and the same lines are drawn again and again while the camera moves. The
+# ground can change, so they are asked for anew every second.
+func _bent(points: PackedVector2Array, closed: bool) -> PackedVector3Array:
+	var now := Time.get_ticks_msec()
+	if now - _lines_since > 1000 or _lines.size() > 300:
+		_lines_since = now
+		_lines = {}
+	var key := [points, closed]
+	if _lines.has(key):
+		return _lines[key]
+	var out := PackedVector3Array()
 	for i in range(0 if closed else 1, points.size()):
 		var a := points[i - 1]
 		var b := points[i]
 		var steps := maxi(1, ceili(a.distance_to(b) / LONG))
-		var last := on_ground(a)
+		if out.is_empty():
+			out.append(on_ground(a))
 		for k in steps:
-			var next := on_ground(a.lerp(b, float(k + 1) / steps))
-			_band(last, next, colour, thick)
-			last = next
+			out.append(on_ground(a.lerp(b, float(k + 1) / steps)))
+	_lines[key] = out
+	return out
 
 
 func ring(middle: Vector2, radius: float, colour: Color, thick := 2.5) -> void:
@@ -167,9 +209,8 @@ func _band(a: Vector3, b: Vector3, colour: Color, thick: float) -> void:
 
 
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
-	for p in [a, b, c, a, c, d]:
-		_corners.append(p)
-		_colours.append(colour)
+	_corners.append_array(PackedVector3Array([a, b, c, a, c, d]))
+	_colours.append_array(PackedColorArray([colour, colour, colour, colour, colour, colour]))
 
 
 ## How many metres one pixel is, that far away.

@@ -93,8 +93,38 @@ async function battle() {
   for (const box of [editor, field]) fs.rmSync(box, { recursive: true });
 }
 
+// The Box of today lays out asks.txt. The helper adds a line and makes no file of its own.
+async function lines() {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), "scenario-box-helper-"));
+  for (const n of ["asks", "answers"]) fs.mkdirSync(path.join(box, n));
+  fs.writeFileSync(path.join(box, "asks.txt"), "");
+  fs.writeFileSync(path.join(box, "state.json"), JSON.stringify({ open: true, at: Date.now() / 1000 }));
+  const run = async (what) => {
+    const helper = spawn(process.execPath, [HELPER, "change", JSON.stringify({ what })], { env: { ...process.env, SCENARIO_BOX_LETTERBOX: box } });
+    let text = "";
+    helper.stdout.on("data", (part) => { text += part; });
+    await new Promise((done) => helper.on("close", done));
+    return text;
+  };
+  let made = 0;
+  const look = setInterval(() => {
+    made += fs.readdirSync(path.join(box, "asks")).length;
+    for (const line of fs.readFileSync(path.join(box, "asks.txt"), "utf8").split("\n").slice(0, -1)) {
+      const ask = JSON.parse(line);
+      if (ask.until > Date.now() / 1000) fs.writeFileSync(path.join(box, "answers", ask.name), JSON.stringify({ ok: true, text: `Got ${ask.with.what}.` }));
+    }
+  }, 5);
+  const got = await Promise.all([run("ä\nb"), run("two")]);
+  clearInterval(look);
+  check("two asks at once, each as a line of its own", got[0].includes("Got ä\nb.") && got[1].includes("Got two."));
+  check("without a new file, which the game might not see", made === 0);
+  fs.unlinkSync(path.join(box, "state.json"));
+  fs.rmSync(box, { recursive: true });
+}
+
 async function main() {
   await battle();
+  await lines();
   const [gap, gone, off] = await Promise.all([
     // On Windows the old state.json goes before the new one takes its name.
     change((e) => {

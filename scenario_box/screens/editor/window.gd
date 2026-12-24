@@ -475,6 +475,7 @@ func _make_middle() -> Control:
 	foot.add_child(parts.padded(row, 12, 3, 8))
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
 	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
 	row.add_child(_hint)
@@ -1626,6 +1627,8 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 		few = all
 	var shown: Control = plan if plan != null else hand.view
 	var told := {}
+	var seen := Rect2(Vector2.ZERO, on.size).grow(40.0)
+	var edge := PackedVector2Array([seen.position, Vector2(seen.end.x, seen.position.y), seen.end, Vector2(seen.position.x, seen.end.y)])
 	for a in few.slice(0, 40):
 		var line: PackedVector2Array = shown.on_screen(PackedVector2Array([a.from]) + a.to)
 		var colour: Color = symbols.side_colour(mission.side_of(a.group))
@@ -1638,9 +1641,12 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 			continue
 		line[0] += first * 26.0
 		for i in line.size() - 1:
-			on.draw_dashed_line(line[i], line[i + 1], colour, 2.0, 8.0)
+			# In 3D a line can be a million pixels long: thousands of dashes that nobody sees.
+			for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([line[i], line[i + 1]]), edge):
+				on.draw_dashed_line(part[0], part[-1], colour, 2.0, 8.0)
 		var back := line[-1].direction_to(line[-2])
-		on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
+		if back != Vector2.ZERO and seen.has_point(line[-1]):
+			on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
 		var middle := line[0].lerp(line[1], 0.5)
 		var spot := Vector2i(middle / 24.0)
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):
@@ -1987,6 +1993,11 @@ func _show_where(p: Vector2) -> void:
 
 
 func _show_hint() -> void:
+	_fill_hint()
+	_hint.tooltip_text = _hint.text          # a small window or a long language cuts it
+
+
+func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
 		return
@@ -2996,7 +3007,7 @@ func play_it(level := "normal") -> void:
 	if desk.edits == null or mode in ["loading", "dry"] or _sheet != null or _picker != null or _empty != null:
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	stop_picking()
 	_close_menu()
 	var made: Dictionary = files.to_play(desk.edits.scenario)
@@ -3025,7 +3036,7 @@ func dry_run(test := "") -> void:
 	if mode == "walking" and desk.edits != null and _sheet == null:
 		# It is played on the flat map, so that comes first.
 		_let_go()
-		hand.stop()
+		_put_down()
 		_dry_next = true
 		said.emit({"m": "back"})
 		return
@@ -3121,12 +3132,19 @@ var played := false
 
 # --- To the walk view and back -------------------------------------------------------------------
 
+# Whoever draws a road and presses "Back to the map" or "Play it" wants to have it. Esc and undo are there for the others.
+func _put_down() -> void:
+	if not hand.draft.is_empty():
+		hand.finish_draft()
+	hand.stop()
+
+
 func _walk_or_back() -> void:
 	_let_go()
+	_put_down()
 	if mode == "walking":
 		said.emit({"m": "back"})
 		return
-	hand.stop()
 	check()
 	if found.any(func(f: Dictionary) -> bool: return f.level == "error"):
 		_problem_box.visible = true
@@ -3176,7 +3194,7 @@ func build_again() -> void:
 	if mode != "walking":
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	_again_next = true
 	said.emit({"m": "back"})
 

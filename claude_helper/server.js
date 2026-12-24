@@ -23,6 +23,7 @@ const GAP = 3000;               // state.json is away for a moment each time the
 const OFF = "The editor isn't listening. Ask your person to open their mission in The Scenario Box (Scenarios, Build your own), press \"Claude\" at the top and turn it on. Then try again.";
 const NO_BATTLE = "No battle is listening. Ask your person to open Gods Eye View in their battle, to go to \"Who's here\", and to turn the AI commander on. If you were in command until now, the battle or your command is over: don't call battle_wait again.";
 const TAKEN = "The game took this, but no answer came. A change may have been made, so look first, before you send it again.";
+const UNSURE = "The game didn't answer in time. A change may have been made, so look first, before you send it again.";
 
 // --- The letterbox
 
@@ -62,6 +63,24 @@ const letterbox = (kind) => places(kind).find((folder) => {
 });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// Hands an ask to the Box and says how to take it back, or null if that can't be done.
+// Windows keeps new files that an app from its Store makes under AppData to that app alone, and this program with it. What
+// is added to a file that is there already arrives. So the Box lays one out, and it may never be made here.
+function hand_in(folder, name, ask, until) {
+  try {
+    const file = fs.openSync(path.join(folder, "asks.txt"), fs.constants.O_WRONLY | fs.constants.O_APPEND);
+    try { fs.writeSync(file, JSON.stringify({ name, until: until / 1000, ...ask }) + "\n"); } finally { fs.closeSync(file); }
+    return null;
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
+  // An older Box.
+  const to = path.join(folder, "asks", name);
+  fs.writeFileSync(to + ".part", JSON.stringify(ask));
+  fs.renameSync(to + ".part", to);
+  return () => fs.unlinkSync(to);
+}
+
 let count = 0;
 async function ask(tool, fields) {
   const kind = isBattle(tool) ? "commander" : "assistant";
@@ -73,11 +92,9 @@ async function ask(tool, fields) {
   }
   if (!folder) return { ok: false, text: off };
   const name = `${Date.now()}-${process.pid}-${++count}.json`;
-  const to = path.join(folder, "asks", name);
   const answer = path.join(folder, "answers", name);
-  fs.writeFileSync(to + ".part", JSON.stringify({ tool, with: fields || {} }));
-  fs.renameSync(to + ".part", to);
   const until = Date.now() + PATIENCE;
+  const take_back = hand_in(folder, name, { tool, with: fields || {} }, until);
   let seen = Date.now();
   while (Date.now() < until) {
     await sleep(40);
@@ -95,7 +112,8 @@ async function ask(tool, fields) {
     if (state(folder)) seen = Date.now();
     else if (Date.now() - seen > GAP) break;
   }
-  try { fs.unlinkSync(to); } catch { return { ok: false, text: TAKEN }; }
+  if (!take_back) return { ok: false, text: state(folder) ? UNSURE : TAKEN };
+  try { take_back(); } catch { return { ok: false, text: TAKEN }; }
   return { ok: false, text: state(folder) ? "The game didn't answer in time, and nothing was changed. Try again in a moment." : off };
 }
 

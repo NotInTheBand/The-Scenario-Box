@@ -8,12 +8,19 @@ const NEEDS := {"core/game.gd": ["_cam_pivot", "_cam_zoom", "_zoom_to", "_cam_ya
 const FOG_NEEDS := {"ui/fog_of_war.gd": ["_show_man", "team"]}
 const DEEP := 5                  # how far below the game's own node its listeners are looked for
 const MOST := 3000               # and how many nodes are looked at
+const WINDOWS := 40              # layers from here on are whole pages: the pause menu, the end of a battle, somebody has left
+const AWAY := Vector2(0, 100000) # where a layer rests that the game goes on showing and hiding by itself
+## Effects over the picture of the battle. They aren't the game's screen and stay.
+const PICTURE := ["film", "bokeh", "turn_blur", "men_mask", "net_outline", "snowfall"]
+const LOADER := "DefiladeSE_ModMenu"
 const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_unhandled_input", "set_process_unhandled_input"],
 	["is_processing_unhandled_key_input", "set_process_unhandled_key_input"], ["is_processing_shortcut_input", "set_process_shortcut_input"]]
 
 var field
 var _held := []                  # [node, how to put it back, what it was]
 var _blurs := []                 # what softens the game's own picture
+var _new: Array[Node] = []       # what the game has put on the screen since. It is looked at in the next frame, once it's complete
+var _tree: SceneTree = null
 var _mouse_was := -1
 var _camera := {}
 var _fog = null
@@ -36,6 +43,7 @@ func begin(field_, live := false) -> void:
 		_step_out(g)
 	_quiet(g)
 	_hide(g.get("hud"))
+	_clear_screen(g)
 	_no_blur(g)
 	if not live:
 		return
@@ -80,6 +88,13 @@ func keep(seconds: float) -> void:
 	for n in _blurs:
 		if is_instance_valid(n) and n.visible:
 			n.visible = false
+	if not _new.is_empty():
+		var came := _new
+		_new = []
+		for n in came:
+			# A whole page that comes up now has something to say, so it keeps its buttons.
+			if is_instance_valid(n) and n.is_inside_tree() and not (n is CanvasLayer and n.layer >= WINDOWS):
+				_rest(n)
 	_fog_wait -= seconds
 	if _fog != null and _fog_wait <= 0.0:
 		_fog_wait = 0.25
@@ -92,6 +107,10 @@ func end() -> void:
 	if field == null:
 		return
 	var g = field.game()
+	if is_instance_valid(_tree) and _tree.node_added.is_connected(_came):
+		_tree.node_added.disconnect(_came)
+	_tree = null
+	_new = []
 	for i in range(_held.size() - 1, -1, -1):
 		if is_instance_valid(_held[i][0]):
 			_held[i][1].call(_held[i][2])
@@ -146,6 +165,93 @@ func _hide(n) -> void:
 		_hold(n, n.set_visible, true, false)
 
 
+# The game's own screen, wherever its parts hang. What it shows and hides by itself meanwhile must neither come back in between
+# nor be wrong afterwards, so `visible` stays the game's and only the place changes.
+func _clear_screen(g: Node) -> void:
+	for n in _on_screen(g):
+		_rest(n)
+	# The button of the mod loader lies where our own bar is. Its menu still opens with its key.
+	for n in g.get_tree().root.get_children():
+		var menu: Node = n if n.name == LOADER else n.get_node_or_null(LOADER)
+		if menu is CanvasLayer:
+			_rest_buttons(menu)
+	_tree = g.get_tree()
+	_tree.node_added.connect(_came)
+
+
+func _came(n: Node) -> void:
+	if (n is CanvasLayer or n is CanvasItem) and _begins_screen(n) and field.game() != null and field.game().is_ancestor_of(n) and not _is_picture(n):
+		_new.append(n)
+
+
+# Layers, and what is drawn without one. Whatever hangs below such a thing goes with it, apart from further layers.
+func _on_screen(g: Node) -> Array:
+	var out := []
+	var next := [[g, 0]]
+	var looked_at := 0
+	while not next.is_empty() and looked_at < MOST:
+		var x: Array = next.pop_front()
+		looked_at += 1
+		for n in x[0].get_children():
+			if n is Node3D and "team" in n or is_same(n, g.get("arena")) or n is GeometryInstance3D or n is Viewport or _is_picture(n):
+				continue
+			if _begins_screen(n):
+				out.append(n)
+			if x[1] < DEEP:
+				next.append([n, x[1] + 1])
+	return out
+
+
+func _begins_screen(n: Node) -> bool:
+	return n is CanvasLayer or n is CanvasItem and not n.get_parent() is CanvasItem and not n.get_parent() is CanvasLayer and not n.get_parent() is Viewport
+
+
+func _is_picture(n: Node) -> bool:
+	var g: Node = field.game()
+	return PICTURE.any(func(x: String) -> bool: return is_same(g.get(x), n) or is_instance_valid(g.get(x)) and g.get(x) is Node and g.get(x).is_ancestor_of(n))
+
+
+func _rest(n: Node) -> void:
+	if n is CanvasLayer:
+		if n.layer >= WINDOWS:
+			_rest_buttons(n)
+		elif n.offset != AWAY:
+			_hold(n, n.set_offset, n.offset, AWAY)
+	else:
+		_rest_item(n)
+
+
+# A page can still open over us, but its small buttons for that are gone. While one is open already, its buttons are needed.
+func _rest_buttons(page: CanvasLayer) -> void:
+	if not page.visible:
+		return
+	var found := []
+	var next := page.get_children()
+	while not next.is_empty() and found.size() < 20:
+		var n: Node = next.pop_front()
+		if not n is Control or not n.visible:
+			continue
+		if n is BaseButton:
+			found.append(n)
+			continue
+		if n.mouse_filter == Control.MOUSE_FILTER_STOP:
+			var all: Vector2 = n.get_viewport_rect().size
+			if n.size.x > all.x * 0.9 and n.size.y > all.y * 0.9:
+				return
+		next.append_array(n.get_children())
+	for n in found:
+		_rest_item(n)
+
+
+# Neither seen nor in the way of the mouse.
+func _rest_item(n: CanvasItem) -> void:
+	if n.visibility_layer == 0:
+		return
+	_hold(n, n.set_visibility_layer, n.visibility_layer, 0)
+	if n is Control:
+		_hold(n, n.set_mouse_behavior_recursive, n.mouse_behavior_recursive, Control.MOUSE_BEHAVIOR_DISABLED)
+
+
 # A player who looks through a scope, out of a unit's eyes or from a drone leaves that first, by the game's own way out. Each of
 # them would go on taking the mouse and the picture for itself. The drone goes back to its operator.
 func _step_out(g: Node) -> void:
@@ -185,7 +291,7 @@ func _listeners(g: Node) -> Array:
 		if x[1] >= DEEP:
 			continue
 		for n in x[0].get_children():
-			if not "team" in n and not is_same(n, g.get("arena")) and not n is GeometryInstance3D:
+			if not (n is Node3D and "team" in n) and not is_same(n, g.get("arena")) and not n is GeometryInstance3D:
 				next.append([n, x[1] + 1])
 	return out
 

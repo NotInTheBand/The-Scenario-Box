@@ -2,7 +2,7 @@
 
 You host a scenario and lead your team. Press **F7**, and you look down on the same battle as its director: bring in troops, give orders to anybody, tell the players something, set up what happens next. Press F7 again, and you lead your team as before. The battle goes on all the while.
 
-**Not tried in the real game yet (December 2026).** So far it ran only in our tests outside the game.
+**Tried in the real game alone, not yet with other players (December 2026).** A script went through a skirmish against the AI and through a scenario.
 
 ## Your first minute
 
@@ -19,7 +19,7 @@ That's most of it. **F1** shows all keys.
 ## Good to know
 
 - **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
-- **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead. Who leads them can be changed on the way, too: it counts once they are out.
+- **Reinforcements on wheels:** tick **They come from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Tanks and other vehicles drive in themselves. Send the truck or its men somewhere else on the way, and they do that instead. Who leads them can be changed on the way, too: it counts once they are out.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
 - **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them. A line tells you when they open fire.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.

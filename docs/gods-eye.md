@@ -2,7 +2,7 @@
 
 The host presses a key and goes from leading their team to changing the running battle from above: placing units, sending them, handing them to the AI, giving them triggers. This page is for people who change this part.
 
-**Being built. Not tried in the real game (December 2026).**
+**Tried in the real game (0.1.261) alone, by a script: in a skirmish against the AI and in a scenario (December 2026).** With others, on two monitors by hand and over a whole evening it was only tried outside the game.
 
 ## What everything follows from
 
@@ -95,10 +95,10 @@ Try both with `dev/screens/gods_eye.tscn`.
 | `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
 | `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written. Men of several groups split off together become one new group. When two groups with a named leader join, the second one follows, and leads again once he is out |
 | `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
-| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay`. An `order` with `queue` waits until the men are out, and `own` and `players` say who leads them then. Whatever else the host decides about them or the vehicles (`ENDS_RIDES` in `mode.gd`) ends the ride: they stop there, and whoever would have got them leads them |
+| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay`. A group of vehicles drives in by itself, and `made` has only its name. An `order` with `queue` waits until the men are out, and `own` and `players` say who leads them then. Whatever else the host decides about them or the vehicles (`ENDS_RIDES` in `mode.gd`) ends the ride: they stop there, and whoever would have got them leads them |
 | `board` | Seats men in a vehicle at once |
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
-| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
+| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names. They are chosen then, if nothing else is |
 
 `units.idle()` proposes whom to take away when the battle gets heavy: groups far from any enemy that have nothing to do, aren't led or seen by a player, have nobody with a name in them, and aren't named in the mission. An ordinary `remove` with these names does it.
 
@@ -187,7 +187,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 | `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 
-- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. It also lets the roofs come off over everybody's men and not only the player's own, so that the host sees who is in a house. The walk view of the editor uses it, too.
+- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Every part of the game's screen rests, wherever it hangs, and so does what comes up later. A layer is moved far out of the picture and keeps its `visible`, because the game goes on showing and hiding its parts by itself. Whole pages (layer 40 and up) can still open, and only their small buttons are gone, like that of the mod loader. Whatever else has to rest goes there. It also lets the roofs come off over everybody's men and not only the player's own, so that the host sees who is in a house. The walk view of the editor uses it, too.
 - Without a mouse: while somebody flies with the keys and the mouse points at nothing (it lies on a panel, say), the middle of the picture points, with a white cross there. Enter does what a click would do with what is in hand. Whoever takes something in hand from a panel can fly at once, because the panel gives the keys back.
 - `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes. Coming back up, the view is where the host left it, unless they have gone elsewhere with their team since: then it begins there.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
@@ -217,7 +217,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 
 ## A normal skirmish
 
-`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. `skirmish.gd` decides whether that may be.
+`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. Our goals stand at the left there, because the game's build panel is at the right (`builds` in what `begin_scenario` gets). `skirmish.gd` decides whether that may be.
 
 - Units come and go by the game's own way there, because the tools of our own battles don't exist.
 - The game's own general goes on leading its sides. A group that the host or a trigger tells something is kept away from it (`keep_from_general`) until it is handed back.
@@ -282,4 +282,4 @@ What the Box and whoever asks the others say to each other, as events of Defilad
 - **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
 - The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
 
-`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. Not tried in the real game (December 2026).
+`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. With other players it wasn't tried in the real game (December 2026).

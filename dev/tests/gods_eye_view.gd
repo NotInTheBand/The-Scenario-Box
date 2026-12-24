@@ -71,6 +71,8 @@ class Land extends RefCounted:
 	func ground_on_ray(from: Vector3, way: Vector3) -> Vector3: return from + way * (from.y / -way.y) if way.y < -0.001 else Vector3.INF
 	func follow(_p: Vector2, _wide: float, _yaw := NAN) -> void: pass
 	func follow_anew() -> void: pass
+	func see_from(_camera: Vector3, _tall: float, _down := 0.0) -> void: pass
+	func see_as_before() -> void: pass
 	func house_at(_p) -> Dictionary: return {}
 
 

@@ -37,6 +37,7 @@ var _hint := {}
 var _widths := {}
 var _large := 1.0               # what the player set for text
 var _board := Control.new()
+var _last := []                 # what was last put, and how the camera stood
 
 
 func _init() -> void:
@@ -53,6 +54,10 @@ func _init() -> void:
 ## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody, "fire": it is shot at, "gone": nobody is left, so it can't be clicked}]. Every frame.
 ## `words`: [{"at": Vector3, "text"}], names on the ground.
 func put(list: Array, words := []) -> void:
+	# The same lists seen by a camera that stands still: everything stays as it's drawn.
+	if _last.size() == 2 and is_same(_last[0][0], list) and is_same(_last[0][1], words) and _last[1] == _sight():
+		return
+	_last = [[list, words], _sight()]
 	_large = look.big
 	_all = []
 	_words = words.filter(func(x: Dictionary) -> bool: return not camera.is_position_behind(x.at))
@@ -100,6 +105,10 @@ func put(list: Array, words := []) -> void:
 	_board.queue_redraw()
 
 
+func _sight() -> Array:
+	return [camera.global_transform, camera.fov, get_viewport().get_visible_rect(), quiet, look.big]
+
+
 # On an oval around the middle, so that no panel at the edge hides it.
 func _put_away(x: Dictionary, window: Rect2, spot: Vector2) -> void:
 	var there := camera.to_local(x.at)
@@ -124,7 +133,10 @@ func away_at(mouse: Vector2) -> String:
 
 ## Words beside the pointer, or "".
 func hint(at: Vector2, text: String, bad := false) -> void:
-	_hint = {"at": at, "text": text, "bad": bad} if text != "" else {}
+	var now := {"at": at, "text": text, "bad": bad} if text != "" else {}
+	if now != _hint:
+		_hint = now
+		_board.queue_redraw()
 
 
 ## The id of the sign under the mouse, or "".

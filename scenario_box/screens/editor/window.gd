@@ -732,6 +732,10 @@ func _process(seconds: float) -> void:
 		_late_survey = null
 		_waiting_survey = false
 		_take_survey(survey)
+	if _look_first >= 0.0:
+		_look_first -= seconds
+		if not _waiting_survey or _look_first < 0.0:
+			_walk_there()
 	if _copying and hand.placing.is_empty():
 		_copy_is_done()
 	if _again.visible:
@@ -3114,6 +3118,22 @@ func _start_walk() -> void:
 	_again.visible = false
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
+	# What isn't drawn follows what is: after a new river, the map's own roads lie elsewhere. The lines on the ground have to be
+	# where the roads are, and the game can't look at a map while it shows one.
+	if _wait_survey >= 0.0 or _waiting_survey:
+		if _wait_survey >= 0.0:
+			_wait_survey = -1.0
+			ask_survey()
+		_look_first = LOOK_FIRST
+		return
+	_walk_there()
+
+
+const LOOK_FIRST := 5.0          # seconds that the walk waits for the newest look of the map
+var _look_first := -1.0
+
+func _walk_there() -> void:
+	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
 	if _looked.get("centre") == view.centre:
@@ -3256,7 +3276,7 @@ func hear(message: Dictionary) -> void:
 		"problem":
 			if _picker != null:
 				_picker.hear(message)
-			elif mode == "loading":
+			elif mode == "loading" and _look_first < 0.0:
 				_set_mode("map")
 				ask_people(_say("walk.failed"), str(message.get("text", "")), [[_say("close"), Callable()]])
 			elif mode == "walking":

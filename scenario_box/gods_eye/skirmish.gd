@@ -24,12 +24,12 @@ const WHY := {
 	"alone": "A match from a lobby counts as online, also when nobody else is in it. To use Gods Eye View by yourself, start a skirmish from the main menu.",
 	"not_all": "Not everybody in this match has said yes to Gods Eye View. Back in the lobby they can still do that.",
 	"second": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, let DefiladeSE run battles in a single process, then start again.",
-	# The same since DefiladeSE 1.3.0, by the names that its menu uses.
-	"second_mode": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, set \"Solo Battle Mode\" to \"Always One Process\", then start again.",
+	"second_mode": "This battle runs in a second program, where Gods Eye View can't reach it. Choose Gods Eye View on the page where you start a skirmish, then start a new one.",
 }
 const STATES := ["none", "wait", "yes", "no", "on", "off"]
 
 var normal: RefCounted               # game/normal.gd
+var solo: RefCounted                 # solo.gd: what is going to happen in a skirmish alone
 var works := false
 
 var _mode: Node
@@ -48,6 +48,8 @@ func setup(mode: Node, api) -> void:
 	_api = api
 	normal = mode.load_part.call("game/normal.gd").new()
 	normal.field = mode.field
+	solo = mode.load_part.call("gods_eye/solo.gd").new()
+	solo.setup(normal, api, mode.get("settings"))
 	if api != null:
 		api.on(ANSWER, _hear)
 		mode.showed.connect(func(on: bool) -> void:
@@ -106,8 +108,24 @@ func why() -> String:
 			return WHY.nobody_asks
 		return WHY.not_wanted if not _wanted else WHY.not_all
 	if normal.only_shown():
-		return WHY.second_mode if _api.has_method("get_battle_process_mode") else WHY.second
+		return WHY.second_mode if solo.can_choose() else WHY.second
 	return ""
+
+
+## This skirmish is the player's own, but it runs in a second program.
+func is_far() -> bool:
+	return is_here() and is_alone() and normal.only_shown()
+
+
+## What the player reads who presses the key in such a battle.
+func look_far() -> Dictionary:
+	return {"place": "far", "state": "far" if solo.can_choose() else "far_old", "names": "", "can": solo.can_choose()}
+
+
+## The player chose for skirmishes alone: Gods Eye View, or the second program.
+func choose(view: bool) -> void:
+	solo.choose(view)
+	_look_around()
 
 
 ## Whether anybody else is in this skirmish.
@@ -132,8 +150,12 @@ func want(on: bool) -> void:
 	_look_around()
 
 
-## For the switch in the lobby. `state` is "off", "asking", "yes", "no", "alone", or why it can't be: "nobody_asks", "elsewhere", "unfit".
+## For the page on which a skirmish alone is started, `place` "menu": see `look` in solo.gd.
+## For the switch in the lobby, `place` "lobby": `state` is "off", "asking", "yes", "no", "alone", or why it can't be: "nobody_asks", "elsewhere", "unfit".
 func look() -> Dictionary:
+	var page: Dictionary = solo.look(works)
+	if not page.is_empty():
+		return page.merged({"place": "menu"})
 	var about: Dictionary = normal.about_lobby() if works else {}
 	if about.is_empty() or not about.open:
 		return {"place": "battle" if is_here() else "", "wanted": _wanted, "state": "", "yes": 0, "all": 0}
@@ -155,12 +177,12 @@ func look() -> Dictionary:
 
 func _process(seconds: float) -> void:
 	_next_look -= seconds
-	if _next_look > 0.0 or not works:
+	if _next_look > 0.0:
 		return
 	_next_look = LOOK_EVERY
 	_look_around()
 	# Asked also while the host doesn't want it, to find out whether anybody is there who asks the others.
-	if _lobby != 0 and _said.is_empty() and normal.about_lobby().open:
+	if works and _lobby != 0 and _said.is_empty() and normal.about_lobby().open:
 		_silent += LOOK_EVERY
 		_next_ask -= LOOK_EVERY
 		if _next_ask <= 0.0:
@@ -169,14 +191,13 @@ func _process(seconds: float) -> void:
 
 
 func _look_around() -> void:
-	if not works:
-		return
-	_look_at_lobby()
-	var about: Dictionary = normal.about_lobby()
-	if about.is_empty() or about.playing or not about.here:
-		normal.one_window(false)
-	elif about.open:
-		normal.one_window(_wanted and about.fits and _said.get("state") == "yes")
+	if works:
+		_look_at_lobby()
+		var about: Dictionary = normal.about_lobby()
+		if about.is_empty() or about.playing or not about.here:
+			normal.one_window(false)
+		elif about.open:
+			normal.one_window(_wanted and about.fits and _said.get("state") == "yes")
 	var shown := look()
 	if shown != _shown:
 		_shown = shown

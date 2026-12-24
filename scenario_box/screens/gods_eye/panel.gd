@@ -319,11 +319,9 @@ func hear(message: Dictionary) -> void:
 
 
 func _show_all() -> void:
-	# Whoever took something in hand with the keys wants to fly with them next, and put it down. A trigger that waits
-	# for a place keeps them, because "Where I look" is a button.
-	var holds: bool = not hand.held.is_empty() and hand.held.get("a") != "pick"
-	if holds != _holds:
-		_holds = holds
+	# Whoever took something in hand with the keys wants to fly with them next, and put it down.
+	if hand.held.is_empty() == _holds:
+		_holds = not _holds
 		if _holds:
 			for d in _desks():
 				d.hand_is_full()

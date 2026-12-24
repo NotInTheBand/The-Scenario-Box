@@ -27,6 +27,7 @@ signal keep(pack: String, yes: bool)
 signal delete(pack: String)
 ## What our mod manager adds.
 signal manager
+signal options
 
 const LIST_WIDE := 400.0
 const FILTERS := ["all", "new", "several", "mine"]
@@ -104,10 +105,13 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(close)
 	foot.add_child(back)
-	var keys: Label = look.label(look.say("page.keys"), 13, look.FAINT, 500)
+	var keys: Label = look.paragraph(look.say("page.keys"), 2, 13, look.FAINT, 500)
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	var how: Button = look.button(look.say("page.options"))
+	how.pressed.connect(func() -> void: options.emit())
+	foot.add_child(how)
 	var ours: Button = look.button(look.say("page.manager"))
 	ours.pressed.connect(func() -> void: manager.emit())
 	foot.add_child(ours)
@@ -235,12 +239,7 @@ func _fill_chips() -> void:
 		_filter = "all"
 	_chips.visible = good.size() > 1
 	for f in good:
-		var made: Button = look.button(("✓  " if f == _filter else "") + look.say("filter." + f))
-		made.add_theme_font_size_override("font_size", 12)
-		var plain: StyleBox = look.box(Color(1, 1, 1, 0.16 if f == _filter else 0.06), 12, 7)
-		for state in ["normal", "pressed"]:
-			made.add_theme_stylebox_override(state, plain)
-		made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.2), 12, 7))
+		var made: Button = look.chip(look.say("filter." + f), f == _filter)
 		made.set_meta("filter", f)
 		made.pressed.connect(func() -> void:
 			_filter = f
@@ -267,7 +266,7 @@ func _show_nothing_found() -> void:
 func _row(entry: Dictionary, i: int, row: int) -> Button:
 	var made := Button.new()
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.custom_minimum_size.y = 62
+	made.custom_minimum_size.y = look.px(19) + look.px(13) + 30
 	made.clip_contents = true
 	made.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT))
 	made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.05)))
@@ -543,8 +542,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The sheet about the manager lies over the page and has the keys.
-	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
+	# A sheet that lies over the page has the keys.
+	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null or get_parent().get("_options") != null:
 		return
 	var used := true
 	if _search.has_focus():

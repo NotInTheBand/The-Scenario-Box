@@ -39,6 +39,10 @@ class Se extends RefCounted:
 
 
 # DefiladeSE. With `asks` there is a manager behind it, which answers as docs/gods-eye.md says.
+class NewApi extends Api:
+	func get_battle_process_mode() -> String: return "auto"
+
+
 class Api extends RefCounted:
 	var se := Se.new()
 	var allowed := false
@@ -121,6 +125,8 @@ func alone() -> void:
 	check(api.sent.is_empty() and s.look().place == "battle", "and nothing is sent")
 	normal.shown = true
 	check(s.is_here() and s.why() == s.WHY.second, "in a second program it says what to do")
+	s._api = NewApi.new()
+	check(s.why() == s.WHY.second_mode, "with the names that DefiladeSE uses since 1.3.0")
 
 
 func asked() -> void:

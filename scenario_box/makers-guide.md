@@ -250,7 +250,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Nobody fights in a dry run, so it never says whether the battle can be won.
 

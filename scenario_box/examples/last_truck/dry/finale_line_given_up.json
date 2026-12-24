@@ -1,0 +1,17 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "note": "Everybody walks away. The enemy stops at the line and never comes to the post",
+  "then": [
+    { "at": "4:00", "put": "rifles_1", "place": "west_end" },
+    { "at": "4:00", "put": "rifles_2", "place": "west_end" },
+    { "at": "4:00", "put": "gunners", "place": "west_end" },
+    { "at": "4:00", "put": "rockets", "place": "west_end" },
+    { "at": "4:00", "put": "reserve_1", "place": "west_end" },
+    { "at": "4:00", "put": "reserve_2", "place": "west_end" },
+    { "at": "4:10", "put": "first_wave", "place": "line" }
+  ],
+  "expect": { "ending": "lost", "ran": ["line_given_up"] }
+}

@@ -101,6 +101,7 @@
     "long_way": { "type": "switch", "start": false },
     "block_open": { "type": "switch", "start": false },
     "mill_reached": { "type": "switch", "start": false },
+    "last_leg": { "type": "switch", "start": false },
     "lost_one": { "type": "switch", "start": false }
   },
   "goals": {
@@ -139,6 +140,9 @@
         { "who": "brandt", "say": "@three_minutes_late.opening.4", "by": "radio" }
       ]
     },
+    "still_here": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.still_here.1", "by": "radio" }] },
+    "still_here_later": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.still_here_later.1", "by": "radio" }] },
+    "trucks_stand": { "kind": "story", "lines": [{ "who": "voss", "say": "@three_minutes_late.trucks_stand.1", "by": "radio" }] },
     "contact": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.contact.1", "by": "radio" }] },
     "orsa_open": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.orsa_open.1", "by": "radio" }] },
     "fork": {
@@ -223,6 +227,14 @@
       "when": { "any": [{ "notices": "lantern", "what": "village_guard" }, { "shot_at": "lantern" }] },
       "do": [{ "talk": "contact" }]
     },
+    "still_here": {
+      "when": { "all": [{ "after": "5:00" }, { "not": { "done": "open_orsa" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
+      "do": [{ "talk": "still_here" }]
+    },
+    "still_here_later": {
+      "when": { "all": [{ "after": "15:00" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "still_here_later" }]
+    },
     "orsa_open": {
       "when": { "any": [{ "men": "village_guard", "at_most": 4 }, { "gone": "village_guard" }] },
       "stays_true": "0:04",
@@ -282,6 +294,7 @@
         },
         { "finish": "open_block" },
         { "set": "block_open", "to": true },
+        { "set": "last_leg", "to": true },
         { "talk": "wall_gone", "meanwhile": true },
         {
           "each": { "list": "trucks" },
@@ -320,6 +333,7 @@
       "stays_true": "0:05",
       "do": [
         { "set": "mill_reached", "to": true },
+        { "set": "last_leg", "to": true },
         { "finish": "hold_mill" },
         {
           "each": { "list": "trucks" },
@@ -338,6 +352,7 @@
       },
       "stays_true": "7:00",
       "do": [
+        { "set": "last_leg", "to": true },
         {
           "if": { "value": "long_way" },
           "then": [
@@ -348,6 +363,17 @@
         { "talk": "pursuit" }
       ],
       "note": "However the fight goes, the trucks try their luck in the end"
+    },
+    "trucks_stand": {
+      "when": { "all": [{ "value": "last_leg" }, { "not": { "done": "reach_halt" } }] },
+      "stays_true": "2:30",
+      "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
+      "do": [{ "talk": "trucks_stand" }]
+    },
+    "trucks_never_come": {
+      "when": { "all": [{ "value": "last_leg" }, { "not": { "done": "reach_halt" } }] },
+      "stays_true": "6:30",
+      "do": [{ "end": "lost", "why": "@three_minutes_late.trucks_stood" }]
     },
     "truck_burns": {
       "when": { "all": [{ "after": "0:05" }, { "is": "=vehicles(\"trucks\") < trucks" }] },

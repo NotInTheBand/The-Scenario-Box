@@ -168,6 +168,8 @@
   "end.won": "Gewonnen",
   "end.lost": "Verloren",
   "end.nobody": "Niemand gewinnt",
+  "end.nobody_left": "Du hast niemanden mehr, der kämpfen kann, und es kommt auch niemand mehr.",
+  "end.nobody_left_theirs": "Die andere Seite hat niemanden mehr, der kämpfen kann.",
   "end.numbers": "Das Gefecht",
   "end.time": "Zeit",
   "end.men_ours": "Eigene Verluste",

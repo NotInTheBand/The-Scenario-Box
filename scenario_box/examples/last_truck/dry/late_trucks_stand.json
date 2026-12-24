@@ -1,0 +1,13 @@
+{
+  "scenario": "three_minutes_late",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "9:00",
+  "then": [
+    { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "6:00", "put": "rifles_1", "place": "roadblock" },
+    { "at": "6:10", "kill": "block" }
+  ],
+  "answers": { "fork": 1 },
+  "expect": { "ending": "lost", "ran": ["trucks_stand", "trucks_never_come"], "never": ["home"] }
+}

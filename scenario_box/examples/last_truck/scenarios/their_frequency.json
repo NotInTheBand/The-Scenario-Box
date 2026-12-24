@@ -179,6 +179,7 @@
         { "who": "hauke", "say": "@their_frequency.hauke.3", "by": "radio" }
       ]
     },
+    "pick_one": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@their_frequency.pick_one.1", "by": "radio" }] },
     "strake_calls": { "kind": "story", "lines": [{ "who": "strake", "say": "@their_frequency.strake_calls.1", "by": "radio" }] },
     "guns_out": {
       "kind": "story",
@@ -313,6 +314,10 @@
     "one_is_enough": {
       "when": { "value": "targets", "at_least": 1 },
       "do": [{ "finish": "one_target" }, { "start": "go_home" }, { "wait": "0:12" }, { "talk": "enough" }]
+    },
+    "pick_one": {
+      "when": { "all": [{ "after": "9:00" }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "pick_one" }]
     },
     "light": { "when": { "after": "20:00" }, "do": [{ "set": "too_light", "to": true }, { "talk": "light" }] },
     "home": {

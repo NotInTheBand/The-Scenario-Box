@@ -1,0 +1,10 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 40,
+  "travel": "9:00",
+  "note": "The trucks stay on the road, as when their drivers are shot",
+  "then": [{ "at": "16:00", "kill": "cut_off" }],
+  "answers": { "choice": 1 },
+  "expect": { "ending": "lost", "ran": ["trucks_stand", "trucks_never_come"], "never": ["home_everyone"] }
+}

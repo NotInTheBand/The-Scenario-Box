@@ -177,6 +177,8 @@
   "end.won": "Won",
   "end.lost": "Lost",
   "end.nobody": "Nobody wins",
+  "end.nobody_left": "You have nobody left who can fight, and nobody is still to come.",
+  "end.nobody_left_theirs": "The other side has nobody left who can fight.",
   "end.numbers": "The battle",
   "end.time": "Time",
   "end.men_ours": "Men you lost",

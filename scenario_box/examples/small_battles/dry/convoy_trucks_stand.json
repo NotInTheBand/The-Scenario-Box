@@ -1,0 +1,8 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "9:00",
+  "then": [{ "at": "4:00", "kill": "village_guard" }],
+  "expect": { "ending": "lost", "ran": ["standing", "trucks_never_come"], "never": ["all_arrived", "some_arrived"] }
+}

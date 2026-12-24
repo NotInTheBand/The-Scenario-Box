@@ -135,6 +135,10 @@ func hear(message: Dictionary) -> void:
 				_engine.hear(message)
 			elif is_ == Is.LOADING:
 				_seats.append(message)
+		"pace":
+			_start["pace"] = message.times
+			if _engine != null:
+				_engine.hear(message)
 		"answer", "skip":
 			if _engine != null and is_ == Is.RUNNING:
 				_engine.hear(message)
@@ -345,7 +349,7 @@ func _picked() -> Dictionary:
 
 func _engine_start() -> Dictionary:
 	var out := {"seed": int(_start.get("seed", randi() % 1000000)), "stage": str(_start.get("stage", "")),
-		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked()}
+		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked(), "pace": _start.get("pace", 1.0)}
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"

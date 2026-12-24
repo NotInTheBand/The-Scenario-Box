@@ -503,6 +503,28 @@ func test_a_save_with_changes() -> void:
 	check(refused > 60, "%d of 150 refused" % refused)
 
 
+# A lorry brings men, they are taken away, and it still has to drive off. A save may not end that.
+func test_a_save_keeps_the_rest_of_the_steps() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"after": "9:00"}, "do": [{"send": "new_group_1"}]}, "with": {"groups": {"new_group_1": group()}}})
+	check(did.ok, str(did))
+	var gone: String = o[0].scenario().events[did.made[0]]["do"][0].send
+	check(act(o, {"a": "do", "steps": [{"wait": "0:10"}, {"order": gone, "do": "move", "place": [10, 10]}, {"card": "Still here", "to": "everyone"}]}).ok, "under way")
+	o[1].run(1)
+	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok and not o[0].scenario().groups.has(gone), "the group is taken away")
+	var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+	var fresh := begun()
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, fresh[1], words)
+	var got: Array = story.check_saved(state.live, fresh[1].live_source())
+	same(got[1], "", "a good save")
+	same([got[0].now.size(), got[0].now.values()[0].size()], [1, 3], "every step has its place")
+	state.live = got[0]
+	fresh[1].story.load_state(state)
+	fresh[1].story.tick(15.0)
+	check("Still here" in str(fresh[1].story.for_screens()), "what names nobody who is gone still happens")
+
+
 # Only something taken away, or a word of the Box's own: both have to come back as in the scenario's file.
 func test_a_save_is_as_written() -> void:
 	for how in ["away", "said"]:

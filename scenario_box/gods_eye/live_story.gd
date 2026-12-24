@@ -595,7 +595,13 @@ func check_saved(live, from: Array) -> Array:
 	var reader = _with_under_way(s, now.values())
 	var found := _mistakes(reader)
 	if not found.is_empty():
-		# Steps under way may name a group that was taken away since. Those end here, and everything else goes on.
+		# Steps under way may name a group that was taken away since. Such a step is left out, but keeps its place, because the
+		# engine remembers how far it has come. What still has a mistake ends here, and everything else goes on.
+		var gone := {}
+		for part in live.out:
+			gone.merge(live.out[part])
+		for n in now:
+			now[n] = now[n].map(func(step): return {"note": ""} if _names_any(step, gone) else step)
 		for n in now.keys():
 			if not _mistakes(_with_under_way(s, [now[n]])).is_empty():
 				now.erase(n)
@@ -611,6 +617,15 @@ func check_saved(live, from: Array) -> Array:
 			if ready.get(part, {}).has(n):
 				out["in"][part][n] = ready[part][n]
 	return [out, ""]
+
+
+# Whether one of these names stands anywhere in it.
+func _names_any(value, names: Dictionary) -> bool:
+	if value is Dictionary:
+		return value.values().any(func(x): return _names_any(x, names))
+	if value is Array:
+		return value.any(func(x): return _names_any(x, names))
+	return value is String and names.has(value)
 
 
 # What was under way is looked at like triggers of its own. Points are allowed there.

@@ -21,7 +21,7 @@ That's most of it. **F1** shows all keys.
 - **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
 - **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
-- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them.
+- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them. A line tells you when they open fire.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
 - **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.

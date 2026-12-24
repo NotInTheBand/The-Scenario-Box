@@ -164,7 +164,7 @@ class First extends PanelContainer:
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-			var words: Label = look.paragraph(look.say("eye.first." + step, {"key": kit.key}), 3, 14, look.SOFT if _did.has(step) else look.INK)
+			var words: Label = look.paragraph(look.say("eye.first." + step, {"key": kit.key}), 5, 14, look.SOFT if _did.has(step) else look.INK)
 			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(words)
 			_rows.add_child(row)

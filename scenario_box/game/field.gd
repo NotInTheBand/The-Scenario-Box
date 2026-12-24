@@ -796,6 +796,11 @@ func lie_in_wait(units: Array, on: bool) -> bool:
 	return true
 
 
+## Whether somebody of them lay in wait and fires now. When it's quiet again, they hide by themselves.
+func has_sprung(units: Array) -> bool:
+	return able(units).any(func(u): return is_man(u) and is_instance_valid(u.brain) and u.brain.has_method(&"ambush_sprung") and u.brain.ambush_sprung())
+
+
 ## `how` is one of the names under Cmd in VALUES.
 func go(units: Array, how: String, at: Vector3) -> void:
 	for sq in squads_of(able(units)):

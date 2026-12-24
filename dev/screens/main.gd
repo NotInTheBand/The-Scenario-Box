@@ -101,6 +101,13 @@ func _menu_and_page() -> void:
 	await _wait(0.1)
 	_check("what only didn't start is chosen, says why, and can be tried again", screens._page._chosen == 2 and _shows("Leave the lobby or match first.") and not _button("page.play").disabled)
 	await _shot("4b-page-stopped")
+	_check("normal at first", _shows(words["level.normal_help"]))
+	await _press("level.hard")
+	_check("a click makes it hard, for the next time too", screens._page.level == "hard" and screens.settings.value("difficulty") == "hard" and _shows(words["level.hard_help"]))
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	await _key(KEY_ENTER)
+	_check("and the keys make it easy", screens.settings.value("difficulty") == "easy" and _shows(words["level.easy_help"]) and screens.page_is_open())
 	said.clear()
 	await _press("page.play")
 	_check("trying again", said == [{m = "start", pack = "box_examples", scenario = "stand"}] and not screens._entries[2].has("stopped"))
@@ -126,6 +133,19 @@ func _menu_and_page() -> void:
 	tester_menu.hide()
 	await _shot("5-page-empty")
 	_check("a tip about the mod manager on an empty page", _shows(words["tip.empty"]))
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("an empty page has something to do, and Enter does it", said == [{m = "build"}])
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("a scenario that turns up takes its place", screens._page._chosen >= 0 and not screens._page._nothing.visible and screens._page._rows[screens._page._at].has_focus())
+	screens.show_page([], "Defilade has changed.")
+	_check("why nothing can start is said on an empty page, too", _shows("Defilade has changed."))
+	screens.show_page(_entries(), "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+	await _shot("5e-page-blocked")
+	_check("and above the list, with Play off", _shows("Defilade has changed, and The Scenario Box needs an update before it can start battles again.") and _button("page.play").disabled)
+	screens.show_page(_entries())
+	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
 	await _finding()
 	await _manager()
@@ -154,6 +174,7 @@ func _finding() -> void:
 	_check("down goes on to the next row", page._at == 1 and page._chosen == 0)
 	await _key(KEY_F, 0, true)
 	_check("Ctrl+F leads to the search", page._search.has_focus())
+	_check("the list still shows which one is chosen", page._rows[page._at].get_theme_stylebox("normal").border_width_left > 0 and page._rows.filter(func(r: Button) -> bool: return r.get_theme_stylebox("normal").border_width_left > 0).size() == 1)
 	for letter in "was":
 		await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0))
 	_check("letters go into the search, also those that move the list", page._search.text == "was" and page._search.has_focus())
@@ -722,6 +743,7 @@ func _signs() -> void:
 	screens.show({m = "sign", who = "riker", on = false, to = "west"})
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])
+	await _places(camera)
 	screens.show({m = "end", result = "won", ending = "won", seconds = 5})
 	# Against each other: "won" for one side is "lost" for the other.
 	var mine: String = screens._side()
@@ -737,11 +759,48 @@ func _signs() -> void:
 	backdrop.show()
 
 
+# Goals, words on the map and "look here", at the places that the game layer says.
+func _places(camera: Camera3D) -> void:
+	screens._play.can_look = true
+	screens.tick(10.0)
+	screens.show({m = "goal", goal = "hold", state = "open", text = "Hold the bridge", have = 10, need = 300, unit = "seconds", spot = [4, 0.5, -22]})
+	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	screens.show({m = "look", text = "They come from here", spot = [140, 0, -30]})
+	screens.show({m = "look", spot = [2, 0, 300]})
+	screens.show({m = "goal", goal = "live", state = "open", text = "Keep Sgt. Orlov alive"})
+	await _wait(0.8)
+	await _shot("18b-places")
+	_check("goals, words and places to look at stand on the field", _signs_seen() == ["Capt. Hale", "Column expected", "Hold the bridge", words["look.here"], "Sgt. Orlov", "They come from here"])
+	var sign_of := func(id: Array) -> Control: return screens._signs._signs[id].sign
+	var hold: Control = sign_of.call(["goal", "hold"])
+	var foot: Vector2 = hold.position + Vector2(hold.size.x * 0.5, hold.size.y + hold.stem + hold.TIP) * hold.scale
+	_check("a goal stands on its place", foot.distance_to(camera.unproject_position(Vector3(4, 0.5, -22))) < 3.0)
+	var window := get_viewport().get_visible_rect()
+	var ahead: Control = sign_of.call(["look", 1])
+	var back: Control = sign_of.call(["look", 2])
+	_check("what isn't in the window waits at its edge and points there", window.encloses(ahead.get_global_rect()) and ahead.points.x > 0.0 and ahead.position.x > window.size.x * 0.5 and not ahead.get_global_rect().intersects(screens._talk._goals_box.get_global_rect())
+		and window.encloses(back.get_global_rect()) and back.points.y > 0.0)
+	said.clear()
+	await _key(KEY_F5)
+	await _key(KEY_F5)
+	_check("F5 looks at the newest place, and then at the one before", said == [{m = "look_at", spot = [2.0, 0.0, 300.0]}, {m = "look_at", spot = [140.0, 0.0, -30.0]}])
+	screens.tick(10.0 + 21.0 * screens.look.pace)
+	screens.show({m = "goal", goal = "hold", state = "done", text = "Hold the bridge"})
+	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	await _wait(0.1)
+	_check("a done goal and an old place go, words on the map stay", _signs_seen() == ["Capt. Hale", "Column expected", "Sgt. Orlov"])
+	said.clear()
+	await _key(KEY_F5)
+	_check("then F5 belongs to the game again", said.is_empty())
+	for spot in [[1, 2], "x", [NAN, 0, 0]]:
+		screens.show({m = "look", text = "Nowhere", spot = spot})
+
+
 func _signs_seen() -> Array:
 	var out := []
 	for s in screens._signs._signs.values():
 		if s.sign.visible:
-			out.append(s.sign.get_child(0).text)
+			out.append(s.sign.get_meta("made_of")[0])
 	out.sort()
 	return out
 
@@ -789,13 +848,13 @@ func _hostile() -> void:
 func _entries() -> Array:
 	var bridge := {road = {path = [[-420, 190], [-250, 150], [-120, 40], [40, -20], [210, -40], [430, -170]]}, bridge = {at = [40, -20], radius = 45}, ridge = {at = [250, -210], radius = 70}, farm = {at = [-260, 110], radius = 38}}
 	return [
-		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", minutes = 15, players = [1, 2],
+		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", levels = ["easy", "normal", "hard"], minutes = 15, players = [1, 2],
 			about = "One platoon, one bridge, one night. A convoy with wounded men has to be across before it gets light, and the other side knows it too.",
 			plan = {id = "crossing", side = "west", places = bridge, goals = ["bridge"], groups = {a = {side = "west", at = "farm"}, b = {side = "west", at = "farm"}, c = {side = "west", at = "farm"}, d = {side = "east", at = "bridge"}}}},
-		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",
+		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", levels = ["easy", "normal", "hard"], minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",
 			plan = {id = "ambush", side = "west", places = {road = {path = [[0, 300], [60, 100], [20, -80], [120, -300]]}, wood = {at = [-90, 40], radius = 60}, bend = {at = [55, 90], radius = 40}}, goals = ["bend"], groups = {a = {side = "west", at = "wood"}, b = {side = "west", at = "wood"}}},
-			progress = {won = true, times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
-		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
+			progress = {won = true, level = "hard", times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
+		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", levels = ["easy", "normal", "hard"], minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
 		{pack = "box_examples", scenario = "convoy", group = "Examples", title = "Convoy", minutes = 10, players = [1], about = "Six trucks, one road.", plan = {id = "convoy"}},
 		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"], lacks = ["Winter Vehicles"],
 			problems = ["It needs the mod \"Winter Vehicles\", which isn't installed or is turned off.", "It was made for a newer Scenario Box. Yours is 0.1, it needs 0.2."]},

@@ -1,6 +1,7 @@
 extends Node
 ## Shows and tries the window for playing together, with made-up lobbies. See README.md:
 ##   godot --path dev/screens together.tscn -- --shots=/some/folder
+## --text=150, --contrast and --calm work here as well.
 
 const BOX := "../../scenario_box"
 
@@ -13,14 +14,24 @@ var box := ""
 
 
 func _ready() -> void:
+	var options := {}
 	for part in OS.get_cmdline_user_args():
-		if part.begins_with("--shots="):
-			shots = part.trim_prefix("--shots=")
+		var halves := part.trim_prefix("--").split("=", true, 1)
+		options[halves[0]] = halves[1] if halves.size() > 1 else ""
+	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
+	var settings: RefCounted = _script("settings.gd").new()
+	settings.file = "user://together_settings.json"
+	settings.writer = _script("format/writer.gd")
+	DirAccess.remove_absolute(settings.file)
+	settings.put("text_size", int(options.get("text", "100")))
+	settings.put("contrast", options.has("contrast"))
+	settings.put("calm", options.has("calm"))
+	screens.use_settings(settings)
 	add_child(screens)
 	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	get_tree().create_timer(60.0).timeout.connect(func() -> void:
@@ -43,6 +54,7 @@ func _list() -> void:
 	await _wait(0.3)
 	_check("it asks for the lobbies at once", said.any(func(m): return m.m == "find"))
 	_check("and says that it searches", _shows(words["together.searching"]))
+	await _shot("0-searching")
 	screens.tell_together({"m": "lobbies", "list": []})
 	await _shot("1-none")
 	_check("none", _shows(words["together.none"]))
@@ -232,6 +244,9 @@ func _roles_of_others(v: Dictionary) -> void:
 	await _wait(0.1)
 	_check("whoever leaves takes their sheet along", screens._together._over == null)
 	said.clear()
+	_press_on("level_easy")
+	_check("how difficult", said == [{"m": "level", "level": "easy"}])
+	said.clear()
 	_press_on("picks_host")
 	_check("only the host", said == [{"m": "who_picks", "by_host": true}])
 	screens.tell_together({"m": "room", "view": _view("host")})
@@ -359,12 +374,14 @@ func _hostile() -> void:
 	_press_on("done")
 	_press_on("read_role")
 	await _shot("11c-long")
+	_check("a long name leaves the page of a role as wide as it was", _all("Label").all(func(l): return not l.is_visible_in_tree() or l.get_global_rect().end.x <= get_viewport().get_visible_rect().end.x))
 	_check("no text can hold a picture or a link in it", _all("RichTextLabel").is_empty())
 	await _key(KEY_ESCAPE)
 	_check("no text can hold a picture or a link", _all("RichTextLabel").is_empty())
 	_check("nothing leaves the window", _all("Button").all(func(b): return get_viewport().get_visible_rect().encloses(b.get_global_rect()) or not b.is_visible_in_tree() or _scrolls(b)))
 	screens.show_together(_entries(), "This version of Defilade has changed.")
 	await _wait(0.1)
+	await _shot("13-not-possible")
 	_check("not possible: says why", _button("together.open").disabled and _shows("This version of Defilade has changed."))
 	screens.close_together()
 	await _wait(0.1)
@@ -407,7 +424,7 @@ func _view(role: String) -> Dictionary:
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

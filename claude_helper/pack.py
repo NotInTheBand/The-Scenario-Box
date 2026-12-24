@@ -1,4 +1,6 @@
-"""Makes the download of the Claude helper: build/scenario-box-claude-helper-<version>.zip. Needs only Python 3."""
+"""Makes the download of the Claude helper: build/scenario-box-claude-helper-<version>.zip. Needs only Python 3.
+
+`pack.py` in the folder above makes this one and the mod together."""
 import json
 import zipfile
 from pathlib import Path
@@ -33,9 +35,8 @@ def put(to: Path, files: dict) -> None:
             z.writestr(name, data)
 
 
-def main() -> None:
+def make(build: Path) -> Path:
     tools = json.loads(TOOLS.read_text(encoding="utf-8"))
-    build = ROOT / "build"
     build.mkdir(exist_ok=True)
     program = (HERE / "server.js").read_bytes()
     licence = (ROOT / "LICENSE").read_bytes()
@@ -53,8 +54,8 @@ def main() -> None:
         "README.txt": (HERE / "README.txt").read_bytes(),
         "LICENSE.txt": licence,
     })
-    print(download)
+    return download
 
 
 if __name__ == "__main__":
-    main()
+    print(make(ROOT / "build"))

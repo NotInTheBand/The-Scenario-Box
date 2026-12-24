@@ -17,7 +17,9 @@ const MODERN = ["2026-07-28"];
 const OLDER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const PATIENCE = 60000;         // a dry run or a maker who is drawing takes a while
 const STALE = 12;               // seconds without a sign of life from the editor
+const GAP = 3000;               // state.json is away for a moment each time the editor writes it anew
 const OFF = "The editor isn't listening. Ask your person to open their mission in The Scenario Box (Scenarios, Build your own), press \"Claude\" at the top and turn it on. Then try again.";
+const TAKEN = "The editor took this, but no answer came. A change may have been made, so look first, before you send it again.";
 
 // --- The letterbox
 
@@ -50,7 +52,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let count = 0;
 async function ask(tool, fields) {
-  const folder = letterbox();
+  let folder = letterbox();
+  for (let i = 0; !folder && i < 5; i++) {
+    await sleep(50);
+    folder = letterbox();
+  }
   if (!folder) return { ok: false, text: OFF };
   const name = `${Date.now()}-${process.pid}-${++count}.json`;
   const to = path.join(folder, "asks", name);
@@ -58,10 +64,12 @@ async function ask(tool, fields) {
   fs.writeFileSync(to + ".part", JSON.stringify({ tool, with: fields || {} }));
   fs.renameSync(to + ".part", to);
   const until = Date.now() + PATIENCE;
+  let seen = Date.now();
   while (Date.now() < until) {
     await sleep(40);
     if (fs.existsSync(answer)) {
-      const text = fs.readFileSync(answer, "utf8");
+      let text;
+      try { text = fs.readFileSync(answer, "utf8"); } catch { continue; /* held by another program for a moment */ }
       try { fs.unlinkSync(answer); } catch { /* the editor clears it away */ }
       const got = JSON.parse(text);
       if (got.picture) {
@@ -70,10 +78,11 @@ async function ask(tool, fields) {
       }
       return got;
     }
-    if (!state(folder)) break;
+    if (state(folder)) seen = Date.now();
+    else if (Date.now() - seen > GAP) break;
   }
-  try { fs.unlinkSync(to); } catch { /* it was taken already */ }
-  return { ok: false, text: state(folder) ? "The editor didn't answer in time. Look first, before you send a change again: it may have been made." : OFF };
+  try { fs.unlinkSync(to); } catch { return { ok: false, text: TAKEN }; }
+  return { ok: false, text: state(folder) ? "The editor didn't answer in time, and nothing was changed. Try again in a moment." : OFF };
 }
 
 // --- MCP

@@ -49,16 +49,11 @@ When `walk.gd` calls something new, it needs an answer here too.
 
 ```
 godot --headless --no-header --path . --script dev/tests/world_editor.gd        # copies, folders, land and answers
-xvfb-run -a godot --path world_editor -- --box=$PWD/scenario_box --home=<folder> --own=<folder> --try=<folder for pictures>
+python3 dev/world_editor.py [folder for pictures]        # the whole program, with a made-up Defilade
 godot --path world_editor -- --box=$PWD/scenario_box --home=/nowhere --own=<folder>        # use it yourself
 ```
 
-`--home` stands in for the user's folder, so that no real missions are touched. For the second one it needs a made-up Defilade, and `--own` a mission from before:
-
-```
-mkdir -p "$H/.local/share/Steam/steamapps/compatdata/5246700/pfx/drive_c/users/steamuser/AppData/Roaming/Godot/app_userdata/Defilade" "$O/scenario_box/mine"
-cp -r world_editor/example "$O/scenario_box/mine/old_one"
-```
+`--home` stands in for the user's folder, so that no real missions are touched. `dev/check.py` runs the first two.
 
 ## Making the downloads
 

@@ -91,13 +91,13 @@ func _named(text: String, what: Control) -> Control:
 func _leaders() -> Array:
 	var out := []
 	for who in ["player", "ai", "story"]:
-		if who != "player" or side == kit.own_side():
+		if who != "player" or kit.is_led(side):
 			out.append([who, kit.look.say("eye.owner." + who), kit.look.say("eye.owner.%s.tip" % who)])
 	return out
 
 
 func _leader() -> String:
-	return leads if leads != "player" or side == kit.own_side() else "ai"
+	return leads if leads != "player" or kit.is_led(side) else "ai"
 
 
 # Something was changed: the tiles, and what is in the hand already.

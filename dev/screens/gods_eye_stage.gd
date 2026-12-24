@@ -149,6 +149,8 @@ func _act(a: Dictionary, n: int) -> void:
 			picture.sides[a.side].merge({"ai": a.on, "aim": a.get("aim", "goals")}, true)
 			text = "The AI leads %s" % a.side if a.on else "The AI lets go of %s" % a.side
 		"goal":
+			if not words_list.goals.has(a.goal.get("do")):
+				refused.append("A goal without a kind that the scenario knows: %s" % [a.goal])
 			_made += 1
 			picture.goals["eye_goal_%d" % _made] = {"text": a.goal.text, "state": "open"}
 			text = "New goal"

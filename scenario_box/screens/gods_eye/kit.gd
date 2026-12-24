@@ -74,6 +74,11 @@ func own_side() -> String:
 	return str(picture.get("own_side", sides.keys()[0] if not sides.is_empty() else ""))
 
 
+## A side that players lead: the host's own, and with others also the one that somebody else leads.
+func is_led(side: String) -> bool:
+	return side == own_side() or picture.get("seats", {}).values().any(func(s: Dictionary) -> bool: return s.get("side") == side and s.get("here", true))
+
+
 func side_colour(side: String) -> Color:
 	return look.OURS if side == own_side() else look.THEIRS
 

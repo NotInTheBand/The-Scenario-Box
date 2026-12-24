@@ -6,6 +6,7 @@ extends CanvasLayer
 ## only the key for Gods Eye View is ours, and only while something is asked.
 
 signal said(message: Dictionary)
+signal grown(high: float)
 
 const TOP := 108.0
 const STAY := 10.0                   # seconds for what only has to be read
@@ -13,7 +14,11 @@ const STAY := 10.0                   # seconds for what only has to be read
 var look: RefCounted
 var key_name := "F7"                 # the key for Gods Eye View
 var host := ""                       # name
-var high := 0.0                      # how much room it takes, for what is shown below it
+## How much room it takes, for what is shown below it.
+var high := 0.0:
+	set(value):
+		high = value
+		grown.emit(value)
 
 var _root: Control
 var _box: Control
@@ -96,8 +101,8 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 		_box = null
 	if not _state in ["offer", "note", "mine"]:
 		_turn += 1
-	high = 0.0
 	if _state == "" and not _on:
+		high = 0.0
 		return
 	var small := _state == ""
 	var pane: PanelContainer = look.pane(9 if small else 18, look.ACCENT if tone.a == 0.0 else tone, Color(look.GLASS, 0.8))

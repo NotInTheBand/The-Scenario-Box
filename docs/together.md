@@ -18,7 +18,7 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 | File | |
 | --- | --- |
 | `game/lobby.gd` | The only one that touches the game's lobby: finding, opening, joining, seats, the way into the match |
-| `game/joined.gd` | A match on somebody else's computer: in, out, the copy of the saved war |
+| `game/joined.gd` | A match on somebody else's computer: in, out, fog of war if the scenario needs it, the copy of the saved war |
 | `online/room.gd` | What happens in a lobby: marks, sending, seats, ready, what the window shows. Knows neither the game nor Steam |
 | `online/cast.gd` | Who has which role, and what they picked inside of it. Knows no window and no Steam |
 | `online/story.gd` | The story for everybody in the battle, and their answers |

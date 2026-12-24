@@ -1,0 +1,324 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@radio_silence.title",
+  "about": "@radio_silence.about",
+  "minutes": 14,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows soldiers who notice, an alarm, and somebody who can be taken alive or get away. The land is drawn, so the map code only gives its season and size.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-FD-BG",
+    "works": { "south_hole": { "kind": "foxhole", "side": "east", "at": [-30, 205], "facing": 180 } },
+    "buildings": {
+      "station": { "kind": "house", "at": [24, -14], "size": [10, 8], "facing": 270 },
+      "shed": { "kind": "barn", "at": [-26, -20], "size": [12, 7.5], "facing": 90 }
+    },
+    "country": {
+      "towns": { "hollen": { "kind": "town", "at": [-300, -330], "radius": 50, "name": "Hollen", "seed": 5 } },
+      "roads": {
+        "west_road": { "points": [[0, 0], [-200, 50], [-420, 80], [-620, 90]] },
+        "north_road": { "points": [[0, 0], [10, -200], [40, -420], [50, -620]] },
+        "path": { "points": [[60, 440], [-10, 300], [-14, 190], [0, 0]] },
+        "hollen_road": { "points": [[-300, -330], [-304, -180], [-420, 80]] }
+      },
+      "rivers": {},
+      "woods": {
+        "south_wood": { "outline": [[-160, 221], [152, 215], [160, 345], [-148, 355]], "density": 75 },
+        "west_wood": { "outline": [[-250, -179], [-98, -185], [-90, 35], [-238, 45]], "density": 75 },
+        "east_wood": { "outline": [[105, -109], [267, -115], [275, 145], [117, 155]], "density": 80 },
+        "north_wood": { "outline": [[-195, -334], [-33, -340], [-25, -200], [-183, -190]], "density": 75 },
+        "north_east_wood": { "outline": [[55, -339], [197, -345], [205, -185], [67, -175]], "density": 75 },
+        "far_wood": { "outline": [[230, -314], [422, -320], [430, -150], [242, -140]], "density": 70 },
+        "start_wood": { "outline": [[80, 376], [252, 370], [260, 480], [92, 490]], "density": 70 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [60, 440], "side": "west" }, "east_start": { "at": [50, -470], "side": "east" } }
+    },
+    "game": "0.1.261"
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
+  "people": {
+    "tarn": {
+      "name": "@radio_silence.person.tarn",
+      "side": "east",
+      "soldier": true,
+      "class": "signals_officer",
+      "temper": "cautious",
+      "protected": "full",
+      "sign": "when_noticed",
+      "if_dead": "nobody"
+    }
+  },
+  "unit_types": {
+    "signal_guard": {
+      "from": "rifles",
+      "name": "@radio_silence.unit.signal_guard",
+      "men": ["rifleman", "gunner", "rifleman", "marksman", "rifleman", "rifleman"],
+      "skill": "seasoned",
+      "uniform": 4
+    },
+    "signals_officer": {
+      "from": "rifles",
+      "name": "@radio_silence.unit.signals_officer",
+      "men": ["rifleman"],
+      "skill": "trained",
+      "uniform": 2
+    }
+  },
+  "places": {
+    "start": { "at": [0, 400], "radius": 40 },
+    "start_beside": { "at": [-45, 405], "radius": 25 },
+    "station": { "at": [0, 0], "radius": 40 },
+    "south_post": { "at": [-30, 195], "radius": 25 },
+    "east_post": { "at": [120, -95], "radius": 25 },
+    "round": { "path": [[-75, 60], [-90, -60], [-60, -120], [70, -120], [85, 40], [20, 95]] },
+    "north_road": { "at": [48, -480], "radius": 30 },
+    "way_out": { "path": [[0, -10], [10, -200], [40, -420], [48, -500]] },
+    "gone_north": { "at": [48, -500], "radius": 40 },
+    "home": { "at": [-440, 85], "radius": 45 },
+    "tarn_spot": { "around": "tarn", "radius": 25 }
+  },
+  "lists": { "lantern": ["scouts", "rifles", "gunners", "sappers"] },
+  "groups": {
+    "scouts": { "side": "west", "units": ["recon"], "at": "start", "seat": "platoon" },
+    "rifles": { "side": "west", "units": ["rifles"], "at": "start", "people": ["reyk"], "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start_beside", "people": ["lind"], "seat": "platoon" },
+    "sappers": {
+      "side": "west",
+      "units": ["engineers:6"],
+      "at": "start_beside",
+      "people": ["sima"],
+      "seat": "platoon",
+      "waits": true
+    },
+    "south_guard": { "side": "east", "units": ["rifles:3"], "at": "south_post", "order": { "do": "hold", "place": "south_post" } },
+    "east_guard": { "side": "east", "units": ["rifles:3"], "at": "east_post", "order": { "do": "hold", "place": "east_post" } },
+    "patrol": { "side": "east", "units": ["rifles:4"], "at": "round", "order": { "do": "patrol", "along": "round" } },
+    "station_guard": { "side": "east", "units": ["signal_guard"], "at": "station", "order": { "do": "hold", "place": "station" } },
+    "tarn_and_men": {
+      "side": "east",
+      "units": ["signal_guard:2"],
+      "at": "station",
+      "people": ["tarn"],
+      "order": { "do": "hold", "place": "station" }
+    },
+    "reserve": {
+      "side": "east",
+      "units": ["apc", "rifles"],
+      "at": "north_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "station" }
+    }
+  },
+  "values": {
+    "alarm": { "type": "switch", "start": false },
+    "down": { "type": "switch", "start": false },
+    "four_gone": { "type": "switch", "start": false }
+  },
+  "goals": {
+    "station": { "do": "story", "text": "@radio_silence.goal.station" },
+    "in_time": { "do": "story", "optional": true, "text": "@radio_silence.goal.in_time" },
+    "unseen": { "do": "story", "optional": true, "text": "@radio_silence.goal.unseen" },
+    "take_tarn": { "do": "story", "waits": true, "optional": true, "text": "@radio_silence.goal.take_tarn" },
+    "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@radio_silence.goal.keep_reyk" },
+    "go_home": { "do": "story", "waits": true, "text": "@radio_silence.goal.go_home" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "got_him": { "result": "won", "title": "@radio_silence.end.got_him.title", "text": "@radio_silence.end.got_him" },
+    "still_out_there": { "result": "won", "title": "@radio_silence.end.still_out_there.title", "text": "@radio_silence.end.still_out_there" }
+  },
+  "briefing": [
+    { "say": "@radio_silence.brief.1", "who": "voss", "look": "station" },
+    { "say": "@radio_silence.brief.2", "who": "voss", "look": "south_post" },
+    { "say": "@radio_silence.brief.3", "who": "voss" },
+    { "say": "@radio_silence.brief.4", "who": "reyk", "if": { "value": "doctor", "equals": "left" } },
+    { "say": "@radio_silence.brief.5", "who": "brandt", "if": { "value": "doctor", "equals": "with_us" } },
+    { "draw": "circle", "at": "station", "ink": "red", "text": "@radio_silence.brief.6" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@radio_silence.opening.1", "by": "radio" },
+        { "who": "reyk", "say": "@radio_silence.opening.2", "by": "radio" },
+        { "who": "stranger", "say": "@radio_silence.opening.3", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.opening.4", "by": "radio" },
+        { "who": "reyk", "say": "@radio_silence.opening.5", "by": "radio" }
+      ]
+    },
+    "chatter": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter.1", "by": "radio" }] },
+    "chatter_2": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter_2.1", "by": "radio" }] },
+    "alarm": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.alarm.1", "by": "radio" }] },
+    "reserve": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve.1", "by": "radio" }] },
+    "he_runs": {
+      "kind": "story",
+      "lines": [
+        { "who": "stranger", "say": "@radio_silence.he_runs.1", "by": "radio" },
+        { "who": "reyk", "say": "@radio_silence.he_runs.2", "by": "radio" }
+      ]
+    },
+    "he_is_gone": { "kind": "story", "lines": [{ "who": "stranger", "say": "@radio_silence.he_is_gone.1", "by": "radio" }] },
+    "caught": {
+      "kind": "story",
+      "lines": [
+        { "who": "tarn", "say": "@radio_silence.caught.1", "by": "near" },
+        { "who": "reyk", "say": "@radio_silence.caught.2", "by": "near" },
+        { "who": "tarn", "say": "@radio_silence.caught.3", "by": "near" }
+      ]
+    },
+    "silent": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@radio_silence.silent.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.silent.2", "by": "radio" }
+      ]
+    },
+    "four_saved": { "kind": "story", "lines": [{ "who": "voss", "say": "@radio_silence.four_saved.1", "by": "radio" }] },
+    "four_lost": {
+      "kind": "story",
+      "lines": [
+        { "who": "stranger", "say": "@radio_silence.four_lost.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.four_lost.2", "by": "radio" }
+      ]
+    },
+    "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@radio_silence.reyk_down.1", "by": "radio" }] }
+  },
+  "events": {
+    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [{ "card": "@radio_silence.title", "sub": "@radio_silence.opening.sub" }, { "talk": "opening" }]
+    },
+    "he_talks": { "when": { "all": [{ "after": "2:00" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter" }] },
+    "he_talks_again": { "when": { "all": [{ "after": "4:20" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter_2" }] },
+    "somebody_sees_them": {
+      "when": { "all": [{ "notices": "east", "what": "west", "at_least": 2 }, { "not": { "value": "alarm" } }] },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "wait": "0:06" },
+        {
+          "if": { "all": [{ "alive": "$it" }, { "men": "$it", "at_least": 1 }] },
+          "then": [{ "set": "alarm", "to": true }]
+        }
+      ],
+      "note": "Whoever sees them needs a moment to call. A quick player can prevent it"
+    },
+    "alarm": {
+      "when": { "value": "alarm" },
+      "do": [
+        { "if": { "not": { "done": "unseen" } }, "then": [{ "fail": "unseen" }] },
+        { "talk": "alarm", "meanwhile": true },
+        {
+          "if": { "not": { "value": "down" } },
+          "then": [
+            { "order": "patrol", "do": "attack", "place": "station" },
+            { "order": "east_guard", "do": "hold", "place": "station" }
+          ]
+        },
+        { "start": "take_tarn" },
+        { "wait": "0:50" },
+        { "send": "reserve" },
+        { "talk": "reserve" },
+        { "owner": "reserve", "to": "ai", "place": "station" }
+      ]
+    },
+    "he_runs": {
+      "when": { "all": [{ "value": "alarm" }, { "not": { "captured": "tarn" } }] },
+      "stays_true": "1:30",
+      "do": [
+        {
+          "if": { "enters": "station", "who": "tarn_and_men" },
+          "then": [{ "talk": "he_runs", "meanwhile": true }, { "order": "tarn_and_men", "do": "move", "along": "way_out" }]
+        }
+      ]
+    },
+    "he_is_gone": {
+      "when": { "all": [{ "enters": "gone_north", "who": "tarn" }, { "not": { "captured": "tarn" } }] },
+      "do": [
+        { "remove": "tarn_and_men" },
+        { "fail": "take_tarn" },
+        { "set": "voice", "to": "free" },
+        { "talk": "he_is_gone" }
+      ]
+    },
+    "he_is_caught": {
+      "when": {
+        "all": [
+          { "men": "tarn_and_men", "at_most": 1 },
+          { "enters": "tarn_spot", "who": "west", "at_least": 3 },
+          { "not": { "captured": "tarn" } }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "start": "take_tarn" },
+        { "surrender": "tarn" },
+        { "set": "voice", "to": "taken" },
+        { "finish": "take_tarn" },
+        { "talk": "caught" }
+      ],
+      "note": "His two men are down and ours stand around him. Nothing can hurt him until then"
+    },
+    "reached_unseen": {
+      "when": { "all": [{ "enters": "station", "who": "lantern" }, { "not": { "value": "alarm" } }] },
+      "do": [{ "finish": "unseen" }]
+    },
+    "station_falls": {
+      "when": {
+        "any": [
+          { "holds": "station", "side": "west" },
+          { "all": [{ "half": "station_guard" }, { "enters": "station", "who": "west", "at_least": 5 }] }
+        ]
+      },
+      "stays_true": "0:06",
+      "do": [
+        { "set": "down", "to": true },
+        { "set": "alarm", "to": true },
+        { "finish": "station" },
+        {
+          "if": { "not": { "value": "four_gone" } },
+          "then": [{ "set": "column_four", "to": true }, { "finish": "in_time" }]
+        },
+        { "start": "go_home" },
+        { "talk": "silent" },
+        { "if": { "value": "column_four" }, "then": [{ "talk": "four_saved" }] }
+      ]
+    },
+    "four_at_the_ford": {
+      "when": { "all": [{ "after": "10:00" }, { "not": { "value": "down" } }] },
+      "do": [
+        { "set": "four_gone", "to": true },
+        { "set": "column_four", "to": false },
+        { "fail": "in_time" },
+        { "talk": "four_lost" }
+      ]
+    },
+    "home": {
+      "when": { "all": [{ "value": "down" }, { "enters": "home", "who": "lantern", "share": "half" }] },
+      "stays_true": "0:03",
+      "do": [
+        { "finish": "go_home" },
+        {
+          "if": { "value": "voice", "equals": "taken" },
+          "then": [{ "end": "got_him" }],
+          "else": [{ "set": "voice", "to": "free" }, { "end": "still_out_there" }]
+        }
+      ]
+    },
+    "morning": {
+      "when": { "all": [{ "after": "20:00" }, { "not": { "value": "down" } }] },
+      "do": [{ "end": "lost", "why": "@radio_silence.morning" }]
+    },
+    "cut_off": { "when": { "after": "8:00", "since": "station_falls" }, "do": [{ "end": "lost", "why": "@radio_silence.cut_off" }] },
+    "platoon_lost": {
+      "when": { "gone": "lantern" },
+      "stays_true": "0:05",
+      "do": [{ "end": "lost", "why": "@radio_silence.platoon_lost" }]
+    },
+    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+  }
+}

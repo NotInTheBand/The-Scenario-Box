@@ -1,0 +1,12 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "14:00", "kill": "last_wave" }
+  ],
+  "expect": { "ending": "too_quiet", "ran": ["nobody_comes"], "failed": ["let_in"] }
+}

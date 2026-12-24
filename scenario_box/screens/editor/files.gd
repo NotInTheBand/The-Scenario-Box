@@ -35,7 +35,7 @@ func reader(of: String) -> RefCounted:
 	return made if made.open(of) else null
 
 
-## The scenarios of the maker: [{folder, name, title, date}], the one changed last comes first.
+## The scenarios of the maker: [{folder, name, title, about, date}], the one changed last comes first.
 func own() -> Array:
 	if not DirAccess.dir_exists_absolute(mine):
 		return []
@@ -51,7 +51,8 @@ func in_folders(folders: Array) -> Array:
 		if from == null:
 			continue
 		for n in from.scenarios:
-			out.append({"folder": one, "name": n, "title": from.words(from.scenarios[n].get("title", n)), "date": FileAccess.get_modified_time(_file(one, n))})
+			out.append({"folder": one, "name": n, "title": from.words(from.scenarios[n].get("title", n)),
+				"about": from.words(from.scenarios[n].get("about", "")), "date": FileAccess.get_modified_time(_file(one, n))})
 	return out
 
 
@@ -88,8 +89,15 @@ func fresh(title: String) -> Dictionary:
 	}
 
 
-## From now on this is a scenario of the maker's own, whatever it was opened from.
-func make_copy() -> void:
+## From now on this is a scenario of the maker's own, whatever it was opened from. A copy belongs to no campaign any more, so what
+## that remembers becomes values of its own.
+func make_copy(scenario: Dictionary) -> void:
+	for campaign in _reader.campaigns.values():
+		var known: Variant = campaign.get("remember")
+		if name in _scenarios_in(campaign) and known is Dictionary and scenario.get("values", {}) is Dictionary:
+			scenario["values"] = scenario.get("values", {}).merged(known.duplicate(true))
+	_reader.campaigns = {}
+	_reader.pack.erase("campaigns")
 	_become_new()
 
 
@@ -99,6 +107,11 @@ func copy_of(from: RefCounted) -> void:
 	name = ""
 	_title_before = ""
 	_become_new()
+
+
+func _scenarios_in(campaign: Dictionary) -> Array:
+	var missions: Variant = campaign.get("missions")
+	return missions.values().map(func(m: Variant) -> String: return str(m.get("scenario", "")) if m is Dictionary else "") if missions is Dictionary else []
 
 
 func _become_new(kept_as := "") -> void:

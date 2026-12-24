@@ -1,0 +1,8 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "then": [{ "at": "5:00", "put": "renard", "place": "north_exit" }, { "at": "7:00", "put": "renard", "place": "west_exit" }],
+  "answers": { "which_way": 2 },
+  "expect": { "winner": "east", "ran": ["way_west", "first_hint", "he_is_out", "somebody_was_seen"], "done": ["get_out"] }
+}

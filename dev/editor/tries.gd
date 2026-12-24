@@ -2957,7 +2957,9 @@ func _dry_run() -> void:
 	w.undo()
 	ok("undoing it as well", w.tests.plans.riker_falls.then[0].notice == "patrol")
 	mission.change("events.dead", {"when": {"wounded": "riker"}})
-	ok("a change that breaks it turns up among the problems", await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("test") == "riker_falls")))
+	w.tests.budget = 0           # so the last one always ends just as its time is used up
+	ok("a change that breaks it turns up among the problems", await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("test") == "riker_falls"), 30.0))
+	w.tests.budget = 4
 	await t._wait(0.2)
 	await t.shot("68-dry-test-fails")
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return f.has("test"))[0])

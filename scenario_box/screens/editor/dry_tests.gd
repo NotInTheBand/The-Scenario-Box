@@ -56,29 +56,34 @@ func is_busy() -> bool:
 	return _run != null or not _waiting.is_empty()
 
 
-## True when the last of them has just been played.
+## True when the last of them has just been played, also if the time of this picture is used up with it.
 func go_on() -> bool:
 	if not is_busy():
 		return false
 	var until := Time.get_ticks_msec() + budget
-	while Time.get_ticks_msec() < until:
-		if _run == null:
-			if _waiting.is_empty():
-				_reader = null
-				return true
-			_now = _waiting.pop_front()
-			var wrong := mistakes(plans[_now], _reader)
-			if not wrong.is_empty():
-				results[_now] = wrong
-				continue
-			_run = begin_run(_reader, plans[_now])
-		for i in 20:
-			if not _run.is_running():
-				results[_now] = _run.finish().wrong
-				_run = null
-				break
-			_run.step()
-	return false
+	_play_on()
+	while is_busy() and Time.get_ticks_msec() < until:
+		_play_on()
+	if is_busy():
+		return false
+	_reader = null
+	return true
+
+
+func _play_on() -> void:
+	if _run == null:
+		_now = _waiting.pop_front()
+		var wrong := mistakes(plans[_now], _reader)
+		if not wrong.is_empty():
+			results[_now] = wrong
+			return
+		_run = begin_run(_reader, plans[_now])
+	for i in 20:
+		if not _run.is_running():
+			results[_now] = _run.finish().wrong
+			_run = null
+			return
+		_run.step()
 
 
 func mistakes(plan: Dictionary, reader: RefCounted) -> Array:

@@ -56,6 +56,8 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		for choice in seat.choices.values() if seat is Dictionary and seat.get("choices") is Dictionary else []:
 			if choice is Dictionary and choice.get("of") is Dictionary:
 				offered[choice.get("value")] = choice.of
+	if not (s_.get("difficulty") is String and s_.difficulty == "none"):
+		offered["difficulty"] = {"easy": 1, "normal": 1, "hard": 1}
 	for n in plan.get("chosen", {}):
 		if not offered.has(n):
 			wrong.append("chosen: no role lets anybody pick \"%s\"." % str(n))

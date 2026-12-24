@@ -578,6 +578,7 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `tried_with` | Numbers of players it was really played with, such as `[1, 2]`. Empty until then |
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
+| `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -633,6 +634,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
 - **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
+- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`. No goal may need it.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.

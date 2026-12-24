@@ -219,6 +219,8 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 	s["own_steps"] = ready_steps(s).duplicate(true).merged(s.get("own_steps", {}))
 	s["unit_types"] = unit_types(s)
 	s["sums"] = sums
+	s["levels"] = levels(s)
+	s["values"] = s.get("values", {}).merged({"difficulty": difficulty_value()}, true)
 	s.erase("desk")
 	s["remember"] = {}
 	for n in campaigns:
@@ -270,6 +272,26 @@ static func fits(asked: Dictionary, values: Dictionary) -> bool:
 			return false
 		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
 	return value is bool and value
+
+
+## How difficult a scenario can be, finished: level -> {"ours": {field: percent}, "theirs": {...}}. What the scenario
+## doesn't say about a level is as in words.json. Empty if there is only one level: because the scenario says so, or
+## because people lead both sides, where it would help one against the other.
+func levels(s: Dictionary) -> Dictionary:
+	var own = s.get("difficulty", {})
+	var led: int = s.sides.values().filter(func(x): return x is Dictionary and str(x.get("led_by")) == "players").size() if s.get("sides") is Dictionary else 0
+	if not own is Dictionary or led > 1:
+		return {}
+	var about: Dictionary = words_list.get("difficulty", {})
+	var out := {}
+	for level in about.get("levels", {}):
+		out[level] = own[level] if own.get(level) is Dictionary else about.usual.get(level, {})
+	return out
+
+
+## What every scenario has among its values without saying so.
+func difficulty_value() -> Dictionary:
+	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
 
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.

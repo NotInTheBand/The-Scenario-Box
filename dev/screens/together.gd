@@ -244,6 +244,9 @@ func _roles_of_others(v: Dictionary) -> void:
 	await _wait(0.1)
 	_check("whoever leaves takes their sheet along", screens._together._over == null)
 	said.clear()
+	_press_on("level_easy")
+	_check("how difficult", said == [{"m": "level", "level": "easy"}])
+	said.clear()
 	_press_on("picks_host")
 	_check("only the host", said == [{"m": "who_picks", "by_host": true}])
 	screens.tell_together({"m": "room", "view": _view("host")})
@@ -421,7 +424,7 @@ func _view(role: String) -> Dictionary:
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

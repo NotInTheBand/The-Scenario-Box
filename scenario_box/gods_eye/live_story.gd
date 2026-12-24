@@ -304,7 +304,19 @@ func _steer(action: Dictionary) -> Dictionary:
 			var why: String = _engine.live_stop(n)
 			battle.nudge()
 			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "Stopped: %s" % _begun(said))
+	if not action.on and _counts_down(n):
+		_engine.live_stop(n)
+		battle.nudge()
 	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "Turned %s: %s" % ["on" if action.on else "off", _begun(said)])
+
+
+# "Some time from now" is a pause before the first step (quick.gd). Until it's over nothing has happened yet, so whoever turns
+# such a trigger off expects that nothing will.
+func _counts_down(n: String) -> bool:
+	var steps = _raw.get("events", {}).get(n, {}).get("do")
+	if not steps is Array or steps.is_empty() or not steps[0] is Dictionary or not steps[0].has("wait"):
+		return false
+	return _engine.live_events().any(func(e): return e.event == n and e.running and e.has("waits") and e.get("at_step", 0) == 1)          # it points at the next step
 
 
 func _is_on(n: String) -> bool:

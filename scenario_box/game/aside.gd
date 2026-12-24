@@ -7,7 +7,7 @@ extends RefCounted
 const NEEDS := {"core/game.gd": ["_cam_pivot", "_cam_zoom", "_zoom_to", "_cam_yaw", "_apply_camera", "camera", "hud", "command", "soldiers", "vehicles"]}
 const FOG_NEEDS := {"ui/fog_of_war.gd": ["_show_man", "team"]}
 const DEEP := 5                  # how far below the game's own node its listeners are looked for
-const MOST := 3000               # and how many nodes are looked at
+const MOST := 3000               # and below how many nodes
 const WINDOWS := 40              # layers from here on are whole pages: the pause menu, the end of a battle, somebody has left
 const AWAY := Vector2(0, 100000) # where a layer rests that the game goes on showing and hiding by itself
 ## Effects over the picture of the battle. They aren't the game's screen and stay.
@@ -19,6 +19,8 @@ const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_
 var field
 var _held := []                  # [node, how to put it back, what it was]
 var _blurs := []                 # what softens the game's own picture
+var _hud = null                  # the game's own switch for its screen is on it
+var _hud_was := true             # what that was, or what the game has last wanted
 var _new: Array[Node] = []       # what the game has put on the screen since. It is looked at in the next frame, once it's complete
 var _tree: SceneTree = null
 var _mouse_was := -1
@@ -43,6 +45,12 @@ func begin(field_, live := false) -> void:
 		_step_out(g)
 	_quiet(g)
 	_hide(g.get("hud"))
+	_hud = g.get("hud")
+	if is_instance_valid(_hud) and _hud.get("ui_on") is bool:
+		_hud_was = _hud.ui_on
+		_hud.ui_on = false
+	else:
+		_hud = null
 	_clear_screen(g)
 	_no_blur(g)
 	if not live:
@@ -88,6 +96,9 @@ func keep(seconds: float) -> void:
 	for n in _blurs:
 		if is_instance_valid(n) and n.visible:
 			n.visible = false
+	if is_instance_valid(_hud) and _hud.ui_on:
+		_hud_was = true
+		_hud.ui_on = false
 	if not _new.is_empty():
 		var came := _new
 		_new = []
@@ -115,6 +126,9 @@ func end() -> void:
 		if is_instance_valid(_held[i][0]):
 			_held[i][1].call(_held[i][2])
 	_held.clear()
+	if is_instance_valid(_hud):
+		_hud.ui_on = _hud_was
+	_hud = null
 	_blurs = []
 	if _mouse_was >= 0:
 		Input.mouse_mode = _mouse_was as Input.MouseMode
@@ -165,8 +179,9 @@ func _hide(n) -> void:
 		_hold(n, n.set_visible, true, false)
 
 
-# The game's own screen, wherever its parts hang. What it shows and hides by itself meanwhile must neither come back in between
-# nor be wrong afterwards, so `visible` stays the game's and only the place changes.
+# The game's own screen, wherever its parts hang. Most of it follows the game's own switch (`_hud`), but not all. What the game
+# shows and hides by itself meanwhile must neither come back in between nor be wrong afterwards, so `visible` stays the game's
+# and only the place changes.
 func _clear_screen(g: Node) -> void:
 	for n in _on_screen(g):
 		_rest(n)
@@ -184,22 +199,35 @@ func _came(n: Node) -> void:
 		_new.append(n)
 
 
+# Everything of the game near its own node, without men, vehicles and the ground: `leave_out` says what else to pass by.
+# A battle can have thousands of nodes directly below the game. What takes the player's orders and draws the panels has to be
+# found all the same, so it is searched first and by itself.
+func _parts(g: Node, leave_out: Callable) -> Array:
+	var starts := []
+	for x in ["command", "hud"]:
+		if is_instance_valid(g.get(x)) and g.get(x) is Node and g.is_ancestor_of(g.get(x)):
+			starts.append(g.get(x))
+	var out := [g]
+	for start: Node in starts + [g]:
+		if not is_same(start, g):
+			out.append(start)
+		var next := [[start, 0]]
+		var at := 0
+		while at < next.size() and at < MOST:
+			var x: Array = next[at]
+			at += 1
+			for n: Node in x[0].get_children():
+				if n is Node3D and "team" in n or is_same(n, g.get("arena")) or n is GeometryInstance3D or n in starts or leave_out.call(n):
+					continue
+				out.append(n)
+				if x[1] < DEEP:
+					next.append([n, x[1] + 1])
+	return out
+
+
 # Layers, and what is drawn without one. Whatever hangs below such a thing goes with it, apart from further layers.
 func _on_screen(g: Node) -> Array:
-	var out := []
-	var next := [[g, 0]]
-	var looked_at := 0
-	while not next.is_empty() and looked_at < MOST:
-		var x: Array = next.pop_front()
-		looked_at += 1
-		for n in x[0].get_children():
-			if n is Node3D and "team" in n or is_same(n, g.get("arena")) or n is GeometryInstance3D or n is Viewport or _is_picture(n):
-				continue
-			if _begins_screen(n):
-				out.append(n)
-			if x[1] < DEEP:
-				next.append([n, x[1] + 1])
-	return out
+	return _parts(g, func(n: Node) -> bool: return n is Viewport or _is_picture(n)).filter(func(n: Node) -> bool: return not is_same(n, g) and _begins_screen(n))
 
 
 func _begins_screen(n: Node) -> bool:
@@ -231,7 +259,8 @@ func _rest_buttons(page: CanvasLayer) -> void:
 		var n: Node = next.pop_front()
 		if not n is Control or not n.visible:
 			continue
-		if n is BaseButton:
+		# Some of the game's buttons are drawn by hand and only have the signal of one.
+		if n is BaseButton or n.has_signal("pressed"):
 			found.append(n)
 			continue
 		if n.mouse_filter == Control.MOUSE_FILTER_STOP:
@@ -280,20 +309,7 @@ func _no_blur(g: Node) -> void:
 
 # Everything of the game that listens to keys and mouse. Men, vehicles and the ground don't, and there are thousands of them.
 func _listeners(g: Node) -> Array:
-	var out := []
-	var next := [[g, 0]]
-	var looked_at := 0
-	while not next.is_empty() and looked_at < MOST:
-		var x: Array = next.pop_front()
-		looked_at += 1
-		if LISTENS.any(func(l: Array) -> bool: return x[0].call(l[0])):
-			out.append(x[0])
-		if x[1] >= DEEP:
-			continue
-		for n in x[0].get_children():
-			if not (n is Node3D and "team" in n) and not is_same(n, g.get("arena")) and not n is GeometryInstance3D:
-				next.append([n, x[1] + 1])
-	return out
+	return _parts(g, func(_n: Node) -> bool: return false).filter(func(n: Node) -> bool: return LISTENS.any(func(l: Array) -> bool: return n.call(l[0])))
 
 
 func _remember_camera(g: Node) -> void:

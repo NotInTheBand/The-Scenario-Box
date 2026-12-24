@@ -1687,7 +1687,7 @@
   "eye.trigger.on": "Turn on",
   "eye.trigger.on.tip": "It can happen from now on",
   "eye.trigger.off": "Turn off",
-  "eye.trigger.off.tip": "It can't happen until you turn it on. What is under way goes on",
+  "eye.trigger.off.tip": "It can't happen until you turn it on. A countdown ends. Anything else under way goes on",
   "eye.trigger.go": "Go there",
   "eye.trigger.go.tip": "Leads the camera to where it waits.",
   "eye.trigger.change": "Change",

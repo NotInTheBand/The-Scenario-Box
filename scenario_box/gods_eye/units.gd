@@ -481,6 +481,7 @@ func act_put(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
 	var by := _by_group(a.who)
+	var seats := _seats(things(a.who))
 	var places := {}
 	var apart := []                    # what joins those again who became a group of their own
 	if a.get("back") is Dictionary:
@@ -508,7 +509,7 @@ func act_put(a: Dictionary) -> Dictionary:
 			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z), turned))
 	var done := _set_down(places, by, ("%s moved" if apart.is_empty() else "%s moved, as a group of their own") % _names(by))
 	if done.ok:
-		done.undo.append_array(apart)
+		done.undo.append_array(apart + seats)
 		done.made = apart.map(func(x): return x.who[1])
 	return done
 
@@ -670,6 +671,8 @@ func act_board(a: Dictionary) -> Dictionary:
 	if men.any(func(m): return m.team != into[0].team):
 		return _no("That vehicle is on another side.")
 	men = men.filter(func(m): return not m.carrier in into)
+	if men.is_empty():
+		return _yes("They are in already", [])
 	var back := {}
 	for m in men:
 		back[hand.number(m)] = [snappedf(m.global_position.x, 0.1), snappedf(m.global_position.z, 0.1), roundi(hand.facing(m)) % 360]
@@ -704,6 +707,10 @@ func act_remove(a: Dictionary) -> Dictionary:
 	if mode.story == null:
 		return _no(NO_STORY)
 	var by := _by_group(a.who)
+	for n in by:
+		if not _is_whole(n, by[n]) and by[n].any(func(u): return battle._people.find_key(u) != null):
+			return _no("Somebody with a name is among them. Take away the whole group, or leave them.")
+	var seats := _seats(things(a.who))
 	var text := "%s taken away" % _names(by)
 	if by.keys().any(func(n): return _is_whole(n, by[n]) and is_needed(n)):
 		text += ". The mission names them, so its story may change"
@@ -723,8 +730,6 @@ func act_remove(a: Dictionary) -> Dictionary:
 			_take_away(n)
 		else:
 			var g: Dictionary = battle._groups[n]
-			if by[n].any(func(u): return battle._people.find_key(u) != null):
-				return _no("Somebody with a name is among them. Take away the whole group, or leave them.")
 			# They come back as a group of their own, joined to the old one.
 			var some: Dictionary = {"a": "place", "side": g.side, "at": [0.0, 0.0], "owner": g.owner if g.owner != "" else "story", "name": mode.new_name()}
 			var was: Dictionary = hand.what_is_left(by[n], {}, _type_name)
@@ -733,9 +738,22 @@ func act_remove(a: Dictionary) -> Dictionary:
 			some["at"] = (was.men + was.vehicles)[0].at
 			undo.append(some)
 			undo.append({"a": "join", "who": [n, some.name]})
+			_split_off[some.name] = n
 			hand.remove(by[n])
 			_leave(g, by[n])
-	return _yes(text, undo)
+	return _yes(text, undo + seats if not undo.is_empty() else [])
+
+
+# The actions that seat everybody again who rides in one of these, or is one of these and rides. Whoever drives stays out of it.
+func _seats(units: Array) -> Array:
+	var by := {}
+	for u in units:
+		for m in [u] if field.is_man(u) else field.riders(u):
+			if is_instance_valid(m.carrier) and not field.aboard([m]).is_empty():
+				var car: String = hand.number(m.carrier)
+				if not hand.number(m) in by.get_or_add(car, []):
+					by[car].append(hand.number(m))
+	return by.keys().map(func(car): return {"a": "board", "who": by[car], "vehicle": car})
 
 
 # The whole group, and its entry if the host made it and nothing in the story names it.
@@ -778,8 +796,9 @@ func act_split(a: Dictionary) -> Dictionary:
 	if _joined.has(n):                  # they were a group before, and are one again
 		entry.units = _joined[n]
 		var all: Array = battle.scenario().groups[old].get("units", []).duplicate()
-		for unit in _joined[n]:
-			all.erase(unit)
+		for unit in _joined[n]:                # they were written at the end
+			if unit in all:
+				all.remove_at(all.rfind(unit))
 		_write_units(old, all)
 		_joined.erase(n)
 	else:

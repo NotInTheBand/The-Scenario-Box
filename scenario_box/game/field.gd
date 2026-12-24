@@ -687,6 +687,11 @@ static func aboard(units: Array, but := []) -> Array:
 	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier) and not u.carrier in but and not _is_crew(u))
 
 
+## Who sits in or on this vehicle.
+static func riders(v) -> Array:
+	return (Array(v.bay.inside) + Array(v.bay.on_top)).filter(func(m): return is_instance_valid(m)) if is_instance_valid(v.bay) else []
+
+
 ## Those who aren't in any vehicle, and whether one of them is on his way into one of these.
 static func on_foot(units: Array) -> Array:
 	return able(units).filter(func(u): return is_man(u) and not is_instance_valid(u.carrier))

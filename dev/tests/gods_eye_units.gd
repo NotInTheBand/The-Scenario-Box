@@ -12,6 +12,7 @@ class Man extends Node3D:
 	var dead := false
 	var is_man := true
 	var number := 0
+	var carrier = null
 
 class Field:
 	const MEN := {"rifles": [0, 0, 1], "medic": [3]}
@@ -21,6 +22,8 @@ class Field:
 	func on_field() -> Array: return all.filter(func(u): return not u.dead)
 	func there(units: Array) -> Array: return units
 	func is_man(u) -> bool: return u.is_man
+	func riders(_v) -> Array: return []
+	func aboard(units: Array) -> Array: return units.filter(func(u): return u.carrier != null)
 	func value(_file: String, _list: String, n: String) -> int: return {"A": 1, "B": 2, "C": 3}[n]
 	func asked_as(number: int) -> int: return 1 if number == 4 else number        # 4 is what one side gets for "A"
 	func can_place(number: int) -> bool: return number != 5

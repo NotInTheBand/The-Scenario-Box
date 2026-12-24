@@ -3614,6 +3614,19 @@ func goal_states() -> Dictionary:
 	return out
 
 
+## How the battle would end if this goal were settled now: "won", "lost", "over" between two sides, or "" if it goes on.
+func would_end(n: String, state: String) -> String:
+	if s.get("ends_by", "goals") != "goals" or _m.verdict != null or _m.end != null or not _m.goals.has(n):
+		return ""
+	var was: String = _m.goals[n].state
+	_m.goals[n].state = state
+	var says: Array = _led.map(func(side: String) -> String: return _goals_say(side))
+	_m.goals[n].state = was
+	if says.all(func(x: String) -> bool: return x == ""):
+		return ""
+	return "over" if _against() else str(says[0])
+
+
 ## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.
 func is_waiting(part: String, n: String) -> bool:
 	return not part in ["groups", "goals"] or not _m[part].has(n) or _m[part][n].get("is", _m[part][n].get("state")) == "waits"

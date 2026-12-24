@@ -247,7 +247,7 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		do.append({"talk": "new_talk_" + k})
 	elif step.has("goal"):
 		var n := "new_goal_%d" % with.get("goals", {}).size()
-		with.get_or_add("goals", {})[n] = {"side": step.side, "do": "story", "text": _plain(step.goal), "waits": true}
+		with.get_or_add("goals", {})[n] = {"side": step.side, "do": "story", "text": _plain(step.goal), "waits": true, "optional": true}
 		do.append({"start": n})
 	else:
 		if step.has("card"):

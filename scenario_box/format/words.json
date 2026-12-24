@@ -3,6 +3,7 @@
   "kinds": {
     "group": "The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.",
     "groups": "A list of names of groups: `[\"guards\", \"reserve\"]`. In `each` also `{\"of\": \"east\"}` for all groups of a side, and `{\"list\": \"trucks\"}` for one of `lists`.",
+    "group_or_side": "A group. Or a side, for all of its groups together.",
     "list": "The name of one of `lists`: several groups under one name.",
     "who": "A group, a side or a person.",
     "person": "The short name of a person, from `people`.",
@@ -10,9 +11,10 @@
     "side": "`west` or `east`, or what the scenario calls its sides.",
     "hearer": "`everyone`, a side or a seat.",
     "place": "The name of a place with a middle, from `places`. Also `$seen_at`.",
+    "places": "A list of names of places: `[\"north\", \"south\"]`.",
     "path": "The name of a place that is a path.",
     "time": "Minutes and seconds in quotes: `\"2:30\"`, `\"0:05\"`. In the script, seconds: `150`. Or a sum in seconds: `\"=30 + 10 * wave\"`.",
-    "text": "What players read. `\"@bridge.title\"` is looked up in `text/en.json`.",
+    "text": "What players read. `\"@bridge.title\"` is looked up in `text/en.json`. During the battle, `{waves}` in it becomes the number of that value, and `{time_left:time}` minutes and seconds.",
     "number": "A number, or a sum such as `\"=waves + 1\"`.",
     "percent": "A number from 0 to 100.",
     "yes_no": "`true` or `false`, without quotes.",
@@ -23,6 +25,7 @@
     "event": "The name of an event.",
     "goal": "The name of a goal.",
     "talk": "The name of a talk.",
+    "seat": "The name of a seat, from `seats`. Roles are seats, too.",
     "stage": "One of `stages`.",
     "ending": "`won`, `lost` or the name of one of `endings`.",
     "own_step": "The name of one of `own_steps`.",
@@ -94,10 +97,10 @@
       "menu": "Holds a place"
     },
     "gone": {
-      "takes": "group",
+      "takes": "group_or_side",
       "lists": ["gone"],
       "says": "The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed.",
-      "fields": {"gone": "The group."},
+      "fields": {"gone": "The group. With a side: all of its groups that have come so far."},
       "wakes": "Within a quarter of a second.",
       "example": {"gone": "guards"},
       "mistakes": [{"wrong": "The story only goes on when a big group is `gone`", "right": "`half`, or `men` with `at_most`. A single man who hides would hold everything up"}],
@@ -107,10 +110,10 @@
       "menu": "Is gone"
     },
     "half": {
-      "takes": "group",
+      "takes": "group_or_side",
       "lists": ["half"],
       "says": "Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field.",
-      "fields": {"half": "The group."},
+      "fields": {"half": "The group, or a side."},
       "wakes": "Within a quarter of a second.",
       "example": {"half": "column"},
       "sentence": "{half} has lost half",
@@ -119,10 +122,10 @@
       "menu": "Has lost half"
     },
     "alive": {
-      "takes": "group",
+      "takes": "group_or_side",
       "lists": ["alive"],
       "says": "The group is on the field and has somebody left.",
-      "fields": {"alive": "The group. A person's death is asked with `dead`."},
+      "fields": {"alive": "The group, or a side. A person's death is asked with `dead`."},
       "wakes": "Within a quarter of a second.",
       "example": {"alive": "column"},
       "mistakes": [{"wrong": "`alive` with a person", "right": "`{\"not\": {\"dead\": \"riker\"}}`, in the script `not dead(\"riker\")`"}],
@@ -132,12 +135,12 @@
       "menu": "Has somebody left"
     },
     "men": {
-      "takes": "group",
+      "takes": "group_or_side",
       "lists": ["men"],
       "may": {"at_least": "number", "at_most": "number"},
       "one_of": ["at_least", "at_most"],
       "says": "The group is on the field and has this many men who can fight.",
-      "fields": {"men": "The group.", "at_least": "This many or more.", "at_most": "This many or fewer."},
+      "fields": {"men": "The group, or a side: all of its men together.", "at_least": "This many or more.", "at_most": "This many or fewer."},
       "least": {"at_least": 0, "at_most": 0},
       "most": {"at_least": 600, "at_most": 600},
       "wakes": "Within a quarter of a second.",
@@ -149,12 +152,12 @@
       "menu": "Number of men"
     },
     "vehicles": {
-      "takes": "group",
+      "takes": "group_or_side",
       "lists": ["vehicles"],
       "may": {"at_least": "number", "at_most": "number"},
       "one_of": ["at_least", "at_most"],
       "says": "The group is on the field and has this many vehicles that work.",
-      "fields": {"vehicles": "The group.", "at_least": "This many or more.", "at_most": "This many or fewer."},
+      "fields": {"vehicles": "The group, or a side: all of its vehicles together.", "at_least": "This many or more.", "at_most": "This many or fewer."},
       "least": {"at_least": 0, "at_most": 0},
       "most": {"at_least": 600, "at_most": 600},
       "wakes": "Within a quarter of a second.",
@@ -198,6 +201,49 @@
       "sentence_not": "{gave_up} hasn't given up its last order",
       "under": "Groups",
       "menu": "Couldn't do its order"
+    },
+    "played": {
+      "takes": "seat",
+      "says": "A player has this seat or role now. Not true if nobody took it, or if its player has left.",
+      "fields": {"played": "The seat."},
+      "wakes": "At once.",
+      "example": {"played": "medic"},
+      "mistakes": [{"wrong": "`played` to ask who leads the groups of an empty seat", "right": "That is said by `if_empty` of the seat"}],
+      "sentence": "somebody plays {played}",
+      "sentence_not": "nobody plays {played}",
+      "under": "Players",
+      "menu": "A seat has a player"
+    },
+    "called": {
+      "takes": "text",
+      "may": {"to": "hearer"},
+      "says": "Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away.",
+      "fields": {
+        "called": "What stands on the button, such as `\"@well.smoke\"`.",
+        "to": "Who can press it. Left out: the players' side, and if people lead two sides, both."
+      },
+      "wakes": "Within a quarter of a second.",
+      "example": {"called": "@well.smoke"},
+      "mistakes": [{"wrong": "`called` in `wait_until` or `if`", "right": "An event of its own that begins with the call"}],
+      "sentence": "a player calls for {called}[, only for {to}]",
+      "sentence_not": "no player calls for {called}[, only for {to}]",
+      "under": "Players",
+      "menu": "A player calls for something"
+    },
+    "players": {
+      "takes": "side",
+      "may": {"at_least": "number", "at_most": "number"},
+      "one_of": ["at_least", "at_most"],
+      "says": "How many players a side has now.",
+      "fields": {"players": "The side.", "at_least": "This many or more.", "at_most": "This many or fewer."},
+      "least": {"at_least": 0, "at_most": 0},
+      "most": {"at_least": 12, "at_most": 12},
+      "wakes": "At once.",
+      "example": {"players": "west", "at_least": 2},
+      "sentence": ["{players} has at least {at_least} players[ and at most {at_most}]", "{players} has at most {at_most} players"],
+      "sentence_not": ["{players} hasn't between {at_least} and {at_most} players", "{players} has fewer than {at_least} players", "{players} has more than {at_most} players"],
+      "under": "Players",
+      "menu": "Number of players"
     },
     "started": {
       "takes": "goal",
@@ -385,16 +431,16 @@
       "menu": "Has been warned"
     },
     "low_ammo": {
-      "takes": "group",
-      "says": "The group has less than a quarter of its ammunition left.",
-      "fields": {"low_ammo": "The group."},
-      "wakes": "At most 2 seconds late.",
+      "takes": "who",
+      "lists": ["low_ammo"],
+      "says": "Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count.",
+      "fields": {"low_ammo": "A group, a side or a person. Of a side or list, one group is enough."},
+      "wakes": "Usually within a quarter of a second.",
       "example": {"low_ammo": "platoon"},
       "sentence": "{low_ammo} is running out of ammunition",
       "sentence_not": "{low_ammo} has enough ammunition",
       "under": "Groups",
-      "menu": "Is low on ammunition",
-      "soon": true
+      "menu": "Is low on ammunition"
     },
     "vacant": {
       "takes": "post",
@@ -419,6 +465,17 @@
       "sentence_not": "{by|anybody} doesn't hold {held}",
       "under": "People",
       "menu": "Post is held"
+    },
+    "ran_out": {
+      "takes": "value",
+      "says": "The countdown of this number has reached 0. Not true before a countdown has begun, and not any more once it begins anew.",
+      "fields": {"ran_out": "The number that counts down."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"ran_out": "time_left"},
+      "sentence": "{ran_out} has run out",
+      "sentence_not": "{ran_out} hasn't run out",
+      "under": "Switches",
+      "menu": "Countdown has run out"
     },
     "is": {
       "takes": "sum",
@@ -504,15 +561,20 @@
     },
     "send": {
       "takes": "group",
-      "may": {"by": "appear|walk"},
-      "says": "A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing.",
-      "fields": {"send": "The group. It needs `\"waits\": true`.", "by": "`appear` (the usual) or `walk`."},
-      "usual": {"by": "appear"},
+      "may": {"by": "appear|walk", "at": "place", "anew": "yes_no"},
+      "says": "A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time.",
+      "fields": {
+        "send": "The group. It needs `\"waits\": true`, unless it is only sent `anew`.",
+        "by": "`appear` (the usual) or `walk`.",
+        "at": "Another place than its own `at`. A group that rides comes on foot then.",
+        "anew": "Also when it was there before, once nobody of it is left. While somebody is, nothing happens. Not for groups with `people`: whoever has a name comes only once."
+      },
+      "usual": {"by": "appear", "anew": false},
       "soon_fields": ["by"],
       "example": {"send": "column"},
-      "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}],
-      "sentence": "send in {send}[, {by}]",
-      "shown": {"by": {"appear": "standing there", "walk": "walking in"}},
+      "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}, {"wrong": "Ten copies of one group for ten waves", "right": "One group and an event with `gone`, `repeat` and `send` with `\"anew\": true`"}],
+      "sentence": "send in {send}[ {anew}][ at {at}][, {by}]",
+      "shown": {"anew": {"true": "again", "false": "once"}, "by": {"appear": "standing there", "walk": "walking in"}},
       "under": "Groups",
       "menu": "Send a group in"
     },
@@ -650,6 +712,53 @@
       "under": "Goals",
       "menu": "Goal has failed"
     },
+    "countdown": {
+      "takes": "value",
+      "may": {"for": "time", "on": "yes_no"},
+      "one_of": ["for", "on"],
+      "says": "A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen.",
+      "fields": {
+        "countdown": "The number, from `values`.",
+        "for": "Where it starts. Left out: at the number it has now.",
+        "on": "`false` stops it where it is, `true` lets it go on."
+      },
+      "usual": {"on": true},
+      "example": {"countdown": "time_left", "for": "5:00"},
+      "mistakes": [{"wrong": "Waiting for the number with `value` and `\"at_most\": 0`", "right": "`ran_out`. A number that starts at 0 would meet that before the countdown has begun"}],
+      "sentence": ["let {countdown} count down from {for}[, {on}]", "countdown {countdown}: {on}"],
+      "shown": {"on": {"true": "goes on", "false": "stands still"}},
+      "under": "Switches",
+      "menu": "Start or stop a countdown"
+    },
+    "show": {
+      "takes": "value",
+      "with": {"text": "text"},
+      "may": {"like": "number|time", "of": "number", "to": "hearer"},
+      "says": "Shows a number beside the goals until `hide`, and keeps it up to date.",
+      "fields": {
+        "show": "The number, from `values`.",
+        "text": "What stands beside it, such as `\"@well.time_left\"`.",
+        "like": "`number` (the usual) or `time`, for seconds as minutes and seconds.",
+        "of": "How much it can be at most, for \"3 of 12\".",
+        "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."
+      },
+      "usual": {"like": "number"},
+      "least": {"of": 1},
+      "most": {"of": 1000000},
+      "example": {"show": "time_left", "text": "@well.time_left", "like": "time"},
+      "sentence": "show {show} as {text}[ like a {like}][ of {of}][, only for {to}]",
+      "under": "On the map",
+      "menu": "Show a number or countdown"
+    },
+    "hide": {
+      "takes": "value",
+      "says": "Takes a number off the screen that `show` put there. It goes on counting.",
+      "fields": {"hide": "The number."},
+      "example": {"hide": "time_left"},
+      "sentence": "don't show {hide} any more",
+      "under": "On the map",
+      "menu": "Hide a number or countdown"
+    },
     "set": {
       "takes": "value",
       "with": {"to": "anything"},
@@ -686,6 +795,16 @@
       "shown": {"on": {"true": "on", "false": "off"}},
       "under": "On the way",
       "menu": "Turn an event on or off"
+    },
+    "cancel": {
+      "takes": "event",
+      "says": "Ends the steps that an event has under way, wherever they are. The event can run again if it has a `repeat`. A talk that has begun is still said, and orders that were given go on.",
+      "fields": {"cancel": "The event. In its own steps, only the others that it has under way end."},
+      "example": {"cancel": "countdown"},
+      "mistakes": [{"wrong": "`cancel` to keep an event from running at all", "right": "`event` with `\"on\": false`. To end it for good, use both"}],
+      "sentence": "stop the event {cancel} where it is",
+      "under": "On the way",
+      "menu": "Stop an event that is under way"
     },
     "stage": {
       "takes": "stage",
@@ -772,6 +891,34 @@
       "under": "Groups",
       "menu": "Find the nearest group"
     },
+    "pick": {
+      "takes": "groups",
+      "lists": ["pick"],
+      "may": {"only": "there|waiting|away"},
+      "gives": "group",
+      "says": "Takes one of these groups by chance. Gives an empty result if none fits. `as` names the result: with `\"as\": \"wave\"` the steps after it write `$wave`.",
+      "fields": {
+        "pick": "The groups to choose from.",
+        "only": "`there` (the usual): on the field with somebody left. `waiting`: not sent yet. `away`: not sent yet, or nobody of it is left, for `send` with `anew`."
+      },
+      "usual": {"only": "there"},
+      "example": {"pick": ["wave_north", "wave_south"], "only": "waiting", "as": "wave"},
+      "mistakes": [{"wrong": "Picking a group to `send` without `only`", "right": "`\"only\": \"waiting\"`. Otherwise only groups that are there already are looked at"}],
+      "sentence": "pick one of {pick} by chance[, {only}]",
+      "shown": {"only": {"there": "of those who are there", "waiting": "of those who weren't sent yet", "away": "of those who aren't there"}},
+      "under": "Groups",
+      "menu": "Pick a group by chance"
+    },
+    "pick_place": {
+      "takes": "places",
+      "gives": "place",
+      "says": "Takes one of these places by chance. `as` names the result: with `\"as\": \"where\"` the steps after it write `$where`.",
+      "fields": {"pick_place": "The places to choose from. A place that stands there twice is taken twice as often."},
+      "example": {"pick_place": ["north_road", "south_road"], "as": "where"},
+      "sentence": "pick one of {pick_place} by chance",
+      "under": "Groups",
+      "menu": "Pick a place by chance"
+    },
     "protect": {
       "takes": "person",
       "with": {"how": "protection"},
@@ -782,6 +929,24 @@
       "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but hardly killed", "full": "can't be hurt"}},
       "under": "Groups",
       "menu": "Protect a person"
+    },
+    "resupply": {
+      "takes": "who",
+      "says": "Their men get all their ammunition, grenades and smoke back, wherever they are. Not for vehicles.",
+      "fields": {"resupply": "A group, a side or a person."},
+      "example": {"resupply": "platoon"},
+      "sentence": "{resupply} gets new ammunition",
+      "under": "Groups",
+      "menu": "New ammunition"
+    },
+    "revive": {
+      "takes": "who",
+      "says": "Whoever of them lies badly wounded gets up again, as if a medic had helped. The dead stay dead.",
+      "fields": {"revive": "A group, a side or a person."},
+      "example": {"revive": "platoon"},
+      "sentence": "the wounded of {revive} get up again",
+      "under": "Groups",
+      "menu": "Help up the wounded"
     },
     "surrender": {
       "takes": "who",
@@ -975,7 +1140,16 @@
       "menu": "Reach",
       "shown": {"share": {"any": "", "half": "half of", "all": "all of"}}
     },
-    "destroy": {"with": {"group": "group"}, "says": "The group is gone.", "fields": {"group": "The group."}, "sentence": "destroy {group}", "menu": "Destroy"},
+    "destroy": {
+      "with": {"group": "group_or_side"},
+      "may": {"count": "yes_no"},
+      "lists": ["group"],
+      "says": "Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent.",
+      "fields": {"group": "The group, a side or a list.", "count": "Whether the goal shows how many are lost so far, such as 12 / 30."},
+      "sentence": "destroy {group}[, {count}]",
+      "shown": {"count": {"true": "counted", "false": "not counted"}},
+      "menu": "Destroy"
+    },
     "survive": {
       "with": {"for": "time"},
       "says": "This much time passes with someone of its side alive.",
@@ -1001,10 +1175,13 @@
       "+ - * / %": "Dividing by zero gives 0.",
       "== ~= < <= > >=": "Comparing. `~=` is \"not the same\".",
       "and or not": "Joining.",
-      "men(\"platoon\")": "How many men the group has. 0 if it isn't on the field.",
+      "men(\"platoon\")": "How many men the group has. 0 if it isn't on the field. This and the next five also take a side or a list, for all of its groups together.",
       "vehicles(\"trucks\")": "How many vehicles.",
       "men_at_start(\"platoon\")": "How many men it had when it came onto the field. 0 before that. More than half are lost: `men(\"platoon\") < men_at_start(\"platoon\") / 2`.",
       "vehicles_at_start(\"trucks\")": "How many vehicles it had then.",
+      "men_lost(\"east\")": "How many men it has lost so far, also before it was sent `anew`.",
+      "vehicles_lost(\"trucks\")": "How many vehicles it has lost.",
+      "players(\"west\")": "How many players a side has.",
       "notices(\"lookout\", \"west\")": "How many enemies they have in sight.",
       "math.min(a, b)": "The smaller one.",
       "math.max(a, b)": "The bigger one.",
@@ -1274,6 +1451,7 @@
     "talks": 500,
     "lines_in_talk": 100,
     "choices": 4,
+    "calls": 6,
     "own_step_depth": 8,
     "condition_depth": 12,
     "values": 300,

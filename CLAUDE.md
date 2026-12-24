@@ -58,6 +58,10 @@ What to know before changing them:
 - An event sleeps until something it asks about has changed or a time has come. So whoever changes something in `_m` that a condition reads calls `_wake` with its key, and a new condition gets its keys in `_asked_by`, and in `_next_after` if it depends on the time. `test_sleeping_changes_nothing` plays random battles with and without sleeping: put every new condition and step into it, because a forgotten key means an event that never runs.
 - The game layer hears before the battle what it will be asked. So `_asked_by_steps` follows what every blank and result may stand for. A new way to name a group (like `each` or `nearest`) needs its place there, or `notices`, `shot_at` and `captured` never come true with it.
 - `_led` has the sides that people lead, one or two. What counts for one of them asks `_side_of_goal` or goes through `_led`; `_players` is only the first. `_against` is true with two. Whoever wins, `_end` works out `results` for both.
+- A group can be sent `anew`. `fell` in its state keeps how many were lost before, and `sent` the order that counts, because an answer to an older one may still come. What asks whether somebody may still come goes through `_may_come`. A field can't be called `again`: the script writes the `repeat` of an event that way.
+- **Values in texts:** only the engine knows them, so `_with_values` puts those that a message needs into its `with`, and the screens and the dry run fill them in. A new field with text for players goes into `TOLD` in the engine, or its values stay as `{name}`. Countdowns fall in `_count_down`, and `_told_again` sends numbers and goals once more after a change.
+- **Calls** (`called`): `_offer_calls` works out once a lap which buttons are there, by judging the event as if the player had just pressed (`_presume`). A new condition that throws dice or changes something when asked has to keep quiet then.
+- `_all_under` gives the groups of a list or a side, `_all_in` only those of a list. A field that takes both has the kind `group_or_side`, and `lists` in `words.json`.
 - Posts are worked out once a lap in `_posts`, not by events. A ready-made step comes into a scenario through `ready_steps` in the reader, only if it is used.
 - What only a watching game layer can tell (`notices`, `shot_at`, `captured`, `where`) gives `null` without one, and the condition counts as not met. `_cause` works out `$it`, `$seen` and `$seen_at` once, when an event begins. A step may get a point `[x, z]` where it wants a place: send it with `_put_place`.
 - `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The budget is 0.1 ms a tick on average.
@@ -90,7 +94,7 @@ What to know before changing them:
 - A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
-- `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
+- `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. `game/supplies.gd` answers about ammunition, fills it up and helps up the wounded. All three files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
 - `game/hand_of_host.gd` sets men and vehicles of a running battle down somewhere else, heals them, and brings a removed group back as it was. `gods_eye/units.gd` decides what the host may do with that, gives every answer in words, and says how to undo it. Both reach the battle only through the story engine's own words: a placed unit is a group of the scenario that waits and is sent. `battle.brought` lets such a group come back man by man instead of from its `units`.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
@@ -153,12 +157,14 @@ What to know before changing them:
 - The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
 - `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
-- `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
+- Whoever adds, changes or takes out a group, place, trigger, goal or message goes through `gods_eye/live_story.gd` (`add`, `take_out`, `add_all`, `do`). It checks the whole scenario with the Box's checker first, because the engine trusts what it gets. Then `live_parts` in `battle.gd` hears of it, then the engine's section "Live". Never write into `scenario()`.
+- `_written` in `battle.gd` stays as the maker wrote it. In the engine, what was taken out stays in `s`, because steps and orders under way may name it; `scenario()` has only what is there.
+- Whatever `setup` in the engine works out from the scenario has to be worked out in `_live_ready` too, or a change during a battle doesn't count.
 - While the mode is closed it takes no key but its own and costs nothing.
 - Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
 - What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
-- After a change run `dev/tests/gods_eye.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd`, `live.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

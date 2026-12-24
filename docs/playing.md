@@ -90,7 +90,7 @@ Still rough: the Scenarios page has no place for a campaign as a whole. What `ca
 - **Time to read**: lines, title cards and questions stay up to three times as long. In a lobby the host's setting counts for everybody, because the host's computer runs the story.
 - The game's own text and the editor stay as they are.
 
-**Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
+**Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. If nobody speaks and nothing is asked, F6 goes to what the player can call for in the same way. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
 
 ## Trying it
 

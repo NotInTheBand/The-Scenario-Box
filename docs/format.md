@@ -77,7 +77,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }`. People can lead two sides: see [Players on both sides](#players-on-both-sides) |
-| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
+| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `low_ammo`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)), `players` (see [Who may give orders](#who-may-give-orders)) |
@@ -212,16 +212,51 @@ They can also be read and written as a script, see [script.md](script.md).
 
 A text that begins with `=` is a sum, wherever a number, a time (then in seconds) or true/false is expected: `{ "wait": "=30 + 10 * wave" }`, `{ "is": "=men(\"platoon\") > waves + 1" }`. In texts for players, `=` is an ordinary letter.
 
-- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
+- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `men_lost("group")`, `vehicles_lost("group")`, `players("side")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
+
+## Numbers and countdowns on the screen
+
+```json
+{ "countdown": "time_left", "for": "5:00" },
+{ "show": "time_left", "text": "@well.time_left", "like": "time" },
+{ "wait_until": { "ran_out": "time_left" } },
+{ "hide": "time_left" }
+```
+
+- `time_left` is a number in `values`. While it counts down, steps can change it with `add` and `set`: a minute more is `{ "add": "time_left", "by": 60 }`. After 0 it stays there until another `countdown` begins.
+- `show` keeps any number up to date on the screen, also one that nothing counts down, such as `{ "show": "saved", "text": "@well.saved", "of": 12 }`.
+- **Values in texts:** `"Wave {waves} is coming"` shows the number that `waves` has at that moment, and `{time_left:time}` writes seconds as minutes and seconds. That works in everything players read during the battle: titles, talks, questions, goals, words on the map and endings. A goal is brought up to date when the value changes, the others keep what they said. It has to be a number or a word from `values` or `remember`, not a result of a step.
+
+## What the player can call for
+
+```json
+"smoke": {
+  "when": { "all": [{ "called": "@well.smoke" }, { "alive": "mortar_team" }] },
+  "repeat": { "rest": "2:00", "most": 3 },
+  "do": [{ "smoke": "ridge", "for": "0:40" }]
+}
+```
+
+- `called` puts a button beside the goals. When a player presses it, the event runs.
+- Everything else comes from the event: `repeat` says how often and how soon again, `stage` and `off` when it is there at all. While something else in `when` isn't true, here because the mortar team is dead, the button can't be pressed.
+- With `"to"` only one seat or side has the button. In a match any of its players can press, and it counts for all of them.
+- It only stands in `when`, once in an event, not inside of `not` and not with `stays_true`. A scenario can have 6.
 
 ## Counting a group
 
 - Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.
 - A group with only vehicles is counted in vehicles, also for `gone`, `half` and `share`.
 - Nothing is true of a group before it was sent, not even `gone` or `half`.
+- `gone`, `half`, `alive`, `men`, `vehicles`, the same in sums, and the goal `destroy` also take a side. Then all of its groups that are on the field count together.
+- `{ "send": "wave", "anew": true }` brings a group once more when nobody of it is left. `men` and `men_at_start` then count the new ones, `men_lost` everybody who has fallen so far. A group with `people` can't come again.
+- A goal to `destroy` a side or a list stays open while an event may still send one of its groups. With an event that sends them again without an end, it is never done.
+
+## Who plays
+
+`{ "played": "medic" }` asks whether a player has a seat or role now, and `{ "players": "west", "at_most": 1 }` how many a side has. In sums it is `players("west")`. Players can come and go during a battle, so ask when it matters, such as just before a wave is sent.
 
 ## Posts
 
@@ -243,7 +278,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 - In an event whose `when` has `notices` (not inside of a `not`), the steps know `$seen`, the group that was noticed, and `$seen_at`, where. That spot stays where it is, and stands wherever a step wants a place. If the event came about in another way, a step with `$seen` is left out, and the log says so.
 - `$it` is the group that noticed. `warn` tells the others what `$it` knows, so it needs an event that a group set off.
 - `resume` gives a group the order back that it had before the last one, once.
-- `nearest` gives nothing if no group fits. Ask with `if` before using the result.
+- `nearest` and `pick` give nothing if no group fits. Ask with `if` before using the result.
 - At most 60 groups and people are watched for what they notice. A side counts with all its groups.
 
 ## Goals
@@ -340,6 +375,6 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 }
 ```
 
-Nobody notices, shoots or gives up by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` and `{ "at": "3:10", "capture": "guards" }`.
+Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

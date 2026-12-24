@@ -200,6 +200,7 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	s["levels"] = levels(s)
 	s["values"] = s.get("values", {}).merged({"difficulty": difficulty_value()}, true)
 	s.erase("desk")
+	s["told"] = _told()
 	s["remember"] = {}
 	for n in campaigns:
 		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):
@@ -231,6 +232,21 @@ func levels(s: Dictionary) -> Dictionary:
 ## What every scenario has among its values without saying so.
 func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
+
+
+## The texts of all languages that have a value in them, as "@key" -> names of values. The engine sends those along.
+func _told() -> Dictionary:
+	var in_braces := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
+	var out := {}
+	for table in texts.values():
+		for key in table:
+			if not out.has("@" + key):
+				out["@" + key] = []
+			if table[key] is String and table[key].contains("{"):
+				for found in in_braces.search_all(table[key]):
+					if not found.get_string(1) in out["@" + key]:
+						out["@" + key].append(found.get_string(1))
+	return out
 
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.

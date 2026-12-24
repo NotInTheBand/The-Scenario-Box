@@ -1413,10 +1413,12 @@ func test_story_from_strangers() -> void:
 class FakeBattle extends Node:
 	var s := {}
 	var off := {}                # seat -> what isn't theirs
+	var led := {}                # seat -> group -> whether it holds its fire
 	var reins
 	func scenario(): return s
 	func where(_what, n): return [s.places[n].at[0], 4.0, s.places[n].at[1]] if s.places.has(n) else null
 	func words(t): return str(t)
+	func borrowed(seat): return led.get(seat, {}).duplicate()
 	func not_theirs(seat): return off.get(seat, {"men": [], "vehicles": []})
 
 
@@ -1488,6 +1490,30 @@ func test_eye_sign_and_reins() -> void:
 	is_true(told.size() == 1, "whoever clicks on them reads why, once: %d" % told.size())
 	e.battle.off.clear(); run_eyes(e, 3.0); a.battle.reins.kept.clear(); run_eyes(e, 1.0)
 	is_true(a.eye.not_mine() == {"men": [], "vehicles": []} and a.battle.reins.kept.is_empty(), "and given back")
+	free_eyes(e)
+
+
+# The host leads units of a player for a while. That player reads it, not for every single one, and nobody else does.
+func test_eye_borrows() -> void:
+	var e := eyes([2, 3]); var a: Dictionary = e.guests[2]; var seat: String = e.host.room.seat_of(2)
+	var heard := func(): return a.seen.filter(func(m): return m.m == "eye_led").map(func(m): return m.quiet)
+	e.battle.led[seat] = {"one": false}; run_eyes(e, 3.0)
+	is_true(heard.call() == [], "nothing while a trigger of the scenario does it")
+	e.eye.showed(true, true); run_eyes(e, 3.0)
+	is_true(heard.call() == [false], "the player reads it: %s" % [a.seen])
+	run_eyes(e, 40.0)
+	is_true(heard.call() == [false], "once")
+	e.battle.led[seat] = {"one": true}; run_eyes(e, 3.0)
+	is_true(heard.call() == [false, true], "and that they hold their fire now")
+	for i in 10:
+		e.battle.led[seat]["more%d" % i] = false; run_eyes(e, 1.0)
+	is_true(heard.call() == [false, true, false], "but not with every order: %s" % [heard.call()])
+	run_eyes(e, 20.0)
+	is_true(heard.call() == [false, true, false, false], "only once more for all of them: %s" % [heard.call()])
+	e.battle.led.clear(); run_eyes(e, 25.0)
+	e.battle.led[seat] = {"one": false}; run_eyes(e, 3.0)
+	is_true(heard.call().size() == 5, "taken back and borrowed again")
+	is_true(not e.guests[3].seen.any(func(m): return m.m == "eye_led"), "the other one hears nothing of it")
 	free_eyes(e)
 
 

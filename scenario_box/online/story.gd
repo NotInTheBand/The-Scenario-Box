@@ -26,7 +26,7 @@ const KINDS := {
 	"music": {"music": "text", "fade": "number"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes"},
-	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {},
+	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {}, "eye_led": {"quiet": "yes"},
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens

@@ -43,6 +43,7 @@ var report := {}                 # what the story engine says about the last bat
 var _reader
 var _engine
 var _s := {}
+var _as_made := {}               # what `_s` was before the host changed it during the battle. Empty: they haven't
 var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
@@ -286,6 +287,9 @@ func _set_up(run: int) -> void:
 			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
 	types.forget()
+	if not _as_made.is_empty():
+		_s = _as_made
+		_as_made = {}
 	_groups = {}
 	_orders = {}
 	_shells = []
@@ -591,6 +595,57 @@ func where(what: String, n := ""):
 			if _people.has(n) and is_instance_valid(_people[n]):
 				at = _people[n].global_position
 	return [at.x, at.y, at.z] if at != null else null
+
+
+# --- Live: the host changes the mission while it runs (docs/gods-eye-view.md) --------------------
+
+## The story engine of the battle that runs, or null.
+func live_engine() -> RefCounted:
+	return _engine if is_ == Is.RUNNING else null
+
+
+## What runs, as a file: [reader, name of the scenario].
+func live_source() -> Array:
+	return [_reader, str(_start.get("scenario", ""))]
+
+
+## Why this version of the game can't do what stands in these entries or steps, in words for the player, or "".
+func live_lacks(data) -> String:
+	for part in [[noticing, WATCH_WORDS, "whether units notice something"], [people, PEOPLE_WORDS, "anything about people with a name"]]:
+		if not part[0].works and _has_word(data, part[1]):
+			return "This version of Defilade has changed, and The Scenario Box can't tell %s in it yet." % part[2]
+	return ""
+
+
+## Entries as in a scenario, or null for one that is taken out. Has to come before the engine hears of them, because
+## the engine then asks about them. It has checked nothing.
+func live_parts(parts: Dictionary) -> void:
+	if _as_made.is_empty():
+		_as_made = _s
+		_s = _s.duplicate()
+	for part in parts:
+		_s[part] = _s.get(part, {}).duplicate()
+		for n in parts[part]:
+			if parts[part][n] != null:           # what is taken out stays known, because orders under way may name it
+				_s[part][n] = parts[part][n]
+	for n in parts.get("groups", {}):
+		if not _groups.has(n):
+			_groups[n] = _new_group(n)
+	for p in parts.get("places", {}).values():
+		if p != null and p.has("seen_by"):
+			noticing.look_for(p.seen_by)
+		if p != null and p.has("around") and not p.around in _around:
+			_around.append(p.around)
+
+
+## Does at once what the engine has said since the last tick, also while the battle is paused.
+func live_do() -> void:
+	if live_engine() == null:
+		return
+	for message in _engine.for_game():
+		_carry_out(message)
+	for message in _engine.for_screens():
+		_pass_on(message)
 
 
 # --- The clock ---------------------------------------------------------------------------------

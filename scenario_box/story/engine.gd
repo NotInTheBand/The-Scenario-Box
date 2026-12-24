@@ -102,25 +102,19 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_order_of_events = _part("events").keys()
 	_events_ = {}
 	for n in _order_of_events:
-		var e: Dictionary = s.events[n]
-		_events_[n] = {"when": _with_paths(_ready(e.when, "")), "do": _ready_steps(e.do)}
-		_events_[n]["fixed"] = _is_fixed(_events_[n].when)
-		_events_[n]["rest"] = _time(e.repeat.rest) if e.get("repeat") != null else INF
-		_events_[n]["most"] = int(e.repeat.get("most", 1 << 40)) if e.get("repeat") != null else 1
-		_events_[n]["stays"] = _time(e.get("stays_true", "0:00"))
-		_events_[n]["times"] = _has_times(_events_[n].when)
+		_events_[n] = _ready_event(s.events[n])
 	_own_steps_ = {}
 	for n in _part("own_steps"):
 		_own_steps_[n] = {"do": _ready_steps(s.own_steps[n].do)}
-	for n in _part("sides"):
-		_on_side[n] = _part("groups").keys().filter(func(g): return s.groups[g].side == n)
+	_sort_by_side()
 	_led = _part("sides").keys().filter(func(n): return s.sides[n].get("led_by") == "players")
 	if _led.is_empty() and not _part("seats").is_empty():
 		_led = [s.seats.values()[0].side]          # nobody leads: a battle to watch
 	_players = _led[0] if not _led.is_empty() else ""
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
-		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {}, "pace": 1.0}
+		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {}, "pace": 1.0,
+		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
@@ -137,12 +131,12 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	var chosen := chosen_in(s, start.get("chosen", {}))
 	_m["values"].merge(chosen, true)
 	for n in _order_of_events:
-		_m.events[n] = {"on": s.events[n].get("off", false) != true, "runs": 0, "last": -1.0, "held": -1.0, "dice": {}, "dice_at": -1.0}
+		_m.events[n] = _new_event(s.events[n])
 	for n in _part("groups"):
 		var g: Dictionary = s.groups[n]
-		_m.groups[n] = {"is": "left_out" if is_left_out(g, chosen) else "waits" if g.get("waits", false) else "here", "owner": "", "place": "", "order": 0, "went": ""}
+		_m.groups[n] = _new_group("left_out" if is_left_out(g, chosen) else "waits" if g.get("waits", false) else "here")
 	for n in _part("goals"):
-		_m.goals[n] = {"state": "waits", "since": 0.0, "held": 0.0, "lost": 0.0, "had": false, "shown": -1, "shown_at": -10.0}
+		_m.goals[n] = _new_goal()
 	var seats: Dictionary = start.get("seats", {})
 	for n in _part("seats"):
 		_m.seats[n] = seats.get(n, "empty")
@@ -172,6 +166,35 @@ static func is_left_out(group: Dictionary, chosen: Dictionary) -> bool:
 
 
 # --- Making steps and conditions ready, once
+
+static func _new_event(e: Dictionary) -> Dictionary:
+	return {"on": e.get("off", false) != true, "runs": 0, "last": -1.0, "held": -1.0, "dice": {}, "dice_at": -1.0}
+
+
+static func _new_group(is_: String) -> Dictionary:
+	return {"is": is_, "owner": "", "place": "", "order": 0, "went": ""}
+
+
+static func _new_goal() -> Dictionary:
+	return {"state": "waits", "since": 0.0, "held": 0.0, "lost": 0.0, "had": false, "shown": -1, "shown_at": -10.0}
+
+
+func _sort_by_side() -> void:
+	_ours = {}
+	_on_side = {}
+	for n in _part("sides"):
+		_on_side[n] = _part("groups").keys().filter(func(g): return s.groups[g].side == n)
+
+
+func _ready_event(e: Dictionary) -> Dictionary:
+	var out := {"when": _with_paths(_ready(e.when, "")), "do": _ready_steps(e.do)}
+	out["fixed"] = _is_fixed(out.when)
+	out["rest"] = _time(e.repeat.rest) if e.get("repeat") != null else INF
+	out["most"] = int(e.repeat.get("most", 1 << 40)) if e.get("repeat") != null else 1
+	out["stays"] = _time(e.get("stays_true", "0:00"))
+	out["times"] = _has_times(out.when)
+	return out
+
 
 func _ready_steps(steps: Array) -> Array:
 	return steps.map(func(step): return _ready_step(step))
@@ -305,7 +328,7 @@ func picture() -> Array:
 	if _m.stage != "":
 		list.append({"m": "stage", "t": _m.t, "to": "everyone", "stage": _m.stage})
 	for n in _m.goals:
-		if _m.goals[n].state != "waits":
+		if not _m.goals[n].state in ["waits", "gone"]:
 			list.append(_goal_message(n))
 	list.append_array(_m.marks.duplicate(true))
 	if _m.speaking != null and _m.speaking.has("shown"):
@@ -340,6 +363,7 @@ func load_state(saved: Dictionary) -> void:
 	for key in ["dice", "log", "heard", "screens"]:
 		all.erase(key)
 	all["pace"] = _pace()            # what the player wants now, not what they wanted then
+	_live_again(all.get("live", {}))
 	# A newer version of the scenario may have more entries than the save.
 	for key in _m:
 		if not all.has(key):
@@ -549,11 +573,11 @@ func _command(n: String, o: Dictionary) -> int:
 	return state.order
 
 
-## A place by its name, or a point such as "$seen_at".
+## A place by its name, or a point such as "$seen_at": [x, z], or [x, z, radius] from the host.
 static func _put_place(message: Dictionary, place) -> void:
 	if place is Array:
-		message["at"] = place
-		message["radius"] = POINT
+		message["at"] = place.slice(0, 2)
+		message["radius"] = place[2] if place.size() > 2 else POINT
 	else:
 		message["place"] = place
 
@@ -580,6 +604,7 @@ func _look_around() -> void:
 		_m.next = 0
 	if _m.next == 0:
 		_m.lap = _m.t + LOOK
+		_live_over()
 		_forget()
 		_goals()
 		if _m.end != null:
@@ -1061,7 +1086,8 @@ func _step_card(_run, step) -> void:
 func _step_mark(_run, step) -> void:
 	_m.number += 1
 	var message := {"m": "mark", "mark": _m.number, "text": step.mark, "ink": step.get("ink", "blue"), "to": step.get("to", _everybody())}
-	_put_place(message, step.place)
+	if not _show_place(message, step.place):
+		return
 	_show(message)
 	_m.marks.append(message)
 	if _m.marks.size() > 100:
@@ -1070,7 +1096,8 @@ func _step_mark(_run, step) -> void:
 
 func _step_look(_run, step) -> void:
 	var message := {"m": "look", "to": step.get("to", _everybody())}
-	_put_place(message, step.look)
+	if not _show_place(message, step.look):
+		return
 	if step.has("text"):
 		message["text"] = step.text
 	_show(message)
@@ -1292,6 +1319,8 @@ func _step_end(_run, step) -> void:
 
 
 func _stop(event: String, why: String) -> void:
+	if _live_stops(event, why):
+		return
 	_m.stopped = why
 	_m.runs = []
 	_note(event, "", why + " The events are stopped, the battle goes on.")
@@ -1747,6 +1776,8 @@ func _watch() -> void:
 	var seen := {}
 	_to_follow = FOLLOWS
 	for n in _events_:
+		if _m.live.out.get("events", {}).has(n):
+			continue
 		_asked_by_steps(_events_[n].do, about, _may_have_caused(_events_[n].when), seen)
 	for n in _part("goals"):
 		var g: Dictionary = s.goals[n]
@@ -2202,7 +2233,7 @@ func _open(n: String) -> void:
 
 func _close(n: String, state: String) -> void:
 	var g: Dictionary = _m.goals[n]
-	if g.state in ["done", "failed"]:
+	if g.state in ["done", "failed", "gone"]:
 		return
 	g.state = state
 	_wake("goal " + n)
@@ -2372,7 +2403,7 @@ func _verdict() -> void:
 
 ## What the goals of one side say about it: "won", "lost" or "" as long as nothing is decided.
 func _goals_say(side: String) -> String:
-	var counted: Array = _m.goals.keys().filter(func(n): return s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
+	var counted: Array = _m.goals.keys().filter(func(n): return _m.goals[n].state != "gone" and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
 	if counted.any(func(n): return _m.goals[n].state == "failed"):
 		return "lost"
 	var guards: Array = counted.filter(func(n): return s.goals[n].do == "keep_alive" and _m.goals[n].state == "open")
@@ -2523,7 +2554,7 @@ func _may_run(can: Dictionary, n: String) -> bool:
 func _may_be_done(can: Dictionary, n: String) -> bool:
 	var g: Dictionary = s.goals[n]
 	var state: String = _m.goals[n].state
-	if state in ["done", "failed"]:
+	if state in ["done", "failed", "gone"]:
 		return state == "done"
 	if can.has("finish " + n):
 		return true
@@ -2720,7 +2751,7 @@ func _end(ending: String, result: String, why: String, side := "") -> void:
 				people[n] = how
 	var goals := {}
 	for n in _m.goals:
-		if _m.goals[n].state != "waits":
+		if not _m.goals[n].state in ["waits", "gone"]:
 			goals[n] = _m.goals[n].state
 	# Between two sides, "won" is "lost" for the other. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
@@ -2845,7 +2876,7 @@ func _next_line(now: Dictionary) -> bool:
 			continue
 		var seconds: float = line.get("seconds", 3.0) * _pace()
 		now.until = _m.t + seconds
-		var message := {"m": "line", "to": s.talks[now.talk].get("heard_by", "everyone"), "talk": now.talk, "line": now.line, "who": who,
+		var message := {"m": "line", "to": s.talks[now.talk].get("heard_by", "everyone"), "talk": now.talk, "line": now.line, "who": who if not _is_live("people", who) else s.people[who].name,
 			"say": line.say, "by": line.get("by", "radio"), "kind": now.kind, "seconds": seconds}
 		for key in ["look", "voice"]:
 			if line.has(key):
@@ -3011,3 +3042,316 @@ func _time(text) -> float:
 
 func _part(name: String) -> Dictionary:
 	return s.get(name, {})
+
+
+# --- Live: the host changes the mission while it runs (docs/gods-eye-view.md)
+# Whatever comes in has been checked, like a scenario. It goes into a copy of the scenario, so that "again" starts
+# with what the maker wrote. What is taken away stays here without a function, because steps under way may still name it.
+
+const LIVE := ["groups", "places", "events", "goals", "values", "lists", "talks", "people", "own_steps"]
+const NOW := "now "                 # steps that run once have an event with such a name. A real one can't have a space
+const TOO_MANY := 32                # runs of one live event, from which it is to blame when there are too many
+
+
+## Puts an entry into the running mission, or a new one in the place of an old one. "" or why not.
+## `sums` has the trees of the sums in it, as in a scenario.
+func live_add(part: String, n: String, entry: Dictionary, sums := {}) -> String:
+	return live_change({part: {n: entry}}, sums)
+
+
+## Takes an entry out of the running mission. Men of a group that is on the field are taken away.
+func live_remove(part: String, n: String) -> String:
+	return live_change({part: {n: null}})
+
+
+## Several at once: {"groups": {"eye_1": {...}}, "events": {"eye_2": null}}. All of them, or none.
+func live_change(parts: Dictionary, sums := {}) -> String:
+	var why := live_why_not()
+	for part in parts:
+		if not part in LIVE:
+			why = "\"%s\" can't be changed during a battle." % part
+		for n in parts[part]:
+			if parts[part][n] == null and not _part(part).has(n):
+				why = "There is no \"%s\" to take away." % n
+			elif part == "values" and parts[part][n] == null:
+				why = "A value can't be taken away during a battle."
+			elif part == "people" and parts[part][n] != null and parts[part][n].get("soldier", false) == true:
+				why = "Nobody new can be a soldier with a name during a battle."
+	if why != "":
+		return why
+	_hear_now()
+	_live_own_copy()
+	s.sums.merge(sums, true)
+	_m.live.sums.merge(sums.duplicate(true), true)
+	for part in parts:
+		for n in parts[part]:
+			var entry = parts[part][n]
+			if entry == null:
+				_live_take(part, n)
+			else:
+				_live_put(part, n, entry.duplicate(true))
+	_live_ready()
+	for n in parts.get("goals", {}):
+		var g = parts.goals[n]
+		if g != null and _m.goals[n].state == "waits" and not g.has("after") and g.get("waits", false) != true:
+			_open(n)
+		elif g != null and _m.goals[n].state != "waits":
+			_show_goal(n)
+	return ""
+
+
+## Runs steps once, now, as if an event had come true. "" or why not.
+func live_do(steps: Array, _by := "host", sums := {}) -> String:
+	var why := live_why_not()
+	if why != "":
+		return why
+	_hear_now()
+	if not sums.is_empty():
+		_live_own_copy()
+		s.sums.merge(sums, true)
+		_m.live.sums.merge(sums.duplicate(true), true)
+	_m.live["count"] += 1
+	var n: String = NOW + str(_m.live["count"])
+	_m.live.now[n] = steps.duplicate(true)
+	_events_[n] = _ready_now(steps)
+	if _asks_something(_events_[n].do):
+		_live_ready()                    # the game layer has to know what it will be asked
+	_steps = 0
+	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
+	return ""
+
+
+## The steps of an event, now, whether it has come true or not. It counts as a run.
+func live_run(n: String) -> String:
+	var why := live_why_not(n)
+	if why != "":
+		return why
+	_hear_now()
+	_steps = 0
+	_m.events[n].runs += 1
+	_m.events[n].last = _m.t
+	_wake("event " + n)
+	_note(n, "", "is set off by the host")
+	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
+	return ""
+
+
+## Breaks off what an event has under way, and turns it off.
+func live_stop(n: String) -> String:
+	var why := live_why_not(n)
+	if why != "":
+		return why
+	_end_runs(n)
+	_m.events[n].on = false
+	_wake("event " + n)
+	_note(n, "", "is stopped by the host")
+	return ""
+
+
+## Turns an event on or off. One that is used up can come true again when it is turned on.
+func live_listen(n: String, on: bool) -> String:
+	var why := live_why_not(n)
+	if why != "":
+		return why
+	var state: Dictionary = _m.events[n]
+	if on and state.runs >= _events_[n].most:
+		state.merge(_new_event({}), true)
+	state.on = on
+	_wake("event " + n)
+	_note(n, "", "is turned %s by the host" % ("on" if on else "off"))
+	return ""
+
+
+## What the host sees of the events: [{event, live, on, runs, running, used, waits, left, why}]. `waits` is for the steps under way,
+## `left` how long at most, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
+func live_events() -> Array:
+	var under_way := {}
+	for run in _m.runs:
+		under_way[run.event] = run
+	var out := []
+	for n in _order_of_events:
+		var one := {"event": n, "live": _is_live("events", n), "on": _m.events[n].on, "runs": _m.events[n].runs, "running": under_way.has(n),
+			"used": _m.events[n].runs >= _events_[n].most, "why": _why_deaf(n)}
+		if under_way.has(n) and under_way[n].wait != null:
+			one["waits"] = under_way[n].wait["for"]
+			if under_way[n].wait.has("until"):
+				one["left"] = snappedf(maxf(0.0, under_way[n].wait.until - _m.t), 0.1)
+		out.append(one)
+	return out
+
+
+func _is_live(part: String, n: String) -> bool:
+	return _m.live["in"].get(part, {}).has(n)
+
+
+func live_why_not(event := "") -> String:
+	if _m.is_empty() or not _m.begun:
+		return "The battle hasn't begun yet."
+	if _m.end != null:
+		return "The battle is over."
+	if _m.stopped != "":
+		return "The story of this mission has stopped: %s" % _m.stopped
+	return "" if event == "" or event in _order_of_events else "There is no event called \"%s\"." % event
+
+
+# While the battle is paused there is no tick, but what the host did last has to count already.
+func _hear_now() -> void:
+	var heard := _heard
+	_heard = []
+	for message in heard:
+		_take(message)
+
+
+# The first change makes the scenario our own.
+func _live_own_copy() -> void:
+	if _m.live.has("own"):
+		return
+	_m.live["own"] = true
+	s = s.duplicate()
+	for part in LIVE + ["sums"]:
+		s[part] = _part(part).duplicate()
+
+
+func _live_put(part: String, n: String, entry: Dictionary) -> void:
+	var known: Dictionary = _m.live["in"].get_or_add(part, {})
+	var before = s[part].get(n)
+	known[n] = entry
+	s[part][n] = entry
+	_m.live.out.get_or_add(part, {}).erase(n)
+	match part:
+		"groups":
+			if not _m.groups.has(n):
+				_m.groups[n] = _new_group("waits")
+			elif _m.groups[n]["is"] in ["removed", "lost"]:       # it can be sent once more, also with its people
+				_m.groups[n].merge(_new_group("waits"), true)
+		"events":
+			if before != entry or not _m.events.has(n):       # another one now, so the old one is over
+				_end_runs(n)
+				_m.events[n] = _new_event(entry)
+				_events_[n] = _ready_event(entry)
+			elif _m.events[n].has("was_on"):                  # it comes back as it was
+				_m.events[n].on = _m.events[n].was_on
+				_m.events[n].erase("was_on")
+			elif not _events_.has(n):
+				_events_[n] = _ready_event(entry)
+		"own_steps":
+			_own_steps_[n] = {"do": _ready_steps(entry.do)}
+		"goals":
+			if not _m.goals.has(n) or _m.goals[n].state == "gone":
+				_m.goals[n] = _new_goal()
+		"values":
+			_m["values"][n] = _within(entry, _m["values"][n]) if _m["values"].has(n) else entry.get("start", _nothing(entry))
+
+
+func _live_take(part: String, n: String) -> void:
+	_m.live.out.get_or_add(part, {})[n] = true
+	match part:
+		"groups":
+			_remove(n)
+		"events":
+			_end_runs(n)
+			if not _m.events[n].has("was_on"):
+				_m.events[n]["was_on"] = _m.events[n].on
+			_m.events[n].on = false
+		"goals":
+			if _m.goals[n].state != "waits":
+				_m.goals[n].state = "gone"
+				_show(_goal_message(n))
+			_m.goals[n].state = "gone"
+
+
+## Everything that `setup` worked out from the scenario, once more.
+func _live_ready() -> void:
+	_lists = _part("lists")
+	_order_of_events = _part("events").keys().filter(func(n): return not _m.live.out.get("events", {}).has(n))
+	_sort_by_side()
+	_known.clear()
+	_answers.clear()
+	_sleeps.clear()
+	_run_asks.clear()
+	_runs_that_ask.clear()
+	_lay_to_sleep()
+	_watch()
+
+
+## After loading, before what was saved is taken over.
+func _live_again(live: Dictionary) -> void:
+	if live.is_empty() or live["in"].is_empty() and live.now.is_empty():
+		return
+	_live_own_copy()
+	s.sums.merge(live.sums, true)
+	for part in live["in"]:
+		for n in live["in"][part]:
+			_live_put(part, n, live["in"][part][n])
+	for n in live.now:
+		_events_[n] = _ready_now(live.now[n])
+	_m.live.out = live.out
+	_live_ready()
+
+
+func _ready_now(steps: Array) -> Dictionary:
+	return {"when": {}, "do": _ready_steps(steps), "fixed": true, "rest": INF, "most": 1, "stays": 0.0, "times": false}
+
+
+## Steps that ran once and are through.
+func _live_over() -> void:
+	for n in _m.live.now.keys():
+		if not _is_under_way(n):
+			_m.live.now.erase(n)
+			_events_.erase(n)
+
+
+func _end_runs(n: String) -> void:
+	for run in _m.runs.duplicate():
+		if run.event == n:
+			_wait_is_over(run)
+			run.stack = []
+			run.wait = null
+			_m.runs.erase(run)
+
+
+## Too much at once because of something the host made stops only that, never the mission.
+func _live_stops(event: String, why: String) -> bool:
+	var guilty := event
+	if not _is_from_host(event):
+		var count := {}
+		for run in _m.runs:
+			count[run.event] = count.get(run.event, 0) + 1
+		var many := count.keys().filter(func(n): return count[n] >= TOO_MANY and _is_from_host(n))
+		if many.is_empty():
+			return false
+		guilty = many[0]
+	_end_runs(guilty)
+	if _m.events.has(guilty):
+		_m.events[guilty].on = false
+	_steps = 0
+	_events = 0
+	_note(guilty, "", why + " It is turned off, everything else goes on.")
+	_show({"m": "trouble", "text": why, "event": guilty, "only": true, "to": _m.host if _m.host is String and _m.host != "" else _everybody()})
+	return true
+
+
+func _is_from_host(n: String) -> bool:
+	return n.begins_with(NOW) or _is_live("events", n)
+
+
+static func _asks_something(x) -> bool:
+	if x is Sum:
+		return true
+	if x is Dictionary:
+		return ["if", "while", "wait_until", "calm", "use"].any(func(k): return x.has(k)) or x.values().any(_asks_something)
+	return x is Array and x.any(_asks_something)
+
+
+## A place for the screens. Players who joined don't have those that were made during the battle, so they get the point.
+## False if it is nowhere now.
+func _show_place(message: Dictionary, place) -> bool:
+	if not place is String or not _is_live("places", place):
+		_put_place(message, place)
+		return true
+	var p: Dictionary = s.places[place]
+	var at = p.get("at", p.path[-1] if p.has("path") else _where(place))
+	if at != null:
+		message["at"] = at
+		message["radius"] = p.get("radius", POINT)
+	return at != null

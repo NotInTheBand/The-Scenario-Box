@@ -1830,6 +1830,7 @@ func test_sleeping_changes_nothing() -> void:
 				if dice.randi() % 300 == 0: p.f.people[["ben", "cat"][dice.randi() % 2]] = ["well", "wounded", "dead"][dice.randi() % 3]
 				if dice.randi() % 200 == 0: p.e.hear({"m": "seat", "seat": ["one", "two"][dice.randi() % 2], "state": ["player", "empty"][dice.randi() % 2]})
 				if watching: p.f.tell()
+				between(p, dice, i)
 				if seed_ % 5 == 0 and i == 500:
 					var saved: String = JSON.stringify(p.e.save())
 					p.e.load_state(JSON.parse_string(saved))
@@ -1850,6 +1851,11 @@ func test_sleeping_changes_nothing() -> void:
 				break
 	print("  events ran %d times, %d messages" % [happened.runs, happened.messages])
 	check(happened.runs > 2000, "enough happened")
+
+
+## For live.gd, which changes the mission meanwhile.
+func between(_p: Play, _dice: RandomNumberGenerator, _i: int) -> void:
+	pass
 
 
 func pick_side(i: int) -> String:

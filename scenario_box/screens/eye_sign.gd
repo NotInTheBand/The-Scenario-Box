@@ -140,7 +140,8 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		line.add_child(look.label(look.say("eye_sign.on_key" if _agreed else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
 		# Wider with large text, so that what is said meanwhile still has room below it.
-		pane.custom_minimum_size.x = 560 * (1.0 + (look.big - 1.0) * 0.6)
+		# The question that comes with an AI commander says more, so it needs more.
+		pane.custom_minimum_size.x = (680 if _state == "asked" and eye.get("more", false) else 560) * (1.0 + (look.big - 1.0) * 0.6)
 		var all: VBoxContainer = look.column()
 		pane.add_child(all)
 		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))

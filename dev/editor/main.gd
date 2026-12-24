@@ -48,7 +48,7 @@ func _ready() -> void:
 		if options.has("assistant"):
 			await _play_with_assistant()
 		return
-	get_tree().create_timer(300.0).timeout.connect(func() -> void:
+	get_tree().create_timer(600.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		_end(1))
 	await _wait(0.2)
@@ -187,6 +187,14 @@ func button(text: String) -> Button:
 
 func push(text: String) -> bool:
 	var found := button(text)
+	# A page that was just filled moves for a moment, on a busy computer longer. Nobody would press before it stands still.
+	for i in 10:
+		var at := found.global_position if found != null else Vector2.INF
+		await get_tree().process_frame
+		await get_tree().process_frame
+		found = button(text)
+		if found != null and found.global_position == at:
+			break
 	if found == null or found.disabled:
 		return false
 	# As a person would, scroll to what is further down.

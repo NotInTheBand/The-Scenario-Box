@@ -1,0 +1,21 @@
+Scenario Box World Editor {version}
+
+Build missions for Defilade without starting the game: the land, trenches and houses, soldiers, people,
+talks, goals and triggers. It is the same editor as in The Scenario Box, a mod for Defilade.
+
+HOW TO START
+  Unpack the whole folder first, then {start}
+{warning}
+WHAT YOU NEED TO KNOW
+  - Playing a mission needs Defilade with The Scenario Box. If Defilade is on this PC, missions that
+    you save here are in the game's list under Scenarios.
+  - New land is made by this program. Defilade fills towns with streets and houses of its own, so the
+    pale houses in the 3D view are only a guess.
+  - Maps that you opened in the editor inside Defilade can be opened here, too.
+  - It never goes online and never changes the game's files.
+
+This is an early version. Playing its missions in the real game hasn't been tried yet.
+
+Free software under the GNU GPL 3.0 (LICENSE.txt), by NotInTheBand and not by the makers of Defilade.
+Source: https://github.com/NotInTheBand/The-Scenario-Box
+Made with the Godot Engine (GODOT-LICENSE.txt).

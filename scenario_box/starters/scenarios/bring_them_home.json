@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Bring them home",
+  "about": "A rescue. Four men are cut off, and the way back gets harder.",
+  "minutes": 8,
+  "note": "Shows how men join the player during a battle.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" },
+    "corporal": { "name": "Cpl. Brandt", "side": "west", "soldier": true, "if_dead": "nobody" }
+  },
+  "places": {
+    "home": { "name": "Home", "at": [-320, 0], "radius": 40 },
+    "hideout": { "name": "Where they hide", "at": [200, 0], "radius": 35 },
+    "guards_post": { "name": "Guards", "at": [60, -50], "radius": 30 },
+    "pursuers_side": { "name": "Pursuers", "at": [300, -300], "radius": 30 }
+  },
+  "groups": {
+    "squad": {
+      "name": "Your squad",
+      "side": "west",
+      "units": ["rifles", "mg"],
+      "at": "home",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "stranded": {
+      "name": "Stranded men",
+      "side": "west",
+      "units": ["rifles:4"],
+      "at": "hideout",
+      "people": ["corporal"],
+      "seat": "first",
+      "owner": "story",
+      "order": { "do": "hold", "place": "hideout" },
+      "note": "They have a player, but the story leads them until the trigger \"Found\" hands them over."
+    },
+    "guards": {
+      "name": "Guards",
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "guards_post",
+      "owner": "story",
+      "order": { "do": "hold", "place": "guards_post" }
+    },
+    "pursuers": {
+      "name": "Pursuers",
+      "side": "east",
+      "units": ["rifles"],
+      "at": "pursuers_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "hideout" }
+    }
+  },
+  "goals": {
+    "find_them": { "do": "reach", "group": "squad", "place": "hideout", "text": "Reach the stranded men" },
+    "bring_home": { "do": "reach", "group": "stranded", "place": "home", "share": "half", "waits": true, "text": "Bring them home" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "corporal", "say": "Four of us are left. We can't get past them alone.", "by": "radio" },
+        { "who": "sergeant", "say": "Stay where you are. We're coming.", "by": "radio" }
+      ]
+    },
+    "found": {
+      "kind": "story",
+      "lines": [
+        { "who": "corporal", "say": "You really came.", "by": "near" },
+        { "who": "sergeant", "say": "Thank us at home. Move!", "by": "near" }
+      ]
+    },
+    "pursuers": {
+      "kind": "battle",
+      "lines": [{ "who": "base", "say": "More of them are coming after you. Don't stop.", "by": "radio" }]
+    }
+  },
+  "events": {
+    "opening": { "name": "Opening", "when": { "after": "0:03" }, "do": [{ "talk": "opening" }] },
+    "found": {
+      "name": "Found",
+      "note": "From here on the player leads them, too.",
+      "when": { "done": "find_them" },
+      "do": [
+        { "owner": "stranded", "to": "player" },
+        { "start": "bring_home" },
+        { "talk": "found" },
+        { "send": "pursuers" },
+        { "talk": "pursuers" }
+      ]
+    },
+    "all_dead": {
+      "name": "Nobody left to save",
+      "when": { "gone": "stranded" },
+      "do": [{ "end": "lost", "why": "There is nobody left to bring home." }]
+    }
+  }
+}

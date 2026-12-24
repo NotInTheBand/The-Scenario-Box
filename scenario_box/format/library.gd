@@ -94,10 +94,6 @@ func want(place: Dictionary) -> void:
 	tick()
 
 
-func is_stopped(folder: String) -> bool:
-	return _known.has(folder) and _known[folder].is == "stopped"
-
-
 ## The player doesn't want to wait for this pack. It stays unchecked until `want`, or until its files change.
 func skip(folder: String) -> void:
 	if _known.has(folder) and _known[folder].is in ["now", "waits"]:

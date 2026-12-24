@@ -184,6 +184,8 @@ func toggle() -> void:
 ## The mod is being taken out while the game runs on.
 func let_go() -> void:
 	close()
+	if skirmish != null:
+		skirmish.let_go()
 
 
 # A battle that is over, or begins anew, leaves nothing to take back.
@@ -223,6 +225,9 @@ func _look_for_missing() -> void:
 func _rights() -> Dictionary:
 	if rights != null:
 		return rights.now()
+	if skirmish != null and skirmish.is_here():
+		var why: String = skirmish.why()
+		return {"on": why == "", "why": why, "may": _actions.RIGHTS if why == "" else [], "alone": alone.call()}
 	if alone.call():
 		return {"on": true, "why": "", "may": _actions.RIGHTS, "alone": true}
 	return {"on": false, "why": "Gods Eye View only works alone for now.", "may": [], "alone": false}

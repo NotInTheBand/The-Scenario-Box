@@ -17,6 +17,7 @@ var store: RefCounted      # what came from other players
 var settings: RefCounted   # what the player has set
 var eye: Node              # Gods Eye View: the host changes the running battle
 var eye_screen: Node       # its screen
+var eye_card: Node         # its switch in the lobby of a normal skirmish
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var words_list := {}
 
@@ -63,6 +64,7 @@ func _mod_init(the_api) -> void:
 	battle.maps.told.connect(editor.hear)
 	add_child(editor)
 	_add_eye()
+	_add_eye_card()
 	set_process(true)
 
 
@@ -139,6 +141,12 @@ func _part(path: String) -> GDScript:
 	return _parts[path]
 
 
+# A mod manager can answer this for us with "no" once everybody agreed to Gods Eye View in a skirmish. That answer is only for
+# gods_eye/skirmish.gd. Everything else has to know how it really is.
+func _online() -> bool:
+	return api.get_se().is_online_mp()
+
+
 func _process(seconds: float) -> void:
 	_make_room()
 	screens.pause(battle.field.pause_menu_is_open())
@@ -158,7 +166,7 @@ func _process(seconds: float) -> void:
 # An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
 # Maps and battles that we started ourselves don't count. What isn't saved is kept.
 func _make_room() -> void:
-	var in_lobby: bool = api.is_online_mp()
+	var in_lobby: bool = _online()
 	var called: bool = in_lobby and not _was_online
 	_was_online = in_lobby and _was_online
 	if walk.is_open() or battle.is_ != battle.Is.IDLE or online.is_in() or not (called or api.is_in_match()):
@@ -184,8 +192,8 @@ func _add_eye() -> void:
 	if script == null:
 		return
 	eye = script.new()
-	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not api.is_online_mp()
-	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {}).get("side", "")
+	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online()
+	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
 	eye.settings = settings
 	eye.api = api
 	eye.key = _eye_key
@@ -203,6 +211,24 @@ func _add_eye() -> void:
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
 	eye.told.connect(eye_screen.show_message)
+
+
+# The switch in the lobby of a normal skirmish.
+func _add_eye_card() -> void:
+	var script := _part("screens/gods_eye/skirmish_card.gd")
+	if eye == null or eye.skirmish == null or script == null:
+		return
+	eye_card = script.new()
+	add_child(eye_card)
+	eye_card.setup(screens.look)
+	eye_card.key = _eye_key
+	eye_card.said.connect(eye.skirmish.want)
+	eye.skirmish.changed.connect(_show_eye_card)
+	settings.changed.connect(func(_key: String) -> void: eye_card.build_anew())
+
+
+func _show_eye_card() -> void:
+	eye_card.show_state(eye.skirmish.look())
 
 
 # The key the player chose, or else the first one that no other mod has asked DefiladeSE for.
@@ -223,9 +249,12 @@ func _eye_key() -> String:
 
 # Before the game hears of the key, but not while somebody writes.
 func _input(event: InputEvent) -> void:
-	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near():
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
+	if OS.get_keycode_string(event.keycode) == _eye_key() and eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
+		get_viewport().set_input_as_handled()
+		return eye_card.toggle()
+	if not eye.is_near() or OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
 		return
 	get_viewport().set_input_as_handled()
 	eye.toggle()
@@ -237,7 +266,7 @@ func _input(event: InputEvent) -> void:
 # whatever is open stays as it is.
 func _hear_manager() -> void:
 	if not manager.is_there() or not battle.field.menu_is_up() or not menu.works or not menu.menu_is_back() or battle.is_ != battle.Is.IDLE \
-			or walk.is_open() or editor.is_open() or screens.page_is_open() or screens.together_is_open() or api.is_online_mp() or online.is_in():
+			or walk.is_open() or editor.is_open() or screens.page_is_open() or screens.together_is_open() or _online() or online.is_in():
 		return
 	var wish: Dictionary = manager.wish()
 	match wish.get("what", ""):
@@ -270,7 +299,7 @@ func _open_page() -> void:
 		return _open_together()
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
-	_was_online = api.is_online_mp()
+	_was_online = _online()
 	if not api.is_in_match() and not online.is_playing():
 		for title in store.clean_up(online.busy()):
 			api.log_info("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
@@ -418,7 +447,7 @@ func _said(message: Dictionary) -> void:
 func _open_editor() -> void:
 	screens.close_page()
 	screens.look.share(editor.look)
-	_was_online = api.is_online_mp()
+	_was_online = _online()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
 
@@ -471,14 +500,14 @@ func _walk_told(message: Dictionary) -> void:
 
 # The walk view loads a map of its own, so the same holds for it as for a battle.
 func _why_no_walk() -> String:
-	if api.is_online_mp() or api.is_in_match():
+	if _online() or api.is_in_match():
 		return "Leave the lobby or match first."
 	return "Leave the scenario first." if battle.is_ != battle.Is.IDLE else ""
 
 
 func _start(message: Dictionary) -> void:
 	# A lobby or a match of others is never touched.
-	if not message.has("others") and (api.is_online_mp() or api.is_in_match()):
+	if not message.has("others") and (_online() or api.is_in_match()):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})
 	var from_others := _received_as(message.pack)
 	_reader = library.reader_for(message.pack, from_others.get("absent", []))

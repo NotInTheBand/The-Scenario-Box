@@ -1,13 +1,21 @@
 # The walk view
 
-The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera, `marks.gd` draws outlines and handles, `land.gd` changes the map. The same `land.gd` applies a scenario's changes when a battle starts.
+The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera, `marks.gd` draws outlines and handles, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
 
 **It has only run in a stand-in for the game so far.** See "Not tried yet" at the end.
 
 ## Two ways in
 
-- **Editor:** `walk.use(edits)`, then messages through `walk.hear(message)`, and answers through the signal `walk.told(message)`. The map window and the walk view share one `edits`. Both change things only through it, and both listen to its `changed`.
+- **Editor:** `walk.use(edits, stage)`, then messages through `walk.hear(message)`, and answers through the signal `walk.told(message)`. The map window and the walk view share one `edits`. Both change things only through it, and both listen to its `changed`.
 - **Battle:** `land.lay(map, teams, progress)` before the groups are placed, `land.give_back()` when it is over.
+
+## Map and Mission
+
+The switch **Map | Mission** at the top works in the walk view too.
+
+- **Map:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
+- **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. Here `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is. **A new thing the hand needs from the map belongs in both files.** A sign hangs above each group; click or pull that.
+- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## To the walk view
 
@@ -39,6 +47,7 @@ The part of the map editor where the maker flies through the built map and digs,
 | W A S D or arrows, Shift | Fly, faster |
 | Q, E | Down, up |
 | Right button held | Look around |
+| Middle button held | Pull the ground along |
 | Wheel | Closer, further |
 | Click | Choose, or place |
 | Drag a thing, a point, or the round handle | Move it, bend the line, turn it |
@@ -58,4 +67,4 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 
 ## Not tried yet
 
-In the real game, nothing of this. To look at first: filling a trench again, taking buildings away, whether men use placed trenches, guns and sandbags, and whether ways, sight and cover know the added buildings.
+In the real game, nothing of this. To look at first: whether the see-through men and vehicles look right (a vehicle may show parts that the game hides), filling a trench again, taking buildings away, whether men use placed trenches, guns and sandbags, and whether ways, sight and cover know the added buildings.

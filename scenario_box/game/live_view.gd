@@ -6,6 +6,8 @@ extends Node
 signal said(message: Dictionary)
 signal log_line(text: String)
 
+const THERE := 0.55              # seconds of the way from the player's picture to ours
+const BACK := 0.35
 const CLICK := 5.0               # pixels the mouse may move in a click
 const ASK := 0.1                 # seconds between two looks at what is under the pointer
 const HERE := 0.06               # seconds between two looks at where everybody is, for the signs
@@ -57,12 +59,15 @@ var _fits := {}                  # what the units part says about the spot
 var _was_usec := 0
 var _here := {}                  # group -> [its men and vehicles, their middle], as of a moment ago
 var _here_old := 0.0
+var _ghosts: Node3D
+var _leaving: Camera3D           # still on its way back to the player's own picture. Everything else is theirs again already
+var _shadow := {}                # what the ghosts show in this frame
 var _singles := {}               # "#412" -> [that man]
 
 
 func setup(mode_: Node) -> bool:
 	mode = mode_
-	for x in ["aside", "eye", "marks", "tags"]:
+	for x in ["aside", "eye", "marks", "tags", "ghosts"]:
 		_scripts[x] = mode.load_part.call("game/%s.gd" % x)
 	_scripts["look"] = mode.load_part.call("screens/look.gd")
 	_scripts["symbols"] = mode.load_part.call("screens/editor/symbols.gd")
@@ -115,6 +120,7 @@ func open() -> String:
 		return "Let go of the mouse button first."
 	var g: Node = mode.field.game()
 	_hands.end()
+	_arrived_back()
 	_aside.begin(mode.field, true)
 	_eye = _scripts.eye.new()
 	_eye.half = g.arena.half
@@ -131,17 +137,21 @@ func open() -> String:
 	_tags.camera = _eye
 	_tags.look = _look
 	_tags.symbols = _symbols
-	for n in [_eye, _marks, _tags]:
+	_ghosts = _scripts.ghosts.new()
+	_ghosts.setup(mode.field)
+	for n in [_eye, _marks, _tags, _ghosts]:
 		add_child(n)
 	if mode.settings != null:
 		_look.follow(mode.settings)
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
+	var was: Dictionary = _aside.looked()
 	if not _kept.is_empty() and is_same(_kept_for, g.arena):
 		_eye.take(_kept)
 	else:
 		# It begins with the picture the player had, so that nobody has to find their way first.
-		var was: Dictionary = _aside.looked()
 		_eye.look_like(was.at, clampf(was.wide, 20.0, 260.0), was.yaw, was.pitch)
+	if not _look.calm:
+		_eye.arrive(was, THERE)
 	_eye.make_current()
 	_land.follow_anew()
 	_open = true
@@ -159,8 +169,11 @@ func open() -> String:
 	return ""
 
 
-## At once: nothing here waits for a frame, because the mod may be gone in the next one.
-func close() -> void:
+## The game has its keys, its screen and its fog again at once, because the mod may be gone in the next frame. Only the picture
+## glides back to where the player was, unless they click meanwhile, or `at_once`.
+func close(at_once := false) -> void:
+	if at_once:
+		_arrived_back()
 	if not _open:
 		return
 	_open = false
@@ -176,18 +189,44 @@ func close() -> void:
 	else:
 		_kept = {}
 		_kept_for = null
-	if is_instance_valid(g) and is_instance_valid(g.camera) and g.camera.is_inside_tree():
-		g.camera.make_current()
-	for n in [_eye, _marks, _tags]:
+	_aside.end()
+	if not at_once and not _look.calm and mode.field.is_open() and is_instance_valid(_eye):
+		_leaving = _eye
+		_leaving.leave(func() -> Dictionary: return _scripts.aside.looks_now(mode.field.game()) if mode.field.is_open() else {}, BACK, _arrived_back)
+	else:
+		_game_looks()
+	for n in ([_marks, _tags, _ghosts] if _leaving != null else [_eye, _marks, _tags, _ghosts]):
 		if is_instance_valid(n):
 			remove_child(n)
 			n.queue_free()
 	_eye = null
 	_marks = null
 	_tags = null
-	_aside.end()
+	_ghosts = null
 	if _hands_off:
 		_take_hands()
+
+
+func _arrived_back() -> void:
+	if not is_instance_valid(_leaving):
+		_leaving = null
+		return
+	_game_looks()
+	remove_child(_leaving)
+	_leaving.queue_free()
+	_leaving = null
+
+
+func _game_looks() -> void:
+	var g = mode.field.game()
+	if is_instance_valid(g) and is_instance_valid(g.camera) and g.camera.is_inside_tree():
+		g.camera.make_current()
+
+
+# A click counts where the game's own camera has it, so its picture has to be there by then.
+func _input(event: InputEvent) -> void:
+	if _leaving != null and event is InputEventMouseButton:
+		_arrived_back()
 
 
 ## The player is in another window of ours. Keys are the same for all windows of a program, so meanwhile none may count
@@ -210,7 +249,7 @@ func _take_hands() -> void:
 
 ## The battle is gone, or the mod is: whatever is still held goes back.
 func let_go() -> void:
-	close()
+	close(true)
 	_hands_off = false
 	if _hands != null:
 		_hands.end()
@@ -688,6 +727,7 @@ func _facing_of(units: Array) -> float:
 
 func _draw() -> void:
 	_marks.wipe()
+	_shadow = {"team": 0, "men": [], "hulls": [], "good": true}
 	var rings := []
 	var chosen := _things(_chosen)
 	for u in chosen:
@@ -703,6 +743,7 @@ func _draw() -> void:
 		var by := _goal() - _middle()
 		for u in chosen:
 			rings.append([_marks.on_ground(mode.field.flat(u.global_position) + by), _wide(u), NEW])
+			_shadow_of(u, rings[-1][0])
 		_marks.arrow(PackedVector2Array([_middle(), _goal()]), NEW)
 	elif not chosen.is_empty():
 		var handle := _handle()
@@ -710,10 +751,20 @@ func _draw() -> void:
 			_marks.line([_middle(), handle], CHOSEN, 1.5)
 			_marks.knob(handle, 11.0, CHOSEN)
 	_draw_hand(rings)
+	_ghosts.put(_shadow.team, _shadow.men, _shadow.hulls, _shadow.good)
 	var words := _draw_places()
 	_marks.rings(rings)
 	_marks.show_all()
 	_tags.put(_signs(), words)
+
+
+# Where somebody who is there already would stand.
+func _shadow_of(u, there: Vector3) -> void:
+	_shadow.team = u.team
+	if mode.field.is_man(u):
+		_shadow.men.append([there, -u.global_basis.z])
+	else:
+		_shadow.hulls.append([u.kind, u.team, there, u.global_basis.orthonormalized()])
 
 
 func _wide(u) -> float:
@@ -769,15 +820,23 @@ func _draw_hand(rings: Array) -> void:
 	var facing = _drag.get("facing", action.get("facing"))
 	var turned := deg_to_rad(float(facing)) if facing is float or facing is int else 0.0
 	var wide := 0.0
+	_shadow.good = good
 	if action.get("a") == "place":
-		for spot in _formation(action.get("units", [])):
+		_shadow.team = mode.battle._teams.get(_side_in_hand(), 0)
+		var ahead: Vector2 = Vector2(0, -1).rotated(turned)
+		for spot in _ghosts.formation(action.get("units", []), mode.words_list.get("units", {}), mode.unit_types()):
 			rings.append([_marks.on_ground(at + spot[0].rotated(turned)), spot[1], colour])
 			wide = maxf(wide, spot[0].length())
+			if spot.size() > 2:
+				_shadow.hulls.append([mode.field.hull_number(_shadow.team, spot[2], spot[3]), _shadow.team, rings[-1][0], Basis(Vector3.UP, -turned)])
+			else:
+				_shadow.men.append([rings[-1][0], Vector3(ahead.x, 0.0, ahead.y)])
 	elif action.get("a") in ["copy", "put"]:
 		var units := _things(action.get("who", []))
 		var middle: Vector2 = mode.field.flat(mode.field.average(units)) if not units.is_empty() else Vector2.ZERO
 		for u in units:
 			rings.append([_marks.on_ground(at + mode.field.flat(u.global_position) - middle), _wide(u), colour])
+			_shadow_of(u, rings[-1][0])
 	else:
 		_marks.knob(at, 9.0, colour)
 	var radius = _hold.get("radius", 0.0)
@@ -788,28 +847,6 @@ func _draw_hand(rings: Array) -> void:
 	var text := str(_hold.get("text", ""))
 	var note := str(_fits.get("note", ""))
 	_tags.hint(_mouse, why if not good and why != "" else (text + ". " + note if text != "" and note != "" else text + note), not good)
-
-
-# About how a group will stand: [[Vector2 from its middle, radius], ...]. Looking north.
-func _formation(units: Array) -> Array:
-	var men := 0
-	var out := []
-	for x in units:
-		if not x is String:
-			continue
-		var kind := _kind(x)
-		var about: Dictionary = mode.words_list.get("units", {}).get(kind, {})
-		if about.get("vehicle", false):
-			out.append([Vector2(out.size() * 9.0, 0.0), HULL])
-		else:
-			men += clampi(x.get_slice(":", 1).to_int(), 0, 40) if ":" in x else int(_own(x).get("men", about.get("men", 1)))
-	for v in out:
-		v[0].x -= (out.size() - 1) * 4.5
-	var hulls := out.size()
-	for i in mini(men, 120):
-		var row := i / 8
-		out.append([Vector2((i % 8 - (mini(8, men - row * 8) - 1) * 0.5) * 3.0, row * 4.0 + (7.0 if hulls > 0 else 0.0)), MAN])
-	return out
 
 
 func _own(unit: String) -> Dictionary:

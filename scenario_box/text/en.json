@@ -886,6 +886,8 @@
   "eye_sign.called": "{host} hears that you are calling, and where you are looking.",
   "eye_sign.called_just_now": "You have only just called. Again in {seconds} s.",
   "eye_sign.heard": "{host} is having a look.",
+  "eye_sign.led": "{host} is leading some of your units for now. Give them an order to take them back.",
+  "eye_sign.quiet": "{host} told some of your units to hold their fire until an enemy is close. Give them an order to take them back.",
   "eye.called": "{who} is calling you",
   "eye.called.key": "{who} is calling you. {key} takes you there.",
   "eye.called.go": "Go there",

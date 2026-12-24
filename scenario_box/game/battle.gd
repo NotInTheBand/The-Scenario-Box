@@ -971,6 +971,16 @@ func not_theirs(seat: String) -> Dictionary:
 	return {"men": reins.numbers(units.filter(field.is_man)), "vehicles": reins.numbers(units.filter(func(u): return not field.is_man(u)))}
 
 
+## The groups of this seat that the story or the host leads for now, and whether each holds its fire.
+func borrowed(seat: String) -> Dictionary:
+	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
+	var out := {}
+	for n in _groups:
+		if _groups[n].lent and _groups[n].side == side and may_lead(n, seat) and not field.able(_units(n)).is_empty():
+			out[n] = _groups[n].quiet or _orders.get(n, {}).get("quiet", false)
+	return out
+
+
 # --- What players tell their units -------------------------------------------------------------
 
 # A player's order goes before the story's, where they may lead. Where they may not, it doesn't count: on a computer with the

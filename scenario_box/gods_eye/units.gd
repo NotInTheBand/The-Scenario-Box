@@ -37,6 +37,7 @@ var _mentions                     # edit/mentions.gd
 var _joined := {}                 # group that went into another -> its "units" until then
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
+var _numbers := {}                # group -> [side and title, its number among those of the same name]
 var _follows := {}                # person -> true: a leader in a group that another one leads
 var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
 var _split_off := {}              # group that was made out of a part of another -> that one
@@ -75,6 +76,7 @@ func begin() -> void:
 	_follows = {}
 	_units_then = {}
 	_guessed = {}
+	_numbers = {}
 	_split_off = {}
 	hand.begin()
 
@@ -368,16 +370,34 @@ func about(n: String) -> Dictionary:
 	return out
 
 
+## What the host reads for a group, everywhere.
+func called(n: String) -> String:
+	return _title_of_group(n)
+
+
 func _title_of_group(n: String) -> String:
 	var e: Dictionary = battle.scenario().groups[n]
 	if e.has("name"):
 		return battle.words(e.name)
 	if not e.get("units", []).is_empty():
-		return title(e.units)
+		return _numbered(n, e, title(e.units))
 	# They were there before us, so it's worked out from who is there, once.
 	if not _guessed.has(n) and not _of(n).is_empty():
 		_guessed[n] = title(words_for(hand.what_is_left(_of(n), {}, _type_name)))
-	return _guessed.get(n, title([]))
+	return _numbered(n, e, _guessed[n]) if _guessed.has(n) else title([])
+
+
+# The second machine gun team of a side is "Machine gun team 2", so that the host can tell them apart in lists and messages.
+# A number stays with its group, also when the first one is gone.
+func _numbered(n: String, e: Dictionary, says: String) -> String:
+	var same := "%s %s" % [e.get("side", ""), says]
+	if not _numbers.has(n) or _numbers[n][0] != same:
+		var most := 0
+		for other in _numbers:
+			if other != n and _numbers[other][0] == same:
+				most = maxi(most, _numbers[other][1])
+		_numbers[n] = [same, most + 1]
+	return says if _numbers[n][1] == 1 else "%s %d" % [says, _numbers[n][1]]
 
 
 # --- Place, copy -------------------------------------------------------------------------------

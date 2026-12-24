@@ -30,6 +30,8 @@ const VALUES := {"units/soldier_class.gd": {"Kind": ["RIFLEMAN", "LMG", "MARKSMA
 var field                        # field.gd: the way to the game
 var _kept := []                  # {man, cls, values}: what the game works out anew after a promotion, see `keep`
 
+var _of := {}                    # number of a man or vehicle -> the type they were made from
+
 
 func setup(field_) -> void:
 	field = field_
@@ -94,9 +96,15 @@ func dressed(type: Dictionary, team: int, place: Callable, first := []) -> Array
 	return made
 
 
+## The unit type somebody was made from, or null.
+func of(u):
+	return _of.get(u.get_instance_id())
+
+
 ## Gives units that were just placed what their type says.
 func give(units: Array, type: Dictionary) -> void:
 	for u in field.there(units):
+		_of[u.get_instance_id()] = type
 		if field.is_man(u):
 			_man(u, type.with)
 		else:
@@ -111,6 +119,7 @@ func give(units: Array, type: Dictionary) -> void:
 ## A person who is made from a type. `enter` turns the man into the person, with a skill and a temper of their own.
 ## That has to come after the type's skill, and before everything that counts from it.
 func give_person(man, type: Dictionary, enter: Callable) -> void:
+	_of[man.get_instance_id()] = type
 	_first(man, type.with)
 	enter.call()
 	_then(man, type.with)
@@ -241,3 +250,4 @@ func _set_again(k: Dictionary) -> void:
 
 func forget() -> void:
 	_kept.clear()
+	_of.clear()

@@ -90,6 +90,8 @@ What to know before changing them:
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
 - `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
+- `game/hand_of_host.gd` sets men and vehicles of a running battle down somewhere else, heals them, and brings a removed group back as it was. `gods_eye/units.gd` decides what the host may do with that, gives every answer in words, and says how to undo it. Both reach the battle only through the story engine's own words: a placed unit is a group of the scenario that waits and is sent. `battle.brought` lets such a group come back man by man instead of from its `units`.
+- `tools` in `field.gd` is what the game places units with. A battle that wasn't started for that gets its own, which `give_back` takes away.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.

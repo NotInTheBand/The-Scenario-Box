@@ -7,6 +7,8 @@ const BATTLE := 7        # the kind of battle that holds only what somebody puts
 const GROUND := 8        # its ground comes from a map code
 const STAY := 1          # its goal for a side: stay where you are
 const SQUAD := 12        # most men in one squad
+const FULL := &"scenario_health"
+const RIM := 12.0          # metres from the edge of the map where nobody is put
 const CLOSE := 50.0      # metres from which a squad storms. The game ends a storm by itself after a short while
 
 
@@ -25,10 +27,10 @@ const NEEDS := {
 	"core/army.gd": ["total_men"],
 	"core/load_slices.gd": ["build"],
 	"core/squad_book.gd": ["form", "detach_hull"],
-	"modes/sandbox.gd": ["setup", "start", "fighting", "hand", "_open_near", "_set_pose"],
+	"modes/sandbox.gd": ["setup", "start", "fighting", "hand", "_open_near", "_set_pose", "game", "phase", "units", "_squads", "_lifted"],
 	"modes/sandbox_ground.gd": ["configure"],
 	"modes/sandbox_goals.gd": ["set_kind", "hold_squad", "mark_mine"],
-	"modes/sandbox_hand.gd": ["squad", "drop", "remove"],
+	"modes/sandbox_hand.gd": ["setup", "squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
 	"ai/field_general.gd": ["setup_group", "idle_step"],
 	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
@@ -72,9 +74,9 @@ var _has := {}            # what `_can` was asked: list of names -> whether they
 var _generals := []
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
 var _taken := false       # a skirmish that we took over. The sandbox's tools don't exist there, so units are placed another way
-var _poser = null         # one of those tools works alone: it turns somebody
 var _ground = null        # and the ground of that skirmish
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
+var _tools = null         # see tools
 var _falling := []        # shells still to come: {at: battle time, place, size}
 
 
@@ -250,7 +252,6 @@ func adopt() -> bool:
 	if not foreign_battle() or only_shown():
 		return false
 	_ground = game().arena
-	_poser = script("modes/sandbox.gd").new()
 	_taken = true
 	return true
 
@@ -262,9 +263,7 @@ func release() -> void:
 			if is_instance_valid(sq) and sq.has_meta(KEPT):
 				sq.remove_meta(KEPT)
 				sq.remove_meta(&"stage_hold")
-	if is_instance_valid(_poser):
-		_poser.free()
-	_poser = null
+	_drop_tools()
 	_taken = false
 	_ground = null
 	_generals.clear()
@@ -343,7 +342,7 @@ func _remove_there(units: Array) -> void:
 
 
 ## Everybody on the field: squads as lists of men, and vehicles one by one, as [[team, units]]. Without those that `but` is true for.
-func everybody(but: Callable) -> Array:
+func squads_and_vehicles(but: Callable) -> Array:
 	var out := []
 	for sq in game().squads:
 		if not is_instance_valid(sq):
@@ -440,23 +439,30 @@ func place_squad(team: int, kinds: Array, at: Vector3) -> Array:
 		picks.append([{"kind": k, "hull": -1, "men": 1}, 1])
 		if BRINGS.has(k):
 			brought.append(BRINGS[k])
-	return _landed(game().sandbox.hand.squad(team, picks, free_near(at, team)))
+	return _landed(tools().hand.squad(team, picks, free_near(at, team)))
 
 
 ## `hull` is one of the names in HULLS, for either side. Without it, each side gets its own.
 func place_vehicle(team: int, kind: String, at: Vector3, hull := "") -> Array:
-	var kinds: Dictionary = script("vehicles/vehicle.gd").get_script_constant_map().get("Kind", {})
+	return place_hull(team, value("vehicles/vehicle.gd", "Kind", hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0]), at)
+
+
+## `number` is what the game calls this kind of vehicle.
+func place_hull(team: int, number: int, at: Vector3) -> Array:
 	var rows: Array = script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
-	var row := rows.find(kinds.get(hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0], -1))
+	var row := rows.find(number)
 	if row < 0:
 		return []
 	if _taken:
-		return _landed(_vehicle_there(team, rows[row], at))
-	return _landed(game().sandbox.hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))
+		return _landed(_vehicle_there(team, number, at))
+	return _landed(tools().hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))
 
 
+## Before the fight the game keeps the sides apart. Later whoever sends somebody means the very place, also close to the enemy.
 func free_near(at: Vector3, team: int) -> Vector3:
-	var p = game()._free_spot(at) if _taken else game().sandbox._open_near(at, team)
+	if _taken or tools().fighting():
+		return open_near(at)
+	var p = game().sandbox._open_near(at, team)
 	return p if p is Vector3 and p != Vector3.INF else at
 
 
@@ -464,10 +470,89 @@ func free_near(at: Vector3, team: int) -> Vector3:
 func _landed(units: Array) -> Array:
 	if _taken:
 		stay(units)                # nobody holds them here
-	elif game().sandbox.fighting():
+		return units
+	if tools().fighting():
 		hold_still(units, false)
 		stay(units)
+	if tools() == _tools:
+		_tools.units = _tools.units.map(func(_x): return [])     # or removing somebody would move where a side comes from
 	return units
+
+
+## What the game places units with. A battle that wasn't started for that has none, so one lies beside it that
+## belongs to nothing else.
+func tools() -> Node:
+	var g := game()
+	if is_instance_valid(g.sandbox):
+		return g.sandbox
+	if not is_instance_valid(_tools) or _tools.game != g or _tools.units.size() != g.cfg.teams:
+		_drop_tools()
+		_tools = script("modes/sandbox.gd").new()
+		_tools.game = g
+		_tools.phase = value("modes/sandbox.gd", "Phase", "FIGHT")
+		for t in g.cfg.teams:
+			_tools.units.append([])
+			_tools._squads.append([])
+			_tools._lifted.append(true)      # nobody waits for a starting place, so the game doesn't move one
+		_tools.hand = script("modes/sandbox_hand.gd").new()
+		_tools.hand.setup(_tools)
+	return _tools
+
+
+func _drop_tools() -> void:
+	if is_instance_valid(_tools):
+		_tools.free()
+	_tools = null
+
+
+## The nearest place where somebody can stand: on the map, not in a wall, not in water. The same place if there is none.
+func open_near(at: Vector3, room := 0.0) -> Vector3:
+	at = inside(at)
+	if is_open_ground(at, room):
+		return at
+	for ring in range(1, 16):
+		var n := maxi(8, ring * 6)
+		for i in n:
+			var p := inside(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / n) * ring * 2.5)
+			if is_open_ground(p, room):
+				return p
+	return at
+
+
+func is_open_ground(at: Vector3, room := 0.0) -> bool:
+	var g := game()
+	var water = g.arena.get("water") if g.arena != null else null
+	if water != null and water.has_method("wet") and water.wet(flat(at), maxf(room, 1.0)):
+		return false
+	var map = g.get("map")
+	if map == null or not map.has_method("is_solid_world"):
+		return true
+	if map.is_solid_world(at):
+		return false
+	return room <= 0.0 or range(8).all(func(i): return not map.is_solid_world(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * room))
+
+
+## The same place, or the nearest one on the map.
+func inside(at: Vector3) -> Vector3:
+	var half = game().arena.get("half") if game().arena != null else null
+	var most: float = half - RIM if half is float or half is int else INF
+	return Vector3(clampf(at.x, -most, most), at.y, clampf(at.z, -most, most))
+
+
+## Remembers how healthy they were when they came, so that healing gives them no more and no less. Own unit types and
+## the difficulty change it.
+func note_health(units: Array) -> void:
+	for u in there(units):
+		u.set_meta(FULL, u.hp)
+
+
+static func full_health(u) -> float:
+	return u.get_meta(FULL, u.hp)
+
+
+## Everybody on the field who isn't dead, whoever brought them.
+func everybody() -> Array:
+	return there(Array(game().soldiers) + Array(game().vehicles)).filter(func(u): return not u.dead)
 
 
 func hold_still(units: Array, on: bool) -> void:
@@ -545,7 +630,7 @@ static func average(units: Array) -> Vector3:
 ## `degrees` clockwise from north, as on the map.
 func turn(units: Array, degrees: float) -> void:
 	for u in there(units):
-		(_poser if _taken else game().sandbox)._set_pose(u, u.global_position, -deg_to_rad(degrees))
+		tools()._set_pose(u, u.global_position, -deg_to_rad(degrees))
 
 
 ## Their squads hear where these enemies are: [[man, place]]. watch.gd has the names this needs.
@@ -565,7 +650,7 @@ func protect(man, on: bool) -> void:
 func remove(units: Array) -> void:
 	if _taken:
 		return _remove_there(there(units))
-	game().sandbox.hand.remove(there(units))
+	tools().hand.remove(there(units))
 
 
 ## Leaves only what the player may lead in their selection.
@@ -670,7 +755,7 @@ func to_ai(units: Array, team: int, at: Vector3) -> Node:
 		game().add_child(theirs)
 		return theirs
 	var general = script("ai/field_general.gd").new()
-	(game() if _taken else game().sandbox).add_child(general)
+	(game().sandbox if is_instance_valid(game().sandbox) else game()).add_child(general)
 	var men := []
 	var hulls := []
 	for u in able(units):
@@ -865,6 +950,7 @@ func leave() -> void:
 ## What has to be undone also when the player left through the game's own menu.
 func give_back() -> void:
 	_take_marks()
+	_drop_tools()
 	_generals.clear()
 	_falling.clear()
 	own_ending(false)

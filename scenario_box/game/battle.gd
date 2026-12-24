@@ -38,6 +38,7 @@ var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var is_ := Is.IDLE
+var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
 
 var _reader
@@ -332,6 +333,7 @@ func _forget_all() -> void:
 	_people = {}
 	_were = {}
 	_around = []
+	brought = {}
 	_begun = false
 	_paused = false
 	_look = 0.0
@@ -393,6 +395,14 @@ func _units(n: String) -> Array:
 # False if somebody found no room.
 func _place(n: String) -> bool:
 	var g: Dictionary = _groups[n]
+	if brought.has(n):
+		var by_hand: Callable = brought[n]
+		brought.erase(n)
+		by_hand.call(g)
+		for u in _units(n):
+			u.set_meta(&"scenario_group", n)
+		g.sent = true
+		return not _units(n).is_empty()
 	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
 	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
 	if _s.groups[n].has("rides") and not _s.groups[n].has("at"):
@@ -442,6 +452,7 @@ func _place(n: String) -> bool:
 		elif not free.is_empty():
 			_people[person] = free.pop_front()
 			people.enter(person)
+	field.note_health(_units(n))
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
@@ -688,7 +699,7 @@ func release() -> void:
 # Whoever is on the field without a group gets one: a squad or a vehicle each. Its commander goes on leading it: the player, or
 # the game's own AI, which doesn't hear of us before the host gives the group an order.
 func _take_in() -> void:
-	for x in field.everybody(func(u): return u.has_meta(&"scenario_group")):
+	for x in field.squads_and_vehicles(func(u): return u.has_meta(&"scenario_group")):
 		if not int(x[0]) in _teams.values():
 			continue                     # a third side, which a scenario doesn't know
 		var side: String = _teams.find_key(int(x[0]))

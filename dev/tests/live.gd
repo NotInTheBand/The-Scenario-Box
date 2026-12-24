@@ -274,11 +274,15 @@ func test_live_cost() -> void:
 	var events := {}
 	for i in 200: events["e%d" % i] = ev({"all": [{"enters": ["hill", "farm"][i % 2], "who": "them"}, {"half": "us"}]}, [{"if": {"alive": "them"}, "then": [{"card": "x"}]}])
 	var p := begun({"events": events})
-	var from := Time.get_ticks_usec()
-	for i in 10: p.e.live_add("events", "eye_%d" % i, ev({"half": "them"}, [{"card": "x"}]))
-	var each := (Time.get_ticks_usec() - from) / 10000.0
-	print("      %.2f ms for one change among 200 events" % each)
-	check(each < 20.0, "%.1f ms" % each)
+	var each := INF
+	for turn in 3:                       # the best of three, because the computer has other things to do as well
+		var from := Time.get_ticks_usec()
+		for i in 10: p.e.live_add("events", "eye_%d_%d" % [turn, i], ev({"half": "them"}, [{"card": "x"}]))
+		each = minf(each, (Time.get_ticks_usec() - from) / 10000.0)
+	# 11.5 ms on a cloud server in December 2026. Fitted to the computer, as in speed.gd.
+	var limit: float = 20.0 * maxf(load("res://dev/tests/pace.gd").slowness(), 0.5)
+	print("      %.2f ms for one change among 200 events (limit %.1f)" % [each, limit])
+	check(each < limit, "%.1f ms" % each)
 
 
 func test_live_a_call_comes_and_goes() -> void:

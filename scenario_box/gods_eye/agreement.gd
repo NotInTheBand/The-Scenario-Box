@@ -53,11 +53,11 @@ func want(parts: Array) -> void:
 		_ask()
 
 
-## The host: which side they play for, "" for none or if there is only one. Before the match. Whoever agreed to somebody on
-## this side has agreed to nobody on it, too, so only a new side is a new question.
+## The host: which side they play for, "" for none or if there is only one. Before the match. What everybody reads names it,
+## so another side is another question, and so is none.
 func plays_for(side: String) -> void:
 	_plays = side
-	if side != "" and side != _told and not on().is_empty():
+	if side != _told and not on().is_empty():
 		_ask()
 
 
@@ -100,11 +100,19 @@ func has_changed(id: int) -> bool:
 	return not on().is_empty() and answer_of(id) == "" and lobby.mark_of(id, "sbx_eye_ok") != ""
 
 
-## The player at this computer answers what the lobby asks now.
-func answer(yes: bool) -> void:
-	var question: String = lobby.mark("sbx_eye").left(MOST)
-	if question != "":
-		lobby.set_my_mark("sbx_eye_ok", ("yes." if yes else "no.") + question)
+## What the lobby asks now, "" for nothing.
+func question() -> String:
+	return lobby.mark("sbx_eye").left(MOST)
+
+
+## The player at this computer answers. `shown` is the question they had on the screen: the host may have changed something in
+## the very moment in which they pressed. Then a yes counts for nothing.
+func answer(yes: bool, shown: Variant = null) -> void:
+	var now := question()
+	if yes and shown != null and str(shown) != now:
+		return
+	if now != "":
+		lobby.set_my_mark("sbx_eye_ok", ("yes." if yes else "no.") + now)
 
 
 ## "" before a match, "on" or "off" for this one, "asked" while the host asks in the middle of it.

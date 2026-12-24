@@ -115,6 +115,11 @@ func _chip(into: Control, id: String, text: String, on: bool, next: Array) -> Bu
 	return made
 
 
+## An answer goes with the question that was on the screen.
+static func to(message: Dictionary, eye: Dictionary) -> Dictionary:
+	return message.merged({"to": eye.question}) if eye.has("question") else message
+
+
 ## What the host could do, one thing in each line.
 static func list(look_: RefCounted, box: Control, parts: Array) -> void:
 	for p in parts:

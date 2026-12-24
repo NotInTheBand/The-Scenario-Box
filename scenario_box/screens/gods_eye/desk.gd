@@ -551,6 +551,9 @@ func _key(event: InputEventKey) -> bool:
 		return true
 	if _is_writing():
 		return false
+	# "Where I look" has the keys while a trigger waits for its place. Whoever wants to look somewhere else first just flies there.
+	if not flat and not ctrl and not event.alt_pressed and hand.held.get("a") == "pick" and code in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		let_go_of_keys()
 	var in_panels := get_viewport().gui_get_focus_owner() != null
 	var who: Array = hand.chosen
 	if ctrl:

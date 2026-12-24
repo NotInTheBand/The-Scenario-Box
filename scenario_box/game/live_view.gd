@@ -394,7 +394,8 @@ func _process(_seconds: float) -> void:
 		_eye.hold_keys(seconds)
 	else:
 		_eye.fly(seconds, [], false)
-	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
+	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours.
+	_land.follow(_eye.aim(), clampf(_eye.distance() * 1.4, 30.0, 170.0))
 	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
 	_asked -= seconds
 	if _asked <= 0.0:

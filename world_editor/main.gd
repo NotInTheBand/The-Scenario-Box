@@ -166,6 +166,7 @@ func _changed(ids: Array) -> void:
 func _process(seconds: float) -> void:
 	if not walk.is_open():
 		return set_process(false)
+	land.show_names(editor.window.desk.work == "map")
 	_rest -= seconds
 	if _rest > 0.0:
 		return

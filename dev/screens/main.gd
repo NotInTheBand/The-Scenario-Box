@@ -736,6 +736,7 @@ func _signs() -> void:
 	screens.show({m = "sign", who = "riker", on = false, to = "west"})
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])
+	await _places(camera)
 	screens.show({m = "end", result = "won", ending = "won", seconds = 5})
 	# Against each other: "won" for one side is "lost" for the other.
 	var mine: String = screens._side()
@@ -751,11 +752,48 @@ func _signs() -> void:
 	backdrop.show()
 
 
+# Goals, words on the map and "look here", at the places that the game layer says.
+func _places(camera: Camera3D) -> void:
+	screens._play.can_look = true
+	screens.tick(10.0)
+	screens.show({m = "goal", goal = "hold", state = "open", text = "Hold the bridge", have = 10, need = 300, unit = "seconds", spot = [4, 0.5, -22]})
+	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	screens.show({m = "look", text = "They come from here", spot = [140, 0, -30]})
+	screens.show({m = "look", spot = [2, 0, 300]})
+	screens.show({m = "goal", goal = "live", state = "open", text = "Keep Sgt. Orlov alive"})
+	await _wait(0.8)
+	await _shot("18b-places")
+	_check("goals, words and places to look at stand on the field", _signs_seen() == ["Capt. Hale", "Column expected", "Hold the bridge", words["look.here"], "Sgt. Orlov", "They come from here"])
+	var sign_of := func(id: Array) -> Control: return screens._signs._signs[id].sign
+	var hold: Control = sign_of.call(["goal", "hold"])
+	var foot: Vector2 = hold.position + Vector2(hold.size.x * 0.5, hold.size.y + hold.stem + hold.TIP) * hold.scale
+	_check("a goal stands on its place", foot.distance_to(camera.unproject_position(Vector3(4, 0.5, -22))) < 3.0)
+	var window := get_viewport().get_visible_rect()
+	var ahead: Control = sign_of.call(["look", 1])
+	var back: Control = sign_of.call(["look", 2])
+	_check("what isn't in the window waits at its edge and points there", window.encloses(ahead.get_global_rect()) and ahead.points.x > 0.0 and ahead.position.x > window.size.x * 0.5 and not ahead.get_global_rect().intersects(screens._talk._goals_box.get_global_rect())
+		and window.encloses(back.get_global_rect()) and back.points.y > 0.0)
+	said.clear()
+	await _key(KEY_F5)
+	await _key(KEY_F5)
+	_check("F5 looks at the newest place, and then at the one before", said == [{m = "look_at", spot = [2.0, 0.0, 300.0]}, {m = "look_at", spot = [140.0, 0.0, -30.0]}])
+	screens.tick(10.0 + 21.0 * screens.look.pace)
+	screens.show({m = "goal", goal = "hold", state = "done", text = "Hold the bridge"})
+	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	await _wait(0.1)
+	_check("a done goal and an old place go, words on the map stay", _signs_seen() == ["Capt. Hale", "Column expected", "Sgt. Orlov"])
+	said.clear()
+	await _key(KEY_F5)
+	_check("then F5 belongs to the game again", said.is_empty())
+	for spot in [[1, 2], "x", [NAN, 0, 0]]:
+		screens.show({m = "look", text = "Nowhere", spot = spot})
+
+
 func _signs_seen() -> Array:
 	var out := []
 	for s in screens._signs._signs.values():
 		if s.sign.visible:
-			out.append(s.sign.get_child(0).text)
+			out.append(s.sign.get_meta("made_of")[0])
 	out.sort()
 	return out
 

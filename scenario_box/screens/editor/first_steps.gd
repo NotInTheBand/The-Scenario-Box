@@ -58,8 +58,7 @@ func is_done(step: String) -> bool:
 		"theirs":
 			return not _enemies().is_empty()
 		"goal":
-			var goals: Dictionary = mission.all_of("goals")
-			return goals.values().any(func(g: Variant) -> bool: return g is Dictionary and not mission._yes(g.get("optional"))) or _ends(mission.all_of("events"), 0)
+			return mission.ids("goals").any(func(id: String) -> bool: return _counts(id) and can_be_reached(id)) or _uses(mission.all_of("events"), "end")
 		"trigger":
 			return not mission.all_of("events").is_empty()
 	return window.played
@@ -99,7 +98,8 @@ func do_it(step: String) -> void:
 			window.set_work("mission")
 			var side := _side(step == "ours")
 			if side == "":
-				return desk.tell(_say("next.no_side"))
+				desk.choose([])          # then the sides and who leads them are on the right
+				return desk.tell(_say("next.no_side" if step == "theirs" else "next.nobody_leads"))
 			desk.side = side
 			desk.take_tool("groups", "rifles")
 			desk.choose([])
@@ -107,12 +107,23 @@ func do_it(step: String) -> void:
 			desk.tell(_say("next.place_" + step))
 		"goal":
 			window.set_work("mission")
-			window.new_entry("goals")
+			# One that is there already but can't be reached comes first, or it would keep the mission from ever being won.
+			var open: Array = mission.ids("goals").filter(func(id: String) -> bool: return _counts(id) and not can_be_reached(id))
+			if open.is_empty():
+				window.new_entry("goals")
+			else:
+				window.choose_thing(open[0])
 			var made: Variant = mission.entry(desk.chosen[0]) if desk.chosen.size() == 1 else null
-			# A goal that can be reached at once. What it is can be changed right there.
-			if made is Dictionary and not _enemies().is_empty():
+			# A goal that can be reached at once. What it is can be changed right there. What the maker chose themselves stays, and
+			# they fill in what it still needs.
+			if made is Dictionary and made.get("do", "story") in ["story", "destroy"] and not _enemies().is_empty():
 				var enemy: String = _enemies()[0]
-				mission.change(desk.chosen[0], {"do": "destroy", "group": mission.name_of(enemy), "text": _say("next.goal_name", {"who": mission.title(enemy)})})
+				var fields := {"do": "destroy", "group": mission.name_of(enemy)}
+				if str(made.get("text", "")) in ["", _say("new.goal_name")] or str(made.text).begins_with(_say("next.goal_name", {"who": ""})):
+					fields["text"] = _say("next.goal_name", {"who": mission.title(enemy)})
+				mission.change(desk.chosen[0], fields)
+			elif not open.is_empty():
+				desk.tell(_say("next.fill_goal"))
 		"trigger":
 			window.set_work("mission")
 			window.new_entry("triggers")
@@ -168,13 +179,38 @@ func _side(ours: bool) -> String:
 	return ""
 
 
-# Is there a step that ends the mission?
-func _ends(what: Variant, deep: int) -> bool:
+func _counts(id: String) -> bool:
+	var goal: Variant = mission.entry(id)
+	return goal is Dictionary and not mission._yes(goal.get("optional"))
+
+
+## Is everything filled in that this goal needs, and does it still exist? One that triggers decide needs a trigger that does.
+func can_be_reached(id: String) -> bool:
+	var goal: Dictionary = mission.entry(id)
+	var kind := str(goal.get("do", ""))
+	if kind == "story":
+		return [mission.all_of("events"), mission.all_of("own_steps")].any(func(all: Dictionary) -> bool: return _uses(all, "finish", mission.name_of(id)))
+	var about: Dictionary = mission.words.goals.get(kind, {})
+	if about.has("one_of"):
+		return about.one_of.any(func(f: String) -> bool: return goal.get(f) != null)
+	var needs: Dictionary = about.get("with", {})
+	return needs.keys().all(func(f: String) -> bool:
+		var value: Variant = goal.get(f)
+		match str(needs[f]):
+			"place": return mission.all_of("places").has(value)
+			"group_or_side": return ["groups", "sides", "lists"].any(func(part: String) -> bool: return mission.all_of(part).has(value))
+		return value != null)
+
+
+# Is there a step with this word in there, about `whom` if that is given?
+func _uses(what: Variant, word: String, whom := "", deep := 0) -> bool:
 	if deep > 12:
 		return false
 	if what is Dictionary:
-		return what.has("end") or what.values().any(func(v: Variant) -> bool: return _ends(v, deep + 1))
-	return what is Array and what.any(func(v: Variant) -> bool: return _ends(v, deep + 1))
+		if what.has(word) and (whom == "" or str(what[word]) == whom):
+			return true
+		what = what.values()
+	return what is Array and what.any(func(v: Variant) -> bool: return _uses(v, word, whom, deep + 1))
 
 
 func _say(key: String, values := {}) -> String:

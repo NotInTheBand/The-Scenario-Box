@@ -25,7 +25,7 @@ The **guided first mission** shows one step at a time on a card, with a golden r
 
 **Still open:** a scenario of one's own can't be copied, thrown away or shown in its folder from here.
 
-In a new mission without the guide on, a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
+In a new mission without the guide on, a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. A goal counts as given only if it can be reached: with everything filled in, and with a trigger that finishes it if triggers decide. If one is there that can't, the button mends that one instead of adding another. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
 
 **Help while building:** the **?** at the top, or F1, opens the maker's guide ([`makers-guide.md`](../scenario_box/makers-guide.md)) at the chapter about what they are working on.
 
@@ -43,6 +43,7 @@ Nobody has to change the map. While the mission can't be played yet, the counter
 The switch **Mission** (Ctrl+2) opens with **Groups**.
 
 1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
+   A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
 2. On the right: more units, who leads it, whether it comes later, its first order.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
@@ -97,7 +98,7 @@ The list of problems at the lower right follows every change. A click leads to t
 
 ## 8. Play and save
 
-1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead.
+1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead, and a button leads on: to the next step of a new mission, or to the first mistake. It works from the dry run and from the walk view, too.
 2. In the battle, a bar at the top has **Start again** and **Back to the editor**. The closing screen offers the same two. Leaving through the game's own menu leads back, too.
 3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran.
 4. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.

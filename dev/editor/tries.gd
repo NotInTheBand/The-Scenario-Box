@@ -54,6 +54,7 @@ func _second_half() -> void:
 	await _mission()
 	await _first_steps()
 	await _next_and_play()
+	await _never_stuck()
 	await _views()
 	await _writing_a_script()
 	await _parts_of_a_trigger()
@@ -1976,6 +1977,145 @@ func _next_and_play() -> void:
 	list.hide(false)
 	ok("and it can be brought back", list.is_wanted())
 	t.editor.said.disconnect(hear)
+
+
+## What goes wrong for somebody who builds for the first time: each time the editor says why and leads on.
+func _never_stuck() -> void:
+	await escape(3)
+	w._drop_sheet()
+	var list: RefCounted = w.first_steps
+	list.hidden = false
+	var asked := []
+	var hear := func(m: Dictionary) -> void:
+		if m.m == "play":
+			asked.append(m)
+	t.editor.said.connect(hear)
+	var begin := func() -> void:
+		w._drop_sheet()
+		w.work_on(w.files.fresh("Stuck"), false)
+		w._close_picker()
+		await t._wait(0.2)
+	await begin.call()
+	w.open_picker()
+	await t._wait(0.3)
+	await t.push(say("pick.roll"))
+	await t._wait(0.3)
+	await t.push(say("pick.use"))
+	await t._wait(0.4)
+
+	# Beside the map.
+	await t.push(say("next.do_ours"))
+	w.view.zoom = 0.4
+	w.view.refresh()
+	w.view.go_to(Vector2(w.view.half, 0))
+	await t._wait(0.1)
+	await t.click(on(w.view.half + 200, 0))
+	await t._wait(0.2)
+	ok("a click beside the map places nothing and says so", mission.ids("groups").is_empty() and w._toast_text.text == say("hint.outside"))
+	ok("and the squad is still in hand", desk.tool.layer == "groups" and list.next() == "ours")
+	await t.shot("73a-beside-the-map")
+	await look(0, 0, 1.0)
+	await t.click(on(-60, 30))
+	await t._wait(0.2)
+	ok("the next click on the land places it", list.is_done("ours"))
+	mission.change("groups.rifle_squad", {"at": [w.view.half + 50, 0]})
+	await t.still()
+	ok("a group that got out there is among the problems", w.found.any(func(f: Dictionary) -> bool: return f.get("id") == "groups.rifle_squad" and f.text.contains("outside the map")))
+	w.undo()
+	await escape(2)
+
+	# Played too early: the sheet leads through every step that is missing.
+	for step in ["theirs", "goal"]:
+		await t.key(KEY_F5)
+		await t._wait(0.2)
+		ok("played too early, it offers the next step: %s" % step, w._sheet != null and t.button(say("next.do_" + step)) != null and asked.is_empty())
+		await t.shot("73b-too-early-" + step)
+		await _press_in_sheet(say("next.do_" + step))
+		if step == "theirs":
+			await t.click(on(60, 30))
+		await t._wait(0.2)
+		ok("and its button does it", list.is_done(step))
+		await escape(2)
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	ok("then it can be played", asked.size() == 1 and w._sheet == null)
+
+	# The enemy it was about is gone.
+	desk.choose(["groups.rifle_squad_2"])
+	await t.key(KEY_DELETE)
+	await t._wait(0.1)
+	await _press_in_sheet(say("menu.remove"))
+	await escape(2)
+	ok("without its enemy the goal isn't done any more", list.next() == "theirs" and not list.is_done("goal"))
+	await t.push(say("next.do_theirs"))
+	await t.click(on(80, 60))
+	await escape(2)
+	mission.change(mission.ids("goals")[0], {"group": "nobody_there"})
+	await t._wait(0.5)
+	await t.push(say("next.do_goal"))
+	await t._wait(0.2)
+	ok("the button mends the goal that is there", mission.ids("goals").size() == 1 and mission.entry(mission.ids("goals")[0]).group == mission.name_of(list._enemies()[0]))
+
+	# A goal that nothing ever finishes.
+	mission.change(mission.ids("goals")[0], {"do": "story", "group": null})
+	ok("a goal that nothing finishes isn't one", not list.is_done("goal"))
+	edits.set_part(["events"], {"win": {"when": {"after": "0:10"}, "do": [{"if": {"after": "0:01"}, "then": [{"finish": mission.name_of(mission.ids("goals")[0])}]}]}})
+	ok("with a trigger that finishes it, it is", list.is_done("goal"))
+	edits.set_part(["events"], null)
+	mission.change(mission.ids("goals")[0], {"do": "take"})
+	await escape(2)
+	await t._wait(0.5)
+	await t.push(say("next.do_goal"))
+	await t._wait(0.2)
+	ok("what the maker chose stays, and is opened to be filled in", mission.entry(mission.ids("goals")[0]).do == "take" and desk.chosen == [mission.ids("goals")[0]] and w._toast_text.text == say("next.fill_goal"))
+	mission.change(mission.ids("goals")[0], {"do": "destroy", "group": mission.name_of(list._enemies()[0])})
+	await escape(2)
+
+	# A mistake somewhere else.
+	edits.set_part(["events"], {"odd": {"when": {"after": "0:10"}, "do": [{"talk": "nothing"}]}})
+	await t._wait(0.5)
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	await _press_in_sheet(say("play.show_me"))
+	ok("a mistake in a trigger is shown at its place", asked.size() == 1 and desk.chosen == ["events.odd"])
+	edits.set_part(["events"], null)
+	await escape(3)
+
+	# From the dry run.
+	await t._wait(0.5)
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	ok("the dry run is open", w.mode == "dry")
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	ok("it can be played from there, too", w.mode == "map" and asked.size() == 2)
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	await t.push(say("top.play"))
+	await t._wait(0.2)
+	ok("also with the button", w.mode == "map" and asked.size() == 3)
+
+	# Nobody leads a side.
+	await begin.call()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	for n in edits.scenario.sides:
+		edits.set_part(["sides", n, "led_by"], "ai")
+	await t._wait(0.5)
+	await t.push(say("next.do_ours"))
+	ok("without a side for the player it says where to choose one", w._toast_text.text == say("next.nobody_leads") and desk.tool.layer == "")
+	# What comes after this needs a mission like any other.
+	await begin.call()
+	t.editor.said.disconnect(hear)
+
+
+# The list behind a sheet can have a button with the same words.
+func _press_in_sheet(text: String) -> void:
+	for b in w._sheet.find_children("*", "Button", true, false) if w._sheet != null else []:
+		if b.text == text:
+			await t.click(b.get_global_rect().get_center())
+			await t._wait(0.05)
+			return
+	ok("the sheet has the button \"%s\"" % text, false)
 
 
 ## A mission with everything in it, put in at once, looked at and changed in all three views.

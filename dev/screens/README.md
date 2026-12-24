@@ -11,6 +11,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
 
 - `--resolution 1280x720` (before the `--`) tries another size of window.
 - `--text=150`, `--contrast` and `--calm` show everything with these settings of a player.
+- `--long` makes every text of ours 40% longer, as in other languages.
 - `--menu=`, `--page=` and `--battle=` put a picture behind the screens. Use your own screenshots, and don't commit them.
 
 `godot --path dev/screens together.tscn` does the same for the window for playing together, with made-up lobbies.

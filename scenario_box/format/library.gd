@@ -7,7 +7,8 @@ const PROGRESS := "user://scenario_box/progress.json"
 
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
-var language := "en"
+var language := "en"                 # or such as "pt_br"
+var translations: RefCounted         # language.gd, or null
 var progress_file := PROGRESS
 
 var campaign_file := "user://scenario_box/campaigns.json"
@@ -299,9 +300,14 @@ static func mod_in(folder: String) -> Dictionary:
 	return json.data if json.parse(f.get_buffer(f.get_length()).get_string_from_utf8()) == OK and json.data is Dictionary else {}
 
 
+## Lets a reader speak the player's language, as far as its pack does.
 func _speak(reader) -> bool:
-	if language in reader.texts:
-		reader.language = language
+	reader.extra = {}
+	for code in [language.get_slice("_", 0), language]:          # the closer one last, so that it counts
+		if code in reader.texts:
+			reader.language = code
+		if translations != null:
+			reader.extra.merge(translations.for_pack(id_of(reader.folder), code), true)
 	return true
 
 

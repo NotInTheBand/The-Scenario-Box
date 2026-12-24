@@ -246,6 +246,11 @@ func choose(pack: String, scenario: String) -> void:
 			_page.choose(i)
 
 
+## The same scenarios in another language, for when the page is built the next time.
+func take_entries(entries: Array) -> void:
+	_entries = entries
+
+
 func page_is_open() -> bool:
 	return _page != null
 
@@ -269,7 +274,7 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.roles.win = _together
 	_together.entries = entries
 	_together.wanted = _last
-	_together.blocked = blocked
+	_together.blocked = look.again(blocked)
 	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
 	add_child(_together)
 
@@ -294,9 +299,9 @@ func tell_together(message: Dictionary) -> void:
 		"room":
 			_together.room(message.view)
 		"out":
-			_together.out(message.text)
+			_together.out(look.again(message.text))
 		"note":
-			_together.note(message.text)
+			_together.note(look.again(message.text))
 
 
 func begin_scenario(play: Dictionary) -> void:
@@ -409,6 +414,11 @@ func _note_answer(message: Dictionary) -> void:
 ## Returns false for a message we don't know, so that the caller can log it once.
 func show(message: Dictionary) -> bool:
 	var kind := str(message.get("m", ""))
+	if kind in ["card", "end", "left", "war_back"]:
+		message = message.duplicate()
+		for key in ["text", "sub", "warning"]:
+			if message.get(key) is String:
+				message[key] = look.again(message[key])
 	if kind == "loading":
 		var part := str(message.get("part", ""))
 		_waiting("wait." + part if look.words.has("wait." + part) else "")

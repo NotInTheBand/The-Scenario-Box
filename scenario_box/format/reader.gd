@@ -21,6 +21,7 @@ var scenarios := {}
 var pieces := {}                    # reusable pieces of a map
 var with_pieces := false            # read them, too. Only for the editor and the checks outside the game: a battle never needs them
 var texts := {}                     # language -> key -> text
+var extra := {}                     # key -> text: a translation from the player's own folder, which goes first
 var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
 var sums := {}                      # every sum of the scenarios as a tree, once the checker has read them
@@ -67,7 +68,7 @@ func open(from: String) -> bool:
 	for lang in names_in(pack, "languages", "pack.json", ["en"]):
 		var table = _read("text/%s.json" % lang)
 		texts[lang] = table if table != null else {}
-	language = texts.keys()[0] if not texts.is_empty() else "en"
+	language = main_language()
 	for n in names_in(pack, "campaigns", "pack.json", []):
 		var c = _read("campaigns/%s.json" % n)
 		if c != null and c.get("missions") is Dictionary and c.missions.size() > limit("missions", 200):
@@ -103,16 +104,28 @@ func say(level: String, file: String, where: String, text: String, near := "") -
 	found.append(f)
 
 
+## The language that the maker writes in: the first one. Only there a text has to be.
+func main_language() -> String:
+	return texts.keys()[0] if not texts.is_empty() else "en"
+
+
+## Under which key a text is looked up. One that stands in the scenario itself can be translated, too.
+static func key_of(text: String) -> String:
+	return text.substr(1) if text.begins_with("@") else "text:" + text
+
+
 ## A text of the pack in the player's language: "@bridge.title", or the words themselves.
 func words(text) -> String:
 	if not text is String:
 		return ""
-	if not text.begins_with("@"):
-		return text
-	for lang in [language] + texts.keys():
-		var t = texts.get(lang, {}).get(text.substr(1))
-		if t is String:
-			return t
+	var key := key_of(text)
+	for table in [extra, texts.get(language, {})]:
+		if table.get(key) is String and table[key] != "":
+			return table[key]
+	if text.begins_with("@"):
+		for table in texts.values():
+			if table.get(key) is String and table[key] != "":
+				return table[key]
 	return text
 
 
@@ -318,8 +331,8 @@ func line_seconds(line: Dictionary) -> float:
 		return voice + 0.3
 	var say_ = line.get("say", "")
 	var letters: int = say_.length() if not say_.begins_with("@") else 0
-	for table in texts.values():
-		var t = table.get(say_.substr(1)) if say_.begins_with("@") else null
+	for table in texts.values() + [extra]:
+		var t = table.get(key_of(say_))
 		if t is String:
 			letters = maxi(letters, t.length())
 	return snappedf(1.5 + 0.06 * letters, 0.01)

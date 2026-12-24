@@ -8,6 +8,7 @@ signal closed
 ## "options.<key>", "options.<key>.about", and for each value "options.<key>.<value>", or else "options.percent",
 ## "options.yes" and "options.no". `hidden` is on what nothing listens to yet.
 const ROWS := [
+	{"key": "language", "of": ["auto"]},            # and those there are
 	{"key": "text_size", "of": [100, 115, 130, 150]},
 	{"key": "contrast", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
@@ -20,12 +21,14 @@ const ROWS := [
 var look: RefCounted
 var settings: RefCounted
 
+const EDGE := 40                  # above and below the sheet
+const BESIDE := 460.0             # values wider than this stand below their words
+
 var _middle: MarginContainer
+var _scroll: ScrollContainer      # around the rows, for large text and long words
+var _all: VBoxContainer           # the rows in it
 var _rows := []                   # for each row its buttons
 var _close: Button
-var _pane: PanelContainer
-var _scroll: ScrollContainer
-var _list: VBoxContainer          # the rows, inside of `_scroll`
 
 
 func _ready() -> void:
@@ -35,9 +38,9 @@ func _ready() -> void:
 	_middle = MarginContainer.new()
 	_middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["top", "bottom"]:
-		_middle.add_theme_constant_override("margin_" + side, 40)
+		_middle.add_theme_constant_override("margin_" + side, EDGE)
 	add_child(_middle)
-	_middle.resized.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
 	fill()
 
 
@@ -56,18 +59,19 @@ func fill(at := "") -> void:
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
+	_scroll = look.scroll()
 	all.add_child(_scroll)
-	_list = look.column(18)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_list)
+	_all = look.column(18)
+	_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_all.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
+	_scroll.add_child(_all)
 	for row in ROWS:
-		if not row.get("hidden", false):
-			_list.add_child(_row(row))
-	_list.minimum_size_changed.connect(_fit)
-	_list.resized.connect(_fit)
+		if row.key == "language":
+			# Nothing to choose as long as there is only one.
+			if look.language != null and look.language.all().size() > 1:
+				_all.add_child(_row({"key": "language", "of": ["auto"] + look.language.all().keys()}))
+		elif not row.get("hidden", false):
+			_all.add_child(_row(row))
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)
@@ -81,26 +85,30 @@ func fill(at := "") -> void:
 	for i in _rows.size() - 1:
 		if _rows[i][0].get_meta("key") == at:
 			first = i
+	_fit()
 	_go_to.call_deferred(first)
 
 
-# As high as the rows, as long as the window has room for them.
+# As high as the rows need, but never higher than the window.
 func _fit() -> void:
-	if _list == null:
+	if not is_inside_tree() or not is_instance_valid(_scroll):
 		return
-	var rest := _pane.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	_scroll.custom_minimum_size.y = maxf(minf(_list.get_combined_minimum_size().y, _middle.size.y - 80 - rest), 60)
+	var pane: Control = _middle.get_child(0)
+	var rest := pane.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var room := get_viewport().get_visible_rect().size.y - 2 * EDGE - rest
+	_scroll.custom_minimum_size.y = maxf(80.0, minf(_all.get_combined_minimum_size().y, room))
 
 
 func _row(row: Dictionary) -> Control:
-	var both: HBoxContainer = look.row(28)
+	var both := BoxContainer.new()
+	both.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var words: VBoxContainer = look.column(2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.add_child(look.paragraph(look.say("options." + row.key), 2, 17, look.INK, 600))
 	words.add_child(look.paragraph(look.say("options.%s.about" % row.key), 4, 14, look.SOFT))
 	both.add_child(words)
-	var values: HBoxContainer = look.row(6)
+	var values: Container = look.flow()
 	values.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	both.add_child(values)
 	var buttons := []
@@ -114,10 +122,24 @@ func _row(row: Dictionary) -> Control:
 		values.add_child(made)
 		buttons.append(made)
 	_rows.append(buttons)
+	both.ready.connect(_stand.bind(both, values, buttons))
 	return both
 
 
+# Side by side as long as the words keep enough room.
+func _stand(both: BoxContainer, values: Control, buttons: Array) -> void:
+	var wide := 6.0 * (buttons.size() - 1)
+	for b: Button in buttons:
+		wide += ceilf(b.get_combined_minimum_size().x)
+	both.vertical = wide > BESIDE
+	both.add_theme_constant_override("separation", 8 if both.vertical else 28)
+	if not both.vertical:
+		values.custom_minimum_size.x = wide
+
+
 func _name_of(key: String, value) -> String:
+	if key == "language" and value != "auto":
+		return look.plain(look.language.all().get(value, value), 30)
 	var own := "options.%s.%s" % [key, value]
 	if look.words.has(own):
 		return look.say(own)

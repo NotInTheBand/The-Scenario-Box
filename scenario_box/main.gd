@@ -16,6 +16,7 @@ var online: Node           # playing together
 var store: RefCounted      # what came from other players
 var shelf: RefCounted      # what the player added from a file
 var settings: RefCounted   # what the player has set
+var language      # format/language.gd: our own words, in the player's language
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
@@ -94,7 +95,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd"]:
 		if _part(path) == null:
 			return false
@@ -121,9 +122,12 @@ func _load_parts() -> bool:
 	shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
 	library.load_part = _part
 	library.words_list = words_list
-	library.language = TranslationServer.get_locale().left(2)
-	shelf.language = library.language
-	return words_list.size() > 1 and screens.setup(func(file): return _part("screens/" + file), words) \
+	language = _part("format/language.gd").new()
+	language.setup(words, api.mod_dir.path_join("text"))
+	library.translations = language
+	battle.speak = library._speak
+	_speak()
+	return words_list.size() > 1 and screens.setup(func(file): return _part("screens/" + file), language.words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
 		and editor.setup(_part, _editor_look(), words_list) \
@@ -135,10 +139,27 @@ func _editor_look() -> RefCounted:
 
 
 func _use_settings() -> void:
+	screens.look.language = language
 	screens.use_settings(settings)
 	settings.changed.connect(func(key: String) -> void:
+		if key == "language":
+			_speak()
+			menu.text = screens.look.say("menu.button")
+			if _reader != null:
+				library._speak(_reader)
+			if screens.page_is_open():
+				screens.take_entries(library.entries(_folders() + _received(), _running().keys()))
 		if key == "reading":
 			battle.hear({"m": "pace", "times": _pace()}))
+
+
+# The player's language: what they have set, or else the game's.
+func _speak() -> void:
+	var locale := TranslationServer.get_locale()
+	language.use(language.pick(settings.value("language"), locale))
+	# A scenario may speak a language that the Box doesn't.
+	library.language = language.codes(locale)[0] if settings.value("language") == "auto" else settings.value("language")
+	shelf.language = library.language
 
 
 # How much longer lines and questions stay than the maker thought.
@@ -623,7 +644,7 @@ func _begin_screens(alone := true, host := true) -> void:
 func _unit_names() -> Dictionary:
 	var out := {}
 	for n in words_list.get("units", {}):
-		out[n] = words_list.units[n].get("says", n)
+		out[n] = language.again(words_list.units[n].get("says", n))
 	return out
 
 
@@ -667,6 +688,7 @@ func _problem(message: Dictionary) -> void:
 func _connect_online() -> void:
 	online.window.connect(_online_window)
 	online.page_of = _page_of
+	online.room.again = language.again
 	online.log_line.connect(api.log_info)
 	online.arrived.connect(func() -> void:
 		if battle.is_ == battle.Is.IDLE and not walk.is_open():

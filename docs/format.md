@@ -35,7 +35,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 ## Rules for names, texts and times
 
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
-- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves.
+- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves. `languages` in `pack.json` names the files, the maker's own language first. Only that one has to be complete. See [translating.md](translating.md).
 - A time is minutes and seconds: `"2:30"`. Always battle time.
 - A position is `[x, z]` in metres from the middle of the map: `x` grows to the east, `z` to the south.
 

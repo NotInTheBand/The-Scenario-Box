@@ -44,6 +44,7 @@ var _pressed_at := {}         # name -> when it was pressed, until the engine ha
 var _counter_rows := {}
 var _goals := {}
 var _goal_rows := {}
+var _making_room := false
 
 
 func _ready() -> void:
@@ -60,9 +61,33 @@ func _ready() -> void:
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bottom.offset_top = -LIFT
 	_bottom.offset_bottom = -LIFT
-	_bottom.custom_minimum_size.x = WIDE
+	_bottom.custom_minimum_size.x = minf(WIDE * (1.0 + (look.big - 1.0) * 0.45), get_viewport().get_visible_rect().size.x - 40.0)
+	_bottom.minimum_size_changed.connect(func() -> void: _make_room.call_deferred())
 	_root.add_child(_bottom)
 	_add_goals_box()
+
+
+# A long line and a question together may be higher than the window. The answers have to stay in it, so the line gives
+# way: smaller letters first, then fewer lines. It can be read in full in the pause.
+func _make_room() -> void:
+	if _making_room:
+		return
+	_making_room = true
+	while is_inside_tree() and is_instance_valid(_line) and is_instance_valid(_ask):
+		var room := get_viewport().get_visible_rect().size.y - LIFT - 10.0
+		if _bottom.get_combined_minimum_size().y <= room:
+			break
+		if _line_words.get_theme_font_size("font_size") > 15:
+			_line_words.add_theme_font_size_override("font_size", 15)
+		elif _line_words.max_lines_visible > 2:
+			_line_words.max_lines_visible -= 1
+			_line_words.update_minimum_size()        # Godot doesn't do that by itself here
+		else:
+			break
+		# Only after that is it known how high everything has become.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_making_room = false
 
 
 func _add_goals_box() -> void:

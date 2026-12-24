@@ -39,6 +39,7 @@ var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
 var _level_lost := false         # it should, but this version of the game doesn't allow it
+var speak: Callable              # lets a reader speak the player's language
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -208,6 +209,8 @@ func _check() -> bool:
 		_reader.absent = _start.get("absent", [])
 		var checker = load_part.call("format/checker.gd").new()
 		var good: bool = _reader.open(str(_start.get("pack", "")))
+		if good and speak.is_valid():
+			speak.call(_reader)
 		if good:
 			checker.setup(_reader, load_part)
 			checker.check()

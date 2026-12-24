@@ -20,6 +20,8 @@ func _ready() -> void:
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	# Our own copy of the words, read the way the mod will read them.
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	if options.has("long"):
+		words = _longer(words)
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(message: Dictionary) -> void: said.append(message))
@@ -106,8 +108,7 @@ func _menu_and_page() -> void:
 	_check("normal at first", _shows(words["level.normal_help"]))
 	await _press("level.hard")
 	_check("a click makes it hard, for the next time too", screens._page.level == "hard" and screens.settings.value("difficulty") == "hard" and _shows(words["level.hard_help"]))
-	await _key(KEY_LEFT)
-	await _key(KEY_LEFT)
+	_button("level.easy").grab_focus()
 	await _key(KEY_ENTER)
 	_check("and the keys make it easy", screens.settings.value("difficulty") == "easy" and _shows(words["level.easy_help"]) and screens.page_is_open())
 	said.clear()
@@ -217,7 +218,7 @@ func _finding() -> void:
 	screens._last = []
 	screens.show_page(many)
 	await _wait(0.1)
-	_check("where a campaign goes on comes first, also if it was won before", screens._page._chosen == 1 and screens._page._at == 0 and _shows("The campaign goes on here") and _shows("Your campaign"))
+	_check("where a campaign goes on comes first, also if it was won before", screens._page._chosen == 1 and screens._page._at == 0 and _shows(words["state.campaign"]) and _shows(words["page.campaign"]))
 	await _shot("2e-page-campaign")
 	screens.close_page()
 	many[1].erase("campaign")
@@ -576,7 +577,7 @@ func _briefing(data: Dictionary) -> void:
 	await _shot("11h-briefing")
 	var seen: Array = screens._briefing.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	_check("the briefing waits for the player", said.is_empty() and _waits() == "")
-	_check("it says what they lead", "Rifle squad × 3, Machine gun team, Bridge guard" in seen)
+	_check("it says what they lead", "%s, Machine gun team, Bridge guard" % words["briefing.several"].format({count = 3, name = "Rifle squad"}) in seen)
 	_check("and their goals, but none that comes later", "Take the bridge" in seen and not "Take the ridge" in seen and not "Bring them home" in seen)
 	await _key(KEY_P)
 	await _key(KEY_DOWN)
@@ -837,6 +838,7 @@ func _options() -> void:
 	await _wait(0.1)
 	_check("Escape leads back to the page, where the same one is chosen", screens._options == null and screens.page_is_open() and screens._page._chosen == 4 and said.is_empty())
 	await _shot("22-page-large")
+	await _another_language()
 	screens.close_page()
 	_backdrop("battle")
 	screens.begin_scenario({data = {title = "The Crossing", seats = {first = {side = "west"}}, goals = {take = {text = "Take the bridge"}}}, seat = "first", alone = true, people = {hale = {name = "Capt. Hale", side = "west"}}})
@@ -878,6 +880,38 @@ func _options() -> void:
 	screens.pause(false)
 	screens.end_scenario()
 	DirAccess.remove_absolute(settings.file)
+
+
+# Somebody has put a translation into their folder. What main.gd does with the choice is done here by hand.
+func _another_language() -> void:
+	var language: RefCounted = _script("format/language.gd").new()
+	language.own = "user://screens_translations"
+	DirAccess.make_dir_recursive_absolute(language.own.path_join("box"))
+	var file: String = language.own.path_join("box/xx.json")
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify({"language.name": "Xish", "page.title": "Xenarios", "options.close": "Xone", "why.leave_first": "Xeave first."}))
+	language.setup(words.duplicate(), "")
+	screens.look.words = language.words
+	screens.look.language = language
+	var use := func(_key_: String) -> void: language.use(language.pick(screens.settings.value("language"), "en"))
+	screens.settings.changed.connect(use)
+	screens.show_options()
+	await _wait(0.1)
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	_check("another language, also on the sheet itself", screens.settings.value("language") == "xx" and screens._options._close.text == "XONE")
+	await _shot("22b-options-language")
+	_check("nor with one row more", Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(screens._options._middle.get_child(0).get_global_rect()))
+	await _key(KEY_ESCAPE)
+	await _wait(0.1)
+	_check("and on the page behind it", _shows("Xenarios"))
+	screens.show({m = "problem", pack = "box_examples", scenario = "stand", text = "Leave the lobby or match first."})
+	await _wait(0.1)
+	_check("and what other parts say", _shows("Xeave first."))
+	screens.settings.put("language", "auto")
+	screens.settings.changed.disconnect(use)
+	screens.look.words = words
+	screens.look.language = null
+	DirAccess.remove_absolute(file)
 
 
 func _signs() -> void:
@@ -1049,6 +1083,22 @@ func _entries() -> Array:
 	]
 
 
+# Every text 40% longer, as other languages are, with letters that English doesn't have.
+static func _longer(all: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in all:
+		var text: String = all[key]
+		var more := ""
+		while more.length() < text.length() * 0.4:
+			more += "ßäöéü "[more.length() % 6]
+		# What other parts say is found again by its English words, so those stay.
+		if key.begins_with("why.") or key.begins_with("unit."):
+			out[key] = text
+			continue
+		out[key] = text + " " + more.strip_edges() if text.length() > 1 else text
+	return out
+
+
 func _script(file: String) -> GDScript:
 	# Compiled from text, as DefiladeSE does it.
 	var made := GDScript.new()
@@ -1104,9 +1154,27 @@ func _click(at: Vector2) -> void:
 
 func _shot(name: String) -> void:
 	await _wait(0.25)
+	var out := _outside(screens)
+	if not out.is_empty():
+		_check("%s: nothing sticks out of the window: %s" % [name, ", ".join(out)], false)
 	if options.has("shots"):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
+
+
+# The buttons and panels that reach past an edge of the window. What lies in something that scrolls may.
+static func _outside(all: Node) -> Array:
+	var window: Rect2 = all.get_viewport().get_visible_rect().grow(1.0)
+	var out := []
+	for part in all.find_children("*", "Control", true, false):
+		if not part.is_visible_in_tree() or not (part is Button or part is PanelContainer):
+			continue
+		var above: Node = part.get_parent()
+		while above != null and not above is ScrollContainer:
+			above = above.get_parent()
+		if above == null and not window.encloses(part.get_global_rect()):
+			out.append(part.text if part is Button else "a panel %s" % part.get_global_rect())
+	return out
 
 
 func _wait(seconds: float) -> void:

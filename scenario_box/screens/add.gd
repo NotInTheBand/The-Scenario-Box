@@ -64,10 +64,10 @@ func tell(found: Dictionary) -> void:
 	var packs: Array = found.packs
 	_begin("add.nothing" if packs.is_empty() else "add.found_one" if packs.size() == 1 else "add.found", {count = packs.size()})
 	# As high as it needs to be, but the buttons stay on the screen.
-	var list: VBoxContainer = look.column(14)
+	var list: VBoxContainer = look.column(20)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = look.scroll()
+	scroll.size_flags_vertical = Control.SIZE_FILL
 	scroll.add_child(list)
 	_all.add_child(scroll)
 	var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, get_viewport().get_visible_rect().size.y * 0.6)
@@ -121,13 +121,15 @@ func _answers(foot: HBoxContainer, packs: Array) -> void:
 
 
 func _about(pack: Dictionary, alone: bool) -> Control:
-	var out: VBoxContainer = look.column(6)
-	out.add_child(look.paragraph(look.plain(pack.name, 80), 2, 26 if alone else 18, look.INK, 660))
+	var out: VBoxContainer = look.column(10 if alone else 5)
+	out.add_child(look.paragraph(_short(pack.name, 80), 2, 26 if alone else 18, look.INK, 660))
 	var by: String = look.say("version.by" if pack.author != "" and pack.version != "" else "version.only" if pack.version != "" else "version.only_by" if pack.author != "" else "version.none",
 		{version = look.plain(pack.version, 24), name = look.plain(pack.author, 60)})
-	out.add_child(look.label(by, 14, look.ACCENT, 520))
+	var made_by: Label = look.label(by, 14, look.ACCENT, 520)
+	made_by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	out.add_child(made_by)
 	if alone and (pack.titles.size() > 1 or pack.titles.size() == 1 and pack.titles[0] != pack.name):
-		out.add_child(look.paragraph(look.say("add.holds", {titles = ", ".join(pack.titles.slice(0, 8).map(func(t): return look.plain(t, 60)))}), 3, 15, look.SOFT))
+		out.add_child(look.paragraph(look.say("add.holds", {titles = ", ".join(pack.titles.slice(0, 8).map(func(t): return _short(t)))}), 3, 15, look.SOFT))
 	if pack.change != "new":
 		out.add_child(look.paragraph(look.say("add.change.%s%s" % [pack.change, ".mods" if pack.change == "older" and pack.had.place == "mods" else ""],
 			{version = look.plain(pack.had.version if pack.had.version != "" else "?", 24), name = look.plain(pack.had.author, 60) if pack.had.author != "" else look.say("version.nobody")}), 4, 15, look.INK))
@@ -136,12 +138,24 @@ func _about(pack: Dictionary, alone: bool) -> Control:
 			out.add_child(look.heading(look.say("add.news", {version = one.version})))
 			out.add_child(look.paragraph(one.text, 4, 15, look.SOFT))
 	if pack.newer_box != "":
-		out.add_child(look.paragraph(look.say("add.newer_box", {version = pack.newer_box}), 3, 15, look.WARN))
+		_warn(out, look.say("add.newer_box", {version = pack.newer_box}))
 	elif not pack.problems.is_empty():
-		out.add_child(look.paragraph(look.say("add.problem", {what = look.plain(pack.problems[0], 200)}), 4, 15, look.WARN))
+		_warn(out, look.say("add.problem", {what = look.plain(pack.problems[0], 200)}))
 	if not pack.lacks.is_empty():
-		out.add_child(look.paragraph(look.say("add.lacks", {mods = ", ".join(pack.lacks.map(func(m): return look.plain(m, 60)))}), 3, 15, look.WARN))
+		_warn(out, look.say("add.lacks", {mods = ", ".join(pack.lacks.map(func(m): return look.plain(m, 60)))}))
 	return out
+
+
+func _warn(into: Control, words: String) -> void:
+	var made: PanelContainer = look.told(look.WARN)
+	made.add_child(look.paragraph(words, 4, 15))
+	into.add_child(made)
+
+
+# Somebody else's title, and whether something of it is missing.
+func _short(title: Variant, most := 60) -> String:
+	var whole: String = look.plain(title)
+	return whole if whole.length() <= most else look.plain(whole, most - 1) + "…"
 
 
 ## It couldn't be put there.

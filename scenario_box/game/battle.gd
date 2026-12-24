@@ -979,11 +979,15 @@ func _story() -> Dictionary:
 	for n in _orders:
 		if there.has(n):
 			orders[n] = _orders[n].duplicate(true)
+	var last_steps := {}
+	for n in _last_steps:
+		if there.has(n):
+			last_steps[n] = _last_steps[n].at
 	var how := {}
 	for p in _people:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
-		"groups": groups, "orders": orders, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
+		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
 		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
 
 
@@ -1124,6 +1128,11 @@ func _take_over(story: Dictionary) -> String:
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
+	var last_steps = story.get("last_steps")
+	if last_steps is Dictionary:         # older saves don't have it
+		for n in last_steps:
+			if _groups.has(n) and last_steps[n] is Vector3 and last_steps[n].is_finite():
+				_last_steps[n] = {"at": last_steps[n], "left": INF, "since": _clock}
 	field.let_fall(story.falling)
 	for p in story.people:
 		_people[p] = null            # who isn't found any more is dead

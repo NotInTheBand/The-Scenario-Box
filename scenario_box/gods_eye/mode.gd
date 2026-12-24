@@ -484,7 +484,7 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+	if action.a in ["order", "clear_queue", "unqueue"] and units != null and not off.has("units") and not off.has("control"):
 		var later = units.after_the_ride(action)
 		if later != null:
 			return later

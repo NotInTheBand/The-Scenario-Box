@@ -495,6 +495,8 @@ func _one(action: Dictionary) -> Dictionary:
 	if not done is Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):
+		if not rides.is_empty():
+			done["ended"] = rides.map(func(x): return x[3])       # for a kept scenario
 		battle.nudge()
 		for x in action.get("who", []):
 			_touched[x] = true
@@ -505,6 +507,7 @@ func _one(action: Dictionary) -> Dictionary:
 func _many(action: Dictionary) -> Dictionary:
 	var undo = []
 	var made := []
+	var ended := []
 	var good := 0
 	var why := ""
 	for x in action.actions:
@@ -514,11 +517,12 @@ func _many(action: Dictionary) -> Dictionary:
 			break
 		good += 1
 		made.append_array(done.get("made", []))
+		ended.append_array(done.get("ended", []))
 		if done.get("undo") is Array:
 			undo = done.undo + undo
 	if good == 0:
 		return _no(why)
-	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "text": action.get("text", "%d changes" % good)}
+	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "ended": ended, "text": action.get("text", "%d changes" % good)}
 
 
 func _no(why: String) -> Dictionary:

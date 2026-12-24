@@ -207,7 +207,7 @@ func test_goals() -> void:
 	check(did.ok, str(did))
 	o[1].run(1)
 	same(o[1].of("goal").back().text, "Hold the mill", "they see it")
-	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true}, "the host too")
+	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true, "ends": {"finish": "", "fail": ""}}, "the host too")
 	same(o[0].do([{"finish": did.made[0]}]), "", "done")
 	same(o[0].goals()[did.made[0]].state, "done", "is done")
 	check(act(o, did.undo[0]).ok, "taken away")
@@ -595,6 +595,48 @@ func test_all_usual_ones_are_on_the_screen() -> void:
 		shown.sort()
 		all.sort()
 		same(shown, all, "each once")
+
+
+func test_waves_with_a_pause_and_an_end() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	for pair in [["0:05", "0:10"], ["0:20", "0:05"]]:
+		var o := begun()
+		var draft := {"when": {"in": pair[0]}, "do": [{"card": "Wave"}], "again": pair[1], "most": 3}
+		var did := act(o, quick.action(draft, {}, "", [], 1.0))
+		check(did.ok, "added: %s" % did.get("why", ""))
+		var n: String = did.made[0]
+		var began := []
+		var runs := 0
+		for i in 700:
+			o[1].run(0.1)
+			if o[1].of("card").filter(func(m): return m.text == "Wave").size() > runs:
+				runs += 1
+				began.append((i + 1) * 0.1)
+		same(began.size(), 3, "three and no more: %s" % [began])
+		if began.size() == 3:
+			var first: float = quick._seconds(pair[0])
+			var pause: float = quick._seconds(pair[1])
+			check(absf(began[0] - first) < 1.3 and absf(began[1] - began[0] - pause) < 0.4 and absf(began[2] - began[1] - pause) < 0.4, "%s from now, then every %s: %s" % [pair[0], pair[1], began])
+		same(o[0].events()[n].state, "done", "it is over")
+		same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).most, 3, "and can be changed")
+
+
+func test_goals_of_the_host_end_nothing() -> void:
+	var o := begun()
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var did := act(o, {"a": "goal", "goal": {"text": "Rescue the pilot", "side": "west", "do": "story"}})
+	var later := act(o, quick.action({"when": {"in": "0:01"}, "do": [{"goal": "Hold the farm", "side": "west"}], "again": null}, {}))
+	check(did.ok and later.ok, "added")
+	o[1].run(3.0)
+	var goals: Dictionary = o[0].goals()
+	same(goals[did.made[0]].ends, {"finish": "", "fail": ""}, "the battle goes on")
+	same(goals.take_bridge.ends, {"finish": "", "fail": "lost"}, "one of the mission decides")
+	o[0].do([{"fail": did.made[0]}, {"fail": goals.keys().filter(func(g): return goals[g].text == "Hold the farm")[0]}])
+	o[1].run(12.0)
+	check(o[1].story._m.end == null and o[0].goals()[did.made[0]].state == "failed", "failed, and nothing is over")
+	o[0].do([{"fail": "take_bridge"}])
+	o[1].run(12.0)
+	check(o[1].story._m.end != null, "this one ends it")
 
 
 func test_another_when_leaves_no_step_without_its_place() -> void:

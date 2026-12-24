@@ -3578,7 +3578,7 @@ func live_listen(n: String, on: bool) -> String:
 
 
 ## What the host sees of the events: [{event, live, on, runs, running, used, waits, left, why}]. `waits` is for the steps under way,
-## `left` how long at most, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
+## `left` how long at most, or until it can come true, `most` how often it may run, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
 func live_events() -> Array:
 	var under_way := {}
 	for run in _m.runs:
@@ -3591,6 +3591,17 @@ func live_events() -> Array:
 			one["waits"] = under_way[n].wait["for"]
 			if under_way[n].wait.has("until"):
 				one["left"] = snappedf(maxf(0.0, under_way[n].wait.until - _m.t), 0.1)
+		elif one.on and not one.used and not one.running:
+			var comes := -1.0
+			if one.runs > 0 and is_finite(_events_[n].rest):
+				comes = _m.events[n].last + _events_[n].rest
+			var when = _when_of(n)
+			if when is Dictionary and when.keys() == ["after"]:
+				comes = maxf(comes, _time(when.after))
+			if comes > _m.t:
+				one["left"] = snappedf(comes - _m.t, 0.1)
+		if s.events[n].get("repeat") is Dictionary and s.events[n].repeat.has("most"):
+			one["most"] = _events_[n].most
 		out.append(one)
 	return out
 
@@ -3601,6 +3612,19 @@ func goal_states() -> Dictionary:
 	for n in _m.get("goals", {}):
 		out[n] = _m.goals[n].state
 	return out
+
+
+## How the battle would end if this goal were settled now: "won", "lost", "over" between two sides, or "" if it goes on.
+func would_end(n: String, state: String) -> String:
+	if s.get("ends_by", "goals") != "goals" or _m.verdict != null or _m.end != null or not _m.goals.has(n):
+		return ""
+	var was: String = _m.goals[n].state
+	_m.goals[n].state = state
+	var says: Array = _led.map(func(side: String) -> String: return _goals_say(side))
+	_m.goals[n].state = was
+	if says.all(func(x: String) -> bool: return x == ""):
+		return ""
+	return "over" if _against() else str(says[0])
 
 
 ## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.

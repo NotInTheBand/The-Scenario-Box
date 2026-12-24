@@ -150,9 +150,14 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				all.add_child(look.paragraph(look.say("eye_sign.ask_more" if eye.get("more", false) else "eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
 				var about := _what_scrolls(pane, all)
-				# What they would add comes first. The rest is there for those who have only just come.
-				var parts: Array = eye.on.filter(func(p): return p == "commander") + eye.on.filter(func(p): return p != "commander")
-				room.list(look, about, parts if eye.get("more", false) else eye.on)
+				if eye.get("more", false):
+					# In full only what they would add, or the buttons end up below the window. The rest is there for those who
+					# have only just come.
+					room.list(look, about, ["commander"])
+					about.add_child(look.gap(4))
+					about.add_child(look.paragraph(look.say("eye_sign.as_before", {"host": host, "parts": ", ".join(eye.on.filter(func(p): return p != "commander").map(func(p): return look.say("together.eye.part." + p)))}), 6, 14, look.SOFT))
+				else:
+					room.list(look, about, eye.on)
 				about.add_child(look.gap(6))
 				about.add_child(room.plays(look, eye, host))
 				about.add_child(look.gap(6))

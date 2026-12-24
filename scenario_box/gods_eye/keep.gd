@@ -65,7 +65,7 @@ func _add(action: Dictionary, answer: Dictionary, time: float, by: String) -> vo
 	if _log.size() >= MOST:
 		_log.pop_front()
 	_note_units()
-	_log.append({"t": time, "a": str(action.a), "by": by, "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
+	_log.append({"t": time, "a": str(action.a), "by": by, "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true), "ended": answer.get("ended", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 
@@ -114,6 +114,8 @@ func load_state(saved: Dictionary) -> void:
 		and e.made.all(func(n): return n is String)).slice(-MOST).duplicate(true) if had is Array else []
 	for e in _log:
 		e.back = false             # nothing from before the save can be taken back
+		e["ended"] = e.ended.filter(func(x): return x is Dictionary and x.get("cars") is String and x.get("to") in ["player", "ai", "story"] \
+			and (x.get("left") is int or x.get("left") is float) and x.get("there") is Array and x.there.all(func(n): return n is String)) if e.get("ended") is Array else []
 
 
 # --- Keeping ---------------------------------------------------------------------------------------
@@ -328,7 +330,7 @@ static func from_the_start(raw: Dictionary, live: Dictionary, diary_: Array, lef
 	for e in diary_:
 		if not e.undone:
 			for action in e.action.get("actions", []) if e.a == "many" else [e.action]:
-				_replay(action, e, made, moments, chains, brought, skipped)
+				_replay(action, e.merged({"later": diary_}) if action.get("a") == "arrive" else e, made, moments, chains, brought, skipped)
 	for n in made.get("groups", {}):
 		if not brought.has(n):         # nobody noted when it came
 			made.groups[n].erase("waits")
@@ -409,6 +411,7 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 				for step in e.get("steps", []).duplicate(true):
 					_name_points(made, step)
 					steps.append(step)
+				_cut_short(steps, e, moments)
 				_event(made, e.t, steps)         # of its own, because it takes a while
 		"order":
 			for n in who:
@@ -545,6 +548,25 @@ static func _free(among: Dictionary, wanted: String) -> String:
 
 
 # A step or order in a file names its places. So a point that the host clicked becomes a place, one for each spot.
+# Somebody rides in, and later the host decided otherwise: the steps go no further than they came, and whoever was to lead them
+# in the end leads them from that moment on.
+static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -> void:
+	for e in arrived.get("later", []):
+		if e.undone or e.t < arrived.t:
+			continue
+		for x in e.get("ended", []):
+			if x.cars != arrived.made[1]:
+				continue
+			steps.resize(clampi(steps.size() - int(x.left) + 1, 2, steps.size()))
+			for key in ["and_wait", "give_up"]:
+				steps.back().erase(key)
+			for n in x.there:
+				if e.a != "order" or not n in e.action.get("who", []):
+					_moment(moments, e.t).append({"order": n, "do": "stop"})
+				_moment(moments, e.t).append({"owner": n, "to": x.to})
+			return
+
+
 static func _name_points(made: Dictionary, step) -> void:
 	if not step is Dictionary:
 		return
@@ -626,6 +648,8 @@ static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words
 		else:
 			made.events[n].erase("off")
 			_shift(made.events[n].get("when"), state)
+			if e.get("runs", 0) > 0:
+				_go_on_repeating(made.events[n], e, n, state)
 	for run in state.get("waiting", []):
 		var steps = made.get("events", {}).get(run.event, {}).get("do")
 		if steps is Array and int(run.next) < steps.size():
@@ -674,11 +698,36 @@ static func _shift(when, state: Dictionary) -> void:
 			return                       # it counts from something that is still to come
 		from = e.last
 		when.erase("since")
-	var parts: PackedStringArray = when.after.split(":")
+	when.after = time_text(maxf(1.0, from + _seconds(when.after) - state.get("time", 0.0)))
+
+
+# What has happened counts towards "three times", and what comes by the clock alone waits for its next time. Its run under
+# way becomes an event of its own (`waiting`), so it would come twice otherwise.
+static func _go_on_repeating(event: Dictionary, e: Dictionary, n: String, state: Dictionary) -> void:
+	event["repeat"] = event.repeat.duplicate()
+	if event.repeat.has("most"):
+		if int(event.repeat.most) <= int(e.runs):
+			event["off"] = true
+			return
+		event.repeat.most = int(event.repeat.most) - int(e.runs)
+	if not event.get("when") is Dictionary or event.when.keys() != ["after"] or not event.repeat.get("rest") is String or not e.has("last"):
+		return
+	var next: float = float(e.last) + _seconds(event.repeat.rest) - state.get("time", 0.0)
+	for run in state.get("waiting", []):
+		if run.event == n and event.get("do") is Array:
+			var through: float = run.left
+			for step in event["do"].slice(int(run.next)):
+				if step is Dictionary and step.get("wait") is String:
+					through += _seconds(step.wait)
+			next = maxf(next, through)
+	event.when = {"after": time_text(maxf(_seconds(event.when.after), next))}
+
+
+static func _seconds(time: String) -> int:
 	var seconds := 0
-	for x in parts:
+	for x in time.split(":"):
 		seconds = seconds * 60 + int(x)
-	when.after = time_text(maxf(1.0, from + seconds - state.get("time", 0.0)))
+	return seconds
 
 
 # How many men a unit has and whether it is a vehicle, also for a type of the scenario's own, which is made from another.

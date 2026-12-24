@@ -44,7 +44,12 @@ var centre := Vector2.ZERO
 var _land: Control
 var _upon: Control
 var _mission: Control
+var _words: Control              # every name, so that none lies on another
 var _over: Control
+var _ways := []                 # what the arrows say: [line, words, colour, chosen]
+var _spots := {}                # id -> which of its spots a name took, so that it doesn't jump while things move
+var _taken := {}                # Vector2i -> [Rect2, ...]: where words and signs are already
+var _written := []              # [[words, Rect2, id], ...]: what is on the map now
 var _due := true                # it is drawn anew with the next picture
 var _drawn_at := {}
 
@@ -54,6 +59,7 @@ func _ready() -> void:
 	_land = _layer(_draw_land)
 	_upon = _layer(_draw_things.bind(false))
 	_mission = _layer(_draw_things.bind(true))
+	_words = _layer(_draw_words)
 	_over = _layer(func() -> void:
 		if draw_over.is_valid():
 			draw_over.call(_over))
@@ -138,7 +144,8 @@ func whole() -> Rect2:
 func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
-	for sheet in [_land, _upon, _mission, _over]:
+	_spots = {}
+	for sheet in [_land, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -148,6 +155,7 @@ func refresh() -> void:
 func refresh_mission() -> void:
 	if _mission != null and _mission.position == Vector2.ZERO:
 		_mission.queue_redraw()
+		_words.queue_redraw()
 		_over.queue_redraw()
 	else:
 		refresh()
@@ -157,6 +165,7 @@ func refresh_mission() -> void:
 func refresh_units() -> void:
 	if _mission != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
 		_mission.queue_redraw()
+		_words.queue_redraw()
 	else:
 		refresh()
 
@@ -177,6 +186,7 @@ func _shift() -> void:
 	_land.position = by
 	_upon.position = by
 	_mission.position = by
+	_words.position = by
 	_over.queue_redraw()
 
 
@@ -188,25 +198,22 @@ func _draw_land() -> void:
 	var to := put()
 	_land.draw_rect(area, symbols.PAPER)
 	var view := seen(SPARE)
-	var late := []
 	for thing in things.call() if things.is_valid() else []:
 		if thing[1] in LAND and _is_seen(thing, view):
 			_draw_one(_land, thing, to)
-			if thing[1] == "country.towns" or thing[1] == "country.plateaus":
-				late.append(thing)
 	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
 	if work == "mission" and not both:
 		_land.draw_rect(area, Color(symbols.PAPER, 0.4))
 	if not plain:
 		_grid(area, to)
-		for thing in late:
-			_name(_land, thing, to)
 	_frame(area, to)
 
 
 func _draw_things(mission: bool) -> void:
 	var sheet := _mission if mission else _upon
-	sheet.modulate.a = 1.0 if mission == (work == "mission") or plain or both else 0.42
+	sheet.modulate.a = _strength(mission)
+	if mission:
+		_ways = []
 	if mission and draw_arrows.is_valid() and not plain:
 		draw_arrows.call(sheet)
 	var to := put()
@@ -214,8 +221,11 @@ func _draw_things(mission: bool) -> void:
 	for thing in things.call() if things.is_valid() else []:
 		if not thing[1] in LAND and (thing[1] in MISSION) == mission and _is_seen(thing, view):
 			_draw_one(sheet, thing, to)
-			if thing[1] in NAMED and not plain:
-				_name(sheet, thing, to)
+
+
+# How strong the one half of the work is drawn, while the maker is at this or the other one.
+func _strength(mission: bool) -> float:
+	return 1.0 if mission == (work == "mission") or plain or both else 0.42
 
 
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
@@ -228,23 +238,152 @@ func _is_seen(thing: Array, view: Rect2) -> bool:
 	return view.intersects(map_data.bounds_of(thing[1], thing[2]).grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
 
 
-func _name(on: Control, thing: Array, to: Transform2D) -> void:
-	var text: String = names_of.call(thing[0]) if names_of.is_valid() else ""
-	if text == "" or (zoom < 0.3 and thing[1] in MISSION and not chosen.has(thing[0])):
+# --- Names ---------------------------------------------------------------------------------------
+
+const CELL := 64.0
+
+## What an arrow says, somewhere along the first piece of its `line`. It is written once all names have their place.
+func say_along(_on: Control, line: PackedVector2Array, text: String, colour: Color, strong: bool) -> void:
+	_ways.append([line, text, colour, strong])
+
+
+# Names keep clear of each other and of the signs of groups. What matters most chooses first: what is chosen, groups, areas and
+# routes, then the land, then what arrows say. A name without room stays away until its thing is chosen or the map is closer.
+# This is always asked for after the mission's own sheet, so `_ways` is there by then.
+func _draw_words() -> void:
+	_taken = {}
+	_written = []
+	if plain:
 		return
+	var to := put()
+	var view := seen(SPARE)
+	var all := []                   # [what goes first, id, words, [spots], size, colour, weight]
+	for thing in things.call() if things.is_valid() else []:
+		if (thing[1] in NAMED or thing[1] in ["country.towns", "country.plateaus"]) and _is_seen(thing, view):
+			if thing[1] == "groups":
+				_take(_sign(thing, to))
+			var one := _name(thing, to)
+			if not one.is_empty():
+				all.append(one)
+	for way in _ways:
+		var spots := []
+		for by in [0.0, -14.0, 14.0]:
+			for part in [0.5, 0.35, 0.65, 0.2, 0.8]:
+				spots.append(way[0][0].lerp(way[0][1], part) + Vector2(0, by))
+		all.append([1 if way[3] else 6, "", way[1], spots, 12, way[2], 560])
+	for first in 7:
+		for one in all:
+			if one[0] == first:
+				_find_room(one)
+
+
+func _find_room(one: Array) -> void:
+	var font: Font = look.font(one[6])
+	var room := Vector2(font.get_string_size(one[2], HORIZONTAL_ALIGNMENT_LEFT, -1, one[4]).x + 6.0, one[4] + 3.0)
+	# An area is often called like the town it lies on. Once is enough.
+	if one[0] == 4 and _written.any(func(w: Array) -> bool: return w[0] == one[2] and w[1].get_center().distance_to(one[3][0]) < 90.0):
+		return
+	var order := range(one[3].size())
+	if _spots.has(one[1]) and _spots[one[1]] < order.size():
+		order.push_front(_spots[one[1]])
+	for i in order:
+		var box := Rect2(_middle_at(one, i, room) - room * 0.5, room)
+		if _is_free(box):
+			_put_words(one, box, i)
+			return
+	# The one thing somebody chose always says what it is.
+	if one[0] == 0 and chosen.size() == 1:
+		_put_words(one, Rect2(_middle_at(one, 0, room) - room * 0.5, room), 0)
+
+
+# A spot is the middle of the words, or [the edge they begin at, 1.0 to the right of it or -1.0 to the left].
+func _middle_at(one: Array, i: int, room: Vector2) -> Vector2:
+	var spot: Variant = one[3][i]
+	return spot if spot is Vector2 else spot[0] + Vector2(room.x * 0.5 * spot[1], 0.0)
+
+
+func _put_words(one: Array, box: Rect2, i: int) -> void:
+	_take(box)
+	_written.append([one[2], box, one[1]])
+	if one[1] != "":
+		_spots[one[1]] = i
+	write(_words, box.get_center(), one[2], one[4], one[5], one[6])
+
+
+func _cells(box: Rect2) -> Array:
+	var out := []
+	var from := Vector2i((box.position / CELL).floor())
+	var till := Vector2i((box.end / CELL).floor())
+	for x in range(from.x, till.x + 1):
+		for y in range(from.y, till.y + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+func _take(box: Rect2) -> void:
+	for cell in _cells(box):
+		if not _taken.has(cell):
+			_taken[cell] = []
+		_taken[cell].append(box)
+
+
+func _is_free(box: Rect2) -> bool:
+	for cell in _cells(box):
+		for other in _taken.get(cell, []):
+			if box.intersects(other):
+				return false
+	return true
+
+
+# Where a group's sign is, with the number of others beside it.
+func _sign(thing: Array, to: Transform2D) -> Rect2:
+	var box: Rect2 = symbols.group_box(thing[2], zoom)
+	box.position += to * map_data.middle_of(thing[1], thing[2])
+	if int(thing[2].get("more", 0)) > 0:
+		box.size.x += 18.0
+	return box
+
+
+# [] if it has none.
+func _name(thing: Array, to: Transform2D) -> Array:
+	var id: String = thing[0]
+	var text: String = names_of.call(id) if names_of.is_valid() else ""
+	if text == "" or (zoom < 0.3 and thing[1] in MISSION and not chosen.has(id)):
+		return []
 	var at: Vector2 = to * map_data.middle_of(thing[1], thing[2])
-	if thing[1] == "country.starts":
-		at += Vector2(0, 16)
-	elif thing[1] == "groups":
+	var town: bool = thing[1] == "country.towns"
+	var first := 4 if town else 5
+	var spots := [at]
+	var strength := 1.0
+	if thing[1] == "groups":
+		first = 2
+		strength = _strength(true)
 		var box: Rect2 = symbols.group_box(thing[2], zoom)
-		write(on, at + Vector2(box.get_center().x, box.end.y + 10.0), text, 13, symbols.INK, 560)
-		return
-	elif thing[1] == "places" and not thing[2].has("path"):
-		at.y -= maxf(map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, 5.0) + 11.0
-	elif thing[1] == "country.towns":
-		# Above the town, so that its houses stay in view.
-		at.y -= map_data.width_of(thing[1], thing[2]) * 0.5 * zoom + 11.0
-	write(on, at, text, 15 if thing[1] == "country.towns" else 13, symbols.INK, 620 if thing[1] == "country.towns" else 520)
+		box.position += at
+		var c := box.get_center()
+		var right := box.end.x + (20.0 if int(thing[2].get("more", 0)) > 0 else 2.0)
+		spots = [Vector2(c.x, box.end.y + 10.0), Vector2(c.x, box.position.y - 10.0), [Vector2(right, c.y), 1.0], [Vector2(box.position.x - 2.0, c.y), -1.0],
+			Vector2(c.x, box.end.y + 26.0), Vector2(c.x, box.position.y - 26.0)]
+	elif thing[1] == "country.starts":
+		strength = _strength(false)
+		spots = [at + Vector2(0, 16), at + Vector2(0, -34)]
+	elif thing[1] == "places" and thing[2].has("path"):
+		first = 3
+		strength = _strength(true)
+		spots = [at, at + Vector2(0, -14), at + Vector2(0, 14)]
+		var line: PackedVector2Array = to * map_data.points_of(thing[1], thing[2])
+		for i in mini(line.size() - 1, 6):
+			spots.append(line[i].lerp(line[i + 1], 0.5))
+	elif town or thing[1] == "places":
+		# Above it, so that the houses of a town stay in view.
+		var by: float = maxf(map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, 0.0 if town else 5.0) + 11.0
+		if not town:
+			first = 3
+			strength = _strength(true)
+		spots = [at + Vector2(0, -by), at + Vector2(0, by), at + Vector2(0, -by - 16.0), at + Vector2(0, by + 16.0)]
+	if chosen.has(id):
+		first = 0
+	return [first, id, text, spots, 15 if town else 13, Color(symbols.INK, strength), 620 if town else 560 if thing[1] == "groups" else 520]
 
 
 ## Words on the map, with a light edge so that they can be read on anything. `at` is their middle.
@@ -252,7 +391,7 @@ func write(on: Control, at: Vector2, text: String, big := 13, colour := Color("2
 	var font: Font = look.font(weight)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var from := (at + Vector2(-wide * 0.5, big * 0.36)).round()
-	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.PAPER, 0.9))
+	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.PAPER, 0.9 * colour.a))
 	on.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
 
 

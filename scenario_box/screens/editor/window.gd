@@ -1701,11 +1701,10 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 		var back := line[-1].direction_to(line[-2])
 		if back != Vector2.ZERO and seen.has_point(line[-1]):
 			on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
-		var middle := line[0].lerp(line[1], 0.5)
-		var spot := Vector2i(middle / 24.0)
+		var spot := Vector2i(line[0].lerp(line[1], 0.5) / 24.0)
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):
 			told[spot] = true
-			shown.write(on, middle, a.text, 12, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), 560)
+			shown.say_along(on, line, a.text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
 
 
 # --- Quick ways to a trigger ---------------------------------------------------------------------

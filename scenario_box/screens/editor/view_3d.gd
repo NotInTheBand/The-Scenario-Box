@@ -15,6 +15,7 @@ var map_data: RefCounted
 var things: Callable             # as in map_view.gd
 var names_of: Callable
 var draw_arrows: Callable
+var _ways := []
 var draw_over: Callable
 var chosen := {}                 # kept by the window
 
@@ -274,10 +275,11 @@ func _draw_all() -> void:
 	_signs = {}
 	if camera == null or not things.is_valid():
 		return
+	_ways = []
 	if draw_arrows.is_valid():
 		draw_arrows.call(self)
 	var groups := []
-	var names := []                  # [what goes first, how far, its middle, the words]
+	var names := _ways               # [what goes first, how far, its middle, the words], and for arrows [..., size, colour]
 	for thing in things.call():
 		if thing[1] != "groups":
 			if map_data.points_of(thing[1], thing[2]).size() < 2 and not _is_ahead(map_data.middle_of(thing[1], thing[2])):
@@ -316,12 +318,20 @@ func _write_names(names: Array) -> void:
 	var font: Font = look.font(560)
 	var taken: Array[Rect2] = []
 	for x in names:
-		var room := Vector2(font.get_string_size(x[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0, 15.0)
+		var room := Vector2(font.get_string_size(x[3], HORIZONTAL_ALIGNMENT_LEFT, -1, x[4] if x.size() > 4 else 13).x + 4.0, 15.0)
 		var box := Rect2(x[2] - room * 0.5, room)
 		if not get_rect().grow(200.0).has_point(x[2]) or (x[0] > 0 and taken.any(func(t: Rect2) -> bool: return t.intersects(box))):
 			continue
 		taken.append(box)
-		write(self, x[2], x[3])
+		if x.size() > 4:
+			write(self, x[2], x[3], x[4], x[5])
+		else:
+			write(self, x[2], x[3])
+
+
+## What an arrow says, as in map_view.gd. Names go first.
+func say_along(_on: Control, line: PackedVector2Array, text: String, colour: Color, strong: bool) -> void:
+	_ways.append([1 if strong else 3, 0.0, line[0].lerp(line[1], 0.5), text, 12, colour])
 
 
 func _far(thing: Array) -> float:

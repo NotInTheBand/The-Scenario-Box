@@ -7,7 +7,7 @@ const TABS := ["bring", "here", "triggers", "tell"]
 const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}      # the right without which a tab is off
 const TOP := 58.0
 const GAP := 12.0
-const WIDE := 300.0
+const WIDE := 316.0
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
 
@@ -53,6 +53,9 @@ func _ready() -> void:
 	chosen.offset_bottom = -GAP
 	chosen.when_something.connect(func(who: Array) -> void: begin_trigger(who))
 	add_child(chosen)
+	if not flat:
+		# The host has the goals in the story tab. The players' own list would lie over the battle.
+		panel.covers_goals.emit(true)
 	_make_bottom()
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -69,6 +72,8 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
+	if message.m == "close" and _first != null and _first.nearly():
+		_first.done.emit()
 	panel.say_on(message, self)
 
 
@@ -177,7 +182,7 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	var text := str(message.get("text", "") if good else message.get("why", message.get("text", "")))
 	if text == "":
 		return
-	_did_label.text = look.plain(text, 200)
+	_did_label.text = kit.told(text)
 	_did.mark = look.GOOD if good else look.WARN
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
@@ -213,6 +218,11 @@ func open_tab(name_: String) -> void:
 	name_ = _tab
 	for n in _tab_buttons:
 		look.light_chip(_tab_buttons[n], n == name_)
+		# Narrower than other buttons, so that all four stand in one row.
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box: StyleBoxFlat = _tab_buttons[n].get_theme_stylebox(state)
+			box.content_margin_left = 7
+			box.content_margin_right = 7
 	_open_tab_now()
 
 
@@ -266,10 +276,21 @@ func _show_first() -> void:
 		_first = null
 		if panel.settings != null:
 			panel.settings.put("eye_first_steps", false))
-	_first.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_first.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_first.offset_top = TOP + GAP
+	# In the corner where nothing of the story or of the chosen ones comes up.
+	_first.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_first.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_first.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_first.offset_right = -GAP
+	_first.offset_bottom = -GAP
+	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
+	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
+
+
+# The first steps make way for the chosen ones, and come back when there is room.
+func _room_for_first() -> void:
+	if _first != null:
+		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
 
 
 # --- Keys --------------------------------------------------------------------------------------
@@ -291,8 +312,10 @@ func _input(event: InputEvent) -> void:
 		_after_click.call_deferred()
 	if not event is InputEventKey or not event.pressed:
 		return
+	# The key may be the one that takes all this away.
+	var window := get_viewport()
 	if _key(event):
-		get_viewport().set_input_as_handled()
+		window.set_input_as_handled()
 
 
 func _after_click() -> void:
@@ -307,8 +330,11 @@ func _key(event: InputEventKey) -> bool:
 	# Over the battle the game's own window hears this key (main.gd). This one it doesn't.
 	if flat and OS.get_keycode_string(code) == kit.key:
 		if not event.echo:
-			_say_on({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
+			_say_on.call_deferred({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
 		return true
+	# A question of the story comes first, once the player answers it with the keys. It stands over the battle.
+	if not flat and panel.keys_elsewhere.is_valid() and code in [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER] and panel.keys_elsewhere.call():
+		return false
 	if code == KEY_ESCAPE:
 		if not event.echo:
 			step_back()

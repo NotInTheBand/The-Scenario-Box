@@ -148,6 +148,12 @@ func _act(a: Dictionary, n: int) -> void:
 				picture.groups[who].men += picture.groups[who].hurt
 				picture.groups[who].hurt = 0
 			text = "Healed"
+		"change":
+			for who in a.who:
+				picture.groups[who].merge(a, true)
+				if a.has("name"):
+					picture.groups[who].title = a.name
+			text = "Changed"
 		"put":
 			for who in a.who:
 				picture.groups[who].at = a.at
@@ -176,6 +182,8 @@ func _act(a: Dictionary, n: int) -> void:
 			picture.sides[a.side].merge({"ai": a.on, "aim": a.get("aim", "goals")}, true)
 			text = "The AI leads %s" % a.side if a.on else "The AI lets go of %s" % a.side
 		"goal":
+			if not words_list.goals.has(a.goal.get("do")):
+				refused.append("A goal without a kind that the scenario knows: %s" % [a.goal])
 			_made += 1
 			picture.goals["eye_goal_%d" % _made] = {"text": a.goal.text, "state": "open"}
 			text = "New goal"
@@ -216,7 +224,7 @@ func _act(a: Dictionary, n: int) -> void:
 	if text != "":
 		picture.log.append({"t": picture.time, "text": text})
 	picture.undo = _undo[-1][1] if not _undo.is_empty() else ""
-	told.emit({"m": "did", "n": n, "ok": true, "text": text})
+	told.emit({"m": "did", "n": n, "ok": true, "text": text, "made": picture.groups.keys().filter(func(g): return not before.has(g))})
 	tell()
 
 

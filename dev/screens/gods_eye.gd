@@ -61,6 +61,7 @@ func _ready() -> void:
 	await _keys()
 	await _rights()
 	await _hostile()
+	await _question()
 	await _in_and_out()
 	await _second()
 	print(stage.refused)
@@ -84,6 +85,8 @@ func _place() -> void:
 	await _shot("2-placing")
 	await _click(_spot(0, 40))
 	_check("a click puts it there, once", stage.picture.groups.size() == count + 1 and panel.hand.held.is_empty())
+	await _wait(0.3)
+	_check("what was placed is chosen", panel.hand.chosen == [stage.picture.groups.keys()[-1]])
 	_check("it says so, with undo", panel.desk._did.visible and panel.desk._did_undo.visible)
 	await _key(KEY_Z, true)
 	_check("undo takes it back", stage.picture.groups.size() == count)
@@ -126,7 +129,12 @@ func _choose_and_order() -> void:
 	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
+	if not panel.desk._first.visible:          # with large text the chosen ones need the room
+		panel.hand.choose([])
+		await _wait(0.4)
 	await _press("first.close")
+	panel.hand.choose(["bravo"])
+	await _wait(0.4)
 	_check("closed first steps stay away", panel.desk._first == null and not stage.settings.value("eye_first_steps"))
 	await _click(_group("alpha"))
 	await _shot("3-chosen")
@@ -164,6 +172,26 @@ func _control() -> void:
 	await _press("here.bravo")
 	_check("once more leads there", stage.heard.any(func(m): return m.m == "go" and m.who == ["bravo"]))
 	stage.middle = Vector2.ZERO
+	await _press("more")
+	await _press("safe")
+	var one: String = panel.hand.chosen[0]
+	_check("nothing can kill them", stage.picture.groups[one].get("safe") == true)
+	var called: String = stage.picture.groups[one].title
+	await _wait(0.2)
+	panel.desk.chosen._name.grab_focus()
+	for letter in "ox":
+		await _letter(letter)
+	stage.picture.groups[one].hurt += 1
+	await _wait(0.4)
+	_check("a name can be written while they are shot at", panel.desk.chosen._name.has_focus() and panel.desk.chosen._name.text == "ox")
+	await _shot("3b-more")
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	_check("and is taken", stage.picture.groups[one].title == "ox" and _shows("ox"))
+	stage.picture.groups[one].title = called
+	stage.picture.groups[one].hurt -= 1
+	await _press("more")
+	await _wait(0.3)
 	await _press("lock")
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
@@ -262,6 +290,7 @@ func _triggers() -> void:
 	_check("and changes", get_viewport().gui_get_focus_owner() is LineEdit and get_viewport().gui_get_focus_owner().text == "go")
 	stage.picture.goals.erase("new")
 	await _key(KEY_ENTER)
+	await _wait(0.3)          # what was written goes away, and the buttons move up
 	await _press("and_then")
 	await _shot("t7-more")
 	await _press("do.bring")
@@ -347,6 +376,16 @@ func _rights() -> void:
 	await _click(_group("alpha"))
 	await _shot("11-two-players")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# The other player leads the other side.
+	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
+	stage.picture.seats.second.side = "east"
+	stage.tell()
+	panel.hand.choose(panel.desk.kit.groups_of("east").slice(0, 1))
+	await _wait(0.1)
+	_check("an opponent's units can be handed over and locked, too", _button("lock") != null and panel.desk.chosen.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(words["eye.owner.player"])))
+	stage.picture.seats.second.side = "west"
+	stage.tell()
+	panel.hand.choose([])
 
 
 # A stranger's scenario brings the names.
@@ -356,6 +395,10 @@ func _hostile() -> void:
 	stage.picture.goals["x"] = {"text": "Y".repeat(3000), "state": "open"}
 	for i in 200:
 		stage._add("many_%d" % i, "", ["rifles"], "east", Vector2(i % 20, i / 20.0) * 6.0)
+	var t := Time.get_ticks_usec()
+	for i in 10:
+		panel.hear({"m": "picture", "picture": stage.picture})
+	print("        a picture with %d groups takes %.1f ms" % [stage.picture.groups.size(), (Time.get_ticks_usec() - t) / 10000.0])
 	stage.tell()
 	await _press("tab.here")
 	_check("a long list ends somewhere", panel.desk.tabs.here._rows.size() <= 80 and panel.desk.tabs.here._more.visible)
@@ -363,6 +406,37 @@ func _hostile() -> void:
 	var window: Rect2 = get_viewport().get_visible_rect()
 	_check("the way back and all orders are in the window", window.encloses(_button("back").get_global_rect()) and panel.desk.bar._order_buttons.all(func(b) -> bool: return window.encloses(b.get_global_rect())))
 	_check("nothing pushes a panel out of the window", panel.desk.chosen.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and panel.desk._left.size.x < 420 * look.big)
+
+
+# A question of the story while the host is up here.
+func _question() -> void:
+	var screens: Node = _script("screens/screens.gd").new()
+	screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words)
+	add_child(screens)
+	move_child(screens, 0)
+	screens.use_settings(stage.settings)
+	panel.keys_elsewhere = screens.answers_with_keys
+	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
+	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
+	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})
+	panel.desk._show_first()
+	await _wait(0.1)
+	_check("the first steps cover no words of the story", not screens._talk._notice.get_global_rect().intersects(panel.desk._first.get_global_rect()))
+	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
+	await _shot("12-question")
+	var answers := []
+	screens.said.connect(func(m: Dictionary) -> void: answers.append(m))
+	var before := closed
+	await _key(KEY_F6)
+	await _key(KEY_ESCAPE)
+	_check("Escape only leaves the question", closed == before and not screens.answers_with_keys())
+	await _key(KEY_F6)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_check("the arrows and Enter answer it", answers.size() == 1 and answers[0].get("choice") == 2)
+	panel.desk._first.done.emit()
+	screens.queue_free()
+	panel.keys_elsewhere = Callable()
 
 
 func _in_and_out() -> void:

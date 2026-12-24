@@ -81,6 +81,19 @@ func to_screen(p: Vector2) -> Vector2:
 	return put() * p
 
 
+## A line, a whole area, or a thing as it would lie there. view_3d.gd has the same for the walk view.
+func on_screen(line: PackedVector2Array) -> PackedVector2Array:
+	return put() * line
+
+
+func area_on_screen(area: Rect2) -> Rect2:
+	return put() * area
+
+
+func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, how := "", by := Vector2.ZERO) -> void:
+	symbols.draw(on, layer, entry, put() * Transform2D(0.0, by), how)
+
+
 func seen(spare := 0.0) -> Rect2:
 	return Rect2(to_map(-Vector2(spare, spare)), (size + Vector2(spare, spare) * 2.0) / zoom)
 

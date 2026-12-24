@@ -4,5 +4,6 @@
 	"version": "0.1.0",
 	"author": "NotInTheBand",
 	"description": "Build, play and share scenarios and campaigns. Adds Scenarios to the main menu.",
-	"entry": "main.gd"
+	"entry": "main.gd",
+	"lobby_parts": {"gods_eye": {"name": "Gods Eye View", "kind": "host"}}
 }

@@ -52,6 +52,8 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _next_look := 0.0
+var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _touched := {}                        # groups the host changed by hand meanwhile
@@ -116,6 +118,20 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		_look_for_a_no(passed)
+
+
+# Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
+# somebody who comes into the battle may only be counted as agreed after a look or two.
+func _look_for_a_no(passed: float) -> void:
+	_next_look -= passed
+	if _next_look > 0.0 or not control.holds_something():
+		return
+	_next_look = 1.0
+	_without = _without + 1 if not _rights().on else 0
+	if _without >= 3:
+		_without = 0
+		control.give_all_back()
 
 
 # --- In and out --------------------------------------------------------------------------------
@@ -241,6 +257,8 @@ func toggle(with_window := false) -> void:
 ## The mod is being taken out while the game runs on.
 func let_go() -> void:
 	close()
+	if skirmish != null:
+		skirmish.let_go()
 	if view != null and view.has_method("let_go"):
 		view.let_go()
 
@@ -282,6 +300,9 @@ func _look_for_missing() -> void:
 func _rights() -> Dictionary:
 	if rights != null:
 		return rights.now()
+	if skirmish != null and skirmish.is_here():
+		var why: String = skirmish.why()
+		return {"on": why == "", "why": why, "may": _actions.RIGHTS if why == "" else [], "alone": alone.call()}
 	if alone.call():
 		return {"on": true, "why": "", "may": _actions.RIGHTS, "alone": true}
 	return {"on": false, "why": "Gods Eye View only works alone for now.", "may": [], "alone": false}
@@ -335,11 +356,20 @@ func act(action: Dictionary) -> Dictionary:
 	_busy = true
 	var done := _many(action) if action.a == "many" else _one(action)
 	_busy = false
+	if done.ok and battle.is_adopted() and skirmish != null:
+		_say_aloud(action)
 	_keep(done, _back)
 	if done.ok or done.get("partly", false):
 		_forth = []
 		_diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done)
 	return done
+
+
+# In a skirmish the others have no screen of ours that could show it. Only what is for everybody, because everybody reads the chat.
+func _say_aloud(action: Dictionary) -> void:
+	for a in action.actions if action.a == "many" else [action]:
+		if a.a == "say" and a.get("to", "everyone") == "everyone":
+			skirmish.tell(a.text)
 
 
 func _diary(action: Dictionary, done: Dictionary) -> void:

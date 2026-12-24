@@ -1,0 +1,8 @@
+{
+  "id": "side_by_side",
+  "name": "Side by Side",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "Three scenarios for one to three players against the story: hold a village through the night, blow up three things at once, and drive nine loads of people over a bridge.",
+  "depends": ["scenario_box"]
+}

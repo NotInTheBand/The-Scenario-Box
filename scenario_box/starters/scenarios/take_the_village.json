@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Take the village",
+  "about": "An attack on a village. Once it is yours, the enemy wants it back.",
+  "minutes": 8,
+  "note": "The simplest way to begin: one place, one goal, and one surprise after it.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" }
+  },
+  "places": {
+    "start": { "name": "Start", "at": [-300, 0], "radius": 30 },
+    "village": { "name": "Village", "at": [0, 0], "radius": 60 },
+    "behind": { "name": "Behind the village", "at": [290, 60], "radius": 30 }
+  },
+  "groups": {
+    "squad": {
+      "name": "Your squad",
+      "side": "west",
+      "units": ["rifles", "mg"],
+      "at": "start",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "defenders": {
+      "name": "Defenders",
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "village",
+      "owner": "story",
+      "order": { "do": "hold", "place": "village" }
+    },
+    "reserve": {
+      "name": "Counter-attack",
+      "side": "east",
+      "units": ["rifles"],
+      "at": "behind",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "village" },
+      "note": "Not there at the start. The trigger \"They want it back\" sends them."
+    }
+  },
+  "goals": {
+    "take_village": { "do": "take", "place": "village", "text": "Take the village" },
+    "beat_reserve": { "do": "destroy", "group": "reserve", "waits": true, "text": "Beat back the counter-attack" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "base", "say": "The village ahead is held by a handful of men. Take it.", "by": "radio" },
+        { "who": "sergeant", "say": "Understood. We go in from this side.", "by": "radio" }
+      ]
+    },
+    "they_come": {
+      "kind": "battle",
+      "lines": [{ "who": "sergeant", "say": "More of them, behind the village! Get into the houses!", "by": "shout" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "Opening",
+      "note": "Runs by itself, three seconds after the start.",
+      "when": { "after": "0:03" },
+      "do": [{ "talk": "opening" }]
+    },
+    "counter_attack": {
+      "name": "They want it back",
+      "note": "The surprise. Change how long the player gets to breathe, or who comes.",
+      "when": { "done": "take_village" },
+      "do": [{ "start": "beat_reserve" }, { "wait": "0:20" }, { "send": "reserve" }, { "talk": "they_come" }]
+    }
+  }
+}

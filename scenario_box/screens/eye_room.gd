@@ -36,6 +36,23 @@ func host(box: Control, v: Dictionary) -> void:
 		# The last one can't be taken out, because that is what "Off" is for.
 		var next: Array = eye.may.filter(func(x): return x in eye.on and x != p or x == p and not p in eye.on)
 		_chip(parts, "eye_" + p, look.say("together.eye.part." + p), p in eye.on, next if not next.is_empty() else eye.on).tooltip_text = look.say("together.eye.does." + p)
+	# Somebody can lead the evening from above and leave all roles to the others.
+	var me := {}
+	for p in v.people:
+		me = p if p.me else me
+	if not me.is_empty() and not v.seats.is_empty():
+		box.add_child(look.gap(10))
+		box.add_child(look.paragraph(look.say("together.eye.and_you"), 6, 14, look.SOFT))
+		box.add_child(look.gap(6))
+		var you: HFlowContainer = look.flow()
+		box.add_child(you)
+		for only in [false, true]:
+			var made: Button = look.chip(look.say("together.eye.only_above" if only else "together.eye.play_too"), (me.seat == "") == only)
+			win._name(made, "eye_only" if only else "eye_play")
+			made.pressed.connect(func() -> void:
+				if (me.seat == "") != only:
+					win.said.emit({"m": "cast", "do": "give", "number": me.number, "seat": ""} if only else {"m": "cast", "do": "keep", "number": me.number, "on": false}))
+			you.add_child(made)
 	var names := {"open": [], "no": [], "no_box": []}
 	for m in eye.missing:
 		names[m.why].append(m.name)
@@ -81,16 +98,9 @@ func guest(box: Control, v: Dictionary) -> void:
 		if s.seat == host_seat:
 			side_of_host = s.side_name
 	var against: bool = sides.size() > 1 and side_of_host != ""
-	all.add_child(look.paragraph(look.say("together.eye.against", {"host": host_name, "side": side_of_host}) if against else look.say("together.eye.sees", {"host": host_name}), 6, 14, look.WARN if against else look.SOFT))
+	all.add_child(look.paragraph(look.say("together.eye.against", {"host": host_name, "side": side_of_host}) if against else look.say("together.eye.master", {"host": host_name}) if host_seat == "" and not v.seats.is_empty() else look.say("together.eye.sees", {"host": host_name}), 6, 14, look.WARN if against else look.SOFT))
 	all.add_child(look.gap(6))
 	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
-	if not eye.holds:
-		all.add_child(look.gap(10))
-		var without: Button = look.chip(look.say("together.eye.ready_without"))
-		win._name(without, "ready_without")
-		without.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		without.pressed.connect(func() -> void: win.said.emit({"m": "ready_mark", "on": true, "eye": false}))
-		all.add_child(without)
 
 
 ## Said in a row beside the name of somebody.

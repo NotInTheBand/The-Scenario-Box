@@ -10,6 +10,8 @@ const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vecto
 	KEY_E: Vector3(0, 1, 0), KEY_Q: Vector3(0, -1, 0)}
 const FLATTEST := 35.0           # degrees
 const TOP := -89.0
+const WIDE := 60.0               # degrees
+const FLAT := 15.0               # so narrow and far away that it looks like the game's own picture, which has no depth
 
 var half := 500.0
 var high := 350.0                # metres it can go up
@@ -22,13 +24,14 @@ var _yaw_to := 0.0
 var _pitch_to := deg_to_rad(-40.0)
 var _with := Callable()          # who it goes along with: gives a Vector3, or INF when there is nobody any more
 var _with_was := Vector3.INF
+var _trip := {}                  # on the way between the game's picture and ours: from, to, gone, long, done
 
 
 func _init() -> void:
 	name = "ScenarioEye"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	fov = 60.0
+	fov = WIDE
 	near = 0.1
 	far = 1800.0
 
@@ -38,6 +41,7 @@ func look(at: Vector2, facing := NAN, away := 45.0) -> void:
 	if not is_nan(facing):
 		_yaw = -deg_to_rad(facing)
 		_yaw_to = _yaw
+	_stop_trip()
 	_with = Callable()
 	_to = _inside(_on_ground(at) - _way() * away)
 	position = _to
@@ -49,6 +53,7 @@ func go(at: Vector2, away := NAN, at_once := false) -> void:
 	_with = Callable()
 	_to = _inside(_on_ground(at) - _way(true) * (distance() if is_nan(away) else away))
 	if at_once:
+		_stop_trip()
 		position = _to
 
 
@@ -61,12 +66,89 @@ func look_like(at: Vector2, wide: float, yaw: float, pitch: float) -> void:
 	look(at, NAN, wide * 0.5 / tan(deg_to_rad(fov * 0.5)))
 
 
+## Comes over from the picture that the player had (`looked` in aside.gd) to where this camera is meant to be.
+func arrive(from: Dictionary, seconds: float) -> void:
+	_trip = {"from": _flat(from), "to": func() -> Dictionary: return _picture(_to, _yaw_to, _pitch_to), "gone": 0.0, "long": seconds, "done": Callable()}
+	_travel(0.0)
+
+
+## Goes back to the picture that `to` gives in every frame, by itself, and calls `done`. {} when there is none any more.
+func leave(to: Callable, seconds: float, done: Callable) -> void:
+	_trip = {"from": _picture(position, _yaw, _pitch) if _trip.is_empty() else _trip.now, "gone": 0.0, "long": seconds, "done": done,
+		"to": func() -> Dictionary:
+			var there: Dictionary = to.call()
+			return {} if there.is_empty() else _flat(there)}
+	set_process(true)
+
+
+func _stop_trip() -> void:
+	if not _trip.is_empty():
+		_trip.gone = 1.0
+		_travel(0.0)
+
+
+func is_on_the_way() -> bool:
+	return not _trip.is_empty()
+
+
+func _process(seconds: float) -> void:
+	if _trip.get("done", Callable()).is_valid():
+		_travel(minf(seconds / maxf(Engine.time_scale, 0.001), 0.05))
+	else:
+		set_process(false)
+
+
+func _travel(seconds: float) -> void:
+	_trip.gone += seconds / _trip.long
+	var to: Dictionary = _trip.to.call()
+	if to.is_empty() or _trip.gone >= 1.0:
+		var done: Callable = _trip.done
+		_trip = {}
+		fov = WIDE
+		near = 0.1
+		far = 1800.0
+		if done.is_valid():
+			done.call()
+		else:
+			position = _to
+			_yaw = _yaw_to
+			_pitch = _pitch_to
+			_turn()
+		return
+	var from: Dictionary = _trip.from
+	var k := smoothstep(0.0, 1.0, _trip.gone)
+	# The width goes by its ratio, or the way from far up to close by would be over at the very start.
+	var now := {"at": from.at.lerp(to.at, k), "wide": from.wide * pow(to.wide / from.wide, k), "yaw": lerp_angle(from.yaw, to.yaw, k),
+		"pitch": lerpf(from.pitch, to.pitch, k), "fov": lerpf(from.fov, to.fov, k)}
+	_trip["now"] = now
+	fov = now.fov
+	var away: float = now.wide * 0.5 / tan(deg_to_rad(now.fov * 0.5))
+	near = clampf(away * 0.01, 0.1, 5.0)
+	far = maxf(1800.0, away * 2.5)
+	_yaw = now.yaw
+	_pitch = now.pitch
+	rotation = Vector3(now.pitch, now.yaw, 0.0)
+	position = now.at - _way() * away
+
+
+# What a camera there shows, as a point in the middle and how much fits from top to bottom around it.
+func _picture(at: Vector3, yaw: float, pitch: float) -> Dictionary:
+	var way := Vector3(0, 0, -1).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
+	var away := clampf(_above(at) / maxf(-way.y, 0.1), 5.0, 400.0)
+	return {"at": at + way * away, "wide": 2.0 * away * tan(deg_to_rad(WIDE * 0.5)), "yaw": yaw, "pitch": pitch, "fov": WIDE}
+
+
+func _flat(p: Dictionary) -> Dictionary:
+	return {"at": _on_ground(p.at), "wide": clampf(p.wide, 5.0, 800.0), "yaw": p.yaw, "pitch": p.pitch, "fov": FLAT}
+
+
 ## What `take` needs to show the same again.
 func keep() -> Dictionary:
 	return {"at": _to, "yaw": _yaw_to, "pitch": _pitch_to}
 
 
 func take(was: Dictionary) -> void:
+	_stop_trip()
 	_with = Callable()
 	_yaw = was.yaw
 	_yaw_to = was.yaw
@@ -132,6 +214,11 @@ func fly(seconds: float, keys: Array, fast: bool) -> void:
 	var way := Vector3.ZERO
 	for k in keys:
 		way += KEYS.get(k, Vector3.ZERO)
+	if not _trip.is_empty():
+		if way == Vector3.ZERO:
+			_travel(seconds)
+			return
+		_stop_trip()                 # whoever moves already has seen enough of the way
 	if way != Vector3.ZERO:
 		# The higher, the faster: from far up, a map is crossed in seconds.
 		var speed := clampf(_above(position) * 0.9, 8.0, 160.0) * (3.0 if fast else 1.0)
@@ -153,10 +240,25 @@ func fly(seconds: float, keys: Array, fast: bool) -> void:
 
 
 func turn(moved: Vector2) -> void:
+	_stop_trip()
 	_yaw = wrapf(_yaw - moved.x * 0.0035, -PI, PI)
 	_pitch = clampf(_pitch - moved.y * 0.0035, deg_to_rad(TOP), deg_to_rad(FLATTEST))
 	_yaw_to = _yaw
 	_pitch_to = _pitch
+	_turn()
+
+
+## Goes around what is in the middle of the picture, instead of turning the head.
+func around(moved: Vector2) -> void:
+	_stop_trip()
+	var at := _on_ground(aim())
+	var away := position.distance_to(at)
+	_yaw = wrapf(_yaw - moved.x * 0.006, -PI, PI)
+	_pitch = clampf(_pitch - moved.y * 0.004, deg_to_rad(TOP), deg_to_rad(-8.0))
+	_yaw_to = _yaw
+	_pitch_to = _pitch
+	_to = _inside(at - _way() * away)
+	position = _to
 	_turn()
 
 

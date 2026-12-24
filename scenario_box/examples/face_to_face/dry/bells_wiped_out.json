@@ -1,0 +1,24 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "then": [
+    { "at": "8:00", "kill": "east_squad_1" },
+    { "at": "8:00", "kill": "east_squad_2" },
+    { "at": "8:00", "kill": "east_squad_3" },
+    { "at": "8:00", "kill": "east_gun" },
+    { "at": "8:00", "kill": "east_vehicle" },
+    { "at": "8:00", "kill": "east_riders" },
+    { "at": "8:00", "kill": "east_tank" },
+    { "at": "8:00", "kill": "east_scouts" },
+    { "at": "8:00", "kill": "east_mortar" },
+    { "at": "8:00", "kill": "east_snipers" },
+    { "at": "8:00", "kill": "east_squad_4" },
+    { "at": "8:00", "kill": "east_squad_5" },
+    { "at": "8:00", "kill": "east_vehicle_2" },
+    { "at": "8:00", "kill": "east_vehicle_3" },
+    { "at": "8:00", "kill": "east_team_2" },
+    { "at": "8:00", "kill": "east_team_3" }
+  ],
+  "expect": { "winner": "west" }
+}

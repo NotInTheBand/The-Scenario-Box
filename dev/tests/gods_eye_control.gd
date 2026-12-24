@@ -27,6 +27,7 @@ class Battle extends Node:
 	var at := {}               # group -> [x, z]
 	var orders := {}           # group -> the last message
 	var owners := {}
+	var seats := {}
 	var lent := {}
 	var aims := {}
 	var words_of_players := {}
@@ -41,6 +42,7 @@ class Battle extends Node:
 					if m["do"] == "stop": e.hear({"m": "done", "id": m.id})
 				"owner":
 					owners[m.group] = m.who
+					if m.who == "player": seats[m.group] = m.get("seat", "")
 					if m.who == "player": lent.erase(m.group)
 					e.hear({"m": "done", "id": m.id})
 				_: e.hear({"m": "done", "id": m.id})
@@ -50,7 +52,9 @@ class Battle extends Node:
 		e.hear({"m": "done", "id": orders[n].id})
 	func lend(n: String, on: bool) -> void: lent[n] = on
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
-	func seat_of(_n) -> String: return ""
+	var men := {}
+	func about(n) -> Dictionary: return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
+	func seat_of(n) -> String: return seats.get(n, "")
 	func is_anothers(n: String) -> bool: return n == "theirs"
 	func aim_ai(n: String, to: Vector3) -> void: aims[n] = [to.x, to.z]
 	func middle_of(n: String) -> Vector3: return Vector3(at[n][0], 0, at[n][1]) if at.has(n) else Vector3.INF
@@ -78,6 +82,9 @@ class Mode extends Node:
 	var battle
 	var story
 	var units
+	var inside := false
+	var own_side := func() -> String: return "west"
+	func is_inside() -> bool: return inside
 	func engine(): return battle.e
 
 
@@ -111,7 +118,7 @@ func same(a, wanted, what: String) -> void:
 
 func _new_battle() -> void:
 	b = Battle.new()
-	b.s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "story"}}, "seats": {"one": {"side": "west", "name": "One"}},
+	b.s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "story"}}, "seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}, "them": {"side": "east", "name": "Them"}},
 		"places": {"hill": {"at": [300, 0], "radius": 50}, "mill": {"at": [0, 300], "radius": 50}},
 		"groups": {"a": {"side": "west", "units": ["rifles"], "at": [0, 0], "seat": "one"}, "c": {"side": "west", "units": ["rifles"], "at": [0, 5], "players": true},
 			"theirs": {"side": "west", "units": ["rifles"], "at": [0, 10], "seat": "one"}, "told": {"side": "west", "units": ["rifles"], "at": [9, 9], "order": {"do": "hold", "place": "mill"}},
@@ -120,7 +127,7 @@ func _new_battle() -> void:
 		"talks": {}, "events": {}, "ends_by": "events", "sums": {}}
 	for n in b.s.groups: b.at[n] = b.s.groups[n].at
 	b.e = load(HOME + "story/engine.gd").new()
-	b.e.setup(b.s, Facts.new(), {})
+	b.e.setup(b.s, Facts.new(), {"seats": {"one": "player", "two": "player"}})
 	b.e.hear({"m": "placed", "missing": []})
 	mode = Mode.new()
 	mode.battle = b
@@ -248,13 +255,30 @@ func test_the_box() -> void:
 	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.about("a").players, "giving it back opens it")
 
 
+func test_to_another_player() -> void:
+	var got := act({"a": "own", "who": ["a"], "owner": "player", "seat": "two"})
+	same([b.owners.a, b.seats.a, got.text], ["player", "two", "\"a\": led by Two now"], "theirs")
+	undo(got)
+	same(b.seats.a, "one", "back to the other")
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	act({"a": "own", "who": ["a"], "owner": "player", "seat": "two"})
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	b.arrive("a")
+	pass_time(1)
+	same([b.owners.a, b.seats.a], ["player", "two"], "and it stays so after an order of the host")
+	same(c.act_own({"a": "own", "who": ["c"], "owner": "player", "seat": "two"}).undo, null, "what was everybody's can't be everybody's again")
+	for x in [{"owner": "player", "seat": "nobody"}, {"owner": "ai", "seat": "two"}, {"owner": "player", "seat": "them"}]:
+		check(not act({"a": "own", "who": ["a"]}.merged(x)).ok, "not %s" % [x])
+
+
 func test_ai_for_a_side() -> void:
 	act({"a": "order", "who": ["c"], "do": "move", "at": [100, 0]})
 	var got := act({"a": "side_ai", "side": "west", "on": true})
 	same([b.owners.a, b.owners.c, b.owners.theirs, b.owners.told], ["ai", "story", "player", "story"], "only who may be led and has nothing from the host")
 	pass_time(2)
 	same(b.aims.get("a"), [300.0, 0.0], "to a goal")
-	same(c.about("a").ai_by, "side", "says why")
+	same([c.about("a").ai_by, c.about("a").aim], ["side", [300.0, 0.0]], "says why")
+	check(c.about("a").why.ends_with("goes for: x"), c.about("a").why)
 	mode.battle.s.groups["eye_group_1"] = {"side": "west", "units": ["rifles"], "at": [0, 0]}
 	b.e._m.groups["eye_group_1"] = {"is": "here", "owner": "story", "place": "", "order": 0, "went": "", "aim": ""}
 	b.at["eye_group_1"] = [0, 0]
@@ -269,6 +293,30 @@ func test_ai_for_a_side() -> void:
 	check(act({"a": "side_ai", "side": "east", "on": true, "aim": "enemies"}).ok, "the other side")
 	pass_time(2)
 	same([b.owners.foe, b.aims.foe], ["ai", [5000.0, 0.0]], "goes for the enemies")
+
+
+# Somebody took back their yes, so the host can't give anything back any more.
+func test_giving_all_back() -> void:
+	var before := [b.owners.a, b.owners.theirs, b.owners.told, b.owners.foe]
+	check(not c.holds_something(), "nothing yet")
+	act({"a": "players", "who": ["a", "c"], "on": false})
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	act({"a": "own", "who": ["foe"], "owner": "frozen"})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [200, 0], "queue": true})
+	act({"a": "side_ai", "side": "west", "on": true})
+	pass_time(1)
+	c.load_state(JSON.parse_string(JSON.stringify(c.save())))
+	check(c.holds_something(), "it is kept, also in a saved battle")
+	c.give_all_back()
+	pass_time(1)
+	same([b.owners.a, b.owners.theirs, b.owners.told], before.slice(0, 3), "led as before")
+	same([c.about("a").players, c.about("c").players, c.side("west").ai], [true, true, false], "players may lead them, and the AI has let go")
+	same(b.owners.foe, "frozen", "what no player led stays")
+	check(not c.holds_something(), "nothing is left")
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	undo(act({"a": "own", "who": ["a"], "owner": "ai"}))
+	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and not c.holds_something(), "what the host gave back by hand isn't kept in mind")
 
 
 func test_saving() -> void:
@@ -296,6 +344,26 @@ func test_beside_each_other() -> void:
 	check(to[0].distance_to(to[1]) >= 11.9 and to[1].distance_to(to[2]) >= 11.9, "room for each: %s" % [to])
 	act({"a": "order", "who": ["a", "c"], "do": "move", "at": [500, 0], "together": true})
 	same(b.orders.a.at, b.orders.c.at, "unless they are to stand together")
+
+
+func test_losses() -> void:
+	b.men = {"a": 7}
+	pass_time(3)
+	mode.inside = true
+	pass_time(3)
+	same(notes, [], "what was before the host came up is no news")
+	b.men = {"a": 5, "c": 2, "foe": 1, "theirs": 0}
+	pass_time(1.9)
+	same(notes, ["\"c\" is losing people, 2 left"], "the worst first, and nobody else's")
+	pass_time(2)
+	same(notes.size(), 2, "then the next")
+	b.men = {"a": 5, "c": 0}
+	pass_time(10)
+	same(notes.size(), 2, "not all the time")
+	pass_time(25)
+	same(notes[-1], "\"c\" is lost", "but in the end")
+	pass_time(60)
+	same(notes.size(), 3, "once")
 
 
 func test_what_makes_no_sense() -> void:

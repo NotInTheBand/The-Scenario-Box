@@ -1,6 +1,7 @@
 extends Node
 ## Shows and tries the window for playing together, with made-up lobbies. See README.md:
 ##   godot --path dev/screens together.tscn -- --shots=/some/folder
+## --text=150, --contrast and --calm work here as well.
 
 const BOX := "../../scenario_box"
 
@@ -13,14 +14,24 @@ var box := ""
 
 
 func _ready() -> void:
+	var options := {}
 	for part in OS.get_cmdline_user_args():
-		if part.begins_with("--shots="):
-			shots = part.trim_prefix("--shots=")
+		var halves := part.trim_prefix("--").split("=", true, 1)
+		options[halves[0]] = halves[1] if halves.size() > 1 else ""
+	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
+	var settings: RefCounted = _script("settings.gd").new()
+	settings.file = "user://together_settings.json"
+	settings.writer = _script("format/writer.gd")
+	DirAccess.remove_absolute(settings.file)
+	settings.put("text_size", int(options.get("text", "100")))
+	settings.put("contrast", options.has("contrast"))
+	settings.put("calm", options.has("calm"))
+	screens.use_settings(settings)
 	add_child(screens)
 	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	get_tree().create_timer(60.0).timeout.connect(func() -> void:
@@ -43,6 +54,7 @@ func _list() -> void:
 	await _wait(0.3)
 	_check("it asks for the lobbies at once", said.any(func(m): return m.m == "find"))
 	_check("and says that it searches", _shows(words["together.searching"]))
+	await _shot("0-searching")
 	screens.tell_together({"m": "lobbies", "list": []})
 	await _shot("1-none")
 	_check("none", _shows(words["together.none"]))
@@ -359,12 +371,14 @@ func _hostile() -> void:
 	_press_on("done")
 	_press_on("read_role")
 	await _shot("11c-long")
+	_check("a long name leaves the page of a role as wide as it was", _all("Label").all(func(l): return not l.is_visible_in_tree() or l.get_global_rect().end.x <= get_viewport().get_visible_rect().end.x))
 	_check("no text can hold a picture or a link in it", _all("RichTextLabel").is_empty())
 	await _key(KEY_ESCAPE)
 	_check("no text can hold a picture or a link", _all("RichTextLabel").is_empty())
 	_check("nothing leaves the window", _all("Button").all(func(b): return get_viewport().get_visible_rect().encloses(b.get_global_rect()) or not b.is_visible_in_tree() or _scrolls(b)))
 	screens.show_together(_entries(), "This version of Defilade has changed.")
 	await _wait(0.1)
+	await _shot("13-not-possible")
 	_check("not possible: says why", _button("together.open").disabled and _shows("This version of Defilade has changed."))
 	screens.close_together()
 	await _wait(0.1)

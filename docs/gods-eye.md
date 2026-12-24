@@ -62,6 +62,19 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
 - A change among 200 triggers took 3 to 18 ms on a slow computer.
 
+## The screen
+
+`screens/gods_eye/` has one file for each panel. `panel.gd` is the door: `setup(mode, look)`, `show_message(message)` and the signal `said`. It builds everything on `opened` and takes it down on `closed`.
+
+- The view only says what the hand did (`clicked`, `boxed`, `dragged`). `hand.gd` decides what that means, from what is held and chosen.
+- Nothing is changed before the mode has answered. The panels show the picture, which comes four times a second, never what they hope for.
+- `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
+- Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
+- The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `panel.gd`, and the list under F1 is in `help.gd`.
+- Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+Try it with `dev/screens/gods_eye.tscn`.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.

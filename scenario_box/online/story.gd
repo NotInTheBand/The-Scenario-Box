@@ -13,11 +13,11 @@ const KINDS := {
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
-	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
+	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text", "spot": "spot"},
 	"call": {"call": "text", "state": "text", "text": "text", "until": "number", "left": "number"},
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
-	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text"},
-	"look": {"place": "text", "at": "point", "radius": "number", "text": "text"},
+	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
+	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
@@ -195,6 +195,8 @@ static func _fits(v, kind: String) -> bool:
 			return _is_number(v)
 		"point":
 			return v is Array and v.size() == 2 and v.all(func(n): return _is_number(n))
+		"spot":
+			return v is Array and v.size() == 3 and v.all(func(n): return _is_number(n))
 		"yes":
 			return v is bool
 		"texts":

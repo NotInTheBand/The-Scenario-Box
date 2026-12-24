@@ -10,6 +10,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 - **Never silence.** Whatever takes longer than a moment says what it waits for.
 - **Name the reason where the player looks.** What went wrong stands beside the scenario that it's about, in words that say what to do next.
 - **Keep the player's place.** Whoever comes back finds the same scenario chosen.
+- **One look.** Every page has the same head, rows, filters and foot, all from `look.gd`. Light blue is for what can be pressed or is chosen, gold for goals and victory, orange for what is wrong. At most one filled button at a time: the one that people most likely want.
+- **Nothing to show is a state, too.** An empty list says so with the open box in its place, and what to do about it.
 - **Ask only before something is lost** or others are affected, and only once.
 
 ## 1. Choose
@@ -18,6 +20,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
+   - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
@@ -35,11 +39,12 @@ Without a briefing of its own a scenario starts straight away. With others the b
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people.
-2. A choice shows its answers, how long there is, and what counts if nobody answers.
-3. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
-4. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
-5. The game's own menu still leads to the main menu.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
+3. A choice shows its answers, how long there is, and what counts if nobody answers.
+4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
+5. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
+6. The game's own menu still leads to the main menu.
 
 ## 4. The end
 

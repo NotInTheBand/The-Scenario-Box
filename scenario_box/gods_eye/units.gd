@@ -625,6 +625,14 @@ func about_the_ride(n: String) -> String:
 	return ""
 
 
+## Who gets this group once it has ridden in, or gets the men whom these vehicles bring. "" if nobody rides.
+func rides_for(n: String) -> String:
+	for cars in _rides:
+		if n in [cars, _rides[cars][0]] and _still_rides(_rides[cars][0]):
+			return _rides[cars][1]
+	return ""
+
+
 ## What the host has told a group for the time after its ride, as actions.
 func told_for_later(n: String) -> Array:
 	return _afterwards.get(n, [])

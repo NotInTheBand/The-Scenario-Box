@@ -111,7 +111,7 @@ func load_state(saved: Dictionary) -> void:
 	const SHAPE := {"t": TYPE_FLOAT, "a": TYPE_STRING, "text": TYPE_STRING, "action": TYPE_DICTIONARY, "made": TYPE_ARRAY, "undone": TYPE_BOOL, "back": TYPE_BOOL}
 	var had = saved.get("log")
 	_log = had.filter(func(e): return e is Dictionary and SHAPE.keys().all(func(key): return typeof(e.get(key)) == SHAPE[key]) \
-		and e.made.all(func(n): return n is String)).slice(-MOST).duplicate(true) if had is Array else []
+		and e.made.all(func(n): return n is String) and (mode == null or mode._actions.wrong(e.action) == "" and e.a == e.action.a)).slice(-MOST).duplicate(true) if had is Array else []
 	for e in _log:
 		e.back = false             # nothing from before the save can be taken back
 		e["ended"] = e.ended.filter(func(x): return x is Dictionary and x.get("cars") is String and (x.get("later") in ["player", "ai", "story"] or x.get("to") in ["player", "ai", "story"] \

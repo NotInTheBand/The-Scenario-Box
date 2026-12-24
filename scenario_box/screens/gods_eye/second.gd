@@ -434,6 +434,13 @@ func _process(seconds: float) -> void:
 	view.pan(-way.limit_length(1.0) * FLY * seconds)
 
 
+## The battle's window comes to the front again.
+func hands_back() -> void:
+	if has_focus():
+		get_tree().root.grab_focus()
+	_take_hands(false)
+
+
 # The game asks the keyboard and the mouse itself, whichever window they are used in. So it is told to look away while
 # somebody works here.
 func _take_hands(here: bool) -> void:

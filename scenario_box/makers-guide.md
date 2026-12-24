@@ -66,7 +66,7 @@ Use trenches and ruins to tell people something. A line of trenches says where t
 ## Placing groups
 <!-- here: groups -->
 
-Choose the side, choose a unit above the map, click. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say who leads it:
+Choose the side, choose a unit above the map, click. In a small window the units there are only signs; hold the mouse over one to read its name. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say who leads it:
 
 | A player | Whoever plays gives the orders. |
 | The game's AI | It fights for the area you name, in its own way. Good for attacks and for enemies who should be clever. |

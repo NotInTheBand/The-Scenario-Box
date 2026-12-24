@@ -25,6 +25,8 @@ var _yaw_to := 0.0
 var _pitch_to := deg_to_rad(-40.0)
 var _with := Callable()          # who it goes along with: gives a Vector3, or INF when there is nobody any more
 var _with_was := Vector3.INF
+var _plain: Environment          # what the game shows everything with, and the same with haze
+var _hazy: Environment
 var _trip := {}                  # on the way between the game's picture and ours: from, to, gone, long, done
 
 
@@ -133,6 +135,7 @@ func _travel(seconds: float) -> void:
 	_pitch = now.pitch
 	rotation = Vector3(now.pitch, now.yaw, 0.0)
 	position = now.at - _way() * away
+	_air()
 
 
 # What a camera there shows, as a point in the middle and how much fits from top to bottom around it.
@@ -320,6 +323,33 @@ func _way(later := false) -> Vector3:
 
 func _turn() -> void:
 	rotation = Vector3(_pitch, _yaw, 0.0)
+	_air()
+
+
+# The game's own picture never shows the horizon, so the map would end there with a hard edge. Whoever looks flat over the
+# ground sees it fade into the colour that the game has behind it. From above everything stays as clear as in the game.
+func _air() -> void:
+	if not is_inside_tree():
+		return
+	var flat := smoothstep(deg_to_rad(-38.0), deg_to_rad(-12.0), _pitch) * pow(tan(deg_to_rad(fov * 0.5)) / tan(deg_to_rad(WIDE * 0.5)), 2.0)
+	if flat < 0.01:
+		if environment != null and environment == _hazy:
+			environment = _plain
+		return
+	if environment == null or environment != _hazy:
+		_plain = environment
+		var base := _plain if _plain != null else get_world_3d().environment
+		if base == null or base.background_mode != Environment.BG_COLOR or base.fog_enabled:
+			return
+		_hazy = base.duplicate()
+		_hazy.fog_enabled = true
+		_hazy.fog_mode = Environment.FOG_MODE_DEPTH            # near things stay clear
+		_hazy.fog_depth_begin = 90.0
+		_hazy.fog_depth_end = maxf(half * 1.4, 300.0)
+		_hazy.fog_light_color = base.background_color
+		_hazy.fog_sky_affect = 0.0
+		environment = _hazy
+	_hazy.fog_density = 0.9 * flat
 
 
 func _inside(p: Vector3) -> Vector3:

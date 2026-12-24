@@ -519,7 +519,7 @@ func _files() -> void:
 	ok("leaving asks about changes", w._sheet != null)
 	await escape()
 	ok("Esc stays", w._sheet == null and w._empty == null)
-	w.open_file(t.box.path_join("examples/small_battles"), "last_stand", true)
+	w.open_file(t.box.path_join("starters"), "take_the_village", true)
 	await t._wait(0.1)
 	ok("an example without a map opens as a copy, and asks for one", w._picker != null and not w.files.is_mine())
 	await escape()

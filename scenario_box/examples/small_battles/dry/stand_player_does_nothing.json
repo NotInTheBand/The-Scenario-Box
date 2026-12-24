@@ -7,5 +7,5 @@
     { "at": "5:00", "put": "riflemen", "place": "west_road" },
     { "at": "5:00", "put": "gunners", "place": "west_road" }
   ],
-  "expect": { "ending": "lost", "ran": ["hill_lost"] }
+  "expect": { "ending": "lost", "ran": ["chapel_lost"] }
 }

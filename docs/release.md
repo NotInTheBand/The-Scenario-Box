@@ -16,7 +16,7 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 
 ### Something to play
 
-- [ ] **At least one mission has a map that fits.** The campaign Hold Your Fire and the six scenarios for several players have maps of their own now, but nobody has seen them in the game. Cold Engine, *The Quiet Road*, *Bread Run* and the Test Range are on maps of the game that were picked by pictures (December 2026). *The Chapel* and the starters still say `NOT-CHOSEN-YET`, so they can't be started.
+- [ ] **At least one mission has a map that fits.** The campaign Hold Your Fire, the six scenarios for several players and *The Chapel* have maps of their own now, but nobody has seen them in the game. Cold Engine, *The Quiet Road*, *Bread Run* and the Test Range are on maps of the game that were picked by pictures (December 2026). Only the starters still say `NOT-CHOSEN-YET`, because their makers choose the map.
 - [ ] A person has played that mission from its start to each of its endings, and it is fun.
 - [ ] Its texts, times and strengths are set after playing, not guessed.
 - [ ] What isn't ready isn't in the download.

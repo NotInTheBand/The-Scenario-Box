@@ -22,6 +22,8 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
+var _to_start := {}        # the start that waits until its pack is checked
+var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
 var _next_wish := 0.0
 var _page_is := 0          # what the folders held when the page was filled
@@ -84,7 +86,7 @@ func _mod_unload() -> void:
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
-	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
+	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd", "format/check_job.gd", "format/script.gd",
 			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd"]:
 		if _part(path) == null:
 			return false
@@ -137,6 +139,7 @@ func _part(path: String) -> GDScript:
 func _process(seconds: float) -> void:
 	_make_room()
 	screens.pause(battle.field.pause_menu_is_open())
+	_go_on_checking()
 	_next_wish -= seconds
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
@@ -185,7 +188,8 @@ func _hear_manager() -> void:
 			menu.open()
 			for place in _folders():
 				if library.id_of(place.folder) == wish.pack:
-					screens.choose(place.folder, wish.scenario)
+					_to_choose = [place.folder, wish.scenario]
+					_choose_wanted()
 					break
 		"lobbies":
 			menu.open()
@@ -219,9 +223,43 @@ func _open_page() -> void:
 
 func _show_page() -> void:
 	_page_is = _folders_now()
+	_fill_page(true)
+
+
+func _fill_page(wait := false) -> void:
 	var gone: Array = battle.field.missing()
-	screens.show_page(library.entries(_folders() + _received(), _running().keys()),
+	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+
+
+# Packs are checked beside the game (format/check_job.gd), and the page or window hears of each that is done.
+func _go_on_checking() -> void:
+	var page: bool = screens.page_is_open()
+	if not page:
+		_to_choose = []
+		if not _to_start.is_empty():
+			library.skip(_to_start.pack)
+			_to_start = {}
+	if not page and not screens.together_is_open():
+		library.rest()
+	if not library.tick():
+		return
+	if page:
+		_fill_page()
+		_choose_wanted()
+		if not _to_start.is_empty() and library.checked(_place_of(_to_start.pack)) != null:
+			_start(_to_start)
+	elif screens.together_is_open():
+		screens.renew_together(library.entries(_folders() + _received(), _running().keys(), false))
+
+
+func _choose_wanted() -> void:
+	if not _to_choose.is_empty() and screens.choose(_to_choose[0], _to_choose[1]):
+		_to_choose = []
+
+
+func _place_of(folder: String) -> Dictionary:
+	return {"folder": folder, "absent": _received_as(folder).get("absent", [])}
 
 
 # Somebody who comes back to the game may have put a scenario into the mods folder or mended one.
@@ -320,6 +358,14 @@ func _said(message: Dictionary) -> void:
 			menu.give_back()
 		"start":
 			_start(message)
+		"check":
+			library.want(_place_of(message.pack))
+			_fill_page()
+		"check_not":
+			if _to_start.get("pack", "") == message.pack:
+				_to_start = {}
+			library.skip(message.pack)
+			_fill_page()
 		"build":
 			_open_editor()
 		"together":
@@ -345,6 +391,8 @@ func _said(message: Dictionary) -> void:
 		"keep", "delete":
 			var place := _received_as(message.pack)
 			if not place.is_empty():
+				if message.m == "delete":
+					library.skip(message.pack)
 				if message.m == "keep":
 					store.keep(place.key, message.on)
 				else:
@@ -423,11 +471,27 @@ func _start(message: Dictionary) -> void:
 	if not message.has("others") and (api.is_online_mp() or api.is_in_match()):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})
 	var from_others := _received_as(message.pack)
-	_reader = library.reader_for(message.pack, from_others.get("absent", []))
-	if _reader == null or not _reader.scenarios.has(message.scenario):
+	var job: RefCounted = library.checked(_place_of(message.pack))
+	if job == null:
+		# Its files have changed, or it was closed to save memory. The page shows that it is being checked, and then it starts.
+		_to_start = message
+		library.want(_place_of(message.pack))
+		_fill_page(true)
+		job = library.checked(_place_of(message.pack))
+		if job == null:
+			return
+	_to_start = {}
+	# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
+	var wrong: Array = job.wrong(message.scenario)
+	if not wrong.is_empty():
+		_playing = message.duplicate()
+		return _told({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario has mistakes, so it can't be played.", "found": wrong})
+	_reader = job.reader
+	if not _reader.scenarios.has(message.scenario):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario can't be read any more."})
 	_playing = message.duplicate()
 	_playing["pace"] = _pace()
+	_playing["reader"] = _reader
 	if not _playing.has("chosen"):
 		_playing["chosen"] = {"difficulty": settings.value("difficulty")}
 	if not from_others.is_empty():
@@ -590,6 +654,16 @@ func _open_together() -> void:
 
 # The host: the same battle as alone, only that it waits for the others and tells them the story.
 func _start_together(message: Dictionary) -> void:
+	# It was checked when the lobby was opened. If that was forgotten meanwhile, the others wait until it is done again.
+	var place := _place_of(message.pack)
+	if library.checked(place) == null:
+		library.want(place)
+		screens.tell_together({"m": "note", "text": screens.look.say("together.checking")})
+		while library.checked(place) == null:
+			await get_tree().process_frame
+			if not online.is_playing():
+				library.skip(message.pack)
+				return online.battle_over()
 	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen})
 	if battle.is_ == battle.Is.IDLE:
 		return online.battle_over()

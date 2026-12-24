@@ -10,11 +10,13 @@ const MOST_TRIES := 4
 const MOST_PIXELS := 4096           # as in the reader
 const OFFER_EVERY := 3.0             # seconds. Looking at an offer can mean reading every file and checking the scenario
 const TELL_EVERY := 32 * 1024
+const MOST_EARLY := 512 * 1024        # bytes that may come while the files before them are checked. A host sends less than that without an answer
 const MOST_IN_A_LOBBY := 100 * 1024 * 1024     # then the player is asked again
 
 var letters
 var parcels
-var check: Callable                  # (folder, scenario, absent: Array) -> String: "" or what is wrong. `absent`: its voices and pictures, which may be missing or broken
+var check: Callable                  # (folder, scenario, absent: Array) -> String: "" or what is wrong. `absent`: its voices and pictures, which may be missing or broken. May take many frames
+var stop_check := func() -> void: pass          # nobody waits for its answer any more
 var post: Callable                   # (to: int, bytes) -> bool
 var host := 0                        # the lobby's owner, as Steam says
 var store                            # store.gd: where it is kept
@@ -41,6 +43,9 @@ var _tries := 0
 var _letters_waiting := []
 var _offer := []                     # the newest one that waits for its turn, with `have`
 var _offer_wait := 0.0
+var _turn := 0                       # rises when what is being checked doesn't matter any more
+var _early := []                     # pieces that came during a check
+var _early_bytes := 0
 
 
 ## `have`: gives the packs the player installed or made, {fingerprint: folder}. Sees only what comes from the lobby's owner.
@@ -58,7 +63,11 @@ func take(from: int, d: Dictionary, have := Callable()) -> void:
 			_offer = [d.get("parcel"), have]
 			_next_offer()
 		"piece":
-			_piece(d)
+			if state != "checking":
+				_piece(d)
+			elif _early_bytes + d.bytes.size() <= MOST_EARLY and _early.size() < 1000:
+				_early.append(d)
+				_early_bytes += d.bytes.size()
 
 
 ## Also after a "no", or when the host had fallen silent.
@@ -84,7 +93,8 @@ func get_media() -> void:
 
 
 func no() -> void:
-	if state in ["offered", "getting"]:
+	if state in ["offered", "getting", "checking"]:
+		_forget_check()
 		_close()
 		_be("no")
 		_tell("no")
@@ -92,6 +102,7 @@ func no() -> void:
 
 ## The player left the lobby. Whole files stay in `incoming` for a day, so that a second try goes faster.
 func leave() -> void:
+	_forget_check()
 	_close()
 	host = 0
 	_yes = {}
@@ -144,9 +155,10 @@ func _next_offer() -> void:
 
 
 func _offered(p, have: Dictionary) -> void:
-	if p is Dictionary and p.get("print") is String and p.get("print") == parcel.get("print", "-") and p.get("scenario") is String and p.scenario == parcel.scenario and state in ["offered", "getting", "ready"]:
+	if p is Dictionary and p.get("print") is String and p.get("print") == parcel.get("print", "-") and p.get("scenario") is String and p.scenario == parcel.scenario and state in ["offered", "getting", "checking", "ready"]:
 		_tell("asked" if state == "offered" else state)
 		return
+	_forget_check()
 	_close()
 	parcel = {}
 	folder = ""
@@ -161,12 +173,21 @@ func _offered(p, have: Dictionary) -> void:
 	for f in parcel.files:
 		f[1] = int(f[1])
 	# A pack of the player's own with mistakes in it doesn't count, whatever the host says: nothing that comes later checks it again.
-	if have.has(parcel.print) and check.call(have[parcel.print], parcel.scenario, _absent()) == "":
+	_be("checking")
+	var turn := _turn
+	var own: String = have.get(parcel.print, "")
+	var own_is_good: bool = own != "" and await check.call(own, parcel.scenario, _absent()) == ""
+	if turn != _turn:
+		return
+	var kept: bool = not own_is_good and await _is_kept()
+	if turn != _turn:
+		return
+	if own_is_good:
 		folder = have[parcel.print]
 		media_missing = false
 		_be("ready")
 		_tell("ready")
-	elif _is_kept():
+	elif kept:
 		store.used(parcel)
 		_ready_now()
 	elif _yes.has(parcel.id) and _all < MOST_IN_A_LOBBY:     # the host changed a scenario the player already said yes to
@@ -267,7 +288,12 @@ func _whole(f: Array) -> void:
 # All .json has come: check it. Then the match can begin. Voices and pictures may still be on their way.
 func _data_is_there() -> void:
 	_write_mod_file()
-	var wrong: String = check.call(_incoming(), parcel.scenario, _absent())
+	var turn := _turn
+	var on_the_way := _got > 0
+	_be("checking")
+	var wrong: String = await check.call(_incoming(), parcel.scenario, _absent())
+	if turn != _turn:
+		return
 	if wrong == "":
 		store.throw_away(home, _kept())
 		DirAccess.make_dir_recursive_absolute(_kept().get_base_dir())
@@ -281,21 +307,36 @@ func _data_is_there() -> void:
 		return
 	DirAccess.remove_absolute(_incoming().get_base_dir())
 	store.came(parcel)
-	var on_the_way := _got > 0
 	if on_the_way:                          # the same request goes on, now with the media
 		folder = _kept()
 		_be("ready")
 		_tell("ready")
+		var early := _early
+		_forget_early()
+		for d in early:
+			_piece(d)
 	else:
 		_ready_now()
 
 
 func _ready_now() -> void:
+	_forget_early()
 	folder = _kept()
 	_be("ready")
 	_tell("ready")
 	_ask()
 	changed.emit()
+
+
+func _forget_check() -> void:
+	_turn += 1
+	_forget_early()
+	stop_check.call()
+
+
+func _forget_early() -> void:
+	_early = []
+	_early_bytes = 0
 
 
 func _lose(text: String) -> void:
@@ -316,7 +357,7 @@ func _is_kept() -> bool:
 	for f in parcel.files:
 		if f[0].get_extension() == "json" and not _is_there(_kept(), f):
 			return false
-	return check.call(_kept(), parcel.scenario, _absent()) == ""      # the Box may be newer than on the day it came
+	return await check.call(_kept(), parcel.scenario, _absent()) == ""      # the Box may be newer than on the day it came
 
 
 # Voices and pictures never stop a scenario that came from a host, whether they are missing or can't be read.

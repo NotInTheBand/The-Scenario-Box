@@ -48,6 +48,7 @@ func _init() -> void:
 		var library = load(HOME + "format/library.gd").new()
 		library.load_part = func(path): return load(HOME + path)
 		library.words_list = words
+		library.patience = 60000
 		var folders := []
 		for i in 20:
 			folders.append({"folder": PACKS[i % PACKS.size()], "name": "Pack %d" % i})

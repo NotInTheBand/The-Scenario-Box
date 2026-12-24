@@ -32,6 +32,7 @@ var _next := 0.0
 var _clock := 0.0                    # what the host said last, how fast its battle runs, and how long ago that was
 var _speed := 0.0
 var _heard := 0.0
+var _job: RefCounted                 # the check of a pack that a host sent, or of one of ours for their lobby
 var _here := false                   # the host knows that this computer is in the battle
 
 
@@ -39,7 +40,7 @@ var _here := false                   # the host knows that this computer is in t
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "format/check_job.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -73,17 +74,25 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.taker.parcels = room.parcels
 	room.taker.store = store
 	room.taker.check = func(folder: String, scenario: String, absent: Array) -> String:
-		var r = load_part.call("format/reader.gd").new()
-		r.words_list = words_list
-		r.absent = absent
-		var checker = parts["format/checker.gd"].new()
-		if r.open(folder):
-			checker.setup(r, load_part)
-			checker.check()
+		# Whoever asks anew doesn't need the answer from before.
+		room.taker.stop_check.call()
+		var job = parts["format/check_job.gd"].new()
+		_job = job
+		job.begin(folder, absent, words_list, load_part)
+		while not job.is_done():
+			await get_tree().process_frame
+		if job.stopped:
+			return "nobody waited for the check"
+		var r = job.reader
+		job.close()                 # `_job` keeps it until the next one
 		for f in r.found:
 			if f.level == "error" and (not f.file.begins_with("scenarios/") or f.file.get_file().get_basename() == scenario):
 				return "%s: %s" % [f.file, f.text]
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
+	room.taker.stop_check = func() -> void:
+		if _job != null:
+			_job.stop()
+			_job = null
 	room.same = parts["online/same.gd"].new()
 	room.cast = parts["online/cast.gd"].new()
 	room.manager = parts["manager/link.gd"]

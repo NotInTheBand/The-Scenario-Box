@@ -74,6 +74,7 @@ What to know before changing them:
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 - Remarks never push out a mistake: every file with an error keeps one in `found`, however full that is, because `stops` decides by it what the engine gets. `test_remarks_hide_no_mistakes` tries it.
 - In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took more than a minute before that.
+- Packs are checked on a core of their own (`check_job.gd`), and `library.gd` says which: `entries` lists them, those that aren't done with `checking`, `tick` in every frame goes on, `checked` gives the finished job or null. Until then nobody may use anything of a pack. So never read and check one in the middle of a frame again. The checker may touch only its reader, itself and the list of words, which it never changes. Its long loops ask `r.stopped`.
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 

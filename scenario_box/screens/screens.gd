@@ -159,10 +159,16 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.level_picked.connect(func(to: String) -> void:
 			if settings != null:
 				settings.put("difficulty", to))
+		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
 		add_child(_page)
 		return
+	# Why something didn't start is still true when the list comes anew.
+	for old in _page.entries:
+		for entry in entries if old.has("stopped") else []:
+			if entry.pack == old.pack and entry.scenario == old.scenario:
+				entry["stopped"] = old.stopped
 	_page.entries = entries
 	_page.blocked = blocked
 	_page.fill()
@@ -178,13 +184,13 @@ func close_page() -> void:
 	_page = null
 
 
-## Chooses a scenario on the open page. `pack` is its folder.
-func choose(pack: String, scenario: String) -> void:
-	if _page == null:
-		return
-	for i in _entries.size():
+## Chooses a scenario on the open page. `pack` is its folder. False if it isn't in the list, perhaps because its pack is still being checked.
+func choose(pack: String, scenario: String) -> bool:
+	for i in _entries.size() if _page != null else 0:
 		if _entries[i].pack == pack and _entries[i].scenario == scenario:
 			_page.choose(i)
+			return true
+	return false
 
 
 func page_is_open() -> bool:
@@ -219,6 +225,12 @@ func close_together() -> void:
 	close_manager()
 	_remove(_together)
 	_together = null
+
+
+## More packs are checked, so there may be more to open a lobby for.
+func renew_together(entries: Array) -> void:
+	if _together != null:
+		_together.renew(entries)
 
 
 func together_is_open() -> bool:

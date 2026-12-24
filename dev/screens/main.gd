@@ -148,6 +148,7 @@ func _menu_and_page() -> void:
 	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
 	await _finding()
+	await _checking()
 	await _manager()
 	tester_menu.queue_free()
 
@@ -224,6 +225,42 @@ func _finding() -> void:
 	screens.show_page(many)
 	await _wait(0.1)
 	_check("if the last one is won, the first unfinished one is chosen", screens._page._chosen == 0)
+	screens.close_page()
+
+
+# Packs that aren't checked yet, and a list that comes anew when one of them is.
+func _checking() -> void:
+	var why := ["It hasn't been checked yet, so nothing of it is used."]
+	var list := _entries().slice(0, 4)
+	list.append({pack = "huge", scenario = "", title = "Thirty Years", about = "", group = "Thirty Years", mods = [], checking = "now", problems = why})
+	list.append({pack = "later", scenario = "", title = "Hill 81", about = "", group = "Hill 81", mods = [], checking = "waits", problems = why})
+	screens._last = []
+	screens.show_page(list.duplicate(true))
+	screens.choose("huge", "")
+	await _wait(0.1)
+	_check("a pack that is being checked says so", _shows(words["state.checking_now"]) and _shows(words["state.checking_waits"]) and _shows(words["page.checking"]) and not _shows(words["page.problems"]))
+	await _shot("4c-page-checking")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("Enter doesn't start it", said.is_empty())
+	await _press("page.check_not")
+	_check("the player needn't wait", said == [{m = "check_not", pack = "huge"}])
+	list[4].checking = "stopped"
+	screens.show_page(list.duplicate(true))
+	await _wait(0.1)
+	_check("it stays chosen", screens._page._chosen == 4 and _shows(words["page.not_checked"]))
+	await _shot("4d-page-not-checked")
+	said.clear()
+	await _press("page.check")
+	_check("and can be checked after all", said == [{m = "check", pack = "huge"}])
+	screens.show({m = "problem", pack = "crossing", scenario = "crossing", text = "Leave the lobby or match first."})
+	screens.choose("huge", "")
+	var done := _entries().slice(0, 4)
+	done.append({pack = "huge", scenario = "one", title = "The First Winter", about = "It begins.", group = "Thirty Years", mods = [], problems = [], plan = {id = "one"}})
+	screens.show_page(done)
+	await _wait(0.1)
+	_check("its first scenario takes its place", screens._page._chosen == 4 and _shows("The First Winter") and not _button("page.play").disabled)
+	_check("why another one didn't start is still there", screens._page.entries[0].get("stopped") == "Leave the lobby or match first.")
 	screens.close_page()
 
 

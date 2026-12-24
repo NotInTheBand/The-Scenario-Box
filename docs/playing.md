@@ -24,13 +24,14 @@ Every way through the player's half of the Box, step by step, for people who cha
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
-4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
-5. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
+4. Every pack is checked before anything of it is shown or played. That happens beside the game, small packs first, and usually it is over before the page opens. A big one stands in the list with the name of its mod and "Being checked", the others can be played meanwhile, and its scenarios take its place when it is done. **Stop checking** leaves it out until the player presses **Check it** or its files change. Whoever leaves the page stops the check, and it begins anew next time.
+5. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
+6. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
 
 ## 2. Start
 
 1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
-2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+2. **Play** starts what was checked. If its files have changed since, it is checked again first and then starts by itself. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
 5. The line goes with the first message of the story, or once the battle has run for a second.

@@ -49,7 +49,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | On a player | |
 | --- | --- |
 | `sbx` | `1:` and the version of their Box |
-| `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, `missing` |
+| `sbx_state` | `asked`, `getting`, `checking`, `ready`, `no`, `refused`, `missing` |
 | `sbx_wish` | The role they would like, see below. Only a wish |
 | `sbx_have` | Which scenario `ready` is about: fingerprint, `.` and name, as on the lobby. `ready` for another one doesn't count |
 | `sbx_ready` | `1` when they want to begin. The game's own mark is always given, because the game starts only when everybody has it |

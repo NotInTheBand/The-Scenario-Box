@@ -279,11 +279,33 @@ func _show_pick() -> void:
 	if not _changing:
 		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
-	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+	_fill_pick()
+
+
+## More packs are checked. What was picked stays picked.
+func renew(list: Array) -> void:
+	var can := _can_be_opened()
+	if _where == "pick" and _picked >= 0 and _picked < can.size():
+		wanted = [can[_picked].pack, can[_picked].scenario]
+	entries = list
+	if _where == "pick" and not _opening:
+		_picked = -1
+		for part in ["rows", "scenario"]:
+			_parts[part][1] = null
+		_fill_pick()
+
+
+func _can_be_opened() -> Array:
+	return entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+
+
+func _fill_pick() -> void:
+	var can := _can_be_opened()
 	for i in can.size():
 		if _picked < 0 and [can[i].pack, can[i].scenario] == wanted:
 			_picked = i
-	_picked = clampi(_picked, 0, can.size() - 1)
+	var picked := clampi(_picked, 0, can.size() - 1)
+	_picked = picked
 	_put("rows", can.size(), func(box: Control) -> void:
 		if can.is_empty():
 			box.add_child(look.empty(look.say("together.nothing_to_play"), look.say("together.nothing_to_play_help")))
@@ -296,11 +318,15 @@ func _show_pick() -> void:
 				_pick(can, i)
 				_open())
 			box.add_child(made)
-		var others := entries.size() - can.size()
+		var still := entries.filter(func(e): return e.get("checking", "stopped") != "stopped").size()
+		if still > 0:
+			box.add_child(look.gap(10))
+			box.add_child(look.paragraph(look.say("together.still_one" if still == 1 else "together.still", {"count": still}), 2, 14, look.FAINT))
+		var others := entries.size() - can.size() - still
 		if others > 0:
 			box.add_child(look.gap(10))
 			box.add_child(look.paragraph(look.say("together.cant_one" if others == 1 else "together.cant", {"count": others}), 2, 14, look.FAINT)))
-	_pick(can, _picked)
+	_pick(can, picked)           # a list that came anew may have given the focus to another row meanwhile
 	if _picked >= 0:
 		_parts.rows[0].get_child(_picked).grab_focus.call_deferred()
 
@@ -339,7 +365,7 @@ func _unpick() -> void:
 
 
 func _open() -> void:
-	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+	var can := _can_be_opened()
 	if _picked < 0 or _picked >= can.size() or _opening:
 		return
 	if _changing:
@@ -658,6 +684,8 @@ func _question(box: Control, q: Dictionary) -> void:
 		facts.append(look.say("together.question.why", {"why": q.why}))
 	if not q.needs.is_empty():
 		facts.append(look.say("together.question.needs", {"mods": ", ".join(q.needs)}))
+	if q.state == "checking":
+		facts.append(look.say("together.question.checking_help"))
 	if q.state in ["offered", "no"]:
 		facts.append(look.say("together.question.safe"))
 	if q.state == "missing":
@@ -677,6 +705,11 @@ func _question(box: Control, q: Dictionary) -> void:
 			_answer(answers, "together.get_without", {"m": "get", "media": false})
 		if q.state == "offered":
 			_answer(answers, "together.get_not", {"m": "get_not"})
+	elif q.state == "checking":
+		box.add_child(look.gap(14))
+		var stop: VBoxContainer = look.column(8)
+		box.add_child(stop)
+		_answer(stop, "together.get_not", {"m": "get_not"})
 
 
 func _mods(box: Control, m: Dictionary) -> void:

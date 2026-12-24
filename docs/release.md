@@ -55,7 +55,6 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 
 - More campaigns, maps and languages.
 - The World Editor as a program of its own. It is built and has its own `pack.py`. It is a download apart, so it can come out at another time.
-- Loading the editor only when it is opened. Loading the whole mod adds about 0.8 seconds to the start of the game on a slow cloud server.
 - New kinds of steps from other mods.
 
 ## Done
@@ -63,6 +62,7 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 - [x] One command for all checks, and GitHub runs them for every pull request, on Linux and Windows.
 - [x] One command for the downloads. The same files always give the same zip.
 - [x] Limits for the speed of the engine, the start, the page and the check. They notice when something gets slower.
+- [x] The editor is loaded when it is first opened. Loading the mod at the start of the game takes about 0.65 instead of 1.1 seconds on a cloud server. Nobody has measured it in the game.
 - [x] After an update of Defilade the page names what is off. Tried outside the game only.
 - [x] A crash is noticed at the next start, and players can copy a report. Tried outside the game only.
 

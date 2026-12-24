@@ -15,6 +15,11 @@ var map_data
 var _mesh := ImmediateMesh.new()
 var _corners := PackedVector3Array()
 var _colours := PackedColorArray()
+var _frame := -1
+var _from := Vector3.ZERO        # where the camera is, where it looks, and how large a pixel is a metre away
+var _ahead := Vector3.FORWARD
+var _share := 0.002
+var _rings := MultiMeshInstance3D.new()
 
 
 func _init() -> void:
@@ -32,11 +37,22 @@ func _init() -> void:
 	paint.disable_fog = true
 	paint.render_priority = 100
 	material_override = paint
+	_rings.multimesh = MultiMesh.new()
+	_rings.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_rings.multimesh.use_colors = true
+	_rings.multimesh.mesh = _one_ring()
+	_rings.material_override = paint
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rings.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rings.extra_cull_margin = 16384.0
+	add_child(_rings)
 
 
 func wipe() -> void:
+	_look_at_camera()
 	_corners.clear()
 	_colours.clear()
+	_rings.multimesh.visible_instance_count = 0
 
 
 func show_all() -> void:
@@ -54,6 +70,39 @@ func on_ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, (ground.call(p) if ground.is_valid() else 0.0) + LIFT, p.y)
 
 
+# --- Many small ones --------------------------------------------------------------------------
+
+## A ring under each man and vehicle: [[Vector3, radius, colour], ...]. The graphics card draws them, so hundreds cost little.
+## From far away they stay large enough to be seen.
+func rings(list: Array) -> void:
+	var many := _rings.multimesh
+	if many.instance_count < list.size():
+		many.instance_count = maxi(64, nearest_po2(list.size()))
+	for i in list.size():
+		var r := maxf(list[i][1], pixel(list[i][0]) * 5.0)
+		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), list[i][0] + Vector3.UP * LIFT))
+		many.set_instance_color(i, list[i][2])
+	many.visible_instance_count = list.size()
+
+
+static func _one_ring() -> ArrayMesh:
+	var corners := PackedVector3Array()
+	var white := PackedColorArray()
+	for i in 24:
+		var a := Vector3(cos(TAU * i / 24.0), 0.0, sin(TAU * i / 24.0))
+		var b := Vector3(cos(TAU * (i + 1) / 24.0), 0.0, sin(TAU * (i + 1) / 24.0))
+		for p in [a, b, b * 0.8, a, b * 0.8, a * 0.8]:
+			corners.append(p)
+			white.append(Color.WHITE)
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = corners
+	parts[Mesh.ARRAY_COLOR] = white
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return made
+
+
 # --- Shapes ------------------------------------------------------------------------------------
 
 func line(points: PackedVector2Array, colour: Color, thick := 2.5, closed := false) -> void:
@@ -61,15 +110,29 @@ func line(points: PackedVector2Array, colour: Color, thick := 2.5, closed := fal
 		var a := points[i - 1]
 		var b := points[i]
 		var steps := maxi(1, ceili(a.distance_to(b) / LONG))
+		var last := on_ground(a)
 		for k in steps:
-			_band(on_ground(a.lerp(b, float(k) / steps)), on_ground(a.lerp(b, float(k + 1) / steps)), colour, thick)
+			var next := on_ground(a.lerp(b, float(k + 1) / steps))
+			_band(last, next, colour, thick)
+			last = next
 
 
 func ring(middle: Vector2, radius: float, colour: Color, thick := 2.5) -> void:
 	var points := PackedVector2Array()
-	for i in 40:
-		points.append(middle + Vector2.from_angle(TAU * i / 40.0) * radius)
+	var many := clampi(int(radius / maxf(pixel(on_ground(middle)), 0.001) * 0.5), 12, 40)
+	for i in many:
+		points.append(middle + Vector2.from_angle(TAU * i / many) * radius)
 	line(points, colour, thick, true)
+
+
+## A line with a head at its end.
+func arrow(points: PackedVector2Array, colour: Color, thick := 2.5) -> void:
+	if points.size() < 2 or points[-1].distance_to(points[-2]) < 0.1:
+		return
+	line(points, colour, thick)
+	var way := (points[-1] - points[-2]).normalized()
+	var long := maxf(1.6, pixel(on_ground(points[-1])) * 12.0)
+	line([points[-1] - way.rotated(0.5) * long, points[-1], points[-1] - way.rotated(-0.5) * long], colour, thick)
 
 
 ## A box standing on the ground.
@@ -97,7 +160,7 @@ func knob(p: Vector2, size: float, colour: Color) -> void:
 
 
 func _band(a: Vector3, b: Vector3, colour: Color, thick: float) -> void:
-	var side := (b - a).cross(camera.global_position - (a + b) * 0.5).normalized()
+	var side := (b - a).cross(_from - (a + b) * 0.5).normalized()
 	var wa := side * pixel(a) * thick * 0.5
 	var wb := side * pixel(b) * thick * 0.5
 	_quad(a - wa, b - wb, b + wb, a + wa, colour)
@@ -111,8 +174,17 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> voi
 
 ## How many metres one pixel is, that far away.
 func pixel(at: Vector3) -> float:
-	var deep := maxf((at - camera.global_position).dot(-camera.global_basis.z), camera.near)
-	return 2.0 * deep * tan(deg_to_rad(camera.fov * 0.5)) / maxf(camera.get_viewport().get_visible_rect().size.y, 1.0)
+	if _frame != Engine.get_process_frames():
+		_look_at_camera()
+	return maxf((at - _from).dot(_ahead), camera.near) * _share
+
+
+# The same for all marks of one frame, and there can be thousands.
+func _look_at_camera() -> void:
+	_frame = Engine.get_process_frames()
+	_from = camera.global_position
+	_ahead = -camera.global_basis.z
+	_share = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) / maxf(camera.get_viewport().get_visible_rect().size.y, 1.0)
 
 
 # --- Things of a scenario ----------------------------------------------------------------------

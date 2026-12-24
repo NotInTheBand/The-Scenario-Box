@@ -48,6 +48,9 @@ const PLANTED := [
 	[S, "\"units\": [\"mg\"]", "\"units\": [\"apc:3\"]", "no number of men"],
 	[S, "\"fire\": \"bridge\"", "\"fire\": \"road\"", "is a path"],
 	[S, "\"owner\": \"$it\"", "\"owner\": \"$who\"", "no blank"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"ai\", \"seat\": \"assault\"", "goes with"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"column\", \"to\": \"player\", \"seat\": \"assault\"", "on another side"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"player\", \"seat\": \"asault\"", "asault"],
 	[S, "\"half\": \"column\"", "\"half\": \"$it\"", "no blank"],
 	[S, "\"warned\": {", "\"bridge_blown\": {", "already remembers"],
 	[S, "\"to\": true }", "\"to\": 1 }", "is a switch"],
@@ -1006,6 +1009,20 @@ func test_difficulty() -> void:
 	same(o[0].for_play("ridge").levels, {}, "nor with players on both sides")
 
 
+func test_gods_eye() -> void:
+	var rights = load(HOME + "gods_eye/rights.gd")
+	same(words.gods_eye.parts.keys(), rights.PARTS, "the list and the part that answers know the same")
+	for x in [[null, rights.PARTS, true], ["yes", rights.PARTS, true], ["no", [], true], [["messages", "units"], ["units", "messages"], true],
+			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], true], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [true, [], false]]:
+		var o := opened(ROLES)
+		if x[0] != null:
+			o[0].scenarios.ridge["gods_eye"] = x[0]
+		_changed(o[0], "minutes", 5)
+		var found: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text)
+		check(found.is_empty() == x[2], "%s in a scenario: %s" % [x[0], found])
+		same(rights.allowed(o[0].scenarios.ridge), x[1], "%s allows" % [x[0]])
+
+
 func test_the_dry_run_knows_choices() -> void:
 	var reader = opened(ROLES)[0]
 	var dry = load(HOME + "story/dry_run.gd")
@@ -1603,6 +1620,53 @@ func test_empty_seats() -> void:
 	same(owners.call(play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}}).run(1), "more"), [["ai", ""]], "led by the AI")
 
 
+## Who may give orders: `players` in a group, the step `may_lead`, and a player who takes a group over.
+func test_who_may_lead() -> void:
+	var p := play({"events": {
+		"go": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "hold", "place": "hill"}, {"may_lead": "them", "on": false}]},
+		"there": {"when": {"arrived": "them"}, "do": [{"message": "there"}]}, "gave": {"when": {"gave_up": "them"}, "do": [{"message": "gave up"}]}}}).run(2)
+	same(p.orders("may_lead").map(func(m): return [m.group, m.on]), [["them", false]], "the step goes to the game layer")
+	var id: int = p.orders("order")[-1].id
+	p.e.hear({"m": "taken", "group": "them"})
+	p.e.hear({"m": "failed", "id": id, "why": "replaced"})
+	p.run(2)
+	same(p.e._m.groups.them.owner, "player", "taken over")
+	same(p.e._m.groups.them.order, 0, "its order counts no longer")
+	same(p.shown("message"), [], "and it neither arrived nor gave up")
+	for odd in [{"m": "taken"}, {"m": "taken", "group": 4}, {"m": "taken", "group": "nobody"}]:
+		p.e.hear(odd)
+	p.run(1)
+	# Nobody's in particular, but on a side that players lead.
+	var free := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player", "players": true}}}).run(1)
+	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
+
+
+func test_owner_with_a_seat() -> void:
+	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
+		"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "owner": "story"}},
+		"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	var p := play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	var last := func() -> Array: return [p.orders("owner")[-1].group, p.orders("owner")[-1].get("seat")]
+	same(last.call(), ["more", "two"], "to this one")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	p.run(1)
+	same(last.call(), ["more", "one"], "to whoever stands in")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(1)
+	same(last.call(), ["more", "two"], "and back")
+	# To everybody on its side, once a step has opened it. Without that the checker refuses it.
+	change.groups.erase("us")
+	change.events.e.do = [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]
+	p = play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("seat")], ["player", null], "nobody's in particular")
+	change = {"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "us", "to": "story", "lend": true}, {"order": "us", "do": "move", "place": "hill"}]}}}
+	p = play(change).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("lent")], ["story", true], "on loan")
+	p.e.hear({"m": "taken", "group": "us"})
+	p.run(1)
+	same([p.e.about_group("us").owner, p.e._m.groups.us.has("lent")], ["player", false], "and taken back")
+
+
 func test_goals() -> void:
 	var p := play({"ends_by": "goals", "goals": {
 		"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "0:10", "after": "take", "text": "Hold"},
@@ -1778,7 +1842,12 @@ func test_saving_at_any_moment() -> void:
 					break
 
 
-## Plays the example, saved and loaded through JSON at one moment if `at` isn't negative.
+func again_from_text(saved: Dictionary) -> Dictionary:
+	var saves = load(HOME + "format/saves.gd")
+	return saves.from_text(saves.to_text({"version": 0, "engine": saved})).engine
+
+
+## Plays the example, saved and loaded through a text at one moment if `at` isn't negative.
 func together(s: Dictionary, at: float) -> Array:
 	var p := Play.new()
 	p.e = load(HOME + "story/engine.gd").new()
@@ -1792,10 +1861,12 @@ func together(s: Dictionary, at: float) -> Array:
 		if i == 2800: p.f.places["column bridge"] = 4
 		if i == 3400: p.f.men("column", 4)
 		if at >= 0.0 and absf(t - at) < 0.001:
-			var saved: String = JSON.stringify(p.e.save())
+			# The way it goes in the game, see saves.gd.
+			var saved: Dictionary = again_from_text(p.e.save())
 			p.e = load(HOME + "story/engine.gd").new()
 			p.e.setup(s, p.f, {"seed": 99, "test": true})
-			p.e.load_state(JSON.parse_string(saved))
+			check(p.e.is_whole(saved), "a save is whole at %s" % at)
+			p.e.load_state(saved)
 		p.e.tick(0.05)
 		for m in p.e.for_game():
 			if not known.has(int(m.id)):
@@ -2103,9 +2174,11 @@ func test_sleeping_changes_nothing() -> void:
 				if dice.randi() % 200 == 0: p.e.hear({"m": "seat", "seat": ["one", "two"][dice.randi() % 2], "state": ["player", "empty"][dice.randi() % 2]})
 				if dice.randi() % 15 == 0: p.e.hear({"m": "call", "call": "e%d" % (dice.randi() % 4), "seat": ["one", "two"][dice.randi() % 2]})
 				if watching: p.f.tell()
+				between(p, dice, i)
 				if seed_ % 5 == 0 and i == 500:
-					var saved: String = JSON.stringify(p.e.save())
-					p.e.load_state(JSON.parse_string(saved))
+					var saved := again_from_text(p.e.save())
+					check(p.e.is_whole(saved), "a save is whole, dice %d" % seed_)
+					p.e.load_state(saved)
 				p.e.tick(0.05)
 				var before := p.game.size()
 				p.take()
@@ -2123,6 +2196,11 @@ func test_sleeping_changes_nothing() -> void:
 				break
 	print("  events ran %d times, %d messages" % [happened.runs, happened.messages])
 	check(happened.runs > 2000, "enough happened")
+
+
+## For live.gd, which changes the mission meanwhile.
+func between(_p: Play, _dice: RandomNumberGenerator, _i: int) -> void:
+	pass
 
 
 func pick_side(i: int) -> String:
@@ -2393,6 +2471,8 @@ func test_back_to_the_old_order() -> void:
 	var orders := p.orders("order").filter(func(m): return m.group == "us")
 	same(orders.map(func(m): return m["do"]), ["patrol", "search", "patrol"], "the patrol goes on, once")
 	same([orders[2].along, orders[2].rounds, orders[1].seconds, orders[2].id > orders[1].id], ["way", 2, 45.0, true], "as it was, with a new number")
+	p = play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"order": "us", "do": "patrol", "place": "hill"}]}}}).run(3)
+	same([p.orders("order").back().get("place"), p.orders("order").back().has("along")], ["hill", false], "a patrol to a place and back")
 
 
 func test_the_nearest_group() -> void:

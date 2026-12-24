@@ -8,7 +8,7 @@ extends SceneTree
 const HOME := "res://scenario_box/"
 const PACKS := ["res://scenario_box/examples/last_truck", "res://scenario_box/examples/cold_engine", "res://scenario_box/examples/small_battles",
 	"res://test_scenarios/test_range", "res://dev/tests/night_bridge"]
-const LIMITS := {"loading the mod": 1100, "the page with 20 packs": 950, "the same page again": 930, "the longest check": 150}
+const LIMITS := {"loading the mod": 830, "loading the editor": 700, "the page with 20 packs": 950, "the same page again": 930, "the longest check": 150}
 
 
 ## What DefiladeSE gives the mod, as far as loading needs it.
@@ -41,6 +41,11 @@ func _init() -> void:
 		_time(took, "loading the mod", func() -> void: loaded[0] = box._load_parts())
 		if not loaded[0]:
 			print("FAIL   the parts of the mod don't load")
+			quit(1)
+			return
+		_time(took, "loading the editor", func() -> void: loaded[0] = box.editor.load_all())
+		if not loaded[0]:
+			print("FAIL   the parts of the editor don't load")
 			quit(1)
 			return
 		for part in [box.screens, box.battle, box.walk, box.menu, box.editor, box.online, box]:

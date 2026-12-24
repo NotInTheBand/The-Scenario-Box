@@ -61,6 +61,7 @@ func _second_half() -> void:
 	await _unit_types()
 	await _posts_and_orders()
 	await _dry_run()
+	await _dry_calls()
 	await _rest_of_the_format()
 	# These begin other missions, so nothing that counts on this one comes after them.
 	await _beginnings()
@@ -915,6 +916,21 @@ func _lost_by_keys() -> void:
 	ok("Ctrl+D makes a second one of each", edits.scenario.groups.size() == 4 and desk.chosen.size() == 2 and edits.entry(desk.chosen[0]).at == [20, 20])
 	edits.undo()
 	ok("in one step", edits.scenario.groups.size() == 2)
+	desk.choose([a, b])
+	await t.key(KEY_C, true)
+	await t.move_to(on(100, 60), 1)
+	await t.key(KEY_V, true)
+	var pasted: Array = desk.chosen.map(func(id: String) -> Vector2: return desk.map_data.point(edits.entry(id).at))
+	ok("Ctrl+C and Ctrl+V put copies where the mouse is, as they stood to each other: %s" % [pasted],
+		pasted.size() == 2 and ((pasted[0] + pasted[1]) * 0.5).distance_to(Vector2(100, 60)) < 3.0 and (pasted[1] - pasted[0]).distance_to(Vector2(50, 0)) < 0.5)
+	edits.undo()
+	ok("that is one step as well", edits.scenario.groups.size() == 2)
+	var line: String = w.mission.add("places", {"path": [[0, 0], [40, 0]]}, "road")
+	desk.choose([line])
+	await t.key(KEY_D, true)
+	ok("a second route lies beside the first", edits.entry(desk.chosen[0]).path == [[20, 20], [60, 20]])
+	edits.undo()
+	edits.undo()
 	w.set_work("map")
 
 
@@ -1559,6 +1575,10 @@ func _chip(spot: String) -> bool:
 		return false
 	await t.click(chip.get_global_rect().get_center())
 	await t._wait(0.05)
+	# The check that runs a moment after each change can draw the sentence anew between press and release.
+	if not is_instance_valid(chip) and not is_instance_valid(w.blank._find):
+		await t.click(sheet._find_chip(sheet.now(), spot).get_global_rect().get_center())
+		await t._wait(0.05)
 	return true
 
 
@@ -1791,6 +1811,22 @@ func _next_and_play() -> void:
 	w._close_picker()
 	await t.key(KEY_F5)
 	await t._wait(0.2)
+	var may := func() -> Variant: return edits.scenario.get("gods_eye")
+	await _answer(say("walk.stay"))
+	desk.set_work("mission")
+	desk.choose([])
+	await t._wait(0.2)
+	await t.push(say("mission.gods_eye.some"))
+	ok("the maker can pick what a host may do from above", may.call() == mission.words.gods_eye.parts.keys())
+	await t.push(mission.words.gods_eye.parts.effects.menu)
+	ok("one part less", may.call() == ["units", "control", "triggers", "messages"])
+	await t.shot("69-gods-eye")
+	await t.push(say("mission.gods_eye.no"))
+	ok("or nothing", may.call() == "no")
+	await t.push(say("mission.gods_eye.yes"))
+	ok("all of it needs no word in the file", not edits.scenario.has("gods_eye"))
+	await t.key(KEY_F5)
+	await t._wait(0.2)
 	ok("what can't be played yet says so, and nothing starts", asked.is_empty() and w._sheet != null and desk.work == "mission" and w._problem_box.visible)
 	await _answer(say("walk.stay"))
 	edits.set_part(["map", "code"], "W2-MADE-UP-1")
@@ -1844,6 +1880,17 @@ func _next_and_play() -> void:
 	t.editor.hear({"m": "played", "text": "Leave the lobby or match first."})
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
+	w._start_walk()
+	await t._wait(0.6)
+	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
+	await t.push(say("top.play"))
+	await t._wait(0.3)
+	ok("from the walk view it is played as well, after the way back", w.mode == "map" and asked.size() == 2)
+	w._start_walk()
+	await t._wait(0.6)
+	await t.push(say("top.back"))
+	await t._wait(0.3)
+	ok("and only when it was asked for", w.mode == "map" and asked.size() == 2)
 	# A pack may have campaigns, and those name scenarios that aren't open.
 	w.files._reader = w.files.load_part.call("format/reader.gd").new()
 	w.files._reader.words_list = w.files.words_list
@@ -2024,6 +2071,14 @@ func _views() -> void:
 	desk.choose(["groups.patrol"])
 	await t._wait(0.2)
 	await t.shot("54-group")
+	var ours: Array = mission.all_of("groups").keys().filter(func(n: String) -> bool: return mission.entry("groups." + n).get("side") in mission.led_by_players())
+	desk.choose(["groups." + ours[0]])
+	await t._wait(0.2)
+	await t.push(say("group.players.never"))
+	ok("nobody can command it", mission.entry("groups." + ours[0]).get("players") == false)
+	await t._wait(0.1)
+	await t.push(say("group.players.usual"))
+	ok("as usual again", not mission.entry("groups." + ours[0]).has("players"))
 	desk.choose(["groups.patrol", "groups.lookout"])
 	await t._wait(0.1)
 	await t.push(say("group.waits"))
@@ -2383,11 +2438,33 @@ func _named(name: String) -> Control:
 	return null
 
 
-func _answer_with(text: String) -> void:
-	for i in 20:
+var _answered := 0                   # the field that got the last answer
+
+## Presses what asks something. On a busy computer the page can still move under the mouse, and then a person presses again.
+func _push_question(text: String) -> void:
+	for i in 3:
+		if not await t.push(text):
+			await t._wait(0.2)
+			continue
+		if await _is_asked():
+			return
+		print("        pressed again: ", text)
+
+
+func _is_asked() -> bool:
+	for i in 40:
+		var focus: Control = t.get_viewport().gui_get_focus_owner()
+		if focus is LineEdit and focus.get_instance_id() != _answered:
+			return true
 		await t._wait(0.05)
-		if t.get_viewport().gui_get_focus_owner() is LineEdit:
-			break
+	return false
+
+
+func _answer_with(text: String) -> void:
+	if not await _is_asked():
+		ok("there is a question to answer with " + text, false)
+		return
+	_answered = t.get_viewport().gui_get_focus_owner().get_instance_id()
 	await t.key(KEY_A, true)
 	await t.write(text)
 	await t.key(KEY_ENTER)
@@ -2399,7 +2476,7 @@ func _roles() -> void:
 	await _in_the_mission()
 	await layer("seats")
 	ok("the roles are listed", sheet.visible and mission.ids("seats") == ["seats.first"])
-	await t.push(say("new.seats"))
+	await _push_question(say("new.seats"))
 	await t._wait(0.1)
 	await _answer_with("Scouts")
 	var id: String = desk.chosen[0]
@@ -2426,7 +2503,7 @@ func _roles() -> void:
 	ok("a button that is held down for long still works", w._sheet != null)
 	w._drop_sheet()
 	w.undo()
-	await t.push(say("seat.add_choice"))
+	await _push_question(say("seat.add_choice"))
 	await _answer_with("They bring")
 	await _answer_with("A medic")
 	await _answer_with("Engineers")
@@ -2434,7 +2511,7 @@ func _roles() -> void:
 	ok("three questions make a choice", choice.name == "They bring" and choice.of.keys() == ["a_medic", "engineers"] and edits.scenario.values[choice.value] == {"type": "word", "start": "a_medic", "of": ["a_medic", "engineers"]})
 	# The sheet is made anew after each change, and checked a moment later.
 	await t._wait(0.6)
-	await t.push(say("seat.add_answer"))
+	await _push_question(say("seat.add_answer"))
 	await _answer_with("Mortar")
 	ok("one more answer", edits.scenario.values[choice.value].of == ["a_medic", "engineers", "mortar"])
 	mission.set_picked_for("groups.reserve", choice.value, ["engineers"])
@@ -2514,7 +2591,7 @@ func _posts_and_orders() -> void:
 	await _in_the_mission()
 	await layer("posts")
 	desk.side = "east"
-	await t.push(say("new.posts"))
+	await _push_question(say("new.posts"))
 	await _answer_with("East command")
 	var id: String = desk.chosen[0]
 	for person in ["Commander Riker", "Dorn"]:
@@ -2922,6 +2999,36 @@ func _dry_run() -> void:
 	await t.key(KEY_ESCAPE)
 	w.tests.drop("riker_falls")
 	ok("a test that is deleted is gone from the pack", not FileAccess.file_exists(file))
+
+
+## What a player can call for has a button while it can be pressed, also a second time after its rest.
+func _dry_calls() -> void:
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s.events["smoke"] = {"name": "Smoke falls", "when": {"called": "Smoke on the bridge"}, "repeat": {"rest": "0:10", "most": 2}, "do": [{"card": "Smoke!"}]}
+	w.work_on(s, false)
+	await t._wait(0.6)
+	var errors: Array = w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+	ok("the mission with a call has no mistake %s" % [errors], errors.is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	var there := func() -> bool: return t.button("Smoke on the bridge") != null
+	dry.go_to(2.0)
+	ok("a call has a button", await _until(there))
+	await t.shot("70-dry-call")
+	await t.push("Smoke on the bridge")
+	ok("which sets off its trigger", await _until(func() -> bool: return "Smoke falls" in _titles()))
+	ok("and goes into the plan", dry.plan.then.size() == 1 and dry.plan.then[0].get("call") == "smoke")
+	ok("while it rests there is no button", await _until(func() -> bool: return not dry.is_working() and not there.call()))
+	dry.go_to(dry.run.t + 12.0)
+	ok("then it comes back", await _until(there))
+	await t.push("Smoke on the bridge")
+	ok("and works again", await _until(func() -> bool: return _titles().count("Smoke falls") == 2))
+	dry.go_to(dry.run.t + 15.0)
+	ok("after the last time it is gone for good", await _until(func() -> bool: return not dry.is_working() and dry._calls.is_empty()) and not there.call())
+	await t.key(KEY_ESCAPE)
 
 
 func await_next(dry: Control) -> bool:

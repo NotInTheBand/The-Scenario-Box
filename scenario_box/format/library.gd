@@ -13,6 +13,7 @@ var language := "en"                 # or such as "pt_br"
 var translations: RefCounted         # language.gd, or null
 var progress_file := PROGRESS
 
+var saves: RefCounted            # saves.gd, for the battles saved in the middle
 var campaign_file := "user://scenario_box/campaigns.json"
 var patience := 200               # milliseconds that `entries` waits for checks, so that usual packs are there at once
 
@@ -236,7 +237,8 @@ func began(id: String, scenario: String) -> bool:
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
 ## `level`: the difficulty, or "" if the scenario has only one.
-func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "") -> bool:
+## `helped`: Gods Eye View was used. Such a win counts, but never beats an earlier time.
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "", helped := false) -> bool:
 	return _change(id, scenario, func(p: Dictionary) -> void:
 		p.times = int(p.times) + 1
 		if not ending in p.endings:
@@ -244,20 +246,20 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 		if won:
 			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
 				p["level"] = level
-			p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
+			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
 			p.won = true)
 
 
 ## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
 ## `best` is missing if it was never won, `before` if it wasn't won before this battle.
-func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float) -> Dictionary:
+func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float, helped := false) -> Dictionary:
 	_read_progress()
 	var p: Dictionary = _progress.get(id + "/" + scenario, {"won": false, "best": 0.0, "endings": []})
 	var out := {"new_best": false, "endings": []}
 	if p.won:
 		out["before"] = float(p.best)
 		out["best"] = float(p.best)
-	if won:
+	if won and not (helped and p.won):
 		out["new_best"] = p.won and seconds < float(p.best)
 		out["best"] = minf(seconds, float(p.best)) if p.won else seconds
 	var s: Dictionary = reader.scenarios.get(scenario, {})
@@ -328,6 +330,13 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	# The screens write into theirs why something didn't start.
 	for e in k.entries:
 		_where_from(e, place)
+		# A pack that was closed: the battle in it may have been saved or deleted since.
+		if k.is == "done" and saves != null and e.scenario != "":
+			var note: Dictionary = saves.about(id_of(place.folder), e.scenario)
+			if note.is_empty():
+				e.erase("saved")
+			elif note.clock != e.get("saved", {}).get("time"):
+				k.is = "waits"
 	return k.entries.map(func(e): return e.duplicate() if k.is == "done" else e.merged({"checking": k.is, "problems": [NOT_CHECKED]}, true))
 
 
@@ -389,12 +398,25 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if s.has("tried_with"):
 		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
 	e["seats"] = s.get("seats", {}).size()
+	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
+		e["no_eye"] = true
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
 	if not p.is_empty():
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+	var saved := saved_in(id_of(place.folder), n, reader)
+	if not saved.is_empty():
+		e["saved"] = saved
 	return e
+
+
+## The battle of this scenario that was saved in the middle: {time, changed}, or {}. `changed`: the scenario isn't the same any more.
+func saved_in(id: String, scenario: String, reader) -> Dictionary:
+	var note: Dictionary = saves.about(id, scenario) if saves != null else {}
+	if note.is_empty():
+		return {}
+	return {"time": note.clock, "changed": not saves.fits(note, reader.for_play(scenario, note.start.get("campaign", ""), note.start))}
 
 
 func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:

@@ -634,15 +634,26 @@
     "owner": {
       "takes": "group",
       "with": {"to": "owner"},
-      "may": {"place": "place"},
+      "may": {"place": "place", "seat": "seat", "lend": "yes_no"},
       "says": "Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.",
-      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take."},
+      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group.", "lend": "Not for `player`: whoever led it may take it back with an order."},
       "example": {"owner": "column", "to": "ai", "place": "bridge"},
-      "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Give the group a `seat` first, and start it with `\"owner\": \"story\"`"}],
-      "sentence": "hand {owner} to {to}[, to take {place}]",
-      "shown": {"to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
+      "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Name a `seat` in the step, or give the group one and start it with `\"owner\": \"story\"`"}],
+      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}][, {lend}]",
+      "shown": {"lend": {"true": "only on loan", "false": "for good"}, "to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
       "under": "Groups",
       "menu": "Who leads a group"
+    },
+    "may_lead": {
+      "takes": "group",
+      "with": {"on": "yes_no"},
+      "says": "Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field.",
+      "fields": {"may_lead": "The group.", "on": "`false`: nobody, even if it is a player's."},
+      "example": {"may_lead": "column", "on": false},
+      "sentence": "let players give {may_lead} orders: {on}",
+      "shown": {"on": {"true": "yes", "false": "no"}},
+      "under": "Groups",
+      "menu": "Whether players may lead a group"
     },
     "remove": {
       "takes": "group",
@@ -1100,10 +1111,10 @@
       "menu": "Search"
     },
     "patrol": {
-      "needs": ["along"],
+      "needs": ["along", "place"],
       "may": ["rounds"],
-      "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
-      "sentence": "order {order} to patrol along {along}[, {rounds} times]",
+      "says": "Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it.",
+      "sentence": "order {order} to patrol[ to {place} and back][ along {along}][, {rounds} times]",
       "menu": "Patrol"
     },
     "stop": {
@@ -1383,7 +1394,11 @@
     "truck": {"vehicle": true, "says": "Truck"},
     "apc": {"vehicle": true, "says": "Armoured carrier"},
     "ifv": {"vehicle": true, "says": "Infantry fighting vehicle"},
-    "tank": {"vehicle": true, "says": "Tank"}
+    "tank": {"vehicle": true, "says": "Tank"},
+    "artillery": {"vehicle": true, "says": "Artillery"},
+    "air_defence": {"vehicle": true, "says": "Air defence"},
+    "gunship": {"vehicle": true, "says": "Attack helicopter"},
+    "helicopter": {"vehicle": true, "says": "Transport helicopter"}
   },
   "map": {
     "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",
@@ -1507,6 +1522,17 @@
     "desk_positions": 2000,
     "unit_types": 60,
     "men_in_type": 12
+  },
+  "gods_eye": {
+    "about": "Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `\"gods_eye\": \"no\"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.",
+    "parts": {
+      "units": { "menu": "Units", "says": "Bring in soldiers and vehicles, move them, heal them, take them away" },
+      "control": { "menu": "Control", "says": "Give orders to every unit, decide who leads it, and let the AI lead a side" },
+      "triggers": { "menu": "Triggers", "says": "Add events to the running mission, and start or stop them" },
+      "effects": { "menu": "Effects", "says": "Shells, smoke, fire and explosions" },
+      "messages": { "menu": "Messages", "says": "Messages, goals and marks for the players" }
+    },
+    "example": ["units", "messages"]
   },
   "difficulty": {
     "about": "The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `\"difficulty\": \"none\"` leaves only that one, and so do players on both sides.",

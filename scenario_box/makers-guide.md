@@ -59,7 +59,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
-- Walk through it shows the map in the game, without a battle.
+- Look in 3D shows the map in the game, without a battle. You can go on building there.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 
@@ -78,6 +78,8 @@ Choose the side, choose a unit above the map, click. What you place for your sid
 Fewer than you think. One squad and a machine gun against six men in a village is a good fight for one player. Every man also costs computing time. Under 150 in total should be comfortable, though nobody has measured that yet.
 
 ### Where they go first
+
+Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D.
 
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
@@ -236,7 +238,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Nobody fights in a dry run, so it never says whether the battle can be won.
 

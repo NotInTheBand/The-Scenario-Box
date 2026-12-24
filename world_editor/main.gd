@@ -58,7 +58,7 @@ func start() -> bool:
 	editor.examples = ["res://example", box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]
 	var folder: String = home.folder
 	editor.folders = {"mine": folder.path_join("mine"), "pieces": folder.path_join("pieces"), "assistant": folder.path_join("assistant"), "kept": own.path_join("scenario_box/autosave")}
-	if not editor.setup(_part, look, list):
+	if not editor.setup(_part, look, list) or not editor.load_all():
 		return false
 	stand_in = preload("res://stand_in.gd").new()
 	stand_in.map_data = editor.map_data()
@@ -141,7 +141,7 @@ func _offer_to_bring() -> void:
 func _said(message: Dictionary) -> void:
 	if message.m == "walk":
 		var edits: RefCounted = editor.edits()
-		walk.use(edits)
+		walk.use(edits, editor.stage())
 		if not edits.changed.is_connected(_changed):
 			edits.changed.connect(_changed)
 	stand_in.hear(message)
@@ -166,6 +166,7 @@ func _changed(ids: Array) -> void:
 func _process(seconds: float) -> void:
 	if not walk.is_open():
 		return set_process(false)
+	land.show_names(editor.window.desk.work == "map")
 	_rest -= seconds
 	if _rest > 0.0:
 		return

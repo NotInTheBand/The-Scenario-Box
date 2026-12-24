@@ -799,6 +799,9 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
 		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
+	var ride: String = mode.units.about_the_ride(n) if mode.units != null and mode.units.has_method("about_the_ride") else ""
+	if ride != "":
+		return ride
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"

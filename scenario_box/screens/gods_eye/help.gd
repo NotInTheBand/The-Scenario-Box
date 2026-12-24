@@ -3,9 +3,12 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "hide", "pause", "enter", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "back"]
 
 var kit: RefCounted
+var _list: ScrollContainer
+var _grid: GridContainer
+var _wide := 0.0
 
 
 func _ready() -> void:
@@ -21,28 +24,60 @@ func _ready() -> void:
 	var all: VBoxContainer = look.column(16)
 	sheet.add_child(all)
 	all.add_child(look.label(look.say("eye.keys.title"), 26, look.INK, 700))
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 9)
-	all.add_child(grid)
-	# Two columns, read from top to bottom.
-	var half := ceili(KEYS.size() / 2.0)
-	for i in KEYS.size():
-		var n: String = KEYS[i / 2 + (half if i % 2 == 1 else 0)]
-		if n == "pause" and not kit.picture.get("alone", false):
-			n = ""
-		var key: Label = look.label(look.say("eye.key." + n, {"key": kit.key}) if n != "" else "", 14, look.ACCENT, 620)
-		key.custom_minimum_size.x = look.px(150)
-		grid.add_child(key)
-		var does: Label = look.paragraph(look.say("eye.key.%s.does" % n) if n != "" else "", 2, 14, look.INK)
-		does.custom_minimum_size.x = look.px(300)
-		grid.add_child(does)
+	_list = look.scroll()
+	all.add_child(_list)
+	_grid = GridContainer.new()
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 18)
+	_grid.add_theme_constant_override("v_separation", 9)
+	_list.add_child(_grid)
+	_fill()
+	resized.connect(_fill)
 	var shut: Button = look.button(look.say("eye.keys.close"), true)
 	shut.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	shut.pressed.connect(func() -> void: closed.emit())
 	all.add_child(shut)
 	shut.grab_focus.call_deferred()
+
+
+# Two columns, read from top to bottom, or one where the window is too narrow for both. What doesn't fit can be scrolled.
+func _fill() -> void:
+	var look: RefCounted = kit.look
+	var both: bool = size.x >= look.px(1000) + 100.0
+	var wide := minf(size.x - 100.0, look.px(1060) if both else look.px(520)) - 40.0
+	if not is_equal_approx(wide, _wide):
+		_wide = wide
+		for n in _grid.get_children():
+			_grid.remove_child(n)
+			n.queue_free()
+		_grid.columns = 4 if both else 2
+		var names := KEYS.filter(func(n: String) -> bool: return n != "pause" or kit.picture.get("alone", false))
+		var half := ceili(names.size() / 2.0)
+		for i in names.size() + names.size() % 2 if both else names.size():
+			var at: int = i / 2 + (half if i % 2 == 1 else 0) if both else i
+			var n: String = names[at] if at < names.size() else ""
+			var key: Label = look.paragraph(look.say("eye.key." + n, {"key": kit.key}) if n != "" else "", 2, 14, look.ACCENT, 620)
+			key.custom_minimum_size.x = wide * (0.17 if both else 0.36)
+			_grid.add_child(key)
+			var does: Label = look.paragraph(look.say("eye.key.%s.does" % n) if n != "" else "", 4, 14, look.INK)
+			does.custom_minimum_size.x = wide * (0.33 if both else 0.64) - 20.0
+			_grid.add_child(does)
+	_list.custom_minimum_size.x = wide + 20.0
+	_measure.call_deferred()
+
+
+func _measure() -> void:
+	# Text that wraps knows its height only once it has its width.
+	await get_tree().process_frame
+	if is_inside_tree():
+		_list.custom_minimum_size.y = minf(_grid.get_combined_minimum_size().y, maxf(size.y - 190.0 * kit.look.big, 120.0))
+
+
+func _input(event: InputEvent) -> void:
+	var steps := {KEY_UP: -60, KEY_DOWN: 60, KEY_PAGEUP: -300, KEY_PAGEDOWN: 300}
+	if event is InputEventKey and event.pressed and steps.has(event.keycode):
+		_list.scroll_vertical += steps[event.keycode]
+		get_viewport().set_input_as_handled()
 
 
 ## Four things to try, each ticked off once the host has done it. It goes by itself after the last one, or for good when closed.

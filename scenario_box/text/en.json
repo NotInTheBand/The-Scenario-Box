@@ -1836,6 +1836,8 @@
   "eye.key.around.does": "Go around what is in the middle",
   "eye.key.search": "Ctrl + F, Tab",
   "eye.key.search.does": "Search. Go through the panels",
+  "eye.key.second": "Shift + {key}",
+  "eye.key.second.does": "The map in a window of its own, for a second monitor",
   "eye.key.hide": "H",
   "eye.key.hide.does": "Hide the panels",
   "eye.key.pause": "Space",

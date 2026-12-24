@@ -18,7 +18,7 @@ That's most of it. **F1** shows all keys.
 
 ## Good to know
 
-- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out.
+- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
 - **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
 - **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them.
@@ -33,7 +33,7 @@ That's most of it. **F1** shows all keys.
 
 ## With two monitors
 
-Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. At first it also shows enemies whom your team doesn't see. Switch that off if you want to play fair.
+Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. While you lead your team, it shows only those enemies whom your team sees, so that you can play fair. Press "Shows what your team sees" at the top of the window, and it shows everybody.
 
 ## With others
 

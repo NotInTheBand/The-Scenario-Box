@@ -58,6 +58,8 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
 - An order put down on a unit is about that unit (`near`): attack and search hunt an enemy, hold stays with a friend.
 - Where the two panels would leave no room between them, only one is open (`_arrange` in `desk.gd`): whoever is chosen, or the left one after a press on a tab.
+- Groups with the same name on one side get a number (`called` in `units.gd`). Use that name in every line for the host, or nobody knows which one is meant.
+- `unqueue` takes one waiting order out, counted from the end of the queue, because the first ones may begin while the host still points at them.
 - "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".

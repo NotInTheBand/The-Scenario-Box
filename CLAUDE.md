@@ -123,7 +123,7 @@ What to know before changing them:
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
-- `game/walk.gd` switches the game's own input and screen off while it is open. `_put_back` switches them on again on every way out. So add there whatever you switch.
+- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
 - Not tried in the real game yet (December 2026): everything here.
 
 ## Screens
@@ -173,7 +173,7 @@ What to know before changing them:
 - Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
 - What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
-- After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd`, `live.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

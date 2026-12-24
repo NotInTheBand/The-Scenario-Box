@@ -14,7 +14,7 @@ const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
-const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys"]
+const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance"]
 
 var battle: Node                          # game/battle.gd
 var field: RefCounted
@@ -236,6 +236,8 @@ func toggle(with_window := false) -> void:
 ## The mod is being taken out while the game runs on.
 func let_go() -> void:
 	close()
+	if view != null and view.has_method("let_go"):
+		view.let_go()
 
 
 # A battle that is over, or begins anew, leaves nothing to take back.
@@ -511,7 +513,7 @@ func _set_window(on: bool) -> void:
 
 
 func _tell_view(message: Dictionary) -> void:
-	if _inside and view != null and not off.has("view"):
+	if (_inside or message.get("m") in ["go", "hands"]) and view != null and not off.has("view"):
 		view.hear(message)
 
 

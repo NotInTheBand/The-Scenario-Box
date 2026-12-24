@@ -184,9 +184,13 @@ func _make_bottom() -> void:
 func _fit() -> void:
 	_fitted = []
 	_arrange()
+
+
+func _place_did() -> void:
 	# In a low window what came of something stands at the top. With the orders and the hint it would cover the middle, where
 	# the host has just clicked.
-	var to: VBoxContainer = _high if size.y < LOW * look.big else _low
+	# Folded panels leave room below.
+	var to: VBoxContainer = _high if size.y < LOW * look.big and _left.anchor_bottom > 0.0 else _low
 	if _did.get_parent() != to:
 		_did.reparent(to, false)
 		to.move_child(_did, 0)
@@ -220,6 +224,7 @@ func _arrange() -> void:
 	_high.offset_left = side
 	_high.offset_right = -right
 	bar.fit(size.x, size.x - left - right)
+	_place_did()
 
 
 # --- What there is -----------------------------------------------------------------------------

@@ -54,6 +54,8 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
 - Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
 - The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
+- An order put down on a unit is about that unit (`near`): attack and search hunt an enemy, hold stays with a friend.
+- Where the two panels would leave no room between them, only one is open (`_arrange` in `desk.gd`): whoever is chosen, or the left one after a press on a tab.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".

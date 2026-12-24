@@ -152,8 +152,18 @@ func order_at(m: Dictionary) -> Dictionary:
 			if int(there.get("vehicles", 0)) > 0 and _has_men():
 				return {"do": "ride", "vehicle": who[0]}
 		elif sides.size() == 1:
-			return {"do": "attack", "at": at, "radius": REACH}
+			return {"do": "attack", "near": who[0]}
 	return {"do": "move", "at": at}
+
+
+# Whom an order is about that is put down on a unit: an enemy to hunt, or a friend to stay with. "" if it's about the place.
+func _on_unit(what: String, m: Dictionary, whose: Array) -> String:
+	var on := names(m.get("who"))
+	var all: Dictionary = picture.get("groups", {})
+	if on.is_empty() or not all.has(on[0]) or on[0] in whose:
+		return ""
+	var friends: bool = whose.any(func(n) -> bool: return all.get(n, {}).get("side") == all[on[0]].get("side"))
+	return on[0] if what == "hold" and friends or what in ["attack", "search"] and not friends else ""
 
 
 func chosen_sides() -> Array:
@@ -213,8 +223,12 @@ func _put_down(m: Dictionary) -> void:
 		var order := held.duplicate(true)
 		for key in ["a", "who"]:
 			order.erase(key)
-		order["at"] = at
-		if order.do in ["attack", "search", "hold"]:
+		var on := _on_unit(order.do, m, held.who)
+		if on != "":
+			order["near"] = on             # goes along with them, wherever they go
+		else:
+			order["at"] = at
+		if on == "" and order.do in ["attack", "search", "hold"]:
 			order["radius"] = REACH
 		action = _order(order, held.who, shift)
 	elif held.get("a") == "do":

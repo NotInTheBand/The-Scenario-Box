@@ -238,7 +238,7 @@ func _build(picture: Dictionary) -> void:
 		one.set_meta("room", true)
 		var warn: float = men_room[1] if men_room.size() > 2 else men_room[-1] * 0.9
 		one.add_child(kit.room(men_room[0], men_room[-1], warn))
-		one.add_child(look.label("%d / %d" % [men_room[0], men_room[-1]], 13, look.WARN if men_room[0] >= warn else look.FAINT))
+		one.add_child(look.label(look.say("eye.room", {"have": int(men_room[0]), "most": int(men_room[-1])}), 13, look.WARN if men_room[0] >= warn else look.FAINT))
 		_strengths.add_child(one)
 	if _heavy(picture):
 		var one: Label = look.label(look.say("eye.others.heavy"), 13, look.WARN)

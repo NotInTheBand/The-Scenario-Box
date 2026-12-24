@@ -41,6 +41,7 @@ var _briefing: CanvasLayer
 var _pause: CanvasLayer
 ## What was said and answered in this battle, for the pause: [{time, name, text, colour}].
 var _said_so_far := []
+var _goes_on := false            # a saved battle was just loaded, and nobody has said anything since
 var _asked := {}
 var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
@@ -453,6 +454,7 @@ func _continued(message: Dictionary) -> void:
 	tick(float(message.get("clock", 0.0)))
 	_said_so_far = (message.get("said", []) as Array).filter(func(x: Variant) -> bool:
 		return x is Dictionary and x.get("time") is float and x.get("name") is String and x.get("text") is String and x.get("colour") is Color).slice(-300)
+	_goes_on = true
 
 
 func _saved(message: Dictionary) -> void:
@@ -469,7 +471,9 @@ func _note_said(message: Dictionary, name: String, text: String, colour: Color) 
 	if text != "":
 		var time := float(message.get("t", _talk.now))
 		# After loading, a line that is still on the screen comes once more.
-		if not _said_so_far.is_empty() and _said_so_far[-1].text == text and _said_so_far[-1].name == name and absf(_said_so_far[-1].time - time) < 0.01:
+		var repeats := _goes_on
+		_goes_on = false
+		if repeats and not _said_so_far.is_empty() and _said_so_far[-1].text == text and _said_so_far[-1].name == name and absf(_said_so_far[-1].time - time) < 0.01:
 			return
 		_said_so_far.append({time = time, name = name, text = text, colour = colour})
 		if _said_so_far.size() > 300:

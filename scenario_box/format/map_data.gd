@@ -246,9 +246,10 @@ func half_of(map: Dictionary, survey := {}) -> float:
 	var code = map.get("code")
 	var known: bool = _is_number(survey.get("half")) and survey.half > 0
 	# Another map may be in place already, while the survey of the one before is still the newest.
-	if known and (survey.get("code") == code or not code is String or not survey.get("code") is String or absf(_half_by_code(code) - survey.half) < 5.0 or _half_by_code(code) <= 0.0):
+	var by_code := _half_by_code(code)
+	if known and (by_code <= 0.0 or absf(by_code - survey.half) < 5.0 or not survey.get("code") is String or survey.code == code):
 		return survey.half
-	return _half_by_code(code)
+	return by_code
 
 
 func _half_by_code(code: Variant) -> float:

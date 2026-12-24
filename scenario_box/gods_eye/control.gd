@@ -251,7 +251,7 @@ func act_players(action: Dictionary) -> Dictionary:
 	var steps := []
 	for n in got.who:
 		var now: Dictionary = mode.engine().about_group(n)
-		var was: bool = now.players if now.players is bool else now.owner == "player"
+		var was := _may_players(n, now)
 		if was != action.on or not now.players is bool:
 			steps.append({"may_lead": n, "on": action.on})
 			undo.append({"a": "players", "who": [n], "on": was})
@@ -471,10 +471,16 @@ func about(n: String) -> Dictionary:
 	var order: Dictionary = now.order
 	if mine.get("wait", 0.0) > 0.0:
 		order = {"do": "wait", "seconds": ceilf(mine.wait)}
-	var may: bool = now.players if now.players is bool else now.owner == "player" or mine.get("lent", false) or _ai.has(n) and _ai[n].was.owner == "player"
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
-	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": may and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
+	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
 		"queue": mine.get("queue", []).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by)}
+
+
+# Whether players may choose it: what the box says, or else whether it is theirs. A group on loan still is.
+func _may_players(n: String, now: Dictionary) -> bool:
+	if now.players is bool:
+		return now.players
+	return now.owner == "player" or _of.has(n) and _of[n].lent or _ai.has(n) and _ai[n].was.owner == "player"
 
 
 func side(n: String) -> Dictionary:
@@ -645,12 +651,13 @@ func _as_before(n: String) -> Array:
 	if now.owner == "player":
 		var word: Dictionary = mode.battle.last_word(n)
 		return [{"a": "own", "who": [n], "owner": "player"}.merged({} if word.is_empty() else {"order": word})]
-	if now.owner != "story":
-		out.append({"a": "own", "who": [n], "owner": now.owner})
-		if now.owner == "frozen":
-			return out
-	elif now.order.is_empty():
-		out.append({"a": "own", "who": [n], "owner": "player"} if mine.get("lent", false) else {"a": "order", "who": [n], "do": "stop"})
+	# A group on loan goes back to its player first, and is then taken on loan again by the order.
+	var lent: bool = mine.get("lent", false)
+	out.append({"a": "own", "who": [n], "owner": "player" if lent else now.owner})
+	if now.owner == "frozen":
+		return out
+	if now.owner == "story" and now.order.is_empty() and not lent:
+		out.append({"a": "order", "who": [n], "do": "stop"})
 	if not now.order.is_empty():
 		out.append(_as_action(n, now.order, false))
 	for step in mine.get("queue", []):

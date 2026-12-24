@@ -1525,6 +1525,20 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 
+## Gods Eye View
+
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+
+| Part | What the host can do with it |
+| --- | --- |
+| `units` | Bring in soldiers and vehicles, move them, heal them, take them away |
+| `control` | Give orders to every unit, decide who leads it, and let the AI lead a side |
+| `triggers` | Add events to the running mission, and start or stop them |
+| `effects` | Shells, smoke, fire and explosions |
+| `messages` | Messages, goals and marks for the players |
+
+An example: `"gods_eye": ["units", "messages"]`
+
 ## Difficulty
 
 The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `"difficulty": "none"` leaves only that one, and so do players on both sides.

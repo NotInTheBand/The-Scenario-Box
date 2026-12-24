@@ -774,6 +774,7 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
 | `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
+| `gods_eye` | `"no"` keeps the host from changing the running battle from above, a list such as `["units", "messages"]` allows only that. Leave it out unless the mission needs it |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -1054,6 +1055,20 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
+
+### Gods Eye View
+
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+
+| Part | What the host can do with it |
+| --- | --- |
+| `units` | Bring in soldiers and vehicles, move them, heal them, take them away |
+| `control` | Give orders to every unit, decide who leads it, and let the AI lead a side |
+| `triggers` | Add events to the running mission, and start or stop them |
+| `effects` | Shells, smoke, fire and explosions |
+| `messages` | Messages, goals and marks for the players |
+
+An example: `"gods_eye": ["units", "messages"]`
 
 ### Difficulty
 

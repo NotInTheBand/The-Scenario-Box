@@ -802,6 +802,20 @@ func test_difficulty() -> void:
 	same(o[0].for_play("ridge").levels, {}, "nor with players on both sides")
 
 
+func test_gods_eye() -> void:
+	var rights = load(HOME + "gods_eye/rights.gd")
+	same(words.gods_eye.parts.keys(), rights.PARTS, "the list and the part that answers know the same")
+	for x in [[null, rights.PARTS, true], ["yes", rights.PARTS, true], ["no", [], true], [["messages", "units"], ["units", "messages"], true],
+			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], false], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [true, [], false]]:
+		var o := opened(ROLES)
+		if x[0] != null:
+			o[0].scenarios.ridge["gods_eye"] = x[0]
+		_changed(o[0], "minutes", 5)
+		var found: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text)
+		check(found.is_empty() == x[2], "%s in a scenario: %s" % [x[0], found])
+		same(rights.allowed(o[0].scenarios.ridge), x[1], "%s allows" % [x[0]])
+
+
 func test_the_dry_run_knows_choices() -> void:
 	var reader = opened(ROLES)[0]
 	var dry = load(HOME + "story/dry_run.gd")

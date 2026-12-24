@@ -83,6 +83,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)) |
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
+| `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
@@ -106,6 +107,18 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - The value `difficulty` tells which level it is, so events, sums and `with` can ask for it: `{ "value": "difficulty", "equals": "hard" }`, `"with": { "difficulty": ["normal", "hard"] }`. No step can change it, and no value of your own can have this name.
 - `"difficulty": "none"` means that there is only normal. The same goes for players on both sides.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
+
+## Gods Eye View
+
+Whoever plays alone, or the host of a lobby, can change the running battle from above. **Every scenario allows it without saying so.** Not tried in the real game yet (December 2026).
+
+```json
+"gods_eye": ["units", "messages"]
+```
+
+- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
+- It is about fairness, not a lock: whoever has the file can change it.
+- In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
 
 ## Roles
 

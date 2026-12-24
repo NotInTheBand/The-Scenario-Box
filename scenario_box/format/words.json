@@ -1297,6 +1297,17 @@
     "unit_types": 60,
     "men_in_type": 12
   },
+  "gods_eye": {
+    "about": "Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `\"gods_eye\": \"no\"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.",
+    "parts": {
+      "units": { "menu": "Units", "says": "Bring in soldiers and vehicles, move them, heal them, take them away" },
+      "control": { "menu": "Control", "says": "Give orders to every unit, decide who leads it, and let the AI lead a side" },
+      "triggers": { "menu": "Triggers", "says": "Add events to the running mission, and start or stop them" },
+      "effects": { "menu": "Effects", "says": "Shells, smoke, fire and explosions" },
+      "messages": { "menu": "Messages", "says": "Messages, goals and marks for the players" }
+    },
+    "example": ["units", "messages"]
+  },
   "difficulty": {
     "about": "The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `\"difficulty\": \"none\"` leaves only that one, and so do players on both sides.",
     "levels": {

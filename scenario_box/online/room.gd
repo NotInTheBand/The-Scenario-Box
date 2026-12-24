@@ -841,6 +841,10 @@ func _role_name(seat: String) -> String:
 	return ""
 
 
+func host_name() -> String:
+	return _people.get(lobby.host(), {}).get("name", "") if role != "" else ""
+
+
 ## A picture of the scenario in this lobby, for the window.
 func reader():
 	return _reader

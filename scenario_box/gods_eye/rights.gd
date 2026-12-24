@@ -9,10 +9,11 @@ const PARTS := ["units", "control", "triggers", "effects", "messages"]     # as 
 var scenario_now := Callable()       # () -> the scenario that is being played, or {}
 var alone := func() -> bool: return true     # nobody else is in this battle
 var online                           # online/online.gd, or null
-var skirmish                         # gods_eye/skirmish.gd, once a battle that isn't ours is the stage
+var _mode                            # gods_eye/mode.gd. Its `skirmish` answers for a normal skirmish
 
 
 func setup(mode) -> void:
+	_mode = mode
 	scenario_now = mode.battle.scenario
 	alone = func() -> bool: return mode.alone.call()
 
@@ -27,9 +28,14 @@ static func allowed(scenario: Dictionary) -> Array:
 
 ## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now}
 func now() -> Dictionary:
-	if skirmish != null and skirmish.is_stage():
-		return skirmish.rights()
 	var out := {"on": false, "why": "", "may": [], "alone": true, "can_ask": false}
+	var skirmish = _mode.get("skirmish") if _mode != null else null
+	if skirmish != null and skirmish.is_here():
+		out.why = skirmish.why()
+		out.on = out.why == ""
+		out.may = PARTS.duplicate() if out.on else []
+		out.alone = alone.call()
+		return out
 	var scenario: Dictionary = scenario_now.call() if scenario_now.is_valid() else {}
 	if scenario.is_empty():
 		out.why = "Gods Eye View works in a running scenario."

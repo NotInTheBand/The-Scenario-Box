@@ -15,6 +15,7 @@ const MOST_WORDS := 120              # the game cuts a line there
 var look: RefCounted
 var tips: RefCounted                 # about our mod manager
 var roles: RefCounted                # roles.gd
+var eye: RefCounted                  # eye_room.gd: Gods Eye View
 var entries := []                    # what can be played, as on the Scenarios page
 var wanted := []                     # pack and scenario that were chosen on the page
 var blocked := ""                    # why there is no playing together at all
@@ -26,12 +27,13 @@ var _list := []
 var _chosen := 0                     # a lobby's number for Steam, never shown
 var _searching := false
 var _find := ""
-var _only := {"room": false, "no_password": false, "have": false}
+var _only := {"room": false, "no_password": false, "have": false, "no_eye": false}
 var _side_kind := 0                 # in KINDS
 var _sort := 0                      # in SORTS
 var _removing := -1                 # the number of the person whose removal waits for a second press
 var _picked := -1
 var _kind := "everyone"
+var _with_eye := false               # the new lobby has Gods Eye View from the start
 var _changing := false               # picking another scenario for a lobby that is open
 var _view := {}
 var _role := ""                      # whose page is open
@@ -41,6 +43,7 @@ var _opening := false
 var _leaving := false               # the host's second press on Leave is awaited
 var _note: Label
 var _write: LineEdit
+var _eye_seen := []                 # what the question about Gods Eye View was about
 
 
 func _ready() -> void:
@@ -159,7 +162,7 @@ func _shown() -> Array:
 	var out := _list.filter(func(l):
 		var text: String = (l.title + " " + l.host + " " + l.about).to_lower()
 		return Array(words).all(func(w): return w in text) \
-			and (not _only.room or (l.state == "open" and l.people < l.seats)) and (not _only.no_password or not l.locked) and (not _only.have or l.have) \
+			and (not _only.room or (l.state == "open" and l.people < l.seats)) and (not _only.no_password or not l.locked) and (not _only.have or l.have) and (not _only.no_eye or not l.get("eye", false)) \
 			and (_side_kind == 0 or l.versus == (KINDS[_side_kind] == "versus")))
 	# Those that can't be joined come last, whatever the order. Equal ones stay in Steam's order.
 	var place := {}
@@ -193,6 +196,8 @@ func _fill_list() -> void:
 			var facts := PackedStringArray([look.say("together.by", {"host": l.host}), look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), look.say("together.state." + l.state)])
 			if l.minutes > 0:
 				facts.insert(2, look.say("page.minutes", {"count": l.minutes}))
+			if l.get("eye", false):
+				facts.append(look.say("together.eye.title"))
 			var made := _row(l.title, "   ·   ".join(facts), look.WARN if not l.same_game else look.FAINT, "locked" if l.locked else "")
 			_name(made, "row%d" % l.lobby)
 			look.choose_row(made, l.lobby == _chosen)
@@ -248,6 +253,9 @@ func _lobby(box: Control, l: Dictionary) -> void:
 			box.add_child(look.gap(6))
 	if l.state != "open":
 		box.add_child(look.paragraph(look.say("together.runs"), 3, 14, look.SOFT))
+	if l.get("eye", false):
+		box.add_child(look.paragraph(look.say("together.eye.in_list"), 4, 14, look.SOFT))
+		box.add_child(look.gap(6))
 	box.add_child(look.paragraph(look.say("together.have" if l.have else "together.asks_first"), 3, 14, look.FAINT))
 	var needs: Array = l.get("needs", [])
 	if not needs.is_empty():
@@ -278,6 +286,7 @@ func _show_pick() -> void:
 	_note_in(foot)
 	if not _changing:
 		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
+		foot.add_child(_switch("together.eye.open_with", _with_eye, func(on: bool) -> void: _with_eye = on))
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
 	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
 	for i in can.size():
@@ -348,7 +357,7 @@ func _open() -> void:
 		return
 	_opening = true
 	note(look.say("together.opening"), true)
-	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind})
+	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind, "eye": _with_eye})
 
 
 # --- The lobby ----------------------------------------------------------------------------------------------
@@ -397,14 +406,19 @@ func _fill_room() -> void:
 	if not guests.is_empty() and not v.running:
 		counts.append(look.say("together.are_ready", {"ready": guests.filter(func(p): return p.ready and p.state == "ready").size(), "all": guests.size()}))
 	_parts.corner[0].text = "   ·   ".join(counts)
-	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, roles.chosen], func(box: Control) -> void: _people(box, v))
+	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("lines", v.lines, func(box: Control) -> void:
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
-	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in], func(box: Control) -> void:
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	# A new question may not hide above what was being read: whoever agrees has to have seen it.
+	var asks: bool = v.role == "guest" and not v.eye.on.is_empty() and (v.eye.mine == "" or v.eye.holds)
+	if asks and _eye_seen != v.eye.on:
+		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
+	_eye_seen = v.eye.on if asks else []
+	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
 			_name(other, "change")
@@ -413,22 +427,28 @@ func _fill_room() -> void:
 				_changing = true
 				_show_pick())
 			box.add_child(other)
-			var go: Button = look.button(look.say("together.start"), true)
+			var go: Button = look.button(look.say("together.start" if v.running or v.eye.missing.is_empty() else "together.eye.start_without"), true)
 			_name(go, "start")
 			go.disabled = v.running
 			go.pressed.connect(func() -> void:
 				note("")
 				said.emit({"m": "start_together"}))
 			box.add_child(go)
+		elif v.eye.holds:
+			var agree: Button = look.button(look.say("together.eye.agree_join"), true)
+			_name(agree, "eye_agree")
+			agree.pressed.connect(func() -> void: said.emit({"m": "eye_answer", "yes": true}))
+			box.add_child(agree)
 		elif v.can_go_in:
 			var back: Button = look.button(look.say("together.go_in"), true)
 			_name(back, "go_in")
 			back.pressed.connect(func() -> void: said.emit({"m": "go_in"}))
 			box.add_child(back)
 		else:
-			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready"), not v.ready)
+			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready" if v.eye.on.is_empty() else "together.eye.ready_with"), not v.ready)
 			_name(ready_, "ready")
-			ready_.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": not v.ready}))
+			ready_.disabled = v.door and not v.eye.on.is_empty()
+			ready_.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": not v.ready, "eye": not v.eye.on.is_empty()}))
 			box.add_child(ready_))
 	_fill_person()
 
@@ -605,6 +625,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	if v.door:
 		_say_with(box, "together.door", look.WARN, [["together.game_page", {"m": "game_page"}, true]])
 		return
+	if v.role == "guest":
+		eye.guest(box, v)
 	if not v.question.is_empty():
 		_question(box, v.question)
 	else:
@@ -628,6 +650,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 		_advice(box, v)
 	if not v.levels.is_empty():
 		roles.level(box, v)
+	if v.role == "host":
+		eye.host(box, v)
 	if v.role == "host" and not v.running and v.seats.size() > 1:
 		roles.who_picks(box, v)
 	_mods(box, v.mods)

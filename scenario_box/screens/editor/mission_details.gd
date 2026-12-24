@@ -145,6 +145,24 @@ func _yes_no(text: String, on: bool, done: Callable, yes := "yes", no := "no") -
 	_tall(text, parts.choice([[false, say(no)], [true, say(yes)]], on, done, true))
 
 
+# What the host may change from above while the mission runs.
+func _gods_eye(s: Dictionary) -> void:
+	var parts_: Dictionary = mission.words.get("gods_eye", {}).get("parts", {})
+	if parts_.is_empty():
+		return
+	var now: Variant = s.get("gods_eye", "yes")
+	var some: bool = now is Array
+	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
+		if (to == "some") != some or not some and to != now:
+			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys()), true))
+	for one in parts_ if some else {}:
+		var check: Button = parts.check(parts_[one].menu, one in now, func(on: bool) -> void:
+			var next: Array = parts_.keys().filter(func(p): return p in now and p != one or on and p == one)
+			desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
+		check.tooltip_text = parts_[one].says
+		_all.add_child(check)
+
+
 # --- The mission itself --------------------------------------------------------------------------
 
 func _mission() -> void:
@@ -160,6 +178,7 @@ func _mission() -> void:
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
 	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null), true))
+	_gods_eye(s)
 	for n in mission.all_of("sides"):
 		var side: Variant = mission.all_of("sides")[n]
 		var led: Variant = side.get("led_by") if side is Dictionary else null

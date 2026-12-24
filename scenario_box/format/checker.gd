@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "gods_eye"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -295,6 +295,8 @@ func _scenario(n: String) -> void:
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
+	if _s.has("gods_eye"):
+		_gods_eye()
 	if _s.has("desk"):
 		_desk(_s.desk)
 	for need in _list(_s.get("needs", []), "needs"):
@@ -417,6 +419,21 @@ func _sides_and_seats() -> void:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
+
+
+## What the host may change from above during the battle.
+func _gods_eye() -> void:
+	if _is(_s.gods_eye, "yes") or _is(_s.gods_eye, "no"):
+		return
+	if not _s.gods_eye is Array:
+		_say("error", "gods_eye", "This is \"yes\", \"no\", or a list of what is allowed, as in %s." % JSON.stringify(w.gods_eye.example))
+		return
+	if _s.gods_eye.is_empty():
+		_say("error", "gods_eye", "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
+	for i in mini(_s.gods_eye.size(), w.gods_eye.parts.size() + 1):
+		_known("gods_eye[%d]" % i, _s.gods_eye[i], w.gods_eye.parts, "part of Gods Eye View")
+	if _s.gods_eye.size() > w.gods_eye.parts.size():
+		_say("error", "gods_eye", "There are only %d parts. Name each once." % w.gods_eye.parts.size())
 
 
 ## What each level changes, for our side and for theirs.

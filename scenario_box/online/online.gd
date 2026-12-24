@@ -157,6 +157,11 @@ func is_host() -> bool:
 	return lobby.i_am_host()
 
 
+## What the others know the host by.
+func host_name() -> String:
+	return room.host_name()
+
+
 ## Whether the host may use Gods Eye View in this match: for gods_eye/rights.gd.
 func eye_rights() -> Dictionary:
 	return room.eye_rights()

@@ -18,6 +18,7 @@ const KEY := KEY_F6
 var look: RefCounted
 var portrait_script: GDScript
 var now := 0.0
+var below := 0.0            # room at the top that something else takes
 
 var _root: Control
 var _bottom: VBoxContainer
@@ -336,7 +337,7 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = 108
+	_notice.offset_top = 108 + below
 	_notice.custom_minimum_size.x = 420
 	_notice.add_child(look.paragraph(text, 3, 15, look.INK, 500))
 	_root.add_child(_notice)

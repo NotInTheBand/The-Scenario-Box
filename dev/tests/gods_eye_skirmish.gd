@@ -26,7 +26,7 @@ class Normal extends RefCounted:
 	func let_go() -> void: one = false
 	func open(number: int) -> void:
 		id = number
-		about = {"open": true, "here": true, "leads": true, "playing": false, "fits": true}
+		about = {"open": true, "here": true, "leads": true, "playing": false, "fits": true, "people": 3}
 
 
 class Se extends RefCounted:
@@ -77,6 +77,7 @@ var mode_: Mode
 func _initialize() -> void:
 	alone()
 	asked()
+	on_the_way()
 	nobody_asks()
 	not_for_us()
 	hostile()
@@ -167,6 +168,22 @@ func asked() -> void:
 	api.answer("yes", 2, 2)
 	s.let_go()
 	check(not normal.one and not api.wanted, "so does taking the mod out")
+
+
+func on_the_way() -> void:
+	anew()
+	normal.open(7)
+	wait(1)
+	s.want(true)
+	normal.about.merge({"open": false, "playing": true}, true)
+	normal.runs = "skirmish"
+	check(s.why() == s.WHY.not_all, "whoever hasn't joined yet counts, too")
+	api.answer("on", 0, 0)
+	check(s.why() == "", "it opens before they are there if they agreed")
+	api.answer("off", 0, 0)
+	normal.about.people = 1
+	api.se.online = true
+	check(s.why() == s.WHY.alone, "alone in a lobby: it says what to do")
 
 
 func nobody_asks() -> void:

@@ -21,6 +21,7 @@ const WHY := {
 	"elsewhere": "This match runs on another player's PC. Only that player could use Gods Eye View.",
 	"nobody_asks": "With others in the match, Gods Eye View needs everybody's yes. Defilade Mod Management asks them in the lobby, and it isn't at work here.",
 	"not_wanted": "With others in the match, Gods Eye View needs everybody's yes. Switch it on in the lobby next time, and they are asked.",
+	"alone": "A match from a lobby counts as online, also when nobody else is in it. To use Gods Eye View by yourself, start a skirmish from the main menu.",
 	"not_all": "Not everybody in this match has said yes to Gods Eye View.",
 	"second": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, let DefiladeSE run battles in a single process, then start again.",
 }
@@ -91,9 +92,14 @@ func why() -> String:
 			return WHY.three
 		"other":
 			return WHY.other
-	if normal.only_shown() and normal.lobby() != 0 and not normal.about_lobby().here:
+	var about: Dictionary = normal.about_lobby()
+	if normal.only_shown() and not about.is_empty() and not about.here:
 		return WHY.elsewhere
-	if _api == null or _api.is_online_mp():
+	# DefiladeSE calls a match online from the moment the first one has joined. Whoever is still on the way counts already.
+	var coming: bool = not about.is_empty() and about.people > 1 and _said.get("state") != "on"
+	if _api == null or _api.is_online_mp() or coming:
+		if not about.is_empty() and about.people < 2:
+			return WHY.alone
 		if _said.is_empty():
 			return WHY.nobody_asks
 		return WHY.not_wanted if not _wanted else WHY.not_all

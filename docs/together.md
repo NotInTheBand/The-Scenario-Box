@@ -125,7 +125,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
-6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
+6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. The same happens when more than 200 messages wait for one player. `story.gd` remembers what stays on whose screen, so that things which are over by then are taken away first. Until then their seat counts as empty.
 7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.

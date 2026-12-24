@@ -19,6 +19,7 @@ var name_of := Callable()            # (id) -> name
 
 var _on := false                     # the host is in there now
 var _used := false
+var _ever := false                   # the others have heard of it in this battle
 var _written := {}                   # places and people as everybody has them in their file
 var _next := 0.0
 var _told := {}                      # id -> the last list of units they can't lead
@@ -36,6 +37,7 @@ func begin(scenario: Dictionary) -> void:
 func end() -> void:
 	_on = false
 	_used = false
+	_ever = false
 	_written = {}
 	_next = 0.0
 	_told = {}
@@ -52,6 +54,7 @@ func showed(on: bool, used: bool) -> void:
 		return
 	_on = on
 	_used = used
+	_ever = true
 	if story.tells():
 		story.pass_on(_sign())
 
@@ -63,7 +66,7 @@ func _sign() -> Dictionary:
 ## What belongs to the whole picture for somebody who has just come in.
 func whole(id: int) -> Array:
 	_told.erase(id)                      # they get their list anew with the next tick
-	return [_sign()] if _on or _used else []
+	return [_sign()] if _ever else []
 
 
 ## `here`: id -> seat of everybody in the battle.

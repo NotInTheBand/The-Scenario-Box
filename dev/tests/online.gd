@@ -1117,7 +1117,7 @@ func test_story() -> void:
 	for x in [["orlov", true, "west"], ["hale", true, "west"], ["hale", false, "west"]]: h.pass_on({"m": "sign", "who": x[0], "on": x[1], "to": x[2], "soldier": 7})
 	h.tick_host(3.0, 6.5, [2, 3, 4]); sent.clear()
 	h.hear(2, {"m": "answer", "do": "here"}); h.hear(3, {"m": "answer", "do": "here"}); h.tick_host(0.1, 6.6, [2, 3, 4])
-	is_true(got.call(2) == ["stage", "goal", "sign"] and got.call(3) == ["stage"], "signs above people come with the picture, for their side: %s" % [sent])
+	is_true(got.call(2) == ["stage", "goal", "sign"] and got.call(3) == ["line_end", "stage"], "signs above people come with the picture, for their side: %s" % [sent])
 	is_true(sent.any(func(x): return x[0] == 2 and x[1].get("show", {}).get("soldier") == 7), "and say which soldier it is")
 	engine.clear()
 	h.hear(2, {"m": "answer", "do": "choice", "ask": 1.0, "choice": 2.0, "seat": "foe"}); h.hear(4, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
@@ -1168,10 +1168,17 @@ func test_story_too_much() -> void:
 	h.post = func(_to, m):
 		if way[0]: sent.append(m.show.m)
 		return way[0]
-	h.hear(2, {"m": "answer", "do": "here"}); h.pass_on({"m": "answered", "ask": 1, "choice": 1})
+	way[0] = true; h.hear(2, {"m": "answer", "do": "here"})
+	h.pass_on({"m": "ask", "ask": 1, "text": "Left?", "choices": ["Yes"]}); h.pass_on({"m": "sign", "who": "orlov", "on": true, "to": "everyone"}); h.pass_on({"m": "sign", "who": "orlov", "on": true, "to": "west"})
+	h.tick_host(0.1, 4.0, [2]); way[0] = false; sent.clear()
+	h.pass_on({"m": "answered", "ask": 1, "choice": 1})
 	for k in 300: h.pass_on({"m": "card", "text": "x"})
 	way[0] = true; h.tick_host(0.1, 5.0, [2])
 	is_true(sent.size() < 210 and sent.count("answered") == 1 and sent.count("goal") == 1, "%d: %s" % [sent.size(), sent.slice(0, 4)])
+	h.pass_on({"m": "sign", "who": "orlov", "on": false, "to": "west"}); sent.clear(); h.tick_host(0.1, 6.0, [2])
+	is_true(not "sign" in sent, "a sign stays while there is one for everyone")
+	h.pass_on({"m": "sign", "who": "orlov", "on": false, "to": "everyone"}); h.tick_host(0.1, 7.0, [2])
+	is_true(sent == ["sign"], "and goes with the last one")
 
 
 func test_story_from_strangers() -> void:
@@ -1424,3 +1431,67 @@ func test_eye_hostile_calls() -> void:
 	for i in 100: e.story.hear(2, {"m": "answer", "do": "call", "call": "help"})
 	is_true(heard_.size() in range(1, 5), "a guest who calls without end is heard %d times" % heard_.size())
 	free_eyes(e)
+
+
+# Whatever happens in whatever order, while players drop out, come back and hear late: in the end everybody's screen shows
+# what the host's battle says.
+func test_eye_storm() -> void:
+	for lap in 12:
+		seed(lap)
+		all = {}
+		var e := eyes([2, 3]); var goals := {}; var signs := {}
+		e.story.picture = func(): return goals.values()
+		var out := {2: false, 3: false}
+		for c in all.values(): c.lobby.slow = [[0.05, 0.3], [0.5, 1.5], [1.0, 3.0]][lap % 3]
+		for k in 150:
+			match randi() % 10:
+				0: e.eye.showed(randf() < 0.5, k > 20)
+				1, 2:
+					var n := "eye_goal_%d" % (randi() % 6)
+					var m := {"m": "goal", "to": "everyone", "goal": n, "state": ["open", "done", "gone"].pick_random(), "text": "Text %d" % k}
+					if m.state == "gone": goals.erase(n)
+					else: goals[n] = m
+					e.story.pass_on(m)
+				3:
+					var n := "eye_person_%d" % (randi() % 4)
+					signs[n] = randf() < 0.5
+					e.story.pass_on({"m": "sign", "to": "everyone", "who": n, "on": signs[n], "soldier": 5})
+				4, 5: e.battle.off[e.host.room.seat_of([2, 3].pick_random())] = {"men": range(randi() % 50, 60, 1 + randi() % 3), "vehicles": [randi() % 9]}
+				6:
+					for i in 260 if randf() < 0.3 else 5: e.story.pass_on({"m": "card", "to": "everyone", "text": "many words ".repeat(20)})
+				7:
+					var id: int = [2, 3].pick_random(); var g: Dictionary = e.guests[id]
+					if out[id]:
+						g.seen.clear(); g.story.begin(e.battle.s, HOST); g.eye.begin(e.battle.s); g.computer.room.running = true; g.computer.room.notes.begin_guest(HOST)
+						run_eyes(e, 0.5); g.story.here()
+					else: g.computer.room.match_over()
+					out[id] = not out[id]
+				8: run_eyes(e, randf() * 2.0)
+				9:                                       # not sure whether everything came
+					var id: int = [2, 3].pick_random()
+					if not out[id]: e.guests[id].story.here()
+			if randf() < 0.5: run_eyes(e, 0.1)
+		for id in out:
+			if out[id]:
+				var g: Dictionary = e.guests[id]
+				g.seen.clear(); g.story.begin(e.battle.s, HOST); g.eye.begin(e.battle.s); g.computer.room.running = true; g.computer.room.notes.begin_guest(HOST); run_eyes(e, 0.5); g.story.here()
+		run_eyes(e, 90.0)
+		for id in e.guests:
+			var g: Dictionary = e.guests[id]; var now := {"goals": {}, "signs": {}, "eye": {"on": false, "used": false}}
+			for m in g.seen:
+				match m.m:
+					"goal":
+						if m.state == "gone": now.goals.erase(m.goal)
+						else: now.goals[m.goal] = [m.state, m.text]
+					"sign": now.signs[m.who] = m.on
+					"eye": now.eye = {"on": m.on, "used": m.used}
+			var should := {}
+			for n in goals: should[n] = [goals[n].state, goals[n].text]
+			var who := "lap %d, player %d: " % [lap, id]
+			is_true(now.goals == should, who + "goals %s, not %s" % [now.goals, should])
+			is_true(signs.keys().all(func(n): return now.signs.get(n, false) == signs[n]), who + "signs %s, not %s" % [now.signs, signs])
+			is_true(now.eye == {"on": e.eye._on, "used": e.eye._used}, who + "the host is in there %s" % [now.eye])
+			var off: Dictionary = e.battle.not_theirs(e.host.room.seat_of(id)); var got: Dictionary = g.eye.not_mine()
+			is_true(got.get("men", []) == off.men and got.get("vehicles", []) == off.vehicles, who + "led by others: %s, not %s" % [got, off])
+		free_eyes(e)
+		for c in all.values(): c.room.leave()

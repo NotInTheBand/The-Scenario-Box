@@ -1671,7 +1671,7 @@
   "eye.trigger.on": "Einschalten",
   "eye.trigger.on.tip": "Ab jetzt kann es geschehen",
   "eye.trigger.off": "Ausschalten",
-  "eye.trigger.off.tip": "Es kann erst wieder geschehen, wenn du es einschaltest. Was gerade läuft, läuft weiter",
+  "eye.trigger.off.tip": "Es kann erst wieder geschehen, wenn du es einschaltest. Ein Countdown endet. Was sonst gerade läuft, läuft weiter",
   "eye.trigger.go": "Hinfliegen",
   "eye.trigger.go.tip": "Führt die Kamera dorthin, wo er wartet.",
   "eye.trigger.change": "Ändern",

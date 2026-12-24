@@ -397,7 +397,7 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 		"order":
 			for n in who:
 				var step := {"order": n}
-				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread"]:
+				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread", "quiet"]:
 					if action.has(key):
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":

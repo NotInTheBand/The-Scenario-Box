@@ -2179,6 +2179,32 @@ func _writing_a_script() -> void:
 	await write.call("wait(8", "wait(8)")
 	ok("two changes at different triggers both stay", mission.entry("events.riker_dead").do == [{"wait": "0:33"}] and mission.entry("events.pause").do == [{"wait": "0:08"}])
 
+	# Another order in that text is another order in the mission, and nothing else.
+	var before: Dictionary = mission.all_of("events").duplicate(true)
+	var last: String = before.keys()[-1]
+	var from: int = code.text.find("event(\"%s\"" % last)
+	var first: int = code.text.find("event(\"")
+	ok("the last trigger isn't the first", first >= 0 and from > first)
+	code.text = code.text.substr(0, first) + code.text.substr(from).strip_edges() + "\n\n" + code.text.substr(first, from - first)
+	view._typed()
+	await t._wait(1.0)
+	ok("a trigger moved in the text is moved in the mission", mission.all_of("events").keys() == [last] + before.keys().slice(0, -1) and mission.all_of("events") == before)
+	edits.undo()
+	ok("and undo puts it back", mission.all_of("events").keys() == before.keys() and mission.all_of("events") == before)
+	await t._wait(0.2)
+
+	# A trigger with more steps than the nodes draw says so.
+	await alone.call("long", {"when": {"dead": "riker"}, "do": range(320).map(func(_i: int) -> Dictionary: return {"wait": "0:05"})})
+	sheet.show_as("nodes")
+	await t._wait(0.3)
+	ok("nodes that leave steps out say so", w._hint.text.contains("300"))
+	desk.choose(["events.pause"])
+	await t._wait(0.2)
+	ok("and only then", not w._hint.text.contains("300"))
+	sheet.show_as("script")
+	mission.remove(["events.long"])
+	await t._wait(0.2)
+
 	# What a campaign remembers is known here, too.
 	desk.choose(["events.pause"])
 	await t._wait(0.2)

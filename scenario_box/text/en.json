@@ -1124,6 +1124,7 @@
   "map.nodes.unknown": "Unknown",
   "map.nodes.tidy": "Tidy up",
   "map.nodes.tidy_tip": "Puts every card back to where it belongs by itself",
+  "map.nodes.too_many": "This trigger is too long to show as nodes. Only its first {count} steps are here; the sentences and the script show all of them.",
   "map.nodes.ran": "it ran",
   "map.nodes.on": "turned on",
   "map.nodes.circle": "That would go round in a circle. Use \"do several times\" for that.",

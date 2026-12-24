@@ -5,13 +5,18 @@ extends CanvasLayer
 const UP := 16.0                 # pixels between the men and their sign
 const GAP := 2.0
 const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
-const GONE := Color(0.45, 0.45, 0.45)
 
 var camera: Camera3D
 var symbols: RefCounted          # screens/editor/symbols.gd
 var look: RefCounted             # screens/look.gd
 
+var frame := Rect2():            # the rectangle that is being drawn, or none
+	set(value):
+		frame = value
+		_board.queue_redraw()
+
 var _all := []
+var _words := []
 var _hint := {}
 var _board := Control.new()
 
@@ -27,8 +32,12 @@ func _init() -> void:
 
 
 ## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale"}]. Every frame.
-func put(list: Array) -> void:
+## `words`: [{"at": Vector3, "text"}], names on the ground.
+func put(list: Array, words := []) -> void:
 	_all = []
+	_words = words.filter(func(x: Dictionary) -> bool: return not camera.is_position_behind(x.at))
+	for x in _words:
+		x["spot"] = camera.unproject_position(x.at)
 	var window := get_viewport().get_visible_rect()
 	for x in list:
 		if camera.is_position_behind(x.at):
@@ -65,7 +74,14 @@ func at(mouse: Vector2) -> String:
 	return ""
 
 
+## The ids of all signs in a frame.
+func inside(box: Rect2) -> Array:
+	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center())).map(func(x: Dictionary) -> String: return x.id)
+
+
 func _draw() -> void:
+	for x in _words:
+		_write(x.spot, x.text, 12, 0.5)
 	for i in range(_all.size() - 1, -1, -1):
 		var x: Dictionary = _all[i]
 		var box: Rect2 = x.box
@@ -82,6 +98,9 @@ func _draw() -> void:
 			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), 11, 1.0)
 		if x.get("chosen", false) or x.get("over", false) or x.get("named", false):
 			_write(Vector2(box.get_center().x, box.position.y - 11.0), str(x.get("text", "")), 13, 0.5)
+	if frame.has_area():
+		_board.draw_rect(frame, Color(1, 1, 1, 0.12))
+		_board.draw_rect(frame, Color(1, 1, 1, 0.9), false, 1.5)
 	if not _hint.is_empty():
 		_write(_hint.at + Vector2(20.0, 22.0), _hint.text, 13, 0.0, Color("8c1f14") if _hint.bad else symbols.INK)
 

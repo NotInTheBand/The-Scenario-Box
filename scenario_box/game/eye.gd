@@ -45,9 +45,11 @@ func look(at: Vector2, facing := NAN, away := 45.0) -> void:
 
 
 ## The same, but it flies there. The direction stays.
-func go(at: Vector2, away := NAN) -> void:
+func go(at: Vector2, away := NAN, at_once := false) -> void:
 	_with = Callable()
 	_to = _inside(_on_ground(at) - _way(true) * (distance() if is_nan(away) else away))
+	if at_once:
+		position = _to
 
 
 ## Begins with the picture that another camera shows: `wide` metres from top to bottom around a point on the ground.
@@ -85,6 +87,19 @@ func from_above() -> void:
 	var away := clampf(distance(), 60.0, high - LOW)
 	_with = Callable()
 	_pitch_to = deg_to_rad(TOP)
+	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+func is_from_above() -> bool:
+	return _pitch_to < deg_to_rad(-80.0)
+
+
+## Leans up or down around what is in the middle of the picture. Degrees.
+func tilt(to: float) -> void:
+	var at := aim()
+	var away := distance()
+	_with = Callable()
+	_pitch_to = deg_to_rad(to)
 	_to = _inside(_on_ground(at) - _way(true) * away)
 
 

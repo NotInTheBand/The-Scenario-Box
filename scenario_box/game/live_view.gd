@@ -658,12 +658,15 @@ func _go_to_group(n: String) -> void:
 
 ## Where somebody has just been lost. Again and again, it goes through the others.
 func to_the_fight() -> bool:
-	var last := _fire.merged(_hit, true)          # where somebody fell counts more than where shots fall
-	var there: Array = (_hit if not _hit.is_empty() else _fire).keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
+	var now := Time.get_ticks_msec()
+	# Where somebody fell just now counts more than where shots fall, but a loss of long ago doesn't.
+	var last := _fire.duplicate()
+	for n in _hit:
+		last[n] = maxi(last.get(n, 0), _hit[n] + (RECENT if now - _hit[n] < RECENT else 0))
+	var there: Array = last.keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
 	if there.is_empty():
 		return false
 	there.sort_custom(func(a: String, b: String) -> bool: return last[a] > last[b])
-	var now := Time.get_ticks_msec()
 	there = there.filter(func(n: String) -> bool: return n == there[0] or now - last[n] < RECENT)
 	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
 	_fight = {"who": there[next], "when": now}

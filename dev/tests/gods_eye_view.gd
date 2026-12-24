@@ -57,6 +57,7 @@ class Field extends RefCounted:
 	func is_open() -> bool: return g != null
 	# No models here, so the view has to get along without see-through men and vehicles.
 	func missing(needs, _b, _c) -> Array: return needs.keys().filter(func(n: String) -> bool: return n in ["ui/stance_ghosts.gd", "vehicles/vehicle.gd"])
+	func script(_path: String) -> GDScript: return null          # no scopes and no drones either
 	func is_man(u) -> bool: return not u.has_meta(&"hull")
 	func there(units: Array) -> Array: return units.filter(func(u): return is_instance_valid(u))
 	func flat(p: Vector3) -> Vector2: return Vector2(p.x, p.z)

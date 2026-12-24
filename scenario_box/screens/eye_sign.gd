@@ -26,6 +26,8 @@ var _box: Control
 var _on := false                     # the host is up there
 var _state := ""                     # what is asked or said: "", "asked", "offer", "waiting", "note"
 var _turn := 0
+var _commander := false              # the host has asked whether an AI may command
+var _asked := {}                     # what the lobby said about it as it was put on the screen
 var _had := false                    # they have agreed to what this battle has, or had
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
@@ -50,7 +52,12 @@ func show_sign(on: bool) -> void:
 ## `eye`: as in the view of the lobby (room.gd). What to do about it depends on who sits here.
 func news(eye: Dictionary, is_host: bool) -> void:
 	if is_host:
-		if _state == "waiting" and eye.in_match != "asked":
+		if eye.in_match == "asked":
+			_commander = "commander" in eye.on
+		elif _state == "waiting" and _commander and eye.in_match == "on":
+			var led: bool = "commander" in eye.on
+			_say(look.say("eye_sign.commander_yes" if led else "eye_sign.commander_no"), look.GOOD if led else look.WARN)
+		elif _state == "waiting":
 			_say(look.say("eye_sign.all_agree", {"key": key_name}) if eye.in_match == "on" else look.say("eye_sign.not_all"), look.GOOD if eye.in_match == "on" else look.WARN)
 		return
 	var before := _agreed
@@ -62,6 +69,8 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	if _state == "mine" and not _agreed or _state == "again" and not _took_back:
 		_state = ""
 		_fill()
+	if _state != "asked":
+		_asked = eye
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
@@ -137,13 +146,15 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		all.add_child(look.gap(4))
 		match _state:
 			"asked":
-				all.add_child(look.paragraph(look.say("eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
+				all.add_child(look.paragraph(look.say("eye_sign.ask_more" if eye.get("more", false) else "eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
-				room.list(look, all, eye.on)
+				# What they would add comes first. The rest is there for those who have only just come.
+				var parts: Array = eye.on.filter(func(p): return p == "commander") + eye.on.filter(func(p): return p != "commander")
+				room.list(look, all, parts if eye.get("more", false) else eye.on)
 				all.add_child(look.gap(6))
 				all.add_child(room.plays(look, eye, host))
 				all.add_child(look.gap(6))
-				all.add_child(look.paragraph(look.say("eye_sign.silence"), 6, 13, look.FAINT))
+				all.add_child(look.paragraph(look.say("eye_sign.silence_more" if eye.get("more", false) else "eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
 				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
@@ -184,7 +195,7 @@ func _answer(message: Dictionary) -> void:
 	_fill()
 	if message.is_empty():
 		return
-	said.emit(message)
+	said.emit(room.to(message, _asked) if message.get("yes") == true else message)
 	if before == "mine" and message.m == "eye_answer":
 		_agreed = false
 		_took_back = true

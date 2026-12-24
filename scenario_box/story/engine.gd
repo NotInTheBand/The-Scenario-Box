@@ -3735,6 +3735,15 @@ func _live_again(live: Dictionary) -> void:
 	_live_ready()
 
 
+## What the host has under way, apart from triggers: [[all steps, which one now]].
+func live_under_way() -> Array:
+	var out := []
+	for run in _m.runs if not _m.is_empty() else []:
+		if _m.live.now.has(run.event) and not run.stack.is_empty():
+			out.append([_m.live.now[run.event], maxi(0, int(run.stack[0].pc) - 1)])
+	return out
+
+
 func _ready_now(steps: Array) -> Dictionary:
 	return {"when": {}, "do": _ready_steps(steps), "fixed": true, "rest": INF, "most": 1, "stays": 0.0, "times": false}
 

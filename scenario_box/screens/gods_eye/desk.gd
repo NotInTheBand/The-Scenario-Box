@@ -73,11 +73,11 @@ func _ready() -> void:
 	_calls.look = look
 	_calls.kit = kit
 	_calls.said.connect(_say_on)
-	_calls.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_calls.offset_left = _wide() + GAP * 2
-	_calls.offset_right = -_wide() - GAP * 2
-	_calls.offset_top = TOP + GAP
-	add_child(_calls)
+	_high.add_child(_calls)
+	if not flat:
+		_high.minimum_size_changed.connect(func() -> void:
+			var high := _high.get_combined_minimum_size().y
+			panel.covers_top.emit(TOP + GAP * 2 + high if high > 0.0 else 0.0))
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -206,7 +206,16 @@ func _place_did() -> void:
 	var to: VBoxContainer = _high if size.y < LOW * look.big and _left.anchor_bottom > 0.0 else _low
 	if _did.get_parent() != to:
 		_did.reparent(to, false)
-		to.move_child(_did, 0)
+		if to == _low:                     # at the top it comes last, so that it pushes no button away from under the mouse
+			to.move_child(_did, 0)
+
+
+# One line where it fits, or else several.
+func _fit_did() -> void:
+	var most: float = size.x + _low.offset_right - _low.offset_left - 28.0 - (_did_undo.get_combined_minimum_size().x + 12.0 if _did_undo.visible else 0.0)
+	var need := _did_label.get_theme_font("font").get_string_size(_did_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _did_label.get_theme_font_size("font_size")).x + 4.0
+	_did_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if need > most else TextServer.AUTOWRAP_OFF
+	_did_label.custom_minimum_size.x = maxf(most, 80.0) if need > most else 0.0
 
 
 # Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
@@ -240,6 +249,7 @@ func _arrange() -> void:
 	_high.offset_right = -right
 	bar.fit(size.x, size.x - left - right)
 	_place_did()
+	_fit_did()
 
 
 # --- What there is -----------------------------------------------------------------------------
@@ -273,6 +283,7 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
 	_did_left = DID * look.pace * (1.0 if good else 1.8)
+	_fit_did()
 	_did.reset_size()
 	_did.show()
 
@@ -464,6 +475,7 @@ func show_corner(yes: bool) -> void:
 	var ground := _ground
 	_ground.view.draw_over = func(on: Control) -> void:
 		ground.draw_dots(on)
+		ground.draw_calls(on, picture)
 		camera.call(on)
 	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
 	add_child(_corner)
@@ -482,6 +494,11 @@ func let_go_of_keys() -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus != null and is_ancestor_of(focus):
 		focus.release_focus()
+
+
+func hand_is_full() -> void:
+	if not _is_writing():
+		let_go_of_keys()
 
 
 func _is_writing() -> bool:
@@ -534,6 +551,9 @@ func _key(event: InputEventKey) -> bool:
 		return true
 	if _is_writing():
 		return false
+	# "Where I look" has the keys while a trigger waits for its place. Whoever wants to look somewhere else first just flies there.
+	if not flat and not ctrl and not event.alt_pressed and hand.held.get("a") == "pick" and code in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		let_go_of_keys()
 	var in_panels := get_viewport().gui_get_focus_owner() != null
 	var who: Array = hand.chosen
 	if ctrl:
@@ -573,7 +593,11 @@ func _key(event: InputEventKey) -> bool:
 			return true
 		return false
 	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
-		panel.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		var there: Dictionary = hand.pointed
+		# Whoever plays without a mouse, and hasn't flown anywhere yet, points at nothing. They mean the middle.
+		if not flat and not there.get("at") is Array and there.get("who", "") == "":
+			there = there.merged({"at": panel.where().get("at")}, true)
+		panel.hear(there.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
 		return true
 	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false
@@ -632,6 +656,8 @@ func find() -> void:
 	hide_panels(false)
 	if not _tab in ["bring", "here"]:
 		open_tab("bring")
+	_left_first = true
+	_arrange()
 	if tabs[_tab].visible:
 		tabs[_tab].search.grab_focus()
 		tabs[_tab].search.select_all()

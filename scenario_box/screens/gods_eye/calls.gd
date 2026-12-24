@@ -24,7 +24,10 @@ func _ready() -> void:
 func show_calls(others: Dictionary) -> void:
 	var now: Array = others.get("calls", []).duplicate()
 	now.sort_custom(func(a, b): return a.ago < b.ago)
-	var rows := now.slice(0, MOST).map(func(c): return [c.who, _name(c), c.has("at"), false])
+	# The newest ones, but a new one below the others, so that no button moves away from under the mouse.
+	now = now.slice(0, MOST)
+	now.reverse()
+	var rows := now.map(func(c): return [c.who, _name(c), c.has("at"), false])
 	for who in _quiet:
 		rows.append([who, _quiet[who].name, false, true])
 	if rows == _shown:

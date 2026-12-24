@@ -165,7 +165,7 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 	if given == 0:
 		return _no(whys[0] if not whys.is_empty() else "Nobody of them can do that now.")
 	var text := "%s: %s" % [_named(who) if whys.is_empty() else "%d of %d groups" % [given, who.size()], _in_words(order, queue)]
-	return {"ok": true, "made": got.made, "undo": got.undo + undo, "text": text + ("" if whys.is_empty() else ". " + str(whys[0]))}
+	return {"ok": true, "made": got.made, "undo": _back_from(got, undo), "text": text + ("" if whys.is_empty() else ". " + str(whys[0]))}
 
 
 # Where a group holds, or else where it is.
@@ -190,6 +190,30 @@ func act_clear_queue(action: Dictionary) -> Dictionary:
 	if undo.is_empty():
 		return _no("Nothing was waiting behind their orders.")
 	return {"ok": true, "made": [], "undo": undo, "text": "%s: nothing more after this order" % _named(got.who)}
+
+
+## Takes one order out of what waits, or with `back` puts it there again. It is the one with `behind` orders behind it: counted
+## from the end, because the next one may begin while the host is still pointing at it.
+func act_unqueue(action: Dictionary) -> Dictionary:
+	var got := _groups_in(action)
+	if got.has("why"):
+		return _no(got.why)
+	var behind := maxi(int(action.behind), 0)
+	var undo := []
+	var last := {}
+	for n in got.who:
+		var queue: Array = _of[n].queue if _of.has(n) else []
+		if action.has("back"):
+			if action.back.get("do") is String and _of.has(n) and queue.size() < MOST_IN_QUEUE:
+				last = action.back
+				queue.insert(maxi(queue.size() - behind, 0), last.duplicate(true))
+				undo.append({"a": "unqueue", "who": [n], "behind": behind})
+		elif behind < queue.size():
+			last = queue.pop_at(queue.size() - 1 - behind)
+			undo.append({"a": "unqueue", "who": [n], "behind": behind, "back": last})
+	if undo.is_empty():
+		return _no("It has nothing left to wait behind." if action.has("back") else "That order isn't waiting any more.")
+	return {"ok": true, "made": [], "undo": undo, "text": "%s: %s" % [_named(got.who), _in_words(last, true) if action.has("back") else "won't do that any more"]}
 
 
 # Instead of whatever they are doing.
@@ -417,7 +441,7 @@ func act_players(action: Dictionary) -> Dictionary:
 			return _no(why)
 		for x in undo:
 			_remember(x.who[0], "players", x.on and not action.on)
-	return {"ok": true, "made": got.made, "undo": got.undo + undo, "text": "" if undo.is_empty() and got.undo.is_empty() else "%s: players can%s control %s" % [_named(got.who), "" if action.on else "'t", "it" if got.who.size() == 1 else "them"]}
+	return {"ok": true, "made": got.made, "undo": _back_from(got, undo), "text": "" if undo.is_empty() and got.undo.is_empty() else "%s: players can%s control %s" % [_named(got.who), "" if action.on else "'t", "it" if got.who.size() == 1 else "them"]}
 
 
 ## `order` may stand in it: what they go on with. Undo uses that.
@@ -456,7 +480,7 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		return _no(whys[0])
 	var whose := "led by the players again" if seat == "" else "led by %s now" % _text(mode.battle.scenario().seats[seat].get("name", seat))
 	# No action makes a group everybody's again.
-	var back = null if everybodys else got.undo + undo
+	var back = null if everybodys else _back_from(got, undo)
 	return {"ok": true, "made": got.made, "undo": back, "text": "%s: %s" % [_named(got.who), {"player": whose, "ai": "led by the AI",
 		"story": "does only what you say", "frozen": "frozen"}[to]] + ("" if whys.is_empty() else ". " + whys[0])}
 
@@ -734,7 +758,7 @@ func about(n: String) -> Dictionary:
 		order = {"do": "wait", "seconds": ceilf(mine.wait)}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": mine.get("queue", []).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by),
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by),
 		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
 
 
@@ -763,10 +787,13 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "You gave it to the AI"
 	if now.owner == "ai":
 		return "The AI leads it, as the scenario says"
+	var barred: bool = now.players is bool and not now.players
 	if not mine.is_empty():
+		if barred and mine.back == "player":
+			return "Does what you told it, and then waits for you"
 		return "Does what you told it" + {"player": ", and then goes back to its player", "ai": ", and then the AI leads it again"}.get(mine.back, "")
 	if now.owner == "player":
-		return "A player leads it"
+		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
 		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
 	if not now.order.is_empty():
@@ -859,16 +886,21 @@ func _groups_in(action: Dictionary) -> Dictionary:
 	var made := []
 	var undo := []
 	if not single.is_empty():
-		var got: Dictionary = mode.units.act_split({"a": "split", "who": single})
-		if not got.get("ok", false):
-			return {"why": str(got.get("why", "They can't be told anything on their own."))}
-		made = got.get("made", [])
-		undo = got.undo if got.get("undo") is Array else []
-		who.append_array(made if not made.is_empty() else got.get("who", []))
+		var got: Dictionary = mode.units.as_groups(single)
+		if got.has("why"):
+			return {"why": got.why}
+		made = got.made
+		undo = got.undo
+		who.append_array(got.who.filter(func(n): return not n in who))
 	var here := who.filter(func(n): return _about(n).get("is") == "here")
 	if here.is_empty():
 		return {"why": "Choose somebody first." if who.is_empty() else "\"%s\" isn't on the field." % _title(who[0])}
 	return {"who": here, "made": made, "undo": undo}
+
+
+# Whoever was set apart for this goes back into their group, and does what it does. There is nothing else to take back for them.
+static func _back_from(got: Dictionary, undo: Array) -> Array:
+	return undo.filter(func(x): return not x.get("who", [""])[0] in got.made) + got.undo
 
 
 # The order in an action, with the names that a scenario has. The story's own check looks at the rest.
@@ -987,7 +1019,7 @@ func _as_action(n: String, step: Dictionary, queue: bool) -> Dictionary:
 	var out := {"a": "order", "who": [n]}.merged(step)
 	if step.get("place") is Array:
 		out.erase("place")
-		out["at"] = step.place
+		out["at"] = step.place.slice(0, 2)          # how near is near enough may stand behind it
 	if queue:
 		out["queue"] = true
 	return out
@@ -1011,6 +1043,8 @@ func _place(n: String) -> Vector2:
 
 func _title(n: String) -> String:
 	var e: Dictionary = mode.battle.scenario().groups.get(n, {})
+	if mode.units != null and mode.units.has_method("called"):
+		return mode.units.called(n)
 	if e.has("name"):
 		return _text(e.name)
 	if e.get("units", []).is_empty():        # was there before us, in a skirmish

@@ -368,6 +368,11 @@ func _eye() -> void:
 	said.clear()
 	_press_on("together.open_now")
 	_check("a lobby with it from the start", said.size() == 1 and said[0].eye)
+	screens.close_together()
+	screens.show_together(_entries())
+	_press_on("together.open")
+	await _wait(0.1)
+	_check("the next lobby is opened the same way", _button("together.eye.open_with").button_pressed)
 	var v := _view("host")
 	v.advice = []
 	screens.tell_together({"m": "room", "view": v})
@@ -391,7 +396,19 @@ func _eye() -> void:
 	said.clear()
 	_press_on("eye_effects")
 	_press_on("eye_off")
+	_press_on("eye_commander")
+	_check("an AI is added by itself", said.pop_back().parts == v.eye.may + ["commander"])
 	_check("less, or nothing", said == [{"m": "eye_parts", "parts": ["units", "control", "triggers", "messages"]}, {"m": "eye_parts", "parts": []}])
+	v = v.duplicate(true)
+	v.eye.on = v.eye.may + ["commander"]
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_scroll_to("eye_commander")
+	await _shot("22b-eye-host-ai")
+	said.clear()
+	_press_on("eye_effects")
+	_press_on("eye_commander")
+	_check("the host reads what an AI may do, and can take it out", said == [{"m": "eye_parts", "parts": ["units", "control", "triggers", "messages", "commander"]}, {"m": "eye_parts", "parts": v.eye.may}] and _shows(words["together.eye.does.commander"]))
 	v = v.duplicate(true)
 	v.eye.on = ["units"]
 	v.eye.missing = []
@@ -408,6 +425,7 @@ func _eye() -> void:
 	_check("a scenario that forbids it", _shows(words["together.eye.not_here"]) and _button("eye_on") == null)
 	v = _view("guest")
 	v.eye.on = ["units", "control", "triggers", "effects", "messages"]
+	v.eye.question = "3.truck"
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("23-eye-guest")
 	_nothing_cut()
@@ -415,7 +433,7 @@ func _eye() -> void:
 	said.clear()
 	_press_on("ready")
 	_press_on("ready_without")
-	_check("ready with it or without it", said == [{"m": "ready_mark", "on": true, "eye": true}, {"m": "ready_mark", "on": true, "eye": false}])
+	_check("ready with it or without it", said == [{"m": "ready_mark", "on": true, "eye": true, "to": "3.truck"}, {"m": "ready_mark", "on": true, "eye": false, "to": "3.truck"}])
 	v = v.duplicate(true)
 	v.eye.again = true
 	screens.tell_together({"m": "room", "view": v})
@@ -435,7 +453,7 @@ func _eye() -> void:
 	await _shot("25-eye-late")
 	said.clear()
 	_press_on("eye_agree")
-	_check("whoever comes later is asked first", said == [{"m": "eye_answer", "yes": true}] and _button("go_in") == null)
+	_check("whoever comes later is asked first", said == [{"m": "eye_answer", "yes": true, "to": "3.truck"}] and _button("go_in") == null)
 	screens.tell_together({"m": "out", "text": ""})
 
 
@@ -464,7 +482,7 @@ func _eye_in_battle() -> void:
 	screens.show({"m": "eye", "on": false, "used": true})
 	await _wait(0.1)
 	_check("and gone afterwards", not _shows("Mira is using Gods Eye View"))
-	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
+	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "question": "4.truck", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
 	screens.tell_eye(asked, false)
 	screens.tell_briefly(words["eye.not_yours"])
 	await _shot("27-eye-asked")
@@ -474,7 +492,7 @@ func _eye_in_battle() -> void:
 	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and _shows("Mira also plays for East") and get_viewport().gui_get_focus_owner() == null)
 	said.clear()
 	await _key(KEY_F7)
-	_check("the key says yes, once", said == [{"m": "eye_answer", "yes": true}] and _button("eye_yes") == null)
+	_check("the key says yes, once", said == [{"m": "eye_answer", "yes": true, "to": "4.truck"}] and _button("eye_yes") == null)
 	screens.tell_eye(asked.merged({"mine": "yes"}, true), false)
 	await _key(KEY_F7)
 	_check("and is free again afterwards", said.size() == 1)
@@ -510,7 +528,7 @@ func _eye_in_battle() -> void:
 	await _shot("31-eye-taken-back")
 	said.clear()
 	await _key(KEY_F7)
-	_check("and give it again with the key", said == [{"m": "eye_answer", "yes": true}] and _button("eye_yes") == null)
+	_check("and give it again with the key", said == [{"m": "eye_answer", "yes": true, "to": "4.truck"}] and _button("eye_yes") == null)
 	screens.tell_eye(on, false)
 	await _key(KEY_F7)
 	_check("then the card is as before", _button("eye_call") != null)
@@ -519,6 +537,14 @@ func _eye_in_battle() -> void:
 	said.clear()
 	_press_on("eye_no")
 	_check("or no", said == [{"m": "eye_answer", "yes": false}])
+	screens.tell_eye(on, false)
+	var ai := asked.merged({"on": ["units", "control", "triggers", "effects", "messages", "commander"], "more": true}, true)
+	screens.tell_eye(ai, false)
+	await _shot("32-eye-asked-ai")
+	_nothing_cut()
+	_check("asked for an AI on top, and what a no means", _shows("Mira would like to let an AI command") and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]))
+	_press_on("eye_no")
+	screens.tell_eye(on, false)
 	screens.end_scenario()
 	screens.begin_scenario({"data": {"title": "The last truck"}, "people": {}, "seat": "escort", "alone": false, "host": true, "host_name": "Mira"})
 	screens.offer_eye("Gods Eye View wasn't switched on in the lobby.")
@@ -533,6 +559,12 @@ func _eye_in_battle() -> void:
 	screens.tell_eye(asked.merged({"in_match": "on"}, true), true)
 	await _shot("29-eye-agreed")
 	_check("everybody agreed", _shows("Everybody has agreed."))
+	for led in [false, true]:
+		screens.eye_asked("")
+		screens.tell_eye(ai, true)
+		screens.tell_eye(ai.merged({"in_match": "on", "more": false, "on": ai.on if led else on.on}, true), true)
+		await _wait(0.1)
+		_check("what came of asking for an AI", _shows(words["eye_sign.commander_yes" if led else "eye_sign.commander_no"]))
 	screens.end_scenario()
 
 

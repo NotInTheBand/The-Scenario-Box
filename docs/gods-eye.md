@@ -180,7 +180,8 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 | `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 
-- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
+- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. It also lets the roofs come off over everybody's men and not only the player's own, so that the host sees who is in a house. The walk view of the editor uses it, too.
+- Without a mouse: while somebody flies with the keys and the mouse points at nothing (it lies on a panel, say), the middle of the picture points, with a white cross there. Enter does what a click would do with what is in hand. Whoever takes something in hand from a panel can fly at once, because the panel gives the keys back.
 - `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes. Coming back up, the view is where the host left it, unless they have gone elsewhere with their team since: then it begins there.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
 - A hollow burst says that a group is being shot at.
@@ -245,7 +246,7 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 
 - `online/gods_eye.gd` takes one call from a player in 20 seconds, whatever their Box sends, and only while everybody agrees. A point that makes no sense is left out. "No more calls" holds for this battle, and that player isn't told.
 - The mode says `called` (`who`, `name`, `role`, `at`, `key`). `others.calls` in the picture has those of the last minute with `ago`, and `others.muted` whom the host doesn't want to hear. The screen says `call_go` (`who`, and `stay` to put it away without going) and `call_mute` (`who`, `on`). `who` is a number for this lobby, never Steam's.
-- `screens/gods_eye/calls.gd` shows them.
+- `screens/gods_eye/calls.gd` shows them, and a sign stands where they were looking: in the 3D view, in the map window and on the small map (`draw_calls` in `ground.gd`).
 
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 

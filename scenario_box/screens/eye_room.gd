@@ -35,7 +35,13 @@ func host(box: Control, v: Dictionary) -> void:
 	for p in eye.may:
 		# The last one can't be taken out, because that is what "Off" is for.
 		var next: Array = eye.may.filter(func(x): return x in eye.on and x != p or x == p and not p in eye.on)
-		_chip(parts, "eye_" + p, look.say("together.eye.part." + p), p in eye.on, next if not next.is_empty() else eye.on).tooltip_text = look.say("together.eye.does." + p)
+		_chip(parts, "eye_" + p, look.say("together.eye.part." + p), p in eye.on, next + eye.on.filter(func(x): return x == "commander") if not next.is_empty() else eye.on).tooltip_text = look.say("together.eye.does." + p)
+	if "units" in eye.on and "control" in eye.on:
+		var led: bool = "commander" in eye.on
+		_chip(parts, "eye_commander", look.say("together.eye.part.commander"), led, eye.on.filter(func(x): return x != "commander") + ([] if led else ["commander"])).tooltip_text = look.say("together.eye.does.commander")
+		if led:
+			box.add_child(look.gap(6))
+			box.add_child(look.paragraph(look.say("together.eye.does.commander"), 6, 14, look.SOFT))
 	# Somebody can lead the evening from above and leave all roles to the others.
 	var me := {}
 	for p in v.people:
@@ -113,6 +119,11 @@ func _chip(into: Control, id: String, text: String, on: bool, next: Array) -> Bu
 	made.pressed.connect(func() -> void: win.said.emit({"m": "eye_parts", "parts": next}))
 	into.add_child(made)
 	return made
+
+
+## An answer goes with the question that was on the screen.
+static func to(message: Dictionary, eye: Dictionary) -> Dictionary:
+	return message.merged({"to": eye.question}) if eye.has("question") else message
 
 
 ## What the host could do, one thing in each line.

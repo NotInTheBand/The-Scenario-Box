@@ -11,8 +11,10 @@ const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
+const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to the host then
 const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
+const SAVED := ["units", "control", "story", "keep"]      # parts that have to remember something in a save
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
 const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance", "spots"]
@@ -125,6 +127,8 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		if units != null and not off.has("units"):
+			units.tick()
 		_look_for_a_no(passed)
 
 
@@ -321,8 +325,8 @@ func save() -> Dictionary:
 	if not used:
 		return {}
 	var out := {"count": _count}
-	for n in ["control", "keep"]:
-		if get(n) != null:
+	for n in SAVED:
+		if get(n) != null and get(n).has_method("save"):
 			out[n] = get(n).save()
 	return out
 
@@ -334,8 +338,8 @@ func _load(saved: Dictionary) -> void:
 		return
 	used = true
 	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
-	for n in ["control", "keep"]:
-		if get(n) != null and saved.get(n) is Dictionary:
+	for n in SAVED:
+		if get(n) != null and get(n).has_method("load_state") and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
 
 
@@ -395,6 +399,11 @@ func _covered_do(action: Dictionary) -> Array:
 # --- Changes: the one door ---------------------------------------------------------------------
 
 ## Does one thing. {"ok": true, "made", "text"} or {"ok": false, "why"}.
+## Whether an action from a file has the right shape.
+func is_action(action: Dictionary) -> bool:
+	return _actions.wrong(action) == ""
+
+
 func act(action: Dictionary) -> Dictionary:
 	if not _open:
 		return _no("Gods Eye View isn't open.")
@@ -440,7 +449,14 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
+	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+		var later = units.after_the_ride(action)
+		if later != null:
+			return later
+	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null and not off.has("units") else []
 	var done = get(n).call("act_" + action.a, action) if get(n).has_method("act_" + action.a) else null
+	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):
+		units.ride_on(rides)
 	if not done is Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):

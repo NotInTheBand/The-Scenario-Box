@@ -804,6 +804,8 @@ func _draw() -> void:
 	var chosen := _things(_chosen)
 	for u in chosen:
 		rings.append([u.global_position, _wide(u), CHOSEN])
+	if _over.has("node") and not is_instance_valid(_over.node):
+		_over = {}                       # gone since we last looked
 	if _drag.is_empty() and not _is_chosen(_over):
 		for u in ([_over.node] if _over.has("node") and _group_of(_over.node) == "" else _things([_over.who]) if _over.get("who", "") != "" else []):
 			if is_instance_valid(u):

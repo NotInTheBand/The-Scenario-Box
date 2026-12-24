@@ -2,7 +2,7 @@
 
 The host presses a key and goes from leading their team to changing the running battle from above: placing units, sending them, handing them to the AI, giving them triggers. This page is for people who change this part.
 
-**Being built. Not tried in the real game (December 2026).**
+**Tried in the real game (0.1.261) alone, by a script: in a skirmish against the AI and in a scenario (December 2026).** With others, on two monitors by hand and over a whole evening it was only tried outside the game.
 
 ## What everything follows from
 
@@ -217,7 +217,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 
 ## A normal skirmish
 
-`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. `skirmish.gd` decides whether that may be.
+`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. Our goals stand at the left there, because the game's build panel is at the right (`builds` in what `begin_scenario` gets). `skirmish.gd` decides whether that may be.
 
 - Units come and go by the game's own way there, because the tools of our own battles don't exist.
 - The game's own general goes on leading its sides. A group that the host or a trigger tells something is kept away from it (`keep_from_general`) until it is handed back.
@@ -282,4 +282,4 @@ What the Box and whoever asks the others say to each other, as events of Defilad
 - **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
 - The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
 
-`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. Not tried in the real game (December 2026).
+`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. With other players it wasn't tried in the real game (December 2026).

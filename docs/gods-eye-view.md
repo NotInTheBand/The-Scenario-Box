@@ -2,7 +2,7 @@
 
 You host a scenario and lead your team. Press **F7**, and you look down on the same battle as its director: bring in troops, give orders to anybody, tell the players something, set up what happens next. Press F7 again, and you lead your team as before. The battle goes on all the while.
 
-**Not tried in the real game yet (December 2026).** So far it ran only in our tests outside the game.
+**Tried in the real game alone, not yet with other players (December 2026).** A script went through a skirmish against the AI and through a scenario.
 
 ## Your first minute
 

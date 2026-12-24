@@ -1148,6 +1148,19 @@ func _places(camera: Camera3D) -> void:
 	await _key(KEY_F5)
 	await _key(KEY_F5)
 	_check("F5 looks at the newest place, and then at the one before", said == [{m = "look_at", spot = [2.0, 0.0, 300.0]}, {m = "look_at", spot = [140.0, 0.0, -30.0]}])
+	# In a skirmish the goals stand at the left, because the game builds at the right there.
+	screens.show({m = "look", text = "And from here", spot = [-260, 0, -30]})
+	screens._talk.at_left = true
+	screens._signs.goals_left = true
+	screens._talk.restyle()
+	await _wait(0.4)
+	await _shot("18b-places-skirmish")
+	var goals: Rect2 = screens._talk._goals_box.get_global_rect()
+	_check("in a skirmish the goals stand at the left, and no sign on them", goals.end.x < window.size.x * 0.4 and window.encloses(goals)
+		and screens._signs._signs.values().all(func(one): return not one.sign.visible or not one.get("leads", false) or not one.sign.get_global_rect().intersects(goals)))
+	screens._talk.at_left = false
+	screens._signs.goals_left = false
+	screens._talk.restyle()
 	screens.tick(10.0 + 21.0 * screens.look.pace)
 	screens.show({m = "goal", goal = "hold", state = "done", text = "Hold the bridge"})
 	screens.show({m = "mark", mark = 1, text = "{what} expected", with = {what = "Column"}, ink = "red", spot = [-24, 0, -40]})

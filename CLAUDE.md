@@ -23,8 +23,9 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `README.md`: for players and scenario makers. Goals are worded as goals. Say that something works only after it was tried in the real game.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. After every change to that list run `script_examples.gd` (in Godot), then `words_page.py`, then `assistant_guide.py`, which makes `scenario_box/assistant-guide.md` from `dev/guide.md`, the list and `dev/recipes/`. Change the guide in `dev/guide.md`, and its page about maps in `dev/guide-maps.md`. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
-- `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names. `_four_wishes` in `dev/editor/tries.gd` builds the mission this was made for, wish by wish.
-- `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. `pack.py` makes the download in `build/`.
+- `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a change to `claude_helper/server.js`, run `node dev/tests/helper.js`. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names. `_four_wishes` in `dev/editor/tries.gd` builds the mission this was made for, wish by wish.
+- `pack.py`: makes the downloads in `build/`: the mod and the Claude helper. The same files give the same zip on every computer. `README-players.txt` becomes `README.txt` in it and has to name the version.
+- `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. Its own `pack.py` makes the download, and the one in the main folder calls it.
 - `docs/`: what several parts have to agree on. `building.md` goes through the editor as a maker does and marks where they still get stuck. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
@@ -47,7 +48,11 @@ godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a
 
 `dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
 
-Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
+Before pushing, run `python3 dev/check.py` with Godot 4.7.1: every test, the check and dry runs of every pack, the screens, the editor and the download, several at a time (about 5 minutes on 4 cores). `--quick` leaves out the slow ones (about a minute), `--only story` runs one, `--list` names them. GitHub runs the same for every pull request, the quick part on Windows, too (`.github/workflows/check.yml`).
+
+- A new file in `dev/tests/` and a new pack are found by themselves. What isn't a test but lies there goes into the exception for `pace` in `check.py`.
+- A `SCRIPT ERROR` in the output counts as a failure, whatever the test says.
+- `dev/tests/speed.gd` and `speed_start.gd` have limits in milliseconds, fitted to the computer by `pace.gd`. They notice when something gets slower. They don't say that it's fast enough in the game, which nobody has measured. Raise a limit only with a reason in the commit. The engine crept from 0.21 to 0.30 ms over ten changes in December 2026, because the old limit failed on slow computers anyway and nobody looked.
 
 What to know before changing them:
 
@@ -58,13 +63,19 @@ What to know before changing them:
 - An event sleeps until something it asks about has changed or a time has come. So whoever changes something in `_m` that a condition reads calls `_wake` with its key, and a new condition gets its keys in `_asked_by`, and in `_next_after` if it depends on the time. `test_sleeping_changes_nothing` plays random battles with and without sleeping: put every new condition and step into it, because a forgotten key means an event that never runs.
 - The game layer hears before the battle what it will be asked. So `_asked_by_steps` follows what every blank and result may stand for. A new way to name a group (like `each` or `nearest`) needs its place there, or `notices`, `shot_at` and `captured` never come true with it.
 - `_led` has the sides that people lead, one or two. What counts for one of them asks `_side_of_goal` or goes through `_led`; `_players` is only the first. `_against` is true with two. Whoever wins, `_end` works out `results` for both.
+- A group can be sent `anew`. `fell` in its state keeps how many were lost before, and `sent` the order that counts, because an answer to an older one may still come. What asks whether somebody may still come goes through `_may_come`. A field can't be called `again`: the script writes the `repeat` of an event that way.
+- **Values in texts:** only the engine knows them, so `_with_values` puts those that a message needs into its `with`, and the screens and the dry run fill them in. A new field with text for players goes into `TOLD` in the engine, or its values stay as `{name}`. Countdowns fall in `_count_down`, and `_told_again` sends numbers and goals once more after a change.
+- **Calls** (`called`): `_offer_calls` works out once a lap which buttons are there, by judging the event as if the player had just pressed (`_presume`). A new condition that throws dice or changes something when asked has to keep quiet then.
+- `_all_under` gives the groups of a list or a side, `_all_in` only those of a list. A field that takes both has the kind `group_or_side`, and `lists` in `words.json`.
 - Posts are worked out once a lap in `_posts`, not by events. A ready-made step comes into a scenario through `ready_steps` in the reader, only if it is used.
 - What only a watching game layer can tell (`notices`, `shot_at`, `captured`, `where`) gives `null` without one, and the condition counts as not met. `_cause` works out `$it`, `$seen` and `$seen_at` once, when an event begins. A step may get a point `[x, z]` where it wants a place: send it with `_put_place`.
-- `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The budget is 0.1 ms a tick on average.
+- `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The aim is 0.1 ms a tick on average on a player's PC.
 - A word that isn't built yet has `"soon": true` in `words.json`: the checker refuses it and the guide keeps quiet about it. Take that away in the pull request that builds it. How an entry is written is in `docs/word-list.md`, and `dev/tests/words.gd` tests that each is explained in full.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
+- Remarks never push out a mistake: every file with an error keeps one in `found`, however full that is, because `stops` decides by it what the engine gets. `test_remarks_hide_no_mistakes` tries it.
+- In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took more than a minute before that.
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 
@@ -90,12 +101,14 @@ What to know before changing them:
 - A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
 - `game/watch.gd` answers what the engine wants to be told about (`docs/messages.md`, "Watching instead of asking"): who noticed whom, who is shot at, who is where. It reads what soldiers know and changes nothing. It has 0.25 ms in a tick and stops when they are used up, so never look through everybody at once there.
-- `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. Both files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
+- `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. `game/supplies.gd` answers about ammunition, fills it up and helps up the wounded. All three files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
+- `game/hand_of_host.gd` sets men and vehicles of a running battle down somewhere else, heals them, and brings a removed group back as it was. `gods_eye/units.gd` decides what the host may do with that, gives every answer in words, and says how to undo it. Both reach the battle only through the story engine's own words: a placed unit is a group of the scenario that waits and is sent. `battle.brought` lets such a group come back man by man instead of from its `units`.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
+- Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.
@@ -110,7 +123,7 @@ What to know before changing them:
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
-- `game/walk.gd` switches the game's own input and screen off while it is open. `_put_back` switches them on again on every way out. So add there whatever you switch.
+- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
 - Not tried in the real game yet (December 2026): everything here.
 
 ## Screens
@@ -126,8 +139,9 @@ What to know before changing them:
 - `signs.gd` puts names above people, and signs at places: open goals, words on the map (`mark`) and `look`, which points there from the edge of the window. Where a place is comes along as `spot` from `battle.gd`, because joined players don't know the places. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
-- "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. What `carry` in a campaign says about people isn't followed yet.
+- "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. It also says who has died and doesn't come along (`gone`). Only `for_play` in the reader acts on that: it takes them out of their groups and leaves out lines of the briefing, so everybody who starts a battle hands it `start`.
 - `format/campaign.gd` keeps how far a campaign has come, in `user://scenario_box/campaigns.json`. Nothing in that file is trusted. Only the mission at which the campaign stands takes it further, so that playing an old one again costs nobody their place.
+- Files with the player's progress are read with `own` and written with `save_own` in `format/writer.gd`: one that can't be read now is never written over, and a damaged one is kept as `.damaged`.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
@@ -139,7 +153,7 @@ What to know before changing them:
 - What the checker says goes through `_in_our_words` in `window.gd` first, because makers never see "event" or "seat". An assistant gets the checker's own words. `first_steps` in `dev/editor` tries it.
 - Names and shapes in an open mission can be anything, because the maker may open a damaged file. `_strange_mission` in `dev/editor` looks at one in every view.
 - The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go (`put_away`). A scenario without a file has a safety copy of its own (`new_<time>_<number>.json`), with the people and words of the pack it was copied from. A safety copy goes only once its work is saved, taken back, or given up by the maker and something else is open.
-- `_nothing_lost` in `dev/editor/tries.gd` tries the ways in which a maker's work could vanish. Add to it whenever something new can close, replace or empty what is open.
+- `_nothing_lost` and `_kept_safe` in `dev/editor/tries.gd` try the ways in which a maker's work could vanish. A script with a mistake in it isn't in the scenario, so it goes into the safety copy beside it (`scripts`), and `is_saved` is false while there is one. Add to it whenever something new can close, replace or empty what is open.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - "Play it" hands `main.gd` what is open, and the editor is only hidden during that battle, never closed (`step_aside`), so that undo and view stay. Every way out of the battle has to go through `_back_to_editor`. A battle with `test` in its start writes no progress.
 - `first_steps.gd` works out the list of what comes next from the scenario each time. Nothing of it is saved in the scenario.
@@ -152,10 +166,15 @@ What to know before changing them:
 - The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
 - `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
-- `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
+- Whoever adds, changes or takes out a group, place, trigger, goal or message goes through `gods_eye/live_story.gd` (`add`, `take_out`, `add_all`, `do`). It checks the whole scenario with the Box's checker first, because the engine trusts what it gets. Then `live_parts` in `battle.gd` hears of it, then the engine's section "Live". Never write into `scenario()`.
+- `_written` in `battle.gd` stays as the maker wrote it. In the engine, what was taken out stays in `s`, because steps and orders under way may name it; `scenario()` has only what is there.
+- Whatever `setup` in the engine works out from the scenario has to be worked out in `_live_ready` too, or a change during a battle doesn't count.
 - While the mode is closed it takes no key but its own and costs nothing.
+- Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
+- What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
+- In a normal skirmish DefiladeSE's own answer holds it back online, and only `gods_eye/skirmish.gd` may ask `api.is_online_mp()`, because a mod manager can change that answer after everybody's yes. Everything else in the Box asks `_online()` in `main.gd`. Add no second lock. `game/normal.gd` only reads the game's lobby, apart from `one_window`, which has to be given back on every way out.
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
-- After a change run `dev/tests/gods_eye.gd`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 
@@ -166,6 +185,10 @@ What to know before changing them:
 - What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
+
+## Gods Eye View
+
+- `gods_eye/keep.gd` notes what the host does from above (`did`), tells it as a diary, and writes it as a scenario of the host's own: from the start again, or from this moment on. It saves through the editor's `files.gd` (`copy_of`) and never writes over a file. Whatever the checker refuses in the result is left out and named to the player. After a change run `dev/tests/gods_eye_keep.gd`. A new kind of action needs its place in `_replay`, or a kept scenario misses it.
 
 ## Playing together
 

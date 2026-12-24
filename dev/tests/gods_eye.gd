@@ -20,6 +20,7 @@ class Battle extends Node:
 	var s := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "seats": {"boss": {"side": "west", "name": "Boss"}}}
 	var nudged := 0
 	func scenario() -> Dictionary: return s
+	func is_adopted() -> bool: return false
 	func engine(): return null
 	func time() -> float: return 12.0
 	func words(t) -> String: return str(t)
@@ -49,6 +50,13 @@ class Units extends RefCounted:
 			mode.battle.s.groups.erase(n)
 		return {"ok": true, "undo": undo, "text": "Removed"}
 	func act_kill(_a) -> Dictionary: return {"ok": true, "undo": null, "text": "Killed"}
+
+
+# Writes down what it hears.
+class Notes extends RefCounted:
+	var heard := []
+	func did(a: Dictionary, answer: Dictionary, _time: float) -> void:
+		heard.append("%s%s %d" % [a.a, a.actions.size() if a.has("actions") else "", answer.get("made", []).size()])
 
 
 # Leads the made-up groups, as far as `meanwhile` needs it.
@@ -208,6 +216,17 @@ func the_way() -> void:
 	check(done.ok and done.made.size() == 3 and battle.s.groups.size() == 3 and m.undo().ok and battle.s.groups.is_empty(), "several are one step")
 	done = m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
 	check(not done.ok and done.why == "Outside of the map." and battle.s.groups.size() == 1 and m.undo().ok and battle.s.groups.is_empty(), "what came before a failure can be taken back")
+	m.keep = Notes.new()
+	m.act(squad)
+	m.act({"a": "many", "actions": [squad, squad]})
+	m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
+	m.act(squad.merged({"at": [999, 0]}, true))
+	m.undo()
+	m.redo()
+	for i in 3:
+		m.undo()
+	check(m.keep.heard == ["place 1", "many2 2", "many1 1", "undo 0", "redo 1", "undo 0", "undo 0", "undo 0"] and battle.s.groups.is_empty(), "the diary hears each step once: %s" % [m.keep.heard])
+	m.keep = null
 	n = m.act(squad).made[0]
 	battle.s.groups.erase(n)
 	check(not m.undo().ok and m.picture().undo == "", "what the battle took can't be taken back, and doesn't block the rest")
@@ -237,6 +256,15 @@ func the_way() -> void:
 	m.own_side = func(): return "west"
 	rights.may = ["units", "control"]
 	m.meanwhile = "ai"
+	check(m.beside(true) == "" and m.is_open() and not m.is_inside() and m.control.ai == false, "the map in its own window: the host goes on leading")
+	check(m.act({"a": "place", "side": "west", "units": ["rifles"], "at": [0, 0]}).ok, "and changes work")
+	check(m.picture().window and not m.picture().inside, "the screen hears which it is")
+	m.toggle()
+	check(m.is_inside(), "the key leads in")
+	m.toggle()
+	check(m.is_open() and not m.is_inside(), "and out, the window stays")
+	m.beside(false)
+	check(not m.is_open() and heard.back().m == "closed", "without the window that's the end")
 	m.open()
 	check(control.ai, "the AI leads the own team meanwhile")
 	m.hear({"m": "meanwhile", "how": "go_on"})

@@ -205,6 +205,7 @@ func _add_eye() -> void:
 	if eye.rights != null:
 		eye.rights.online = online
 	eye.log_line.connect(api.log_info)
+	online.watch(eye)
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return
@@ -251,20 +252,22 @@ func _eye_key() -> String:
 
 # Before the game hears of the key, but not while somebody writes.
 func _input(event: InputEvent) -> void:
-	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo:
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != _eye_key():
 		return
-	if OS.get_keycode_string(event.keycode) == _eye_key() and eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
+	if eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
 		get_viewport().set_input_as_handled()
 		return eye_card.toggle()
-	if not eye.is_near() or OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
+	if not eye.is_near() and not online.is_guest() or battle.field.pause_menu_is_open():
 		return
+	if _playing.has("guest"):
+		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
 		if not may.on and may.get("can_ask", false):
 			screens.offer_eye(may.why)
 			return
-	eye.toggle()
+	eye.toggle(event.shift_pressed)
 
 
 # --- Our mod manager ---------------------------------------------------------------------------
@@ -354,7 +357,7 @@ func _folders() -> Array:
 	var mods: Dictionary = api.get_se().mods
 	for id in mods:
 		if id != api.mod_id:
-			out.append({"folder": mods[id].dir, "name": str(mods[id].manifest.get("name", id))})
+			out.append({"folder": mods[id].dir, "name": str(mods[id].manifest.get("name", id)).left(100)})
 	return out + _new_packs(mods)
 
 
@@ -369,12 +372,11 @@ func _new_packs(mods: Dictionary) -> Array:
 			var folder: String = str(place).path_join(n)
 			if not FileAccess.file_exists(folder.path_join("pack.json")) or not FileAccess.file_exists(folder.path_join("mod.json")):
 				continue
-			var json := JSON.new()
-			var mod = json.data if json.parse(FileAccess.get_file_as_string(folder.path_join("mod.json"))) == OK else null
-			if not mod is Dictionary or str(mod.get("id", n)) in known or FileAccess.file_exists(folder.path_join(str(mod.get("entry", "main.gd")))):
+			var mod: Dictionary = library.mod_in(folder)
+			if mod.is_empty() or str(mod.get("id", n)) in known or FileAccess.file_exists(folder.path_join(str(mod.get("entry", "main.gd")))):
 				continue
 			known.append(str(mod.get("id", n)))
-			out.append({"folder": folder, "name": str(mod.get("name", n))})
+			out.append({"folder": folder, "name": str(mod.get("name", n)).left(100)})
 	return out
 
 
@@ -407,8 +409,7 @@ func _received_as(folder: String) -> Dictionary:
 
 
 func _name_of(folder: String, otherwise: String) -> String:
-	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json")))
-	return str(mod.get("name", otherwise)) if mod is Dictionary else otherwise
+	return str(library.mod_in(folder).get("name", otherwise)).left(100)
 
 
 # --- Messages ----------------------------------------------------------------------------------
@@ -425,6 +426,9 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+		"keep_work":
+			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
+			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
 		"tips":
 			manager.want_tips(message.on)
 		"look_at":
@@ -556,6 +560,10 @@ func _told(message: Dictionary) -> void:
 	# A try from the editor is no progress.
 	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
+	# The host may have ended it from above. The closing screen waits until that is written down, too.
+	if message.m == "end" and eye != null and eye.is_busy():
+		_told.call_deferred(message)
+		return
 	var own := {}
 	match message.m:
 		"loading":
@@ -571,11 +579,18 @@ func _told(message: Dictionary) -> void:
 			# A try from the editor is no progress. The closing screen comes all the same.
 			if not _playing.has("test"):
 				own = _remember(message)
+			# Everybody reads what the host changed from above. Only the host can keep it.
+			if eye != null and eye.keep != null and eye.keep.has_work():
+				message = message.duplicate()
+				message["above"] = eye.keep.lines()
+				own["keep"] = true
 		"left":
 			_left(message)
 		"problem":
 			_problem(message)
 			return
+	if message.m == "end" and _was_helped():
+		message = message.merged({"helped": true})
 	if not online.pass_on(message, str(_playing.get("seat", ""))):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
@@ -592,11 +607,11 @@ func _remember(message: Dictionary) -> Dictionary:
 	var mine: Array = screens.how_it_ended(message)
 	var id: String = library.id_of(_playing.pack)
 	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds), _was_helped())}
-	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries)
+	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
 	if not _playing.has("others"):
-		own.merge(_keep_campaign(id, mine, message.get("remember", {})))
+		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
@@ -604,9 +619,9 @@ func _remember(message: Dictionary) -> Dictionary:
 
 
 # How far the campaign has come. Gives what the closing screen has to say about it.
-func _keep_campaign(id: String, mine: Array, remember: Dictionary) -> Dictionary:
+func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dictionary) -> Dictionary:
 	var campaign: RefCounted = library.campaign()
-	var step: Dictionary = campaign.leads(_playing, _reader, mine[0], mine[1], remember)
+	var step: Dictionary = campaign.leads(_playing, _reader, mine[0], mine[1], remember, people)
 	if step.is_empty():
 		return {}
 	var stands: String = campaign.anew(id, _reader, step)
@@ -619,7 +634,7 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary) -> Dictionary
 
 
 func _begin_screens(alone := true, host := true) -> void:
-	var data: Dictionary = _reader.for_play(_playing.scenario)
+	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
 	screens.eye_key = _eye_key()
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
 		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
@@ -651,7 +666,7 @@ func _left(message: Dictionary) -> void:
 		# By way of the page: if the next one can't start, the reason stands there. A warning about the saved war comes first.
 		menu.open()
 		if not message.has("warning") and not _next.is_empty():
-			if _next.get("anew", false) and not library.campaign().begin_anew(library.id_of(_next.pack), _next.campaign, _next.mission, _next.remember):
+			if _next.get("anew", false) and not library.campaign().begin_anew(library.id_of(_next.pack), _next.campaign, _next.mission, _next.remember, _next.get("gone", {})):
 				api.log_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
 			_start.call_deferred({"m": "start"}.merged(_next))
 
@@ -744,6 +759,8 @@ func _said_online(message: Dictionary) -> bool:
 		match message.m:
 			"answer":
 				online.choose(int(message.ask), int(message.choice))
+			"call":
+				online.call_for(str(message.call))
 			"leave":
 				online.leave_match()
 			"put_back":

@@ -38,6 +38,7 @@ const MOST_BRIDGES := 12           # one road over one river
 
 var _d                      # map_data.gd
 var _found := []
+var _wrong := 0             # errors, also those there was no room for
 var _s := {}
 var _map := {}
 var _half := 0.0
@@ -45,7 +46,7 @@ var _land := {}
 var _survey := {}
 var _root := "map."         # what goes before an id to say where it is
 var _good := {}             # layer -> name -> entry: what has a usable shape
-var _is_name := RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}$")
+var _is_name := RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}\\z")
 
 
 func setup(map_data) -> void:
@@ -55,6 +56,7 @@ func setup(map_data) -> void:
 ## What is wrong, worst first: [{"level", "text", "where", and perhaps "id", "at", "near"}].
 func check(scenario: Dictionary, survey := {}) -> Array:
 	_found = []
+	_wrong = 0
 	_root = "map."
 	_s = scenario
 	_survey = survey
@@ -93,6 +95,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 ## Entries of a piece, or of anything else with the same layers: only their shape, not what lies around them.
 func check_entries(holder: Dictionary, sides: Array) -> Array:
 	_found = []
+	_wrong = 0
 	_root = ""
 	_s = {"sides": _set_of(sides)}
 	_survey = {}
@@ -139,7 +142,7 @@ func _layer(layer: String) -> int:
 
 
 func _errors() -> int:
-	return _found.reduce(func(sum, f): return sum + int(f.level == "error"), 0)
+	return _wrong
 
 
 func _entry(layer: String, id: String, e: Dictionary) -> int:
@@ -884,7 +887,8 @@ func _limit(what: String) -> int:
 
 
 func _say(level: String, id: String, text: String, where := "", at = null, near := "") -> void:
-	if _found.size() >= MOST_FOUND:
+	_wrong += int(level == "error")
+	if _found.size() >= MOST_FOUND and (level != "error" or _wrong > 1):       # remarks can't push out the first mistake
 		return
 	var f := {"level": level, "text": text, "where": where if where != "" else _root + id}
 	if id != "":

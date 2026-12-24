@@ -56,9 +56,10 @@ Without a briefing of its own a scenario starts straight away. With others the b
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
 5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
 
-6. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after the first mission begins the campaign anew, and the closing screen says so before.
+6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
+7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
 
-Still rough: the Scenarios page has no place for a campaign as a whole. What `carry` says about people isn't followed yet, so somebody who died is back in the next mission.
+Still rough: the Scenarios page has no place for a campaign as a whole. Who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 
 ## 5. Find a lobby and join
 
@@ -89,7 +90,7 @@ Still rough: the Scenarios page has no place for a campaign as a whole. What `ca
 - **Time to read**: lines, title cards and questions stay up to three times as long. In a lobby the host's setting counts for everybody, because the host's computer runs the story.
 - The game's own text and the editor stay as they are.
 
-**Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
+**Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. If nobody speaks and nothing is asked, F6 goes to what the player can call for in the same way. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
 
 ## Trying it
 

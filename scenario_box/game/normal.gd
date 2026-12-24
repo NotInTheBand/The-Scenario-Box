@@ -60,9 +60,10 @@ func about_lobby() -> Dictionary:
 
 ## The normal battle that runs: "skirmish" of two sides, "three" sides, "other" for all else that isn't for us, "" for none.
 func battle() -> String:
-	if not field.foreign_battle():
-		return ""
+	# Also where the window only shows it, so that the player hears why the mode isn't for them.
 	var g = field.game()
+	if not is_instance_valid(g) or g.arena == null or is_instance_valid(g.sandbox) or g.match_over == true or field.menu_is_up():
+		return ""
 	if field.script("core/replay_play.gd").get("active") or field.script("modes/benchmark.gd").get("active") or field.script("modes/first_battle_gate.gd").on_in(g):
 		return "other"
 	if int(g.cfg.mode) != field.value("core/match_config.gd", "Mode", "RTS"):

@@ -225,12 +225,116 @@ func test_huge_packs_are_quick() -> void:
 	quick(to, "missions of a campaign")
 
 
+## Any number of remarks may stand before a mistake. The mistake still stops its scenario, or the engine would get it.
+func test_remarks_hide_no_mistakes() -> void:
+	var many := {}
+	for i in 600:
+		many["unknown_%d" % i] = 1
+	var to := copied(PACKS[0], "pack")
+	for n in ["bridge", "long_way"]:
+		var s = read(to + "/scenarios/%s.json" % n)
+		s.merge(many)
+		s["events"]["broken"] = {"when": {"no_such_word": 1}, "do": [{"talk": 5}]}
+		put(to + "/scenarios/%s.json" % n, JSON.stringify(s))
+	same(shown(to), {"bridge": true, "long_way": true}, "broken behind 600 remarks each")
+	copy(PACKS[0], to)
+	var s = read(to + "/scenarios/bridge.json")
+	s["map"].merge(many)
+	s["map"]["works"] = {"ditch": {"kind": "trench", "points": "x"}}
+	put(to + "/scenarios/bridge.json", JSON.stringify(s))
+	same(shown(to), {"bridge": true, "long_way": false}, "broken behind 600 remarks about the map")
+	# The same mistakes with and without remarks around them.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	for i in 40:
+		copy(PACKS[0], to)
+		s = read(to + "/scenarios/bridge.json")
+		damage(s, dice, [null, 0, "", "x", [], {}, [1], {"a": 1}])
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		var before: bool = checked(to).stops("bridge").is_empty()
+		put(to + "/scenarios/bridge.json", JSON.stringify(many.merged(s)))
+		same(checked(to).stops("bridge").is_empty(), before, "damage %d, good behind 600 remarks" % i)
+
+
+## Files made to keep the page busy. Before the limits, most of these took from twenty seconds to more than a minute.
+func test_hostile_packs_are_quick() -> void:
+	var list := func(n: int, what: Callable) -> Array: return range(n).map(what)
+	var named := func(n: int, what: Callable) -> Dictionary:
+		var out := {}
+		for i in n:
+			out["n%d" % i] = what.call(i)
+		return out
+	for text in ["{\"a\":\"" + "\\\"".repeat(900000), "{" + "\"a\":1,".repeat(290000) + "\"b\":1}"]:
+		var to := copied(PACKS[0], "pack")
+		put(to + "/scenarios/bridge.json", text)
+		quick(to, "quotes or entries with one name")
+		same(shown(to).get("bridge"), true, "a file of nothing but quotes, or one name, is broken")
+	var hold := {"when": {"after": "0:10"}, "do": [{"wait": "0:01"}]}
+	var scenarios := {
+		"stages": {"stages": list.call(100000, func(i): return "s%d" % i), "events": named.call(300, func(_i): return {"when": {"after": "0:10"}, "stage": "s1", "do": list.call(100, func(_k): return {"stage": "s2"})})},
+		"units and people of one group": {"people": {"p": {"name": "A", "soldier": true}}, "groups": {"g": {"side": "us", "units": list.call(60000, func(_i): return "truck"), "people": list.call(60000, func(_i): return "p")}}},
+		"own steps that use each other": {"own_steps": named.call(1000, func(i): return {"blanks": {}, "do": list.call(60, func(k): return {"use": "n%d" % ((i * 7 + k * 13) % 1000)})})},
+		"who gives up": {"people": {"p": {"name": "A", "soldier": true}}, "events": {"e": {"when": {"any": list.call(40000, func(_i): return {"dead": "p"})}, "do": list.call(30000, func(_i): return {"surrender": "p"})}}},
+		"names in steps": {"events": {"e": {"when": {"after": "0:10"}, "do": list.call(30000, func(i): return {"let": "a%d" % i, "to": 1}) + list.call(20000, func(_i): return {"if": {}, "then": []})}}},
+	}
+	for what in scenarios:
+		var to := copied(PACKS[0], "pack")
+		var s = read(to + "/scenarios/bridge.json")
+		s.merge(scenarios[what], true)
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		quick(to, what)
+		remove(to)
+	var packs := {
+		"scenarios": list.call(100000, func(i): return "s%d" % i),
+		"languages": ["en"] + list.call(100000, func(i): return "l%d" % i),
+		"people": named.call(40000, func(_i): return {"name": "A"}),
+	}
+	for what in packs:
+		var to := copied(PACKS[0], "pack")
+		var pack = read(to + "/pack.json")
+		pack[what] = packs[what]
+		put(to + "/pack.json", JSON.stringify(pack))
+		var s = read(to + "/scenarios/bridge.json")
+		s["events"].merge(named.call(200, func(_i): return hold.merged({"when": {"any": list.call(100, func(_k): return {"dead": "p1"})}}, true)))
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		quick(to, what)
+		check(not library().entries([{"folder": to, "name": "Huge"}], [])[0].problems.is_empty(), "too many %s are refused" % what)
+		remove(to)
+
+
+## Every file may be small enough, and all of them together still too much.
+func test_a_pack_has_a_limit_as_a_whole() -> void:
+	var to := copied(PACKS[0], "pack")
+	var pack = read(to + "/pack.json")
+	for i in 10:
+		pack["scenarios"].append("more_%d" % i)
+		put(to + "/scenarios/more_%d.json" % i, "{\"format\": 1, \"x\": \"%s\"}" % "x".repeat(1000000))
+	put(to + "/pack.json", JSON.stringify(pack))
+	var checker = checked(to)
+	same(checker.stops("bridge"), [], "what was read before the limit can still be played")
+	check(checker.stops("more_9").any(func(f): return f.text.contains("too large together")), "what comes after it is named")
+	to = copied(PACKS[0], "folders")
+	for i in 2100:
+		DirAccess.make_dir_absolute(to + "/f%d" % i)
+	check(checked(to).found.any(func(f): return f.level == "error" and f.text.contains("files and folders")), "folders count, too")
+
+
+func test_a_huge_mod_json_is_left_alone() -> void:
+	var to := copied(PACKS[0], "pack")
+	var lib := library()
+	same(lib.mod_in(to).get("id"), read(to + "/mod.json").id, "a normal one")
+	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(20000).map(func(i): return "mod_%d" % i)}))
+	same(lib.mod_in(to), {}, "a huge one")
+	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(1000).map(func(i): return "mod_%d" % i)}))
+	same(lib._needs(to).size(), 50, "mods it can need")
+
+
 func quick(folder: String, what: String) -> void:
 	var from := Time.get_ticks_msec()
 	var entries: Array = library().entries([{"folder": folder, "name": "Huge"}], [])
 	var took := Time.get_ticks_msec() - from
-	check(took < 15000, "20,000 %s take %d ms" % [what, took])
-	check(not entries.is_empty(), "the pack with 20,000 %s is on the page" % what)
+	check(took < 15000, "%s take %d ms" % [what, took])
+	check(not entries.is_empty(), "the pack with many %s is on the page" % what)
 
 
 # --- What the player keeps
@@ -287,6 +391,9 @@ func test_next_mission() -> void:
 	var leads := func(ending: String, remember: Dictionary) -> bool: return not lib.next_mission(here, reader, ending, true, remember, []).is_empty()
 	same([leads.call("won", {"trucks_saved": 3.0}), leads.call("won", {"trucks_saved": 2.0}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": true}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": false})],
 		[true, false, true, false], "where the ways with a condition lead")
+	# A sum in the scenario gives a whole number, the file has 3.0.
+	reader.campaigns.night_bridge.missions.bridge.next[0]["if"] = {"value": "trucks_saved", "equals": 3.0}
+	same([3, 3.0, 2, true, "3"].map(func(x): return leads.call("won", {"trucks_saved": x})), [true, true, false, false, false], "a way for exactly three")
 	for odd in [null, 3, [], {}, {"scenario": "bridge"}, {"scenario": "bridge", "next": 1}, {"scenario": "bridge", "next": [1]}, {"scenario": "bridge", "next": [{"if": 2}]}, {"scenario": "bridge", "next": [{"ended": "won", "to": "nowhere"}]},
 			{"scenario": "bridge", "next": [{"ended": "won", "if": {"value": "trucks_saved", "at_least": []}, "to": "odd"}]}]:
 		reader.campaigns.night_bridge.missions = {"odd": odd}
@@ -299,6 +406,62 @@ func test_next_mission() -> void:
 	list[1].erase("ours")
 	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "last", "the next of the same mod")
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
+
+
+## Somebody who died doesn't come along, and the briefing knows what happened before.
+func test_who_died_stays_dead() -> void:
+	var pack := copied(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge", "gone")
+	var file := pack + "/scenarios/long_way.json"
+	var s = read(file)
+	s.groups["scout"] = {"side": "west", "units": [], "at": "start", "people": ["ilse"], "seat": "assault"}
+	s["briefing"] = [{"say": "@long.tanks", "who": "hale", "if": {"value": "bridge_blown"}}, {"say": "@long.tanks", "who": "hale", "if": {"value": "trucks_saved", "at_most": 2}},
+		{"draw": "circle", "at": "farm"}]
+	s.goals["keep"] = {"do": "keep_alive", "person": "orlov", "optional": true, "text": "@long.take"}
+	s.talks.tanks.lines[0].who = "orlov"
+	s.events["mourn"] = {"when": {"failed": "keep"}, "do": []}
+	put(file, JSON.stringify(s))
+	var p = read(pack + "/pack.json")
+	p.people["ilse"] = {"name": "Ilse", "side": "west", "soldier": true, "class": "medic"}
+	put(pack + "/pack.json", JSON.stringify(p))
+	var c = read(pack + "/campaigns/night_bridge.json")
+	c.carry.people = ["orlov", "ilse"]
+	put(pack + "/campaigns/night_bridge.json", JSON.stringify(c))
+	var lib := library()
+	var reader = lib.reader_for(pack)
+	var here := {"pack": pack, "scenario": "bridge"}
+	var people := {"orlov": "dead", "ilse": "dead", "hale": "dead", "somebody": "dead"}
+	var to: Dictionary = lib.next_mission(here, reader, "won", true, {"bridge_blown": true, "trucks_saved": 3.0}, [], people)
+	same(to.gone, {"orlov": "gone", "ilse": "gone"}, "who doesn't come along")
+	check(not lib.next_mission(here, reader, "won", true, {}, [], {"orlov": "wounded"}).has("gone"), "the wounded come back")
+	same(lib.next_mission(to.merged({"scenario": "bridge", "mission": "bridge"}, true), reader, "won", true, {}, []).gone, to.gone, "gone for good")
+	var campaign = lib.campaign()
+	campaign.ended("gone", reader, campaign.leads(here, reader, "won", true, {}, people), {})
+	same(library().campaign().start_of("gone", reader, "long_way").get("gone"), to.gone, "also after the game was closed")
+
+	var plays: Dictionary = reader.for_play("long_way", "night_bridge", to)
+	same([plays.groups.platoon.people, plays.groups.scout.get("left_out", false)], [[], true], "a nameless man stands in, and a group of nobody isn't there")
+	same(plays.briefing.size(), 2, "one line for what happened")
+	same(reader.for_play("long_way").briefing.size(), 2, "and another one without a campaign")
+	check(not reader.for_play("long_way").groups.scout.has("left_out"), "played by itself everybody is there")
+	for n in reader.campaigns:
+		reader.campaigns[n].carry.if_dead = "replaced"
+	to = lib.next_mission(here, reader, "won", true, {}, [], people)
+	same(reader.for_play("long_way", "night_bridge", to).groups.scout.units, ["medic:1"], "somebody else in their place")
+	for n in reader.campaigns:
+		reader.campaigns[n].carry.if_dead = "wounded"
+	check(not lib.next_mission(here, reader, "won", true, {}, [], people).has("gone"), "or only wounded")
+
+	var dry = load(HOME + "story/dry_run.gd").new()
+	var plan := {"scenario": "long_way", "minutes": 4, "gone": ["orlov", "ilse"], "remember": {"trucks_saved": 2}, "expect": {"remember": {"trucks_saved": 2.0}, "never": ["mourn"]}}
+	same(dry.mistakes(plan, reader.scenarios, reader.pack.people), [], "a dry run says so as well")
+	var report: Dictionary = dry.play(load(HOME + "story/engine.gd").new(), reader.for_play("long_way", "", dry.before(plan)), plan, words, reader.words)
+	same(report.wrong, [], "nobody mourns them twice")
+	check(report.told.any(func(x): return x.text.begins_with("Capt. Hale")), "his lines are said by whoever stands in")
+	check(not report.told.any(func(x): return x.text.contains("scout")), "she isn't there")
+	plan.remember = {"truks": 1}
+	plan.expect = {"remember": {"trucks_saved": 5}}
+	report = load(HOME + "story/dry_run.gd").new().play(load(HOME + "story/engine.gd").new(), reader.for_play("long_way", "", dry.before(plan)), plan, words, reader.words)
+	same(report.wrong.size(), 2, "two mistakes: " + str(report.wrong))
 
 
 func test_campaign_is_kept() -> void:
@@ -321,6 +484,18 @@ func test_campaign_is_kept() -> void:
 	same(page.filter(func(e): return e.has("campaign")).map(func(e): return e.scenario), ["long_way"], "where the page shows it")
 	var step: Dictionary = c.leads({"pack": pack, "scenario": "bridge"}, reader, "won", true, {})
 	same(c.anew(id, reader, step), "long_way", "what the first mission again would leave")
+	# Any older mission says so, not only the first.
+	var longer: Dictionary = reader.campaigns.night_bridge.missions.duplicate(true)
+	reader.campaigns.night_bridge.missions["last"] = {"scenario": "bridge", "next": [{"ended": "won", "to": "end"}]}
+	reader.campaigns.night_bridge.missions.long_way.next = [{"ended": "won", "to": "last"}]
+	step = c.leads({"pack": pack, "scenario": "long_way"}, reader, "won", true, {})
+	same(c.anew(id, reader, step), "", "the mission where it stands warns of nothing")
+	c.begin_anew(id, "night_bridge", "last", {"trucks_saved": 5.0})
+	same(c.anew(id, reader, step), "last", "a mission in the middle warns, too")
+	check(c.ended(id, reader, step, {"trucks_saved": 0.0}), "it ends")
+	same(c.where(id, reader)["night_bridge"].remember, {"trucks_saved": 5.0}, "without Next nothing is replaced")
+	reader.campaigns.night_bridge.missions = longer
+	c.begin_anew(id, "night_bridge", "long_way", {"bridge_blown": true, "trucks_saved": 3.0})
 	ends.call("bridge", true, {"bridge_blown": false})
 	same(c.where(id, reader)["night_bridge"].remember.bridge_blown, true, "after the first mission again")
 	ends.call("long_way", false, {"bridge_blown": false})
@@ -337,6 +512,11 @@ func test_campaign_is_kept() -> void:
 	same(c.where(id, reader).keys(), ["night_bridge"], "a damaged file is written anew")
 	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "last": "x", "remember": {"bridge_blown": 1, "trucks_saved": 99, "strange": true}}, "other/one": 5}')
 	same(c.where(id, reader)["night_bridge"], {"mission": "long_way", "scenario": "long_way", "remember": {"trucks_saved": 5.0}, "last": 0.0}, "values that don't fit")
+	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "remember": {"trucks_saved": 2}}}')
+	for odd in [[], {}, null, "x"]:
+		var broken = lib.reader_for(pack)
+		broken.campaigns.night_bridge.remember.trucks_saved.least = odd
+		same(c.where(id, broken)["night_bridge"].remember, {}, "a limit that is %s" % [odd])
 	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "remember": {"trucks_saved": 1e999}}}')
 	same(c.where(id, reader)["night_bridge"].remember, {}, "a number without end")
 	catcher.errors.clear()          # Godot itself complains about that number
@@ -353,6 +533,28 @@ func test_progress_on_a_full_disk() -> void:
 	DirAccess.open(HERE).create_link("/dev/full", lib.progress_file + ".part")
 	same(library().remember("p", "b", "won", true, 5.0), false, "whether it says that it was saved")
 	same(FileAccess.get_file_as_string(lib.progress_file), before, "what was there before")
+	catcher.errors.clear()
+
+
+## What can't be read is never lost without a trace.
+func test_damaged_progress_is_put_aside() -> void:
+	var lib := library()
+	lib.remember("p", "a", "won", true, 90.0)
+	var half := FileAccess.get_file_as_string(lib.progress_file).left(-20)
+	put(lib.progress_file, half)
+	check(lib.remember("p", "b", "won", true, 5.0), "the next result is written down")
+	same(FileAccess.get_file_as_string(lib.progress_file + ".damaged"), half, "what was there")
+	var c = lib.campaign()
+	put(c.file, half)
+	check(c.begin_anew("p", "c", "m", {}), "a campaign, too")
+	same(FileAccess.get_file_as_string(c.file + ".damaged"), half, "what was there")
+	# Something else holds the file. A folder can't be opened as a file either.
+	for path in [lib.progress_file, c.file]:
+		DirAccess.remove_absolute(path)
+		DirAccess.make_dir_recursive_absolute(path)
+	var writer = load(HOME + "format/writer.gd")
+	same([writer.own(c.file).state, writer.own(HERE + "/nothing.json").state, writer.own(HERE + "/no/folder.json").state], ["shut", "none", "none"], "how a file is")
+	same([lib.remember("p", "b", "won", true, 5.0), c.begin_anew("p", "c", "m", {})], [false, false], "whether it says that it was saved")
 	catcher.errors.clear()
 
 
@@ -388,6 +590,16 @@ func test_war_is_put_back() -> void:
 		put(w.file, "war %d" % i)
 		check(w.remember(), "a copy of war %d" % i)
 	check(DirAccess.get_files_at(w.copies).size() <= w.KEEP + 2, "only the newest copies are kept")
+	# The one that is there now may be the one the player wants. If it can't be kept, it stays where it is.
+	put(w.file, "a newer war")
+	remove(w.copies + "/replaced.json")
+	DirAccess.remove_absolute(w.copies + "/replaced.json")
+	DirAccess.make_dir_recursive_absolute(w.copies + "/replaced.json")
+	same([w.put_back(), FileAccess.get_file_as_string(w.file)], [false, "a newer war"], "a war that can't be kept")
+	DirAccess.remove_absolute(w.copies + "/replaced.json")
+	check(w.put_back() and w.put_back(), "pressed twice")
+	same(FileAccess.get_file_as_string(w.copies + "/replaced.json"), "a newer war", "what is kept then")
+	catcher.errors.clear()
 	# A damaged copy is never put in the war's place.
 	put(w.file, "changed")
 	put(w._copy, "damaged")

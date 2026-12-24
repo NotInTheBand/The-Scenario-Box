@@ -819,6 +819,11 @@ func view() -> Dictionary:
 	return out
 
 
+## How somebody in this lobby is called, for the host's screen.
+func name_of(id: int) -> String:
+	return str(_people.get(id, {}).get("name", "?"))
+
+
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
 func _number_of(id: int) -> int:
 	if not _numbers.has(id):

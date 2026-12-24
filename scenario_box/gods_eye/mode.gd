@@ -205,8 +205,8 @@ func _go_in() -> String:
 	if is_processing():                    # from the window. Otherwise "opened" says it
 		told.emit({"m": "inside", "on": true})
 		_next_picture = 0.0
-	if not _call.is_empty() and battle.time() <= _call.until and battle.time() >= _call.until - CALL_LEADS:
-		_go_to_call(_call.who)
+	if not _call.is_empty() and battle.time() <= _call.until and battle.time() > _call.until - CALL_LEADS - 1.0:      # and not one of the battle before
+		_go_to_call(_call.who, false, _call.at)
 	_call = {}
 	return ""
 
@@ -215,15 +215,16 @@ func _go_in() -> String:
 func hear_call(message: Dictionary) -> void:
 	if battle.is_ != battle.Is.RUNNING:
 		return
-	_call = {} if _inside else {"who": message.who, "until": battle.time() + CALL_LEADS}
+	_call = {} if _inside else {"who": message.who, "at": message.get("at", []), "until": battle.time() + CALL_LEADS}
 	told.emit(message.merged({"key": key.call()}))
 	_next_picture = 0.0
 
 
-func _go_to_call(who: int, stay := false) -> void:
-	var one: Dictionary = take_call.call(who)
-	if one.has("at") and not stay:
-		_tell_view({"m": "go", "at": one.at})
+# `at`: where to, if the call has left the list meanwhile.
+func _go_to_call(who: int, stay := false, at := []) -> void:
+	at = take_call.call(who).get("at", at)
+	if not at.is_empty() and not stay:
+		_tell_view({"m": "go", "at": at})
 	_next_picture = 0.0
 
 

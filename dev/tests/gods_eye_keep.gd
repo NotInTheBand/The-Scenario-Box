@@ -181,6 +181,17 @@ func test_times_go_on() -> void:
 	same(s.events.eye_02_30["do"].size(), 3, "from the minute in which they were made")
 
 
+func test_what_the_host_changed() -> void:
+	live["places"]["ridge"] = {"at": [7, 8], "radius": 30}
+	_host(20.0, {"a": "place_mark", "name": "ridge", "place": live.places.ridge}, "Moved", ["ridge"])
+	live["events"]["pressure"]["name"] = "Mine"
+	_host(21.0, {"a": "trigger", "name": "pressure", "event": live.events.pressure}, "Changed", ["pressure"])
+	for how in ["start", "now"]:
+		var s := _read(_write(how, _state()))
+		same(s.places.ridge.at, [7, 8], "a place that the host moved")
+		same(s.events.pressure["name"], "Mine", "a trigger that the host changed")
+
+
 func test_a_skirmish_becomes_a_scenario() -> void:
 	reader.scenarios = {"skirmish": {"format": 1, "title": "Skirmish", "map": {"code": ""}, "places": {}, "groups": {}, "events": {}, "ends_by": "events", "wiped_out": "goes_on",
 		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"host": {"side": "west", "name": "You"}}}}

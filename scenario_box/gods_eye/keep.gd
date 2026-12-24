@@ -110,7 +110,11 @@ func act_keep(action: Dictionary) -> Dictionary:
 	var battle = mode.battle
 	if battle._engine == null or battle._reader == null:
 		return {"ok": false, "why": "There is no battle to keep."}
-	var made := write(battle._reader, str(battle._start.get("scenario", "")), battle._engine.s, state_of(battle), how, str(action.get("title", "")), battle.load_part, battle.words_list)
+	# As it stands in a file. The engine has sums and comments in a shape of its own.
+	var live: Dictionary = mode.story.scenario() if mode.story != null else {}
+	if live.is_empty():
+		live = battle._engine.s
+	var made := write(battle._reader, str(battle._start.get("scenario", "")), live, state_of(battle), how, str(action.get("title", "")), battle.load_part, battle.words_list)
 	if made.why != "":
 		return {"ok": false, "why": made.why}
 	var text := "Kept as \"%s\". It's under Scenarios, with your own." % made.title
@@ -178,6 +182,7 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 				live.groups[n].erase("players")
 	var left := []
 	var made := from_the_start(raw, live, _log, left) if how == "start" else from_now(raw, live, state, words_list, left)
+	_take_changed(made, raw, live)
 	# A copy has no campaign. What that remembers becomes a value of the scenario itself.
 	for n in live.get("remember", {}):
 		if not made.get("values") is Dictionary:
@@ -318,6 +323,22 @@ static func _take_new(made: Dictionary, raw: Dictionary, live: Dictionary) -> vo
 		# What the host took away stays away.
 		for n in raw.get(part, {}):
 			if part == "events" and live.has(part) and not live[part].has(n) and made[part].has(n):
+				made[part][n]["off"] = true
+
+
+# What the maker had written and the host changed. It is as the host left it, from the start.
+func _take_changed(made: Dictionary, raw: Dictionary, live: Dictionary) -> void:
+	for e in _log:
+		if e.undone:
+			continue
+		for action in e.action.get("actions", []) if e.a == "many" else [e.action]:
+			var part: String = {"trigger": "events", "goal": "goals", "place_mark": "places"}.get(str(action.get("a", "")), "")
+			var n := str(action.get("name", ""))
+			if part == "" or not raw.get(part, {}).has(n) or not made.get(part, {}).has(n) or not live.get(part, {}).has(n):
+				continue
+			var is_off: bool = made[part][n].get("off", false)
+			made[part][n] = live[part][n].duplicate(true)
+			if part == "events" and is_off:
 				made[part][n]["off"] = true
 
 

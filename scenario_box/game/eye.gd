@@ -207,8 +207,9 @@ func stays() -> bool:
 ## The point on the ground in the middle of the picture, or as far ahead as one can sensibly say.
 func aim() -> Vector2:
 	var way := _way()
-	var share := minf(_above(position) / maxf(-way.y, 0.05), 150.0 if way.y > -0.2 else 2000.0)
-	var p := position + way * share
+	var p := position
+	for i in 3:              # the ground there may be higher or lower than under the camera
+		p = position + way * minf((position.y - _height(Vector2(p.x, p.z))) / maxf(-way.y, 0.05), 150.0 if way.y > -0.2 else 2000.0)
 	return Vector2(clampf(p.x, -half, half), clampf(p.z, -half, half))
 
 

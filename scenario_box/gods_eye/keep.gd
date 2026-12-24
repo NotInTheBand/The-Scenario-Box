@@ -114,6 +114,8 @@ func act_keep(action: Dictionary) -> Dictionary:
 	var live: Dictionary = mode.story.scenario() if mode.story != null else {}
 	if live.is_empty():
 		live = battle._engine.s
+	# What a campaign remembers is known only to the running story.
+	live["remember"] = battle._engine.s.get("remember", {}).duplicate(true)
 	var made := write(battle._reader, str(battle._start.get("scenario", "")), live, state_of(battle), how, str(action.get("title", "")), battle.load_part, battle.words_list)
 	if made.why != "":
 		return {"ok": false, "why": made.why}
@@ -632,6 +634,21 @@ static func _shift(when, state: Dictionary) -> void:
 	when.after = time_text(maxf(1.0, from + seconds - state.get("time", 0.0)))
 
 
+# How many men a unit has and whether it is a vehicle, also for a type of the scenario's own, which is made from another.
+static func _about_unit(word: String, words: Dictionary, types: Dictionary) -> Dictionary:
+	var men := 0
+	for i in types.size() + 1:
+		if not types.get(word) is Dictionary:
+			break
+		if men == 0 and types[word].get("men") is Array:
+			men = types[word].men.size()
+		word = str(types[word].get("from", ""))
+	var about: Dictionary = words.get("units", {}).get(word, {}).duplicate()
+	if men > 0:
+		about["men"] = men
+	return about
+
+
 ## The units of a group with so many men and vehicles left. Nobody knows which squad a fallen man belonged to, so all of them
 ## shrink alike, and the last ones go first.
 static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, types: Dictionary) -> Array:
@@ -639,7 +656,7 @@ static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, typ
 	var all := 0
 	for u in units:
 		var word := str(u).get_slice(":", 0)
-		var about: Dictionary = types.get(word, words.get("units", {}).get(word, {}))
+		var about := _about_unit(word, words, types)
 		var count := int(str(u).get_slice(":", 1)) if str(u).contains(":") else 0
 		if about.get("vehicle", false):
 			list.append({"word": word, "vehicle": true, "count": maxi(1, count)})

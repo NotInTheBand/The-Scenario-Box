@@ -13,6 +13,7 @@ const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_
 
 var field
 var _held := []                  # [node, how to put it back, what it was]
+var _blurs := []                 # what softens the game's own picture
 var _mouse_was := -1
 var _camera := {}
 var _fog = null
@@ -29,8 +30,11 @@ func begin(field_, live := false) -> void:
 	end()
 	field = field_
 	var g: Node = field.game()
+	if live:
+		_step_out(g)
 	_quiet(g)
 	_hide(g.get("hud"))
+	_no_blur(g)
 	if not live:
 		return
 	var command = g.get("command")
@@ -68,6 +72,10 @@ func is_on() -> bool:
 
 ## Every frame, in real seconds. Who arrives meanwhile isn't hidden either.
 func keep(seconds: float) -> void:
+	# The game works them out anew whenever its own camera comes along with ours.
+	for n in _blurs:
+		if is_instance_valid(n) and n.visible:
+			n.visible = false
 	_fog_wait -= seconds
 	if _fog != null and _fog_wait <= 0.0:
 		_fog_wait = 0.25
@@ -83,6 +91,7 @@ func end() -> void:
 		if is_instance_valid(_held[i][0]):
 			_held[i][1].call(_held[i][2])
 	_held.clear()
+	_blurs = []
 	if _mouse_was >= 0:
 		Input.mouse_mode = _mouse_was as Input.MouseMode
 		_mouse_was = -1
@@ -126,6 +135,32 @@ func _hold(n: Object, put: Callable, was: Variant, now: Variant) -> void:
 func _hide(n) -> void:
 	if is_instance_valid(n) and n is CanvasLayer and n.visible:
 		_hold(n, n.set_visible, true, false)
+
+
+# A player who looks through a scope, out of a unit's eyes or from a drone leaves that first, by the game's own way out. Each of
+# them would go on taking the mouse and the picture for itself. The drone goes back to its operator.
+func _step_out(g: Node) -> void:
+	for x in [["weapons/scope_view.gd", "close"], ["weapons/fpv_pilot.gd", "leave"]]:
+		var script = field.script(x[0])
+		var n = script.get("current") if script != null else null
+		if is_instance_valid(n) and n.has_method(x[1]):
+			n.call(x[1])
+	var eyes = g.get("_unit_cam")
+	if is_instance_valid(eyes) and eyes.has_method("stop"):
+		eyes.stop()
+
+
+# The game softens the edges of its picture and what moves by while it turns. That is made for its own flat view, and here one
+# also points at things near the edge. A version of the game without them has nothing to switch off.
+func _no_blur(g: Node) -> void:
+	for x in ["bokeh", "turn_blur"]:
+		var n = g.get(x)
+		if not is_instance_valid(n) or not n is Node:
+			continue
+		for one in [n] + n.get_children():
+			if one is CanvasLayer or one is CanvasItem or one is Node3D:
+				_blurs.append(one)
+				_hold(one, one.set_visible, one.visible, false)
 
 
 # Everything of the game that listens to keys and mouse. Men, vehicles and the ground don't, and there are thousands of them.

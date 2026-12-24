@@ -126,6 +126,7 @@ var _list_kind := "things"
 var _find: LineEdit
 var _middle: Control
 var _strip: HFlowContainer
+var _tight := false              # its tools show without their names
 var _strip_box: Control
 var _side_box: Control
 var _left: Control
@@ -298,6 +299,9 @@ func _make_middle() -> Control:
 	_strip.add_theme_constant_override("v_separation", 2)
 	_strip_box.add_child(parts.padded(_strip, 8, 6))
 	_middle.add_child(_strip_box)
+	_middle.resized.connect(func() -> void:
+		if desk.edits != null and _is_tight() != _tight:
+			_fill_strip.call_deferred())
 
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1060,6 +1064,7 @@ func _fill_strip() -> void:
 	parts.clear(_strip)
 	if desk.edits == null:
 		return
+	_tight = _is_tight()
 	_strip.add_child(_tile("", "", _say("tool.select")))
 	if desk.layer == "people":
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
@@ -1070,9 +1075,15 @@ func _fill_strip() -> void:
 	_show_hint()
 
 
+# Three rows of tools would take a small window's picture away, so then they come without their names.
+func _is_tight() -> bool:
+	var in_row := maxi(int((_middle.size.x - 14.0) / 99.0), 1)
+	return _middle.size.x > 0.0 and desk.kinds(desk.layer).size() + 1 > in_row * 2
+
+
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(97, 66)
+	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(97, 66)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -1092,6 +1103,8 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	else:
 		picture.draw.connect(_draw_tile.bind(picture, which, kind))
 	made.add_child(picture)
+	if _tight:
+		return made              # its name is in the tip, and in the line below once it is taken
 	var label: Label = look.label(text, 12, look.INK if on else look.SOFT, 500)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -3,6 +3,7 @@ extends VBoxContainer
 
 signal said(message: Dictionary)
 
+const AIMS := ["goals", "enemies", "here"]
 const MOST := 80                       # rows. The search finds the rest
 
 var kit: RefCounted
@@ -13,6 +14,7 @@ var _list: VBoxContainer
 var _order := []                       # the names in the order of the rows, to see when it changes
 var _rows := {}                        # name -> {button, title, under, sign, was}
 var _more: Label
+var _led := []                         # what the rows about the AI were made from
 
 
 func _ready() -> void:
@@ -46,8 +48,10 @@ func fill(picture: Dictionary) -> void:
 				order.append(n)
 			else:
 				left_out += 1
-	if order != _order:
+	var led: Array = [sides.map(func(s: String) -> Array: return [picture.sides[s].get("ai", false), picture.sides[s].get("aim", "")]), kit.why_not("control")]
+	if order != _order or led != _led:
 		_order = order
+		_led = led
 		_build(all)
 	for n in _rows:
 		_refresh(n, all[n])
@@ -70,6 +74,8 @@ func _build(all: Dictionary) -> void:
 			if _list.get_child_count() > 0:
 				_list.add_child(look.gap(8))
 			_list.add_child(look.heading(kit.side_name(n.trim_prefix("side:")), kit.side_colour(n.trim_prefix("side:"))))
+			if kit.why_not("control") == "":
+				_list.add_child(_led_by(n.trim_prefix("side:")))
 			continue
 		var made: Button = look.list_row(46.0)
 		made.set_meta("id", "here." + n)
@@ -92,6 +98,22 @@ func _build(all: Dictionary) -> void:
 		made.pressed.connect(_pressed.bind(n))
 		_list.add_child(made)
 		_rows[n] = {"button": made, "title": title, "under": under, "was": []}
+
+
+# A whole side in the hands of the game's AI, and what it goes for.
+func _led_by(side: String) -> Control:
+	var look: RefCounted = kit.look
+	var made: VBoxContainer = look.column(4)
+	var now: Dictionary = kit.picture.get("sides", {}).get(side, {})
+	var on: bool = now.get("ai", false)
+	var b: Button = kit.check(look.say("eye.side_ai"), on, look.say("eye.side_ai.tip"))
+	b.set_meta("id", "ai." + side)
+	b.pressed.connect(func() -> void: hand.act({"a": "side_ai", "side": side, "on": not on}))
+	made.add_child(b)
+	if on:
+		made.add_child(kit.choice(AIMS.map(func(a: String) -> Array: return [a, look.say("eye.aim." + a), look.say("eye.aim.%s.tip" % a)]), str(now.get("aim", "goals")), func(to: String) -> void:
+			hand.act({"a": "side_ai", "side": side, "on": true, "aim": to})))
+	return made
 
 
 func _refresh(n: String, g: Dictionary) -> void:

@@ -12,6 +12,7 @@ var words_list := {}
 var load_part: Callable
 var settings: RefCounted
 var units = null
+var key := func() -> String: return "F7"
 var signs: RefCounted
 
 var picture := {}
@@ -36,7 +37,7 @@ func unit_types() -> Dictionary:
 func _init() -> void:
 	picture = {"groups": {}, "events": {}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
 		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
-		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "time": 93.0, "limits": {"men": [0, 300, 400]},
+		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "log": [], "time": 93.0, "limits": {"men": [0, 300, 400]},
 		"seats": {"assault": {"title": "Commander Riker", "side": "west", "here": true}}}
 	for one in [["alpha", "Alpha", "rifles", "west", -55, 20], ["bravo", "Bravo", "rifles", "west", -30, 38], ["guns", "", "mg", "west", -20, 10], ["hammer", "Hammer", "tank", "west", -70, -10],
 			["e1", "", "rifles", "east", 45, -25], ["e2", "", "rifles", "east", 62, 0], ["e3", "", "at", "east", 38, 20], ["e4", "Lookout", "recon", "east", 20, -45], ["e5", "", "ifv", "east", 75, -40]]:
@@ -143,7 +144,14 @@ func _act(a: Dictionary, n: int) -> void:
 				else:
 					picture.groups[who].order = order
 					picture.groups[who].queue = []
-			text = "%s: %d" % [words_list.orders[a.do].menu, a.who.size()]
+			text = "%s: %d" % [words_list.orders.get(a.do, {"menu": "Wait"}).menu, a.who.size()]
+		"side_ai":
+			picture.sides[a.side].merge({"ai": a.on, "aim": a.get("aim", "goals")}, true)
+			text = "The AI leads %s" % a.side if a.on else "The AI lets go of %s" % a.side
+		"goal":
+			_made += 1
+			picture.goals["eye_goal_%d" % _made] = {"text": a.goal.text, "state": "open"}
+			text = "New goal"
 		"undo":
 			if not _undo.is_empty():
 				picture.groups = _undo.pop_back()[0]
@@ -156,6 +164,8 @@ func _act(a: Dictionary, n: int) -> void:
 			text = "Sent"
 	if not a.a in ["undo", "time", "do", "say"]:
 		_undo.append([before, text])
+	if text != "":
+		picture.log.append({"t": picture.time, "text": text})
 	picture.undo = _undo[-1][1] if not _undo.is_empty() else ""
 	told.emit({"m": "did", "n": n, "ok": true, "text": text})
 	tell()

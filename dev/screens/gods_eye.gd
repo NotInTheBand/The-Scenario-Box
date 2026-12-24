@@ -159,6 +159,7 @@ func _control() -> void:
 	await _shot("6-here")
 	await _press("here.bravo")
 	_check("once more leads there", stage.heard.any(func(m): return m.m == "go" and m.who == ["bravo"]))
+	stage.middle = Vector2.ZERO
 	await _press("lock")
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
@@ -168,6 +169,26 @@ func _control() -> void:
 	_check("a copy", panel.hand.held.is_empty() and stage.heard[-2 if stage.heard[-1].m != "act" else -1].get("action", stage.heard[-1].get("action", {})).get("a", "copy") == "copy")
 	await _click(_group("e2"))
 	_check("nobody is asked for a player on a side without one", _button("lock") == null)
+	await _click(_group("bravo"))
+	await _press("wait")
+	_check("a pause between two orders", stage.picture.groups.bravo.queue.any(func(o): return o.get("do") == "wait"))
+	await _key(KEY_2, true)
+	await _click(_spot(0, -70))
+	var event := _event(KEY_2)
+	event.alt_pressed = true
+	Input.parse_input_event(event)
+	await _wait(0.05)
+	_check("Alt and a number chooses who was kept on it", panel.hand.chosen == ["bravo"] and panel.hand.held.is_empty())
+	await _press("tab.here")
+	await _press("ai.east")
+	_check("a whole side goes to the AI", stage.picture.sides.east.ai)
+	await _shot("6-side-ai")
+	await _press("tab.bring")
+	await _press("bring.rifles")
+	var count: int = stage.picture.groups.size()
+	await _move(_spot(-20, 60))
+	await _key(KEY_ENTER)
+	_check("Enter puts it where the mouse is", stage.picture.groups.size() == count + 1 and panel.hand.held.is_empty())
 	await _press("meanwhile")
 	_check("the own team goes to the AI meanwhile", stage.picture.meanwhile == "ai")
 
@@ -179,6 +200,15 @@ func _story() -> void:
 	await _key(KEY_ENTER)
 	_check("Enter sends a message", stage.heard.any(func(m): return m.m == "act" and m.action == {"a": "say", "text": "The bridge is open", "to": "everyone", "how": "card"}))
 	panel._let_go_of_keys()
+	if panel.tabs.tell._new_goal != null:
+		panel.tabs.tell._new_goal.grab_focus()
+		for letter in "hold":
+			await _letter(letter)
+		await _wait(0.4)
+		_check("a goal is written while the battle goes on", panel.tabs.tell._new_goal.text == "hold" and panel.tabs.tell._new_goal.has_focus())
+		await _key(KEY_ENTER)
+		_check("and is there at once", stage.picture.goals.values().any(func(g): return g.text == "hold"))
+		panel._let_go_of_keys()
 	await _press("effect.fire")
 	await _shot("7-story")
 	await _click(_spot(40, 0))
@@ -215,6 +245,8 @@ func _keys() -> void:
 func _rights() -> void:
 	stage.picture.rights.may = ["messages"]
 	stage.picture.alone = false
+	stage.picture["others"] = {"here": 1, "late": ["Mira"], "heavy": true}
+	stage.picture["skirmish"] = true
 	stage.picture.seats["second"] = {"title": "Mira", "side": "west", "here": true}
 	stage.tell()
 	await _press("tab.bring")
@@ -257,8 +289,11 @@ func _in_and_out() -> void:
 	stage.told.emit({"m": "opened"})
 	stage.tell()
 	await _wait(0.1)
-	_check("and it comes back as it was left", panel._tab == "here" and panel._why == null and panel.tabs.bring._recent[0] == "snipers")
+	_check("and it comes back as it was left", panel._tab == "here" and panel._why == null and panel.tabs.bring._recent[0] == "rifles")
 	stage.told.emit({"m": "refused", "why": "Not in this lobby."})
+	stage.told.emit({"m": "hint", "key": "F7"})
+	await _wait(0.1)
+	_check("a line says that it exists", _shows("F7: Gods Eye View. Change the battle from above."))
 
 
 func _missing_words() -> Array:

@@ -3,7 +3,7 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "remove", "lock", "go", "search", "hide", "pause", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "search", "hide", "pause", "enter", "back"]
 
 var kit: RefCounted
 

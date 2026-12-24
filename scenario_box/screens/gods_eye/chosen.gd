@@ -195,12 +195,20 @@ func _refresh(groups: Array) -> void:
 		var queue = groups[0].get("queue", [])
 		for i in mini(queue.size(), 6) if queue is Array else 0:
 			_doing.add_child(look.label("%d.  %s" % [i + 1, kit.order_name(queue[i])], 13, look.SOFT))
+	if kit.why_not("control") != "":
+		return
+	var row: HFlowContainer = look.flow(5)
+	_doing.add_child(row)
+	if groups.any(func(g: Dictionary) -> bool: return g.get("order") is Dictionary and not g.order.is_empty()):
+		var wait: Button = kit.button(look.say("eye.chosen.wait"), look.say("eye.chosen.wait.tip"))
+		wait.set_meta("id", "wait")
+		wait.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "wait", "seconds": 30, "queue": true}))
+		row.add_child(wait)
 	if groups.any(func(g: Dictionary) -> bool: return g.get("queue") is Array and not g.queue.is_empty()):
 		var b: Button = kit.button(look.say("eye.chosen.clear"), look.say("eye.chosen.clear.tip"))
 		b.set_meta("id", "clear")
 		b.pressed.connect(func() -> void: hand.act({"a": "clear_queue", "who": hand.chosen.duplicate()}))
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		_doing.add_child(b)
+		row.add_child(b)
 
 
 # --- What the keys do as well ---

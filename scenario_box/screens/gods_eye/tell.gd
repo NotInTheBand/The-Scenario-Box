@@ -17,6 +17,11 @@ var _words: VBoxContainer
 var _effects: VBoxContainer
 var _goals: VBoxContainer
 var _keep: VBoxContainer
+var _new_goal: LineEdit
+var _goal_side := ""
+var _others: Label                     # who doesn't get what is sent here
+var _log: VBoxContainer
+var _logged := []
 var _title: LineEdit
 var _send: Button
 var _built := []
@@ -38,6 +43,8 @@ func _ready() -> void:
 	text.text_submitted.connect(func(_t: String) -> void: send())
 	text.text_changed.connect(func(t: String) -> void: _send.disabled = t.strip_edges() == "")
 	first.add_child(text)
+	_others = look.paragraph("", 4, 13, look.WARN)
+	first.add_child(_others)
 	_words = look.column(7)
 	first.add_child(_words)
 	_send = kit.button(look.say("eye.tell.send"), look.say("eye.tell.send.tip"))
@@ -52,9 +59,13 @@ func _ready() -> void:
 	all.add_child(_goals)
 	_keep = look.column(7)
 	all.add_child(_keep)
+	_log = look.column(4)
+	all.add_child(_log)
 
 
 func fill(picture: Dictionary) -> void:
+	_fill_others(picture)
+	_fill_log(picture.get("log", []))
 	var goals: Dictionary = picture.get("goals", {}) if picture.get("goals") is Dictionary else {}
 	var plain := {}
 	for g in goals:
@@ -140,8 +151,12 @@ func _effect(what: String) -> Dictionary:
 
 func _fill_goals(goals: Dictionary) -> void:
 	var look: RefCounted = kit.look
+	var written := _new_goal.text if _new_goal != null else ""
+	var writing := _new_goal != null and _new_goal.has_focus()
 	kit.clear(_goals)
-	if goals.is_empty():
+	_new_goal = null
+	var can_add: bool = kit.actions.has("goal") and kit.why_not("messages") == ""
+	if goals.is_empty() and not can_add:
 		return
 	_goals.add_child(look.group(look.say("eye.goals")))
 	for g in goals:
@@ -162,6 +177,73 @@ func _fill_goals(goals: Dictionary) -> void:
 				else:
 					kit.sure(b, look.say("eye.sure"), go))
 			row.add_child(b)
+	if can_add:
+		_add_goal_line(written, writing)
+
+
+# A goal that wasn't in the scenario. The host decides when it is done.
+func _add_goal_line(written: String, writing: bool) -> void:
+	var look: RefCounted = kit.look
+	_new_goal = look.field(look.say("eye.goal.new.hint"), 120)
+	_new_goal.add_theme_font_size_override("font_size", look.px(14))
+	_new_goal.text = written
+	_goals.add_child(_new_goal)
+	var sides := {}
+	for s in kit.picture.get("seats", {}).values():
+		sides[str(s.get("side", ""))] = true
+	if not sides.has(_goal_side):
+		_goal_side = kit.own_side()
+	if sides.size() > 1:
+		_goals.add_child(kit.choice(sides.keys().map(func(s: String) -> Array: return [s, kit.side_name(s)]), _goal_side, func(now: String) -> void:
+			_goal_side = now
+			_built = []))
+	var b: Button = kit.button(look.say("eye.goal.new"), look.say("eye.goal.new.tip"))
+	b.set_meta("id", "goal.new")
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.disabled = written.strip_edges() == ""
+	_goals.add_child(b)
+	var add := func(_text := "") -> void:
+		var words: String = _new_goal.text.strip_edges()
+		if words != "":
+			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "kind": "story"}})
+			_new_goal.clear()
+			b.disabled = true
+	_new_goal.text_changed.connect(func(t: String) -> void: b.disabled = t.strip_edges() == "")
+	_new_goal.text_submitted.connect(add)
+	b.pressed.connect(add)
+	if writing:
+		_new_goal.grab_focus()
+		_new_goal.caret_column = written.length()
+
+
+# With others in the battle: who doesn't see messages, or gets them late.
+func _fill_others(picture: Dictionary) -> void:
+	var look: RefCounted = kit.look
+	var others = picture.get("others")
+	var late: Array = others.get("late", []) if others is Dictionary else []
+	var out := PackedStringArray()
+	if picture.get("skirmish", false):
+		out.append(look.say("eye.tell.only_box"))
+	if not late.is_empty():
+		out.append(look.say("eye.tell.late", {"who": ", ".join(PackedStringArray(late.slice(0, 5).map(func(n) -> String: return look.plain(n, 24))))}))
+	_others.text = " ".join(out)
+	_others.visible = not out.is_empty()
+
+
+# What was changed from here, the newest first.
+func _fill_log(all) -> void:
+	var now: Array = all.slice(-8) if all is Array else []
+	if now == _logged:
+		return
+	_logged = now.duplicate(true)
+	var look: RefCounted = kit.look
+	kit.clear(_log)
+	if now.is_empty():
+		return
+	_log.add_child(look.group(look.say("eye.log")))
+	now.reverse()
+	for x in now:
+		_log.add_child(look.paragraph("%s  %s" % [look.clock(float(x.get("t", 0.0))), look.plain(x.get("text", ""), 120)], 2, 13, look.SOFT))
 
 
 # What was built here can become a scenario of the host's own.

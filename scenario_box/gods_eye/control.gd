@@ -13,6 +13,8 @@ const LOOK := 0.25                   # seconds between two looks at how far the 
 const AIM_AGAIN := 5.0               # seconds between two aims of the AI for the same group
 const AIM_MOVED := 40.0              # metres: another aim has to be this far from the last one, or the AI would turn all the time
 const BESIDE := 12.0                 # metres between groups that would otherwise stand on the same spot
+const NEAREST := 4.0                  # metres around a point that count as there, at least and at most, where an order says so itself
+const FARTHEST_NEAR := 200.0
 const FURTHEST := 60.0               # metres from the point, at most, for groups that keep their places beside each other
 const WATCH := 2.0                   # seconds between two looks at how the own team is doing
 const NEAR := "eye_near_"             # and the name of a unit: the place around it, wherever it goes
@@ -24,6 +26,7 @@ var _of := {}        # group -> {now, id, before, queue, wait, back}: what the h
 var _ai := {}        # group -> {kind, at, next, was}: led by the AI because its side is, and what was before
 var _side := {}      # side -> kind of aim, while the AI leads it: "goals", "enemies" or "here"
 var _by_hand := {}   # group -> true: the host has told it something himself, so the AI of the side leaves it alone
+var _coming := {}    # group -> true: it rides in, on a side that the AI leads
 var _taken := {}     # group -> {"owner", "players"}: which of the two the host took from the players
 var _waiting = null  # steps for the story while several groups are told something, or null
 var _changed := {}   # group -> what those steps change about it
@@ -50,6 +53,7 @@ func begin() -> void:
 	_ai = {}
 	_side = {}
 	_by_hand = {}
+	_coming = {}
 	_fell = {}
 	_sprung = {}
 	_look_at_ambushes = 0.0
@@ -677,13 +681,18 @@ func _is_led_by_people(side: String) -> bool:
 # Whether the AI of a side may have this group. On a side that people lead, it takes what they could lead or what the host
 # made; what the scenario's own story leads stays with the story. Other players keep theirs.
 func _is_for_ai(n: String, now: Dictionary) -> bool:
-	if now.owner in ["frozen", "ai", ""]:            # "": has only just come, and gets its owner in a moment
+	if _is_riding(n) or now.owner in ["frozen", "ai", ""]:            # "": has only just come, and gets its owner in a moment
 		return false
 	if not _is_led_by_people(_side_of(n)):
 		return true
 	if now.owner == "player":
 		return not mode.battle.is_anothers(n)
 	return now.players == true or n.begins_with("eye_")
+
+
+# Reinforcements on their way, and what brings them. Whoever took them then would let them get out at the edge of the map.
+func _is_riding(n: String) -> bool:
+	return mode.units != null and mode.units.has_method("rides_in") and (mode.units.rides_in(n) or mode.units.is_taxi(n))
 
 
 func _take(n: String, kind: String) -> bool:
@@ -727,7 +736,12 @@ func _lead_sides() -> void:
 	for side in _side:
 		for n in mode.battle.scenario().groups:
 			if not _ai.has(n) and not _of.has(n) and not _by_hand.has(n) and _side_of(n) == side and _about(n).get("is") == "here":
-				_take(n, _side[side])
+				if _is_riding(n):
+					_coming[n] = true
+				elif _coming.erase(n) and _about(n).owner == "ai":        # the ride has given them to the AI already
+					_ai[n] = {"kind": _side[side], "at": [], "next": 0.0, "was": {"owner": "ai", "order": {}}}
+				else:
+					_take(n, _side[side])
 	var led := _ai.keys()
 	for i in led.size():
 		_turn = (_turn + 1) % led.size()
@@ -965,6 +979,9 @@ func _order_in(action: Dictionary) -> Dictionary:
 		if not at is Array or at.size() != 2 or not at.all(func(x): return (x is float or x is int) and is_finite(x)):
 			return {"why": "That isn't a point on the map."}
 		out["place"] = [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
+		var near = action.get("radius")            # how near is near enough
+		if (near is float or near is int) and is_finite(near):
+			out.place.append(clampf(near, NEAREST, FARTHEST_NEAR))
 	if not what is String:
 		return {"why": "Say what they should do."}
 	if action.has("near"):
@@ -1014,7 +1031,7 @@ func _beside(who: Array, order: Dictionary, together: bool) -> Dictionary:
 		if nearest * minf(1.0, most / maxf(furthest, 1.0)) < BESIDE:          # they stand in each other, so in a row across the way there
 			var way := (to - middle).normalized() if to.distance_to(middle) > 1.0 else Vector2.RIGHT
 			off = way.orthogonal() * BESIDE * (i - (who.size() - 1) * 0.5)
-		out[who[i]] = [snappedf(to.x + off.x, 0.1), snappedf(to.y + off.y, 0.1)]
+		out[who[i]] = [snappedf(to.x + off.x, 0.1), snappedf(to.y + off.y, 0.1)] + order.place.slice(2)
 	return out
 
 
@@ -1064,7 +1081,9 @@ func _as_action(n: String, step: Dictionary, queue: bool) -> Dictionary:
 	var out := {"a": "order", "who": [n]}.merged(step)
 	if step.get("place") is Array:
 		out.erase("place")
-		out["at"] = step.place.slice(0, 2)          # how near is near enough may stand behind it
+		out["at"] = step.place.slice(0, 2)
+		if step.place.size() > 2:
+			out["radius"] = step.place[2]
 	if queue:
 		out["queue"] = true
 	return out

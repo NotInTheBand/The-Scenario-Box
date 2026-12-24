@@ -8,9 +8,10 @@ In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC comma
 
 - **The host goes first.** Whoever the host or a player gives an order by hand is out of the AI's hands from then on, until the host gives them back. Triggers of the AI don't move them either, also not through own steps and blanks. The host sees each step with its reason, can take back every single one, hold everything up, or stop it.
 - **It gives aims, the game's AI fights.** An AI program needs seconds for an answer and each one costs something. So it hears only what a commander should know, at most every 10, 20 or 45 seconds.
+- **What can't wait for its answer goes on without it.** About 15 seconds pass between two of its asks. So it plans ahead: orders for later (`after`, `in`) and a number of men at which a squad falls back (`fall_back`). Whoever is through with an order holds that place, or the game's AI would lead a squad that was just pulled out straight back into the fire.
 - **It can go silent at any moment.** After 90 seconds without an ask, the groups it held go to the game's AI, or back to their players. Its standing rule for reinforcements goes on, so the battle doesn't run dry.
 - **One door.** Everything goes through `act` of the mode, like what the host does. The AI has no other way into the battle, and none to files or programs. Its steps don't mix with the host's own Undo.
-- **As a commander it knows only what its side knows.** Enemies count from the moment its men notice them, and an order against one goes to where it was last seen. Places without a name and the goals of others stay hidden.
+- **As a commander it knows only what its side knows.** Enemies count from the moment its men notice them, and an order against one goes to where it was last seen. Places without a name and the goals of others stay hidden, and enemy groups are called `enemy_1` and so on, because a name such as `ambush_north` would tell too much. The one thing more it hears, only while the host plays alone, is roughly which side is stronger (`balance` in `commander_eyes.gd`). Without that it can't tell when to ease off.
 
 ## Who may do what
 
@@ -45,7 +46,37 @@ Most programs ask before each use of a tool until the person allows it for good.
 
 ## What keeps it going
 
-An AI program works only as long as its turn lasts, and nobody can wake it. So the turn may not end: `battle_wait` answers when something happens or after at most 45 seconds, because many programs give up on a tool after 60. Every answer ends with the reminder to decide and to wait again. If the program ends its turn all the same, the game's AI takes over, and the host reads that it is silent and can tell it to go on.
+An AI program works only as long as its turn lasts, and nobody can wake it. So the turn may not end: `battle_wait` answers when something happens or after at most 45 seconds, because many programs give up on a tool after 60. Every answer ends with the reminder to go on waiting. If the program ends its turn all the same, the game's AI takes over, and the host reads that it is silent and can tell it to go on.
+
+## What makes a battle believable
+
+By this list the test battles were judged. `commander.md` tells the program the same in its own words.
+
+| | |
+| --- | --- |
+| A rhythm | Contact of some minutes, then two or three quiet ones, and again. Nothing goes on for ten minutes, neither fire nor silence |
+| Attacks | At least two groups at once from two directions, while others shoot. Nobody storms alone |
+| Defence | A second line, and a way back that is used before a squad is wiped out |
+| Reserve | A fifth to a third out of the fight, sent where it decides something |
+| Losses | Worn squads go to the rear and join. What comes in gets out behind its own lines |
+| The wish | It is followed, also against winning, and a new one within a minute |
+| Fairness | Only enemies that were noticed, no shells without end, no crushing strength nobody asked for |
+| Going on | Half an hour and more without 90 seconds of silence, and hardly anybody without an order |
+| Reasons | Each step has one that the host understands |
+
+**Tried in December 2026 outside the game,** in a made-up copy in which men shoot, take cover and fall, with real Claudes in command: three battles of 16 minutes, four of 33, and six of up to 16 with equal sides. All 13 stayed in command to the end. In the long ones attacks came from two sides, squads fell back in time, worn ones joined, and the wish that changed in the middle was followed. How it goes in the real game nobody knows yet.
+
+What they showed and what became of it:
+
+- Groups that were through with an order went back into the fire by themselves. Now they hold there.
+- Attacks came squad by squad, and falling back came too late. Hence several orders at once, `after`, `in` and `fall_back`.
+- Squads stopped 30 metres short of the houses they were sent to. Now half of them has to be within 12.
+- **Quiet spells are rarely quiet.** Two sides that see each other go on shooting. The guide says how far to go back, and the other side has to let it happen, too. Left as it is.
+- **It marches over open ground.** Most losses came from that, also after the guide warned of it.
+- **To win, it isn't better than the AI of a side in the Box.** With equal sides it beat that in 4 of 6 battles. That AI on both sides ended with the same side ahead in 6 of 8. So it is good for a battle with a story, not as the harder opponent.
+- Whether a mortar team fires on `attack`, and how much smoke helps, only the real game can show.
+
+**What it costs:** a battle of 33 minutes took 138 to 171 asks and 67,000 to 88,000 letters of answers, and Claude reported 135,000 to 176,000 tokens at its end. Which share of a plan that is, isn't known. "Now and then" under how closely it follows costs less.
 
 ## The folder
 
@@ -58,6 +89,7 @@ A program without the helper writes its asks into `asks/`. Inside of an app from
 | Script | |
 | --- | --- |
 | `assistant/commander.gd` | On and off, what it may do, each tool, waiting, silence |
+| `assistant/commander_orders.gd` | Its orders: several at once, for later, falling back, joining squads |
 | `assistant/commander_eyes.gd` | What it's told: the whole, and what is new |
 | `assistant/battle_tools.json`, `assistant/commander.md` | What the program has to know. Change them together with the code |
 | `assistant/folder.gd` | Asks and answers as files, shared with the editor |

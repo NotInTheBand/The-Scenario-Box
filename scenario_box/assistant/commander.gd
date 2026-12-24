@@ -27,9 +27,9 @@ const MOST_TEXT := 600
 const PACES := [10.0, 20.0, 45.0]      # seconds between two answers with news, at least
 const MEN := [50, 100, 200]
 const ROLES := ["commander", "master"]
-const ORDERS := ["move", "attack", "hold", "withdraw", "search", "patrol", "ride", "unload", "stop"]
+const ORDERS := ["move", "attack", "hold", "withdraw", "search", "patrol", "ride", "unload", "stop", "join"]
 ## What a commander may do with battle_change, and what they have to be allowed for it.
-const FOR_COMMANDER := {"order": "", "clear_queue": "", "own": "", "side_ai": "", "place": "bring", "arrive": "bring", "copy": "bring", "refill": "bring", "heal": "bring", "board": ""}
+const FOR_COMMANDER := {"order": "", "clear_queue": "", "own": "", "side_ai": "", "place": "bring", "arrive": "bring", "copy": "bring", "refill": "bring", "heal": "bring", "board": "", "join": ""}
 ## What nobody but the host does: it is about their files, or stops the battle.
 const HOST_ONLY := ["keep", "time"]
 ## Fields with which the mode itself says how something is taken back. The parts trust what stands in them, so no program may fill them in.
@@ -37,10 +37,12 @@ const OURS := ["was", "gone", "were", "names", "back", "again", "seat"]
 ## Steps that move or end somebody. Not with somebody whom a player leads.
 const STEPS_FOR := ["order", "owner", "may_lead", "resume", "send", "remove", "kill", "surrender", "protect"]
 const NO_MORE := "You may not command in this battle any more. Don't call battle_wait again."
-const GO_ON := "Decide what to do, if anything, and then call battle_wait again. Go on like this until you are told that it is over."
+const GO_ON := "Go on with battle_wait."
+const TELL_EVERY := 20.0         # seconds between two lines that it says to the host
 
 var mode
 var eyes: RefCounted
+var orders: RefCounted           # commander_orders.gd: what it orders, now and for later
 var folder := FOLDER
 var on := false
 var why := ""                    # why it couldn't begin, or ended
@@ -55,6 +57,7 @@ var plan := ""
 var steps := []                  # [{"n", "t", "text", "why", "undo", "action", "gone"}]
 var theirs := {}                 # groups that the host or a player has taken by an order of their own
 var led := {}                    # group -> who led it before the AI did: "player", "ai", "story" or "frozen"
+var coming := {}                 # groups it brought that still ride in
 var rules := {}                  # side -> {"men", "units", "at", "every", "next", "why"}: reinforcements that come by themselves
 
 var _box: RefCounted
@@ -69,6 +72,9 @@ var _next_look := 0.0
 var _next_beat := 0.0
 var _next_sample := 0.0
 var _last_fire := -1000.0
+var _last := ""                  # what whoever asks after the end hears
+var _names := 0                  # for the next group it brings in
+var _last_tell := NEVER
 var _over := 0.0                 # the time in which the last answer can still be fetched
 
 
@@ -77,6 +83,8 @@ func setup(mode_) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	eyes = mode.load_part.call("assistant/commander_eyes.gd").new()
 	eyes.setup(self, mode)
+	orders = mode.load_part.call("assistant/commander_orders.gd").new()
+	orders.setup(self, mode)
 	_box = mode.load_part.call("assistant/folder.gd").new()
 	_box.setup(folder, mode.words_list, mode.load_part)
 	mode.acted.connect(_host_did)
@@ -92,7 +100,10 @@ func begin() -> void:
 	theirs = {}
 	led = {}
 	rules = {}
+	coming = {}
+	orders.clear()
 	plan = ""
+	_names = 0
 
 
 func let_go() -> void:
@@ -209,8 +220,13 @@ func turn_off() -> void:
 # `last`: what the AI hears. Whatever it held goes on without it.
 func _end(last: String) -> void:
 	on = false
+	var tally: String = eyes.tally()
 	_hand_over()
 	rules = {}
+	coming = {}
+	# Nobody hears anything of the battle after a yes was taken back.
+	last += "" if last == NO_MORE or tally == "" else "\n%s The game's AI leads your groups on, or whoever had them before." % tally
+	_last = last
 	if not _wait.is_empty():
 		_box.answer(_wait.file, {"ok": true, "text": last})
 		_wait = {}
@@ -272,6 +288,7 @@ func _player_did(n: String) -> void:
 func _lock(n: String) -> void:
 	theirs[n] = true
 	led.erase(n)
+	orders.forget([n])
 
 
 # --- The folder -----------------------------------------------------------------------------------------
@@ -284,6 +301,10 @@ func _process(seconds: float) -> void:
 	if not on:
 		if _over <= 0.0:
 			set_process(false)
+			return
+		for file in _box.waiting():          # sent before it could know of the end
+			if _box.clear_away(file):
+				_box.answer(file, {"ok": false, "text": _last})
 		return
 	if not mode.is_open():
 		return _end("The battle is over, or you may not command in it any more. Don't call battle_wait again.")
@@ -303,6 +324,8 @@ func _process(seconds: float) -> void:
 	if _next_sample <= 0.0:
 		_next_sample = 1.0
 		eyes.sample()
+		_look_who_came()
+		orders.tick()
 		_keep_up()
 		_look_for_silence()
 		_look_for_news()
@@ -375,6 +398,7 @@ func _look_for_silence() -> void:
 	if _silent or _heard == NEVER or _clock() - _heard < SILENT:
 		return
 	_silent = true
+	orders.clear()
 	var many := _hand_over()
 	mode.told.emit({"m": "note", "text": "The AI commander is silent. The game's own AI leads on." if many > 0 else "The AI commander is silent."})
 
@@ -386,6 +410,8 @@ func _hand_over() -> int:
 	var to := {"player": [], "ai": []}
 	for n in led:
 		var g: Dictionary = eyes.group(n)
+		if rides_in(n):
+			continue                     # the ride goes on, and then they are led like the others of their side
 		if theirs.has(n) or g.is_empty() or g.men + g.vehicles == 0 or not g.owner in ["story", "frozen"]:
 			continue
 		to["player" if led[n] == "player" or is_players(n) else "ai"].append(n)
@@ -403,9 +429,9 @@ func _hand_over() -> int:
 func use(tool: String, with: Dictionary) -> Dictionary:
 	match tool:
 		"battle_look":
-			return _yes(eyes.look())
+			return _yes(eyes.look(with.get("all") is bool and with.all))
 		"battle_order":
-			return _order(with)
+			return orders.give(with)
 		"battle_lead":
 			return _lead(with)
 		"battle_bring":
@@ -415,8 +441,7 @@ func use(tool: String, with: Dictionary) -> Dictionary:
 		"battle_fire":
 			return _fire(with)
 		"battle_plan":
-			plan = _text(with, "plan")
-			return _yes("Written down. Your person can read it.")
+			return _write_plan(with)
 		"battle_ground":
 			return _ground(with)
 		"battle_change":
@@ -430,22 +455,66 @@ func use(tool: String, with: Dictionary) -> Dictionary:
 
 
 ## What stands at the top of battle_look: what the host wants, what is allowed, and the plan.
-func wants() -> Array:
-	var out := ["YOUR PERSON WANTS: %s" % (wish if wish != "" else "nothing in particular. Make it a good, believable battle"), _allowed_line()]
+func wants(all: bool) -> Array:
+	var out := ["YOUR PERSON WANTS: %s" % (wish if wish != "" else "nothing in particular. Make it a good, believable battle")]
+	if all:
+		out.append(_allowed_line())
 	if paused:
 		out.append("They have asked for a moment without changes. Look and plan, but change nothing yet.")
-	if plan != "":
+	if plan != "" and all:
 		out.append("YOUR PLAN: " + plan)
+	out.append_array(orders.lines())
 	for side in rules:
 		out.append("STANDING RULE for %s: fewer than %d men bring %s, at most every %d s." % [side, rules[side].men, ", ".join(rules[side].units), rules[side].every])
 	return out
 
 
 func _allowed_line() -> String:
+	var yes := ["lead your groups"]
+	var no := []
+	(yes if may.bring else no).append("bring in units" + (", up to %d men on a side" % most if may.bring else ""))
+	(yes if mode.alone.call() else no).append("use smoke")
+	(yes if _may_fire() else no).append("use artillery and explosions")
+	return "YOU MAY: %s.%s" % ["; ".join(yes), " YOU MAY NOT: %s." % "; ".join(no) if not no.is_empty() else ""]
+
+
+# A line for the next answer.
+func tell_later(text: String) -> void:
+	_pressing.append(text)
+
+
+func _write_plan(with: Dictionary) -> Dictionary:
 	var out := []
-	out.append("bring in units, up to %d men on a side" % most if may.bring else "NOT bring in units")
-	out.append("use artillery and explosions" if _may_fire() else "NOT use artillery or explosions")
-	return "YOU MAY " + ", and ".join(out) + "."
+	if with.get("plan") is String:
+		plan = _text(with, "plan")
+		out.append("Written down. Your person can read it.")
+	var line: String = _text(with, "tell").replace("\n", " ").left(160)
+	if line != "":
+		if _clock() - _last_tell < TELL_EVERY:
+			return _no("You have just told them something. Wait a little with the next line." + (" The plan is written down." if not out.is_empty() else ""))
+		_last_tell = _clock()
+		mode.told.emit({"m": "note", "text": "AI commander: " + line})
+		out.append("Your person sees the line now.")
+	return _yes(" ".join(out)) if not out.is_empty() else _no("Give \"plan\", \"tell\" or both.")
+
+
+## Whether somebody brings this group in and it isn't out yet.
+func rides_in(n: String) -> bool:
+	return mode.units != null and mode.units.has_method("rides_in") and mode.units.rides_in(n)
+
+
+# Whoever it brought in and has got out stays there until it says something, instead of running off into the fight.
+func _look_who_came() -> void:
+	for n in coming.keys():
+		var g: Dictionary = eyes.group(n)
+		if g.is_empty() or g.men == 0 or theirs.has(n):
+			coming.erase(n)
+		elif not rides_in(n) and (not mode.units.has_method("told_for_later") or mode.units.told_for_later(n).is_empty()):
+			coming.erase(n)
+			var has: bool = mode.control.has_order(n)
+			if not has and not _silent and not mode.control.is_ai(eyes.groups()[n].side):
+				mode.act({"a": "order", "who": [n], "do": "hold", "at": g.at}, NAME)
+			eyes.came(n, not has)
 
 
 func _yes(text: String) -> Dictionary:
@@ -460,8 +529,8 @@ static func _text(with: Dictionary, field: String) -> String:
 	return with[field].strip_edges().left(MOST_TEXT) if with.get(field) is String else ""
 
 
-# One action, or several, as one step that the host sees and can take back.
-func _do(actions: Array, reason: String) -> Dictionary:
+# One action, or several, as one step that the host sees and can take back. `says`: what they read about it, if not what the parts say.
+func _do(actions: Array, reason: String, says := "") -> Dictionary:
 	if paused:
 		return _no("Your person wants a moment without changes. Nothing was changed. Say what you would do, and go on with battle_wait.")
 	var before := {}
@@ -478,15 +547,16 @@ func _do(actions: Array, reason: String) -> Dictionary:
 		if not led.has(n):
 			led[n] = before[n] if before[n] != "" else "ai"
 	for n in done.get("made", []):
-		led[n] = str(eyes.group(n).get("owner", "ai"))
+		if not led.has(n):
+			led[n] = str(eyes.group(n).get("owner", "ai"))
 	_count += 1
-	var text: String = done.get("text", "")
+	var text: String = says if says != "" else done.get("text", "")
 	steps.append({"n": _count, "t": mode.battle.time(), "text": text, "why": reason, "undo": done.undo if done.get("undo") is Array else [], "action": action, "gone": false})
 	steps = steps.slice(-MOST_STEPS)
 	# The host reads it as it is. In what the AI reads, names from the scenario have to stay inside of quotes.
-	var out := "Step %d: %s." % [_count, eyes.quoted(text)]
+	var out := "Step %d: %s." % [_count, eyes.quoted(text)] if says == "" else "Step %d is given." % _count
 	if not done.get("made", []).is_empty():
-		out += " New groups: %s." % ", ".join(done.made)
+		out += " Groups: %s." % ", ".join(done.made.filter(func(n): return not eyes.is_taxi(n)))
 	if not done.ok:
 		out += " The rest didn't work: %s" % eyes.quoted(done.why)
 	return _yes(out)
@@ -507,9 +577,17 @@ func _take_back(n: int) -> Dictionary:
 		if not done.ok:
 			return _no("Step %d can't be taken back: %s" % [step.n, eyes.quoted(done.why)])
 		step.gone = true
+		orders.forget(_who_in(step.action))
 		_pressing.append("Step %d was taken back: %s" % [step.n, eyes.quoted(step.text)])
 		return _yes("Step %d is taken back: %s" % [step.n, eyes.quoted(step.text)])
 	return _no("There is no such step.")
+
+
+static func _who_in(action: Dictionary) -> Array:
+	var out := []
+	for a in action.actions if action.a == "many" else [action]:
+		out.append_array(a.get("who", []))
+	return out
 
 
 # --- Who it may lead ----------------------------------------------------------------------------------
@@ -519,7 +597,7 @@ func _barred(n) -> String:
 	if not n is String or not eyes.groups().has(n):
 		return "There is no group called \"%s\". battle_look lists them." % str(n).left(40)
 	if not is_master() and not eyes.groups()[n].side in sides:
-		return "%s isn't on your side." % n if eyes.spotted.has(n) else "There is no group called \"%s\". battle_look lists them." % n.left(40)
+		return "%s isn't on your side." % n if eyes.spotted.has(eyes.real(n)) else "There is no group called \"%s\". battle_look lists them." % n.left(40)
 	if theirs.has(n):
 		return "Your person leads %s now, so leave it to them." % n
 	if mode.battle.is_anothers(n):
@@ -558,60 +636,8 @@ func _is_point(v) -> bool:
 
 # --- Orders -------------------------------------------------------------------------------------------
 
-func _order(with: Dictionary) -> Dictionary:
-	var no := _who(with.get("who"))
-	if no != "":
-		return _no(no)
-	if not with.get("do") in ORDERS:
-		return _no("\"do\" is one of: %s." % ", ".join(ORDERS))
-	var action := {"a": "order", "who": with.who, "do": with["do"]}
-	if with.get("queue") is bool:
-		action["queue"] = with.queue
-	if with["do"] == "patrol" and (with.get("rounds") is float or with.get("rounds") is int):
-		action["rounds"] = clampi(int(with.rounds), 0, 100)
-	var at := []
-	var to = with.get("to")
-	if with["do"] in ["stop", "unload"]:
-		pass
-	elif to == null and with["do"] == "hold":
-		return _hold_here(with, action)
-	elif _is_point(to):
-		action["at"] = to
-		at = to
-	elif to is String and eyes.groups().has(to) and _is_target(to):
-		if with["do"] == "ride":
-			action["vehicle"] = to
-		elif is_master() or eyes.groups()[to].side in sides:
-			action["near"] = to
-		else:
-			at = eyes.spotted[to].at            # where it was seen. Nobody knows where it goes from there
-			action["at"] = at
-	elif to is String and eyes.places().has(to):
-		action["place"] = to
-		var there: Vector3 = mode.battle.place_at(to)
-		at = [there.x, there.z] if there.is_finite() else []
-	else:
-		return _no("\"to\" is a point such as [120, -340], one of the places, or a group that you know of.")
-	if with["do"] == "ride" and not action.has("vehicle"):
-		return _no("To ride, \"to\" is the group of the vehicle.")
-	var done := _do([action], _text(with, "why"))
-	if done.ok:
-		for n in with.who:
-			eyes.told_to(n, "%s%s" % [with["do"], " " + str(to) if to != null else ""], at)
-	return done
-
-
 func _is_target(n: String) -> bool:
 	return is_master() or eyes.groups()[n].side in sides or eyes.spotted.has(n)
-
-
-func _hold_here(with: Dictionary, action: Dictionary) -> Dictionary:
-	var each := []
-	for n in with.who:
-		var g: Dictionary = eyes.group(n)
-		if not g.is_empty() and g.at != null:
-			each.append(action.merged({"who": [n], "at": g.at}, true))
-	return _no("Nobody of them is on the field.") if each.is_empty() else _do(each, _text(with, "why"))
 
 
 func _lead(with: Dictionary) -> Dictionary:
@@ -653,7 +679,34 @@ func _bring(with: Dictionary) -> Dictionary:
 		return _no("\"how\" is drive or place.")
 	var action := {"a": "arrive" if with.get("how", "drive") == "drive" else "place", "side": side.side, "units": with.get("units"), "at": with.at}
 	var no := _may_bring(action)
-	return _no(no) if no != "" else _do([action], _text(with, "why"))
+	if no == "":
+		no = _give_name(action, with.get("name", ""))
+	return _no(no) if no != "" else _came_in(action, _do([action], _text(with, "why")))
+
+
+# Short names that say something, because the AI reads and writes them all the time. "" or why not.
+func _give_name(action: Dictionary, wanted) -> String:
+	if not wanted is String or wanted != "" and not wanted.is_valid_ascii_identifier() or wanted.length() > 24:
+		return "\"name\" is one word of letters, digits and _, such as \"reserve_2\"."
+	var n: String = mode.units.OURS + wanted.to_lower().trim_prefix(mode.units.OURS)
+	if wanted == "":
+		_names += 1
+		while eyes.groups().has("%snew_%d" % [mode.units.OURS, _names]):
+			_names += 1
+		n = "%snew_%d" % [mode.units.OURS, _names]
+	elif eyes.groups().has(n) or eyes.groups().has(n + "_ride"):
+		return "There is or was a group called \"%s\". Choose another name." % n
+	if action.a == "arrive":
+		action["names"] = [n, n + "_ride"]
+	else:
+		action["name"] = n
+	return ""
+
+
+func _came_in(action: Dictionary, done: Dictionary) -> Dictionary:
+	if done.ok and action.a == "arrive":
+		coming[action.names[0]] = true
+	return done
 
 
 # "" or why these may not come. Also for those in battle_change.
@@ -678,8 +731,10 @@ func _may_bring(action: Dictionary) -> String:
 	if more > 0 and there + more > most:
 		return "There are %d men on that side, and with these it would be more than the %d your person allows." % [there, most]
 	var spots: Array = [action.at] if action.a in ["place", "copy"] else action.who.map(func(n): return eyes.group(n).get("at")) if action.a == "refill" else []
-	if spots.any(func(at): return _is_point(at) and mode.units.is_seen(at, side)):
-		return "A player would see them appear out of nothing there. Let them drive in, or choose a spot out of sight."
+	for i in spots.size():
+		if not _is_point(spots[i]) or not mode.units.is_seen(spots[i], side):
+			continue
+		return ("%s: " % action.who[i] if action.a == "refill" else "") + "A player would see them appear out of nothing there. Let them drive in, or choose a spot out of sight."
 	return ""
 
 
@@ -720,7 +775,9 @@ func _keep_up() -> void:
 		rule.next = mode.battle.time() + rule.every
 		var action := {"a": "arrive", "side": side, "units": rule.units, "at": at}
 		var no := _may_bring(action)
-		var done := _no(no) if no != "" else _do([action], rule.why if rule.why != "" else "The standing rule for reinforcements")
+		if no == "":
+			no = _give_name(action, "")
+		var done := _no(no) if no != "" else _came_in(action, _do([action], rule.why if rule.why != "" else "The standing rule for reinforcements"))
 		if not on or not mode.is_open():
 			return
 		if not done.ok and rule.get("said") != done.text:
@@ -910,6 +967,9 @@ func _holds_steps(v, words: Array, deep := 0) -> bool:
 
 
 func _words(with: Dictionary) -> Dictionary:
+	if with.get("about") is String and with.about.strip_edges().to_lower() == "units":
+		var measured := FileAccess.get_file_as_string(mode.home.path_join("assistant/units.md"))
+		return _yes(measured if measured != "" else "Nobody has measured yet how units fare against each other.")
 	if with.get("about") is String and with.about.strip_edges().to_lower() == "actions":
 		var out := ["What battle_change knows. A \"?\" means that it may be left out."]
 		for n in mode._actions.LIST:
@@ -917,12 +977,16 @@ func _words(with: Dictionary) -> Dictionary:
 				continue
 			var fields: Dictionary = mode._actions.LIST[n]["with"]
 			out.append("%s: %s" % [n, ", ".join(fields.keys().filter(func(f): return not f in OURS).map(func(f): return "%s (%s)" % [f, fields[f]]))])
-		return _yes("\n".join(out) + "\n\n" + ACTIONS)
+		return _yes("\n".join(out) + "\n\n" + (ACTIONS if is_master() else FOR_SIDE))
 	var said: Dictionary = _tools.use("words", with)
 	if not with.has("about"):
-		said.text += " And \"actions\", for battle_change."
+		said.text += " And \"actions\", for battle_change, and \"units\", for what does well against what."
 	return said
 
+
+const FOR_SIDE := """Such as:
+{"a": "refill", "who": ["east_1"]} brings new men for the fallen, where no player sees it. {"a": "heal", "who": [...]} makes them well and fills up their magazines.
+Groups are joined with battle_order: "do": "join"."""
 
 const ACTIONS := """Such as:
 {"a": "refill", "who": ["east_1"]} brings new men for the fallen. {"a": "heal", "who": [...]} makes them well.

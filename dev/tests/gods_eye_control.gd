@@ -434,6 +434,10 @@ func test_beside_each_other() -> void:
 	check(to[0].distance_to(to[1]) >= 11.9 and to[1].distance_to(to[2]) >= 11.9, "room for each: %s" % [to])
 	act({"a": "order", "who": ["a", "c"], "do": "move", "at": [500, 0], "together": true})
 	same(b.orders.a.at, b.orders.c.at, "unless they are to stand together")
+	act({"a": "order", "who": ["a", "c"], "do": "move", "at": [700, 0], "radius": 12})
+	same([b.orders.a.radius, b.orders.c.radius], [12.0, 12.0], "and as near to it as the order says")
+	act({"a": "order", "who": ["a"], "do": "hold", "at": [700, 0], "radius": 1.0e9, "queue": true})
+	same(c._as_before("a").filter(func(x): return x.has("radius")).map(func(x): return x.radius), [12.0, 200.0], "also when it is taken back, and never without end")
 
 
 func test_losses() -> void:

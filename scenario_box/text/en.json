@@ -1787,7 +1787,7 @@
   "eye.commander.row.tip": "An AI program on this PC, such as Claude or ChatGPT, leads this side for you.",
   "eye.commander.role": "What it is",
   "eye.commander.role.commander": "Commander",
-  "eye.commander.role.commander.does": "It leads the sides you choose, and knows only what the men there have noticed.",
+  "eye.commander.role.commander.does": "It leads the sides you choose, and knows only what the men there have noticed. Playing alone, it also hears roughly which side is stronger.",
   "eye.commander.role.master": "Game master",
   "eye.commander.role.master.does": "It sees everything and shapes the whole battle: orders, reinforcements, triggers, goals and messages. Players' units stay with the players.",
   "eye.commander.leads": "Leads {side}",

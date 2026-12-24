@@ -55,6 +55,7 @@
   "let": "local left = 3 - lost_posts",
   "look": "look(\"ridge\")",
   "mark": "mark(\"@mark.column\", \"ridge\", \"red\")",
+  "music": "music(\"attack\", 4)",
   "nearest": "local helper = nearest({ \"reserve_1\", \"reserve_2\" }, \"bridge\", 6, { calm = true })",
   "order": "order(\"column\", \"attack\", \"bridge\")",
   "owner": "owner(\"column\", \"ai\", \"bridge\")",

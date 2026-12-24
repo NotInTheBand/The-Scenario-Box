@@ -128,7 +128,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
 		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
-		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0}
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": []}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
@@ -327,6 +327,8 @@ func picture() -> Array:
 	for n in _m.calls:
 		list.append(_m.calls[n].duplicate(true))
 	list.append_array(_m.marks.duplicate(true))
+	for playing in _m.music:
+		list.append(playing.merged({"fade": 1.0}, true))
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
@@ -470,6 +472,10 @@ func _begin() -> void:
 	_m.begun = true
 	if _m.stage != "":
 		_show({"m": "stage", "stage": _m.stage})
+	for n in _part("music"):
+		if music_for(s, n, "battle"):
+			_play_music(n, "everyone", 0.0)
+			break
 	for n in _m.groups:
 		if _m.groups[n]["is"] == "here":
 			_settle(n)
@@ -1082,6 +1088,24 @@ func _step_card(_run, step) -> void:
 	if step.has("to"):
 		message["to"] = step.to
 	_show(message)
+
+
+func _step_music(_run, step) -> void:
+	_play_music("" if step.music == "none" else step.music, step.get("to", "everyone"), _time(step.get("fade", "0:02")))
+
+
+## What plays now is kept for those who come later: one entry for everybody, and after it those for a side or a seat alone.
+func _play_music(n: String, to: String, fade: float) -> void:
+	var message := {"m": "music", "to": to, "music": n, "fade": fade}
+	_show(message)
+	_m.music = [] if to == "everyone" else _m.music.filter(func(x): return x.to != to)
+	_m.music.append(message)
+
+
+## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.
+static func music_for(scenario: Dictionary, n: String, moment: String) -> bool:
+	var when = scenario.music[n].get("for", [])
+	return moment in when if when is Array else when == moment
 
 
 func _step_mark(_run, step) -> void:

@@ -10,7 +10,7 @@ const TEXT := 600
 const MOST_IN_A_LIST := 100
 const KINDS := {
 	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
-	"line": {"talk": "text", "line": "number", "who": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text"},
+	"line": {"talk": "text", "line": "number", "who": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text", "voice": "text"},
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
@@ -19,6 +19,7 @@ const KINDS := {
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
+	"music": {"music": "text", "fade": "number"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }

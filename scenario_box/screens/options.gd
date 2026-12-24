@@ -12,9 +12,9 @@ const ROWS := [
 	{"key": "contrast", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
-	{"key": "subtitles", "of": [true, false], "hidden": true},
-	{"key": "voices", "of": [0, 25, 50, 75, 100], "hidden": true},
-	{"key": "music", "of": [0, 25, 50, 70, 100], "hidden": true},
+	{"key": "subtitles", "of": [true, false]},
+	{"key": "voices", "of": [0, 25, 50, 75, 100]},
+	{"key": "music", "of": [0, 25, 50, 70, 100]},
 ]
 
 var look: RefCounted
@@ -23,6 +23,9 @@ var settings: RefCounted
 var _middle: MarginContainer
 var _rows := []                   # for each row its buttons
 var _close: Button
+var _pane: PanelContainer
+var _scroll: ScrollContainer
+var _list: VBoxContainer          # the rows, inside of `_scroll`
 
 
 func _ready() -> void:
@@ -34,6 +37,7 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		_middle.add_theme_constant_override("margin_" + side, 40)
 	add_child(_middle)
+	_middle.resized.connect(_fit)
 	fill()
 
 
@@ -48,12 +52,22 @@ func fill(at := "") -> void:
 	pane.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pane.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_middle.add_child(pane)
+	_pane = pane
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	all.add_child(_scroll)
+	_list = look.column(18)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_list)
 	for row in ROWS:
 		if not row.get("hidden", false):
-			all.add_child(_row(row))
+			_list.add_child(_row(row))
+	_list.minimum_size_changed.connect(_fit)
+	_list.resized.connect(_fit)
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)
@@ -68,6 +82,14 @@ func fill(at := "") -> void:
 		if _rows[i][0].get_meta("key") == at:
 			first = i
 	_go_to.call_deferred(first)
+
+
+# As high as the rows, as long as the window has room for them.
+func _fit() -> void:
+	if _list == null:
+		return
+	var rest := _pane.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	_scroll.custom_minimum_size.y = maxf(minf(_list.get_combined_minimum_size().y, _middle.size.y - 80 - rest), 60)
 
 
 func _row(row: Dictionary) -> Control:
@@ -112,6 +134,8 @@ func _go_to(row: int) -> void:
 	if row >= 0 and row < _rows.size() and is_inside_tree():
 		var on: Array = _rows[row].filter(func(b: Button) -> bool: return b.get_meta("on", false))
 		(on[0] if not on.is_empty() else _rows[row][0]).grab_focus()
+		if _scroll.is_ancestor_of(_rows[row][0]):
+			_scroll.ensure_control_visible(_rows[row][0].get_parent().get_parent())      # with its words, too
 
 
 func _row_with_focus() -> int:

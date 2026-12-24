@@ -138,7 +138,8 @@ func tick(battle_time: float) -> void:
 			_say_state(name)
 
 
-## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too).
+## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too),
+## silent (true: its text stays away, because the player wants no subtitles and can hear it).
 func show_line(line: Dictionary) -> void:
 	end_line()
 	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1))}
@@ -184,10 +185,17 @@ func show_line(line: Dictionary) -> void:
 	_line_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 and not look.calm else 1.0
 	both.add_child(_line_words)
+	_line_words.visible = not line.get("silent", false)
 	sheet.left_colour = Color(colour, 0.7)
 	_line = sheet
 	_bottom.add_child(_line)
 	_appear(_line)
+
+
+## The text after all, when the recording is over before the line is.
+func show_words() -> void:
+	if _line != null and now < _line_at.from + _line_at.seconds - 0.6:
+		_line_words.show()
 
 
 func end_line() -> void:

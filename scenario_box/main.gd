@@ -18,6 +18,7 @@ var settings: RefCounted   # what the player has set
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
+var media: RefCounted      # sounds and pictures of the scenarios, looked through and ready
 
 var _parts := {}
 var _playing := {}         # the entry that is being played
@@ -87,7 +88,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -101,6 +102,7 @@ func _load_parts() -> bool:
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
 	atlas = _part("format/atlas.gd").new()
+	media = _part("format/media.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
 	settings.open()
@@ -515,8 +517,11 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dicti
 
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
+	media.forget()             # the maker may have changed a file since the last time
+	for one in data.get("music", {}).values():
+		media.sound(_reader, one.file)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 
 
@@ -664,21 +669,10 @@ func _packs_with(id: String) -> Array:
 	return _folders().map(func(place): return place.folder).filter(func(folder): return library.id_of(folder) == id)
 
 
-# A picture from the pack, decoded from its bytes, never through the engine's own loading.
 func _picture(file: String) -> Texture2D:
-	return _picture_in(_reader, file)
+	return media.picture(_reader, file)
 
 
 # From the scenario of the lobby we are in.
 func _lobby_picture(file: String) -> Texture2D:
-	return _picture_in(online.room.reader(), file)
-
-
-func _picture_in(reader, file: String) -> Texture2D:
-	if reader == null:
-		return null
-	var size: Vector2i = reader.png_size(file)
-	if size.x < 1 or size.y < 1 or maxi(size.x, size.y) > reader.MOST_PIXELS:
-		return null
-	var image := Image.new()
-	return ImageTexture.create_from_image(image) if image.load_png_from_buffer(reader.bytes(file)) == OK else null
+	return media.picture(online.room.reader(), file)

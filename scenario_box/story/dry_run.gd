@@ -663,6 +663,8 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 				_tell("CALL%s  %s" % [_for_whom(m), words.call(m.text) if m.state == "ready" else m.call + " is gone"])
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
+		"music":
+			_tell("MUSIC%s  %s" % [_for_whom(m), m.music if m.music != "" else "none"])
 		"look":
 			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)])
 		"trouble":

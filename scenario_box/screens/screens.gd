@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options", "sound"]
 
 ## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
 const LOOK_KEY := KEY_F5
@@ -15,6 +15,8 @@ const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
 const MOST_LOOKS := 3
 
 var look: RefCounted
+## Plays recordings and music. `sound.use(...)` takes the player's settings.
+var sound: Node
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## What the player has set (settings.gd).
@@ -49,6 +51,7 @@ var _entries := []
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
+## `sound` (Callable: file name to a sound or null),
 ## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer), `can_look` (whether `look_at` can be done),
 ## and for the briefing: `plan` (see plan.gd) and `units` (name of a kind of unit to what it is called).
 var _play := {}
@@ -63,6 +66,9 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 		_scripts[file] = script
 	look = _scripts.look.new()
 	look.words = words
+	sound = _scripts.sound.new()
+	sound.line_over.connect(_line_was_heard)
+	add_child(sound)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
@@ -72,7 +78,17 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 func use_settings(the_settings: RefCounted) -> void:
 	settings = the_settings
 	look.follow(settings)
-	settings.changed.connect(func(_key: String) -> void: look.follow(settings))
+	settings.changed.connect(func(_key: String) -> void:
+		look.follow(settings)
+		_use_volumes())
+	_use_volumes()
+
+
+# Also in the middle of a line: nobody is left with neither words nor voice.
+func _use_volumes() -> void:
+	sound.use({voices = settings.value("voices"), music = settings.value("music"), subtitles = settings.value("subtitles")})
+	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
+		_talk.show_words()
 
 
 ## The sheet with the player's settings, from the page or in a pause. What lies behind it is built anew once it closes.
@@ -254,7 +270,8 @@ func begin_scenario(play: Dictionary) -> void:
 		if _play.get("alone", true):
 			said.emit({m = "skip", talk = talk, line = line, seat = _play.get("seat", "")})
 		else:
-			_talk.end_line())
+			_talk.end_line()
+			sound.stop_line())
 	add_child(_talk)
 	_signs = _scripts.signs.new()
 	_signs.look = look
@@ -286,6 +303,7 @@ func end_scenario() -> void:
 	_said_so_far = []
 	_asked = {}
 	_play = {}
+	sound.let_go()
 
 
 func tick(battle_time: float) -> void:
@@ -294,6 +312,7 @@ func tick(battle_time: float) -> void:
 		_wait_from = battle_time if _wait_from < 0.0 else _wait_from
 		if battle_time > _wait_from + 1.0:
 			_waiting("")
+	sound.step(battle_time)
 	if _talk != null:
 		_talk.tick(battle_time)
 	if _testing != null:
@@ -380,10 +399,16 @@ func show(message: Dictionary) -> bool:
 			_talk.show_card(_words(message.get("text", ""), message.get("with")), _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
+			line.silent = _say_line(message) and not sound.subtitles and sound.volumes.voices > 0.0
 			_talk.show_line(line)
 			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
 			_talk.end_line()
+			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish.
+			if message.get("cut") == true:
+				sound.stop_line()
+		"music":
+			_play_music(str(message.get("music", "")), float(message.get("fade", 2.0)))
 		"ask":
 			_asked = message
 			_ask(message)
@@ -439,7 +464,8 @@ func _show_briefing() -> void:
 				if not entry.look in plan.spots:
 					plan.spots.append(entry.look)
 				spot = plan.spots.find(entry.look) + 1
-			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot})
+			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
+				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice"))})
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
@@ -448,13 +474,18 @@ func _show_briefing() -> void:
 	_briefing = _scripts.briefing.new()
 	_briefing.look = look
 	_briefing.plan_script = _scripts.plan
+	_briefing.portrait_script = _scripts.portrait
+	_briefing.sound = sound
 	_briefing.briefing = shown
 	_briefing.begun.connect(func() -> void:
 		_remove(_briefing)
 		_briefing = null
+		sound.stop_line()
+		_play_music("", 2.5)
 		said.emit({m = "begin"}))
 	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
 	add_child(_briefing)
+	_play_music(_music_for(["briefing"]), 1.0)
 
 
 ## What this player leads at the start: the maker's own words for the role, or the units counted.
@@ -638,6 +669,11 @@ func _end(message: Dictionary) -> void:
 		shown.next = str(message.next)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
+	sound.stop_line()
+	# The recording belongs to the ending's own text. An event may have given another reason.
+	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
+		sound.say_line(_sound(declared.voice), "near", 0.0, false)
+	_play_music(_music_for([name, "won" if won else "lost"]), 1.5)
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -746,6 +782,47 @@ func _words(text: Variant, values: Variant = null) -> String:
 func _picture(file: Variant) -> Texture2D:
 	var read = _play.get("picture")
 	return read.call(file) as Texture2D if file is String and read is Callable and read.is_valid() else null
+
+
+func _sound(file: Variant) -> AudioStream:
+	var read = _play.get("sound")
+	return read.call(file) as AudioStream if file is String and read is Callable and read.is_valid() else null
+
+
+# Whether there is something to hear. Who comes in the middle of a line begins in the middle of its recording.
+func _say_line(message: Dictionary) -> bool:
+	var stream := _sound(message.get("voice"))
+	if stream == null:
+		sound.stop_line()
+		return false
+	var gone := stream.get_length() - float(message.get("seconds", 0.0))
+	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
+
+
+# Without a recording to listen to, a text that was hidden for it has to come back.
+func _line_was_heard() -> void:
+	if _talk != null:
+		_talk.show_words()
+	if _briefing != null:
+		_briefing.go_on()
+
+
+## `name` from the scenario's part "music", "" for silence.
+func _play_music(name: String, fade: float) -> void:
+	var one := _table(_table(_table(_play.get("data")).get("music")).get(name))
+	var loudness: Variant = one.get("loudness", 100)
+	sound.play_music(_sound(one.get("file")), str(one.get("file", "")), float(loudness) if loudness is float or loudness is int else 100.0, one.get("once") == true, clampf(fade, 0.0, 60.0))
+
+
+## The first music that a scenario has for one of these moments, "" for none.
+func _music_for(moments: Array) -> String:
+	var all := _table(_table(_play.get("data")).get("music"))
+	for moment in moments:
+		for name in all:
+			var when: Variant = _table(all[name]).get("for")
+			if moment in when if when is Array else when is String and when == moment:
+				return str(name)
+	return ""
 
 
 static func _table(value: Variant) -> Dictionary:

@@ -1,0 +1,8 @@
+{
+  "scenario": "sound_check",
+  "seed": 1,
+  "minutes": 2,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "won", "ran": ["listen"] }
+}

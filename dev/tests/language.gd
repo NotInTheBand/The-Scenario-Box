@@ -123,10 +123,10 @@ func test_sentences_are_still_the_same() -> void:
 				code += FileAccess.get_file_as_string(HOME + folder + "/" + f)
 	var plain := RegEx.create_from_string("%[sd]").sub(code.replace("\\\"", "\""), "{}", true)
 	for key in english:
-		if key.begins_with("why.") and not key in ["why.gone_notice", "why.gone_people"]:          # put together from two parts
+		if key.begins_with("why.") and not key in ["why.gone_notice", "why.gone_people", "why.gone_supplies"]:          # put together from two parts
 			var text := RegEx.create_from_string("\\{[a-z_]+\\}").sub(english[key], "{}", true)
 			check(plain.contains("\"%s\"" % text), "%s isn't said anywhere: %s" % [key, english[key]])
-	for x in [["why.gone_notice", "notices what soldiers see"], ["why.gone_people", "has people with a name and a skill of their own"]]:
+	for x in [["why.gone_notice", "notices what soldiers see"], ["why.gone_people", "has people with a name and a skill of their own"], ["why.gone_supplies", "asks about ammunition or helps up the wounded"]]:
 		check(plain.contains(x[1]) and english[x[0]].contains(x[1]), x[0])
 	for n in words.units:
 		same(english.get("unit." + n), words.units[n].says, "the unit " + n)

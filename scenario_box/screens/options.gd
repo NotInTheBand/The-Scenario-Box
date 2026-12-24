@@ -55,7 +55,6 @@ func fill(at := "") -> void:
 	pane.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pane.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_middle.add_child(pane)
-	_pane = pane
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))

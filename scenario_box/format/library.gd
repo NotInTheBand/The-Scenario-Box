@@ -150,7 +150,8 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 		if newer != "" and not problems.is_empty():
 			problems = [_too_old(newer)]
 		for id in lacks:
-			problems.append("It needs the mod \"%s\", which isn't there or is off.%s" % [id, _page_of(reader, id)])
+			var page := page_number(reader, id)
+			problems.append("It needs the mod \"%s\", which isn't there or is off." % id if page <= 0 else "It needs the mod \"%s\", which isn't there or is off. Its page: %s" % [id, address(page)])
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
@@ -229,11 +230,6 @@ static func page_number(reader, id: String) -> int:
 	var pages = reader.pack.get("pages")
 	var n = pages.get(id) if pages is Dictionary else null
 	return int(n) if n is float and n == floorf(n) and n >= 1 and n <= 9999999 else 0
-
-
-func _page_of(reader, id: String) -> String:
-	var n := page_number(reader, id)
-	return " Its page: %s" % address(n) if n > 0 else ""
 
 
 static func address(page: int) -> String:

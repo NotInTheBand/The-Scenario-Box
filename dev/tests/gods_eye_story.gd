@@ -403,3 +403,10 @@ func test_told_the_way_it_was_made() -> void:
 	var n: String = did.made[0]
 	check(o[0].scenario().events[n]["do"].size() == 2, "handed over first")
 	check(o[0].events()[n].then.begins_with("order") and not o[0].events()[n].then.contains("hand"), o[0].events()[n].then)
+
+
+func test_people_of_the_pack() -> void:
+	var o := begun()
+	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))
+	var did := act(o, {"a": "trigger", "event": {"when": {"dead": "orlov"}, "do": [{"card": "x"}]}})
+	check(did.ok and o[0].events()[did.made[0]].when == "Sgt. Orlov is dead", str(o[0].events().values()[-1].when))

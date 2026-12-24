@@ -35,6 +35,7 @@ var _mouse := Vector2.ZERO
 class Story extends RefCounted:
 	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
 	func scenario() -> Dictionary: return {}
+	func people() -> Dictionary: return {"riker": {"name": "Commander Riker", "here": true}, "hq": {"name": "Command", "here": false}}
 
 
 func land() -> Dictionary:

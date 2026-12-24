@@ -519,8 +519,8 @@ func _name_of(kind: String, value) -> String:
 			return kit.group_name(value)
 		if kit.picture.get("sides", {}).has(value):
 			return kit.side_name(value)
-		if kind == "person" and story != null and story.scenario().get("people", {}).get(value) is Dictionary:
-			return look.plain(str(story.scenario().people[value].get("name", value)), 40)
+		if kind in ["person", "who"] and story != null and story.people().has(value):
+			return look.plain(story.people()[value].name, 40)
 		if kind == "goal":
 			return look.plain(kit.picture.get("goals", {}).get(value, {}).get("text", value), 40)
 		if kind == "place":
@@ -587,8 +587,8 @@ func _fill_options(to: VBoxContainer) -> void:
 
 # Those of the story who stand on the field. A voice on the radio can't fall.
 func _people_here() -> Array:
-	var people: Dictionary = story.scenario().get("people", {}) if story != null else {}
-	return people.keys().filter(func(n: String) -> bool: return people[n] is Dictionary and people[n].get("soldier", false)).map(func(n: String) -> Array: return [n, _name_of("person", n)])
+	var people: Dictionary = story.people() if story != null else {}
+	return people.keys().filter(func(n: String) -> bool: return people[n].here).map(func(n: String) -> Array: return [n, _name_of("person", n)])
 
 
 # Somebody of the chosen unit becomes a person of the story, whom a trigger can wait for.
@@ -601,8 +601,9 @@ func _name_somebody(to: VBoxContainer) -> void:
 	_written(to, "text", null, func(text: String) -> void:
 		_names_one = false
 		said.emit({"m": "act", "action": {"a": "person", "who": who, "name": text}})
-		for n in story.scenario().get("people", {}) if story != null else {}:
-			if story.scenario().people[n].get("name") == text:
+		var people: Dictionary = story.people() if story != null else {}
+		for n in people:
+			if people[n].here and people[n].name == text:
 				return _fill_blank(n)
 		fill(kit.picture))
 

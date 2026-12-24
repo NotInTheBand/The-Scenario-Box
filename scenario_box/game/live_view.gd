@@ -399,8 +399,11 @@ func _process(_seconds: float) -> void:
 		_eye.hold_keys(seconds)
 	else:
 		_eye.fly(seconds, [], false)
-	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours.
-	_land.follow(_eye.aim(), clampf(_eye.distance() * 1.4, 30.0, 170.0))
+	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours. It turns with ours,
+	# because the game's ears hang on it, and what is on the left has to be heard there.
+	# Beyond 80 it leaves out the small things in trenches, so it stays below while one is near enough to see them.
+	var away: float = _eye.distance()
+	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
 	if _blind:
 		_mouse = get_viewport().get_visible_rect().get_center()
 	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)

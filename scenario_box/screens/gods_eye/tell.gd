@@ -161,6 +161,8 @@ func _fill_goals(goals: Dictionary) -> void:
 	_goals.add_child(look.group(look.say("eye.goals")))
 	for g in goals:
 		var state := str(goals[g][1])
+		if state == "gone":
+			continue
 		_goals.add_child(look.paragraph(goals[g][0], 3, 14, look.INK if state == "open" else look.SOFT, 520))
 		var row: HFlowContainer = look.flow(5)
 		_goals.add_child(row)
@@ -205,7 +207,7 @@ func _add_goal_line(written: String, writing: bool) -> void:
 	var add := func(_text := "") -> void:
 		var words: String = _new_goal.text.strip_edges()
 		if words != "":
-			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "kind": "story"}})
+			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "do": "story"}})
 			_new_goal.clear()
 			b.disabled = true
 	_new_goal.text_changed.connect(func(t: String) -> void: b.disabled = t.strip_edges() == "")

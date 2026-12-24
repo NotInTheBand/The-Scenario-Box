@@ -192,6 +192,16 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 	return _survey_of(gen.played(s), country)
 
 
+## What the land of the running battle looks like, whoever started it. {} if that can't be told. Takes a moment, so ask once.
+func survey_now() -> Dictionary:
+	var stage: GDScript = theirs("world/front_stage.gd")
+	var gen: GDScript = theirs("world/map_gen.gd")
+	if not missing(true).is_empty() or stage.front == null or gen.active == null:
+		return {}
+	maker.problems = []
+	return maker.survey(stage.front, gen.active)
+
+
 ## Maps that are one city are made in another way, which leaves no room for ours.
 func _can_draw(settings) -> bool:
 	return not settings.get("urban") and not settings.get("east") and not settings.get("wild")

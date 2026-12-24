@@ -198,6 +198,7 @@ func _add_eye() -> void:
 		eye.rights.online = online
 	eye.log_line.connect(api.log_info)
 	online.watch(eye)
+	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return

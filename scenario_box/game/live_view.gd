@@ -273,6 +273,11 @@ func where() -> Dictionary:
 	return {"at": _data(mode.field.flat(hit)), "facing": roundi(_land.map_data.degrees(mode.field.flat(way))), "from": _data(mode.field.flat(camera.global_position))}
 
 
+## Where our signs lie on the screen, for others that want to make way.
+func signs_there() -> Array:
+	return _tags.taken if _open and _tags != null else []
+
+
 func hear(message: Dictionary) -> void:
 	if message.get("m") == "hands":
 		return hands_off(message.get("on", true) != true)

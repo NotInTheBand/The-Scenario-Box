@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const UP := 16.0                 # pixels between the men and their sign
 const GAP := 2.0
+const SMALL := 11                # sizes of text, before what the player set
+const BIG := 13
 const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
 
 var camera: Camera3D
@@ -15,10 +17,13 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 		frame = value
 		_board.queue_redraw()
 
+var taken: Array[Rect2] = []      # the room that each sign takes, with its words
+
 var _all := []
 var _words := []
 var _hint := {}
 var _widths := {}
+var _large := 1.0               # what the player set for text
 var _board := Control.new()
 
 
@@ -35,6 +40,7 @@ func _init() -> void:
 ## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale"}]. Every frame.
 ## `words`: [{"at": Vector3, "text"}], names on the ground.
 func put(list: Array, words := []) -> void:
+	_large = look.big
 	_all = []
 	_words = words.filter(func(x: Dictionary) -> bool: return not camera.is_position_behind(x.at))
 	for x in _words:
@@ -48,9 +54,10 @@ func put(list: Array, words := []) -> void:
 			_all.append(x.merged({"spot": spot, "far": camera.global_position.distance_squared_to(x.at)}))
 	# The nearest keeps its place, the others make way upwards.
 	_all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
-	var taken: Array[Rect2] = []
+	taken = []
 	for x in _all:
 		var box: Rect2 = symbols.group_box({}, TIGHT)
+		box = Rect2(box.position * _large, box.size * _large)
 		box.position += x.spot - Vector2(0, UP + box.size.y * 0.5)
 		# The number beside a sign and the name over it need their room as well.
 		var room := _room(x, box)
@@ -91,16 +98,18 @@ func _is_named(x: Dictionary) -> bool:
 func _room(x: Dictionary, box: Rect2) -> Rect2:
 	var out := box
 	if str(x.get("below", "")) != "":
-		out = out.grow_side(SIDE_LEFT, _wide(str(x.below), 11) + 5.0)
+		out = out.grow_side(SIDE_LEFT, _wide(str(x.below), SMALL) + 5.0)
 	if _is_named(x):
-		var half := _wide(str(x.text), 13) * 0.5
+		var half := _wide(str(x.text), BIG) * 0.5
 		var middle := box.get_center().x
-		out = out.merge(Rect2(middle - half, box.position.y - 19.0, half * 2.0, 19.0))
+		var high := 19.0 * _large
+		out = out.merge(Rect2(middle - half, box.position.y - high, half * 2.0, high))
 	return out
 
 
 # Asked for every sign in every frame, and the words hardly ever change.
 func _wide(text: String, big: int) -> float:
+	big = roundi(big * _large)
 	var key := "%d %s" % [big, text]
 	if not _widths.has(key):
 		if _widths.size() > 500:
@@ -123,21 +132,24 @@ func _draw() -> void:
 			_board.draw_rect(box.grow(4.0), symbols.CHOSEN, false, 3.0)
 		elif x.get("over", false):
 			_board.draw_rect(box.grow(3.0), Color.WHITE, false, 2.0)
-		symbols.group(_board, x.entry, box.get_center(), TIGHT, alpha)
+		_board.draw_set_transform(box.get_center(), 0.0, Vector2(_large, _large))
+		symbols.group(_board, x.entry, Vector2.ZERO, TIGHT, alpha)
+		_board.draw_set_transform(Vector2.ZERO)
 		if str(x.get("below", "")) != "":
-			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), 11, 1.0)
+			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), SMALL, 1.0)
 		if _is_named(x):
-			_write(Vector2(box.get_center().x, box.position.y - 11.0), str(x.get("text", "")), 13, 0.5)
+			_write(Vector2(box.get_center().x, box.position.y - 11.0 * _large), str(x.get("text", "")), BIG, 0.5)
 	if frame.has_area():
 		_board.draw_rect(frame, Color(1, 1, 1, 0.12))
 		_board.draw_rect(frame, Color(1, 1, 1, 0.9), false, 1.5)
 	if not _hint.is_empty():
-		_write(_hint.at + Vector2(20.0, 22.0), _hint.text, 13, 0.0, Color("8c1f14") if _hint.bad else symbols.INK)
+		_write(_hint.at + Vector2(20.0, 22.0), _hint.text, BIG, 0.0, Color("8c1f14") if _hint.bad else symbols.INK)
 
 
 # Dark words with a light edge, so that they can be read on anything. `share`: how much of them is left of the spot.
 func _write(spot: Vector2, text: String, big: int, share: float, colour: Color = symbols.INK) -> void:
 	text = look.plain(text, 80)
+	big = roundi(big * _large)
 	var font: Font = look.font(600)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var from := (spot + Vector2(-wide * share, big * 0.36)).round()

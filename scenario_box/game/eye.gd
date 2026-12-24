@@ -10,7 +10,7 @@ const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vecto
 	KEY_E: Vector3(0, 1, 0), KEY_Q: Vector3(0, -1, 0)}
 const FLATTEST := 35.0           # degrees
 const TOP := -89.0
-const WIDE := 60.0               # degrees
+const WIDE := 48.0               # degrees from top to bottom. More bends what stands at the edges
 const FLAT := 15.0               # so narrow and far away that it looks like the game's own picture, which has no depth
 
 var half := 500.0
@@ -36,8 +36,11 @@ func _init() -> void:
 	far = 1800.0
 
 
-## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction.
-func look(at: Vector2, facing := NAN, away := 45.0) -> void:
+## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction, and `lean`, as from `leans`.
+func look(at: Vector2, facing := NAN, away := 55.0, lean := NAN) -> void:
+	if not is_nan(lean):
+		_pitch = deg_to_rad(clampf(lean, TOP, -5.0))
+		_pitch_to = _pitch
 	if not is_nan(facing):
 		_yaw = -deg_to_rad(facing)
 		_yaw_to = _yaw
@@ -170,6 +173,11 @@ func from_above() -> void:
 	_with = Callable()
 	_pitch_to = deg_to_rad(TOP)
 	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## How far it leans down, in degrees. For `tilt`.
+func leans() -> int:
+	return roundi(rad_to_deg(_pitch_to))
 
 
 func is_from_above() -> bool:

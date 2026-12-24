@@ -11,11 +11,12 @@ The part of the map editor where the maker flies through the built map and digs,
 
 ## Map and Mission
 
-The switch **Map | Mission** at the top works in the walk view too. "Play it" works from here as well: the way back is taken first.
+The switch **Map | Mission** at the top works in the walk view too. "Play it" works from here as well: the way back is taken first, and after the battle the maker is here again, with the same picture. Going to the flat map and back keeps the picture, too, unless they moved the map.
 
 - **Map:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. Here `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is. **A new thing the hand needs from the map belongs in both files.** A sign hangs above each group; click or pull that.
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
+- **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
 - In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
@@ -23,8 +24,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" wo
 
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
-| `walk` | `at`, `facing` | Build the map of `edits.scenario` and go there |
-| `go` | `at` | Move the camera |
+| `walk` | `at`, `facing`, `away`?, `tilt`? | Build the map of `edits.scenario` and go there. How far away and how steep, as `left` gave them |
+| `go` | `at`, `as_high`? | Move the camera. `as_high`: fly, and keep the distance |
 | `tool` | `layer`, `kind`, `fields` | What the next click places. An empty `layer` puts the tool down |
 | `chosen` | `ids` | These are chosen now |
 | `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
@@ -40,7 +41,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" wo
 | `pointed` | `at`, and `id` or `house` | What is under the pointer |
 | `chosen` | `ids` | The maker chose something in the map |
 | `problem` | `text` | In words for the maker |
-| `left` | `at`, `facing`, `warning`? | Gone, and everything is switched back |
+| `left` | `at`, `facing`, `away`, `tilt`, `warning`? | Gone, and everything is switched back |
 
 ## Keys and mouse
 

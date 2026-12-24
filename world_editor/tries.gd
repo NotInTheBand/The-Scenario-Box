@@ -63,7 +63,7 @@ func picture(name: String) -> void:
 func pull(from: Vector2, to: Vector2) -> void:
 	for i in 8:
 		var e: InputEventMouse = InputEventMouseMotion.new() if i in range(2, 7) or i == 0 else InputEventMouseButton.new()
-		e.position = from.lerp(to, clampf((i - 1) / 5.0, 0.0, 1.0))
+		e.position = main.get_viewport().get_final_transform() * from.lerp(to, clampf((i - 1) / 5.0, 0.0, 1.0))      # a small screen shrinks the window
 		e.global_position = e.position
 		if e is InputEventMouseButton:
 			e.button_index = MOUSE_BUTTON_LEFT

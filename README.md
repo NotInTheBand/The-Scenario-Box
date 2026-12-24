@@ -24,6 +24,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 - A quick way to test: start your scenario from the editor and come straight back to it.
 - Generated maps you can keep and change. A map editor is being built: trenches, buildings, towns, roads and rivers of your own. No part of it has run in the game yet.
 - Triggers in three ways: as sentences with blanks to fill in, as nodes, or as a short script. All three show the same trigger. Built, but tried outside the game only.
+- An easy way in: a guided first mission, five half-finished missions to begin from that find their own place on your map, and a guide inside the editor. Built, but tried outside the game only.
 - Your own AI assistant can join in: you tell Claude "put a commander with a few guards in this village", and it appears in the open editor, where you can undo it. Off unless you turn it on. The Claude app needs a small helper for it, a separate download. Tried outside the game only.
 - Scenarios saved as readable text files, so you can also write them by hand or with an AI assistant, and check them for mistakes without starting the game.
 
@@ -59,7 +60,7 @@ godot --headless --no-header --path . --script scenario_box/box.gd -- dry dev/te
 
 "0 errors" means that the files fit together. It doesn't mean that a scenario is fun, can be won, or works in the game.
 
-The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. Six of them are for several players, with roles to pick: three together, three against each other. For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
+The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. Six of them are for several players, with roles to pick: three together, three against each other. How building in the editor works is in the [maker's guide](scenario_box/makers-guide.md). For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
 
 ## Ideas and questions
 

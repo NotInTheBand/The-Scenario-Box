@@ -1,0 +1,230 @@
+# The maker's guide
+
+How to build missions with The Scenario Box, for people who have never built one. In the editor, F1 opens this guide at the chapter for what you are doing.
+
+The Scenario Box isn't released yet, and nothing here has been tried in the real game so far (December 2026). What this guide says about building was tried in the editor outside the game. What it says about battles is a plan and good advice, not experience.
+
+## Your first ten minutes
+<!-- here: start, guided -->
+
+Scenarios in the main menu, then Build your own, then New scenario. There are three good ways to begin:
+
+- **Your first mission, step by step.** A card tells you what to do next, and a gold frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
+- **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
+- **An empty mission.** A list on the right says what comes next.
+
+If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
+
+You can't break anything. Ctrl+Z takes back every change, and work that you haven't saved is kept as a copy.
+
+## What a mission is made of
+<!-- here: people -->
+
+| Groups | Soldiers and vehicles that act together. You place them on the map. |
+| Areas | Places with a name: a village, a hill, a stretch of road. |
+| Routes | Ways with a name, for patrols and convoys. |
+| Goals | What the player has to do. |
+| Triggers | What happens when. |
+| People | Somebody with a name. They speak, or stand on the field, or both. |
+| Talks | What people say to each other. |
+| Switches and counters | What the mission remembers. |
+
+A mission can be played once it has a map, somebody for the player to lead, and a way to end. The counter at the top says what is still missing. Click it, and then click a line to get there.
+
+### People
+
+New person makes somebody who can speak. To put them on the field, choose a group and add them under People in it. Then they are one of its men, and they can die. So say who takes over their lines when they do.
+
+## Choosing a map
+<!-- here: picker -->
+
+Choose size, season and how many towns there are, then press Roll a map until you like one. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
+
+What to look for:
+
+- **An attack** needs a village with open ground in front of it, so that the way there matters.
+- **A defence** needs a spot that people want to have, such as a crossroads or a bridge, and more than one way to it.
+- **A convoy** needs a road that goes through something: a village, a wood, over a bridge.
+
+Small maps load faster and keep the fight together. Take a small or medium one for your first missions.
+
+If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
+
+## Changing the map
+<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
+
+You don't have to change the map at all. Most good missions use it as it is.
+
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, ruins and craters. The lower rows are the land itself: towns, roads, rivers, woods and high ground. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+
+- Lines such as trenches are clicked point by point. Right click ends them.
+- R turns what is chosen, M mirrors it, X makes it face the other way.
+- Walk through it shows the map in the game, without a battle.
+
+Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
+
+## Placing groups
+<!-- here: groups -->
+
+Choose the side, choose a unit above the map, click. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say who leads it:
+
+| A player | Whoever plays gives the orders. |
+| The game's AI | It fights for the area you name, in its own way. Good for attacks and for enemies who should be clever. |
+| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
+| Nobody, frozen | They stand still and notice nothing, until a trigger hands them to somebody. |
+
+### How many
+
+Fewer than you think. One squad and a machine gun against six men in a village is a good fight for one player. Every man also costs computing time. Under 150 in total should be comfortable, though nobody has measured that yet.
+
+### Coming later
+
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+
+## Areas and routes
+<!-- here: areas, routes -->
+
+An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size.
+
+- **30 to 60 metres** suit a farm, a crossroads or a small village.
+- **Below 15 metres** men may never quite stand inside, and your trigger never runs.
+- Give areas names that you would say aloud: "Mill", "Behind the mill". You choose them from lists later, and "Area 7" tells you nothing.
+
+A route is a line of clicks. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
+
+## Goals
+<!-- here: goals -->
+
+A goal is what the player sees as their task. When all goals that are needed are done, the mission is won. When one of them fails, it is lost.
+
+| Take | Get into an area and have it to yourself. |
+| Hold | Keep an area for some time. |
+| Reach | Somebody has to get there. For a rescue or a convoy, say who. |
+| Destroy | A group has to be gone. |
+| Survive | Stay alive for some time. |
+| Keep alive | A person or a group must not die. |
+| Decided by the story | Only a trigger finishes it or lets it fail. |
+
+A new goal begins as decided by a trigger. Choose another kind on the right, unless you want to do that yourself.
+
+- One or two goals at a time are enough. Open the next one when the first is done, with Only after.
+- Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
+
+## Triggers
+<!-- here: triggers -->
+
+A trigger says: when this happens, do that.
+
+> When the guards have lost half, send the reserve, and let the sergeant speak.
+
+The quick way: choose a group on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+
+You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
+
+### What to know
+
+- A trigger runs once, at the moment when its condition becomes true. On the right you can let it run again.
+- Its steps run one after the other. A talk and a wait hold up the next step.
+- Several triggers can run at the same time. They don't know of each other.
+- Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
+- Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
+
+### Five that every mission can use
+
+1. When 3 seconds have passed, somebody says what this is about.
+2. When the first goal is done, wait 20 seconds and send a counter-attack.
+3. When the player's squad has lost half, help is sent.
+4. When the guards notice somebody, the reserve comes.
+5. When the men to be saved are gone, the mission is lost, and it says why.
+
+## Talks
+<!-- here: talks -->
+
+A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks".
+
+- Two lines are better than five. People are fighting while they read.
+- Say what the player can't see: "More of them behind the village!"
+- Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
+- Anybody on the field can die, and then somebody else says their lines. So avoid "I" with a story behind it.
+
+## Switches and counters
+<!-- here: values -->
+
+A switch remembers that something has happened, a counter how often. One trigger sets them, and others ask for them.
+
+You need one when several things can lead to the same result. "The alarm" can be raised by the guards at the gate or by a shot at the camp. Both turn on the switch Alarm, and a single trigger waits for it.
+
+If you have only one trigger that asks, you don't need a switch. Put the steps into the first trigger.
+
+## Playing it
+<!-- here: play -->
+
+Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is.
+
+Play it like somebody who doesn't know it:
+
+1. Do what the goals say. Is it clear where to go?
+2. Do nothing for five minutes. Does something happen, or does the mission just stand there?
+3. Go the wrong way round. Does the story still make sense?
+4. Lose. Does it say why?
+
+Then let somebody else play it and watch without explaining anything. Nothing teaches you more.
+
+## Building with an AI assistant
+<!-- here: assistant -->
+
+An assistant such as Claude can build with you. It knows every word that a trigger can use, and it is quick at the parts that are many clicks.
+
+- **In the editor:** press Claude at the top, then Turn on, and follow How to connect. You say what you want, and it changes the mission that is open. Every change is listed and can be taken back alone.
+- **Outside:** any assistant that can write files can make a whole mission. Give it the file `assistant-guide.md` from The Scenario Box. It says everything the assistant has to know, and a checker tells it what is wrong.
+
+What works well:
+
+- Begin with a half-finished mission and let the assistant change it. Then there is something to look at from the first minute.
+- Say what should happen, not how: "If the guards hear us, the commander leaves by the north road."
+- Say where. Point at the map and press P, and it knows what "there" means.
+- Ask it to explain a trigger that you don't understand.
+
+It can't play the mission and can't judge a fight. That stays with you.
+
+## Saving and sharing
+<!-- here: share -->
+
+Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
+
+To share it, go to Mission with nothing chosen. At the end of the right side, Share it copies the path of its folder. Zip that folder and send it. Whoever gets it unpacks it into Defilade's mods folder, beside The Scenario Box. It holds only data, never a program.
+
+Everything you wrote into notes is in there, too, and others can read it.
+
+## When something doesn't work
+<!-- here: problems -->
+
+| It can't be played yet | Click the counter at the top. Each line leads to the place. |
+| A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
+| A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
+| A group does nothing | Look at who leads it. Orders from triggers only reach groups that triggers lead. |
+| The enemy isn't there | It comes later, and no trigger sends it. |
+| The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
+| Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |
+
+## What to try next
+<!-- here: next -->
+
+You have a mission. These make it a better one, the easiest first:
+
+1. **A surprise.** When the goal is done, send a group that wasn't there before, and open a second goal.
+2. **A second way to end.** What if the player saves everybody, or nobody?
+3. **Guards who notice.** Let a patrol walk a route, and let something happen when it sees the player.
+4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
+5. **A choice.** A talk can end with a question, and the answer turns a switch.
+
+The half-finished missions show the first four. Begin one and look at its triggers:
+
+| Take the village | A counter-attack after the first goal |
+| Hold the crossroads | Waves, and an end by time |
+| Bring the trucks through | Vehicles on a route that stop and go on |
+| Bring them home | Men who join the player |
+| Find the commander | A named man, guards who notice, a switch |
+
+The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

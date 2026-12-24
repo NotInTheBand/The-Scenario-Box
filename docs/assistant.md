@@ -17,7 +17,7 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 
 | | |
 | --- | --- |
-| The Claude app | Get the Claude helper. Then Settings, Extensions, Advanced settings, Install Extension, and choose `scenario-box.mcpb` from it. Once is enough |
+| The Claude app | Get the Claude helper. Then Settings, Extensions (in newer versions under "Desktop app", "Manage"), Advanced settings, Install Extension, and choose `scenario-box.mcpb` from it. Once is enough |
 | Claude Code | Open the folder below. It finds `CLAUDE.md` there and writes asks as files. With the helper's `server.js` in the folder, turn Claude off and on in the editor. Then there is a `.mcp.json`, and it has the tools as its own |
 | Other programs that speak MCP | Start `node server.js` from the helper. Its README has the steps for some of them |
 | Anything that can write files | Write an ask, read the answer |
@@ -36,10 +36,13 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 | --- | --- |
 | `state.json` | `{"open": true, "at": <time>, "by": <window>, "mission": <title>}`, written every 2 seconds. Missing or older than 12 seconds: nobody listens. Of two open editors, the one that was turned on last has the folder |
 | `asks/<name>.json` | `{"tool": "look", "with": {}}`. Names have letters, digits, `_` and `-`. At most 1 MB. The editor takes it away |
+| `asks.txt` | The other way for an ask, which the helper uses: one line of `{"name": "<name>.json", "until": <time>, "tool": "look", "with": {}}` added at its end. The Box lays the file out empty and never writes into it. Never make it yourself: if it is missing, use `asks/`. After `until` an ask doesn't count any more |
 | `answers/<the same name>.json` | `{"ok": true, "text": "..."}`. A picture adds `"picture"`, its path |
 | `tools.json` | All tools with their fields, as MCP describes tools |
 | `server.js` | Only if the maker put it there: the Claude helper, which hands asks and answers between MCP and this folder. By hand: `node server.js look` |
 | `CLAUDE.md`, `AGENTS.md`, `GUIDE.md` | What the assistant has to know |
+
+**Why two ways:** Windows gives an app from its Store, such as the Claude app, a private copy of every *new* file that it or a program started by it makes under `AppData`. The game never sees those. Changes to a file that is there already do arrive ([Microsoft](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes), read in December 2026, not tried with the Claude app yet). So an assistant inside of such an app that writes files into `asks/` by hand is not heard there. With the helper it should be.
 
 ## The tools
 

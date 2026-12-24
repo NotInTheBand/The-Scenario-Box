@@ -202,8 +202,17 @@ func push(text: String) -> bool:
 	while above is Control and not above is ScrollContainer:
 		above = above.get_parent()
 	if above is ScrollContainer:
-		above.ensure_control_visible(found)
-		await _wait(0.05)
+		# What stands further down may still be growing, so it's scrolled to until it stays.
+		for i in 10:
+			var at := found.global_position
+			above.ensure_control_visible(found)
+			await _wait(0.05)
+			if not is_instance_valid(found) or not found.is_inside_tree():
+				found = button(text)
+				if found == null:
+					return false
+			elif found.global_position == at:
+				break
 	await click(found.get_global_rect().get_center())
 	await _wait(0.05)
 	return true

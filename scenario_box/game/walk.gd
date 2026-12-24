@@ -113,7 +113,10 @@ func hear(message: Dictionary) -> void:
 			_leave()
 		"go":
 			if is_ == Is.OPEN and map_data.is_point(message.get("at")):
-				_eye.look(map_data.point(message.at))
+				if message.get("as_high", false) == true:
+					_eye.go(map_data.point(message.at))
+				else:
+					_eye.look(map_data.point(message.at))
 		"show":
 			if message.get("ids") is Array:
 				_changed(message.ids)
@@ -233,7 +236,8 @@ func _open_eyes(message: Dictionary) -> void:
 		_troops.teams = _teams
 		add_child(_troops)
 	_eye.cull_mask = g.camera.cull_mask
-	_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO, float(message.get("facing", 0)))
+	var at: Vector2 = map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO
+	_eye.look(at, float(message.get("facing", 0)), clampf(float(message.get("away", 55)), 5.0, 600.0), float(message.get("tilt", -40)))
 	_eye.make_current()
 	if _stage != null:
 		_stage.begin(_eye, land.ground_on_ray, land.ground_at, _eye.pull)
@@ -248,7 +252,7 @@ func _leave() -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_stop_drag()
-	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing()}
+	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance()), "tilt": _eye.leans()}
 	_put_back()
 	_field.leave()
 	await _wait_for_menu()
@@ -342,7 +346,7 @@ func _process(seconds: float) -> void:
 	if not _field.is_open():
 		return _gone()
 	if not _types():
-		_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed), Input.is_key_pressed(KEY_SHIFT))
+		_eye.hold_keys(seconds)
 	land.follow(_eye.aim(), clampf(_eye.position.distance_to(_marks.on_ground(_eye.aim())), 20.0, 120.0))
 	# Over a part of the window, the map has nothing to show under the mouse.
 	_inside = _inside and get_viewport().gui_get_hovered_control() == null
@@ -524,7 +528,7 @@ func _button(event: InputEventMouseButton) -> void:
 
 # Gives whether the key was one of ours.
 func _key(event: InputEventKey) -> bool:
-	if event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed:
+	if _eye.is_mine(event):
 		return true
 	if _is_stage():
 		return false

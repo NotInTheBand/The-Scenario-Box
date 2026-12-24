@@ -62,7 +62,7 @@ func fill(picture: Dictionary) -> void:
 func _says(g: Dictionary, n: String) -> bool:
 	if search.text.strip_edges() == "":
 		return true
-	return kit.fits("%s %s %s %s %s" % [kit.group_name(n), kit.kind_name(kit.kind_of(g.get("units"))), kit.side_name(str(g.get("side", ""))), kit.order_name(g.get("order")), kit.look.say("eye.owner." + str(g.get("owner", "story")))], search.text)
+	return kit.fits("%s %s %s %s %s %s" % [kit.led_by(g), kit.group_name(n), kit.kind_name(kit.kind_of(g.get("units"))), kit.side_name(str(g.get("side", ""))), kit.order_name(g.get("order")), kit.look.say("eye.owner." + str(g.get("owner", "story")))], search.text)
 
 
 func _build(all: Dictionary) -> void:
@@ -119,7 +119,7 @@ func _led_by(side: String) -> Control:
 func _refresh(n: String, g: Dictionary) -> void:
 	var row: Dictionary = _rows[n]
 	var is_chosen: bool = n in hand.chosen
-	var now := [kit.group_name(n), "%s · %s" % [kit.strength(g), kit.doing(g)], is_chosen]
+	var now := [kit.group_name(n), " · ".join([kit.strength(g), kit.led_by(g), kit.doing(g)].filter(func(t: String) -> bool: return t != "")), is_chosen]
 	if now == row.was:
 		return
 	row.was = now

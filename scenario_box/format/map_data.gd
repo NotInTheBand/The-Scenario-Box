@@ -244,7 +244,7 @@ static func length_of(points: PackedVector2Array) -> float:
 ## Half the width of the map in metres, or 0 if it can't be told.
 func half_of(map: Dictionary, survey := {}) -> float:
 	var code = map.get("code")
-	var known := _is_number(survey.get("half")) and survey.half > 0
+	var known: bool = _is_number(survey.get("half")) and survey.half > 0
 	# Another map may be in place already, while the survey of the one before is still the newest.
 	if known and (survey.get("code") == code or not code is String or not survey.get("code") is String or absf(_half_by_code(code) - survey.half) < 5.0 or _half_by_code(code) <= 0.0):
 		return survey.half

@@ -1015,6 +1015,7 @@ func _another_map() -> void:
 	ok("which can be done again", w.view.survey.get("code") == "W1-MADE-UP-1")
 	# Another program writes a different map into the file.
 	w.save()
+	await t._wait(1.1)          # dates of files count in whole seconds
 	var file: Dictionary = _file_now()
 	file.map.code = "W2-MADE-UP-3"
 	w.files.writer.save(w.files.folder.path_join("scenarios/%s.json" % w.files.name), file)

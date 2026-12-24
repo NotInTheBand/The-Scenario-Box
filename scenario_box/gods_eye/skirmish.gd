@@ -94,7 +94,7 @@ func why() -> String:
 		"other":
 			return WHY.other
 	var about: Dictionary = normal.about_lobby()
-	if normal.only_shown() and not about.is_empty() and not about.here:
+	if not about.is_empty() and not about.here:
 		return WHY.elsewhere
 	# DefiladeSE calls a match online from the moment the first one has joined. Whoever is still on the way counts already.
 	var coming: bool = not about.is_empty() and about.people > 1 and _said.get("state") != "on"

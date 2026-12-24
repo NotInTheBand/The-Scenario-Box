@@ -10,8 +10,9 @@ const NEEDS := {
 	"ai/squad.gd": ["alive"],
 	"core/squad_book.gd": ["form"],
 	"modes/sandbox.gd": ["_set_pose", "_settle"],
-	"modes/sandbox_test.gd": ["heal", "repair"],
-	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "pit", "_clear_pit"],
+	"modes/sandbox_test.gd": ["heal", "repair", "guarded"],
+	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "heli", "pit", "_clear_pit"],
+	"vehicles/helicopter.gd": ["_yaw", "_want_yaw", "_vel"],
 	"vehicles/troop_bay.gd": ["inside", "on_top", "release_now"],
 }
 const NUMBER := &"scenario_vehicle"     # the number we give a vehicle, for "#v7"
@@ -119,6 +120,10 @@ func put(places: Dictionary) -> void:
 			u._speed = 0.0
 		u.set(&"velocity", Vector3.ZERO)
 		field.stand(u, field.inside(places[u][0]), places[u][1])
+		if not field.is_man(u) and u.heli != null:      # it would turn back and fly on
+			u.heli._yaw = -deg_to_rad(places[u][1])
+			u.heli._want_yaw = u.heli._yaw
+			u.heli._vel = Vector3.ZERO
 	# Out of walls, and off other vehicles.
 	field.settle(on)
 	for brain in lent:
@@ -137,7 +142,7 @@ func let_out(men: Array) -> Array:
 func let_strangers_out(units: Array) -> void:
 	for v in field.there(units):
 		if not field.is_man(v) and is_instance_valid(v.bay):
-			var stay: Array = (Array(v.bay.inside) + Array(v.bay.on_top)).filter(func(m): return is_instance_valid(m) and not m in units and m.has_meta(&"scenario_group"))
+			var stay: Array = field.riders(v).filter(func(m): return not m in units and m.has_meta(&"scenario_group"))
 			var places := {}
 			for m in let_out(stay):
 				places[m] = [v.global_position + Vector3.RIGHT.rotated(Vector3.UP, places.size() * 0.8) * 5.0, facing(v)]
@@ -147,6 +152,11 @@ func let_strangers_out(units: Array) -> void:
 func remove(units: Array) -> void:
 	let_strangers_out(units)
 	field.remove(units)
+
+
+## Whether nothing can kill him or it.
+func is_safe(u) -> bool:
+	return field.script("modes/sandbox_test.gd").guarded(u)
 
 
 # --- Health ------------------------------------------------------------------------------------
@@ -202,6 +212,11 @@ func what_is_left(units: Array, people: Dictionary, type_name: Callable) -> Dict
 		var one := {"number": number(u), "health": snappedf(maxf(0.2, health(u)), 0.01), "at": [snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1)], "facing": roundi(facing(u)) % 360}
 		if type_name.call(u) != "":
 			one["type"] = type_name.call(u)
+		var skill: String = types.skill_of(u)
+		if skill != "":
+			one["skill"] = skill
+		if is_safe(u):
+			one["safe"] = true
 		if field.is_man(u):
 			one["kind"] = u.cls.kind
 			one["squad"] = squads.find(u.brain.squad) if is_instance_valid(u.brain) else -1
@@ -247,6 +262,10 @@ func bring_back(was: Dictionary, team: int, types_by_name: Dictionary) -> Array:
 		places[x[0]] = [_point(x[1]), float(x[1].facing)]
 	put(places)
 	for x in out:
+		if x[1].has("skill") and x[1].skill != types.skill_of(x[0]) and types.skill_of(x[0]) != "":
+			types.set_skill(x[0], x[1].skill)
+		if x[1].get("safe", false):
+			field.protect(x[0], true)
 		x[0].hp *= clampf(float(x[1].health), 0.05, 1.0)
 		if x[1].has("number"):
 			_again[x[1].number] = number(x[0])

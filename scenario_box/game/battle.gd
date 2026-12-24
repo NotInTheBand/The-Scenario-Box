@@ -845,6 +845,8 @@ func live_parts(parts: Dictionary) -> void:
 		for n in parts[part]:
 			if parts[part][n] != null:           # what is taken out stays known, because orders under way may name it
 				_s[part][n] = parts[part][n]
+	if parts.has("people"):
+		people.know(_s.people)
 	for n in parts.get("groups", {}):
 		if not _groups.has(n):
 			_groups[n] = _new_group(n)

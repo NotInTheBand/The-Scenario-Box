@@ -323,7 +323,7 @@ func test_every_ready_made_one() -> void:
 		for spot in quick.missing(draft):
 			var at: PackedStringArray = spot.split(".")
 			var entry: Dictionary = draft.when if at[0] == "when" else draft.do[int(at[1])]
-			entry[at[-1]] = {"called": "Flare", "done": "take_bridge", "finish": "take_bridge", "card": "Hi", "say": "Hi", "goal": "Go", "from": "x"}.get(at[-1], [5, 5])
+			entry[at[-1]] = {"dead": "orlov", "called": "Flare", "done": "take_bridge", "finish": "take_bridge", "card": "Hi", "say": "Hi", "goal": "Go", "from": "x"}.get(at[-1], [5, 5])
 	for id in quick.READY:
 		var draft: Dictionary = quick.ready_one(id, about)
 		fill.call(draft)

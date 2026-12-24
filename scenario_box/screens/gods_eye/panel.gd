@@ -78,7 +78,11 @@ func show_message(message: Dictionary) -> void:
 		"closed", "refused":
 			_close()
 			if str(message.get("why", "")) != "":
-				_say_why(str(message.why))
+				_say_line(str(message.why), look.WARN)
+		"hint":
+			# Once in each battle, for a host who may not know that this exists.
+			if _root == null:
+				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
 		_:
 			if _root != null:
 				hear(message)
@@ -97,7 +101,8 @@ func _open() -> void:
 	kit.words_list = _mode.words_list
 	kit.unit_types = _mode.unit_types()
 	kit.units = _mode.units
-	kit.key = str(settings.value("eye_key")) if settings != null else "F7"
+	kit.key = _mode.key.call()
+	kit.actions = load_part.call("gods_eye/actions.gd").LIST
 	kit.has_triggers = _scripts.triggers is GDScript
 	kit.signs = load_part.call("screens/editor/symbols.gd").new()
 	hand = _scripts.hand.new()
@@ -158,9 +163,11 @@ func _close() -> void:
 	kit = null
 
 
-# Why it doesn't open, or closed by itself. One line that goes again.
-func _say_why(text: String) -> void:
-	var pane: PanelContainer = look.pane(14, look.WARN, Color(look.GLASS, 0.96))
+# One line without the rest of the screen, such as why it doesn't open. It goes again by itself.
+func _say_line(text: String, mark: Color) -> void:
+	if _why != null:
+		_why.queue_free()
+	var pane: PanelContainer = look.pane(14, mark, Color(look.GLASS, 0.96))
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -496,13 +503,23 @@ func _key(event: InputEventKey) -> bool:
 				if not event.echo and not who.is_empty():
 					chosen.copy()
 			_:
-				return false
+				if code < KEY_1 or code > KEY_9 or who.is_empty():
+					return false
+				_memory["set%d" % (code - KEY_0)] = who.duplicate()
+				_tell_did({"ok": true, "text": look.say("eye.set.kept", {"number": code - KEY_0})})
+				_for_good_line()
+		return true
+	if event.alt_pressed and code >= KEY_1 and code <= KEY_9:
+		_choose_set(code - KEY_0, event.echo)
 		return true
 	if code == KEY_TAB:
 		if not in_panels:
 			_first_focus()
 			return true
 		return false
+	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
+		hand.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		return true
 	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false
 	if event.echo or event.alt_pressed:
@@ -534,6 +551,24 @@ func _key(event: InputEventKey) -> bool:
 		_:
 			return false
 	return true
+
+
+# Groups that the host put on a number. Again, with the same ones chosen, leads the camera there.
+func _choose_set(number: int, again: bool) -> void:
+	var there: Dictionary = picture.get("groups", {})
+	var who: Array = _memory.get("set%d" % number, []).filter(func(n: String) -> bool: return there.has(n))
+	if who.is_empty():
+		_tell_did({"ok": false, "why": look.say("eye.set.empty", {"number": number})})
+	elif who == hand.chosen and not again:
+		chosen.go_there()
+	else:
+		hand.choose(who)
+
+
+# The line that shows now is about nothing that could be taken back.
+func _for_good_line() -> void:
+	_did_good = false
+	_did_undo.hide()
 
 
 func _first_focus() -> void:

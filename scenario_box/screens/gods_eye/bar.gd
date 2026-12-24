@@ -183,7 +183,7 @@ func fill(picture: Dictionary) -> void:
 		var what := str(picture.get(one[1], ""))
 		one[0].disabled = what == ""
 		one[0].tooltip_text = look.say("eye.%s.tip" % one[1]) if what == "" else "%s: %s" % [look.say("eye.%s.tip" % one[1]), look.plain(what, 100)]
-	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {})]
+	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture)]
 	if now != _built:
 		_built = now.duplicate(true)
 		_build(picture)
@@ -217,6 +217,12 @@ func _build(picture: Dictionary) -> void:
 		one.add_child(kit.room(men_room[0], men_room[-1], warn))
 		one.add_child(look.label("%d / %d" % [men_room[0], men_room[-1]], 13, look.WARN if men_room[0] >= warn else look.FAINT))
 		_strengths.add_child(one)
+	if _heavy(picture):
+		var one: Label = look.label(look.say("eye.others.heavy"), 13, look.WARN)
+		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		one.mouse_filter = Control.MOUSE_FILTER_PASS
+		one.tooltip_text = look.say("eye.others.heavy.tip")
+		_strengths.add_child(one)
 	if kit.why_not("control") == "":
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -228,6 +234,11 @@ func _build(picture: Dictionary) -> void:
 		if one.has_meta("room"):
 			_can_go.push_front(one)
 	_fit_top()
+
+
+# So many units that joined players see the battle late.
+static func _heavy(picture: Dictionary) -> bool:
+	return picture.get("others") is Dictionary and picture.others.get("heavy", false)
 
 
 # One button that goes through its three values, because the bar has no room for three.

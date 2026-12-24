@@ -8,6 +8,7 @@ var units                              # gods_eye/units.gd, or null
 var signs: RefCounted                  # symbols.gd of the editor, which draws the units
 var picture := {}
 var key := "F7"                        # leads in and out
+var actions := {}                      # what the mode can do, by name
 var has_triggers := false              # that part is there
 
 
@@ -161,6 +162,8 @@ func order_name(order) -> String:
 	if not order is Dictionary or order.is_empty():
 		return look.say("eye.no_order")
 	var what := str(order.get("do", ""))
+	if what == "wait":
+		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
 	return str(words_list.get("orders", {}).get(what, {}).get("menu", what))
 
 

@@ -552,8 +552,8 @@ static func _first(list: Array, what: Callable, good: Callable) -> String:
 	return ""
 
 
-# Whether this group sits in vehicles that bring it in, or is just getting out.
-func _still_rides(n: String) -> bool:
+## Whether this group sits in vehicles that bring it in, or is just getting out.
+func rides_in(n: String) -> bool:
 	if not _rides.values().any(func(x): return x[0] == n):
 		return false
 	return battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return step.get("owner") == n))
@@ -568,7 +568,7 @@ func told_for_later(n: String) -> Array:
 ## action is about something else.
 func after_the_ride(a: Dictionary):
 	var by := _by_group(a.who)
-	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not _still_rides(n)):
+	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not rides_in(n)):
 		return null
 	var undo := []
 	if a.a == "clear_queue":
@@ -576,6 +576,16 @@ func after_the_ride(a: Dictionary):
 			undo.append_array(told_for_later(n))
 			_afterwards.erase(n)
 		return _yes("%s: nothing more after the ride" % _names(by), undo) if not undo.is_empty() else _no("Nothing was waiting behind their orders.")
+	if a.a == "unqueue":
+		for n in by:
+			var waiting: Array = told_for_later(n).duplicate()
+			var at := waiting.size() - 1 - maxi(int(a.behind), 0)
+			if at >= 0 and not a.has("back"):
+				undo.append({"a": "clear_queue", "who": [n]})
+				undo.append_array(waiting)
+				waiting.remove_at(at)
+				_afterwards[n] = waiting
+		return _yes("%s: won't do that any more" % _names(by), undo) if not undo.is_empty() else _no("That order isn't waiting any more.")
 	if a.get("queue") != true:
 		return null
 	var order: Dictionary = mode.control._order_in(a)
@@ -595,7 +605,7 @@ func after_the_ride(a: Dictionary):
 
 func tick() -> void:
 	for n in _afterwards.keys():
-		if not _still_rides(n):
+		if not rides_in(n):
 			var all: Array = _afterwards[n]
 			_afterwards.erase(n)
 			# The first one at once: they are out, and whoever leads them now wouldn't wait for it.

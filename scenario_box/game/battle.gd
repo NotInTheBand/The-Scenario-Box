@@ -624,10 +624,12 @@ func seat_is_taken(seat: String) -> bool:
 func adopt() -> String:
 	if is_ != Is.IDLE:
 		return "Another battle is on its way."
-	var lost: Array = field.missing()
+	var lost: Array = field.missing() + field.missing(field.TAKEN_NEEDS, {}, field.TAKEN_GAME_NEEDS)
 	if not lost.is_empty():
 		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 		return "This version of Defilade has changed, and The Scenario Box can't change battles in it yet. An update of the mod is needed."
+	if field.only_shown():
+		return "This battle isn't run by this window, so it can't be changed from here."
 	if not field.adopt():
 		return "There is no battle here."
 	_run += 1
@@ -687,6 +689,8 @@ func release() -> void:
 # the game's own AI, which doesn't hear of us before the host gives the group an order.
 func _take_in() -> void:
 	for x in field.everybody(func(u): return u.has_meta(&"scenario_group")):
+		if not int(x[0]) in _teams.values():
+			continue                     # a third side, which a scenario doesn't know
 		var side: String = _teams.find_key(int(x[0]))
 		var n := "was_%d" % (_groups.size() + 1)
 		var at: Vector3 = field.middle(x[1])
@@ -921,6 +925,8 @@ func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 		_:
 			if had != who:
 				_drop_order(n, "replaced")
+				if _adopted:
+					field.keep_from_general(_units(n), true)
 				if had in ["ai", "frozen"]:
 					field.stay(_units(n))
 
@@ -991,7 +997,8 @@ func _order(n: String, message: Dictionary) -> void:
 		o.radius = aim[1]
 		o.moves = not message.get("at") is Array and _moves(o.place)
 	# The AI goes on leading a group it has, with a new aim. What it can't do is done for it.
-	if _groups[n].owner == "ai" and not what in ["move", "attack", "hold"]:
+	# In a skirmish the game's own general doesn't take aims from us.
+	if _groups[n].owner == "ai" and (_adopted or not what in ["move", "attack", "hold"]):
 		_set_owner(n, "story")
 	if _groups[n].owner == "frozen":
 		_set_owner(n, "story")
@@ -1052,6 +1059,9 @@ func _follow_orders(passed: float) -> void:
 		_look = LOOK
 		types.keep()
 		_hand_over_late()
+		if _adopted:
+			for n in _groups:
+				field.keep_from_general(_units(n), _groups[n].owner != "ai")
 		# The game may take a body away before anybody asks for the place around it.
 		for n in _around:
 			_middle_of(n)

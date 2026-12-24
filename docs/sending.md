@@ -49,11 +49,12 @@ All are text, and everything read from them is checked.
 | Lobby, by the host | `sbx` | `1`, the version of these rules |
 | | `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | id, name of the scenario, title (80 letters), first 16 letters of the fingerprint |
 | Each member | `sbx` | `1:0.3.0`: these rules and the Box's version. Only people with this mark are contacted |
-| | `sbx_state` | `asked`, `getting`, `ready`, `no`, `refused`, for the others to see. The host goes by the message |
+| | `sbx_state` | `asked`, `getting`, `checking`, `ready`, `no`, `refused`, for the others to see. The host goes by the message |
 
 ## Who does what
 
 `online/room.gd` does all of it: marks, who may talk, offers, seats and the way into the match. [together.md](together.md) says how. Two things to keep when changing it:
 
-- `taker.check` reads files and runs the checker, which can take a moment. So the taker looks at an offer only every 3 seconds, and only at the newest.
+- `taker.check` reads files and runs the checker on a core of its own (`format/check_job.gd`), and answers some frames later. Meanwhile the state is `checking`: nothing of the scenario is used, pieces that come wait in `_early`, and the player can say "Not now". Whatever makes the answer useless calls `_forget_check`.
+- A check still costs time. So the taker looks at an offer only every 3 seconds, and only at the newest.
 - `store.clean_up` gets the key of the scenario in use, and never runs during a match.

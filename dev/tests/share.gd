@@ -392,6 +392,49 @@ func test_what_is_missing_or_too_new() -> void:
 	same([e.version, e.by], ["0.3", "Ann"], "version and maker")
 
 
+## A big one is checked beside the game, and whoever doesn't want to wait can stop it.
+func test_a_big_one_does_not_stop_the_game() -> void:
+	var folder := made("big", "0.1")
+	var many := {}
+	for i in 150:
+		many["more_%d" % i] = {"when": {"after": "0:10"}, "do": range(150).map(func(_k): return {"show": "x", "at": [0, 0]})}
+	change(folder + "/scenarios/cold_engine.json", {"events": many})
+	var big := zipped(folder)
+	var small := zipped(made("camp", "0.1"))
+	var s := shelf()
+	s.look([small], [], [])                                  # loads the scripts
+	var from := Time.get_ticks_msec()
+	s.look_into([big, small], [], [])
+	var longest := Time.get_ticks_msec() - from
+	var looks := 0
+	var found := {}
+	while found.is_empty() and Time.get_ticks_msec() - from < 60000:
+		var now := Time.get_ticks_msec()
+		found = s.found()
+		longest = maxi(longest, Time.get_ticks_msec() - now)
+		looks += 1
+		OS.delay_msec(1)
+	check(looks > 20, "it takes a while: %d looks, %d ms" % [looks, Time.get_ticks_msec() - from])
+	check(longest < 300, "no frame waits for it: %d ms" % longest)
+	same(found.packs.map(func(p): return [p.id, p.titles.size()]), [["big", 1], ["camp", 1]], "both were looked at")
+	same(s.found(), {}, "and the answer comes once")
+	# Somebody else's file, dropped while the big one is being checked.
+	s.look_into([big], [], [])
+	same(s.found(), {}, "still busy")
+	found = s.look([small], [], [])
+	same(found.packs.map(func(p): return p.id), ["camp"], "only the new one is told")
+	check(s.add(found.packs[0]) != "", "and can be added")
+	s.look_into([big], [], [])
+	s.found()
+	s.stop_looking()
+	same([s.found(), s.ids()], [{}, ["camp"]], "stopped, and nothing came of it")
+	while not s._ending.is_empty():
+		OS.delay_msec(1)
+		s.found()
+	s.clean_up()
+	same(Array(DirAccess.get_directories_at(HERE + "/box/adding")), [], "nothing of it stays")
+
+
 func test_cleaning_up() -> void:
 	var s := shelf()
 	s.add(s.look([zipped(made("camp", "0.1"))], [], []).packs[0])

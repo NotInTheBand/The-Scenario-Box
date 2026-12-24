@@ -7,7 +7,12 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "options"]
+
+## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
+const LOOK_KEY := KEY_F5
+const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
+const MOST_LOOKS := 3
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -22,6 +27,11 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
+var eye_key := "F7"            # the key for Gods Eye View
+var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
+var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
+var _look_number := 0
+var _now := 0.0
 var _ending: CanvasLayer
 var _testing: CanvasLayer      # only for a battle started from the editor
 var _briefing: CanvasLayer
@@ -41,7 +51,7 @@ var _entries := []
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
-## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer),
+## `host_name` when others are in it, `where` (Callable: "person" and a name to [x, y, z] or null, on this computer), `can_look` (whether `look_at` can be done),
 ## and for the briefing: `plan` (see plan.gd) and `units` (name of a kind of unit to what it is called).
 var _play := {}
 
@@ -89,6 +99,8 @@ func close_options() -> void:
 		show_page(_entries, blocked)
 	if _talk != null:
 		_talk.restyle()
+	if _signs != null:
+		_signs.restyle()
 	if _pause != null:
 		pause(false)
 		pause(true)
@@ -145,6 +157,10 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
+		_page.level = settings.value("difficulty") if settings != null else "normal"
+		_page.level_picked.connect(func(to: String) -> void:
+			if settings != null:
+				settings.put("difficulty", to))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
 		add_child(_page)
@@ -194,6 +210,10 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.roles.portrait_script = _scripts.portrait
 	_together.roles.picture = picture
 	_together.roles.win = _together
+	_together.eye = _scripts.eye_room.new()
+	_together.eye.look = look
+	_together.eye.win = _together
+	_together.eye.key_name = eye_key
 	_together.entries = entries
 	_together.wanted = _last
 	_together.blocked = blocked
@@ -229,11 +249,13 @@ func tell_together(message: Dictionary) -> void:
 func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
+	_now = 0.0
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.answered.connect(func(ask: int, choice: int) -> void:
 		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
+	_talk.called.connect(func(what: String) -> void: said.emit({m = "call", call = what, seat = _play.get("seat", "")}))
 	_talk.skipped.connect(func(talk: String, line: int) -> void:
 		if _play.get("alone", true):
 			said.emit({m = "skip", talk = talk, line = line, seat = _play.get("seat", "")})
@@ -244,6 +266,11 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
 	add_child(_signs)
+	_eye = _scripts.eye_sign.new()
+	_eye.look = look
+	_eye.host = look.plain(play.get("host_name", ""), 40)
+	_eye.said.connect(said.emit)
+	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
 		_testing.look = look
@@ -259,6 +286,9 @@ func end_scenario() -> void:
 	_talk = null
 	_remove(_signs)
 	_signs = null
+	_remove(_eye)
+	_eye = null
+	_looks.clear()
 	_remove(_ending)
 	_ending = null
 	_remove(_testing)
@@ -281,6 +311,9 @@ func tick(battle_time: float) -> void:
 		_talk.tick(battle_time)
 	if _testing != null:
 		_testing.tick(battle_time)
+	_now = battle_time
+	while not _looks.is_empty() and _looks[0].until <= battle_time:
+		_drop_look()
 
 
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.
@@ -321,7 +354,7 @@ func _note_answer(message: Dictionary) -> void:
 	var by := str(message.get("by", ""))
 	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
 	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
-	_note_said(message, who, _words(choices[choice - 1]), look.GOLD)
+	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
 
 
 ## One line for the player over the battle, for a few seconds.
@@ -359,11 +392,15 @@ func show(message: Dictionary) -> bool:
 			if shown != null:
 				shown.answer(message.get("good") == true, str(message.get("text", "")))
 		return true
+	if kind == "kept":
+		if _ending != null:
+			_ending.kept(message.get("good") == true, str(message.get("text", "")))
+		return true
 	if _talk == null:
 		return kind == "paused"
 	match kind:
 		"card":
-			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
+			_talk.show_card(_words(message.get("text", ""), message.get("with")), _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
 			_talk.show_line(line)
@@ -378,19 +415,54 @@ func show(message: Dictionary) -> bool:
 			_talk.close_ask()
 		"goal":
 			_talk.show_goal(_goal(message))
+			_goal_sign(message)
+		"call":
+			var offered := message.duplicate()
+			offered.text = _words(message.get("text", ""), message.get("with"))
+			_talk.show_call(offered)
+		"counter":
+			var one := message.duplicate()
+			one.text = _words(message.get("text", ""), message.get("with"))
+			_talk.show_counter(one)
 		"sign":
 			_sign(message)
 		"mark":
-			_talk.show_notice(_words(message.get("text", "")), look.GOLD)
+			_mark(message)
+		"look":
+			_look_there(message)
 		"trouble":
+			_talk.below = _eye.high
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
+		"eye":
+			_eye.show_sign(message.get("on") == true)
 		"end":
+			_eye.hide()
 			_end(message)
-		"stage", "look", "paused":
+		"stage", "paused":
 			pass
 		_:
 			return false
 	return true
+
+
+## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.
+func tell_eye(eye: Dictionary, is_host: bool) -> void:
+	if _eye != null:
+		_eye.key_name = eye_key
+		_eye.news(eye, is_host)
+
+
+## The host pressed the key for it, but nobody has agreed yet. They can ask now.
+func offer_eye(why: String) -> void:
+	if _eye != null:
+		_eye.key_name = eye_key
+		_eye.offer(why)
+
+
+## What came of asking: "" or why not.
+func eye_asked(why: String) -> void:
+	if _eye != null:
+		_eye.asked(why)
 
 
 func _show_briefing() -> void:
@@ -461,7 +533,7 @@ func _line(message: Dictionary) -> Dictionary:
 	var person := _person(message)
 	return {
 		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
-		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", "")),
+		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", ""), message.get("with")),
 		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
 		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
 	}
@@ -481,13 +553,78 @@ func _sign(message: Dictionary) -> void:
 		_signs.turn_on(who, name, _colour(person.get("side", "")), to)
 
 
+# The game layer says where something is on the ground: [x, y, z]. INF without it.
+static func _spot(message: Dictionary) -> Vector3:
+	var spot = message.get("spot")
+	return Vector3(spot[0], spot[1], spot[2]) if spot is Array and spot.size() == 3 and spot.all(func(n) -> bool: return (n is float or n is int) and is_finite(n)) else Vector3.INF
+
+
+# An open goal stands where it has to be done.
+func _goal_sign(message: Dictionary) -> void:
+	if _signs == null:
+		return
+	var id := ["goal", str(message.get("goal", ""))]
+	var at := _spot(message)
+	var words := _words(message.get("text", ""))
+	if message.get("state") == "open" and at != Vector3.INF and words != "":
+		_signs.put(id, words, look.GOLD, at, false, "open")
+	else:
+		_signs.take(id)
+
+
+# Words that stay on the map. They are also said once, because the place may be anywhere.
+func _mark(message: Dictionary) -> void:
+	var words := _words(message.get("text", ""))
+	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
+	var at := _spot(message)
+	if _signs != null and at != Vector3.INF and words != "":
+		var id := ["mark", int(message.get("mark", 0))]
+		# A picture of the whole story brings those again that are there already.
+		if _signs.has(id):
+			return
+		_signs.put(id, words, ink, at)
+	_talk.show_notice(words, ink)
+
+
+func _look_there(message: Dictionary) -> void:
+	var words := _words(message.get("text", ""))
+	var at := _spot(message)
+	if _signs == null or at == Vector3.INF:
+		if words != "":
+			_talk.show_notice(words, look.ACCENT)
+		return
+	while _looks.size() >= MOST_LOOKS:
+		_drop_look()
+	_look_number += 1
+	var id := ["look", _look_number]
+	_looks.append({"id": id, "spot": at, "until": _now + LOOK_FOR * look.pace})
+	_signs.put(id, words if words != "" else look.say("look.here"), look.ACCENT, at, true, "", look.say("look.key") if _play.get("can_look", false) else "")
+
+
+func _drop_look() -> void:
+	var gone: Dictionary = _looks.pop_front()
+	if _signs != null:
+		_signs.take(gone.id)
+
+
+# To the newest place first, and with each press to the one before it.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _looks.is_empty() or not event.pressed or event.echo or event.keycode != LOOK_KEY or _signs == null or not _play.get("can_look", false) \
+			or _pause != null or _briefing != null:
+		return
+	var to: Dictionary = _looks.pop_back()
+	_looks.push_front(to)
+	said.emit({m = "look_at", spot = [to.spot.x, to.spot.y, to.spot.z]})
+	get_viewport().set_input_as_handled()
+
+
 func _ask(message: Dictionary) -> void:
 	var seats: Array = message.get("seats", [])
 	var choices := []
 	for text in (message.get("choices", []) as Array).slice(0, 4):
-		choices.append(_words(text))
+		choices.append(_words(text, message.get("with")))
 	_talk.show_ask({
-		ask = message.get("ask", 0), text = _words(message.get("text", "")), choices = choices,
+		ask = message.get("ask", 0), text = _words(message.get("text", ""), message.get("with")), choices = choices,
 		until = message.get("until", 0), default = message.get("default", 0),
 		may = seats.is_empty() or _play.get("seat", "") in seats,
 	})
@@ -503,7 +640,7 @@ func _goal(message: Dictionary) -> Dictionary:
 	# Goals that came up only in Gods Eye View follow the scenario's own, in their order.
 	out.order = goals.keys().find(name) if goals.has(name) else known.get("order", 1000 + _talk._goals.size())
 	out.state = str(message.get("state", "open"))
-	out.text = _words(message.get("text", goal.get("text", "")))
+	out.text = _words(message.get("text", goal.get("text", "")), message.get("with"))
 	out.optional = message.get("optional", goal.get("optional", false)) == true
 	return out
 
@@ -538,8 +675,8 @@ func _end(message: Dictionary) -> void:
 			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
 	var shown := {
 		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
-		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
-		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
+		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
+		why = _words(message.get("why") if message.get("why") else declared.get("text", ""), message.get("with")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 		helped = message.get("helped") == true,
@@ -561,9 +698,13 @@ func _end(message: Dictionary) -> void:
 		shown.next = str(message.next)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
+	if message.get("above") is Array:
+		shown.above = message.above
+		shown.keep = message.get("keep", false) == true
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
+	_looks.clear()
 	_remove(_testing)
 	_testing = null
 	_remove(_ending)
@@ -577,6 +718,7 @@ func _end(message: Dictionary) -> void:
 			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu", "next", "editor"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
+	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 
 
@@ -632,7 +774,7 @@ func _waiting(key: String) -> void:
 	_wait = CanvasLayer.new()
 	_wait.layer = 13
 	_wait.process_mode = Node.PROCESS_MODE_ALWAYS
-	var pane: PanelContainer = look.pane(14, look.GOLD)
+	var pane: PanelContainer = look.pane(14, look.ACCENT)
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -653,9 +795,16 @@ func _colour(side: Variant) -> Color:
 	return look.OURS if str(side) == _side() else look.THEIRS
 
 
-func _words(text: Variant) -> String:
+## `values` came with the message: what stands between { and } in its texts.
+func _words(text: Variant, values: Variant = null) -> String:
 	var words = _play.get("words")
-	return look.plain(words.call(text) if words is Callable and words.is_valid() else text)
+	var found: Variant = words.call(text) if words is Callable and words.is_valid() else text
+	if found is String:
+		for n in _table(values):
+			var v: Variant = values[n]
+			var number: bool = v is int or v is float
+			found = found.replace("{%s:time}" % n, look.clock(v) if number else str(v)).replace("{%s}" % n, str(int(v)) if number and v == floorf(v) else str(v))
+	return look.plain(found)
 
 
 func _picture(file: Variant) -> Texture2D:

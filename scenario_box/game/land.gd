@@ -850,6 +850,11 @@ func follow(p: Vector2, wide: float) -> void:
 	field.game().set_showcase_view(wide, field.game()._cam_yaw)
 
 
+## Somebody else moved the game's camera meanwhile.
+func follow_anew() -> void:
+	_followed = Vector3.INF
+
+
 ## The building of the map at a point, in the words of the survey, or {}. Buildings we added aren't among them.
 func house_at(p: Vector2) -> Dictionary:
 	var arena = field.game().arena

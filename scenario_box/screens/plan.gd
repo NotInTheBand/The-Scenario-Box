@@ -4,7 +4,7 @@ extends Control
 ## Only what the player may know beforehand is on it: places, routes and their own groups.
 ## The height lines are decoration, always the same for the same scenario. They don't show the real ground.
 
-const PAPER := Color(0.115, 0.135, 0.13)
+const PAPER := Color(0.07, 0.1, 0.135)
 const STEP := 16.0
 
 var look: RefCounted
@@ -16,11 +16,21 @@ var content := {}:
 		_lines.clear()
 		queue_redraw()
 var _lines := {}
+var _unknown: Control        # our box, where nothing is known about the map
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unknown = look.box_sign(true)
+	_unknown.modulate.a = 0.5
+	_unknown.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_unknown.offset_left = -55
+	_unknown.offset_right = 55
+	_unknown.offset_top = -55
+	_unknown.offset_bottom = 55
+	_unknown.hide()
+	add_child(_unknown)
 	resized.connect(func() -> void:
 		_lines.clear()
 		queue_redraw())
@@ -34,7 +44,7 @@ func _draw() -> void:
 		_lines = _heights()
 	for level in _lines:
 		if _lines[level].size() > 1:
-			draw_multiline(_lines[level], Color(0.75, 0.82, 0.74, 0.17 if int(level) % 3 == 0 else 0.08), 1.0, true)
+			draw_multiline(_lines[level], Color(0.6, 0.77, 0.95, 0.2 if int(level) % 3 == 0 else 0.09), 1.0, true)
 	for x in range(0, int(size.x), 80):
 		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(1, 1, 1, 0.035))
 	for y in range(0, int(size.y), 80):
@@ -62,6 +72,7 @@ func _draw_places() -> void:
 		for p in line if line.size() else [spots[name].at]:
 			var around := Rect2(p, Vector2.ZERO).grow(spots[name].wide)
 			bounds = around if bounds == Rect2() else bounds.merge(around)
+	_unknown.visible = spots.is_empty()
 	if spots.is_empty():
 		return
 	var room := size - Vector2(150, 110)
@@ -78,8 +89,8 @@ func _draw_places() -> void:
 					bend = (points[i + 1] - points[i - 1]) * scale_by * 0.16
 				way.add_point(put.call(points[i]), -bend, bend)
 			var line := way.tessellate(4, 4)
-			draw_polyline(line, Color(0.8, 0.8, 0.72, 0.2), 9.0, true)
-			draw_polyline(line, Color(0.8, 0.8, 0.72, 0.45), 1.5, true)
+			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.2), 9.0, true)
+			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.5), 1.5, true)
 	var goals := _list(content.get("goals"))
 	for name in spots:
 		if spots[name].wide <= 0.0:

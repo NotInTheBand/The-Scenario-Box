@@ -1,0 +1,168 @@
+extends RefCounted
+## Who in a lobby of ours has agreed to Gods Eye View. The host switches it on in the lobby, everybody reads what the host may
+## do with it and answers, and only then the host has it in the battle. Knows neither the game nor Steam: `lobby` is
+## game/lobby.gd. docs/together.md, "Gods Eye View", has the marks.
+##
+## An answer belongs to one question. With another scenario, or once the host has switched on something else, it doesn't
+## count any more, and everybody is asked anew. So nobody has ever agreed to something they haven't read.
+
+const MOST := 300                    # letters of a mark that are read
+const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
+const TIMES := 3                     # how often the host may ask in one battle
+const ANSWER := 60.0                 # seconds that everybody has for an answer in the battle
+
+var lobby                            # game/lobby.gd
+var known := []                      # every part there is, from rights.gd
+var may := []                        # what the scenario lets the host do. Only on the host
+var refused_by := []                 # why it is off in this match: names, for the host
+
+var _wanted := []                    # what the host has switched on, also while a scenario forbids some of it
+var _of := ""                        # the scenario
+var _count := 0                      # rises with every question
+var _wait := 0.0
+var _asked := 0                      # how often in this battle
+
+
+## The host has chosen a scenario, or it isn't known any more.
+func begin(may_: Array, scenario: String) -> void:
+	may = may_
+	if scenario == _of:
+		return
+	_of = scenario
+	if scenario == "":
+		_wanted = []
+		_wait = 0.0
+		refused_by = []
+	else:
+		_ask()
+
+
+## The host, before there is a scenario: what they would like to have, as far as it allows that.
+func wish(parts: Array) -> void:
+	_wanted = parts.duplicate()
+
+
+## The host: what they want to have in the battle, [] for nothing. Before the match.
+func want(parts: Array) -> void:
+	_wanted = parts.duplicate()
+	if may.filter(func(p): return p in parts) != on():
+		_ask()
+
+
+func _ask() -> void:
+	var parts := may.filter(func(p): return p in _wanted)
+	if not parts.is_empty():
+		_count += 1
+	lobby.set_mark("sbx_eye", "%d.%s;%s" % [_count, _of, ",".join(parts)] if not parts.is_empty() else "")
+
+
+# --- For everybody ---------------------------------------------------------------------------------------
+
+## What the host has switched on. Read from the lobby, so it is the same on every computer.
+func on() -> Array:
+	return read(lobby.mark("sbx_eye"))
+
+
+func read(mark: String) -> Array:
+	var parts := mark.left(MOST).get_slice(";", 1).split(",") if ";" in mark.left(MOST) else PackedStringArray()
+	return known.filter(func(p): return p in parts)
+
+
+## "yes", "no", or "" while they haven't answered this question.
+func answer_of(id: int) -> String:
+	var question: String = lobby.mark("sbx_eye").left(MOST)
+	if question == "":
+		return ""
+	var said: String = lobby.mark_of(id, "sbx_eye_ok")
+	return "yes" if said == "yes." + question else "no" if said == "no." + question else ""
+
+
+## The player at this computer answers what the lobby asks now.
+func answer(yes: bool) -> void:
+	var question: String = lobby.mark("sbx_eye").left(MOST)
+	if question != "":
+		lobby.set_my_mark("sbx_eye_ok", ("yes." if yes else "no.") + question)
+
+
+## "" before a match, "on" or "off" for this one, "asked" while the host asks in the middle of it.
+func in_match() -> String:
+	return {"1": "on", "0": "off", "?": "asked"}.get(lobby.mark("sbx_eye_on"), "")
+
+
+## On a guest: this match has it, and they haven't said yes. So they are asked before they go in.
+func holds(me: int) -> bool:
+	return in_match() == "on" and not on().is_empty() and answer_of(me) != "yes"
+
+
+# --- The match, on the host -------------------------------------------------------------------------------
+
+## Before the game hears of the start. `going`: {id: name} of all who will be in the battle, also those without the Box.
+func settle(going: Dictionary) -> void:
+	refused_by = going.keys().filter(func(id): return answer_of(id) != "yes").map(func(id): return going[id])
+	_wait = 0.0
+	_asked = 0
+	lobby.set_mark("sbx_eye_on", "" if on().is_empty() else "1" if refused_by.is_empty() else "0")
+
+
+func end_match() -> void:
+	refused_by = []
+	lobby.set_mark("sbx_eye_on", "")
+
+
+## The host asks in the middle of a battle. "" or why not.
+func ask_now(parts: Array) -> String:
+	if in_match() == "on":
+		return ""
+	if may.is_empty():
+		return "The maker of this scenario doesn't want Gods Eye View in it."
+	if in_match() == "asked":
+		return "The others are being asked."
+	if _asked >= TIMES:
+		return "They have been asked %d times in this battle. That is enough. Ask again in the lobby." % TIMES
+	if _wait > 0.0:
+		return "They have only just been asked. Try again in a while."
+	_wait = AGAIN
+	_asked += 1
+	_wanted = may.filter(func(p): return p in parts)
+	if _wanted.is_empty():
+		_wanted = may.duplicate()
+	_ask()
+	lobby.set_mark("sbx_eye_on", "?")
+	return ""
+
+
+func tick(seconds: float) -> void:
+	_wait = maxf(_wait - seconds, 0.0)
+
+
+## Looks at the answers during the battle: to what was asked in it, and whether somebody has taken back their yes. `here`:
+## {id: name} of the others in it.
+func look(here: Dictionary) -> void:
+	if not in_match() in ["asked", "on"]:
+		return
+	var no := here.keys().filter(func(id): return answer_of(id) == "no")
+	if not no.is_empty():
+		_wait = maxf(_wait, AGAIN) if in_match() == "on" else _wait
+		refused_by = no.map(func(id): return here[id])
+		lobby.set_mark("sbx_eye_on", "0")
+	elif in_match() == "on":
+		return
+	elif here.keys().all(func(id): return answer_of(id) == "yes"):
+		refused_by = []
+		lobby.set_mark("sbx_eye_on", "1")
+	elif _wait <= AGAIN - ANSWER:          # somebody doesn't answer
+		refused_by = here.keys().filter(func(id): return answer_of(id) == "").map(func(id): return here[id])
+		lobby.set_mark("sbx_eye_on", "0")
+
+
+## Whether the host has it at this moment: "" or why not. `here` as in `look`, but with those who can't be asked, too.
+func why_not(here: Dictionary) -> String:
+	match in_match():
+		"asked":
+			return "The others are being asked whether they agree."
+		"off":
+			return "Gods Eye View is off in this battle. It needs a yes from: %s" % ", ".join(refused_by)
+		"":
+			return "Gods Eye View wasn't switched on in the lobby."
+	var without := here.keys().filter(func(id): return answer_of(id) != "yes").map(func(id): return here[id])
+	return "" if without.is_empty() else "Gods Eye View waits until everybody in the battle has agreed. Not yet: %s" % ", ".join(without)

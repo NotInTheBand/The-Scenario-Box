@@ -40,7 +40,7 @@ var _here := false                   # the host knows that this computer is in t
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "format/checker.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -87,6 +87,10 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.same = parts["online/same.gd"].new()
 	room.cast = parts["online/cast.gd"].new()
+	room.eye = parts["gods_eye/agreement.gd"].new()
+	room.eye.lobby = lobby
+	room.eye.known = parts["gods_eye/rights.gd"].PARTS
+	room.eye_of = parts["gods_eye/rights.gd"].allowed
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
@@ -168,6 +172,21 @@ func is_host() -> bool:
 	return lobby.i_am_host()
 
 
+## What the others know the host by.
+func host_name() -> String:
+	return room.host_name()
+
+
+## Whether the host may use Gods Eye View in this match: for gods_eye/rights.gd.
+func eye_rights() -> Dictionary:
+	return room.eye_rights()
+
+
+## The host asks everybody in the battle for it.
+func ask_eye(parts: Array) -> String:
+	return room.ask_eye(parts)
+
+
 ## The scenario in use, which must not be cleaned up.
 func busy() -> Array:
 	return [room.taker.parcel.print.left(16)] if not room.taker.parcel.is_empty() else []
@@ -180,7 +199,8 @@ func hear(message: Dictionary) -> void:
 		"find":
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
 		"open":
-			room.open(message.pack, message.scenario, message.kind)
+			room.level = message.get("level", "normal")
+			room.open(message.pack, message.scenario, message.kind, message.get("eye", false))
 		"choose":
 			room.choose(message.pack, message.scenario)
 		"join":
@@ -197,10 +217,16 @@ func hear(message: Dictionary) -> void:
 			var full: String = room.cast_do(message)
 			if full != "":
 				window.emit({"m": "note", "text": full})
+		"level":
+			room.set_level(message.level)
 		"who_picks":
 			room.pick_by_host(message.by_host)
 		"ready_mark":
-			room.set_ready(message.on)
+			room.set_ready(message.on, message.get("eye", false))
+		"eye_parts":
+			room.want_eye(message.parts)
+		"eye_answer":
+			room.answer_eye(message.yes)
 		"start_together":
 			var why: String = room.start()
 			if why != "":
@@ -254,6 +280,10 @@ func pass_on(message: Dictionary, seat: String) -> bool:
 
 func choose(ask: int, choice: int) -> void:
 	story.choose(ask, choice)
+
+
+func call_for(what: String) -> void:
+	story.call_for(what)
 
 
 ## The host's battle is over, or didn't begin.

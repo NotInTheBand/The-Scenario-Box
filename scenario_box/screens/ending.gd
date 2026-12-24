@@ -4,11 +4,15 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
-##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" begins it anew) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
+const MOST_ABOVE := 8
+
 signal chosen(what: String)
+signal keep
 
 var look: RefCounted
 var saved_war_script: GDScript
@@ -18,6 +22,8 @@ var ending := {}
 var note: Control
 
 var _buttons: Array[Button] = []
+var _keep: Button
+var _keep_says: Label
 
 
 func _ready() -> void:
@@ -26,9 +32,7 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.62)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade(look.SHEET)
 	root.add_child(dim)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -58,8 +62,8 @@ func _ready() -> void:
 	all.add_child(look.gap(24))
 
 	# Long lists scroll, so that the buttons below never leave the window.
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = look.scroll()
+	scroll.size_flags_vertical = Control.SIZE_FILL
 	all.add_child(scroll)
 	var inside: VBoxContainer = look.column()
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -100,6 +104,7 @@ func _ready() -> void:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
 	_add_record(inside, ending.get("record", {}))
+	_add_above(inside, ending.get("above", []))
 
 	if ending.get("warning", "") != "":
 		all.add_child(look.gap(24))
@@ -192,6 +197,46 @@ func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 			right.add_child(look.label(look.say("end.before", {time = look.clock(record.before)}), 15, look.SOFT))
 		else:
 			right.add_child(look.label(best, 16, look.INK, 620))
+
+
+# What the host changed from above. So nobody has to guess whether it was the battle or the host.
+func _add_above(into: VBoxContainer, lines: Array) -> void:
+	if lines.is_empty():
+		return
+	into.add_child(look.gap(26))
+	into.add_child(look.heading(look.say("end.above")))
+	into.add_child(look.gap(10))
+	for line in lines.slice(0, MOST_ABOVE):
+		var one: Label = look.paragraph(str(line), 2, 15, look.INK)
+		into.add_child(one)
+		into.add_child(look.gap(4))
+	if lines.size() > MOST_ABOVE:
+		into.add_child(look.label(look.say("page.more_problems", {count = lines.size() - MOST_ABOVE}), 14, look.FAINT))
+	if ending.get("keep", false):
+		into.add_child(look.gap(12))
+		var row: HBoxContainer = look.row(16)
+		_keep = look.button(look.say("end.keep"))
+		_keep.pressed.connect(func() -> void:
+			_keep.disabled = true
+			keep.emit())
+		row.add_child(_keep)
+		_keep_says = look.paragraph(look.say("end.keep_about"), 3, 14, look.SOFT)
+		_keep_says.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_keep_says.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(_keep_says)
+		into.add_child(row)
+
+
+## What came of keeping it.
+func kept(good: bool, text: String) -> void:
+	if _keep == null:
+		return
+	_keep.disabled = good
+	_keep.visible = not good
+	_keep_says.text = text
+	_keep_says.add_theme_color_override("font_color", look.GOOD if good else look.WARN)
+	if good and not _buttons.is_empty():
+		_buttons[0].grab_focus()
 
 
 func _ending_line(e: Dictionary) -> HBoxContainer:

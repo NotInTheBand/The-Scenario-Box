@@ -11,7 +11,7 @@ The part of the map editor where the maker flies through the built map and digs,
 
 ## Map and Mission
 
-The switch **Map | Mission** at the top works in the walk view too. "Play it" works from here as well: the way back is taken first, and after the battle the maker is here again, with the same picture. Going to the flat map and back keeps the picture, too, unless they moved the map.
+The switch **Map | Mission** at the top works in the walk view too. "Play it" and "Dry run" work from here as well: the way back is taken first, and after the battle the maker is here again, with the same picture. Going to the flat map and back keeps the picture, too, unless they moved the map.
 
 - **Map, what stands on the land:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
 - **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground, and are drawn and changed with the window's own hand, as in Mission. It first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. The ground itself can't change on a standing map: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot. Before every way in, the window waits for the newest look of the map (`_look_first`), because undrawn land moves when something else is drawn.

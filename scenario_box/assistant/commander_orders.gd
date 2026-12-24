@@ -13,6 +13,7 @@ const NEAR := 20                 # metres around a point in which a group that h
 const CLOSE := 12                # and in which half of a group has to be before it counts as there. Otherwise it stops outside of the house it was sent to
 const JOIN := 100.0              # metres between two groups that can become one
 const THEN_HOLD := ["move", "attack", "withdraw", "search"]
+const TO_COVER := ["move", "hold", "withdraw"]      # whoever is told this stands there afterwards, so they get a spot with cover close by
 const NOWHERE := ["stop", "unload", "join"]
 ## For the host, who reads what it did.
 const SAYS := {"move": "goes to %s", "attack": "attacks %s", "hold": "holds %s", "withdraw": "falls back to %s", "search": "searches %s", "patrol": "patrols to %s", "ride": "gets into %s", "unload": "gets out", "stop": "stops", "join": "becomes one group"}
@@ -93,6 +94,9 @@ func give(with: Dictionary) -> Dictionary:
 	var over := had_limits.keys().filter(func(n): return not limits.has(n))
 	if not over.is_empty():
 		out.append("No longer planned: that %s falls back. Give \"fall_back\" with an order if it still should." % ", ".join(over))
+	var where := now.map(_own_spots).filter(func(x): return x != "")
+	if not where.is_empty():
+		out.append("Where each goes: %s." % ", ".join(where))
 	for one in waits:
 		var wait: float = float(one.get("in", 0))
 		later.append({"one": one.duplicate(true), "after": one.get("after", []).duplicate(), "at": mode.battle.time() + wait, "why": reason})
@@ -125,6 +129,8 @@ func _wrong(one) -> String:
 				return "\"after\" names \"%s\", which isn't one of your groups." % str(n).left(40)
 	if one.has("in") and not ((one["in"] is float or one["in"] is int) and one["in"] >= 0 and one["in"] <= LONGEST):
 		return "\"in\" is a number of seconds, at most %d." % LONGEST
+	if one.has("exact") and not one.exact is bool:
+		return "\"exact\" is true or false."
 	if one.has("fall_back"):
 		var back = one.fall_back
 		if not back is Dictionary or not (back.get("left") is float or back.get("left") is int) or back.left < 1 or not c._is_point(back.get("to")):
@@ -160,6 +166,8 @@ func _actions(one: Dictionary) -> Dictionary:
 		return {"why": "To ride, \"to\" is the group of the vehicle."}
 	if action.has("at"):
 		action["radius"] = NEAR if one["do"] == "hold" else CLOSE
+		if one["do"] in TO_COVER:
+			action.merge(_with_cover(one, action.at))
 	var out := []
 	# Whoever still rides in gets it for the time when they are out. Otherwise they would get out where they are now.
 	for riding in [false, true]:
@@ -177,8 +185,17 @@ func _actions(one: Dictionary) -> Dictionary:
 					then[key] = action[key]
 			if action.has("at"):
 				then["radius"] = NEAR
+				then.merge(_with_cover(one, action.at))
 			out.append(then)
 	return {"actions": out}
+
+
+# Cover only from enemies that its side knows of.
+func _with_cover(one: Dictionary, at: Array) -> Dictionary:
+	if one.get("exact") == true:
+		return {}
+	var foe: Array = c.eyes.nearest_foe(at)
+	return {"cover": true} if foe.is_empty() else {"cover": true, "against": foe}
 
 
 ## Where "to" is, for an action: {"at", "place", "near" or "vehicle", "spot": [x, z] or []} or {"why"}.
@@ -236,9 +253,23 @@ func _note(one: Dictionary, reason: String) -> void:
 	var to = one.get("to")
 	var there := aim(to, one["do"]) if to != null and not one["do"] in NOWHERE else {}
 	for n in one.who:
-		c.eyes.told_to(n, "%s%s" % [one["do"], " " + _spelled(to) if to != null else ""], there.get("spot", []))
+		# Several groups stand beside each other, and cover may be some way off. So what counts is where this one was sent.
+		var own = mode.control.aimed.get(n, {}).get(one["do"]) if to is Array else null
+		c.eyes.told_to(n, "%s%s" % [one["do"], " " + _spelled(to) if to != null else ""], own.slice(0, 2) if own is Array else there.get("spot", []))
 		if one.has("fall_back"):
 			limits[n] = {"left": int(one.fall_back.left), "to": one.fall_back.to, "why": reason}
+
+
+# Only if it isn't the point that the order names.
+func _own_spots(one: Dictionary) -> String:
+	if not one["do"] in TO_COVER or not one.get("to") is Array:
+		return ""
+	var out := []
+	for n in one.who:
+		var own = mode.control.aimed.get(n, {}).get(one["do"])
+		if own is Array and Vector2(own[0], own[1]).distance_to(Vector2(one.to[0], one.to[1])) >= 5.0:
+			out.append("%s %s%s" % [n, _spelled(own), " with cover" if c.eyes.has_cover(n, own) else ""])
+	return ", ".join(out)
 
 
 func _for_host(list: Array) -> String:

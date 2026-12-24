@@ -61,6 +61,9 @@ class Battle extends Node:
 	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}
+	var cover := []            # [Vector2]
+	func knows_cover() -> bool: return true
+	func cover_near(near: Vector3, radius: float, _foe := Vector3.INF) -> Array: return cover.filter(func(p): return p.distance_to(Vector2(near.x, near.z)) <= radius)
 	func about(n) -> Dictionary: return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func seat_of(n) -> String: return seats.get(n, "")
 	func is_anothers(n: String) -> bool: return n == "theirs"
@@ -438,6 +441,41 @@ func test_beside_each_other() -> void:
 	same([b.orders.a.radius, b.orders.c.radius], [12.0, 12.0], "and as near to it as the order says")
 	act({"a": "order", "who": ["a"], "do": "hold", "at": [700, 0], "radius": 1.0e9, "queue": true})
 	same(c._as_before("a").filter(func(x): return x.has("radius")).map(func(x): return x.radius), [12.0, 200.0], "also when it is taken back, and never without end")
+
+
+func test_into_cover() -> void:
+	b.at = {"a": [0, 0], "c": [0, 40], "told": [2, 0], "foe": [900, 0], "theirs": [0, 9]}
+	var rocks := func(x: float, z: float) -> Array: return range(9).map(func(i): return Vector2(x + i % 3 * 2, z + i / 3 * 2))
+	b.cover = rocks.call(520.0, 10.0)
+	var order := {"a": "order", "who": ["a"], "do": "hold", "at": [500, 0], "radius": 20}
+	act(order)
+	same(b.orders.a.at, [500.0, 0.0], "nobody goes elsewhere unasked")
+	act(order.merged({"cover": true, "against": [100, 0]}))
+	var to := Vector2(b.orders.a.at[0], b.orders.a.at[1])
+	check(to.distance_to(Vector2(522, 12)) < 8.0 and b.orders.a.radius == 11.0, "right behind the rocks close by: %s" % to)
+	same(Vector2(c.aimed.a.hold[0], c.aimed.a.hold[1]), to, "and it is told where")
+	check(c.has_cover(to, 8) and not c.has_cover(Vector2(480, 0), 8), "there is cover there, and none in the open")
+	act(order.merged({"who": ["c"], "cover": true}, true))
+	check(Vector2(b.orders.c.at[0], b.orders.c.at[1]).distance_to(to) >= 11.9, "nobody goes where others are already: %s" % [b.orders.c.at])
+	act(order.merged({"cover": true, "against": [600, 0]}))
+	same(b.orders.a.at, [500.0, 0.0], "nor towards the enemy")
+	act(order.merged({"do": "attack", "cover": true}, true))
+	same(b.orders.a.at, [500.0, 0.0], "an attack goes to the point itself")
+	act({"a": "order", "who": ["a"], "do": "stop"})
+	act({"a": "order", "who": ["c"], "do": "stop"})
+	b.cover = rocks.call(560.0, 0.0)
+	act(order.merged({"cover": true}))
+	same(b.orders.a.at, [500.0, 0.0], "not far out of the way")
+	b.cover = rocks.call(498.0, -2.0) + rocks.call(520.0, 0.0) + rocks.call(522.0, 0.0)
+	act(order.merged({"cover": true}))
+	same(b.orders.a.at, [500.0, 0.0], "whoever has enough there stays")
+	b.cover = range(8000).map(func(i): return Vector2(450 + i % 100, -40 + i / 100))
+	var began := Time.get_ticks_usec()
+	act(order.merged({"cover": true, "at": [440, 0]}, true))
+	check(Time.get_ticks_usec() - began < 60000, "and a town full of it takes no time: %d us" % (Time.get_ticks_usec() - began))
+	var found: Array = c.most_cover(rocks.call(30.0, 0.0) + rocks.call(100.0, 0.0) + [Vector2(0, 0)], Vector2.ZERO, 8, 5)
+	same(found.size(), 2, "the spots for a whole squad: %s" % [found])
+	b.cover = []
 
 
 func test_losses() -> void:

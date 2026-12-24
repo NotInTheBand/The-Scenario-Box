@@ -20,6 +20,7 @@ const NEVER := -1.0e9
 const LINGER := 3.0              # seconds in which the last answer can still be fetched
 const FIRE_EVERY := 20.0         # seconds of battle between two times artillery or an explosion
 const OWN_MEN := 40.0            # metres around a shell in which none of its own side may be
+const FAR_COVER := 150.0         # metres up to which battle_ground looks for cover
 const MOST_WHO := 60
 const MOST_STEPS := 60
 const MOST_DEEP := 8             # own steps that use each other
@@ -828,7 +829,17 @@ func _ground(with: Dictionary) -> Dictionary:
 	var ground: RefCounted = eyes.ground()
 	if with.has("to"):
 		return _yes(ground.sees(at, Vector2(with.to[0], with.to[1])))
-	return _yes(eyes.cut(ground.around(at, far) + (ground.view(at, maxf(far, 300.0)) if with.get("view") is bool and with.view else [])))
+	return _yes(eyes.cut(ground.around(at, far) + _cover_around(at, minf(far, FAR_COVER)) + (ground.view(at, maxf(far, 300.0)) if with.get("view") is bool and with.view else [])))
+
+
+# The best spots for a squad. The plan of the land knows houses and woods, but no rocks, walls and single trees.
+func _cover_around(at: Vector2, far: float) -> Array:
+	if not mode.control.knows_cover():
+		return []
+	var found: Array = mode.control.most_cover(mode.battle.cover_near(Vector3(at.x, 0.0, at.y), far), at, 8, 5)
+	if found.is_empty():
+		return ["Cover for a squad: none within %d m" % far]
+	return ["Cover for a squad: at " + ", ".join(found.map(func(p): return "[%d, %d]" % [roundi(p.x), roundi(p.y)]))]
 
 
 # --- Everything else ----------------------------------------------------------------------------------------------

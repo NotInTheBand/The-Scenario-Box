@@ -51,7 +51,7 @@
     {
       "name": "battle_order",
       "title": "Give orders",
-      "description": "Orders for one or more groups, up to 12 at once, so that an attack begins together. If one of them is wrong, none is given. They find cover, shoot and help each other by themselves, so give aims, not single steps. Whoever is through with an order holds that place until the next one. A new order replaces the old one and whatever was planned for the group. Several groups in one order spread out around the point, up to 60 m apart; where the exact spot matters, give each its own. `attack` goes there and fights whoever is in the way, `move` only wants to get there.",
+      "description": "Orders for one or more groups, up to 12 at once, so that an attack begins together. If one of them is wrong, none is given. They find cover, shoot and help each other by themselves, so give aims, not single steps. Whoever is through with an order holds that place until the next one. A new order replaces the old one and whatever was planned for the group. Several groups in one order spread out around the point, up to 60 m apart; where the exact spot matters, give each its own. `attack` goes there and fights on the way. `move` stops to shoot where it meets the enemy, so in their sight it hardly gets on. With `move`, `hold` and `withdraw` to a point each group goes to the best cover within 40 m, and the answer says where.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -105,6 +105,10 @@
                 "queue": {
                   "type": "boolean",
                   "description": "After what they are doing now."
+                },
+                "exact": {
+                  "type": "boolean",
+                  "description": "true: to this very point, even if there is no cover."
                 },
                 "rounds": {
                   "type": "number",
@@ -420,7 +424,7 @@
     {
       "name": "battle_ground",
       "title": "Ask about the land",
-      "description": "What lies around a spot: houses, roads, woods, high ground, with distance and direction. With `view`, also how far one sees from there. With `to`, only what stands between the two spots.",
+      "description": "What lies around a spot: houses, roads, woods, high ground, with distance and direction, and where a squad finds cover, also behind rocks and walls. With `view`, also how far one sees from there. With `to`, only what stands between the two spots.",
       "inputSchema": {
         "type": "object",
         "properties": {

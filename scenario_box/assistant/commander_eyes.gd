@@ -13,6 +13,7 @@ const MOST_LINES := 90
 const CLOSE := 100.0             # metres to a noticed enemy that are told at once
 const NEARBY := 250.0            # metres up to which the nearest noticed enemy stands in a group's line
 const STUCK := 120.0             # seconds on the way without getting nearer, after which that is told
+const HELD_UP := 45.0            # and with an enemy near, because then they won't go on by themselves
 const OLD := 120.0               # seconds after which an enemy nobody has seen again is only counted
 const CALM := 25.0               # seconds without a shot at its side after which it's quiet
 const LATELY := 300.0            # seconds for which losses are counted together
@@ -213,7 +214,7 @@ func _note_done(n: String) -> void:
 
 ## The AI has told it something. `at` is where to, or [].
 func told_to(n: String, text: String, at: Array) -> void:
-	_doing[n] = {"text": text, "at": at, "near": INF, "since": mode.battle.time()}
+	_doing[n] = {"text": text, "at": at, "near": INF, "since": mode.battle.time(), "told": false}
 	_came.erase(n)
 
 
@@ -236,9 +237,15 @@ func _note_stuck(n: String, now: float) -> void:
 	if left == INF or left <= THERE or c.rides_in(n) or left < had.near - 15.0:
 		had.near = minf(left, had.near)
 		had.since = now
-	elif now - had.since >= STUCK:
-		had.since = now
-		_done.append("%s gets no further with \"%s\", %d m are left." % [n, had.text, roundi(left)])
+		return
+	var foe := _nearest(n)
+	var held: bool = not foe.is_empty() and foe[1] <= NEARBY
+	if now - had.since < (HELD_UP if held and not had.told else STUCK):
+		return
+	had.since = now
+	had.told = true
+	var why := ": it has stopped to fight %s, %d m %s" % [foe[0] if foe[0] != "" else "somebody", roundi(foe[1]), foe[2]] if held else ""
+	_done.append("%s gets no further with \"%s\", %d m are left%s." % [n, had.text, roundi(left), why])
 
 
 ## What the AI calls an enemy group. How a scenario names it ("ambush_north") is nothing its men could know.
@@ -379,7 +386,8 @@ func _group_line(n: String) -> String:
 	var about: Dictionary = mode.control.about(n)
 	var parts := ["%s (%s)" % [n, said(mode.units.called(n))], _strength(g, _whole.get(n, g.men_at_start))]
 	if g.at != null:
-		parts.append("at " + spot(g.at) + _lies(g.at))
+		var bare: bool = g.men > 0 and g.vehicles == 0 and not c.rides_in(n) and mode.control.knows_cover() and not has_cover(n, g.at)
+		parts.append("at " + spot(g.at) + _lies(g.at) + (", NO COVER" if bare else ""))
 	var order: Dictionary = about.get("order", {})
 	if not order.is_empty():
 		parts.append(_order(order) + (", then %d more" % _own_queue(order, about) if _own_queue(order, about) > 0 else ""))
@@ -416,6 +424,23 @@ func _nearest(n: String) -> Array:
 		if best.is_empty() or by.length() < best[1]:
 			best = [alias(e), by.length(), ground().way(by)]
 	return best
+
+
+## The noticed enemy nearest to a point, as [x, z], or [].
+func nearest_foe(at: Array) -> Array:
+	var best := []
+	var near := INF
+	for e in spotted:
+		var far := Vector2(spotted[e].at[0], spotted[e].at[1]).distance_to(Vector2(at[0], at[1]))
+		if mode.battle.time() - spotted[e].time <= OLD and far < near:
+			near = far
+			best = spotted[e].at
+	return best
+
+
+## Whether there is something to get behind for this group around a point.
+func has_cover(n: String, at) -> bool:
+	return mode.control.has_cover(Vector2(at[0], at[1]), int(group(n).get("men", 0)))
 
 
 # What it stands in, as far as the plan of the land tells.

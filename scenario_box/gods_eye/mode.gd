@@ -237,6 +237,9 @@ func close(why := "") -> void:
 	set_process(false)
 	if _inside:
 		_go_out()
+	# Whoever closes it from the map's own window: that window can't say any more that it is gone.
+	if view != null and view.has_method("hands_off"):
+		view.hands_off(false)
 	_window = false
 	_chosen = []
 	showed.emit(false)

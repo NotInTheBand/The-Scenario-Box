@@ -590,7 +590,7 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy():
+	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():     # it makes the sentences anew, and a click would get lost
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()

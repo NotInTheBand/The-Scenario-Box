@@ -18,10 +18,13 @@ const ROWS := [
 	{"key": "music", "of": [0, 25, 50, 70, 100], "hidden": true},
 ]
 
+const EDGE := 40                  # room above and below the sheet
+
 var look: RefCounted
 var settings: RefCounted
 
 var _middle: MarginContainer
+var _scroll: ScrollContainer
 var _rows := []                   # for each row its buttons
 var _close: Button
 
@@ -33,8 +36,9 @@ func _ready() -> void:
 	_middle = MarginContainer.new()
 	_middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["top", "bottom"]:
-		_middle.add_theme_constant_override("margin_" + side, 40)
+		_middle.add_theme_constant_override("margin_" + side, EDGE)
 	add_child(_middle)
+	get_viewport().size_changed.connect(_fit)
 	fill()
 
 
@@ -52,9 +56,21 @@ func fill(at := "") -> void:
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
+	# Title and Close stay where they are. Only the rows scroll, if the text is large or the window low.
+	_scroll = look.scroll()
+	all.add_child(_scroll)
+	var rows: VBoxContainer = look.column(18)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var room := MarginContainer.new()          # so that the frame around the focus isn't cut off
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, 4)
+	room.add_child(rows)
+	_scroll.add_child(room)
 	for row in ROWS:
 		if not row.get("hidden", false):
-			all.add_child(_row(row))
+			rows.add_child(_row(row))
+	room.minimum_size_changed.connect(_fit)
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)
@@ -68,11 +84,23 @@ func fill(at := "") -> void:
 	for i in _rows.size() - 1:
 		if _rows[i][0].get_meta("key") == at:
 			first = i
+	_fit.call_deferred()
 	_go_to.call_deferred(first)
 
 
+# As high as the rows, as far as the window has room.
+func _fit() -> void:
+	if not is_inside_tree() or _middle.get_child_count() == 0 or not is_instance_valid(_scroll):
+		return
+	_scroll.custom_minimum_size.y = 0.0
+	var rest: float = _middle.get_child(0).get_combined_minimum_size().y
+	var room: float = get_viewport().get_visible_rect().size.y - 2.0 * EDGE - rest
+	_scroll.custom_minimum_size.y = clampf(_scroll.get_child(0).get_combined_minimum_size().y, 60.0, maxf(room, 60.0))
+
+
 func _row(row: Dictionary) -> Control:
-	var both: HBoxContainer = look.row(28)
+	# Many values go below the words, or these would have no room at large text.
+	var both: BoxContainer = look.row(28) if row.of.size() <= 5 else look.column(8)
 	var words: VBoxContainer = look.column(2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER

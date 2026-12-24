@@ -188,6 +188,10 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - A win with it counts, but never beats an earlier best time.
 - `begin()` of a part is called when a battle is ready, `control.tick(seconds)` for every step of the battle, also while the mode is closed.
 
+## In a save
+
+A battle that was changed from above can be saved and goes on with all of it: units, triggers, goals, orders in a queue, sides led by the AI, and the list of what the host did. Steps back are the one thing that isn't kept. "Again" starts what the maker wrote. How it is stored is in `messages.md`, "A save".
+
 ## With others
 
 Only the host's computer runs the mode. As far as we know from reading, the game itself brings placed, moved, healed and removed units, orders and explosions to everybody, so none of that is sent a second time. `online/gods_eye.gd` sends the rest, through `online/story.gd` like the story:

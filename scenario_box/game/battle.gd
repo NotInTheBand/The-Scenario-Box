@@ -29,6 +29,7 @@ const LISTENING := 100           # microseconds for that in one tick
 const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## What an order under way always has, see `_order`.
+const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
 const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicle": TYPE_STRING, "way": TYPE_ARRAY, "leg": TYPE_INT, "left": TYPE_FLOAT,
 	"since": TYPE_FLOAT, "again": TYPE_BOOL, "out_first": TYPE_BOOL, "look": TYPE_FLOAT, "radius": TYPE_FLOAT, "moves": TYPE_BOOL, "given": TYPE_FLOAT,
 	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT}
@@ -55,6 +56,7 @@ var others_in := Callable()      # with others: whether everybody is in, or nobo
 var saves                        # saves.gd: the story as a text, and where our saves are
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
+var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
 var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
@@ -87,6 +89,7 @@ var _hearing := false            # the game loads a saved battle
 var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
+var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
 
 
@@ -750,6 +753,7 @@ func adopt() -> String:
 	_engine = load_part.call("story/engine.gd").new()
 	_engine.setup(_s, self, {"seed": randi() % 1000000, "seats": {"host": "player"}, "host": "host"})
 	_adopted = true
+	field.wipe(&"scenario_group")          # of a scenario in which this battle was saved, if its story didn't come along
 	_clock = field.clock()
 	is_ = Is.RUNNING
 	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
@@ -822,6 +826,8 @@ func nudge() -> void:
 			return
 		_engine.tick(0.0)
 		_hand_on()
+	if get_tree().paused:
+		_note_in = NOTE_AFTER
 
 
 ## The units of a group, for the parts of Gods Eye View: {"men", "vehicles", "team", "side", "owner", ...}. {} for none.
@@ -892,7 +898,7 @@ func live_parts(parts: Dictionary) -> void:
 
 ## Whether the player may save here: alone, in a battle that runs, and not in a try from the editor.
 func may_save() -> bool:
-	return is_ == Is.RUNNING and not _saving and not _start.has("others") and _start.get("test") != true and field.can_save()
+	return is_ == Is.RUNNING and not _adopted and not _saving and not _start.has("others") and _start.get("test") != true and field.can_save()
 
 
 ## Saves the battle and its story in the one place this scenario has. The save before stays until the new one is safe.
@@ -921,7 +927,8 @@ func save() -> void:
 
 # Lays the story beside the battle, as it is now, and marks who is who. The game saves both together, so they always fit.
 func _note_story() -> Dictionary:
-	if _engine == null or is_ != Is.RUNNING or _start.has("others") or not field.no_saving().is_empty():
+	_note_in = 0.0
+	if _engine == null or is_ != Is.RUNNING or _adopted or _start.has("others") or not field.no_saving().is_empty():
 		return {}
 	var story := {"version": saves.VERSION, "title": _reader.words(_s.get("title", _s.name))}
 	if _start.get("test") == true:
@@ -949,17 +956,24 @@ func _story() -> Dictionary:
 	for n in saves.START:
 		if _start.has(n):
 			start_[n] = _start[n]
+	var there: Dictionary = scenario().get("groups", {})
 	var groups := {}
 	for n in _groups:
+		if not there.has(n):         # the host took it away for good
+			continue
 		groups[n] = {}
 		for x in ["men_at_start", "vehicles_at_start", "owner", "aim", "seated", "sent"]:
 			groups[n][x] = _groups[n][x]
+	var orders := {}
+	for n in _orders:
+		if there.has(n):
+			orders[n] = _orders[n].duplicate(true)
 	var how := {}
 	for p in _people:
 		how[p] = people.how(p)
-	return {"id": str(_start.get("id", "")), "print": saves.print_of(_s), "start": start_, "engine": _engine.save(), "clock": _clock,
-		"groups": groups, "orders": _orders.duplicate(true), "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
-		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else []}
+	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
+		"groups": groups, "orders": orders, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
+		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
 
 
 ## Goes on with a scenario from our own save. `message` is a `start` with `slot`.
@@ -1075,12 +1089,16 @@ func _take_over(story: Dictionary) -> String:
 	if story.start.get("scenario") != _start.scenario or not _s.get("seats", {}).is_empty() and not _s.seats.has(story.start.get("seat")):
 		return "The story in this save is damaged."
 	_start.merge(story.start, true)
+	why = _with_live(story.engine)
+	if why != "":
+		return why
 	var engine = load_part.call("story/engine.gd").new()
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
 	_empty_field()
 	_loaded = true
 	_engine = engine
-	engine.setup(_s, self, _engine_start())
+	engine.setup(_written, self, _engine_start())
+	engine.live_from_save(story.engine.get("live", {}))
 	if not engine.is_whole(story.engine) or not _is_ours(story):
 		return "The story in this save is damaged."
 	var units: Array = field.take_loaded()
@@ -1120,13 +1138,32 @@ func _take_over(story: Dictionary) -> String:
 	_begun = true
 	_paused = get_tree().paused
 	is_ = Is.RUNNING
-	told.emit({"m": "continued", "clock": _clock, "said": story.said})
+	told.emit({"m": "continued", "clock": _clock, "said": story.said, "above": story.get("above", {})})
 	for p in _people:
 		if is_instance_valid(_people[p]) and not _people[p].dead:
 			people.come_back(p, story.people[p])
 	for message in engine.picture():
 		_pass_on(message)
 	ticked.emit(_clock)
+	return ""
+
+
+# What the host had changed from above belongs to the scenario of this battle again. Whatever the file says about it is checked
+# like a scenario first, and only what came through stays in `saved`, the engine's part of the save.
+func _with_live(saved: Dictionary) -> String:
+	var live = saved.get("live", {})
+	if live is Dictionary and ["in", "out", "now"].all(func(x): return live.get(x, {}) is Dictionary and live.get(x, {}).is_empty()):
+		saved.erase("live")
+		return ""
+	var changes = load_part.call("gods_eye/live_story.gd").new()
+	changes.start(load_part, self, words_list)
+	var got: Array = changes.check_saved(live, live_source())
+	if got[1] != "":
+		return got[1]
+	saved["live"] = got[0]
+	_s = _written.duplicate(true)
+	for part in got[0]["in"]:            # what was taken out stays known, as in `live_parts`
+		_s[part] = _s.get(part, {}).merged(got[0]["in"][part].duplicate(true), true)
 	return ""
 
 
@@ -1152,7 +1189,7 @@ func _is_ours(story: Dictionary) -> bool:
 
 # --- The clock ---------------------------------------------------------------------------------
 
-func _process(_seconds: float) -> void:
+func _process(seconds: float) -> void:
 	_hear_loading()
 	if not is_ in [Is.READY, Is.RUNNING, Is.OVER]:
 		return
@@ -1167,6 +1204,10 @@ func _process(_seconds: float) -> void:
 		if _paused and is_ == Is.RUNNING:
 			_note_story()
 		told.emit({"m": "paused", "on": _paused})
+	if _note_in > 0.0:
+		_note_in = 0.0 if not _paused else maxf(0.0, _note_in - seconds)
+		if _paused and _note_in == 0.0 and is_ == Is.RUNNING:
+			_note_story()
 	var now: float = field.clock()
 	if now < _clock:           # somebody began this battle anew through the game's own menu
 		_gone()

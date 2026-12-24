@@ -431,13 +431,29 @@ func _is_ready() -> bool:
 		_source = from[0]
 		_name = from[1]
 		# In a battle that was saved and loaded, the host's changes are there already.
-		_raw = _with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes())
+		_raw = _as_written(_with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes()))
 		_brought = {}
 		_before = null
 		_told = {}
 	if battle.is_adopted():
 		_take_in()
 	return true
+
+
+# The engine's entries have a little more in them than a file: what the reader works out by itself, and the Box's own steps.
+func _as_written(s: Dictionary) -> Dictionary:
+	for g in s.get("groups", {}).values():
+		g.erase("counted_in")
+	for talk in s.get("talks", {}).values():
+		for line in talk.get("lines", []):
+			line.erase("seconds")
+	var own: Dictionary = _source.scenarios[_name].get("own_steps", {})
+	for n in s.get("own_steps", {}).keys():
+		if not own.has(n):
+			s.own_steps.erase(n)
+	if s.get("own_steps", {}).is_empty():
+		s.erase("own_steps")
+	return s
 
 
 static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:

@@ -241,4 +241,5 @@ The game saves the battle, and the story lies inside of that save as one text (`
 - `print` is a fingerprint of the scenario without its words. If the scenario was changed otherwise, the story can't go on, and the player is told.
 - `version` is raised when an older story can't go on with a newer engine. Nothing in the text is trusted: `from_text`, `is_whole` in the engine and `_is_ours` in `battle.gd` look at its shape before anything is taken over.
 - Our saves are in `user://scenario_box/saves`, away from the player's own. Each scenario has one place there, with a note beside it for the page.
-- With others and in a try from the editor there is no saving.
+- What the host changed in Gods Eye View goes along: the changes to the mission in the engine's part (`live`), what the mode itself remembers in `above`. Before anything else is looked at, `check_saved` in `gods_eye/live_story.gd` puts the changes through the checker, like a scenario. `print` stays the one of the maker's scenario.
+- With others, in a try from the editor and in a skirmish that Gods Eye View took over there is no saving of ours.

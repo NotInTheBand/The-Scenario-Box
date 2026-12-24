@@ -337,6 +337,19 @@ func test_saving() -> void:
 	same(b.orders.a.at, [200.0, 0.0], "and it goes on")
 
 
+func test_a_damaged_save() -> void:
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	var good: Dictionary = c.save()
+	for wrong in [{"of": 3, "ai": [], "side": "x", "by_hand": null, "taken": 1.0, "clock": "now"},
+			{"of": {"a": 3, "c": {"now": 1}, "nobody": good.of.a}, "ai": {"foe": {"kind": "goals"}}, "side": {"west": 4, "north": "goals"}, "by_hand": {"a": "x"}, "taken": {"a": []}},
+			{"of": {"a": good.of.a.merged({"queue": [{"do": "wait"}]}, true), "c": good.of.a.merged({"queue": ["x"]}, true)}}]:
+		c.load_state(wrong)
+		same([c.holds_something(), c.save().of, c.save().ai], [false, {}, {}], "nothing of it is taken: %s" % str(wrong).left(60))
+		pass_time(1)
+	c.load_state(good)
+	check(c.holds_something(), "a good one is")
+
+
 func test_beside_each_other() -> void:
 	b.at = {"a": [0, 0], "c": [1, 1], "told": [2, 0], "foe": [900, 0], "theirs": [0, 9]}
 	act({"a": "order", "who": ["a", "c", "told"], "do": "move", "at": [500, 0]})

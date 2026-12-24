@@ -213,6 +213,7 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
+	battle.above = eye.save
 	eye.log_line.connect(api.log_info)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))

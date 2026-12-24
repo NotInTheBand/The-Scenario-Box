@@ -480,6 +480,28 @@ func test_a_save_with_changes() -> void:
 	check(refused > 60, "%d of 150 refused" % refused)
 
 
+# Only something taken away, or a word of the Box's own: both have to come back as in the scenario's file.
+func test_a_save_is_as_written() -> void:
+	for how in ["away", "said"]:
+		var o := begun()
+		if how == "away":
+			var n: String = o[0].events().keys()[0]
+			check(act(o, {"a": "trigger", "name": n, "event": null}).ok, "taken away")
+		else:
+			check(act(o, {"a": "say", "text": "Hold on", "to": "everyone", "how": "line", "from": ""}).ok, "said")
+			check(act(o, {"a": "trigger", "event": {"when": {"after": "3:00"}, "do": [{"send": "new_group_1"}]}, "with": {"groups": {"new_group_1": group()}}}).ok, "a trigger")
+		var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+		var fresh := begun()
+		var story = part("gods_eye/live_story.gd").new()
+		story.start(part, fresh[1], words)
+		var got: Array = story.check_saved(state.live, fresh[1].live_source())
+		state.live = got[0]
+		fresh[1].story.live_from_save(got[0])
+		check(got[1] == "" and fresh[1].story.is_whole(state), "whole " + got[1])
+		fresh[1].story.load_state(state)
+		same(JSON.stringify(JSON.parse_string(JSON.stringify(story.scenario())), "", true), JSON.stringify(JSON.parse_string(JSON.stringify(o[0].scenario())), "", true), how)
+
+
 ## What the host presses in every mission that comes with the Box, for every kind of group in it.
 func test_ready_made_ones_everywhere() -> void:
 	var quick: GDScript = part("gods_eye/quick.gd")

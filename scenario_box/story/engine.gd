@@ -3662,9 +3662,14 @@ func _live_ready() -> void:
 	_watch()
 
 
-## After loading, before what was saved is taken over.
+## After loading and before what was saved is taken over: what the host had changed is there again. It has been checked.
+## Also before `is_whole`, which then knows those groups and goals, too.
+func live_from_save(live: Dictionary) -> void:
+	_live_again(live)
+
+
 func _live_again(live: Dictionary) -> void:
-	if live.is_empty() or live["in"].is_empty() and live.now.is_empty():
+	if live.is_empty() or live["in"].is_empty() and live.now.is_empty() and live.out.is_empty():
 		return
 	_live_own_copy()
 	s.sums.merge(live.sums, true)

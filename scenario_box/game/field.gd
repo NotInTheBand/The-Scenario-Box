@@ -403,6 +403,13 @@ func squads_and_vehicles(but: Callable) -> Array:
 	return out
 
 
+## Takes a mark of ours from everybody.
+func wipe(mark: StringName) -> void:
+	for u in there(Array(game().soldiers) + Array(game().vehicles)):
+		if u.has_meta(mark):
+			u.remove_meta(mark)
+
+
 ## Whether the player at this computer leads this side.
 func own_team() -> int:
 	return int(game().player_team)

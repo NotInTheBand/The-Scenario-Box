@@ -324,7 +324,7 @@ func save() -> Dictionary:
 	if not used:
 		return {}
 	var out := {"count": _count}
-	for n in ["control", "keep"]:
+	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null:
 			out[n] = get(n).save()
 	return out
@@ -337,7 +337,7 @@ func _load(saved: Dictionary) -> void:
 		return
 	used = true
 	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
-	for n in ["control", "keep"]:
+	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
 
@@ -448,7 +448,7 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+	if action.a in ["order", "clear_queue", "unqueue"] and units != null and not off.has("units") and not off.has("control"):
 		var later = units.after_the_ride(action)
 		if later != null:
 			return later

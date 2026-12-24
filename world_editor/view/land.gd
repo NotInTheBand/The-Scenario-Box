@@ -17,6 +17,7 @@ const MOST_POSTS := 400
 const MOST_NAMES := 200
 
 ## Set by main.gd before the view opens.
+var follows := true                      # drawn land shows at once, not only after the map was built again
 var look_at_map := Callable()            # () -> {"survey", "guesses"}, what the land looks like now
 var things := Callable()                 # () -> the groups and places of the mission, as the map draws them
 var named := true                        # the window writes them itself while the mission is worked on

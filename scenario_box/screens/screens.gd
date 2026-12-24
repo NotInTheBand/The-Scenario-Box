@@ -503,9 +503,9 @@ func answers_with_keys() -> bool:
 
 
 ## One line for the player over the battle, for a few seconds.
-func tell_briefly(text: String) -> void:
+func tell_briefly(text: String, seconds := 4.0) -> void:
 	if _talk != null:
-		_talk.show_notice(text, look.GOLD, 4.0)
+		_talk.show_notice(text, look.GOLD, seconds)
 
 
 ## Returns false for a message we don't know, so that the caller can log it once.
@@ -600,6 +600,8 @@ func show(message: Dictionary) -> bool:
 			_eye.show_sign(message.get("on") == true)
 		"eye_heard":
 			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
+		"eye_led":
+			tell_briefly(look.say("eye_sign.quiet" if message.get("quiet") == true else "eye_sign.led", {"host": host_name()}), 8.0)
 		"end":
 			_eye.hide()
 			_end(message)

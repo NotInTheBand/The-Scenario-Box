@@ -33,7 +33,7 @@ const FOLLOWING := 200           # microseconds for following orders in one tick
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
 const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicle": TYPE_STRING, "way": TYPE_ARRAY, "leg": TYPE_INT, "left": TYPE_FLOAT,
 	"since": TYPE_FLOAT, "again": TYPE_BOOL, "out_first": TYPE_BOOL, "look": TYPE_FLOAT, "radius": TYPE_FLOAT, "moves": TYPE_BOOL, "given": TYPE_FLOAT,
-	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT}
+	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT, "quiet": TYPE_BOOL}
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
 const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
@@ -973,17 +973,21 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
 		if there.has(n):
 			orders[n] = _orders[n].duplicate(true)
+	var last_steps := {}
+	for n in _last_steps:
+		if there.has(n):
+			last_steps[n] = _last_steps[n].at
 	var how := {}
 	for p in _people:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
-		"groups": groups, "orders": orders, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
+		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
 		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
 
 
@@ -1124,6 +1128,11 @@ func _take_over(story: Dictionary) -> String:
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
+	var last_steps = story.get("last_steps")
+	if last_steps is Dictionary:         # older saves don't have it
+		for n in last_steps:
+			if _groups.has(n) and last_steps[n] is Vector3 and last_steps[n].is_finite():
+				_last_steps[n] = {"at": last_steps[n], "left": INF, "since": _clock}
 	field.let_fall(story.falling)
 	for p in story.people:
 		_people[p] = null            # who isn't found any more is dead
@@ -1146,6 +1155,8 @@ func _take_over(story: Dictionary) -> String:
 	for n in _groups:
 		if _groups[n].owner == "ai" and _groups[n].general == null:
 			_give_to_ai(n, _groups[n].aim if _groups[n].aim != Vector3.INF else _enemies_of(n))
+		if _groups[n].quiet:
+			_groups[n].quiet = field.lie_in_wait(_units(n), true)
 	_begun = true
 	_paused = get_tree().paused
 	is_ = Is.RUNNING
@@ -1308,6 +1319,16 @@ func not_theirs(seat: String) -> Dictionary:
 	if not reins.works:
 		return {"men": [], "vehicles": []}
 	return {"men": reins.numbers(units.filter(field.is_man)), "vehicles": reins.numbers(units.filter(func(u): return not field.is_man(u)))}
+
+
+## The groups of this seat that the story or the host leads for now, and whether each holds its fire.
+func borrowed(seat: String) -> Dictionary:
+	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
+	var out := {}
+	for n in _groups:
+		if _groups[n].lent and _groups[n].side == side and may_lead(n, seat) and not field.able(_units(n)).is_empty():
+			out[n] = _groups[n].quiet or _orders.get(n, {}).get("quiet", false)
+	return out
 
 
 # --- What players tell their units -------------------------------------------------------------

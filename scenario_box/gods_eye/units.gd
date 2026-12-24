@@ -508,6 +508,8 @@ func _bring_back(a: Dictionary) -> Dictionary:
 			if x[1].has("person"):
 				battle._people[x[1].person] = x[0]
 				battle.people.enter(x[1].person)
+				if x[1].has("skill"):              # the host may have changed what the mission says
+					battle.types.set_skill(x[0], x[1].skill)
 		var least := [battle._count(field.able(g.men + g.vehicles)), g.vehicles.size()]
 		g.men_at_start = maxi(least[0], int(a.was.get("start", [0, 0])[0]))
 		g.vehicles_at_start = maxi(least[1], int(a.was.get("start", [0, 0])[1])))

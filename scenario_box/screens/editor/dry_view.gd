@@ -58,6 +58,8 @@ var _note: Label
 var _happened: VBoxContainer
 var _scroll: ScrollContainer
 var _ask_box: VBoxContainer
+var _call_box: VBoxContainer
+var _calls := []             # those with a button now
 var _still: VBoxContainer
 var _drag := false
 var _moved := 0.0
@@ -114,6 +116,8 @@ func setup() -> void:
 	side.visible = false
 	_ask_box = look.column(6)
 	side.add_child(_ask_box)
+	_call_box = look.column(6)
+	side.add_child(_call_box)
 	side.add_child(parts.padded(look.heading(_say("happened"), look.SOFT), 16, 14, 16, 6))
 	_happened = look.column(2)
 	_scroll = parts.scroll(parts.padded(_happened, 8, 0, 6, 8))
@@ -736,6 +740,7 @@ func _fill() -> void:
 	_play.disabled = _ended
 	_time.queue_redraw()
 	window.view.refresh_mission()
+	_fill_calls()
 	var last: int = _rows[-1].lines.size() if not _rows.is_empty() else 0
 	var now := [_rows.size(), last, _ended, _question.is_empty(), run.get_instance_id(), is_working()]
 	if now != _drawn:
@@ -821,6 +826,26 @@ func _fill_question() -> void:
 		b.clip_text = true
 		box.add_child(b)
 	box.add_child(parts.button(_say("no_answer"), answer.bind(0)))
+
+
+## A button for everything that a player could call for now. They stay while one is held down, or the click would be lost.
+func _fill_calls() -> void:
+	if is_working() or window._is_pressing():
+		return
+	var now: Array = [] if _ended else run.calls()
+	if now == _calls:
+		return
+	_calls = now
+	parts.clear(_call_box)
+	if now.is_empty():
+		return
+	var box: VBoxContainer = look.column(6)
+	_call_box.add_child(parts.padded(box, 16, 14, 16, 4))
+	box.add_child(look.heading(_say("can_call"), look.SOFT))
+	for c in now:
+		var b: Button = parts.button(look.plain(c.text, 60), let.bind({"call": c.event}), "", _say("call_tip", {"what": mission.title("events." + c.event)}))
+		b.clip_text = true
+		box.add_child(b)
 
 
 ## The triggers that haven't run, and what each of them waits for.

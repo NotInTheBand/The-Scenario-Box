@@ -13,7 +13,8 @@ The part of the map editor where the maker flies through the built map and digs,
 
 The switch **Map | Mission** at the top works in the walk view too. "Play it" works from here as well: the way back is taken first, and after the battle the maker is here again, with the same picture. Going to the flat map and back keeps the picture, too, unless they moved the map.
 
-- **Map:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
+- **Map, what stands on the land:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
+- **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground, and are drawn and changed with the window's own hand, as in Mission. It first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. The ground itself can't change on a standing map: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. Here `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is. **A new thing the hand needs from the map belongs in both files.** A sign hangs above each group; click or pull that.
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
 - **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
@@ -36,7 +37,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" wo
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
 | `loading` | `part`: `"map"`, `"works"`; `share` | |
-| `walking` | `half` | Ready |
+| `walking` | `half`, `follows` | Ready. `follows`: the ground shows drawn land at once, as in the World Editor program |
 | `built` | `id`, `state`, `why` | `there`, `later` (only after the map is built again) or `refused` |
 | `pointed` | `at`, and `id` or `house` | What is under the pointer |
 | `chosen` | `ids` | The maker chose something in the map |

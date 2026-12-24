@@ -37,6 +37,7 @@ var _mentions                     # edit/mentions.gd
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
 var _follows := {}                # person -> true: a leader in a group that another one leads
+var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
 var _joined := {}                 # group that went into another -> its "units" until then
 var _split_off := {}              # group that was made out of a part of another -> that one
 
@@ -66,6 +67,7 @@ func missing() -> Array:
 
 ## A new battle has begun.
 func begin() -> void:
+	_rides = {}
 	_joined = {}
 	_follows = {}
 	_units_then = {}
@@ -452,7 +454,8 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var here := _of(men_name) + _of(cars_name)
 	for i in mini(here.size(), a.get("were", []).size()):
 		hand.is_now(a.were[i], here[i])
-	var steps := arrival(cars_name, men_name, goal.at, from, owner, a.get("stay", false))
+	var steps := arrival(cars_name, men_name, goal.at, from, owner, a.get("stay", false), 5 + 5 * cars.size())     # not 30 m from there
+	_rides[cars_name] = [men_name, owner]
 	mode.story.do(steps)
 	var far := roundi(start.distance_to(aim) / 10.0) * 10
 	var on_foot: int = field.on_foot(_of(men_name)).size()
@@ -461,9 +464,45 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	return answer
 
 
+## Somebody else decides now about these, who may still be riding in: the ride ends, they stop, and whoever would have got them
+## in the end leads them. Gives what `ride_on` needs if nothing comes of it.
+func take_over(who: Array) -> Array:
+	if mode.story == null or battle.engine() == null:
+		return []
+	var out := []
+	var names: Array = _by_group(who).keys()
+	for x in battle.engine().live_under_way():
+		var left: Array = x[0].slice(x[1])
+		var cars: String = _first(left, func(step): return str(step.get("order", "")), func(n): return _rides.has(n))
+		if cars == "":
+			continue
+		var men: String = _rides[cars][0]
+		var to: String = _rides[cars][1]
+		var ride: bool = left.any(func(step): return step.get("owner") == men)       # afterwards they have nothing to do with it any more
+		if not (cars in names or ride and men in names):
+			continue
+		var there: Array = ([men, cars] if ride else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
+		battle.engine().live_forget(cars)
+		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
+		out.append([there, left])
+	return out
+
+
+static func _first(list: Array, what: Callable, good: Callable) -> String:
+	for x in list:
+		if good.call(what.call(x)):
+			return what.call(x)
+	return ""
+
+
+func ride_on(rides: Array) -> void:
+	for x in rides:
+		mode.story.do(x[0].map(func(n): return {"owner": n, "to": "story"}) + x[1])
+
+
 ## What they do on the way, as steps of a trigger.
-static func arrival(cars: String, men: String, at: Array, from: Array, owner: String, stay: bool) -> Array:
-	var out := [{"order": cars, "do": "move", "place": at, "and_wait": true}, {"order": men, "do": "unload", "and_wait": true, "give_up": "0:20"},
+static func arrival(cars: String, men: String, at: Array, from: Array, owner: String, stay: bool, near := 10) -> Array:
+	var out := [{"order": cars, "do": "move", "place": at + [near], "and_wait": true}, {"order": men, "do": "unload", "and_wait": true, "give_up": "0:20"},
 		{"order": men, "do": "move", "place": at}, {"owner": men, "to": owner}]
 	return out + ([{"owner": cars, "to": owner}] if stay else [{"order": cars, "do": "move", "place": from, "and_wait": true}, {"remove": cars}])
 

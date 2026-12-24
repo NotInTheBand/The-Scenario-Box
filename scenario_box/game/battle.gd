@@ -13,6 +13,7 @@ signal reins_changed                       # who may lead what isn't what it was
 enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
 
 const LOOK := 0.5                # seconds of battle between two looks at the orders under way
+const STANDS := 3.0              # seconds without coming nearer after which somebody has arrived at a point
 const NEAR := 30.0               # radius of a place that names none, and how near counts at the points of a path
 const APART := 14.0              # metres between the units of a group when they are placed
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
@@ -60,6 +61,7 @@ var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
+var _last_steps := {}            # group -> {"at", "left", "since"}: there as far as the story is concerned, and still going to the exact point
 var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
@@ -376,6 +378,7 @@ func _forget_all() -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_shells = []
 	_booms = [0.0, 0]
 	_people = {}
@@ -749,6 +752,7 @@ func release() -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE
@@ -1346,6 +1350,7 @@ func _order(n: String, message: Dictionary) -> void:
 	if what == "search":
 		noticing.look_for(n)
 	_orders[n] = o
+	o["exact"] = what == "move" and message.get("at") is Array
 	o.out_first = what != "unload" and not field.aboard(_groups[n].men, _wanted(o)).is_empty()
 	_give(n, o)
 
@@ -1387,6 +1392,7 @@ func _give(n: String, o: Dictionary) -> void:
 
 
 func _drop_order(n: String, why: String) -> void:
+	_last_steps.erase(n)
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
@@ -1400,6 +1406,7 @@ func _follow_orders(passed: float) -> void:
 		_look = LOOK
 		types.keep()
 		_hand_over_late()
+		_let_them_finish()
 		if _adopted:
 			for n in _groups:
 				field.keep_from_general(_units(n), _groups[n].owner != "ai")
@@ -1570,9 +1577,28 @@ func _arrive(n: String, o: Dictionary) -> void:
 
 func _finish(n: String, o: Dictionary) -> void:
 	_orders.erase(n)
-	if _groups[n].owner == "story" and not o["do"] in ["ride", "unload"]:
+	if o.get("exact", false):
+		_last_steps[n] = {"at": o.way[-1], "left": INF, "since": _clock}
+	elif _groups[n].owner == "story" and not o["do"] in ["ride", "unload"]:
 		field.stay(_units(n))
 	_done(o.id)
+
+
+# Whoever was sent to a point counts as there from some way off. They still go all the way, and only then are told to stay.
+func _let_them_finish() -> void:
+	for n in _last_steps.keys():
+		var x: Dictionary = _last_steps[n]
+		var on: Array = field.able(_units(n))
+		if on.is_empty() or _groups[n].owner != "story" or _orders.has(n):
+			_last_steps.erase(n)
+			continue
+		var left: float = field.flat(field.middle(on)).distance_to(field.flat(x.at))
+		if left < x.left - 0.5:
+			x.left = left
+			x.since = _clock
+		elif _clock - x.since > STANDS:
+			_last_steps.erase(n)
+			field.stay(_units(n))
 
 
 func _enemy_in(n: String, at: Vector3, radius: float) -> bool:
@@ -1681,6 +1707,7 @@ func _all_left(then: String) -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE

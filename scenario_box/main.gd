@@ -185,6 +185,8 @@ func _add_eye() -> void:
 		return
 	eye = script.new()
 	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not api.is_online_mp()
+	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {}).get("side", "")
+	eye.settings = settings
 	add_child(eye)
 	if not eye.setup(_part, battle, words_list):
 		eye.queue_free()
@@ -196,7 +198,7 @@ func _add_eye() -> void:
 		return
 	eye_screen = panel.new()
 	add_child(eye_screen)
-	eye_screen.setup(func(file): return _part("screens/" + file), screens.look, settings)
+	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
 	eye.told.connect(eye_screen.show_message)
 

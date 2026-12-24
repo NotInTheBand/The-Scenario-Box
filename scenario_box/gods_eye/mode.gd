@@ -12,9 +12,9 @@ const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
-const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "view": "game/live_view.gd"}
+const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
-const FOR_VIEW := ["chosen", "hold", "go", "keys"]
+const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys"]
 
 var battle: Node                          # game/battle.gd
 var field: RefCounted
@@ -25,6 +25,9 @@ var units
 var control
 var story
 var rights
+var keep                                  # writes down what the host built, and says what they did
+var own_side := func() -> String: return ""   # the side the host leads
+var settings: RefCounted
 var view
 var used := false                         # in this battle, by at least one change
 var meanwhile := "go_on"                  # what the host's own team does: "go_on", "ai", "hold"
@@ -43,6 +46,8 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _covered := []                        # actions that give the host's own team back
+var _touched := {}                        # groups the host changed by hand meanwhile
 
 
 func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool:
@@ -64,8 +69,8 @@ func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool
 			add_child(part)
 		if part.has_method("setup"):
 			part.setup(self)
-	if view != null and view.has_signal("told"):
-		view.told.connect(_view_told)
+	if view != null and view.has_signal("said"):
+		view.said.connect(_view_said)
 	battle.told.connect(_battle_told)
 	battle.ticked.connect(_battle_ticked)
 	return true
@@ -74,6 +79,11 @@ func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
+
+
+## The unit types of this scenario, as in its file.
+func unit_types() -> Dictionary:
+	return battle.scenario().get("unit_types", {})
 
 
 ## The story engine of this battle, or null.
@@ -118,6 +128,7 @@ func open() -> String:
 		if why != "":
 			_open = false
 			return why
+	_touched = {}
 	_cover(meanwhile)
 	set_process(true)
 	showed.emit(true)
@@ -170,7 +181,7 @@ func _battle_told(message: Dictionary) -> void:
 			used = false
 			_ticked = 0.0
 			_look_for_missing()
-			for part in [units, control, story]:
+			for part in [units, control, story, keep]:
 				if part != null and part.has_method("begin"):
 					part.begin()
 
@@ -197,14 +208,31 @@ func _rights() -> Dictionary:
 	return {"on": false, "why": "Gods Eye View only works alone for now.", "may": [], "alone": false}
 
 
-# The host's own team while nobody leads it. "" gives everything back.
+# The host's own team while nobody leads it. "" gives everything back, as far as nobody touched it meanwhile: what the parts
+# say about taking their own work back is enough for that.
 func _cover(how: String) -> void:
 	if control == null or off.has("control"):
 		return
+	var side: String = own_side.call()
 	if how == "":
-		control.uncover()
-	else:
-		control.cover(how)
+		for x in _covered:
+			_covered_do(x)
+		_covered = []
+	elif how == "ai" and side != "" and not control.side(side).ai:
+		_covered = _covered_do({"a": "side_ai", "side": side, "on": true})
+	elif how == "hold" and side != "":
+		for n in battle.scenario().get("groups", {}):
+			var g: Dictionary = battle.about(n)
+			if not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0:
+				_covered.append_array(_covered_do({"a": "order", "who": [n], "do": "stop"}))
+	battle.nudge()
+
+
+func _covered_do(action: Dictionary) -> Array:
+	if action.has("who") and action.who.any(func(n): return _touched.has(n)):
+		return []
+	var done = control.call("act_" + action.a, action) if control.has_method("act_" + action.a) else null
+	return done.undo if done is Dictionary and done.get("ok", false) and done.get("undo") is Array else []
 
 
 # --- Changes: the one door ---------------------------------------------------------------------
@@ -245,6 +273,10 @@ func _one(action: Dictionary) -> Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):
 		battle.nudge()
+		for x in action.get("who", []):
+			_touched[x] = true
+		if keep != null and not off.has("keep"):
+			keep.did(action, done, battle.time())
 	return done
 
 
@@ -387,7 +419,7 @@ func _tell_view(message: Dictionary) -> void:
 		view.hear(message)
 
 
-func _view_told(message: Dictionary) -> void:
+func _view_said(message: Dictionary) -> void:
 	if message.get("m") == "close":
 		close()
 	elif _open and message.get("m") in FROM_VIEW:
@@ -417,7 +449,9 @@ func _process(seconds: float) -> void:
 
 func _tell_picture() -> void:
 	_next_picture = PICTURE_EVERY
-	told.emit({"m": "picture", "picture": picture()})
+	var message := {"m": "picture", "picture": picture()}
+	told.emit(message)
+	_tell_view(message)
 
 
 # --- What there is -----------------------------------------------------------------------------
@@ -425,7 +459,7 @@ func _tell_picture() -> void:
 ## Everything the screen shows, as plain data.
 func picture() -> Dictionary:
 	var s: Dictionary = battle.scenario()
-	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "kinds": [], "seats": [], "limits": {},
+	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
 		"paused": _paused, "alone": _allowed.get("alone", false), "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
 	for side in s.get("sides", {}):
@@ -448,10 +482,10 @@ func picture() -> Dictionary:
 		out.limits = units.limits()
 	if control != null and not off.has("control"):
 		for side in out.sides:
-			out.sides[side].ai = control.is_ai(side)
+			out.sides[side].merge(control.side(side), true)
 	if story != null and not off.has("story"):
 		out.events = story.events()
 		out.goals = story.goals()
 	for n in s.get("seats", {}):
-		out.seats.append({"id": n, "side": s.seats[n].get("side", ""), "name": battle.words(s.seats[n].get("name", n)), "here": battle.seat_is_taken(n)})
+		out.seats[n] = {"side": s.seats[n].get("side", ""), "title": battle.words(s.seats[n].get("name", n)), "here": battle.seat_is_taken(n)}
 	return out

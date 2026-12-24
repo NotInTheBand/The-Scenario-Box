@@ -51,6 +51,25 @@ class Units extends RefCounted:
 	func act_kill(_a) -> Dictionary: return {"ok": true, "undo": null, "text": "Killed"}
 
 
+# Leads the made-up groups, as far as `meanwhile` needs it.
+class Leads extends RefCounted:
+	var mode
+	var ai := false
+	var orders := {}
+	func tick(_s) -> void: pass
+	func about(_n) -> Dictionary: return {}
+	func side(_s) -> Dictionary: return {"ai": ai}
+	func act_side_ai(a) -> Dictionary:
+		ai = a.on
+		return {"ok": true, "undo": [{"a": "side_ai", "side": a.side, "on": not a.on}]}
+	func act_order(a) -> Dictionary:
+		var undo := []
+		for n in a.who:
+			undo.append({"a": "order", "who": [n], "do": orders.get(n, "stop")})
+			orders[n] = a.do
+		return {"ok": true, "undo": undo, "text": "Ordered"}
+
+
 class Rights extends RefCounted:
 	var on := true
 	var may := ["units", "effects"]
@@ -84,7 +103,7 @@ func shapes() -> void:
 	check(a.rights_for({"a": "do", "steps": [{"set": "x", "to": 1}]}) == ["triggers"], "everything else needs triggers")
 	check(a.rights_for({"a": "many", "actions": [good, good, {"a": "say", "text": "x"}]}) == ["units", "messages"], "several need all of theirs")
 	for n in a.LIST:
-		check(a.LIST[n].part in ["", "units", "control", "story"] and (a.LIST[n].may == "" or a.LIST[n].may in a.RIGHTS), "the entry " + n)
+		check(a.LIST[n].part in ["", "units", "control", "story", "keep"] and (a.LIST[n].may == "" or a.LIST[n].may in a.RIGHTS), "the entry " + n)
 
 
 func the_way() -> void:
@@ -156,6 +175,22 @@ func the_way() -> void:
 	m.open()
 	battle.told.emit({"m": "end"})
 	check(not m.is_open(), "it closes with the battle")
+	var control := Leads.new()
+	m.control = control
+	m.own_side = func(): return "west"
+	rights.may = ["units", "control"]
+	m.meanwhile = "ai"
+	m.open()
+	check(control.ai, "the AI leads the own team meanwhile")
+	m.hear({"m": "meanwhile", "how": "go_on"})
+	check(not control.ai, "and no longer")
+	battle.s.groups = {"a": {"side": "west", "units": [], "at": [0, 0]}, "b": {"side": "west", "units": [], "at": [0, 0]}, "c": {"side": "east", "units": [], "at": [0, 0]}}
+	control.orders = {"a": "move", "b": "attack", "c": "move"}
+	m.hear({"m": "meanwhile", "how": "hold"})
+	check(control.orders == {"a": "stop", "b": "stop", "c": "move"}, "the own team stands")
+	m.act({"a": "order", "who": ["b"], "do": "hold"})
+	m.close()
+	check(control.orders == {"a": "move", "b": "hold", "c": "move"}, "and goes on, but what the host ordered stays")
 	battle.told.emit({"m": "ready"})
 	m.open()
 	check(not m.used and not m.undo().ok, "a new battle begins without the old steps")

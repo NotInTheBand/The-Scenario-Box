@@ -10,8 +10,8 @@ const MOST_SIZE := 5000          # values in one action, so that a pasted trigge
 
 ## "?" at the end of a kind: may be left out.
 const LIST := {
-	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?"}},
-	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?"}},
+	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?", "was": "data?"}},
+	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?", "back": "data?"}},
 	"turn": {"part": "units", "may": "units", "with": {"who": "who", "facing": "number"}},
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
 	"heal": {"part": "units", "may": "units", "with": {"who": "who"}},
@@ -19,11 +19,11 @@ const LIST := {
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
-	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?"}},
+	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
 	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
 	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},
-	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool"}},
+	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
 	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null"}},
 	"place_mark": {"part": "story", "may": "triggers", "with": {"name": "name?", "place": "data_or_null"}},
 	"run": {"part": "story", "may": "triggers", "with": {"event": "name"}},
@@ -31,6 +31,7 @@ const LIST := {
 	"listen": {"part": "story", "may": "triggers", "with": {"event": "name", "on": "bool"}},
 	"do": {"part": "story", "may": "", "with": {"steps": "steps"}},
 	"say": {"part": "story", "may": "messages", "with": {"text": "text", "to": "text?", "how": "name?", "seconds": "number?"}},
+	"keep": {"part": "keep", "may": "", "with": {"how": "name", "title": "text?"}},
 	"time": {"part": "", "may": "", "with": {"paused": "bool"}},
 	"many": {"part": "", "may": "", "with": {"actions": "actions", "text": "text?"}},
 }

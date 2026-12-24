@@ -20,6 +20,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
+| `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
@@ -44,7 +45,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.
 - `battle.gd` keeps the scenario as it was written and gives each battle a copy, so "again" begins without what the host added.
-- `meanwhile` says what the host's own team does: `go_on`, `ai` or `hold`. `control.cover` does it, `control.uncover` gives everything back.
+- `meanwhile` says what the host's own team does: `go_on`, `ai` or `hold`. The mode gives these orders through `control` like any other and keeps what takes them back for the way out. Whatever the host ordered by hand meanwhile stays.
 - A win with it counts, but never beats an earlier best time.
 - `begin()` of a part is called when a battle is ready, `control.tick(seconds)` for every step of the battle, also while the mode is closed.
 

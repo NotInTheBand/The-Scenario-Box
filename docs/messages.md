@@ -91,6 +91,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet) | They are on the field. The engine then gives their first order as a message of its own |
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
 | `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat` | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
+| `may_lead` | `group`, `on` | Players may choose this group from now on, or not |
 | `remove` | `group` | Gone, without counting as dead |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
@@ -129,6 +130,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
 | `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+| `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 

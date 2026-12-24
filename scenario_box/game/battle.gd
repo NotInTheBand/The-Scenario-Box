@@ -6,6 +6,9 @@ extends Node
 signal told(message: Dictionary)      # to the screens
 signal ticked(battle_time: float)     # every step while the battle runs
 signal log_line(text: String)
+signal player_ordered(group: String)       # a player gave this group an order of their own
+signal player_refused(group: String)       # somebody gave an order to a group that isn't theirs, and it was put back
+signal reins_changed                       # who may lead what isn't what it was
 
 enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
 
@@ -21,6 +24,8 @@ const PRESS := 12.0              # an attack that came to a halt goes on after t
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
+const LISTEN := 0.25             # a group is asked this often whether a player gave it an order
+const LISTENING := 100           # microseconds for that in one tick
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
@@ -34,6 +39,7 @@ var maps                         # maps.gd: new maps, what a map looks like, and
 var land                         # land.gd: what the scenario changes on its map
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
+var reins                        # reins.gd: whether a player gave an order, and who may
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -51,6 +57,8 @@ var _shells := []                # {id, until}
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
 var _around := []                # groups and people whom a place goes along with
+var _told := {}                  # group -> {at, was}: when it was last looked at for orders of a player, and what there was
+var _heard_last := -1              # the group that was looked at last
 var _clock := 0.0
 var _look := 0.0
 var _begun := false
@@ -69,7 +77,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var maps_script = load_part.call("game/maps.gd")
 	var watch_script = load_part.call("game/watch.gd")
 	var people_script = load_part.call("game/people.gd")
-	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script].all(func(x): return x is GDScript):
+	var reins_script = load_part.call("game/reins.gd")
+	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, reins_script].all(func(x): return x is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
@@ -88,6 +97,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	map_data.setup(words_list)
 	land = land_script.new()
 	land.setup(field, map_data)
+	reins = reins_script.new()
+	reins.setup(field)
 	types = types_script.new()
 	types.setup(field)
 	maps = maps_script.new()
@@ -222,6 +233,13 @@ func _check() -> bool:
 			if ["people", "places", "groups", "events", "own_steps"].any(func(x): return _has_word(_s.get(x, {}), part[1])):
 				_problem("This scenario %s, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed." % part[2])
 				return false
+	lost = reins.missing()
+	reins.works = lost.is_empty()
+	if not lost.is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+		if _s.get("groups", {}).values().any(func(g): return g.has("players")) or _has_word([_s.get("events", {}), _s.get("own_steps", {})], ["may_lead"]):
+			_problem("This scenario says which groups players can lead, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
+			return false
 	if types.used(_s):
 		lost = types.missing()
 		if not lost.is_empty():
@@ -292,6 +310,8 @@ func _set_up(run: int) -> void:
 	_people = {}
 	_were = {}
 	_around = []
+	_told = {}
+	_heard_last = -1
 	_begun = false
 	_paused = false
 	_look = 0.0
@@ -368,7 +388,7 @@ func _begin() -> void:
 
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
+		"owner": "", "seat": "", "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
 
 
 # Groups others ride in come first.
@@ -611,6 +631,7 @@ func _process(_seconds: float) -> void:
 	_clock = now
 	if passed <= 0.0 or is_ == Is.OVER:
 		return
+	_listen_to_players()        # before the AI has another thought
 	field.step()
 	field.only_select(_may_lead)
 	_follow_orders(passed)
@@ -635,7 +656,161 @@ func _pass_on(message: Dictionary) -> void:
 
 func _may_lead(u) -> bool:
 	var n = u.get_meta(&"scenario_group", "")
-	return not _groups.has(n) or _groups[n].owner == "player"
+	return not _groups.has(n) or may_lead(n, str(_start.get("seat", "")))
+
+
+## Whether the player in this seat may choose the group and give it orders. `players` in a group decides it. Left out,
+## it is the player's as long as its owner is `player`. A frozen group is nobody's.
+## With others, a group with a seat belongs to whoever sits there. Without a seat it belongs to the whole side.
+func may_lead(n: String, seat: String) -> bool:
+	var g: Dictionary = _groups[n]
+	if not _open_to_players(g):
+		return false
+	return seat == "" or g.seat in ["", seat] or not _start.has("others")
+
+
+static func _open_to_players(g: Dictionary) -> bool:
+	return g.owner != "frozen" and (g.players if g.players is bool else g.owner == "player" or g.lent)
+
+
+## For somebody who joined: the numbers of the men and vehicles on their side that aren't theirs to lead, for `keep_off` in reins.gd.
+func not_theirs(seat: String) -> String:
+	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
+	var units := []
+	for n in _groups:
+		if (side == "" or _groups[n].side == side) and not may_lead(n, seat):
+			units.append_array(_units(n))
+	return reins.numbers(units) if reins.works else ""
+
+
+# --- What players tell their units -------------------------------------------------------------
+
+# A player's order goes before the story's, where they may lead. Where they may not, it doesn't count: on a computer with the
+# Box nobody can choose such a group, but others can be in the match, too.
+func _listen_to_players() -> void:
+	if not reins.works:
+		return
+	var stop := Time.get_ticks_usec() + LISTENING
+	var all := _groups.keys()
+	for i in all.size():
+		_heard_last = (_heard_last + 1) % all.size()      # whoever is left out for lack of time comes first in the next frame
+		var n: String = all[_heard_last]
+		if _clock < _told.get(n, {"at": 0.0}).at or not _groups[n].sent or _led_by(_groups[n].side) != "players":
+			continue
+		var now: Dictionary = reins.note(_units(n))
+		var was = _told.get(n, {}).get("was")
+		# The AI would soon tell its men something else, so the player's word has to be heard at once.
+		_told[n] = {"at": _clock + (0.0 if _groups[n].owner == "ai" else LISTEN), "was": now}
+		if was != null and reins.told_since(was, now):
+			_player_spoke(n)
+		if Time.get_ticks_usec() > stop:
+			return
+
+
+func _led_by(side: String) -> String:
+	return str(_s.sides.get(side, {}).get("led_by", "ai"))
+
+
+func _player_spoke(n: String) -> void:
+	var g: Dictionary = _groups[n]
+	if not _open_to_players(g):
+		_put_back(n)
+		_told[n].was = reins.note(_units(n))
+		player_refused.emit(n)
+		return
+	if g.owner != "player":
+		_taken(n)
+	player_ordered.emit(n)
+
+
+# The first order of a player takes a group over. The men keep the order they just got, so nothing is said to them.
+func _taken(n: String) -> void:
+	var g: Dictionary = _groups[n]
+	_engine.hear({"m": "taken", "group": n})
+	_drop_order(n, "replaced")
+	if g.general != null:
+		field.leave_ai(g.general, _units(n))
+		g.general = null
+		for p in _s.groups[n].get("people", []):
+			people.lead(p)
+	g.owner = "player"
+	g.lent = false
+	reins_changed.emit()
+
+
+# Back to what they were doing, as if nobody had said anything.
+func _put_back(n: String) -> void:
+	var g: Dictionary = _groups[n]
+	reins.let_go(_units(n), g.team)
+	if _orders.has(n) and not _orders[n].stands:
+		_give(n, _orders[n])
+	elif g.owner == "ai":
+		_give_to_ai(n, g.aim)
+	else:
+		field.stay(_units(n))
+		if g.owner == "frozen":
+			field.hold_still(_units(n), true)
+
+
+## For a while the host tells a group something that a player leads. The player may still choose it, and their next order counts.
+func lend(n: String, on: bool) -> void:
+	if _groups.has(n) and _groups[n].lent != on:
+		_groups[n].lent = on
+		reins_changed.emit()
+
+
+## What a player last told a group, as an order that can be given again. Empty if there is nothing left of it to do.
+func last_word(n: String) -> Dictionary:
+	return reins.last_word(_units(n)) if reins.works and _groups.has(n) else {}
+
+
+## The order that a group has, once more, because it stands somewhere else now. Whoever has none stays.
+func go_on(n: String) -> void:
+	if not field.able(_units(n)).is_empty():
+		_put_back(n)
+
+
+## Another aim for a group that the AI leads anyway.
+func aim_ai(n: String, at: Vector3) -> void:
+	if _groups.has(n) and _groups[n].owner == "ai":
+		_groups[n].aim = at
+		if _groups[n].general != null:
+			field.aim_ai(_groups[n].general, at)
+
+
+## Who plays on this computer: a seat, "" if the scenario has none.
+func own_seat() -> String:
+	return str(_start.get("seat", ""))
+
+
+func seat_of(n: String) -> String:
+	return _groups[n].seat if _groups.has(n) else ""
+
+
+## Whether another player leads this group.
+func is_anothers(n: String) -> bool:
+	var seat := seat_of(n)
+	return seat != own_seat() and seat != "" and seat in others_there()
+
+
+## The seats that somebody else has.
+func others_there() -> Array:
+	return _start.others if _start.get("others") is Array else []
+
+
+func middle_of(n: String) -> Vector3:
+	return _middle_of(n)
+
+
+## The middle of a place, INF if it isn't anywhere.
+func place_at(n: String) -> Vector3:
+	var spot := _spot_of(n)
+	return spot[0] if not spot.is_empty() else Vector3.INF
+
+
+## Where the nearest enemies of a group are, or where it stands if there are none.
+func nearest_enemies(n: String) -> Vector3:
+	return _enemies_of(n)
 
 
 # --- Orders ------------------------------------------------------------------------------------
@@ -654,6 +829,14 @@ func _carry_out(message: Dictionary) -> void:
 			# Without a place, or while it is nowhere, the AI goes for the nearest enemies.
 			var goal := _aim(message)
 			_set_owner(n, str(message.get("who", "story")), goal[0] if not goal.is_empty() else Vector3.INF)
+			if message.get("who") == "player":
+				_groups[n].lent = false
+				_groups[n].seat = str(message.get("seat", ""))      # and it stays so, for whoever may take it over again
+			reins_changed.emit()
+			_done(id)
+		"may_lead":
+			_groups[n].players = message.get("on")
+			reins_changed.emit()
 			_done(id)
 		"remove":
 			_drop_order(n, "group_gone")
@@ -751,6 +934,8 @@ func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 		_take_from_ai(n)
 	var had: String = g.owner
 	g.owner = who
+	if had == "player" and who != had and reins.works:
+		reins.let_go(_units(n), g.team)      # also from squads that the player made out of several groups
 	match who:
 		"ai":
 			_drop_order(n, "replaced")

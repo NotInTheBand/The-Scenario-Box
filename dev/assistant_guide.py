@@ -16,7 +16,7 @@ import words_page
 HOME = Path(__file__).resolve().parent.parent
 GUIDE = HOME / "scenario_box/assistant-guide.md"
 MAPS = HOME / "scenario_box/assistant-guide-maps.md"
-MOST = 68 * 1024       # so that it fits into one message to an assistant
+MOST = 84 * 1024       # so that it fits into one message to an assistant
 TOLD = {"name", "side", "soldier", "class", "if_dead", "voice", "picture"}        # the guide explains these in its own words
 ON_THE_MAP = {"works", "buildings", "changes", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "pieces", "desk_positions", "watched_groups"}
 

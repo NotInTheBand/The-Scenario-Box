@@ -570,6 +570,17 @@
       "under": "Groups",
       "menu": "Who leads a group"
     },
+    "may_lead": {
+      "takes": "group",
+      "with": {"on": "yes_no"},
+      "says": "Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field.",
+      "fields": {"may_lead": "The group.", "on": "`false`: nobody, even if it is a player's."},
+      "example": {"may_lead": "column", "on": false},
+      "sentence": "let players give {may_lead} orders: {on}",
+      "shown": {"on": {"true": "yes", "false": "no"}},
+      "under": "Groups",
+      "menu": "Whether players may lead a group"
+    },
     "remove": {
       "takes": "group",
       "says": "Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`.",

@@ -30,7 +30,7 @@ const NEEDS := {
 	"modes/sandbox_goals.gd": ["set_kind", "hold_squad", "mark_mine"],
 	"modes/sandbox_hand.gd": ["squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
-	"ai/field_general.gd": ["setup_group", "idle_step"],
+	"ai/field_general.gd": ["setup_group", "idle_step", "storm_at"],
 	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
@@ -506,6 +506,22 @@ func from_ai(general, units: Array, team: int) -> void:
 			u.cancel_orders()
 	for i in range(0, men.size(), 8):
 		script("core/squad_book.gd").form(game(), team, men.slice(i, i + 8), [])
+
+
+## Another aim for a group that the AI leads already. It goes on with what it is doing and turns there next.
+func aim_ai(general, at: Vector3) -> void:
+	if is_instance_valid(general):
+		general.storm_at = Vector3(at.x, 0.0, at.z)
+
+
+## The AI lets a group go, and nobody is told anything: a player has just given them an order.
+func leave_ai(general, units: Array) -> void:
+	_generals.erase(general)
+	if is_instance_valid(general):
+		general.queue_free()
+	for u in able(units):
+		if not is_man(u):
+			script("core/squad_book.gd").detach_hull(game(), u)
 
 
 ## Sends everyone who is on foot to these vehicles. Gives the number who are in one or on their way.

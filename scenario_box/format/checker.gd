@@ -14,7 +14,7 @@ const PARTS := {
 	"sides": ["led_by", "name"],
 	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
-	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with"],
+	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
@@ -846,8 +846,12 @@ func _groups() -> void:
 			_say("error", at + ".seat", "This seat is on another side.")
 		if g.has("owner"):
 			_known(at + ".owner", g.owner, w.owners, "owner")
-			if g.owner is String and g.owner == "player" and not g.has("seat"):
-				_say("error", at + ".owner", "To belong to a player, the group needs a \"seat\".")
+			if g.owner is String and g.owner == "player" and not g.has("seat") and not _any_player_leads(g):
+				_say("error", at + ".owner", "To belong to a player, the group needs a \"seat\", or \"players\": true on a side that players lead.")
+		if g.has("players"):
+			_yes_no(at + ".players", g.players)
+			if not _is(_entry(_part("sides"), g.get("side")).get("led_by"), "players"):
+				_say("warning", at + ".players", "Nobody plays on this side, so this changes nothing.")
 		if g.has("order"):
 			_order(at + ".order", _entry(g, "order", at + ".order"), ["do"], n)
 		if g.has("waits"):
@@ -1437,7 +1441,7 @@ func _step(at: String, step) -> void:
 		_seen["on_field:" + value] = at
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
-	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not _entry(_part("groups"), value).has("seat") and not value.begins_with("$"):
+	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
 		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
@@ -1451,6 +1455,11 @@ func _result(at: String, step: Dictionary, about: Dictionary) -> void:
 	var name := _new_name(at + ".as", step["as"])
 	if name != "":
 		_blanks[name] = str(about.gives)
+
+
+# A group without a seat belongs to all players of its side, if they may lead it.
+func _any_player_leads(g: Dictionary) -> bool:
+	return _is(g.get("players"), true) and _is(_entry(_part("sides"), g.get("side")).get("led_by"), "players")
 
 
 func _own_step_does(own: String, word: String, blank: String) -> bool:

@@ -1334,6 +1334,27 @@ func test_empty_seats() -> void:
 	same(owners.call(play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}}).run(1), "more"), [["ai", ""]], "led by the AI")
 
 
+## Who may give orders: `players` in a group, the step `may_lead`, and a player who takes a group over.
+func test_who_may_lead() -> void:
+	var p := play({"events": {
+		"go": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "hold", "place": "hill"}, {"may_lead": "them", "on": false}]},
+		"there": {"when": {"arrived": "them"}, "do": [{"message": "there"}]}, "gave": {"when": {"gave_up": "them"}, "do": [{"message": "gave up"}]}}}).run(2)
+	same(p.orders("may_lead").map(func(m): return [m.group, m.on]), [["them", false]], "the step goes to the game layer")
+	var id: int = p.orders("order")[-1].id
+	p.e.hear({"m": "taken", "group": "them"})
+	p.e.hear({"m": "failed", "id": id, "why": "replaced"})
+	p.run(2)
+	same(p.e._m.groups.them.owner, "player", "taken over")
+	same(p.e._m.groups.them.order, 0, "its order counts no longer")
+	same(p.shown("message"), [], "and it neither arrived nor gave up")
+	for odd in [{"m": "taken"}, {"m": "taken", "group": 4}, {"m": "taken", "group": "nobody"}]:
+		p.e.hear(odd)
+	p.run(1)
+	# Nobody's in particular, but on a side that players lead.
+	var free := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player", "players": true}}}).run(1)
+	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
+
+
 func test_goals() -> void:
 	var p := play({"ends_by": "goals", "goals": {
 		"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "0:10", "after": "take", "text": "Hold"},

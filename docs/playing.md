@@ -25,11 +25,12 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 ## 2. Start
 
-1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
-2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
-3. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
-4. The line goes with the first message of the story, or once the battle has run for a second.
-5. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
+2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
+4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+5. The line goes with the first message of the story, or once the battle has run for a second.
+6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
 Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
 
@@ -65,7 +66,8 @@ Still rough: the Scenarios page has no place for a campaign as a whole. What `ca
 
 1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
 2. The lobby shows roles taken, and how many are ready. The host can start at any time.
-3. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
+4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 

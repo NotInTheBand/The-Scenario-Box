@@ -42,6 +42,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_roles` | For the list: `[["West", ["+Commander Riker", "-Tank platoon"]]]`, `+` for taken. Names cut at 24 letters, 1,500 in all |
 | `sbx_cast` | Who has which role, see below. Only this counts |
 | `sbx_pick` | `all`, or `host` when only the host gives out roles |
+| `sbx_level` | `easy`, `normal` or `hard`, as the host has picked. Shown only if the scenario has levels |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -110,7 +111,7 @@ If the host leaves, the lobby closes for all, so the window asks first when othe
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`), `who_picks` (`by_host`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`), `level` (`level`, from the host: the difficulty), `who_picks` (`by_host`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 

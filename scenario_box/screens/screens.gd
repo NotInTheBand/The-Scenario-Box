@@ -145,6 +145,10 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
+		_page.level = settings.value("difficulty") if settings != null else "normal"
+		_page.level_picked.connect(func(to: String) -> void:
+			if settings != null:
+				settings.put("difficulty", to))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
 		add_child(_page)

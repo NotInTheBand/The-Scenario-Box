@@ -403,7 +403,7 @@ func _fill_room() -> void:
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
@@ -628,6 +628,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 			_say_with(box, "together.without_media", look.SOFT, [["together.get_media", {"m": "get_media"}, false]])
 	if v.role != "host":
 		_advice(box, v)
+	if not v.levels.is_empty():
+		roles.level(box, v)
 	if v.role == "host" and not v.running and v.seats.size() > 1:
 		roles.who_picks(box, v)
 	_mods(box, v.mods)

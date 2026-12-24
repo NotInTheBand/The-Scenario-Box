@@ -154,6 +154,9 @@ static func chosen_in(scenario: Dictionary, picked: Dictionary) -> Dictionary:
 		for choice in seat.get("choices", {}).values():
 			var word = picked.get(choice.value)
 			out[choice.value] = word if word is String and choice.of.has(word) else scenario["values"][choice.value].start
+	if scenario.get("levels") is Dictionary:           # from `for_play` in reader.gd. Empty if there is only one
+		var level = picked.get("difficulty")
+		out["difficulty"] = level if level is String and scenario.levels.has(level) else "normal"
 	return out
 
 

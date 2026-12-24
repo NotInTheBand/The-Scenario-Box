@@ -373,3 +373,28 @@ static func clock(seconds: float) -> String:
 	if whole >= 3600:
 		return "%d:%02d:%02d" % [whole / 3600, whole / 60 % 60, whole % 60]
 	return "%d:%02d" % [whole / 60, whole % 60]
+
+
+## Easy, normal and hard side by side. Picking one marks it at once and calls `picked` with its name.
+func levels(all: Array, now: String, picked: Callable) -> HFlowContainer:
+	var made := HFlowContainer.new()
+	made.add_theme_constant_override("h_separation", 6)
+	made.add_theme_constant_override("v_separation", 6)
+	_fill_levels(made, all, now, picked)
+	return made
+
+
+func _fill_levels(into: HFlowContainer, all: Array, now: String, picked: Callable) -> void:
+	for b in into.get_children():
+		into.remove_child(b)
+		b.queue_free()
+	for one: String in all:
+		var b := chip(say("level." + one), one == now)
+		b.set_meta("level", one)
+		b.pressed.connect(func() -> void:
+			_fill_levels(into, all, one, picked)
+			for other in into.get_children():
+				if other.get_meta("level") == one and into.is_inside_tree():
+					other.grab_focus()
+			picked.call(one))
+		into.add_child(b)

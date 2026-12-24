@@ -247,6 +247,12 @@ func test_progress() -> void:
 	p = read(lib.progress_file)
 	same([p["p/c"].times, p["p/c"].won, p["p/c"].endings], [0.0, false, []], "one that was left before its end")
 	same([p["p/a"].times, p["p/a"].best], [2.0, 90.0], "one that was played before keeps what is known")
+	same(p["p/a"].has("level"), false, "nothing about the level where there is only one")
+	for level in ["normal", "hard", "easy"]:
+		lib.remember("p", "l", "won", true, 90.0, level)
+	lib.remember("p", "m", "lost", false, 90.0, "hard")
+	p = read(lib.progress_file)
+	same([p["p/l"].level, p["p/m"].has("level")], ["hard", false], "the hardest level that was won")
 	check(p["p/a"].last >= p["p/c"].last and p["p/c"].last > 0.0, "which was played last")
 
 

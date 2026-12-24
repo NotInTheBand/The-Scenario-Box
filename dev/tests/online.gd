@@ -307,11 +307,24 @@ func test_picking_a_role() -> void:
 	is_true(g.room.seat_of(2) == "commander" and role_in(h, "commander").picks.brings == "engineers", "with what they picked inside of it")
 	var list: Array = h.room.listed([{"lobby": 1, "host": "Mira", "people": 2, "state": "open", "same_game": true, "locked": false, "removed": false, "marks": meeting.data}])
 	is_true(list[0].roles == [{"side": "West", "roles": [{"name": "Commander Riker", "taken": true}, {"name": "The Quiet Ones", "taken": false}, {"name": "Tank platoon", "taken": false}]}, {"side": "East", "roles": [{"name": "Colonel Voss", "taken": true}]}], "roles in the list: %s" % [list[0].get("roles")])
-	is_true(h.room.start() == "" and h.said.back().chosen == {"brings": "engineers"} and h.said.back().seat == "voss" and h.said.back().seats == ["commander"], "into the battle with it: %s" % h.said.back())
+	is_true(h.room.start() == "" and h.said.back().chosen == {"brings": "engineers", "difficulty": "normal"} and h.said.back().seat == "voss" and h.said.back().seats == ["commander"], "into the battle with it: %s" % h.said.back())
 	g.room.sit("tanks"); meeting.members[2].marks["sbx_wish"] = g.room.cast.wish("tanks", {}); pass_time(3.0)
 	is_true(h.room.seat_of(2) == "commander", "nothing changes once it has begun")
 	h.room.match_over(); g.room.match_over(); pass_time(2.0)
 	is_true(h.room.seat_of(HOST) == "voss", "the roles stay for another round")
+
+
+func test_how_difficult() -> void:
+	var all_ := ridge(["Oskar"])
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	is_true(h.room.view().levels == ["easy", "normal", "hard"] and g.room.view().level == "normal", "normal at first: %s" % [g.room.view().level])
+	h.room.set_level("hard"); g.room.set_level("easy"); h.room.set_level("brutal"); pass_time(1.0)
+	is_true(h.room.view().level == "hard" and g.room.view().level == "hard", "only the host picks it")
+	meeting.data["sbx_level"] = "x".repeat(5000); pass_time(1.0)
+	is_true(g.room.view().level == "normal", "nothing odd is shown")
+	is_true(h.room.start() == "" and h.said.back().chosen.difficulty == "hard", "into the battle with it: %s" % h.said.back())
+	h.room.set_level("easy")
+	is_true(h.room.level == "hard", "and it stays")
 
 
 func test_the_host_decides() -> void:

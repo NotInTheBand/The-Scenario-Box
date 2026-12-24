@@ -338,8 +338,10 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
-			online.hear(message)
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+			if message.m == "level":
+				settings.put("difficulty", message.level)
+			online.hear(message.merged({"level": settings.value("difficulty")}))
 		"keep", "delete":
 			var place := _received_as(message.pack)
 			if not place.is_empty():
@@ -385,7 +387,7 @@ func _play_from_editor(message: Dictionary) -> void:
 	if why != "":
 		return editor.hear({"m": "played", "text": why})
 	_reader = message.reader
-	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(),
+	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(), "chosen": {"difficulty": message.get("difficulty", "normal")},
 		"seat": library.first_seat(_reader.scenarios[message.scenario])}
 	battle.hear(_playing)
 
@@ -426,6 +428,8 @@ func _start(message: Dictionary) -> void:
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario can't be read any more."})
 	_playing = message.duplicate()
 	_playing["pace"] = _pace()
+	if not _playing.has("chosen"):
+		_playing["chosen"] = {"difficulty": settings.value("difficulty")}
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)
@@ -477,7 +481,8 @@ func _remember(message: Dictionary) -> Dictionary:
 		own["next"] = _next.title
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {})))
-	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds)):
+	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
+	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
 

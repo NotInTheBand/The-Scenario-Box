@@ -796,7 +796,7 @@ func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 # What people read for a name in a sentence.
 func _called(kind: String, value) -> String:
 	if kind in ["text"]:
-		return "\"%s\"" % _source.words(value).left(60)
+		return "\"%s\"" % _source.words(value).strip_edges().left(60)
 	if kind == "point":
 		return _point_in_words(value)
 	if kind == "units":

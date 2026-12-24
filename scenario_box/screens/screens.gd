@@ -425,16 +425,16 @@ func show(message: Dictionary) -> bool:
 
 
 ## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.
-func tell_eye(eye: Dictionary, is_host: bool) -> void:
+func tell_eye(eye: Dictionary, is_host: bool, key := "") -> void:
 	if _eye != null:
-		_eye.key_name = settings.value("eye_key") if settings != null else _eye.key_name
+		_eye.key_name = key if key != "" else _eye.key_name
 		_eye.news(eye, is_host)
 
 
 ## The host pressed the key for it, but nobody has agreed yet. They can ask now.
-func offer_eye(why: String) -> void:
+func offer_eye(why: String, key := "") -> void:
 	if _eye != null:
-		_eye.key_name = settings.value("eye_key") if settings != null else _eye.key_name
+		_eye.key_name = key if key != "" else _eye.key_name
 		_eye.offer(why)
 
 

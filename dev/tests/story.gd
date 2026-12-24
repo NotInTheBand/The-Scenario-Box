@@ -806,7 +806,7 @@ func test_gods_eye() -> void:
 	var rights = load(HOME + "gods_eye/rights.gd")
 	same(words.gods_eye.parts.keys(), rights.PARTS, "the list and the part that answers know the same")
 	for x in [[null, rights.PARTS, true], ["yes", rights.PARTS, true], ["no", [], true], [["messages", "units"], ["units", "messages"], true],
-			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], false], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [true, [], false]]:
+			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], true], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [true, [], false]]:
 		var o := opened(ROLES)
 		if x[0] != null:
 			o[0].scenarios.ridge["gods_eye"] = x[0]

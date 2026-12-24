@@ -154,7 +154,8 @@ What to know before changing them:
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
 - `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
 - While the mode is closed it takes no key but its own and costs nothing.
-- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+- With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
+- After a change run `dev/tests/gods_eye.gd`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

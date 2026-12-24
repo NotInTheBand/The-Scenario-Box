@@ -233,7 +233,7 @@ func _input(event: InputEvent) -> void:
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
 		if not may.on and may.get("can_ask", false):
-			screens.offer_eye(may.why)
+			screens.offer_eye(may.why, _eye_key())
 			return
 	eye.toggle()
 
@@ -268,7 +268,7 @@ func _online_window(message: Dictionary) -> void:
 		manager.tell_lobbies(message.list)
 	screens.tell_together(message)
 	if message.m == "room" and online.is_playing():
-		screens.tell_eye(message.view.eye, message.view.role == "host")
+		screens.tell_eye(message.view.eye, message.view.role == "host", _eye_key())
 
 
 # --- The page ----------------------------------------------------------------------------------

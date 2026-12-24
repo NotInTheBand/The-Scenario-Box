@@ -178,11 +178,11 @@ func _mission() -> void:
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
 	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null), true))
-	_gods_eye(s)
 	for n in mission.all_of("sides"):
 		var side: Variant = mission.all_of("sides")[n]
 		var led: Variant = side.get("led_by") if side is Dictionary else null
 		_tall(mission.title("sides." + str(n)), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void: desk.edits.set_part(["sides", n, "led_by"], now), true))
+	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	_heading(say("mission.full"))
 	var men := 0

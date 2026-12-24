@@ -63,14 +63,15 @@ Still rough: the Scenarios page has no place for a campaign as a whole. What `ca
 ## 5. Find a lobby and join
 
 1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
-2. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
-3. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
-4. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host.
+2. Lobbies with Gods Eye View say so, and a filter leaves them out.
+3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
+4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
+5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it.
 
 ## 6. Host
 
 1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and how many are ready. The host can start at any time.
+2. The lobby shows roles taken, and how many are ready. The host can start at any time. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
 3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
 4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 

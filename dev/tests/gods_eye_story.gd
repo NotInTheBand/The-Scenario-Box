@@ -480,6 +480,47 @@ func test_a_save_with_changes() -> void:
 	check(refused > 60, "%d of 150 refused" % refused)
 
 
+## The words of a message, or the units that come, can be changed later. Nothing of before stays behind, and undo brings it back.
+func test_what_was_made_for_a_trigger_can_be_changed() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var before: Dictionary = o[0].scenario()
+	var draft := {"when": {"in": "5:00"}, "do": [{"say": "Go", "from": "Mercer", "to": "west"}, {"bring": ["rifles", "tank"], "side": "west", "at": [5, 6], "do": "attack", "place": [30, 40, 20]},
+		{"bring": "rifles", "side": "east", "at": [7, 6], "do": "stop"}, {"goal": "Hold", "side": "west"}], "again": null, "lead": false}
+	var did := act(o, quick.action(draft, {}, "", ["west"]))
+	check(did.ok, "added: %s" % did.get("why", ""))
+	var n: String = did.made[0]
+	var one: Dictionary = o[0].scenario()
+	var back: Dictionary = quick.draft_of(one.events[n], one)
+	same(back.do[0], draft.do[0], "the message reads as it was written")
+	same([back.do[1].bring, back.do[1].side, back.do[1].at, back.do[1]["do"]], [["rifles", "tank"], "west", [5, 6], "attack"], "the units")
+	same(back.do[2], draft.do[2], "those that only wait")
+	same([back.do[3], back.when, back.lead, back.do.size()], [draft.do[3], draft.when, false, 4], "goal, time, and whose word goes first")
+	same(quick.missing(back), [], "nothing is left open")
+	back.do[0].say = "Stop"
+	var changed := act(o, quick.action(back, {}, n, ["west"]))
+	check(changed.ok, "changed: %s" % changed.get("why", ""))
+	var two: Dictionary = o[0].scenario()
+	for p in ["talks", "groups", "goals", "people"]:
+		same(two[p].size(), one[p].size(), "nothing of before stays in " + p)
+	check(str(two.talks).contains("Stop") and not str(two.talks).contains("\"Go\""), "the new words")
+	check(act(o, changed.undo[0]).ok, "undone")
+	same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).do[0].say, "Go", "the old words are back")
+	same(o[0].scenario().talks.size(), one.talks.size(), "and not the new ones as well")
+	check(act(o, {"a": "trigger", "name": n, "event": null}).ok, "taken away")
+	for p in ["talks", "groups", "goals", "people", "events"]:
+		same(o[0].scenario().get(p, {}).size(), before.get(p, {}).size(), "as before: " + p)
+	# Units of a player: whose word goes first.
+	var order := {"when": {"after": "0:00"}, "do": [{"order": "platoon", "do": "hold", "place": [1, 2, 20]}, {"card": "x"}], "again": null, "lead": false}
+	var groups := {"platoon": {"owner": "player"}}
+	check(quick.leads_players(order, groups, []) and not quick.leads_players(order, {"platoon": {"owner": "ai"}}, ["west"]), "asked only where it matters")
+	did = act(o, quick.action(order, groups))
+	check(did.ok, "locked: %s" % did.get("why", ""))
+	o[1].run(0.5)
+	check(o[1].of("may_lead").any(func(m): return m.group == "platoon" and m.on == false), "the battle hears that they can't be led")
+	same([quick.draft_of(o[0].scenario().events[did.made[0]]).lead, quick.draft_of(o[0].scenario().events[did.made[0]]).do.size()], [false, 2], "and the draft still knows")
+
+
 ## What the host presses in every mission that comes with the Box, for every kind of group in it.
 func test_ready_made_ones_everywhere() -> void:
 	var quick: GDScript = part("gods_eye/quick.gd")

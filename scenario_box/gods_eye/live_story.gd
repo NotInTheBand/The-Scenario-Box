@@ -27,6 +27,7 @@ var _before = null               # mistakes that the scenario had by itself, wor
 var _brought := {}               # event -> {part: names} of what came with it and goes with it
 var _count := 0
 var _tell
+var _tell_ours                          # the same with the words of quick.gd, for what the host made
 var _mentions
 var _told := {}                  # event -> its sentence, as long as it is the same
 
@@ -44,6 +45,9 @@ func start(load_part_: Callable, battle_, words_: Dictionary, new_name_ := Calla
 	_tell = load_part.call("story/tell.gd").new()
 	_tell.setup(load_part.call("gods_eye/quick.gd").with_sentences(words))
 	_tell.names = _called
+	_tell_ours = load_part.call("story/tell.gd").new()
+	_tell_ours.setup(load_part.call("gods_eye/quick.gd").with_our_words(words))
+	_tell_ours.names = _called
 	var data = load_part.call("format/map_data.gd").new()
 	data.setup(words)
 	_mentions = load_part.call("edit/mentions.gd").new()
@@ -84,6 +88,11 @@ func do(steps: Array, with := {}) -> String:
 ## The scenario as a file, with everything the host has added.
 func scenario() -> Dictionary:
 	return _raw.duplicate(true) if _is_ready() else {}
+
+
+## Only to read: {name: event}, without a copy of everything.
+func events_of_the_scenario() -> Dictionary:
+	return _raw.get("events", {}) if _is_ready() else {}
 
 
 ## Everybody in the story, also those who belong to the whole pack: {name: {"name", "here"}}. `here`: a man on the field.
@@ -155,7 +164,7 @@ func act_trigger(action: Dictionary) -> Dictionary:
 		var undo := {"a": "trigger", "name": n, "event": had}
 		if not with.is_empty():
 			undo["with"] = with
-		return _answer(add_all(parts), [], [undo], "\"%s\" taken away" % said)
+		return _answer(add_all(parts), [], [undo], "%s taken away" % _quoted(said))
 	action = _with_names(action)
 	if n == "":
 		n = new_name.call("event")
@@ -174,15 +183,28 @@ func act_trigger(action: Dictionary) -> Dictionary:
 			for x in brought[part]:
 				if not x in all.get_or_add(part, []):
 					all[part].append(x)
-	return _answer(why, [n], [{"a": "trigger", "name": n, "event": had}], "\"%s\" added" % _title("events." + n) if had == null else "\"%s\" changed" % _title("events." + n))
+	var undo := {"a": "trigger", "name": n, "event": had}
+	if why == "" and had != null:
+		# What only the trigger before the change needed, such as the words of a message that were written anew.
+		var left := _goes_along(n, false)
+		var away := {}
+		for part in left:
+			away[part] = {}
+			for x in left[part]:
+				away[part][x] = null
+		if not left.is_empty() and add_all(away) == "":
+			undo["with"] = left
+	return _answer(why, [n], [undo], "%s added" % _quoted(_title("events." + n)) if had == null else "%s changed" % _quoted(_title("events." + n)))
 
 
 # What came with this trigger and is there for nothing else: its places, words, and groups that haven't come yet.
-func _goes_along(n: String) -> Dictionary:
+# With `also_event` false: what not even the trigger needs any more.
+func _goes_along(n: String, also_event := true) -> Dictionary:
 	var out := {}
-	var users := ["events." + n]
+	var users := ["events." + n] if also_event else []
 	for x in _brought.get(n, {}).get("talks", []):
-		users.append("talks." + x)
+		if also_event or _users("talks", x).is_empty():
+			users.append("talks." + x)
 	for part in _brought.get(n, {}):
 		for x in _brought[n][part]:
 			if part != "values" and _raw.get(part, {}).has(x) and _users(part, x).all(func(u): return u in users) and _engine.is_waiting(part, x):
@@ -256,12 +278,12 @@ func _steer(action: Dictionary) -> Dictionary:
 		"run":
 			var why: String = _engine.live_run(n)
 			battle.nudge()
-			return _answer(why, [], null, "\"%s\" set off" % said)
+			return _answer(why, [], null, "%s set off" % _quoted(said))
 		"stop":
 			var why: String = _engine.live_stop(n)
 			battle.nudge()
-			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "\"%s\" stopped" % said)
-	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "\"%s\" turned %s" % [said, "on" if action.on else "off"])
+			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "%s stopped" % _quoted(said))
+	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "%s turned %s" % [_quoted(said), "on" if action.on else "off"])
 
 
 func _is_on(n: String) -> bool:
@@ -640,6 +662,11 @@ func _title(id: String) -> String:
 	return n.replace("_", " ") if n != "" else part
 
 
+# For a sentence. Words that have quotes in them get no others around them.
+func _quoted(title: String) -> String:
+	return title.left(1).to_upper() + title.substr(1) if title.contains("\"") else "\"%s\"" % title
+
+
 static func _short(text: String) -> String:
 	return text if text.length() <= 60 else text.left(58).rsplit(" ", true, 1)[0] + " …"
 
@@ -648,11 +675,10 @@ static func _short(text: String) -> String:
 func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 	if not ours or not entry.get("do") is Array or not entry["do"].all(func(step): return step is Dictionary):
 		return _tell.event(entry)
-	var draft: Dictionary = load_part.call("gods_eye/quick.gd").draft_of(entry)
-	var said: Dictionary = _tell.event(entry.merged({"do": draft.do}, true))
+	var draft: Dictionary = load_part.call("gods_eye/quick.gd").draft_of(entry, _raw)
+	var said: Dictionary = _tell_ours.event(entry.merged({"do": draft.do}, true))
 	if draft.when.has("in"):
 		said.when = "%s after it was added" % draft.when["in"]
-	said.then = said.then.replace("play the talk \"", "radio message \"")      # only the host's own are told with quotes
 	return said
 
 
@@ -662,6 +688,8 @@ func _called(kind: String, value) -> String:
 		return "\"%s\"" % _source.words(value).left(60)
 	if kind == "point":
 		return _point_in_words(value)
+	if kind == "units":
+		return _units_of({"units": [value]})
 	if value is String:
 		if kind in ["person", "who"] and not _raw.get("people", {}).has(value) and _engine.scenario().get("people", {}).has(value):
 			return people()[value].name

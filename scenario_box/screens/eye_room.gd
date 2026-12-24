@@ -71,11 +71,9 @@ func guest(box: Control, v: Dictionary) -> void:
 	if eye.on.is_empty() or v.running or eye.in_match == "off":
 		return
 	var host_name := ""
-	var host_seat := ""
 	for p in v.people:
 		if p.state == "host":
 			host_name = p.name
-			host_seat = p.seat
 	var back: PanelContainer = look.told()
 	box.add_child(back)
 	box.add_child(look.gap(16))
@@ -90,17 +88,15 @@ func guest(box: Control, v: Dictionary) -> void:
 	all.add_child(look.gap(6))
 	_list(all, eye.on)
 	all.add_child(look.gap(6))
-	# What matters most for fairness: whether the one above everybody also plays against somebody.
-	var sides := {}
-	var side_of_host := ""
-	for s in v.seats:
-		sides[s.side] = true
-		if s.seat == host_seat:
-			side_of_host = s.side_name
-	var against: bool = sides.size() > 1 and side_of_host != ""
-	all.add_child(look.paragraph(look.say("together.eye.against", {"host": host_name, "side": side_of_host}) if against else look.say("together.eye.master", {"host": host_name}) if host_seat == "" and not v.seats.is_empty() else look.say("together.eye.sees", {"host": host_name}), 6, 14, look.WARN if against else look.SOFT))
+	all.add_child(plays(look, eye, host_name))
 	all.add_child(look.gap(6))
 	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
+
+
+## What matters most for fairness: whether the one above everybody also plays against somebody.
+static func plays(look_: RefCounted, eye: Dictionary, host_name: String) -> Label:
+	var how: String = eye.get("plays", {}).get("how", "with")
+	return look_.paragraph(look_.say({"against": "together.eye.against", "above": "together.eye.master"}.get(how, "together.eye.sees"), {"host": host_name, "side": eye.get("plays", {}).get("side_name", "")}), 6, 14, look_.WARN if how == "against" else look_.SOFT)
 
 
 ## Said in a row beside the name of somebody.

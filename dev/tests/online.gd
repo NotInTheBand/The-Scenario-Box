@@ -568,6 +568,30 @@ func test_eye_only_from_above() -> void:
 	is_true(h.room.seat_of(HOST) != "", "and a role again if they like")
 
 
+# Agreeing to somebody who only leads from above isn't agreeing to an opponent who sees everything.
+func test_eye_when_the_host_takes_a_side() -> void:
+	var all_ := ridge(["Oskar"], {"voss": {"side": "east", "name": "Colonel Voss"}, "guns": {"side": "east", "name": "Guns"}}); var h: Computer = all_[0]; var o: Computer = all_[1]
+	var me: int = h.room.view().people.filter(func(p): return p.me)[0].number
+	var give := func(seat: String) -> void: h.room.cast_do({"do": "give", "number": me, "seat": seat}); pass_time(1.0)
+	give.call(""); h.room.want_eye(["units"]); pass_time(1.0)
+	o.room.sit("commander"); o.room.set_ready(true, true); pass_time(1.0)
+	is_true(o.room.view().eye.plays.how == "above" and h.room.view().eye.missing.is_empty(), "agreed to a host without a role")
+	give.call("voss")
+	var v: Dictionary = o.room.view()
+	is_true(v.eye.mine == "" and not v.ready and v.eye.plays == {"how": "against", "side": "east", "side_name": "East"}, "the host takes a side against them, so they are asked anew: %s" % [v.eye])
+	is_true(h.room.view().eye.missing.size() == 1, "and the host reads that")
+	o.room.set_ready(true, true); pass_time(1.0)
+	give.call("guns")
+	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "another role on the same side changes nothing")
+	give.call(""); give.call("voss")
+	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "neither does stepping back, or taking up again what they agreed to")
+	give.call("commander")
+	is_true(o.room.view().eye.mine == "", "but the other side does")
+	give.call(""); o.room.set_ready(true, true); pass_time(1.0)
+	h.room.cast_do({"do": "give", "number": me, "seat": "voss"}); h.room.start(); pass_time(1.0)
+	is_true(h.said.back().get("m") != "play_host" or told_why(h) != "", "a side taken in the moment of the start doesn't slip through")
+
+
 func test_eye_from_the_start_and_odd_marks() -> void:
 	var h := computer(HOST, "Host"); h.room.open("res://dev/tests/night_bridge", "bridge", "everyone", true); come_in(h, "Ana"); pass_time(0.6)
 	is_true(h.room.view().eye.on.size() == 5, "opened with it")

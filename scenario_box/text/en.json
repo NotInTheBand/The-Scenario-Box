@@ -1421,6 +1421,7 @@
   "eye.wait": "Wait {seconds} s",
   "eye.chosen.wait": "Then wait 30 s",
   "eye.chosen.wait.tip": "After the orders they have, they stay where they are for half a minute. What you add next comes after that.",
+  "eye.order.arrive": "Ride in",
   "eye.order.quiet": "Lie in wait",
   "eye.chosen.quiet": "Lie in wait",
   "eye.chosen.quiet.tip": "They stay where they are, or where they hold, and hold their fire until an enemy is about 20 m away or shoots at them. Vehicles fire as always.",

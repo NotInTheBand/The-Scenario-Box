@@ -98,6 +98,9 @@ def files():
             # DefiladeSE compiles our scripts from text, so one can't name another.
             if re.match(r"\s*class_name\s", code) or re.search(r"\bpreload\(", code):
                 bad.append(f"{at}:{number}: no class_name and no preload in the mod.")
+            # In the released game, `x is Node` with a deleted x silently ends the whole function.
+            if re.search(r"(?<![\w.])([\w.]+) is (?:not )?\w+\b.*\bis_instance_valid\(\1\)", code):
+                bad.append(f"{at}:{number}: is_instance_valid has to come before `is`.")
             if re.search(r"\bOS\.(execute|create_process|create_instance|shell_open|shell_show_in_file_manager)\b", code):
                 bad.append(f"{at}:{number}: the mod never starts a program or opens a file or link.")
     return bad

@@ -279,6 +279,7 @@ Following from those, proposed in planning:
 - **Show such text in plain labels only,** never in a `RichTextLabel` with BBCode, whose tags can load files.
 - **Leave the player's own saves and campaign alone.** Progress in our campaigns goes in files of our own.
 - **One side decides.** The host runs the events and tells the others what to show. Design every part that way from the start, also for one player.
+- **Anything read from the game can be deleted already.** The released game shows no error then: `x is Node` silently ends the function, and a call on `x`, `x as Node`, returning it from a function typed `-> Node`, or putting it into an `Array[Node]` crashes the game. A Godot for developers only prints an error. So `is_instance_valid(x)` comes first, and such values stay without a type until then (tried with 4.7.1's release template, December 2026).
 - **The Box never starts a program or opens a file or link outside the game.** Copy a path or an address instead. Checks for mods, ours too, ask every player about such calls.
 - **Never fail silently.** Name what is wrong and where, in words a player understands. If a game update breaks a part, switch that part off and say so. The player must never be left without a menu.
 - Leave normal battles exactly as they were once a scenario is over.

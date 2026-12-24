@@ -47,7 +47,7 @@ func _menu() -> CanvasLayer:
 func _add(menu: CanvasLayer) -> void:
 	var above = menu.get("_lobby_btn")
 	var order = menu.get("_buttons")
-	if not above is Button or not is_instance_valid(above) or not order is Array or above.get_parent() == null:
+	if not is_instance_valid(above) or not above is Button or not order is Array or above.get_parent() == null:
 		return
 	# A copy of the button above brings its look along, but none of what it does.
 	_button = above.duplicate(0)

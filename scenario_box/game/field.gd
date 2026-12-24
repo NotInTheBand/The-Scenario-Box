@@ -115,8 +115,10 @@ var _falling := []        # artillery under way: {from, gap, left, next, place, 
 var _clock_from := 0.0    # where the game's own clock stood when ours was at zero
 
 
+## The game, or null once it is gone. Never one that was deleted: the released game crashes when a function with a type returns that.
 func game() -> Node:
-	return get_game.call()
+	var g = get_game.call()
+	return g if is_instance_valid(g) else null
 
 
 ## "world/thing.gd", or "world/thing.gd:Part" for a class inside it.

@@ -524,7 +524,7 @@ func _report() -> String:
 	return diary.report([
 		["The Scenario Box", api.load_json("mod.json", {}).get("version", "?")],
 		["Defilade", battle.maps.version()],
-		["DefiladeSE", se.get_script().get_script_constant_map().get("SE_VERSION", "") if se is Object and se.get_script() != null else ""],
+		["DefiladeSE", se.get_script().get_script_constant_map().get("SE_VERSION", "") if is_instance_valid(se) and se.get_script() != null else ""],
 		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
 		["Language", TranslationServer.get_locale()],
 		["Mark of the game", health.mark()],

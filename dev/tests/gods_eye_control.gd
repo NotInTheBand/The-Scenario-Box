@@ -431,6 +431,9 @@ func test_what_makes_no_sense() -> void:
 		check(not got.ok and got.why != "", "%s: %s" % [a, got])
 	act({"a": "order", "who": ["c"], "do": "patrol", "place": "hill"})
 	check(not act({"a": "order", "who": ["c"], "do": "move", "at": [0, 0], "queue": true}).ok, "nothing after a patrol without end")
+	act({"a": "order", "who": ["c", "told"], "do": "patrol", "at": [100, 100]})
+	same([b.orders.c["do"], b.orders.c.has("along"), b.orders.c.at != b.orders.told.at], ["patrol", false, true], "to a point and back, beside each other")
+	act({"a": "order", "who": ["told"], "do": "stop"})
 	for i in 30:
 		act({"a": "order", "who": ["told"], "do": "move", "at": [i, 0], "queue": true})
 	same(c.about("told").queue.size(), 20, "a queue has an end")

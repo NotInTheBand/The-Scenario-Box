@@ -112,7 +112,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |
 | `unload` | Everyone is out, except a man who drives because the crew is dead |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
-| `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
+| `patrol` | They walked `along`, or to `at` or `place` and back to where they were, `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
 
 An order with `along` begins at the stretch of the path that the group is nearest to, so the same order given again after a `stop` goes on from there.
 

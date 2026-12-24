@@ -847,7 +847,7 @@ func _order_in(action: Dictionary) -> Dictionary:
 
 # Several groups sent to one point stay beside each other, as they stand now, but closer. An attack goes to the point itself.
 func _beside(who: Array, order: Dictionary, together: bool) -> Dictionary:
-	if who.size() < 2 or together or not order["do"] in ["move", "hold", "withdraw"] or not order.get("place") is Array:
+	if who.size() < 2 or together or not order["do"] in ["move", "hold", "withdraw", "patrol"] or not order.get("place") is Array:
 		return {}
 	var spots := {}
 	var middle := Vector2.ZERO
@@ -968,6 +968,6 @@ func _count(i: int) -> String:
 
 
 func _in_words(order: Dictionary, queue: bool) -> String:
-	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "holds this place", "withdraw": "falls back there", "patrol": "patrols", "stop": "stops",
+	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
 		"resume": "goes on", "search": "searches there", "ride": "gets in", "unload": "gets out", "wait": "waits"}.get(order["do"], str(order["do"]))
 	return what + (", after what it is doing" if queue else "")

@@ -354,6 +354,7 @@ func events() -> Dictionary:
 			continue
 		if not _told.has(n) or not is_same(_told[n][0], entry):
 			_tell.own_steps = _raw.get("own_steps", {})
+			_tell_ours.own_steps = _raw.get("own_steps", {})
 			var said := _event_in_words(entry, one.live)
 			_told[n] = [entry, said.when, said.then, _title("events." + n)]
 		var state := "waiting"

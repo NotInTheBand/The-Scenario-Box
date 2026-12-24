@@ -20,12 +20,14 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
+| `gods_eye/quick.gd` | Triggers in a few clicks: the ready-made ones, and drafts with blanks |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
+| `screens/gods_eye/triggers.gd` | Its Triggers tab |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -120,6 +122,18 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - A trigger of the host that asks too much is turned off by itself. It never stops the mission.
 - Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
 - A change among 200 triggers took 3 to 18 ms on a slow computer.
+
+- "Set off now" (`live_run`) of a trigger that only waits for a time ends that wait. Any other one begins at its first step.
+- What a save says about the host's changes goes through `check_saved` first, because anybody can write a save. It answers with what the engine may have, or why it gets nothing.
+
+### Triggers in a few clicks
+
+- `quick.gd` knows neither window nor battle. A **draft** is `when`, `do`, `again` (how often), `who` (the units it was begun with) and `lead`. A blank is `null`, and `missing` names those that are left. `action` makes the real action of it: one trigger, or one for each unit.
+- A draft has words that the scenario format doesn't have, because there they take several entries: `bring` (units, `send` and their order), `say` (a person, a talk and its step), `goal`, and `in` (a time from now). `draft_of` with the scenario turns them back, so that a message or a wave can be changed or copied later. A new word of this kind needs both ways, and its line in `test_what_was_made_for_a_trigger_can_be_changed`.
+- A trigger that tells a player's group something borrows it (`owner` with `lend`), so that the player's next order counts. With `lead` false it isn't on loan, and only the host gives it back.
+- What was made only for a trigger goes with it, and what a change leaves over goes at once. What has already come into the battle stays.
+- The panel never shows a name like `eye_place_3` or two numbers for a place. `_called` in `live_story.gd` says "Bridge", "a place near Bridge" or "the marked place". While somebody makes a trigger, the battlefield shows its places (message `spots`).
+- `dev/tests/gods_eye_story.gd` presses every ready-made one for every kind of group in every mission of this repository.
 
 ## Orders, and who leads whom
 

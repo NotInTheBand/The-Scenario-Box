@@ -18,6 +18,7 @@ const LIST := {
 	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name"}},
+	"change": {"part": "units", "may": "units", "with": {"who": "who", "skill": "name?", "safe": "bool?", "ammo": "bool?", "name": "text?"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
@@ -143,7 +144,7 @@ static func _fits(v, kind: String) -> bool:
 		"who":
 			return v is Array and not v.is_empty() and v.size() <= MOST_WHO and v.all(func(x): return _fits(x, "name"))
 		"units":
-			return v is Array and v.size() <= 20 and v.all(func(x): return _fits(x, "name"))
+			return v is Array and v.size() <= 40 and v.all(func(x): return _fits(x, "name"))
 		"data":
 			return v is Dictionary or v is Array
 		"entries":

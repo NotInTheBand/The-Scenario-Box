@@ -10,7 +10,7 @@ const NEEDS := {
 	"ai/squad.gd": ["alive"],
 	"core/squad_book.gd": ["form"],
 	"modes/sandbox.gd": ["_set_pose", "_settle"],
-	"modes/sandbox_test.gd": ["heal", "repair"],
+	"modes/sandbox_test.gd": ["heal", "repair", "guarded"],
 	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "heli", "pit", "_clear_pit"],
 	"vehicles/helicopter.gd": ["_yaw", "_want_yaw", "_vel"],
 	"vehicles/troop_bay.gd": ["inside", "on_top", "release_now"],
@@ -152,6 +152,11 @@ func let_strangers_out(units: Array) -> void:
 func remove(units: Array) -> void:
 	let_strangers_out(units)
 	field.remove(units)
+
+
+## Whether nothing can kill him or it.
+func is_safe(u) -> bool:
+	return field.script("modes/sandbox_test.gd").guarded(u)
 
 
 # --- Health ------------------------------------------------------------------------------------

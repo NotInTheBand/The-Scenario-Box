@@ -263,11 +263,20 @@ func about(n: String) -> Dictionary:
 		return {}
 	var hurt := on.filter(func(u): return hand.health(u) < 0.995).size()
 	var e: Dictionary = battle.scenario().groups[n]
-	var out := {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
+	var out := {"units": e.get("units", []), "title": _title_of_group(n), "hurt": hurt}
 	# Only while the player looks through the game's own camera. In the view from above nobody is hidden.
+	var skills := on.map(func(u): return battle.types.skill_of(u))
+	out["skill"] = skills[0] if skills.count(skills[0]) == skills.size() else ""
+	var nobodies := on.filter(func(u): return battle._people.find_key(u) == null)       # what the story says about the others stays
+	out["safe"] = not nobodies.is_empty() and nobodies.all(hand.is_safe)
 	if field.has_fog() and on[0].team != field.own_team():
 		out["seen"] = on.any(field.is_shown)
 	return out
+
+
+func _title_of_group(n: String) -> String:
+	var e: Dictionary = battle.scenario().groups[n]
+	return battle.words(e.name) if e.has("name") else title(e.get("units", []))
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -514,8 +523,10 @@ func act_put(a: Dictionary) -> Dictionary:
 func act_turn(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
-	var all := things(a.who)
+	var all := things(a.who).filter(func(u): return not field.is_man(u) or not is_instance_valid(u.carrier))
 	var by := _by_group(a.who)
+	if all.is_empty():
+		return _no("They ride in a vehicle. Turn the vehicle.")
 	var places: Dictionary = hand.around(all, field.average(all), float(a.facing) - _facing(all), INF)
 	for u in places:
 		places[u][1] = fposmod(float(a.facing), 360.0)
@@ -565,7 +576,7 @@ func _names(by: Dictionary) -> String:
 		return "%d groups" % by.size()
 	var n: String = by.keys()[0]
 	if _is_whole(n, by[n]):
-		return title(battle.scenario().groups[n].get("units", []))
+		return _title_of_group(n)
 	return "1 of them" if by[n].size() == 1 else "%d of them" % by[n].size()
 
 
@@ -689,6 +700,58 @@ func act_board(a: Dictionary) -> Dictionary:
 	var at: Array = back.values()[0]
 	return _yes("%d of %d got in. The others found no seat" % [seated.size(), men.size()] if seated.size() < men.size() else "All %d are in" % men.size(),
 		[{"a": "put", "who": back.keys(), "at": [at[0], at[1]], "back": back}])
+
+
+## Something about those who are here: `skill`, `safe` (nothing can kill them), `ammo` (they get all of it back) or the `name` of
+## a group. Whoever is somebody of the story keeps what the story says about their life.
+func act_change(a: Dictionary) -> Dictionary:
+	var us := things(a.who)
+	if us.is_empty():
+		return _nobody(a)
+	var by := _by_group(a.who)
+	if a.has("skill") and not a.skill in battle.types.SKILLS:
+		return _no("There is no skill called \"%s\"." % a.skill)
+	if a.has("skill") and not battle.types.missing().is_empty():
+		return _no("This version of Defilade has changed, so the skill can't be changed.")
+	if a.get("ammo", false) and not battle.supplies.missing().is_empty():
+		return _no("This version of Defilade has changed, so ammunition can't be given.")
+	if a.has("name") and by.size() != 1:
+		return _no("Choose one group to give it a name.")
+	var told := []
+	var undo := []
+	if a.has("name"):              # first, because only this can be refused
+		var n: String = by.keys()[0]
+		var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+		undo.append({"a": "change", "who": [n], "name": entry.get("name", "")})
+		entry["name"] = a.name.strip_edges()
+		if entry.name == "":
+			entry.erase("name")
+		var why: String = mode.story.add("groups", n, entry)
+		if why != "":
+			return _no(why)
+		told.append("now called %s" % entry.name if entry.has("name") else "without a name of their own")
+	if a.has("skill"):
+		var were := {}
+		for u in us:
+			var was: String = battle.types.skill_of(u)
+			if was != "" and was != a.skill:
+				were.get_or_add(was, []).append(hand.number(u))
+				battle.types.set_skill(u, a.skill)
+		for was in were:
+			undo.append({"a": "change", "who": were[was], "skill": was})
+		told.append(a.skill if not were.is_empty() else "as skilled as before")
+	if a.has("safe"):
+		var others := us.filter(func(u): return hand.is_safe(u) != a.safe and battle._people.find_key(u) == null)
+		for u in others:
+			field.protect(u, a.safe)
+		if not others.is_empty():
+			undo.append({"a": "change", "who": others.map(func(u): return hand.number(u)), "safe": not a.safe})
+		told.append("nothing can kill them" if a.safe else "they can be killed")
+	if a.get("ammo", false):
+		told.append("full ammunition for %d men" % battle.supplies.fill(us.filter(field.is_man)))
+	if told.is_empty():
+		return _no("Nothing to change.")
+	return _yes("%s: %s" % [_names(by), ", ".join(told)], undo)
 
 
 func act_kill(a: Dictionary) -> Dictionary:

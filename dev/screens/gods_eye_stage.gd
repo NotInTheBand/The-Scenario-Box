@@ -15,6 +15,7 @@ var units = null
 var story: Story                       # says why triggers wait
 var key := func() -> String: return "F7"
 var signs: RefCounted
+var view = null
 
 var picture := {}
 var heard := []                        # every message of the screen
@@ -36,6 +37,14 @@ class Story extends RefCounted:
 	func scenario() -> Dictionary: return {}
 
 
+func land() -> Dictionary:
+	return {"survey": {"half": 260.0, "streets": [{"points": [[-120, 60], [-90, 40]], "width": 6}], "bridges": [{"at": [10, 2], "facing": 75}],
+		"houses": [{"at": [-95, 60], "size": [12, 9]}, {"at": [-110, 48], "size": [10, 10]}, {"at": [-78, 62], "size": [14, 9]}],
+		"country": {"roads": {"road": {"points": [[-260, 76], [-200, 60], [200, -50], [260, -66]], "width": 7}}, "rivers": {"river": {"points": [[20, -260], [15, -130], [4, -20], [24, 40], [10, 130], [14, 260]], "width": 12}},
+			"woods": {"wood": {"outline": [[60, 40], [120, 30], [140, 90], [80, 110]], "density": 70}}, "towns": {"mill": {"at": [-95, 55], "radius": 40, "kind": "town", "name": "Mill"}}}},
+		"map": {"works": {"line": {"kind": "trench", "points": [[40, -30], [60, -10], [56, 20]]}}}}
+
+
 func unit_types() -> Dictionary:
 	return {"guard": {"name": "Riker's guard", "from": "rifles"}}
 
@@ -44,7 +53,7 @@ func _init() -> void:
 	story = Story.new()
 	picture = {"groups": {}, "events": {"opening": {"name": "The convoy comes", "when": "it has been 2:00 since the start", "then": "send in Convoy, order Convoy to go to Bridge", "on": true, "runs": 0, "running": false, "by_host": false, "state": "waiting", "why": "", "left": 0.0},
 		"alarm": {"name": "Alarm", "when": "West is in Bridge", "then": "show the title \"They know\"", "on": true, "runs": 1, "running": false, "by_host": false, "state": "done", "why": "", "left": 0.0}}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
-		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
+		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "inside": true, "window": false, "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
 		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "log": [], "time": 93.0, "limits": {"men": [0, 300, 400]},
 		"seats": {"assault": {"title": "Commander Riker", "side": "west", "here": true}}}
 	for one in [["alpha", "Alpha", "rifles", "west", -55, 20], ["bravo", "Bravo", "rifles", "west", -30, 38], ["guns", "", "mg", "west", -20, 10], ["hammer", "Hammer", "tank", "west", -70, -10],
@@ -92,6 +101,15 @@ func hear(message: Dictionary) -> void:
 			if message.has("who") and picture.groups.has(message.who[0]):
 				var at: Array = picture.groups[message.who[0]].at
 				middle = Vector2(at[0], at[1])
+		"window":
+			picture["window"] = message.on
+			told.emit({"m": "window", "on": message.on})
+			tell()
+		"inside", "close":
+			if message.m == "inside" or picture.window:
+				picture.inside = message.m == "inside"
+				told.emit({"m": "inside", "on": picture.inside})
+				tell()
 		"meanwhile":
 			picture.meanwhile = message.how
 			tell()

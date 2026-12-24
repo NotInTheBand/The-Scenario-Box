@@ -1,0 +1,438 @@
+extends Control
+## One set of panels: left what can be brought in and who is there, right what is chosen, above and below the bars. The host
+## has it over the battle in 3D, and once more in the second window, over the flat map (`flat`, second.gd). Both show the same
+## battle with the same hand. The middle lets the mouse through to whatever is behind it.
+
+const TABS := ["bring", "here", "triggers", "tell"]
+const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}      # the right without which a tab is off
+const TOP := 58.0
+const GAP := 12.0
+const WIDE := 300.0
+## How long a line about something that was done stays. What went wrong stays longer.
+const DID := 5.0
+
+var panel                              # panel.gd, to which everything is said
+var flat := false                      # in the second window
+var look: RefCounted
+var kit: RefCounted                    # each has its own, because the second window may show less
+var hand: RefCounted
+var picture := {}
+var tabs := {}                         # name of a tab -> what is in it
+var chosen: Control
+var bar: Control
+
+var _scripts := {}
+var _memory := {}                      # what the host used last, for the next time in this game
+var _left: PanelContainer
+var _tab := "bring"
+var _tab_buttons := {}
+var _off: Label
+var _did: PanelContainer
+var _did_label: Label
+var _did_undo: Button
+var _did_left := 0.0
+var _did_good := false
+var _help: Control
+var _first: Control                    # the first steps, for a host who is new here
+var _hidden := false
+var _keys_on := true
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_make_top()
+	_make_left()
+	chosen = _scripts.chosen.new()
+	_dress(chosen)
+	chosen.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	chosen.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	chosen.offset_left = -_wide() - GAP
+	chosen.offset_right = -GAP
+	chosen.offset_top = TOP + GAP
+	chosen.offset_bottom = -GAP
+	chosen.when_something.connect(func(who: Array) -> void: begin_trigger(who))
+	add_child(chosen)
+	_make_bottom()
+	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
+		_show_first()
+	resized.connect(_fit)
+	_fit.call_deferred()
+	if _memory.get("hidden_flat" if flat else "hidden", false):
+		hide_panels(true)
+
+
+func _dress(what: Control) -> void:
+	what.kit = kit
+	what.hand = hand
+	what.said.connect(_say_on)
+
+
+func _say_on(message: Dictionary) -> void:
+	panel.say_on(message, self)
+
+
+func _wide() -> float:
+	return roundf(WIDE * (1.0 + (look.big - 1.0) * 0.45))
+
+
+# --- What it is made of ------------------------------------------------------------------------
+
+func _make_top() -> void:
+	bar = _scripts.bar.new()
+	bar.flat = flat
+	_dress(bar)
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size.y = TOP
+	bar.help.connect(show_help)
+	bar.hide_panels.connect(func() -> void: hide_panels(not _hidden))
+	add_child(bar)
+
+
+func _make_left() -> void:
+	_left = kit.sheet()
+	_left.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_left.offset_left = GAP
+	_left.offset_right = GAP + _wide()
+	_left.offset_top = TOP + GAP
+	_left.offset_bottom = -GAP
+	add_child(_left)
+	var all: VBoxContainer = look.column(10)
+	_left.add_child(all)
+	var row: HFlowContainer = look.flow(4)
+	all.add_child(row)
+	for name_ in TABS:
+		var b: Button = kit.button(look.say("eye.tab." + name_), look.say("eye.tab.%s.tip" % name_))
+		b.pressed.connect(open_tab.bind(name_))
+		b.set_meta("id", "tab." + name_)
+		row.add_child(b)
+		_tab_buttons[name_] = b
+	all.add_child(look.rule())
+	_off = look.paragraph("", 6, 14, look.SOFT)
+	all.add_child(_off)
+	for name_ in TABS:
+		if not _scripts[name_] is GDScript:
+			_tab_buttons[name_].hide()
+			continue
+		var made: Control = _scripts[name_].new()
+		_dress(made)
+		if name_ == "triggers":
+			panel.dress_triggers(made)
+		if name_ == "bring":
+			made.settings = panel.settings
+			made.memory = _memory
+		made.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		all.add_child(made)
+		tabs[name_] = made
+	open_tab(_memory.get("tab", "bring"))
+
+
+func _make_bottom() -> void:
+	var low: VBoxContainer = look.column(8)
+	low.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	low.offset_left = _wide() + GAP * 2
+	low.offset_right = -_wide() - GAP * 2
+	low.offset_top = -GAP
+	low.offset_bottom = -GAP
+	add_child(low)
+	_did = kit.sheet(look.GOOD)
+	_did.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# It comes where the host is clicking. Only its button may be in the way.
+	_did.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_did.hide()
+	low.add_child(_did)
+	var row: HBoxContainer = look.row(12)
+	_did.add_child(row)
+	_did_label = look.label("", 15, look.INK, 520)
+	_did_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_did_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_did_label)
+	_did_undo = kit.button(look.say("eye.undo"), look.say("eye.undo.tip"))
+	_did_undo.pressed.connect(func() -> void: _say_on({"m": "undo"}))
+	row.add_child(_did_undo)
+	low.add_child(bar.make_low())
+
+
+func _fit() -> void:
+	bar.fit(size.x, size.x - (_wide() + GAP * 2) * 2)
+
+
+# --- What there is -----------------------------------------------------------------------------
+
+func show_picture(now: Dictionary) -> void:
+	picture = now
+	kit.picture = now
+	bar.fill(now)
+	chosen.fill(now)
+	_did_undo.visible = _can_undo()
+	_open_tab_now()
+	if _first != null:
+		_first.fill()
+
+
+## What came of something, or why it didn't. `for_good`: it can't be taken back.
+func tell_did(message: Dictionary, for_good := false) -> void:
+	var good: bool = message.get("ok", false)
+	var text := str(message.get("text", "") if good else message.get("why", message.get("text", "")))
+	if text == "":
+		return
+	_did_label.text = look.plain(text, 200)
+	_did.mark = look.GOOD if good else look.WARN
+	_did_good = good and not for_good
+	_did_undo.visible = _can_undo()
+	_did_left = DID * look.pace * (1.0 if good else 1.8)
+	_did.reset_size()
+	_did.show()
+
+
+func _can_undo() -> bool:
+	return _did_good and str(picture.get("undo", "")) != ""
+
+
+func _process(seconds: float) -> void:
+	var on := get_viewport().gui_get_focus_owner() == null and _help == null
+	if on != _keys_on and not flat:
+		_keys_on = on
+		_say_on({"m": "keys", "on": on})
+	if _did_left > 0.0:
+		_did_left -= seconds
+		if _did_left <= 0.0:
+			_did.hide()
+
+
+# --- What the host does ------------------------------------------------------------------------
+
+func act(action: Dictionary) -> void:
+	_say_on({"m": "act", "action": action})
+
+
+func open_tab(name_: String) -> void:
+	_tab = name_ if tabs.has(name_) else "bring"
+	_memory["tab"] = _tab
+	name_ = _tab
+	for n in _tab_buttons:
+		look.light_chip(_tab_buttons[n], n == name_)
+	_open_tab_now()
+
+
+# Only the open one is filled, so the others cost nothing.
+func _open_tab_now() -> void:
+	var why: String = kit.why_not(NEEDED.get(_tab, ""))
+	_off.text = why
+	_off.visible = why != ""
+	for n in tabs:
+		tabs[n].visible = n == _tab and why == ""
+	if tabs.has(_tab) and why == "" and not picture.is_empty():
+		tabs[_tab].fill(picture)
+
+
+func begin_trigger(who: Array, at = null) -> void:
+	if tabs.has("triggers"):
+		if _hidden:
+			hide_panels(false)
+		open_tab("triggers")
+		tabs.triggers.begin(who, at)
+
+
+## Without the panels the whole battlefield can be seen. The bar at the top and the line at the bottom stay.
+func hide_panels(yes: bool) -> void:
+	_hidden = yes
+	_memory["hidden_flat" if flat else "hidden"] = yes
+	_left.visible = not yes
+	chosen.away = yes
+	chosen.fill(picture)
+	bar.panels_hidden(yes)
+	let_go_of_keys()
+
+
+func show_help() -> void:
+	if _help != null:
+		_help.queue_free()
+		_help = null
+		return
+	_help = _scripts.help.new()
+	_help.kit = kit
+	_help.closed.connect(show_help)
+	add_child(_help)
+
+
+func _show_first() -> void:
+	_first = _scripts.help.First.new()
+	_first.kit = kit
+	_first.hand = hand
+	_first.done.connect(func() -> void:
+		_first.queue_free()
+		_first = null
+		if panel.settings != null:
+			panel.settings.put("eye_first_steps", false))
+	_first.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_first.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_first.offset_top = TOP + GAP
+	add_child(_first)
+
+
+# --- Keys --------------------------------------------------------------------------------------
+
+func let_go_of_keys() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus != null and is_ancestor_of(focus):
+		focus.release_focus()
+
+
+func _is_writing() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
+
+
+func _input(event: InputEvent) -> void:
+	# A click gives the keys back to the camera, unless it is into a line to write in.
+	if event is InputEventMouseButton and not event.pressed:
+		_after_click.call_deferred()
+	if not event is InputEventKey or not event.pressed:
+		return
+	if _key(event):
+		get_viewport().set_input_as_handled()
+
+
+func _after_click() -> void:
+	if is_inside_tree() and not _is_writing():
+		let_go_of_keys()
+
+
+# True if the key was for us.
+func _key(event: InputEventKey) -> bool:
+	var ctrl := event.is_command_or_control_pressed()
+	var code := event.keycode
+	# Over the battle the game's own window hears this key (main.gd). This one it doesn't.
+	if flat and OS.get_keycode_string(code) == kit.key:
+		if not event.echo:
+			_say_on({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
+		return true
+	if code == KEY_ESCAPE:
+		if not event.echo:
+			step_back()
+		return true
+	if _help != null:
+		if code == KEY_F1:
+			show_help()
+		return not code in [KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN]
+	if ctrl and code == KEY_F:
+		find()
+		return true
+	if _is_writing():
+		return false
+	var in_panels := get_viewport().gui_get_focus_owner() != null
+	var who: Array = hand.chosen
+	if ctrl:
+		match code:
+			KEY_Z:
+				_say_on({"m": "redo" if event.shift_pressed else "undo"})
+			KEY_Y:
+				_say_on({"m": "redo"})
+			KEY_A:
+				hand.choose(kit.groups_of(kit.own_side()))
+			KEY_D:
+				if not event.echo and not who.is_empty():
+					chosen.copy()
+			_:
+				if code < KEY_1 or code > KEY_9 or who.is_empty():
+					return false
+				_memory["set%d" % (code - KEY_0)] = who.duplicate()
+				tell_did({"ok": true, "text": look.say("eye.set.kept", {"number": code - KEY_0})}, true)
+		return true
+	if event.alt_pressed and code >= KEY_1 and code <= KEY_9:
+		_choose_set(code - KEY_0, event.echo)
+		return true
+	if code == KEY_TAB:
+		if not in_panels:
+			_first_focus()
+			return true
+		return false
+	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
+		panel.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		return true
+	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+		return false
+	if event.echo or event.alt_pressed:
+		return false
+	if code >= KEY_1 and code <= KEY_9:
+		return bar.order_by_key(code - KEY_1)
+	match code:
+		KEY_R:
+			if hand.held.is_empty():
+				return false
+			hand.turn(-15.0 if event.shift_pressed else 15.0)
+		KEY_SPACE:
+			if not picture.get("alone", false):
+				return false
+			act({"a": "time", "paused": not picture.get("paused", false)})
+		KEY_DELETE, KEY_BACKSPACE:
+			if not who.is_empty():
+				chosen.remove()
+		KEY_F:
+			if not who.is_empty():
+				chosen.go_there()
+		KEY_L:
+			if not who.is_empty():
+				chosen.lock()
+		KEY_H:
+			hide_panels(not _hidden)
+		KEY_F1:
+			show_help()
+		_:
+			return false
+	return true
+
+
+# Groups that the host put on a number. Again, with the same ones chosen, leads the camera there.
+func _choose_set(number: int, again: bool) -> void:
+	var there: Dictionary = picture.get("groups", {})
+	var who: Array = _memory.get("set%d" % number, []).filter(func(n: String) -> bool: return there.has(n))
+	if who.is_empty():
+		tell_did({"ok": false, "why": look.say("eye.set.empty", {"number": number})})
+	elif who == hand.chosen and not again:
+		chosen.go_there()
+	else:
+		hand.choose(who)
+
+
+func _first_focus() -> void:
+	hide_panels(false)
+	_tab_buttons[_tab].grab_focus()
+
+
+## To the search of the open list. Triggers and messages have none, so from there it leads to what can be brought in.
+func find() -> void:
+	hide_panels(false)
+	if not _tab in ["bring", "here"]:
+		open_tab("bring")
+	if tabs[_tab].visible:
+		tabs[_tab].search.grab_focus()
+		tabs[_tab].search.select_all()
+
+
+## Escape: always only the last thing. Whoever keeps pressing it ends up with their team again.
+func step_back() -> void:
+	# Whoever is just pulling something wants only that to stop.
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return _say_on({"m": "drop"})
+	if _help != null:
+		show_help()
+	elif _is_writing() or get_viewport().gui_get_focus_owner() != null:
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus is LineEdit and focus.has_meta("search") and focus.text != "":
+			focus.clear()
+			focus.text_changed.emit("")
+		else:
+			let_go_of_keys()
+	elif not hand.held.is_empty():
+		hand.take({})
+	elif _tab == "triggers" and tabs.has("triggers") and tabs.triggers.busy():
+		tabs.triggers.step_back()
+	elif not hand.chosen.is_empty():
+		hand.choose([])
+	elif _hidden:
+		hide_panels(false)
+	elif not flat:
+		_say_on({"m": "close"})

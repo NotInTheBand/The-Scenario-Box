@@ -39,6 +39,7 @@ var _open := {}                              # triggers whose details are open
 var _theirs := false                         # those of the scenario are shown as well
 var _live := {}                              # name -> what changes in its row without building it anew
 var _add: Button
+var _writes_in := ""                         # the blank that the field for writing belongs to
 
 
 func _ready() -> void:
@@ -236,6 +237,8 @@ func _submit() -> void:
 func _build() -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	var id = focus.get_meta("id", "") if focus != null and is_ancestor_of(focus) else ""
+	# The battle goes on while somebody writes. Half a text stays, although a unit was lost meanwhile.
+	var half := [focus.text, focus.caret_column, _writes_in] if id == "write" else []
 	kit.clear(_all)
 	_live = {}
 	_add = null
@@ -244,8 +247,12 @@ func _build() -> void:
 		_build_list()
 	else:
 		_build_draft()
+	if not half.is_empty() and half[2] == _spot and get_viewport().gui_get_focus_owner() is LineEdit:
+		var field: LineEdit = get_viewport().gui_get_focus_owner()
+		field.text = half[0]
+		field.caret_column = half[1]
 	# Whoever goes through this with the keyboard stays where they were.
-	if id != "":
+	elif id != "":
 		for b in _all.find_children("*", "Button", true, false):
 			if b.get_meta("id", "") == id:
 				b.grab_focus()
@@ -612,7 +619,9 @@ func _written(to: VBoxContainer, kind: String, now) -> void:
 	var ok := _press_button(look.say("eye.trigger.ok"), "", "write.ok", func() -> void: pass)
 	ok.pressed.connect(func() -> void: done.call(field.text))
 	to.add_child(ok)
-	field.ready.connect(field.grab_focus, CONNECT_DEFERRED)
+	_writes_in = _spot
+	field.grab_focus()
+	field.caret_column = field.text.length()
 
 
 ## What somebody wrote, as a scenario has it, or null.
@@ -748,7 +757,7 @@ func _refresh_why(n: String, e: Dictionary) -> void:
 			if c.get("have") is float or c.get("have") is int:
 				text += "  (%s)" % (look.say("eye.trigger.have", {"have": roundi(c.have), "need": roundi(c.need)}) if c.get("need") is float or c.get("need") is int else str(roundi(c.have)))
 			lines.append([("✓  " if c.met else "○  ") + text, look.GOOD if c.met else look.SOFT])
-	if why.get_meta("lines", null) == lines:
+	if why.get_meta("lines", [null]) == lines:
 		return
 	why.set_meta("lines", lines)
 	kit.clear(why)

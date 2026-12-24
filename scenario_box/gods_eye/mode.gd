@@ -96,6 +96,11 @@ func unit_types() -> Dictionary:
 	return battle.scenario().get("unit_types", {})
 
 
+## The land of this battle for a flat map: {"survey", "map"}, the second as in the scenario's file. Takes a moment.
+func land() -> Dictionary:
+	return {"survey": battle.maps.survey_now(), "map": battle.scenario().get("map", {})}
+
+
 ## The story engine of this battle, or null.
 func engine():
 	return battle.engine()

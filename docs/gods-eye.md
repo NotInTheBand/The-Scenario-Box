@@ -39,6 +39,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 {"ok": false, "why": "in words for the host"}
 ```
 
+- Every step for the story makes it look through the whole scenario. So whoever tells many groups something does it inside `at_once` in `control.gd`, which hands over all steps together, also when something is taken back.
 - `undo` is a list of ordinary actions, in the order in which they have to be done. Doing them again answers with their own `undo`, and that is how "again" works. `null` for what can't be taken back.
 - `text` is what happened. It stands in the log and beside the undo button. An empty one leaves no trace.
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.

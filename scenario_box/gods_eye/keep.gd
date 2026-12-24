@@ -360,13 +360,14 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						_moment(moments, e.t).append({"send": n})
 		"arrive":
 			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
-				for n in [e.made[1], e.made[0]]:
+				var steps := [{"send": e.made[1]}, {"send": e.made[0]}]
+				for n in e.made:
 					brought[n] = true
 					made.groups[n]["waits"] = true
-					_moment(moments, e.t).append({"send": n})
 				for step in e.get("steps", []).duplicate(true):
 					_name_points(made, step)
-					_moment(moments, e.t).append(step)
+					steps.append(step)
+				_event(made, e.t, steps)         # of its own, because it takes a while
 		"order":
 			for n in who:
 				var step := {"order": n}

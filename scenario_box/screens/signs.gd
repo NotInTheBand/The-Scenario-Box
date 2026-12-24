@@ -19,6 +19,7 @@ var look: RefCounted
 var where: Callable
 ## What lies there already and isn't ours, as a list of Rect2: the signs of Gods Eye View. May be empty.
 var others: Callable
+var goals_left := false      # the list of goals stands at the left (`at_left` in talk.gd)
 
 var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
 
@@ -122,7 +123,11 @@ func _process(seconds: float) -> void:
 				var half: Vector2 = s.sign.get_combined_minimum_size() * 0.5
 				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size)
 				# With large text the list of goals at the right is wider (GOALS_WIDE in talk.gd).
-				free.size.x -= 180.0 * maxf(look.big - 1.0, 0.0)
+				var more := 180.0 * maxf(look.big - 1.0, 0.0)
+				if goals_left:
+					more += maxf(330.0 - free.position.x, 0.0)
+					free.position.x += more
+				free.size.x -= more
 				half = half.min(free.size * 0.5)      # a long name in a small window
 				free = free.grow_individual(-half.x, -half.y, -half.x, -half.y)
 				if behind or not free.has_point(there):

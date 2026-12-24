@@ -403,8 +403,8 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						made.groups[n]["waits"] = true
 						_moment(moments, e.t).append({"send": n})
 		"arrive":
-			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
-				var steps := [{"send": e.made[1]}, {"send": e.made[0]}]
+			if e.made.size() in [1, 2] and e.made.all(func(n): return made.get("groups", {}).has(n)):
+				var steps := [{"send": e.made[1]}, {"send": e.made[0]}] if e.made.size() == 2 else [{"send": e.made[0]}]
 				for n in e.made:
 					brought[n] = true
 					made.groups[n]["waits"] = true
@@ -560,21 +560,27 @@ static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -
 		if e.undone or e.t < arrived.t:
 			continue
 		for x in e.get("ended", []):
-			if x.cars != arrived.made[1]:
+			if x.cars != arrived.made[-1]:
 				continue
 			if x.has("later"):
 				for step in steps:
 					if step.has("owner"):
 						step["to"] = x.later
+						step.erase("seat")
+						step.merge(_whose(x))
 				continue
-			steps.resize(clampi(steps.size() - int(x.left) + 1, 2, steps.size()))
+			steps.resize(clampi(steps.size() - int(x.left) + 1, arrived.made.size(), steps.size()))
 			for key in ["and_wait", "give_up"]:
 				steps.back().erase(key)
 			for n in x.there:
 				if e.a != "order" or not n in e.action.get("who", []):
 					_moment(moments, e.t).append({"order": n, "do": "stop"})
-				_moment(moments, e.t).append({"owner": n, "to": x.to})
+				_moment(moments, e.t).append({"owner": n, "to": x.to}.merged(_whose(x)))
 			return
+
+
+static func _whose(x: Dictionary) -> Dictionary:
+	return {"seat": x.seat} if x.get("seat") is String else {}
 
 
 static func _name_points(made: Dictionary, step) -> void:

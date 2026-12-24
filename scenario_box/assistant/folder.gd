@@ -9,6 +9,10 @@ const MOST_KB := 1024
 const HALF_WRITTEN := 1.0        # seconds that a file may take to be written
 const MOST_ANSWERS := 60
 const PARTS := ["asks", "answers", "pictures"]
+# The helper adds a line here for each ask. Windows keeps new files of an app from its Store (such as the Claude app) under
+# AppData to itself, so the game would never see them. What such an app adds to a file that is there already does arrive.
+const LINES := "asks.txt"
+const MOST_LINES := 64           # that wait at once
 
 var at := ""                     # user://...
 var why := ""                    # why something didn't work, in words
@@ -17,6 +21,8 @@ var _reader: RefCounted
 var _me := ""                    # tells this window from another one that uses the same folder
 var _broken := {}                # file -> since when it can't be read
 var _held := {}                  # file -> when it was found that another program still holds it
+var _lines := {}                 # name -> an ask that came as a line
+var _read_to := 0                # how far LINES has been read
 var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json$")
 var _answers := []
 
@@ -37,6 +43,8 @@ func begin(files: Dictionary) -> bool:
 	_broken = {}
 	_held = {}
 	_answers = []
+	_lines = {}
+	_read_to = 0
 	for n in PARTS:
 		if DirAccess.make_dir_recursive_absolute(at.path_join(n)) != OK:
 			why = "The folder %s can't be made." % path()
@@ -49,6 +57,8 @@ func begin(files: Dictionary) -> bool:
 	for n in files:
 		if not write(n, files[n]):
 			return false
+	if not write(LINES, ""):
+		return false
 	# The helper is a download of its own, so that the Box holds no program. Whoever wants it here puts it into this folder.
 	if has_helper():
 		write(".mcp.json", JSON.stringify({"mcpServers": {"scenario-box": {"command": "node", "args": ["server.js"]}}}, "  "))
@@ -78,6 +88,8 @@ func is_taken_over() -> bool:
 
 func end() -> void:
 	DirAccess.remove_absolute(at.path_join("state.json"))
+	DirAccess.remove_absolute(at.path_join(LINES))
+	_lines = {}
 	for n in PARTS:
 		_empty(n)
 
@@ -88,13 +100,48 @@ func waiting() -> Array:
 	if dir == null:
 		return []
 	var names := Array(dir.get_files()).filter(func(n: String) -> bool: return _name.search(n) != null and not dir.is_link(n))
+	_read_lines()
+	names.append_array(_lines.keys().filter(func(n: String) -> bool: return not n in names))
 	names.sort()
 	var now := Time.get_ticks_msec() / 1000.0
 	return names.filter(func(n: String) -> bool: return now - _held.get(n, -HALF_WRITTEN) >= HALF_WRITTEN)
 
 
+## Takes the new whole lines: {"name", "until", "tool", "with"}. One that nobody waits for any more is left out, so that
+## nothing happens long after the program was told that nobody answered.
+func _read_lines() -> void:
+	var now := Time.get_unix_time_from_system()
+	for n in _lines.keys():
+		if _lines[n].until < now:
+			_lines.erase(n)
+	var from := at.path_join(LINES)
+	if _lines.size() >= MOST_LINES or FileAccess.get_size(from) <= _read_to or _is_link(LINES):
+		return
+	var f := FileAccess.open(from, FileAccess.READ)
+	if f == null:
+		return
+	f.seek(_read_to)
+	var bytes := f.get_buffer(mini(f.get_length() - _read_to, MOST_KB * 1024))
+	var last := bytes.rfind(10)
+	if last < 0:
+		if bytes.size() == MOST_KB * 1024:       # no ask is that long
+			_read_to += bytes.size()
+		return
+	_read_to += last + 1
+	for line in bytes.slice(0, last).get_string_from_utf8().split("\n", false):
+		_reader.found = []
+		var ask = _reader.parse("your ask", line)
+		if not ask is Dictionary or not ask.get("name") is String or _name.search(ask.name) == null:
+			continue
+		var until = ask.get("until")
+		if (until is float or until is int) and until > now and _lines.size() < MOST_LINES:
+			_lines[ask.name] = {"tool": str(ask.get("tool", "")), "with": ask.get("with", {}), "until": float(until)}
+
+
 ## An ask: {"tool", "with"}. {} if it isn't whole yet, or if it is wrong and was answered with that.
 func read(file: String) -> Dictionary:
+	if _lines.has(file):
+		return _lines[file]
 	var from := at.path_join("asks").path_join(file)
 	var size := FileAccess.get_size(from)
 	if size > MOST_KB * 1024:
@@ -119,6 +166,8 @@ func read(file: String) -> Dictionary:
 
 ## An ask counts only once it is gone from the folder. Otherwise it would be done again at every look.
 func clear_away(file: String) -> bool:
+	if _lines.erase(file):
+		return true
 	if DirAccess.remove_absolute(at.path_join("asks").path_join(file)) == OK:
 		_held.erase(file)
 		return true

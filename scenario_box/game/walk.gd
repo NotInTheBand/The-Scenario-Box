@@ -253,6 +253,8 @@ func _is_stage() -> bool:
 
 
 func _leave() -> void:
+	if _line.size() > 1:
+		_finish_line()            # whoever draws a trench and goes back to the map wants to have it
 	is_ = Is.LEAVING
 	_run += 1
 	_stop_drag()
@@ -325,6 +327,7 @@ func _put_back() -> void:
 	_marks = null
 	_troops = null
 	_aside.end()
+	land.see_as_before()
 	land.give_back()
 
 
@@ -352,6 +355,7 @@ func _process(seconds: float) -> void:
 	if not _types():
 		_eye.hold_keys(seconds)
 	land.follow(_eye.aim(), clampf(_eye.position.distance_to(_marks.on_ground(_eye.aim())), 20.0, 120.0))
+	land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
 	_aside.keep(seconds)
 	# Over a part of the window, the map has nothing to show under the mouse.
 	_inside = _inside and get_viewport().gui_get_hovered_control() == null

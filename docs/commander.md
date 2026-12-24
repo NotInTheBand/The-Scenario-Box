@@ -2,7 +2,7 @@
 
 In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC command in the running battle: Claude, ChatGPT, or any other that speaks MCP or can write files. It leads a side, or is the game master, does what the host wants, and keeps the battle going until the host stops it.
 
-**Tried in December 2026 outside the game only**, on Linux: the whole mod in a stand-in for the game, with a made-up program in place of a real AI. Not tried: the real game, Windows, a real AI program, and whether the game answers while another window is in front or it is minimised. If it doesn't, the program hears that nobody answered in time.
+**Tried in December 2026 in the real game on Windows**, once, in a battle of 16 to 20 men and with a made-up program in place of a real AI: it was answered within 0.2 seconds, also while the game was minimised, the men went where it sent them, and Stop reached it. The helper program found the battle, too. Not tried: a real AI program, the keyboard in another window, hundreds of men, others in the match.
 
 ## What everything follows from
 
@@ -50,6 +50,8 @@ An AI program works only as long as its turn lasts, and nobody can wake it. So t
 ## The folder
 
 `user://scenario_box/commander`, with the same files as [the letterbox of the editor](assistant.md#the-letterbox). `state.json` has `"battle": true`, and the list of tools is `battle_tools.json`. It is there from Start until a few seconds after the end.
+
+A program without the helper writes its asks into `asks/`. Inside of an app from the Windows Store the game may not see those ([why](assistant.md#the-letterbox)), so use the helper there.
 
 ## The scripts
 

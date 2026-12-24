@@ -124,6 +124,7 @@ func _initialize() -> void:
 	await waiting()
 	await quiet()
 	await after_a_crash()
+	await as_lines()
 	await with_others()
 	await master()
 	the_list()
@@ -304,6 +305,32 @@ func after_a_crash() -> void:
 	await create_timer(2.5).timeout
 	check(not ai.on, "but another window that takes the folder now gets it")
 	DirAccess.remove_absolute(BOX.path_join("state.json"))
+
+
+# The helper adds its asks to a file that is there already.
+func as_lines() -> void:
+	start()
+	var now := Time.get_unix_time_from_system()
+	var say_line := func(text: String) -> void:
+		var f := FileAccess.open(BOX.path_join("asks.txt"), FileAccess.READ_WRITE)
+		f.seek_end()
+		f.store_string(text)
+		f.close()
+	var line := func(name: String, until: float) -> String:
+		return JSON.stringify({"name": name, "until": until, "tool": "battle_look", "with": {}}) + "\n"
+	say_line.call(line.call("one.json", now + 60) + line.call("old.json", now - 5) + line.call("../../bad.json", now + 60) + "no JSON\n[]\n{}\n" + line.call("two.json", now + 60) + line.call("half.json", now + 60).left(30))
+	var said := func(name: String) -> bool: return FileAccess.file_exists(BOX.path_join("answers").path_join(name))
+	await create_timer(1.0).timeout
+	check(said.call("one.json") and said.call("two.json"), "asks that come as lines are answered")
+	check(not said.call("old.json"), "but not one that nobody waits for any more")
+	check(not FileAccess.file_exists(BOX.path_join("bad.json")) and DirAccess.get_files_at(BOX.path_join("answers")).size() == 2, "nor one with a path for a name, or nonsense")
+	say_line.call(line.call("half.json", now + 60).substr(30))
+	await create_timer(0.5).timeout
+	check(said.call("half.json"), "a line that comes in two parts counts once it's whole")
+	ai.hear({"do": "off"})
+	ai._over = 0.05
+	await create_timer(0.5).timeout
+	check(not FileAccess.file_exists(BOX.path_join("asks.txt")), "and the file is gone afterwards")
 
 
 func with_others() -> void:

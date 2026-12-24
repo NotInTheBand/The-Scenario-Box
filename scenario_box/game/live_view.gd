@@ -14,6 +14,7 @@ const HERE := 0.06               # seconds between two looks at where everybody 
 const AGAIN := 6000              # pressed again within this time, it goes on to the next fight
 const TWICE := 1500
 const ECHO := 600
+const FIRE := 2000                # the same for being shot at
 const RECENT := 30000            # that long a loss counts as a fight that goes on
 const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
@@ -70,6 +71,7 @@ var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
 var _went := {"who": null, "when": -100000}
 var _echo := {}                  # the spot of the last right click
 var _gone := {}                  # group -> where the last of them fell
+var _fire := {}                  # group -> when somebody in it was last shot at
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -181,6 +183,7 @@ func open() -> String:
 	_was_usec = Time.get_ticks_usec()
 	_fell = {}
 	_hit = {}
+	_fire = {}
 	_gone = {}
 	_look_who_is_here()
 	_sleep(false)
@@ -386,8 +389,11 @@ func _process(_seconds: float) -> void:
 	_here_old += seconds
 	if _here_old > HERE:
 		_look_who_is_here()
-	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META)
-	_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed) if free else [], Input.is_key_pressed(KEY_SHIFT))
+	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null
+	if free:
+		_eye.hold_keys(seconds)
+	else:
+		_eye.fly(seconds, [], false)
 	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
 	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
 	_asked -= seconds
@@ -500,6 +506,9 @@ func _look_who_is_here() -> void:
 				units.append(u)
 				at += u.global_position
 		men = units.size()
+		# One man is enough, and they are asked no further then.
+		if units.any(func(u) -> bool: return u.has_method(&"under_fire") and u.under_fire()):
+			_fire[n] = Time.get_ticks_msec()
 		for v in g.get("vehicles", []):
 			if is_instance_valid(v) and not v.dead and not v.is_queued_for_deletion():
 				units.append(v)
@@ -607,7 +616,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
 		if not to_the_fight():
 			return
-	elif not (event is InputEventKey and _keys and event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed):
+	elif not (event is InputEventKey and _keys and _eye.is_mine(event)):
 		return
 	get_viewport().set_input_as_handled()
 
@@ -645,12 +654,13 @@ func _go_to_group(n: String) -> void:
 
 ## Where somebody has just been lost. Again and again, it goes through the others.
 func to_the_fight() -> bool:
-	var there: Array = _hit.keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
+	var last := _fire.merged(_hit, true)          # where somebody fell counts more than where shots fall
+	var there: Array = (_hit if not _hit.is_empty() else _fire).keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
 	if there.is_empty():
 		return false
-	there.sort_custom(func(a: String, b: String) -> bool: return _hit[a] > _hit[b])
+	there.sort_custom(func(a: String, b: String) -> bool: return last[a] > last[b])
 	var now := Time.get_ticks_msec()
-	there = there.filter(func(n: String) -> bool: return n == there[0] or now - _hit[n] < RECENT)
+	there = there.filter(func(n: String) -> bool: return n == there[0] or now - last[n] < RECENT)
 	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
 	_fight = {"who": there[next], "when": now}
 	_go_to_group(there[next])
@@ -991,7 +1001,7 @@ func _signs() -> Array:
 		var men: int = 0 if gone else _here[n].men
 		var at: Vector3 = (_gone[n] if gone else _here[n].at) + Vector3.UP * 2.2
 		out.append({"id": n, "at": at, "below": str(men) if men > 0 or gone else "", "gone": gone, "pale": gone, "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "text": title if title != "" else _title(list),
+			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": title if title != "" else _title(list),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
 

@@ -72,7 +72,8 @@ func _draw_camera(on: Control) -> void:
 	var at: Vector2 = to * Vector2(_there.at[0], _there.at[1])
 	var from: Vector2 = to * Vector2(_there.from[0], _there.from[1])
 	var side := from.direction_to(at).orthogonal() * maxf(from.distance_to(at) * NARROW, 5.0)
-	on.draw_colored_polygon(PackedVector2Array([from - at.direction_to(from) * 0.1, at + side, at - side]), Color(look.ACCENT, 0.35))
+	if from.distance_to(at) > 1.0:          # from straight above there is nothing to fill
+		on.draw_colored_polygon(PackedVector2Array([from, at + side, at - side]), Color(look.ACCENT, 0.35))
 	on.draw_polyline(PackedVector2Array([at + side, from, at - side]), symbols.INK, 1.5, true)
 	on.draw_circle(from, 4.0, symbols.INK, true, -1.0, true)
 	on.draw_circle(from, 2.5, look.ACCENT, true, -1.0, true)

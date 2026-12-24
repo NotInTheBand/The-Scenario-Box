@@ -2793,6 +2793,11 @@ func _start_walk() -> void:
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
 	if _looked.get("centre") == view.centre:
 		message.merge(_looked.picture, true)
+	else:
+		# About as much as the flat map shows, and what is chosen in the middle.
+		message["away"] = roundi(clampf(view.size.y / view.zoom * 0.7, 45.0, 220.0))
+		if not desk.chosen.is_empty() and view.zoom < 1.5:
+			message["at"] = _pair(desk.bounds_of_chosen().get_center())
 	said.emit(message)
 
 

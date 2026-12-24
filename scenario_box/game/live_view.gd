@@ -236,6 +236,8 @@ func close(at_once := false) -> void:
 
 func _arrived_back() -> void:
 	if not is_instance_valid(_leaving):
+		if _leaving != null:
+			_land.see_as_before()
 		_leaving = null
 		return
 	_game_looks()
@@ -245,6 +247,7 @@ func _arrived_back() -> void:
 
 
 func _game_looks() -> void:
+	_land.see_as_before()
 	var g = mode.field.game()
 	if is_instance_valid(g) and is_instance_valid(g.camera) and g.camera.is_inside_tree():
 		g.camera.make_current()
@@ -405,6 +408,7 @@ func _process(_seconds: float) -> void:
 	# Beyond 80 it leaves out the small things in trenches, so it stays below while one is near enough to see them.
 	var away: float = _eye.distance()
 	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
+	_land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)))
 	if _blind:
 		_mouse = get_viewport().get_visible_rect().get_center()
 	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)

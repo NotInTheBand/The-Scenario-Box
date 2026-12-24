@@ -857,6 +857,103 @@ func follow_anew() -> void:
 	_followed = Vector3.INF
 
 
+# --- Trees and plants, as simple as they look ----------------------------------------------------
+
+## The game draws trees and plants simply once its own camera is so far up that this many metres fit into the picture from
+## top to bottom, and in full again below the second number. While another camera looks, it takes everything for near, and each
+## tree of the map is drawn for a look from ten metres: 78 million triangles over a town instead of 3 (real game, December 2026).
+const SIMPLE_PLANTS := [54.0, 48.0]
+const SIMPLE_STONES := [110.0, 96.0]
+const AT_ONCE := 100             # so many patches of plants are looked at in a frame
+const PLANTS := "world/terrain_props.gd"
+
+var _plants := []                # [patches, limits, who has them, the name of its switch for all of them]
+var _plants_of                   # the ground they belong to
+var _patch := Vector2i.ZERO      # which one is next
+var _close_trees = null          # what the game had, or null while nothing is switched
+
+
+## Every patch is drawn as the game draws it when it looks that small. `tall`: how many metres fit into the picture, for each metre
+## of distance. A version of the game without these names keeps everything as it is, only slower.
+func see_from(camera: Vector3, tall: float) -> void:
+	var arena = field.game().get("arena")
+	if not is_instance_valid(arena):
+		return
+	var many := AT_ONCE
+	if _close_trees == null or not is_same(arena, _plants_of):
+		_find_plants(arena)
+		many = 1000000            # the first picture counts, too
+	while many > 0 and _patch.x < _plants.size():
+		var row: Array = _plants[_patch.x]
+		if _patch.y >= row[0].size():
+			_patch = Vector2i(_patch.x + 1, 0)
+			continue
+		var node = _node_of(row, _patch.y)
+		_patch.y += 1
+		many -= 1
+		if node == null:
+			continue
+		var box: AABB = node.custom_aabb
+		var at: Vector3 = camera - node.global_position
+		var high: float = at.distance_to(at.clamp(box.position, box.end)) * tall
+		var bias: float = 0.0 if high > row[1][0] else 1.0 if high < row[1][1] else node.lod_bias
+		if node.lod_bias != bias:
+			node.lod_bias = bias
+	if _patch.x >= _plants.size():
+		_patch = Vector2i.ZERO
+
+
+## The game looks through its own camera again, and everything is as it left it.
+func see_as_before() -> void:
+	if _close_trees == null:
+		return
+	var script: GDScript = field.script(PLANTS)
+	if script != null and script.get("near_force") is int:
+		script.set("near_force", _close_trees)
+	_close_trees = null
+	if is_instance_valid(_plants_of):
+		for row in _plants:
+			if not is_instance_valid(row[2]):
+				continue
+			var bias := 0.0 if row[2].get(row[3]) == true else 1.0
+			for i in row[0].size():
+				var node = _node_of(row, i)
+				if node != null:
+					node.lod_bias = bias
+	_plants = []
+	_plants_of = null
+
+
+func _find_plants(arena) -> void:
+	_plants = []
+	_plants_of = arena
+	_patch = Vector2i.ZERO
+	if _close_trees == null:
+		_close_trees = 0
+		var script: GDScript = field.script(PLANTS)
+		if script != null and script.get("near_force") is int:
+			_close_trees = script.get("near_force")
+			script.set("near_force", -1)
+	var growth = arena.get("growth")
+	if is_instance_valid(growth) and growth.get("_nodes") is Dictionary and growth.get("_far_ids") is Dictionary and growth.get("_far") is bool:
+		for id in growth._far_ids:
+			if growth._nodes.get(id) is Array:
+				_plants.append([growth._nodes[id], SIMPLE_PLANTS, growth, "_far"])
+	var water = arena.get("water")
+	if is_instance_valid(water):
+		for x in [["_level_nodes", SIMPLE_PLANTS, "_far_plants"], ["_stone_nodes", SIMPLE_STONES, "_far_stones"]]:
+			if water.get(x[0]) is Array and water.get(x[2]) is bool:
+				_plants.append([water.get(x[0]), x[1], water, x[2]])
+
+
+func _node_of(row: Array, i: int) -> GeometryInstance3D:
+	var x = row[0][i]
+	if not is_instance_valid(x):
+		return null
+	var node = x if x is Node else x.get("node")
+	return node if is_instance_valid(node) and node is GeometryInstance3D and node.is_inside_tree() else null
+
+
 ## The building of the map at a point, in the words of the survey, or {}. Buildings we added aren't among them.
 func house_at(p: Vector2) -> Dictionary:
 	var arena = field.game().arena

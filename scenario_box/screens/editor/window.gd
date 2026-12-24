@@ -3007,7 +3007,7 @@ func play_it(level := "normal") -> void:
 	if desk.edits == null or mode in ["loading", "dry"] or _sheet != null or _picker != null or _empty != null:
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	stop_picking()
 	_close_menu()
 	var made: Dictionary = files.to_play(desk.edits.scenario)
@@ -3036,7 +3036,7 @@ func dry_run(test := "") -> void:
 	if mode == "walking" and desk.edits != null and _sheet == null:
 		# It is played on the flat map, so that comes first.
 		_let_go()
-		hand.stop()
+		_put_down()
 		_dry_next = true
 		said.emit({"m": "back"})
 		return
@@ -3132,12 +3132,19 @@ var played := false
 
 # --- To the walk view and back -------------------------------------------------------------------
 
+# Whoever draws a road and presses "Back to the map" or "Play it" wants to have it. Esc and undo are there for the others.
+func _put_down() -> void:
+	if not hand.draft.is_empty():
+		hand.finish_draft()
+	hand.stop()
+
+
 func _walk_or_back() -> void:
 	_let_go()
+	_put_down()
 	if mode == "walking":
 		said.emit({"m": "back"})
 		return
-	hand.stop()
 	check()
 	if found.any(func(f: Dictionary) -> bool: return f.level == "error"):
 		_problem_box.visible = true
@@ -3187,7 +3194,7 @@ func build_again() -> void:
 	if mode != "walking":
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	_again_next = true
 	said.emit({"m": "back"})
 

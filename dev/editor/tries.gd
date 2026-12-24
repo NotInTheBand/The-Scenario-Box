@@ -2071,6 +2071,7 @@ func _second_map() -> bool:
 ## The guided first mission, done as its card says, with the mouse and the keys. The ring has to be around what is pressed.
 func _guided() -> void:
 	await escape(3)
+	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
 	var g: RefCounted = w.guided
 	w.make_new()
 	await t._wait(0.1)

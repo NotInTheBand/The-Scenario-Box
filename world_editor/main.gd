@@ -58,7 +58,7 @@ func start() -> bool:
 	editor.examples = ["res://example", box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]
 	var folder: String = home.folder
 	editor.folders = {"mine": folder.path_join("mine"), "pieces": folder.path_join("pieces"), "assistant": folder.path_join("assistant"), "kept": own.path_join("scenario_box/autosave")}
-	if not editor.setup(_part, look, list):
+	if not editor.setup(_part, look, list) or not editor.load_all():
 		return false
 	stand_in = preload("res://stand_in.gd").new()
 	stand_in.map_data = editor.map_data()

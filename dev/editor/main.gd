@@ -40,7 +40,7 @@ func _ready() -> void:
 	editor.folders = {"mine": at.path_join("mine"), "kept": at.path_join("kept"), "pieces": at.path_join("pieces"), "assistant": at.path_join("assistant")}
 	editor.home = box
 	editor.examples = [box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]
-	_check("all scripts load", editor.setup(_part, look, list))
+	_check("all scripts load", editor.setup(_part, look, list) and editor.load_all())
 	editor.said.connect(game.hear)
 	game.told.connect(editor.hear)
 	if options.has("play"):

@@ -130,6 +130,21 @@ func test_sentences_are_still_the_same() -> void:
 		check(plain.contains(x[1]) and english[x[0]].contains(x[1]), x[0])
 	for n in words.units:
 		same(english.get("unit." + n), words.units[n].says, "the unit " + n)
+	for n in words.orders:
+		same(english.get("eye.order." + n), words.orders[n].menu, "the order " + n)
+
+
+## The translations that come with the mod. A text that they don't have yet is no mistake: players read it in English.
+func test_ours() -> void:
+	var l = made()
+	for file in DirAccess.get_files_at(HOME + "text"):
+		if file == "en.json":
+			continue
+		var theirs: Dictionary = l.read(HOME + "text/" + file)
+		check(l.is_code(file.get_basename()) and str(theirs.get("language.name", "")).length() in range(1, 31), "%s says which language it is" % file)
+		for key in theirs:
+			if english.has(key):
+				check(theirs[key] != "" and l.same_blanks(english[key], theirs[key]), "%s, %s has other blanks than the English: %s" % [file, key, theirs[key]])
 
 
 # --- Scenarios

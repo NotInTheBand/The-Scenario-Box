@@ -123,6 +123,7 @@ func _initialize() -> void:
 	await host()
 	await waiting()
 	await quiet()
+	await after_a_crash()
 	await with_others()
 	await master()
 	the_list()
@@ -284,6 +285,25 @@ func quiet() -> void:
 	mode.opened = false
 	await create_timer(0.3).timeout
 	check(not ai.on, "the battle is over, and so is the command")
+
+
+# The game ended in the middle of a command, so its note that somebody listens is still there.
+func after_a_crash() -> void:
+	ai.hear({"do": "off"})
+	await create_timer(0.2).timeout
+	DirAccess.make_dir_recursive_absolute(BOX)
+	var f := FileAccess.open(BOX.path_join("state.json"), FileAccess.WRITE)
+	f.store_string('{"open": true, "at": 1, "by": "7-7", "battle": true, "version": 1}')
+	f.close()
+	start()
+	var text := await answer(ask("battle_look"))
+	check(ai.on and text.contains("e1"), "after a crash it can command again")
+	f = FileAccess.open(BOX.path_join("state.json"), FileAccess.WRITE)
+	f.store_string('{"open": true, "at": 1, "by": "7-7", "battle": true, "version": 1}')
+	f.close()
+	await create_timer(2.5).timeout
+	check(not ai.on, "but another window that takes the folder now gets it")
+	DirAccess.remove_absolute(BOX.path_join("state.json"))
 
 
 func with_others() -> void:

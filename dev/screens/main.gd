@@ -20,6 +20,7 @@ func _ready() -> void:
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	# Our own copy of the words, read the way the mod will read them.
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	words = _translated(words, options.get("language", ""), box)
 	if options.has("long"):
 		words = _longer(words)
 	screens = _script("screens/screens.gd").new()
@@ -1265,6 +1266,21 @@ func _entries() -> Array:
 		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"], lacks = ["Winter Vehicles"],
 			problems = ["It needs the mod \"Winter Vehicles\", which isn't installed or is turned off.", "It was made for a newer Scenario Box. Yours is 0.1, it needs 0.2."]},
 	]
+
+
+# Our texts in another language, put together the way the mod does it.
+static func _translated(all: Dictionary, code: String, box_folder: String) -> Dictionary:
+	if code == "":
+		return all
+	var language: RefCounted = load(box_folder.path_join("format/language.gd")).new()
+	language.own = "user://no_translations"
+	language.setup(all, box_folder.path_join("text"))
+	language.use(code)
+	# What other parts say is found again by its English words, so those stay.
+	for key: String in all:
+		if key.begins_with("why.") or key.begins_with("unit."):
+			language.words[key] = all[key]
+	return language.words
 
 
 # Every text 40% longer, as other languages are, with letters that English doesn't have.

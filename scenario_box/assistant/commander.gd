@@ -188,7 +188,9 @@ func turn_on() -> String:
 	_silent = false
 	_pressing = []
 	_answered = -1000.0
-	_next_beat = 0.0
+	# Signs in at once. Otherwise the note of a game that crashed in the middle of a command would pass for another window.
+	_box.beat({"battle": true})
+	_next_beat = BEAT_EVERY
 	_last_fire = -1000.0
 	eyes.begin()
 	set_process(true)

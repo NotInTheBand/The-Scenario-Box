@@ -21,6 +21,7 @@ func _ready() -> void:
 	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	words = load("res://main.gd")._translated(words, options.get("language", ""), box)
 	if "--long" in OS.get_cmdline_user_args():
 		words = load("res://main.gd")._longer(words)
 	screens = _script("screens/screens.gd").new()

@@ -1529,6 +1529,8 @@
   "eye.trigger.none_there": "There is nothing like that in this battle.",
   "eye.trigger.all": "Show all {count}",
   "eye.trigger.fewer": "Show fewer",
+  "eye.trigger.silence": "Silence",
+  "eye.trigger.nobody_waits": "Everybody whom the scenario had waiting is there already. Take \"Reinforcements\" for others.",
   "eye.trigger.about": "Of the chosen units",
   "eye.trigger.others": "Your other triggers",
   "eye.trigger.lead": "Whose word goes first",

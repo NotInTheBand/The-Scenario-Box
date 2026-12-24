@@ -278,7 +278,9 @@ func test_live_cost() -> void:
 	for i in 10: p.e.live_add("events", "eye_%d" % i, ev({"half": "them"}, [{"card": "x"}]))
 	var each := (Time.get_ticks_usec() - from) / 10000.0
 	print("      %.2f ms for one change among 200 events" % each)
-	check(each < 20.0, "%.1f ms" % each)
+	# 20 ms on the computer the limits were measured on. GitHub's with Windows takes up to twice as long for everything.
+	var slowness: float = load("res://dev/tests/pace.gd").slowness()
+	check(each < 20.0 * maxf(slowness, 1.0), "%.1f ms, on a computer that takes %.2f times as long" % [each, slowness])
 
 
 func test_live_a_call_comes_and_goes() -> void:

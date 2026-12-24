@@ -85,7 +85,7 @@ func test_a_translation() -> void:
 	put("own/box/de.json", {"page.play": "Los"})
 	put("own/box/pt_br.json", {"language.name": "Português"})
 	put("own/box/notes.txt", "x")
-	put("own/box/DE.json", {})
+	put("own/box/FR.json", {})            # not DE.json: on Windows that is de.json
 	same(l.all(), {"en": "English", "de": "Deutsch", "pt_br": "Português"}, "all that there are")
 	var held: Dictionary = l.words
 	l.use("de")

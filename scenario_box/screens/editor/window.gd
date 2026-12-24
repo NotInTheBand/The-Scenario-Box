@@ -609,7 +609,8 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy():
+	# What the check finds makes the lines of a trigger anew, and a button that goes between press and release loses the click.
+	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()

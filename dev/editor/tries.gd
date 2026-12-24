@@ -2045,6 +2045,17 @@ func _parts_of_a_trigger() -> void:
 	put.call({"gone": "west"}, [{"pick_place": ["camp", "crossing"], "as": "where"}, {"send": "guard", "anew": true, "at": "$where"}, {"cancel": "riker_dead"}])
 	desk.choose(["events.parts"])
 	await t._wait(0.3)
+	var at: Vector2 = sheet._find_chip(sheet.now(), "when.gone").get_global_rect().get_center()
+	await t.move_to(at)
+	await t.press(at, true)
+	sheet.now()._told = ""        # so that the check makes the lines anew
+	w._wait_check = 0.0
+	await t._wait(0.1)
+	await t.press(at, false)
+	await t._wait(0.05)
+	ok("a check in the middle of a click doesn't swallow it", w.blank.is_open())
+	await t.key(KEY_ESCAPE)
+	await t._wait(0.1)
 	ok("the blank for a group offers the sides, too", await _chip("when.gone") and ["west", "east", "guard"].all(func(n: String) -> bool: return w.blank._all.any(func(one: Array) -> bool: return str(one[0]) == n)))
 	w.blank.close()
 	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))

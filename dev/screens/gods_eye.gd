@@ -613,6 +613,7 @@ func _second() -> void:
 	for g in stage.picture.groups.values():
 		g["seen"] = false
 	stage.tell()
+	await _wait(0.05)
 	_check("and shows only what the team sees", second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
 	await _press("see")
 	_check("or everybody", not second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())

@@ -1,0 +1,26 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "2:00",
+  "then": [
+    { "at": "2:50", "notice": "mast_guards", "what": "wren_team" },
+    { "at": "3:00", "kill": "mast_guards" },
+    { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:00", "kill": "gun_guards" },
+    { "at": "3:05", "put": "wren_team", "place": "mast" },
+    { "at": "3:05", "put": "mole_team", "place": "fuel" },
+    { "at": "3:05", "put": "badger_team", "place": "big_gun" },
+    { "at": "5:30", "put": "wren_team", "place": "boats" },
+    { "at": "5:30", "put": "wren_snipers", "place": "boats" },
+    { "at": "5:30", "put": "mole_team", "place": "boats" },
+    { "at": "5:30", "put": "mole_raiders", "place": "boats" },
+    { "at": "5:30", "put": "badger_team", "place": "boats" },
+    { "at": "5:30", "put": "badger_rockets", "place": "boats" }
+  ],
+  "expect": {
+    "ending": "like_ghosts",
+    "done": ["quiet", "home", "mast_goal", "fuel_goal", "gun_goal"],
+    "ran": ["fuel_by_mole", "mast_by_others"]
+  }
+}

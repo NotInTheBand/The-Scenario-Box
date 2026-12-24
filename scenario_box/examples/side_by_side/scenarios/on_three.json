@@ -1,0 +1,518 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@three.title",
+  "about": "@three.about",
+  "minutes": 14,
+  "tried_with": [],
+  "needs": [],
+  "note": "A raid for three small teams. Whoever sees them needs 12 seconds to raise the alarm, so a post that falls quickly stays quiet. Every team can set every charge, Mole only does it faster. Strengths and times are guesses until somebody has played it.",
+  "map": {
+    "code": "A1-0C3T-R1H1W1-FD-F",
+    "game": "0.1.261",
+    "works": {
+      "gun_pit": { "kind": "gun_nest", "side": "east", "at": [268, -120], "facing": 225 },
+      "mast_hole": { "kind": "foxhole", "side": "east", "at": [-270, -140], "facing": 135 },
+      "fuel_bags": { "kind": "foxhole", "side": "east", "at": [-70, 72], "facing": 215 }
+    },
+    "country": {
+      "towns": {
+        "fuel_town": { "kind": "town", "at": [0, 0], "radius": 50, "name": "@place.brakewater", "seed": 17 },
+        "gun_town": { "kind": "town", "at": [320, -170], "radius": 40, "name": "@place.high_farm", "seed": 23 }
+      },
+      "roads": {
+        "south_road": { "points": [[0, 0], [70, 180], [110, 330], [110, 620]] },
+        "gun_road": { "points": [[0, 0], [150, -70], [320, -170]] },
+        "mast_road": { "points": [[0, 0], [-140, -80], [-300, -170]] },
+        "north_road": { "points": [[0, 0], [20, -250], [-10, -620]] },
+        "landing_track": { "points": [[-150, 300], [-60, 200], [40, 110]] },
+        "north_link": { "points": [[-300, -170], [-160, -270], [20, -250], [180, -260], [320, -170]] }
+      },
+      "rivers": { "river": { "points": [[-900, 420], [-400, 440], [0, 425], [400, 440], [900, 410]], "width": 18 } },
+      "plateaus": {},
+      "woods": {
+        "landing_wood": {
+          "outline": [[-318.8, 234.4], [-267, 220], [-204, 227.2], [-190, 280], [-206.8, 330.4], [-260, 340], [-330, 316]],
+          "density": 70
+        },
+        "mast_wood": {
+          "outline": [[-412.8, -129.6], [-379.5, -150], [-339, -139.8], [-330, -65], [-340.8, 6.4], [-375, 20], [-420, -14]],
+          "density": 70
+        },
+        "middle_wood": {
+          "outline": [[-182, 55.6], [-145, 40], [-100, 47.8], [-90, 105], [-102, 159.6], [-140, 170], [-190, 144]],
+          "density": 60
+        },
+        "gun_wood": {
+          "outline": [[219.6, -45.6], [264, -60], [318, -52.8], [330, 0], [315.6, 50.4], [270, 60], [210, 36]],
+          "density": 70
+        },
+        "east_wood": {
+          "outline": [[192, 166.8], [247.5, 150], [315, 158.4], [330, 220], [312, 278.8], [255, 290], [180, 262]],
+          "density": 60
+        },
+        "back_wood": {
+          "outline": [[74.4, -415.6], [141, -430], [222, -422.8], [240, -370], [218.4, -319.6], [150, -310], [60, -334]],
+          "density": 70
+        }
+      },
+      "starts": { "west_start": { "at": [-150, 300], "side": "west" }, "east_start": { "at": [20, -440], "side": "east" } }
+    }
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": {
+    "wren": {
+      "side": "west",
+      "name": "@three.wren",
+      "kind": "@kind.team",
+      "person": "wren",
+      "about": "@three.wren.about",
+      "troops": "@three.wren.troops",
+      "wins": "@three.wins",
+      "strong": "@three.wren.strong",
+      "weak": "@three.wren.weak",
+      "choices": {
+        "second": {
+          "name": "@three.second",
+          "value": "wren_second",
+          "of": {
+            "snipers": { "name": "@three.second.snipers" },
+            "scouts": { "name": "@three.second.scouts", "about": "@three.second.scouts.about" }
+          }
+        }
+      }
+    },
+    "mole": {
+      "side": "west",
+      "name": "@three.mole",
+      "kind": "@kind.team",
+      "person": "mole",
+      "about": "@three.mole.about",
+      "troops": "@three.mole.troops",
+      "wins": "@three.wins",
+      "strong": "@three.mole.strong",
+      "weak": "@three.mole.weak",
+      "choices": {
+        "guards": {
+          "name": "@three.guards",
+          "value": "mole_guards",
+          "of": { "gun": { "name": "@three.guards.gun" }, "raiders": { "name": "@three.guards.raiders" } }
+        }
+      }
+    },
+    "badger": {
+      "side": "west",
+      "name": "@three.badger",
+      "kind": "@kind.team",
+      "person": "badger",
+      "about": "@three.badger.about",
+      "troops": "@three.badger.troops",
+      "wins": "@three.wins",
+      "strong": "@three.badger.strong",
+      "weak": "@three.badger.weak",
+      "choices": {
+        "heavy": {
+          "name": "@three.heavy",
+          "value": "badger_heavy",
+          "of": {
+            "rockets": { "name": "@three.heavy.rockets", "about": "@three.heavy.rockets.about" },
+            "gun": { "name": "@three.heavy.gun" }
+          }
+        }
+      }
+    }
+  },
+  "values": {
+    "wren_second": { "type": "word", "start": "snipers", "of": ["snipers", "scouts"] },
+    "mole_guards": { "type": "word", "start": "raiders", "of": ["gun", "raiders"] },
+    "badger_heavy": { "type": "word", "start": "rockets", "of": ["rockets", "gun"] },
+    "charges": { "type": "number", "start": 0, "least": 0, "most": 3 },
+    "alarm": { "type": "switch", "start": false },
+    "blown": { "type": "switch", "start": false },
+    "heard_too_soon": { "type": "switch", "start": false },
+    "mast_set": { "type": "switch", "start": false },
+    "fuel_set": { "type": "switch", "start": false },
+    "gun_set": { "type": "switch", "start": false }
+  },
+  "places": {
+    "boats": { "at": [-150, 350], "radius": 45 },
+    "landing": { "at": [-150, 300], "radius": 35 },
+    "mast": { "at": [-300, -170], "radius": 35 },
+    "fuel": { "at": [-30, 30], "radius": 35 },
+    "big_gun": { "at": [290, -130], "radius": 35 },
+    "barracks": { "at": [10, -430], "radius": 40 },
+    "north_east": { "at": [350, -420], "radius": 40 },
+    "west_beat": { "path": [[-250, -60], [-150, -30], [-110, -90], [-230, -140]] },
+    "east_beat": { "path": [[110, 10], [180, -40], [230, -110], [140, -100]] },
+    "river_road": { "path": [[80, 120], [100, 250], [20, 310], [-90, 320]] }
+  },
+  "groups": {
+    "wren_team": { "side": "west", "units": ["pathfinders"], "at": "landing", "seat": "wren", "people": ["wren"] },
+    "wren_snipers": { "side": "west", "units": ["snipers"], "at": "landing", "seat": "wren", "with": { "wren_second": "snipers" } },
+    "wren_scouts": { "side": "west", "units": ["pathfinders"], "at": "landing", "seat": "wren", "with": { "wren_second": "scouts" } },
+    "mole_team": { "side": "west", "units": ["engineers"], "at": "landing", "seat": "mole", "people": ["mole"] },
+    "mole_gun": { "side": "west", "units": ["mg"], "at": "landing", "seat": "mole", "with": { "mole_guards": "gun" } },
+    "mole_raiders": { "side": "west", "units": ["raiders:4"], "at": "landing", "seat": "mole", "with": { "mole_guards": "raiders" } },
+    "badger_team": { "side": "west", "units": ["raiders:8"], "at": "landing", "seat": "badger", "people": ["badger"] },
+    "badger_rockets": { "side": "west", "units": ["at"], "at": "landing", "seat": "badger", "with": { "badger_heavy": "rockets" } },
+    "badger_gun": { "side": "west", "units": ["mg"], "at": "landing", "seat": "badger", "with": { "badger_heavy": "gun" } },
+    "radio_truck": { "side": "east", "units": ["truck"], "at": "mast", "owner": "frozen" },
+    "fuel_trucks": { "side": "east", "units": ["truck", "truck"], "at": "fuel", "owner": "frozen" },
+    "gun_carrier": { "side": "east", "units": ["ifv"], "at": "big_gun", "owner": "frozen" },
+    "mast_guards": { "side": "east", "units": ["rifles:4"], "at": "mast", "order": { "do": "hold", "place": "mast" } },
+    "fuel_guards": { "side": "east", "units": ["rifles:5"], "at": "fuel", "order": { "do": "hold", "place": "fuel" } },
+    "gun_guards": { "side": "east", "units": ["rifles:6"], "at": "big_gun", "order": { "do": "hold", "place": "big_gun" } },
+    "west_patrol": { "side": "east", "units": ["rifles:3"], "at": "west_beat", "order": { "do": "patrol", "along": "west_beat" } },
+    "east_patrol": { "side": "east", "units": ["rifles:3"], "at": "east_beat", "order": { "do": "patrol", "along": "east_beat" } },
+    "reserve": { "side": "east", "units": ["rifles", "rifles:6"], "at": "barracks", "waits": true },
+    "reserve_vehicle": { "side": "east", "units": ["ifv"], "at": "barracks", "waits": true },
+    "pursuit": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "north_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "boats" }
+    }
+  },
+  "lists": {
+    "team_wren": ["wren_team", "wren_snipers", "wren_scouts"],
+    "team_mole": ["mole_team", "mole_gun", "mole_raiders"],
+    "team_badger": ["badger_team", "badger_rockets", "badger_gun"]
+  },
+  "goals": {
+    "mast_goal": { "do": "story", "text": "@three.g.mast" },
+    "fuel_goal": { "do": "story", "text": "@three.g.fuel" },
+    "gun_goal": { "do": "story", "text": "@three.g.gun" },
+    "home": { "do": "story", "waits": true, "text": "@three.g.home" },
+    "quiet": { "do": "story", "optional": true, "text": "@three.g.quiet" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "heron", "say": "@three.o1", "by": "near" },
+        { "who": "wren", "say": "@three.o2", "by": "near" },
+        { "who": "mole", "say": "@three.o3", "by": "near" },
+        { "who": "badger", "say": "@three.o4", "by": "near" }
+      ]
+    },
+    "mast_charge": { "kind": "story", "lines": [{ "who": "wren", "say": "@three.c.mast", "by": "radio" }] },
+    "fuel_charge": { "kind": "story", "lines": [{ "who": "mole", "say": "@three.c.fuel", "by": "radio" }] },
+    "gun_charge": { "kind": "story", "lines": [{ "who": "badger", "say": "@three.c.gun", "by": "radio" }] },
+    "bell": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.bell", "by": "shout" }] },
+    "found_it": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.found", "by": "radio" }] },
+    "on_three": {
+      "kind": "story",
+      "lines": [
+        { "who": "mole", "say": "@three.n1", "by": "radio" },
+        { "who": "wren", "say": "@three.n2", "by": "radio" },
+        { "who": "badger", "say": "@three.n3", "by": "shout" }
+      ]
+    },
+    "go_home": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h1", "by": "radio" }] },
+    "last_minute": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.h2", "by": "radio" }] },
+    "away": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h3", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@three.title", "sub": "@three.time" },
+        { "mark": "@three.m.mast", "place": "mast", "ink": "red" },
+        { "mark": "@three.m.fuel", "place": "fuel", "ink": "red" },
+        { "mark": "@three.m.gun", "place": "big_gun", "ink": "red" },
+        { "mark": "@three.m.boats", "place": "boats" },
+        { "talk": "opening" }
+      ]
+    },
+    "somebody_sees_them": {
+      "when": { "all": [{ "notices": "east", "what": "west", "how": "seen" }, { "not": { "value": "alarm" } }] },
+      "repeat": { "rest": "0:05" },
+      "do": [{ "wait": "0:12" }, { "if": { "alive": "$it" }, "then": [{ "set": "alarm", "to": true }] }]
+    },
+    "mast_by_mole": {
+      "when": {
+        "all": [
+          { "enters": "mast", "who": "mole_team", "at_least": 1 },
+          { "men": "mast_guards", "at_most": 1 },
+          { "not": { "value": "mast_set" } }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "if": { "not": { "value": "mast_set" } },
+          "then": [
+            { "set": "mast_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "mast_goal" },
+            { "talk": "mast_charge" }
+          ]
+        }
+      ]
+    },
+    "mast_by_others": {
+      "when": {
+        "all": [
+          { "enters": "mast", "who": "west", "at_least": 2 },
+          { "men": "mast_guards", "at_most": 1 },
+          { "not": { "value": "mast_set" } }
+        ]
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "if": { "not": { "value": "mast_set" } },
+          "then": [
+            { "set": "mast_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "mast_goal" },
+            { "talk": "mast_charge" }
+          ]
+        }
+      ]
+    },
+    "mast_shot_up": {
+      "when": { "all": [{ "gone": "radio_truck" }, { "not": { "value": "mast_set" } }] },
+      "do": [
+        { "set": "alarm", "to": true },
+        {
+          "if": { "not": { "value": "mast_set" } },
+          "then": [
+            { "set": "mast_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "mast_goal" },
+            { "talk": "mast_charge" }
+          ]
+        }
+      ]
+    },
+    "fuel_by_mole": {
+      "when": {
+        "all": [
+          { "enters": "fuel", "who": "mole_team", "at_least": 1 },
+          { "men": "fuel_guards", "at_most": 1 },
+          { "not": { "value": "fuel_set" } }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "if": { "not": { "value": "fuel_set" } },
+          "then": [
+            { "set": "fuel_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "fuel_goal" },
+            { "talk": "fuel_charge" }
+          ]
+        }
+      ]
+    },
+    "fuel_by_others": {
+      "when": {
+        "all": [
+          { "enters": "fuel", "who": "west", "at_least": 2 },
+          { "men": "fuel_guards", "at_most": 1 },
+          { "not": { "value": "fuel_set" } }
+        ]
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "if": { "not": { "value": "fuel_set" } },
+          "then": [
+            { "set": "fuel_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "fuel_goal" },
+            { "talk": "fuel_charge" }
+          ]
+        }
+      ]
+    },
+    "fuel_shot_up": {
+      "when": { "all": [{ "gone": "fuel_trucks" }, { "not": { "value": "fuel_set" } }] },
+      "do": [
+        { "set": "alarm", "to": true },
+        {
+          "if": { "not": { "value": "fuel_set" } },
+          "then": [
+            { "set": "fuel_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "fuel_goal" },
+            { "talk": "fuel_charge" }
+          ]
+        }
+      ]
+    },
+    "gun_by_mole": {
+      "when": {
+        "all": [
+          { "enters": "big_gun", "who": "mole_team", "at_least": 1 },
+          { "men": "gun_guards", "at_most": 1 },
+          { "not": { "value": "gun_set" } }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "if": { "not": { "value": "gun_set" } },
+          "then": [
+            { "set": "gun_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "gun_goal" },
+            { "talk": "gun_charge" }
+          ]
+        }
+      ]
+    },
+    "gun_by_others": {
+      "when": {
+        "all": [
+          { "enters": "big_gun", "who": "west", "at_least": 2 },
+          { "men": "gun_guards", "at_most": 1 },
+          { "not": { "value": "gun_set" } }
+        ]
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "if": { "not": { "value": "gun_set" } },
+          "then": [
+            { "set": "gun_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "gun_goal" },
+            { "talk": "gun_charge" }
+          ]
+        }
+      ]
+    },
+    "gun_shot_up": {
+      "when": { "all": [{ "gone": "gun_carrier" }, { "not": { "value": "gun_set" } }] },
+      "do": [
+        { "set": "alarm", "to": true },
+        {
+          "if": { "not": { "value": "gun_set" } },
+          "then": [
+            { "set": "gun_set", "to": true },
+            { "add": "charges", "by": 1 },
+            { "finish": "gun_goal" },
+            { "talk": "gun_charge" }
+          ]
+        }
+      ]
+    },
+    "the_alarm": {
+      "when": { "value": "alarm" },
+      "do": [
+        {
+          "if": { "not": { "value": "blown" } },
+          "then": [{ "fail": "quiet" }, { "set": "heard_too_soon", "to": true }, { "talk": "bell", "meanwhile": true }]
+        },
+        { "wait": "0:30" },
+        { "send": "reserve" },
+        { "send": "reserve_vehicle" },
+        {
+          "if": { "value": "blown" },
+          "then": [
+            { "order": "reserve", "do": "attack", "place": "boats" },
+            { "order": "reserve_vehicle", "do": "attack", "place": "boats" }
+          ],
+          "else": [
+            { "order": "reserve_vehicle", "do": "hold", "place": "fuel" },
+            {
+              "if": { "not": { "value": "fuel_set" } },
+              "then": [{ "order": "reserve", "do": "attack", "place": "fuel" }],
+              "else": [
+                {
+                  "if": { "not": { "value": "gun_set" } },
+                  "then": [{ "order": "reserve", "do": "attack", "place": "big_gun" }],
+                  "else": [{ "order": "reserve", "do": "attack", "place": "mast" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "a_charge_is_found": {
+      "when": { "all": [{ "value": "charges", "at_least": 1 }, { "not": { "value": "blown" } }] },
+      "stays_true": "4:00",
+      "do": [{ "talk": "found_it" }, { "wait": "0:10" }, { "set": "alarm", "to": true }]
+    },
+    "on_three": {
+      "when": { "value": "charges", "at_least": 3 },
+      "do": [
+        {
+          "wait_until": { "all": [{ "said": "mast_charge" }, { "said": "fuel_charge" }, { "said": "gun_charge" }] },
+          "give_up": "0:20"
+        },
+        { "talk": "on_three" },
+        { "if": { "not": { "value": "alarm" } }, "then": [{ "finish": "quiet" }] },
+        { "set": "blown", "to": true },
+        { "explode": "mast", "size": "large" },
+        { "explode": "fuel", "size": "large" },
+        { "explode": "big_gun", "size": "large" },
+        { "wait": "0:03" },
+        { "set": "alarm", "to": true },
+        { "start": "home" },
+        { "look": "boats" },
+        { "talk": "go_home" },
+        { "send": "pursuit" },
+        { "if": { "alive": "reserve" }, "then": [{ "order": "reserve", "do": "attack", "place": "boats" }] }
+      ]
+    },
+    "all_back": {
+      "when": {
+        "all": [
+          { "value": "blown" },
+          { "started": "home" },
+          { "enters": "boats", "who": "west", "at_least": 1 },
+          { "any": [{ "gone": "team_wren" }, { "enters": "boats", "who": "team_wren", "share": "half" }] },
+          { "any": [{ "gone": "team_mole" }, { "enters": "boats", "who": "team_mole", "share": "half" }] },
+          { "any": [{ "gone": "team_badger" }, { "enters": "boats", "who": "team_badger", "share": "half" }] }
+        ]
+      },
+      "stays_true": "0:06",
+      "do": [{ "use": "row" }]
+    },
+    "boats_wait": {
+      "when": { "after": "4:30", "since": "on_three" },
+      "do": [
+        { "talk": "last_minute" },
+        { "wait": "1:00" },
+        {
+          "if": { "enters": "boats", "who": "west", "at_least": 1 },
+          "then": [{ "use": "row" }],
+          "else": [{ "fail": "home" }, { "end": "lost", "why": "@three.lost.boats" }]
+        }
+      ]
+    },
+    "sunrise": {
+      "when": { "all": [{ "after": "17:00" }, { "not": { "value": "blown" } }] },
+      "do": [{ "end": "lost", "why": "@three.lost.sun" }]
+    }
+  },
+  "own_steps": {
+    "row": {
+      "blanks": {},
+      "do": [
+        { "finish": "home" },
+        { "talk": "away" },
+        {
+          "if": {
+            "all": [
+              { "not": { "value": "heard_too_soon" } },
+              { "not": { "dead": "wren" } },
+              { "not": { "dead": "mole" } },
+              { "not": { "dead": "badger" } }
+            ]
+          },
+          "then": [{ "end": "like_ghosts" }]
+        },
+        { "end": "won", "why": "@three.won" }
+      ]
+    }
+  },
+  "endings": { "like_ghosts": { "result": "won", "title": "@three.end.ghosts.title", "text": "@three.end.ghosts" } }
+}

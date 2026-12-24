@@ -49,7 +49,7 @@ func _ready() -> void:
 		if options.has("assistant"):
 			await _play_with_assistant()
 		return
-	get_tree().create_timer(300.0).timeout.connect(func() -> void:
+	get_tree().create_timer(600.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		_end(1))
 	await _wait(0.2)
@@ -186,17 +186,35 @@ func button(text: String) -> Button:
 	return null
 
 
-func push(text: String) -> bool:
+# A page that was just filled moves for a moment, on a busy computer longer. Nobody would press before it stands still.
+func _standing_still(text: String) -> Button:
 	var found := button(text)
+	for i in 10:
+		var at := found.global_position if found != null else Vector2.INF
+		await get_tree().process_frame
+		await get_tree().process_frame
+		found = button(text)
+		if found != null and found.global_position == at:
+			break
+	return found
+
+
+func push(text: String) -> bool:
+	var found := await _standing_still(text)
 	if found == null or found.disabled:
 		return false
-	# As a person would, scroll to what is further down.
+	# As a person would, scroll to what is further down, and a bit more, because a bar can lie over the lower edge.
 	var above := found.get_parent()
 	while above is Control and not above is ScrollContainer:
 		above = above.get_parent()
 	if above is ScrollContainer:
 		above.ensure_control_visible(found)
 		await _wait(0.05)
+		if is_instance_valid(above) and is_instance_valid(found) and found.get_global_rect().end.y > above.get_global_rect().end.y - 60.0:
+			above.scroll_vertical += 60
+		found = await _standing_still(text)
+		if found == null:
+			return false
 	await click(found.get_global_rect().get_center())
 	await _wait(0.05)
 	return true

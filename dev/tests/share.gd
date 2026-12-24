@@ -4,7 +4,7 @@ extends SceneTree
 # Any script error counts as a failure. Godot's own complaints about damaged .zips are expected.
 
 const HOME := "res://scenario_box/"
-const PACK := "res://scenario_box/examples/last_truck"
+const PACK := "res://scenario_box/examples/cold_engine"
 const HERE := "user://share_test"
 
 class Catcher extends Logger:
@@ -107,10 +107,12 @@ func opened(folder: String) -> RefCounted:
 	return made
 
 
-# A pack of a made-up maker, and its .zip.
+# A pack of a made-up maker, and its .zip. Its map isn't chosen, also once the example has one.
 func made(id: String, version: String, author := "Ann", extra := {}, from := PACK) -> String:
 	var folder := "%s/src/%s-%s-%s/%s" % [HERE, id, version, author, id]
 	copy(from, folder)
+	if from == PACK:
+		change(folder + "/scenarios/cold_engine.json", {"map": {"code": "NOT-CHOSEN-YET", "game": "0.1.261"}})
 	change(folder + "/mod.json", {"id": id, "name": "The " + id, "version": version, "author": author})
 	change(folder + "/pack.json", {"note": version + author}.merged(extra))
 	return folder
@@ -170,9 +172,9 @@ func crc(data: PackedByteArray) -> int:
 
 func plain_pack(id := "camp", under := "camp/") -> Array:
 	var out := []
-	for f in ["mod.json", "pack.json", "scenarios/last_truck.json", "text/en.json"]:
+	for f in ["mod.json", "pack.json", "scenarios/cold_engine.json", "text/en.json"]:
 		var text := FileAccess.get_file_as_string(PACK + "/" + f)
-		out.append([under + f, text.replace("\"id\": \"last_truck\"", "\"id\": \"%s\"" % id)])
+		out.append([under + f, text.replace("\"id\": \"cold_engine\"", "\"id\": \"%s\"" % id)])
 	return out
 
 
@@ -209,7 +211,7 @@ func test_the_file_is_what_the_maker_has() -> void:
 	check(zip.open(path), "it can be read")
 	var names: Array = zip.names.keys()
 	names.sort()
-	same(names, ["camp/CREDITS.txt", "camp/HOW TO INSTALL.txt", "camp/mod.json", "camp/pack.json", "camp/scenarios/last_truck.json", "camp/text/en.json"], "what is in it")
+	same(names, ["camp/CREDITS.txt", "camp/HOW TO INSTALL.txt", "camp/mod.json", "camp/pack.json", "camp/scenarios/cold_engine.json", "camp/text/en.json"], "what is in it")
 	same(zip.bytes("camp/pack.json"), FileAccess.get_file_as_bytes(folder + "/pack.json"), "byte for byte")
 	var usual := ZIPReader.new()
 	check(usual.open(path) == OK and usual.read_file("camp/pack.json") == zip.bytes("camp/pack.json"), "other programs read the same")
@@ -217,7 +219,7 @@ func test_the_file_is_what_the_maker_has() -> void:
 	var s := shelf()
 	var to: String = s.add(s.look([path], [], []).packs[0])
 	var parcels := part("send/parcel.gd")
-	same(parcels.list_of(opened(to), "last_truck").print, parcels.list_of(opened(folder), "last_truck").print, "one fingerprint for maker and player")
+	same(parcels.list_of(opened(to), "cold_engine").print, parcels.list_of(opened(folder), "cold_engine").print, "one fingerprint for maker and player")
 
 
 func test_a_file_that_is_not_allowed_is_not_packed() -> void:
@@ -247,7 +249,7 @@ func test_what_the_maker_hears_before() -> void:
 	change(folder + "/mod.json", {"version": "0.4"})
 	change(folder + "/pack.json", {"changes": {"0.4": "x"}, "needs_box": "0.1"})
 	same(packer().print_of(opened(folder)), before, "another number alone is no change")
-	change(folder + "/scenarios/last_truck.json", {"minutes": 3})
+	change(folder + "/scenarios/cold_engine.json", {"minutes": 3})
 	check(packer().print_of(opened(folder)) != before, "another scenario is")
 
 
@@ -317,7 +319,7 @@ func test_damaged_zips() -> void:
 func test_add_update_go_back_remove() -> void:
 	var s := shelf()
 	var first: Dictionary = s.look([zipped(made("camp", "0.9"))], [], [])
-	same([first.wrong, first.packs.size(), first.packs[0].change, first.packs[0].titles], [[], 1, "new", ["The Last Truck"]], "a new one")
+	same([first.wrong, first.packs.size(), first.packs[0].change, first.packs[0].titles], [[], 1, "new", ["Cold Engine"]], "a new one")
 	var at: String = s.add(first.packs[0])
 	same(at, HERE + "/box/added/camp", "where it lies")
 	same(s.look([zipped(made("camp", "0.9"))], [], []).packs[0].change, "same", "the same once more")
@@ -378,7 +380,7 @@ func test_what_is_missing_or_too_new() -> void:
 	change(folder + "/mod.json", {"depends": ["scenario_box", "winter"]})
 	var pack: Dictionary = s.look([folder], [], []).packs[0]
 	same([pack.newer_box, pack.problems, pack.lacks], ["", [], ["winter"]], "made with a newer Box, and still fine")
-	change(folder + "/scenarios/last_truck.json", {"weather_machine": {"on": true}, "goals": 3})
+	change(folder + "/scenarios/cold_engine.json", {"weather_machine": {"on": true}, "goals": 3})
 	pack = s.look([folder], [], []).packs[0]
 	same(pack.newer_box, "99.0", "made with a newer Box, and it matters")
 	var lib = part("format/library.gd").new()

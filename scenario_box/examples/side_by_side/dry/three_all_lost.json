@@ -1,0 +1,14 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "then": [
+    { "at": "2:00", "kill": "wren_team" },
+    { "at": "2:00", "kill": "wren_snipers" },
+    { "at": "2:00", "kill": "mole_team" },
+    { "at": "2:00", "kill": "mole_raiders" },
+    { "at": "2:00", "kill": "badger_team" },
+    { "at": "2:00", "kill": "badger_rockets" }
+  ],
+  "expect": { "ending": "lost", "within": "5:00" }
+}

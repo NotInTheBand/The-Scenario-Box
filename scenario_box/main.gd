@@ -17,6 +17,7 @@ var store: RefCounted      # what came from other players
 var shelf: RefCounted      # what the player added from a file
 var settings: RefCounted   # what the player has set
 var manager: RefCounted    # the line to our mod manager, which may not be there
+var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
 
 var _parts := {}
@@ -61,6 +62,7 @@ func _mod_init(the_api) -> void:
 	editor.closed.connect(_open_page)
 	walk.told.connect(_walk_told)
 	battle.maps.told.connect(editor.hear)
+	battle.maps.seen.connect(_keep_copy)
 	add_child(editor)
 	# DefiladeSE puts us into the tree only after this, so the window comes from there.
 	api.get_tree().root.files_dropped.connect(_dropped)
@@ -91,7 +93,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd"]:
 		if _part(path) == null:
 			return false
@@ -105,6 +107,7 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	atlas = _part("format/atlas.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
 	settings.open()
@@ -471,6 +474,14 @@ func _edit_said(message: Dictionary) -> void:
 			walk.hear(message)
 		_:
 			walk.hear(message)
+
+
+# The World Editor opens the same map without the game (docs/world-editor.md). A copy that can't be written costs nothing here.
+func _keep_copy(map: Dictionary, survey: Dictionary) -> void:
+	if atlas.map_data == null:
+		atlas.setup(editor.map_data())
+		atlas.sign(str(api.load_json("mod.json", {}).get("version", "")), battle.maps.version())
+	atlas.keep(map, survey)
 
 
 # The maker tries what they have open, saved or not. The editor waits behind the battle, so that everything in it is as they

@@ -1,0 +1,8 @@
+{
+  "scenario": "hold_the_crossroads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "1:10", "kill": "wave_1" }, { "at": "3:00", "kill": "wave_2" }],
+  "expect": { "ending": "won", "ran": ["second_wave", "help_comes"] }
+}

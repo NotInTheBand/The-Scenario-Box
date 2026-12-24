@@ -1,0 +1,591 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@loads.title",
+  "about": "@loads.about",
+  "minutes": 14,
+  "tried_with": [],
+  "needs": [],
+  "note": "An evacuation. Each truck takes one load by standing in a village for 10 seconds, and drops it by standing on the far bank for 5. Villages fall one after the other. Nobody has measured how fast trucks drive, so the times are guesses.",
+  "map": {
+    "code": "A1-0C3T-R1H1W1-F-E",
+    "game": "0.1.261",
+    "works": {
+      "middle_trench_left": { "kind": "trench", "side": "west", "points": [[140, -70], [150, -40], [148, -22]], "facing": 90, "shape": "bays" },
+      "middle_trench_right": { "kind": "trench", "side": "west", "points": [[150, 14], [152, 45], [142, 75]], "facing": 90, "shape": "bays" },
+      "middle_wire": { "kind": "wire", "side": "west", "points": [[190, 18], [194, 60], [184, 95]] }
+    },
+    "country": {
+      "towns": {
+        "middle": { "kind": "town", "at": [0, 0], "radius": 60, "name": "@place.midford", "seed": 31 },
+        "north": { "kind": "town", "at": [60, -330], "radius": 45, "name": "@place.upper_sedge", "seed": 32 },
+        "south": { "kind": "town", "at": [60, 330], "radius": 45, "name": "@place.lower_sedge", "seed": 33 }
+      },
+      "roads": {
+        "bridge_road": { "points": [[0, 0], [-150, 6], [-290, 0], [-430, -4], [-640, 0]] },
+        "north_road": { "points": [[-150, 6], [-110, -150], [-20, -270], [60, -330]] },
+        "south_road": { "points": [[-150, 6], [-110, 150], [-20, 270], [60, 330]] },
+        "east_road": { "points": [[0, 0], [200, -10], [400, 10], [640, 0]] },
+        "north_east_road": { "points": [[60, -330], [260, -340], [640, -370]] },
+        "south_east_road": { "points": [[60, 330], [260, 340], [640, 370]] },
+        "village_road": { "points": [[60, -330], [50, -160], [0, 0], [50, 160], [60, 330]] }
+      },
+      "rivers": { "river": { "points": [[-300, -900], [-310, -400], [-290, 0], [-310, 400], [-300, 900]], "width": 18 } },
+      "plateaus": {},
+      "woods": {
+        "north_wood": {
+          "outline": [[210.4, -233.2], [258.5, -250], [317, -241.6], [330, -180], [314.4, -121.2], [265, -110], [200, -138]],
+          "density": 70
+        },
+        "south_wood": {
+          "outline": [[210.4, 126.8], [258.5, 110], [317, 118.4], [330, 180], [314.4, 238.8], [265, 250], [200, 222]],
+          "density": 70
+        },
+        "far_north_wood": {
+          "outline": [[192, -470.4], [247.5, -480], [315, -475.2], [330, -440], [312, -406.4], [255, -400], [180, -416]],
+          "density": 60
+        },
+        "far_south_wood": {
+          "outline": [[192, 409.6], [247.5, 400], [315, 404.8], [330, 440], [312, 473.6], [255, 480], [180, 464]],
+          "density": 60
+        },
+        "river_wood_north": {
+          "outline": [[-232, -286.8], [-195, -300], [-150, -293.4], [-140, -245], [-152, -198.8], [-190, -190], [-240, -212]],
+          "density": 60
+        },
+        "river_wood_south": {
+          "outline": [[-232, 203.2], [-195, 190], [-150, 196.6], [-140, 245], [-152, 291.2], [-190, 300], [-240, 278]],
+          "density": 60
+        }
+      },
+      "starts": { "west_start": { "at": [-420, 0], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } }
+    }
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": {
+    "driver": {
+      "side": "west",
+      "name": "@loads.driver",
+      "kind": "@kind.character",
+      "person": "tilly",
+      "about": ["@loads.driver.about", "@loads.driver.about2"],
+      "troops": "@loads.driver.troops",
+      "wins": "@loads.wins",
+      "strong": "@loads.driver.strong",
+      "weak": "@loads.driver.weak",
+      "choices": {
+        "fourth": {
+          "name": "@loads.fourth",
+          "value": "fourth",
+          "of": {
+            "truck": { "name": "@loads.fourth.truck", "about": "@loads.fourth.truck.about" },
+            "carrier": { "name": "@loads.fourth.carrier", "about": "@loads.fourth.carrier.about" }
+          }
+        }
+      }
+    },
+    "escort": {
+      "side": "west",
+      "name": "@loads.escort",
+      "kind": "@kind.character",
+      "person": "haddad",
+      "about": "@loads.escort.about",
+      "troops": "@loads.escort.troops",
+      "wins": "@loads.wins",
+      "strong": "@loads.escort.strong",
+      "weak": "@loads.escort.weak",
+      "choices": {
+        "team": {
+          "name": "@loads.team",
+          "value": "team",
+          "of": { "gun": { "name": "@loads.team.gun" }, "rockets": { "name": "@loads.team.rockets" } }
+        }
+      }
+    },
+    "scout": {
+      "side": "west",
+      "name": "@loads.scout",
+      "kind": "@kind.character",
+      "person": "fenn",
+      "about": "@loads.scout.about",
+      "troops": "@loads.scout.troops",
+      "wins": "@loads.wins",
+      "strong": "@loads.scout.strong",
+      "weak": "@loads.scout.weak",
+      "choices": {
+        "support": {
+          "name": "@loads.support",
+          "value": "support",
+          "of": { "snipers": { "name": "@loads.support.snipers" }, "mortar": { "name": "@loads.support.mortar" } }
+        }
+      }
+    }
+  },
+  "values": {
+    "fourth": { "type": "word", "start": "truck", "of": ["truck", "carrier"] },
+    "team": { "type": "word", "start": "gun", "of": ["gun", "rockets"] },
+    "support": { "type": "word", "start": "snipers", "of": ["snipers", "mortar"] },
+    "left_north": { "type": "number", "start": 3, "least": 0, "most": 3 },
+    "left_south": { "type": "number", "start": 3, "least": 0, "most": 3 },
+    "left_middle": { "type": "number", "start": 3, "least": 0, "most": 3 },
+    "saved": { "type": "number", "start": 0, "least": 0, "most": 9 },
+    "aboard": { "type": "number", "start": 0, "least": 0, "most": 4 },
+    "truck_1_full": { "type": "switch", "start": false },
+    "truck_2_full": { "type": "switch", "start": false },
+    "truck_3_full": { "type": "switch", "start": false },
+    "truck_4_full": { "type": "switch", "start": false },
+    "over": { "type": "switch", "start": false }
+  },
+  "places": {
+    "far_bank": { "at": [-420, 0], "radius": 45 },
+    "depot": { "at": [-215, 20], "radius": 30 },
+    "north": { "at": [60, -330], "radius": 50 },
+    "south": { "at": [60, 330], "radius": 50 },
+    "middle": { "at": [0, 0], "radius": 55 },
+    "midford_east": { "at": [125, 40], "radius": 30 },
+    "midford_yard": { "at": [-70, 30], "radius": 25 },
+    "from_north_east": { "at": [430, -350], "radius": 40 },
+    "from_south_east": { "at": [430, 350], "radius": 40 },
+    "from_east": { "at": [470, 20], "radius": 40 },
+    "north_block": { "at": [-95, -175], "radius": 30 },
+    "south_block": { "at": [-95, 175], "radius": 30 },
+    "north_wood_edge": { "at": [170, -180], "radius": 30 },
+    "south_wood_edge": { "at": [170, 180], "radius": 30 },
+    "bridge": { "at": [-290, 0], "radius": 25 }
+  },
+  "groups": {
+    "truck_1": { "side": "west", "units": ["truck"], "at": "depot", "seat": "driver" },
+    "truck_2": { "side": "west", "units": ["truck"], "at": "depot", "seat": "driver" },
+    "truck_3": { "side": "west", "units": ["truck"], "at": "depot", "seat": "driver" },
+    "truck_4": { "side": "west", "units": ["truck"], "at": "depot", "seat": "driver", "with": { "fourth": "truck" } },
+    "carrier": { "side": "west", "units": ["apc"], "at": "depot", "seat": "driver", "with": { "fourth": "carrier" } },
+    "haddad_squad": { "side": "west", "units": ["rifles"], "at": "midford_yard", "seat": "escort", "people": ["haddad"] },
+    "second_squad": { "side": "west", "units": ["rifles"], "at": "midford_east", "seat": "escort" },
+    "haddad_vehicle": { "side": "west", "units": ["ifv"], "at": "midford_yard", "seat": "escort" },
+    "haddad_gun": { "side": "west", "units": ["mg"], "at": "midford_east", "seat": "escort", "with": { "team": "gun" } },
+    "haddad_rockets": { "side": "west", "units": ["at"], "at": "midford_east", "seat": "escort", "with": { "team": "rockets" } },
+    "fenn_scouts": { "side": "west", "units": ["recon"], "at": "north", "seat": "scout", "people": ["fenn"] },
+    "fenn_engineers": { "side": "west", "units": ["engineers"], "at": "south", "seat": "scout" },
+    "fenn_snipers": { "side": "west", "units": ["snipers"], "at": "north", "seat": "scout", "with": { "support": "snipers" } },
+    "fenn_mortar": { "side": "west", "units": ["mortar"], "at": "midford_yard", "seat": "scout", "with": { "support": "mortar" } },
+    "north_attack": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "from_north_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "north" }
+    },
+    "south_attack": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "from_south_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "south" }
+    },
+    "middle_attack": {
+      "side": "east",
+      "units": ["rifles", "rifles"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "middle" }
+    },
+    "middle_armour": { "side": "east", "units": ["ifv"], "at": "from_east", "waits": true, "order": { "do": "attack", "place": "middle" } },
+    "north_ambush": {
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "north_wood_edge",
+      "waits": true,
+      "order": { "do": "attack", "place": "north_block" }
+    },
+    "south_ambush": {
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "south_wood_edge",
+      "waits": true,
+      "order": { "do": "attack", "place": "south_block" }
+    },
+    "rush": {
+      "side": "east",
+      "units": ["apc", "rifles"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "bridge" }
+    }
+  },
+  "lists": { "trucks": ["truck_1", "truck_2", "truck_3", "truck_4"] },
+  "goals": {
+    "five": { "do": "story", "text": "@loads.g.five" },
+    "nine": { "do": "story", "optional": true, "text": "@loads.g.nine" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "warden", "say": "@loads.o1", "by": "radio" },
+        { "who": "tilly", "say": "@loads.o2", "by": "radio" },
+        { "who": "haddad", "say": "@loads.o3", "by": "radio" }
+      ]
+    },
+    "north_soon": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.n1", "by": "radio" }] },
+    "south_soon": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.s1", "by": "radio" }] },
+    "middle_soon": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.mi1", "by": "shout" }] },
+    "north_lost": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.nl", "by": "radio" }] },
+    "south_lost": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.sl", "by": "radio" }] },
+    "middle_lost": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.ml", "by": "radio" }] },
+    "blocks": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.bl", "by": "radio" }] },
+    "north_empty": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.ne", "by": "radio" }] },
+    "south_empty": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.se", "by": "radio" }] },
+    "middle_empty": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.me", "by": "radio" }] },
+    "two_minutes": { "kind": "story", "lines": [{ "who": "warden", "say": "@loads.t1", "by": "radio" }] },
+    "full": { "kind": "battle", "heard_by": "driver", "lines": [{ "who": "tilly", "say": "@loads.full", "by": "near" }] },
+    "boom": { "kind": "story", "lines": [{ "who": "warden", "say": "@loads.boom", "by": "shout" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@loads.title", "sub": "@loads.time" },
+        { "mark": "@loads.m.north", "place": "north" },
+        { "mark": "@loads.m.south", "place": "south" },
+        { "mark": "@loads.m.middle", "place": "middle" },
+        { "mark": "@loads.m.bank", "place": "far_bank" },
+        { "talk": "opening" }
+      ]
+    },
+    "truck_1_loads": {
+      "when": {
+        "all": [
+          { "vehicles": "truck_1", "at_least": 1 },
+          { "not": { "value": "truck_1_full" } },
+          {
+            "any": [
+              { "all": [{ "enters": "north", "who": "truck_1" }, { "value": "left_north", "at_least": 1 }] },
+              { "all": [{ "enters": "south", "who": "truck_1" }, { "value": "left_south", "at_least": 1 }] },
+              { "all": [{ "enters": "middle", "who": "truck_1" }, { "value": "left_middle", "at_least": 1 }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": {
+            "all": [
+              { "enters": "north", "who": "truck_1" },
+              { "value": "left_north", "at_least": 1 },
+              { "not": { "value": "truck_1_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_1_full", "to": true }, { "add": "left_north", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "south", "who": "truck_1" },
+              { "value": "left_south", "at_least": 1 },
+              { "not": { "value": "truck_1_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_1_full", "to": true }, { "add": "left_south", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "middle", "who": "truck_1" },
+              { "value": "left_middle", "at_least": 1 },
+              { "not": { "value": "truck_1_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_1_full", "to": true }, { "add": "left_middle", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        { "talk": "full", "meanwhile": true }
+      ]
+    },
+    "truck_1_unloads": {
+      "when": { "all": [{ "value": "truck_1_full" }, { "enters": "far_bank", "who": "truck_1" }] },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "truck_1_full", "to": false }, { "add": "aboard", "by": -1 }, { "add": "saved", "by": 1 }]
+    },
+    "truck_1_is_lost": {
+      "when": { "all": [{ "gone": "truck_1" }, { "value": "truck_1_full" }] },
+      "do": [{ "set": "truck_1_full", "to": false }, { "add": "aboard", "by": -1 }]
+    },
+    "truck_2_loads": {
+      "when": {
+        "all": [
+          { "vehicles": "truck_2", "at_least": 1 },
+          { "not": { "value": "truck_2_full" } },
+          {
+            "any": [
+              { "all": [{ "enters": "north", "who": "truck_2" }, { "value": "left_north", "at_least": 1 }] },
+              { "all": [{ "enters": "south", "who": "truck_2" }, { "value": "left_south", "at_least": 1 }] },
+              { "all": [{ "enters": "middle", "who": "truck_2" }, { "value": "left_middle", "at_least": 1 }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": {
+            "all": [
+              { "enters": "north", "who": "truck_2" },
+              { "value": "left_north", "at_least": 1 },
+              { "not": { "value": "truck_2_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_2_full", "to": true }, { "add": "left_north", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "south", "who": "truck_2" },
+              { "value": "left_south", "at_least": 1 },
+              { "not": { "value": "truck_2_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_2_full", "to": true }, { "add": "left_south", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "middle", "who": "truck_2" },
+              { "value": "left_middle", "at_least": 1 },
+              { "not": { "value": "truck_2_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_2_full", "to": true }, { "add": "left_middle", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        { "talk": "full", "meanwhile": true }
+      ]
+    },
+    "truck_2_unloads": {
+      "when": { "all": [{ "value": "truck_2_full" }, { "enters": "far_bank", "who": "truck_2" }] },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "truck_2_full", "to": false }, { "add": "aboard", "by": -1 }, { "add": "saved", "by": 1 }]
+    },
+    "truck_2_is_lost": {
+      "when": { "all": [{ "gone": "truck_2" }, { "value": "truck_2_full" }] },
+      "do": [{ "set": "truck_2_full", "to": false }, { "add": "aboard", "by": -1 }]
+    },
+    "truck_3_loads": {
+      "when": {
+        "all": [
+          { "vehicles": "truck_3", "at_least": 1 },
+          { "not": { "value": "truck_3_full" } },
+          {
+            "any": [
+              { "all": [{ "enters": "north", "who": "truck_3" }, { "value": "left_north", "at_least": 1 }] },
+              { "all": [{ "enters": "south", "who": "truck_3" }, { "value": "left_south", "at_least": 1 }] },
+              { "all": [{ "enters": "middle", "who": "truck_3" }, { "value": "left_middle", "at_least": 1 }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": {
+            "all": [
+              { "enters": "north", "who": "truck_3" },
+              { "value": "left_north", "at_least": 1 },
+              { "not": { "value": "truck_3_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_3_full", "to": true }, { "add": "left_north", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "south", "who": "truck_3" },
+              { "value": "left_south", "at_least": 1 },
+              { "not": { "value": "truck_3_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_3_full", "to": true }, { "add": "left_south", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "middle", "who": "truck_3" },
+              { "value": "left_middle", "at_least": 1 },
+              { "not": { "value": "truck_3_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_3_full", "to": true }, { "add": "left_middle", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        { "talk": "full", "meanwhile": true }
+      ]
+    },
+    "truck_3_unloads": {
+      "when": { "all": [{ "value": "truck_3_full" }, { "enters": "far_bank", "who": "truck_3" }] },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "truck_3_full", "to": false }, { "add": "aboard", "by": -1 }, { "add": "saved", "by": 1 }]
+    },
+    "truck_3_is_lost": {
+      "when": { "all": [{ "gone": "truck_3" }, { "value": "truck_3_full" }] },
+      "do": [{ "set": "truck_3_full", "to": false }, { "add": "aboard", "by": -1 }]
+    },
+    "truck_4_loads": {
+      "when": {
+        "all": [
+          { "vehicles": "truck_4", "at_least": 1 },
+          { "not": { "value": "truck_4_full" } },
+          {
+            "any": [
+              { "all": [{ "enters": "north", "who": "truck_4" }, { "value": "left_north", "at_least": 1 }] },
+              { "all": [{ "enters": "south", "who": "truck_4" }, { "value": "left_south", "at_least": 1 }] },
+              { "all": [{ "enters": "middle", "who": "truck_4" }, { "value": "left_middle", "at_least": 1 }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": {
+            "all": [
+              { "enters": "north", "who": "truck_4" },
+              { "value": "left_north", "at_least": 1 },
+              { "not": { "value": "truck_4_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_4_full", "to": true }, { "add": "left_north", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "south", "who": "truck_4" },
+              { "value": "left_south", "at_least": 1 },
+              { "not": { "value": "truck_4_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_4_full", "to": true }, { "add": "left_south", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        {
+          "if": {
+            "all": [
+              { "enters": "middle", "who": "truck_4" },
+              { "value": "left_middle", "at_least": 1 },
+              { "not": { "value": "truck_4_full" } }
+            ]
+          },
+          "then": [{ "set": "truck_4_full", "to": true }, { "add": "left_middle", "by": -1 }, { "add": "aboard", "by": 1 }]
+        },
+        { "talk": "full", "meanwhile": true }
+      ]
+    },
+    "truck_4_unloads": {
+      "when": { "all": [{ "value": "truck_4_full" }, { "enters": "far_bank", "who": "truck_4" }] },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "truck_4_full", "to": false }, { "add": "aboard", "by": -1 }, { "add": "saved", "by": 1 }]
+    },
+    "truck_4_is_lost": {
+      "when": { "all": [{ "gone": "truck_4" }, { "value": "truck_4_full" }] },
+      "do": [{ "set": "truck_4_full", "to": false }, { "add": "aboard", "by": -1 }]
+    },
+    "north_is_empty": {
+      "when": { "all": [{ "value": "left_north", "at_most": 0 }, { "not": { "holds": "north", "side": "east" } }] },
+      "do": [{ "talk": "north_empty" }]
+    },
+    "south_is_empty": {
+      "when": { "all": [{ "value": "left_south", "at_most": 0 }, { "not": { "holds": "south", "side": "east" } }] },
+      "do": [{ "talk": "south_empty" }]
+    },
+    "middle_is_empty": {
+      "when": { "all": [{ "value": "left_middle", "at_most": 0 }, { "not": { "holds": "middle", "side": "east" } }] },
+      "do": [{ "talk": "middle_empty" }]
+    },
+    "saved_3": { "when": { "value": "saved", "at_least": 3 }, "do": [{ "card": "@loads.k3" }] },
+    "saved_5": { "when": { "value": "saved", "at_least": 5 }, "do": [{ "card": "@loads.k5" }, { "finish": "five" }] },
+    "saved_7": { "when": { "value": "saved", "at_least": 7 }, "do": [{ "card": "@loads.k7" }] },
+    "north_begins": { "when": { "after": "1:30" }, "do": [{ "talk": "north_soon", "meanwhile": true }, { "send": "north_attack" }] },
+    "south_begins": { "when": { "after": "4:00" }, "do": [{ "talk": "south_soon", "meanwhile": true }, { "send": "south_attack" }] },
+    "ambushes": {
+      "when": { "after": "5:30" },
+      "do": [
+        { "send": "north_ambush" },
+        { "talk": "blocks", "meanwhile": true },
+        { "wait": "1:30" },
+        { "send": "south_ambush" }
+      ]
+    },
+    "middle_begins": {
+      "when": { "after": "7:00" },
+      "do": [
+        { "talk": "middle_soon", "meanwhile": true },
+        { "send": "middle_attack" },
+        { "wait": "0:30" },
+        { "send": "middle_armour" }
+      ]
+    },
+    "they_go_for_the_bridge": { "when": { "after": "10:00" }, "do": [{ "send": "rush" }] },
+    "north_falls": {
+      "when": { "holds": "north", "side": "east" },
+      "stays_true": "0:20",
+      "do": [
+        {
+          "if": { "value": "left_north", "at_least": 1 },
+          "then": [{ "set": "left_north", "to": 0 }, { "talk": "north_lost" }]
+        },
+        { "event": "north_is_empty", "on": false },
+        { "order": "north_attack", "do": "attack", "place": "middle" }
+      ]
+    },
+    "south_falls": {
+      "when": { "holds": "south", "side": "east" },
+      "stays_true": "0:20",
+      "do": [
+        {
+          "if": { "value": "left_south", "at_least": 1 },
+          "then": [{ "set": "left_south", "to": 0 }, { "talk": "south_lost" }]
+        },
+        { "event": "south_is_empty", "on": false },
+        { "order": "south_attack", "do": "attack", "place": "middle" }
+      ]
+    },
+    "middle_falls": {
+      "when": { "holds": "middle", "side": "east" },
+      "stays_true": "0:20",
+      "do": [
+        {
+          "if": { "value": "left_middle", "at_least": 1 },
+          "then": [{ "set": "left_middle", "to": 0 }, { "talk": "middle_lost" }]
+        },
+        { "event": "middle_is_empty", "on": false },
+        { "order": "middle_attack", "do": "attack", "place": "bridge" },
+        { "order": "middle_armour", "do": "attack", "place": "bridge" }
+      ]
+    },
+    "two_minutes": { "when": { "after": "11:00" }, "do": [{ "talk": "two_minutes" }] },
+    "time_is_up": { "when": { "after": "13:00" }, "do": [{ "set": "over", "to": true }] },
+    "nobody_left_to_fetch": {
+      "when": { "is": "=left_north + left_south + left_middle + aboard == 0" },
+      "stays_true": "0:05",
+      "do": [{ "set": "over", "to": true }]
+    },
+    "no_trucks_left": { "when": { "gone": "trucks" }, "stays_true": "0:08", "do": [{ "set": "over", "to": true }] },
+    "the_bridge_goes_up": {
+      "when": { "value": "over" },
+      "do": [
+        { "talk": "boom" },
+        { "explode": "bridge", "size": "large" },
+        { "wait": "0:03" },
+        { "if": { "value": "saved", "at_least": 9 }, "then": [{ "finish": "nine" }, { "end": "all_nine" }] },
+        { "if": { "value": "saved", "at_least": 5 }, "then": [{ "end": "won", "why": "@loads.won" }] },
+        { "fail": "five" },
+        { "end": "lost", "why": "@loads.lost" }
+      ]
+    }
+  },
+  "endings": { "all_nine": { "result": "won", "title": "@loads.end.nine.title", "text": "@loads.end.nine" } }
+}

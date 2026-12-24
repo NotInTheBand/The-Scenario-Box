@@ -1,0 +1,8 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "too_quiet", "ran": ["it_is_over"] }
+}

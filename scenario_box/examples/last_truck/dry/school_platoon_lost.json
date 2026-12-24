@@ -1,0 +1,8 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [{ "at": "2:00", "kill": "rifles_1" }, { "at": "2:00", "kill": "rifles_2" }, { "at": "2:00", "kill": "gunners" }],
+  "expect": { "ending": "lost", "ran": ["platoon_lost"] }
+}

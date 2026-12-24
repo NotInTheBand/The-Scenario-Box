@@ -68,7 +68,7 @@ var _has := {}            # what `_can` was asked: list of names -> whether they
 var _generals := []
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
-var _falling := []        # shells still to come: {at: battle time, place, size}
+var _falling := []        # artillery under way: {from, gap, left, next, place, radius, size}. Each shell is thrown when it is due
 
 
 func game() -> Node:
@@ -342,6 +342,11 @@ static func able(units: Array) -> Array:
 	return out
 
 
+## Whether this man lies wounded and could still be helped up.
+static func may_get_up(u) -> bool:
+	return is_instance_valid(u) and not u.is_queued_for_deletion() and is_man(u) and u.downed and not u.dead and not u.surrendered
+
+
 static func is_man(u) -> bool:
 	return "brain" in u
 
@@ -582,9 +587,14 @@ func step(budget_us := 1000) -> void:
 	for general in _generals:
 		if is_instance_valid(general):
 			general.idle_step(budget_us)
-	while not _falling.is_empty() and clock() >= _falling[0].at:
-		var x: Dictionary = _falling.pop_front()
-		_drop(x.place, x.size)
+	var now := clock()
+	for x in _falling:
+		while x.left > 0 and now >= x.next:
+			var away: Vector2 = Vector2.from_angle(randf() * TAU) * x.radius * sqrt(randf())
+			_drop(x.place + Vector3(away.x, 0.0, away.y), x.size)
+			_next_shell(x)
+	if _falling.any(func(x): return x.left <= 0):
+		_falling = _falling.filter(func(x): return x.left > 0)
 
 
 # --- Fire and smoke ----------------------------------------------------------------------------
@@ -597,11 +607,18 @@ func explode(at: Vector3, size: String) -> void:
 ## Shells all over the place, for this long. Gives the battle time when the last one has landed.
 func shell(at: Vector3, radius: float, size: String, seconds: float) -> float:
 	var gap: float = {"small": 1.5, "medium": 2.5, "large": 4.0}.get(size, 2.5)
-	for i in maxi(1, int(seconds / gap)):
-		var away := Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		_falling.append({"at": clock() + i * gap + randf() * minf(gap, seconds) * 0.5, "place": at + Vector3(away.x, 0.0, away.y), "size": size})
-	_falling.sort_custom(func(a, b): return a.at < b.at)
-	return clock() + maxf(seconds, _falling.back().at - clock()) + 2.0
+	var x := {"from": clock(), "gap": gap, "left": maxi(1, int(seconds / gap)) + 1, "next": 0.0, "late": minf(gap, seconds) * 0.5,
+		"place": at, "radius": radius, "size": size}
+	_next_shell(x)
+	_falling.append(x)
+	return clock() + seconds + 2.0
+
+
+# When the one after this comes: at even times, each a little late.
+func _next_shell(x: Dictionary) -> void:
+	x.left -= 1
+	x.next = x.from + randf() * x.late
+	x.from += x.gap
 
 
 func _drop(at: Vector3, size: String) -> void:

@@ -600,3 +600,19 @@ class BoxSign extends Control:
 		_side([back, right, Vector2(92, 40), Vector2(60, 26)], tone.darkened(0.12))
 		_side([left, front, Vector2(39, 78), Vector2(5, 63)], tone.lightened(0.28))
 		_side([front, right, Vector2(95, 63), Vector2(61, 78)], tone.lightened(0.12))
+
+
+## Easy, normal and hard side by side. Picking one marks it at once and calls `picked` with its name.
+func levels(all: Array, now: String, picked: Callable) -> HFlowContainer:
+	var made := flow()
+	for one: String in all:
+		var b := chip(say("level." + one), one == now)
+		b.set_meta("level", one)
+		b.pressed.connect(func() -> void:
+			for other: Button in made.get_children():
+				var on: bool = other == b
+				other.text = (("✓  " if on else "") + say("level." + other.get_meta("level"))).to_upper()
+				light_chip(other, on)
+			picked.call(one))
+		made.add_child(b)
+	return made

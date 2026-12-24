@@ -102,6 +102,13 @@ func _menu_and_page() -> void:
 	await _wait(0.1)
 	_check("what only didn't start is chosen, says why, and can be tried again", screens._page._chosen == 2 and _shows("Leave the lobby or match first.") and not _button("page.play").disabled)
 	await _shot("4b-page-stopped")
+	_check("normal at first", _shows(words["level.normal_help"]))
+	await _press("level.hard")
+	_check("a click makes it hard, for the next time too", screens._page.level == "hard" and screens.settings.value("difficulty") == "hard" and _shows(words["level.hard_help"]))
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	await _key(KEY_ENTER)
+	_check("and the keys make it easy", screens.settings.value("difficulty") == "easy" and _shows(words["level.easy_help"]) and screens.page_is_open())
 	said.clear()
 	await _press("page.play")
 	_check("trying again", said == [{m = "start", pack = "box_examples", scenario = "stand"}] and not screens._entries[2].has("stopped"))
@@ -918,13 +925,13 @@ func _hostile() -> void:
 func _entries() -> Array:
 	var bridge := {road = {path = [[-420, 190], [-250, 150], [-120, 40], [40, -20], [210, -40], [430, -170]]}, bridge = {at = [40, -20], radius = 45}, ridge = {at = [250, -210], radius = 70}, farm = {at = [-260, 110], radius = 38}}
 	return [
-		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", minutes = 15, players = [1, 2],
+		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", levels = ["easy", "normal", "hard"], minutes = 15, players = [1, 2],
 			about = "One platoon, one bridge, one night. A convoy with wounded men has to be across before it gets light, and the other side knows it too.",
 			plan = {id = "crossing", side = "west", places = bridge, goals = ["bridge"], groups = {a = {side = "west", at = "farm"}, b = {side = "west", at = "farm"}, c = {side = "west", at = "farm"}, d = {side = "east", at = "bridge"}}}},
-		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",
+		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", levels = ["easy", "normal", "hard"], minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",
 			plan = {id = "ambush", side = "west", places = {road = {path = [[0, 300], [60, 100], [20, -80], [120, -300]]}, wood = {at = [-90, 40], radius = 60}, bend = {at = [55, 90], radius = 40}}, goals = ["bend"], groups = {a = {side = "west", at = "wood"}, b = {side = "west", at = "wood"}}},
-			progress = {won = true, times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
-		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
+			progress = {won = true, level = "hard", times = 4, best = 252.0, endings = [{title = "Nobody got through", seen = true}, {title = "One truck escaped", seen = true}, {title = "?", seen = false}]}},
+		{pack = "box_examples", scenario = "stand", group = "Examples", title = "Last stand", levels = ["easy", "normal", "hard"], minutes = 8, players = [1], about = "Twelve men and a trench.", plan = {id = "stand", side = "west", places = {trench = {at = [0, 0], radius = 60}}, goals = ["trench"], groups = {a = {side = "west", at = "trench"}}}, progress = {won = false, times = 1}},
 		{pack = "box_examples", scenario = "convoy", group = "Examples", title = "Convoy", minutes = 10, players = [1], about = "Six trucks, one road.", plan = {id = "convoy"}},
 		{pack = "night", scenario = "one", group = "From others", title = "Night Bridge", minutes = 20, players = [1, 2], about = "Take the crossing before dawn and hold it.", plan = {id = "night"}, mods = ["Winter Vehicles"], lacks = ["Winter Vehicles"],
 			problems = ["It needs the mod \"Winter Vehicles\", which isn't installed or is turned off.", "It was made for a newer Scenario Box. Yours is 0.1, it needs 0.2."]},

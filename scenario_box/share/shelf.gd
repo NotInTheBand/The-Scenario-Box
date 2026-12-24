@@ -17,6 +17,7 @@ const MOST_CARD := 64 * 1024        # of mod.json
 const MOST_PLAIN := 256 * 1024      # of a text that only lies beside the scenario
 const MOST_NEWS := 5
 const MOST_WAITING := 20
+const MOST_NEEDS := 50              # mods that one can ask for
 
 var load_part: Callable             # "format/reader.gd" -> script
 var words_list := {}
@@ -44,7 +45,7 @@ static func card_from(raw: PackedByteArray) -> Dictionary:
 			if mod.get(key) is String:
 				out[key] = mod[key].left(80).strip_edges()
 		if mod.get("depends") is Array:
-			out.needs = mod.depends.filter(func(x): return x is String and x != "scenario_box").slice(0, 20)
+			out.needs = mod.depends.slice(0, MOST_NEEDS).filter(func(x): return x is String and x != "scenario_box")
 	return out
 
 

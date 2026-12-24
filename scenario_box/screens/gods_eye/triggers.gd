@@ -12,7 +12,7 @@ const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
 const FEW := 12                               # triggers in each list, before somebody asks for all
-const ORDERS := ["attack", "move", "hold", "search", "stop"]
+const ORDERS := ["attack", "move", "hold", "search", "patrol", "stop"]
 const MOST := 60                             # rows of the list, and names to choose from
 ## Kinds of blanks that take a group, and whether a whole side will do.
 const UNITS := {"group": false, "groups": false, "group_or_side": true, "who": true}
@@ -141,6 +141,8 @@ func picked(at: Array, who: Array) -> void:
 	if UNITS.has(_spot_kind):
 		if not who.is_empty():
 			_fill_blank(who[0])
+	elif _spot_kind == "place" and not who.is_empty() and _spot.begins_with("do.") and not _spot.ends_with(".at"):
+		_fill_blank(quick.NEAR + who[0])       # a click on units means them, not the ground under them
 	elif _spot_kind == "place" and at.size() == 2:
 		var was = _value()
 		var spot := [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
@@ -567,6 +569,8 @@ func _shown(bit: Dictionary) -> String:
 # What people read for a name in a sentence. The mission's own names come from the mode's picture.
 func _name_of(kind: String, value) -> String:
 	if value is String:
+		if value.begins_with(quick.NEAR):
+			return look.say("eye.trigger.near", {"who": kit.group_name(value.trim_prefix(quick.NEAR))})
 		if kit.picture.get("groups", {}).has(value):
 			return kit.group_name(value)
 		if kit.picture.get("sides", {}).has(value):

@@ -1531,6 +1531,7 @@
   "eye.trigger.fewer": "Show fewer",
   "eye.trigger.silence": "Silence",
   "eye.trigger.nobody_waits": "Everybody whom the scenario had waiting is there already. Take \"Reinforcements\" for others.",
+  "eye.trigger.near": "where {who} is",
   "eye.trigger.about": "Of the chosen units",
   "eye.trigger.others": "Your other triggers",
   "eye.trigger.lead": "Whose word goes first",

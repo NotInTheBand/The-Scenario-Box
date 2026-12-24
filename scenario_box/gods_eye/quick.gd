@@ -5,6 +5,7 @@ extends RefCounted
 ## It knows no window and no battle.
 
 const THEM := "$them"
+const NEAR := "$near:"          # with a group behind it: wherever that group is then
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {
@@ -198,8 +199,9 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 		if _has(step, "$where_they_are"):
 			with.get_or_add("places", {})["new_near"] = {"around": center, "radius": 40}
 			step = _put(step, "$where_they_are", "new_near")
+		step = _near(step, with)
 		_add(do, step, with, groups, again, led, draft.get("lead", true))
-	var event := {"when": when, "do": do}
+	var event := {"when": _near(when, with), "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
 	var out := {"a": "trigger", "event": event}
@@ -208,6 +210,16 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 	if name != "":
 		out["name"] = name
 	return out
+
+
+# A place that moves with a group is one of the scenario. Two of the same group share it.
+static func _near(entry: Dictionary, with: Dictionary) -> Dictionary:
+	for key in entry:
+		if entry[key] is String and entry[key].begins_with(NEAR):
+			var n: String = "new_near_" + entry[key].trim_prefix(NEAR)
+			with.get_or_add("places", {})[n] = {"around": entry[key].trim_prefix(NEAR), "radius": 40}
+			entry[key] = n
+	return entry
 
 
 static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictionary, again: bool, led: Array, lead: bool) -> void:
@@ -273,8 +285,8 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 			var p: Dictionary = places[entry[key]]
 			if p.get("at") is Array and p.at.size() == 2 and not p.has("name"):
 				entry[key] = p.at + [p.get("radius", 30)]
-			elif p.get("around") is String and p.around == center:
-				entry[key] = "$where_they_are"
+			elif p.get("around") is String and not p.has("name"):
+				entry[key] = "$where_they_are" if center is String and p.around == center and not is_same(entry, draft.when) else NEAR + p.around
 	return draft
 
 

@@ -3,28 +3,32 @@ extends CanvasLayer
 ## change holds at once, also for this sheet itself. Up and Down choose a row, Left and Right change it, Escape closes.
 
 signal closed
+signal report
 
 ## One row for each setting: its key in settings.gd, and the values in order. The words are in text/en.json:
 ## "options.<key>", "options.<key>.about", and for each value "options.<key>.<value>", or else "options.percent",
 ## "options.yes" and "options.no". `hidden` is on what nothing listens to yet.
 const ROWS := [
+	{"key": "language", "of": ["auto"]},            # and those there are
 	{"key": "text_size", "of": [100, 115, 130, 150]},
 	{"key": "contrast", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
 	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},
-	{"key": "subtitles", "of": [true, false], "hidden": true},
-	{"key": "voices", "of": [0, 25, 50, 75, 100], "hidden": true},
-	{"key": "music", "of": [0, 25, 50, 70, 100], "hidden": true},
+	{"key": "subtitles", "of": [true, false]},
+	{"key": "voices", "of": [0, 25, 50, 75, 100]},
+	{"key": "music", "of": [0, 25, 50, 70, 100]},
 ]
-
-const EDGE := 40                  # room above and below the sheet
 
 var look: RefCounted
 var settings: RefCounted
 
+const EDGE := 40                  # above and below the sheet
+const BESIDE := 460.0             # values wider than this stand below their words
+
 var _middle: MarginContainer
-var _scroll: ScrollContainer
+var _scroll: ScrollContainer      # around the rows, for large text and long words
+var _all: VBoxContainer           # the rows in it
 var _rows := []                   # for each row its buttons
 var _close: Button
 
@@ -56,21 +60,19 @@ func fill(at := "") -> void:
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
-	# Title and Close stay where they are. Only the rows scroll, if the text is large or the window low.
 	_scroll = look.scroll()
 	all.add_child(_scroll)
-	var rows: VBoxContainer = look.column(18)
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var room := MarginContainer.new()          # so that the frame around the focus isn't cut off
-	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side in ["left", "right", "top", "bottom"]:
-		room.add_theme_constant_override("margin_" + side, 4)
-	room.add_child(rows)
-	_scroll.add_child(room)
+	_all = look.column(18)
+	_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_all.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
+	_scroll.add_child(_all)
 	for row in ROWS:
-		if not row.get("hidden", false):
-			rows.add_child(_row(row))
-	room.minimum_size_changed.connect(_fit)
+		if row.key == "language":
+			# Nothing to choose as long as there is only one.
+			if look.language != null and look.language.all().size() > 1:
+				_all.add_child(_row({"key": "language", "of": ["auto"] + look.language.all().keys()}))
+		elif not row.get("hidden", false):
+			_all.add_child(_row(row))
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)
@@ -79,35 +81,42 @@ func fill(at := "") -> void:
 	var keys: Label = look.paragraph(look.say("options.keys"), 2, 13, look.FAINT, 500)
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(keys)
+	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var copy: Button = look.button(look.say("care.copy"))
+	copy.tooltip_text = look.say("care.copy.about")
+	copy.pressed.connect(func() -> void:
+		report.emit()
+		copy.text = look.say("care.copied").to_upper())
+	foot.add_child(copy)
 	_rows.append([_close])
 	var first := 0
 	for i in _rows.size() - 1:
 		if _rows[i][0].get_meta("key") == at:
 			first = i
-	_fit.call_deferred()
+	_fit()
 	_go_to.call_deferred(first)
 
 
-# As high as the rows, as far as the window has room.
+# As high as the rows need, but never higher than the window.
 func _fit() -> void:
-	if not is_inside_tree() or _middle.get_child_count() == 0 or not is_instance_valid(_scroll):
+	if not is_inside_tree() or not is_instance_valid(_scroll):
 		return
-	_scroll.custom_minimum_size.y = 0.0
-	var rest: float = _middle.get_child(0).get_combined_minimum_size().y
-	var room: float = get_viewport().get_visible_rect().size.y - 2.0 * EDGE - rest
-	_scroll.custom_minimum_size.y = clampf(_scroll.get_child(0).get_combined_minimum_size().y, 60.0, maxf(room, 60.0))
+	var pane: Control = _middle.get_child(0)
+	var rest := pane.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var room := get_viewport().get_visible_rect().size.y - 2 * EDGE - rest
+	_scroll.custom_minimum_size.y = maxf(80.0, minf(_all.get_combined_minimum_size().y, room))
 
 
 func _row(row: Dictionary) -> Control:
-	# Many values go below the words, or these would have no room at large text.
-	var both: BoxContainer = look.row(28) if row.of.size() <= 5 else look.column(8)
+	var both := BoxContainer.new()
+	both.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var words: VBoxContainer = look.column(2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.add_child(look.paragraph(look.say("options." + row.key), 2, 17, look.INK, 600))
 	words.add_child(look.paragraph(look.say("options.%s.about" % row.key), 4, 14, look.SOFT))
 	both.add_child(words)
-	var values: HBoxContainer = look.row(6)
+	var values: Container = look.flow()
 	values.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	both.add_child(values)
 	var buttons := []
@@ -121,10 +130,24 @@ func _row(row: Dictionary) -> Control:
 		values.add_child(made)
 		buttons.append(made)
 	_rows.append(buttons)
+	both.ready.connect(_stand.bind(both, values, buttons))
 	return both
 
 
+# Side by side as long as the words keep enough room.
+func _stand(both: BoxContainer, values: Control, buttons: Array) -> void:
+	var wide := 6.0 * (buttons.size() - 1)
+	for b: Button in buttons:
+		wide += ceilf(b.get_combined_minimum_size().x)
+	both.vertical = wide > BESIDE
+	both.add_theme_constant_override("separation", 8 if both.vertical else 28)
+	if not both.vertical:
+		values.custom_minimum_size.x = wide
+
+
 func _name_of(key: String, value) -> String:
+	if key == "language" and value != "auto":
+		return look.plain(look.language.all().get(value, value), 30)
 	var own := "options.%s.%s" % [key, value]
 	if look.words.has(own):
 		return look.say(own)
@@ -141,6 +164,8 @@ func _go_to(row: int) -> void:
 	if row >= 0 and row < _rows.size() and is_inside_tree():
 		var on: Array = _rows[row].filter(func(b: Button) -> bool: return b.get_meta("on", false))
 		(on[0] if not on.is_empty() else _rows[row][0]).grab_focus()
+		if _scroll.is_ancestor_of(_rows[row][0]):
+			_scroll.ensure_control_visible(_rows[row][0].get_parent().get_parent())      # with its words, too
 
 
 func _row_with_focus() -> int:

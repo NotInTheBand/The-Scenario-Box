@@ -28,6 +28,7 @@ func _ready() -> void:
 	at = OS.get_cache_dir().path_join("scenario-box-editor-tries-%d" % OS.get_process_id())
 	var words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	var list = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json")))
+	list["box_version"] = "0.1.0"
 	if options.has("soon"):
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
@@ -86,7 +87,7 @@ func _take_off_soon(value: Variant) -> void:
 
 
 func _end(code: int) -> void:
-	for folder in ["mine", "kept", "pieces", "strange", "assistant"]:
+	for folder in ["mine", "kept", "pieces", "strange", "assistant", "shared"]:
 		_empty(at.path_join(folder))
 	DirAccess.remove_absolute(at)
 	get_tree().quit(code)
@@ -185,47 +186,58 @@ func button(text: String) -> Button:
 	return null
 
 
+## The check runs a moment after a change, and the lines with what it found move the rest of a page. A person sees that and
+## aims anew. A try that aimed just before would press beside the button.
+func still() -> void:
+	for i in 40:
+		if editor.window._wait_check < 0.0:
+			break
+		await _wait(0.05)
+
+
 func push(text: String) -> bool:
-	var found: Button = null
-	# A page that was just filled moves for a moment, on a busy computer longer, and the check may fill it once more. Nobody
-	# would press before the button stands still where it can be seen.
-	for i in 20:
-		await _checked()
-		var now := button(text)
-		if now != null and now == found and _in_sight(now):
-			var at := now.global_position
-			await get_tree().process_frame
-			await get_tree().process_frame
-			if button(text) == now and now.global_position == at:
-				break
-		found = now
+	await still()
+	var found := button(text)
+	# A page that was just filled moves for a moment, on a busy computer longer. Nobody would press before it stands still.
+	for i in 10:
+		var at := found.global_position if found != null else Vector2.INF
 		await get_tree().process_frame
 		await get_tree().process_frame
-	found = button(text)
+		found = button(text)
+		if found != null and found.global_position == at:
+			break
 	if found == null or found.disabled:
 		return false
-	await click(found.get_global_rect().get_center())
+	# As a person would, scroll to what is further down. What the check finds can push it on, up to the moment of the press.
+	for i in 10:
+		var above := found.get_parent()
+		while above is Control and not above is ScrollContainer:
+			above = above.get_parent()
+		if above is ScrollContainer:
+			above.ensure_control_visible(found)
+			await _wait(0.05)
+			# And a bit more, because a bar can lie over the lower edge.
+			if is_instance_valid(found) and found.get_global_rect().end.y > above.get_global_rect().end.y - 60.0:
+				above.scroll_vertical += 60
+				await _wait(0.05)
+		if not is_instance_valid(found):
+			found = button(text)
+			if found == null:
+				return false
+			continue
+		var aim := found.get_global_rect().get_center()
+		await move_to(aim)
+		var still := button(text)
+		if still == null:
+			return false
+		if still == found and found.get_global_rect().get_center().is_equal_approx(aim) and (not above is ScrollContainer or above.get_global_rect().has_point(aim)):
+			break
+		found = still
+	var there := found.get_global_rect().get_center()
+	await press(there, true)
+	await press(there, false)
 	await _wait(0.05)
 	return true
-
-
-# The check comes a moment after a change. What it finds stands above the buttons, so they move down.
-func _checked() -> void:
-	for i in 100:
-		if editor == null or editor.window == null or editor.window._wait_check < 0.0:
-			return
-		await _wait(0.02)
-
-
-# As a person would, scroll to what is further down.
-func _in_sight(found: Button) -> bool:
-	var above := found.get_parent()
-	while above is Control and not above is ScrollContainer:
-		above = above.get_parent()
-	if not above is ScrollContainer or above.get_global_rect().has_point(found.get_global_rect().get_center()):
-		return true
-	above.ensure_control_visible(found)
-	return false
 
 
 func shot(name: String) -> void:

@@ -251,17 +251,19 @@ func test_a_hostile_script_is_read_quickly() -> void:
 		"a long sum": "a = 1" + " + 1".repeat(50000), "a long or": "event(\"a\", { when = dead(\"x\")" + " or dead(\"x\")".repeat(20000) + ", run = function(e) end })",
 		"many nots": "a = " + "not ".repeat(50000) + "true", "brackets": "a = " + "(".repeat(50000), "a sum of sums": "a = " + ("(1" + " + 1".repeat(140) + ") + ").repeat(300) + "1",
 		"a long text": "a = \"" + "x\\n".repeat(200000) + "\"", "a long name": "a = b" + ".b".repeat(120000), "nothing but signs": "a = " + "- ".repeat(490000)}
+	# Seconds on the computer that pace.gd was measured on, and more on a slower one, such as GitHub's with Windows.
+	var slowness: float = maxf(load("res://dev/tests/pace.gd").slowness(), 1.0)
 	for n in texts:
 		var from := Time.get_ticks_msec()
 		var got: Dictionary = scripter().read(texts[n])
 		var took := Time.get_ticks_msec() - from
 		print("  %s: %d ms" % [n, took])
-		check(took < 4000, "%s took %d ms" % [n, took])
+		check(took < 4000 * slowness, "%s took %d ms" % [n, took])
 		if n in ["a long name", "nothing but signs"]:
 			check(got.found.size() == 1 and got.found[0].text.contains("too long"), "%s: %s" % [n, str(got.found).left(200)])
 		if n == "a long text":
 			from = Time.get_ticks_msec()
-			check(scripter().read(scripter().write(got))["values"].a.start == "x\n".repeat(200000) and Time.get_ticks_msec() - from < 8000, "written and read again")
+			check(scripter().read(scripter().write(got))["values"].a.start == "x\n".repeat(200000) and Time.get_ticks_msec() - from < 8000 * slowness, "written and read again")
 		check(got.found.is_empty() == (n in ["30,000 entries", "a long text"]) and got.found.size() <= 100, "%s: %d mistakes" % [n, got.found.size()])
 
 

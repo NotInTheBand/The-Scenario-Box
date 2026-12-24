@@ -10,7 +10,11 @@ signal opened
 const LOOK_EVERY := 0.5
 
 var get_game: Callable
-var text := "Scenarios"
+var text := "Scenarios":
+	set(to):
+		text = to
+		if is_instance_valid(_button):
+			_button.text = to.to_upper()
 var works := false
 
 var _button: Button

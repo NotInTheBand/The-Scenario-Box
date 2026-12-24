@@ -7,7 +7,7 @@ signal changed(key: String)
 const FILE := "user://scenario_box/settings.json"
 const MOST := 64 * 1024               # bytes of the file
 
-## Every setting: what it is at first, and what it may be, as a list in `of` or from `least` to `most`.
+## Every setting: what it is at first, and what it may be, as a list in `of` or from `least` to `most`. A list holds up to `words` names.
 const KNOWN := {
 	"text_size": {"first": 100, "of": [100, 115, 130, 150]},          # percent
 	"contrast": {"first": false},
@@ -17,6 +17,8 @@ const KNOWN := {
 	"voices": {"first": 100, "least": 0, "most": 100},                # percent
 	"music": {"first": 70, "least": 0, "most": 100},
 	"subtitles": {"first": true},
+	"eye_first_steps": {"first": true},                               # Gods Eye View still shows what to try first
+	"eye_favourites": {"first": [], "words": 24},                     # units that stand first there: at most this many short names
 	"eye_key": {"first": "auto", "of": ["auto", "F5", "F6", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
 }
 
@@ -66,6 +68,8 @@ static func is_good(key: String, to) -> bool:
 	var known: Dictionary = KNOWN[key]
 	if known.first is bool:
 		return to is bool
+	if known.first is Array:
+		return to is Array and to.size() <= known.words and to.all(func(w) -> bool: return w is String and w.length() <= 60)
 	if known.first is String:
 		return to is String and to in known.of
 	if not (to is int or to is float) or to != floorf(to):

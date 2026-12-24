@@ -194,7 +194,10 @@ func _add_eye() -> void:
 		eye.queue_free()
 		eye = null
 		return
+	if eye.rights != null:
+		eye.rights.online = online
 	eye.log_line.connect(api.log_info)
+	online.watch(eye)
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return
@@ -223,12 +226,19 @@ func _eye_key() -> String:
 
 # Before the game hears of the key, but not while somebody writes.
 func _input(event: InputEvent) -> void:
-	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near():
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near() and not online.is_guest():
 		return
-	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
+	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open():
 		return
+	if _playing.has("guest"):
+		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
-	eye.toggle()
+	if not eye.is_open() and eye.rights != null:
+		var may: Dictionary = eye.rights.now()
+		if not may.on and may.get("can_ask", false):
+			screens.offer_eye(may.why)
+			return
+	eye.toggle(event.shift_pressed)
 
 
 # --- Our mod manager ---------------------------------------------------------------------------
@@ -260,6 +270,8 @@ func _online_window(message: Dictionary) -> void:
 	if message.m == "lobbies":
 		manager.tell_lobbies(message.list)
 	screens.tell_together(message)
+	if message.m == "room" and online.is_playing():
+		screens.tell_eye(message.view.eye, message.view.role == "host")
 
 
 # --- The page ----------------------------------------------------------------------------------
@@ -385,6 +397,9 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+		"keep_work":
+			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
+			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
 		"tips":
 			manager.want_tips(message.on)
 		"look_at":
@@ -398,7 +413,7 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				settings.put("difficulty", message.level)
 			online.hear(message.merged({"level": settings.value("difficulty")}))
@@ -516,6 +531,10 @@ func _told(message: Dictionary) -> void:
 	# A try from the editor is no progress.
 	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
+	# The host may have ended it from above. The closing screen waits until that is written down, too.
+	if message.m == "end" and eye != null and eye.is_busy():
+		_told.call_deferred(message)
+		return
 	var own := {}
 	match message.m:
 		"loading":
@@ -531,11 +550,18 @@ func _told(message: Dictionary) -> void:
 			# A try from the editor is no progress. The closing screen comes all the same.
 			if not _playing.has("test"):
 				own = _remember(message)
+			# Everybody reads what the host changed from above. Only the host can keep it.
+			if eye != null and eye.keep != null and eye.keep.has_work():
+				message = message.duplicate()
+				message["above"] = eye.keep.lines()
+				own["keep"] = true
 		"left":
 			_left(message)
 		"problem":
 			_problem(message)
 			return
+	if message.m == "end" and _was_helped():
+		message = message.merged({"helped": true})
 	if not online.pass_on(message, str(_playing.get("seat", ""))):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
@@ -580,9 +606,12 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dicti
 
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
+	screens.eye_key = _eye_key()
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
+	if not alone:
+		online.show_again()
 
 
 func _unit_names() -> Dictionary:
@@ -660,6 +689,7 @@ func _open_together() -> void:
 	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
 	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
+	screens.eye_key = _eye_key()
 	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why, _lobby_picture)
 	online.show_again()
 
@@ -700,10 +730,15 @@ func _said_online(message: Dictionary) -> bool:
 		match message.m:
 			"answer":
 				online.choose(int(message.ask), int(message.choice))
+			"call":
+				online.call_for(str(message.call))
 			"leave":
 				online.leave_match()
 			"put_back":
 				return false
+		return true
+	if message.m == "eye_ask":
+		screens.eye_asked(online.ask_eye([]))
 		return true
 	# The others would have to go through the loading once more. So "again" leads back to the lobby, where the host starts it.
 	if message.m == "again" and _playing.has("others"):

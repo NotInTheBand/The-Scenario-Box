@@ -261,7 +261,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 		else:
 			mission.put_in(trigger, spot, value)
 		if and_next:
-			next_blank(step), not bit.field in must, window.blanks_for(bit.kind))
+			next_blank(step), not bit.field in must, window.blanks_for(bit.kind), str(bit.field))
 
 
 func chip_rect(spot: String, chip: Variant = null) -> Rect2:

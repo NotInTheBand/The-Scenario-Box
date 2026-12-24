@@ -24,19 +24,23 @@ const LIST := {
 	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},
 	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
-	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null"}},
+	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null", "with": "entries?"}},
 	"place_mark": {"part": "story", "may": "triggers", "with": {"name": "name?", "place": "data_or_null"}},
+	"goal": {"part": "story", "may": "messages", "with": {"name": "name?", "goal": "data_or_null"}},
 	"run": {"part": "story", "may": "triggers", "with": {"event": "name"}},
 	"stop": {"part": "story", "may": "triggers", "with": {"event": "name"}},
 	"listen": {"part": "story", "may": "triggers", "with": {"event": "name", "on": "bool"}},
-	"do": {"part": "story", "may": "", "with": {"steps": "steps"}},
-	"say": {"part": "story", "may": "messages", "with": {"text": "text", "to": "text?", "how": "name?", "seconds": "number?"}},
+	"do": {"part": "story", "may": "", "with": {"steps": "steps", "with": "entries?"}},
+	"say": {"part": "story", "may": "messages", "with": {"text": "text", "to": "text?", "how": "name?", "seconds": "number?", "from": "text?"}},
 	"keep": {"part": "keep", "may": "", "with": {"how": "name", "title": "text?"}},
 	"time": {"part": "", "may": "", "with": {"paused": "bool"}},
 	"many": {"part": "", "may": "", "with": {"actions": "actions", "text": "text?"}},
 }
 const RIGHTS := ["units", "control", "triggers", "effects", "messages"]
 const OWNERS := ["player", "ai", "story", "frozen"]
+## What an action may bring along that its trigger or steps need.
+## Each with the right it needs. "" for none of its own.
+const ENTRIES := {"groups": "units", "places": "", "goals": "triggers", "talks": "messages", "people": "messages", "values": "triggers"}
 ## The right that a step needs, by its word. Every other step needs "triggers".
 const STEPS := {
 	"explode": "effects", "fire": "effects", "smoke": "effects",
@@ -83,6 +87,9 @@ static func rights_for(action: Dictionary) -> Array:
 		_:
 			if LIST[action.a].may != "":
 				out[LIST[action.a].may] = true
+	for part in action.get("with", {}):
+		if ENTRIES[part] != "":
+			out[ENTRIES[part]] = true
 	return out.keys()
 
 
@@ -137,6 +144,8 @@ static func _fits(v, kind: String) -> bool:
 			return v is Array and v.size() <= 20 and v.all(func(x): return _fits(x, "name"))
 		"data":
 			return v is Dictionary or v is Array
+		"entries":
+			return v is Dictionary and v.keys().all(func(part): return part in ENTRIES and v[part] is Dictionary and v[part].values().all(func(x): return x == null or x is Dictionary))
 		"data_or_null":
 			return v == null or v is Dictionary
 		"steps":

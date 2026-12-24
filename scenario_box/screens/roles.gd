@@ -105,6 +105,9 @@ func person(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 		for a in c.of:
 			if a.answer == s.picks.get(c.choice):
 				facts.append(a.name)
+	var eye: String = win.eye.of_person(v, who)
+	if eye != "":
+		facts.append(eye)
 	if who.get("wish", "") != "":
 		facts.append(look.say("together.would_like", {"role": who.wish}))
 	elif s.get("kept", false) and v.role == "host":

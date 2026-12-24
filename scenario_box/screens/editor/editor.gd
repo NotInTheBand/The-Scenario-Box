@@ -5,7 +5,7 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "view_3d", "hand", "desk", "files", "details", "picker", "window",
+const FILES := ["parts", "symbols", "map_view", "view_3d", "overview", "hand", "desk", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "first_steps"]
 
 var look: RefCounted

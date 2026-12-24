@@ -120,6 +120,9 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+var _overview: Control           # overview.gd, the small map in the walk view
+var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
+var _with_overview: Button               # pressed while that is wanted
 var _panels: Button              # pressed while the panels are there
 var _fit: Button
 var _land_note: Control
@@ -325,6 +328,24 @@ func _make_middle() -> Control:
 	hand.look = look
 	hand.symbols = symbols
 
+	_overview = scripts.overview.new()
+	var small: Control = scripts.map_view.new()
+	small.look = look
+	small.symbols = symbols
+	small.map_data = desk.map_data
+	small.things = desk.things
+	_overview.setup(look, symbols, small, field_view.where)
+	_overview.visible = false
+	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
+	stage.add_child(_overview)
+	stage.resized.connect(func() -> void:
+		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
+		_overview.size = Vector2(wide, wide)
+		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
+		if _overview_wish == null:
+			_with_overview.set_pressed_no_signal(stage.size.x >= 800.0 and stage.size.y >= 450.0)
+			_show_field.call_deferred())
+
 	_side_box = parts.sheet("all")
 	_side_box.position = Vector2(12, 12)
 	stage.add_child(_side_box)
@@ -390,6 +411,10 @@ func _make_middle() -> Control:
 	row.add_child(grid)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
+	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
+		_overview_wish = on
+		_show_field(), _say("foot.overview_tip"))
+	row.add_child(_with_overview)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
@@ -608,6 +633,7 @@ func _process(seconds: float) -> void:
 		_things_dirty = false
 		_mark_chosen()
 		view.refresh()
+		_overview.refresh()
 		if not hand.busy() and not _is_pressing():
 			_fill_mission()
 			_fill_layers()
@@ -1693,6 +1719,7 @@ func _mark_chosen() -> void:
 		if mission.part_of(id) == "people":
 			view.chosen[mission.group_with(mission.name_of(id))] = true
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 
 
 func _chosen_changed() -> void:
@@ -2598,6 +2625,7 @@ func play_it() -> void:
 # Back from the battle, or it never began.
 func _played(message: Dictionary) -> void:
 	if str(message.get("text", "")) != "":
+		_walk_next = false
 		ask_people(_say("play.failed"), str(message.text), [[_say("close"), Callable()]])
 		return
 	played = true
@@ -2610,9 +2638,18 @@ func _played(message: Dictionary) -> void:
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
 	refresh_all()
 	toast(text, 10.0)
+	if _walk_next:
+		_walk_next = false
+		_told_after = text
+		_start_walk()
 
 ## "Play it" was pressed in the walk view.
 var _play_next := false
+
+## The battle began there, so it leads back there, with this said once more.
+var _walk_next := false
+var _told_after := ""
+var _looked := {}                # what the walk view showed when it was left
 
 ## Was it tried since it was opened?
 var played := false
@@ -2639,7 +2676,11 @@ func _start_walk() -> void:
 	_built = {}
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
-	said.emit({"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0})
+	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
+	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
+	if _looked.get("centre") == view.centre:
+		message.merge(_looked.picture, true)
+	said.emit(message)
 
 
 func _set_mode(now: String) -> void:
@@ -2662,7 +2703,14 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
+	_with_overview.visible = mode == "walking"
+	_overview.map.survey = view.survey
+	_overview.map.half = view.half
+	_overview.map.work = desk.work
+	_overview.visible = mode == "walking" and _with_overview.button_pressed and desk.edits != null
+	_overview.refresh()
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
 
 
@@ -2701,6 +2749,9 @@ func hear(message: Dictionary) -> void:
 		"walking":
 			_set_mode("walking")
 			_tell_tool()
+			if _told_after != "":
+				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
+				_told_after = ""
 			said.emit({"m": "chosen", "ids": desk.chosen.duplicate() if desk.work == "map" else []})
 			_show_field()
 		"built":
@@ -2720,6 +2771,10 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
+				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				for n in ["away", "tilt"]:
+					if message.has(n):
+						_looked.picture[n] = message[n]
 			desk.forget()
 			refresh_all()
 			var play_now := _play_next
@@ -2727,7 +2782,9 @@ func hear(message: Dictionary) -> void:
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now:
+				_walk_next = true
 				play_it()
+				_walk_next = _walk_next and _sheet == null
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

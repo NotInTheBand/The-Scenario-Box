@@ -222,6 +222,8 @@
   "map.foot.grid": "Grid",
   "map.foot.grid_tip": "New points go to whole 5 metres. Hold Alt to turn this around.",
   "map.foot.fit": "Show the whole map",
+  "map.foot.overview": "Overview",
+  "map.foot.overview_tip": "The whole map, small. Click or pull on it to fly there.",
   "map.foot.panels": "Panels",
   "map.foot.panels_tip": "Lists and tools beside the map. H hides and shows them.",
   "map.problems.none": "No problems",

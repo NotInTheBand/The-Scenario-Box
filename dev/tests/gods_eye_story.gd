@@ -45,6 +45,7 @@ class Battle:
 		_later.clear()
 	func group(n): return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func inside(_n, _p): return 0
+	func time() -> float: return story._m.t
 	func side_inside(_n, _p): return 0
 	func person(_n): return "well"
 	func run(seconds: float) -> void:
@@ -639,6 +640,41 @@ func test_a_text_is_never_a_place() -> void:
 	check(did.ok, did.get("why", ""))
 	var event: Dictionary = o[0].scenario().events[did.made[0]]
 	same([event.when.called, event["do"][0].card], ["near:guards", "near:guards"], "what was written")
+
+
+func test_what_went_off_is_told_once() -> void:
+	var o := begun()
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var heard := []
+	var run := func(seconds: float) -> void:
+		for i in roundi(seconds * 2):
+			o[1].run(0.5)
+			var went: Dictionary = o[0].went_off()
+			if not went.is_empty():
+				heard.append([snappedf(o[1].time(), 0.5), went.text])
+	run.call(1.0)
+	same(heard, [], "nothing of the mission's own")
+	var from: float = o[1].time()
+	act(o, quick.action({"when": {"in": "0:05"}, "do": [{"card": "Wave"}], "again": "0:10"}, {}))
+	run.call(4.0)
+	same(heard, [], "the minute before isn't it")
+	run.call(30.0)
+	same(heard.size(), 1, "once, not with every wave: %s" % [heard])
+	check(absf(heard[0][0] - from - 5.0) < 1.1 and heard[0][1].contains("Wave"), str(heard))
+	run.call(40.0)
+	same(heard.size(), 2, "and again after a minute")
+	heard.clear()
+	var did := act(o, quick.action({"when": {"half": "guards"}, "do": [{"order": "guards", "do": "attack", "place": "bridge"}], "again": null}, {}))
+	run.call(1.0)
+	act(o, {"a": "run", "event": did.made[0]})
+	run.call(2.0)
+	same(heard, [], "whoever pressed knows it")
+	did = act(o, quick.action({"when": {"half": "guards"}, "do": [{"order": "guards", "do": "attack", "place": "bridge"}], "again": null}, {}))
+	run.call(1.0)
+	o[1].men["guards"] = 2
+	o[1].run(1.0)
+	var went: Dictionary = o[0].went_off()
+	check(went.get("text", "").contains("half") and went.who.has("guards"), "who it is about: %s" % went)
 
 
 func test_what_is_gone_has_no_name() -> void:

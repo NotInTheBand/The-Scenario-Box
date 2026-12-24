@@ -296,6 +296,7 @@ func call_for(what: String) -> void:
 func battle_over() -> void:
 	story.end()
 	eye.end()
+	lobby.close_match()
 	if is_host():
 		room.match_over()
 

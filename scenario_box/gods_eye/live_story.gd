@@ -29,6 +29,8 @@ var _count := 0
 var _tell
 var _tell_ours                          # the same with the words of quick.gd, for what the host made
 var _mentions
+var _went_off := {}              # trigger of the host -> {known, quiet}: how often it had happened when the host last heard of it
+const AGAIN_AFTER := 60.0        # seconds before the host hears once more of one that goes on repeating
 var _told := {}                  # event -> its sentence, as long as it is the same
 
 
@@ -296,6 +298,7 @@ func _steer(action: Dictionary) -> Dictionary:
 		"run":
 			var why: String = _engine.live_run(n)
 			battle.nudge()
+			went_off(true)
 			return _answer(why, [], null, "Set off: %s" % _begun(said))
 		"stop":
 			var why: String = _engine.live_stop(n)
@@ -428,6 +431,33 @@ func _menu_of(step) -> String:
 	return str(about.get("menu", word))
 
 
+## What went off since the last look, without the host's own press: {"text", "who"} for a note, or {}. `who` has the names of
+## the units and places it is about. `quietly` only counts, for as long as the host isn't there to read it.
+func went_off(quietly := false) -> Dictionary:
+	if not _is_ready():
+		return {}
+	var now: float = battle.time()
+	var these := []
+	for one in _engine.live_events():
+		if not one.live:
+			continue
+		var steps = _raw.get("events", {}).get(one.event, {}).get("do")
+		var count: int = one.runs
+		# "In a minute" begins at once with its minute.
+		if one.running and one.get("at_step", 0) <= 1 and one.get("waits", "") == "time" and steps is Array and not steps.is_empty() and steps[0] is Dictionary and steps[0].has("wait"):
+			count -= 1
+		var last: Dictionary = _went_off.get_or_add(one.event, {"known": count, "quiet": -INF})
+		if count > last.known and not quietly and now >= last.quiet:
+			these.append(one.event)
+			last.quiet = now + AGAIN_AFTER
+		last.known = maxi(count, 0)
+	if these.is_empty():
+		return {}
+	var event: Dictionary = _raw.events[these[0]]
+	return {"text": "Went off: %s" % _begun(_title("events." + these[0])) + (" and %d more" % (these.size() - 1) if these.size() > 1 else ""),
+		"who": _named_in([event.get("do"), event.get("when")])}
+
+
 func _named_in(x) -> Array:
 	if x is Dictionary:
 		x = x.values()
@@ -480,6 +510,7 @@ func _is_ready() -> bool:
 		_brought = {}
 		_before = null
 		_told = {}
+		_went_off = {}
 	if battle.is_adopted():
 		_take_in()
 	return true

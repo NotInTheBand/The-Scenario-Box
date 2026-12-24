@@ -332,7 +332,7 @@ func drop_dry_run(called: String) -> void:
 # "Hold the village!" becomes hold_the_village, or hold_the_village_2 when there is one.
 func _free_name(title: String) -> String:
 	var plain := ""
-	for c in title.to_lower().left(40):
+	for c in title.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").left(40):
 		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
 	while plain.contains("__"):
 		plain = plain.replace("__", "_")

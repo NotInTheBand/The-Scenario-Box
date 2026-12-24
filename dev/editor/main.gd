@@ -33,6 +33,13 @@ func _ready() -> void:
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
 	look.words = words
+	if options.has("language"):
+		var language: RefCounted = _part("format/language.gd").new()
+		language.own = at.path_join("no_translations")
+		language.setup(words, box.path_join("text"))
+		language.use(options.language)
+		look.words = language.words
+		look.language = language
 	game = preload("res://made_up_game.gd").new()
 	add_child(game)
 	editor = _part("screens/editor/editor.gd").new()

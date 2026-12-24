@@ -319,7 +319,19 @@ func hear(message: Dictionary) -> void:
 				_made = message.made if how != "arrive" else message.made.slice(0, 1)      # the men, not what they ride in
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
-			_tell({"ok": false, "text": message.get("text", "")})
+			_tell({"ok": false, "text": message.get("text", ""), "go": _way_to(message.get("who", [])), "good": message.get("good", false)})
+
+
+# What leads the camera to the first of these units or places that is on the battlefield, or {}.
+func _way_to(names: Array) -> Dictionary:
+	for n in names:
+		var g = picture.get("groups", {}).get(n)
+		if g is Dictionary and g.get("at") is Array and int(g.get("men", 0)) + int(g.get("vehicles", 0)) > 0:
+			return {"m": "go", "who": [n]}
+		var p = picture.get("places", {}).get(n)
+		if p is Dictionary and p.get("at") is Array and p.at.size() > 1:
+			return {"m": "go", "at": [p.at[0], p.at[-1]]}
+	return {}
 
 
 func _show_all() -> void:

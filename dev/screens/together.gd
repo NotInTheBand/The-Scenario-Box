@@ -466,7 +466,7 @@ func _eye_in_battle() -> void:
 	_check("and gone afterwards", not _shows("Mira is using Gods Eye View"))
 	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
 	screens.tell_eye(asked, false)
-	screens.tell(words["eye.not_yours"])
+	screens.tell_briefly(words["eye.not_yours"])
 	await _shot("27-eye-asked")
 	_check("what is said meanwhile stands below the question", apart.call())
 	_check("and right below it", screens._talk._notice.get_global_rect().position.y - screens._eye._box.get_global_rect().end.y < 20.0)

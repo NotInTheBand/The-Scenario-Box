@@ -396,6 +396,7 @@ func end_scenario() -> void:
 	_briefing = null
 	pause(false)
 	_said_so_far = []
+	_goes_on = false
 	_asked = {}
 	_play = {}
 	sound.let_go()

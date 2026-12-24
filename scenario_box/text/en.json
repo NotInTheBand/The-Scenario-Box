@@ -363,7 +363,7 @@
   "map.hint.copy": "Click to place it, with Shift to place several. R turns, M mirrors, Esc stops.",
   "map.hint.walking_mission": "Drag groups and areas to move them, the round mark turns them. W A S D and the right mouse button move the camera.",
   "map.hint.walking_land": "Click a line to change it, or take something from the left and draw it on the ground. W A S D and the right mouse button move the camera.",
-  "map.hint.walking": "Move with W A S D, look around with the right mouse button. Esc goes back to the map.",
+  "map.hint.walking": "Click to choose, drag for several. W A S D and the right mouse button move the camera. Esc goes back.",
   "map.hint.no_house": "There is no building of the map here.",
   "map.hint.full": "There is no more room: {layer} can have at most {most}.",
   "map.hint.ramps": "A plateau can have at most {most} ramps.",

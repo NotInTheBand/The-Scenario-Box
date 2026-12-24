@@ -48,6 +48,7 @@ var _tool := {}                  # {"layer", "kind", "fields"}, or {} for choosi
 var _line := PackedVector2Array()     # the line being drawn
 var _chosen := []
 var _drag := {}                  # what the left button holds
+var _frame: Control              # while a frame is drawn
 var _look := {}                  # what the right button holds
 var _mouse := Vector2.ZERO
 var _inside := false             # the mouse is over the map, not over the window
@@ -135,7 +136,10 @@ func drop() -> bool:
 	if not _line.is_empty():
 		_line.clear()
 		return true
-	if _drag.has("moved") and _drag.moved:
+	if _drag.has("moved") and (_drag.moved or _drag.has("placed")):
+		if _drag.what == "frame":
+			_end_frame()
+			return true
 		_drag = {}
 		edits.cancel()
 		return true
@@ -563,6 +567,7 @@ func _grab(more: bool) -> void:
 	if _over == "":
 		if not more:
 			_choose([])
+		_drag = {"what": "frame", "from": _mouse, "moved": false}
 		return
 	var ids: Array = edits.with_parts([_over])
 	if more:
@@ -584,13 +589,20 @@ func _pull() -> void:
 	if _drag.is_empty():
 		return
 	if not _drag.moved:
-		if _mouse.distance_to(_drag.from) <= CLICK:
+		if _mouse.distance_to(_drag.from) <= (CLICK * 4.0 if _drag.has("placed") else CLICK):
 			return
 		_drag.moved = true
-		edits.begin()
+		if _drag.what == "frame":
+			_begin_frame()
+			return
+		if not _drag.has("placed"):
+			edits.begin()
 		if _drag.what == "new":
 			edits.add_point(_drag.id, _drag.i, _drag.last)
 			_drag.what = "point"
+	if _drag.what == "frame":
+		_frame.queue_redraw()
+		return
 	var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.project_ray_normal(_mouse))
 	if hit == Vector3.INF:
 		return
@@ -608,14 +620,57 @@ func _pull() -> void:
 	_drag.last = p
 
 
+# A frame drawn from empty ground chooses everything in it, as on the flat map.
+func _begin_frame() -> void:
+	var sheet := CanvasLayer.new()
+	var made := Control.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	made.draw.connect(func() -> void:
+		var box := Rect2(_drag.get("from", _mouse), Vector2.ZERO).expand(_mouse)
+		made.draw_rect(box, Color(CHOSEN, 0.12))
+		made.draw_rect(box, CHOSEN, false, 1.5))
+	sheet.add_child(made)
+	add_child(sheet)
+	_frame = made
+
+
+func _end_frame() -> Rect2:
+	var box := Rect2(_drag.from, Vector2.ZERO).expand(_mouse)
+	_drag = {}
+	if is_instance_valid(_frame):
+		_frame.get_parent().queue_free()
+	_frame = null
+	return box
+
+
+func _choose_in(box: Rect2) -> void:
+	var found := []
+	for layer in ["works", "buildings", "changes", "craters"]:
+		for id in edits.ids(layer):
+			var at: Vector3 = _marks.on_ground(map_data.middle_of(layer, edits.entry(id)))
+			if not id in _chosen and not _is_locked(id) and not _eye.is_position_behind(at) and box.has_point(_eye.unproject_position(at)):
+				found.append(id)
+	if not found.is_empty():
+		_choose(_chosen + found)
+
+
 func _let_go() -> void:
-	if _drag.get("moved", false):
+	if _drag.get("what") == "frame":
+		var moved: bool = _drag.moved
+		var box := _end_frame()
+		if moved:
+			_choose_in(box)
+		return
+	if _drag.get("moved", false) or _drag.has("placed"):
 		_drag = {}
 		edits.finish()
 	_drag = {}
 
 
 func _stop_drag() -> void:
+	if _drag.get("what") == "frame":
+		_end_frame()
 	_let_go()
 	_look = {}
 	_middle_at = Vector2.INF
@@ -660,7 +715,7 @@ func _put(double: bool) -> void:
 		told.emit({"m": "problem", "text": "Go back to the map to draw this."})
 		return
 	if map_data.shape_of(_tool.layer, e) != "line":
-		return _add(e)
+		return _place(e)
 	if _line.size() > 1 and (double or _line[0].distance_to(_at) < _pixels(10.0)):
 		if not double:
 			_line.append(_line[0])        # back at its beginning: a ring
@@ -680,6 +735,21 @@ func _finish_line() -> void:
 	var e := _in_hand()
 	_line.clear()
 	_add(e)
+
+
+# What has a front looks to where the button is pulled before it's let go. Both together are one step of undo.
+func _place(e: Dictionary) -> void:
+	if not e.has("facing"):
+		return _add(e)
+	edits.begin()
+	var before := _chosen
+	_chosen = []
+	_add(e)
+	if _chosen.size() == 1:
+		_drag = {"what": "turn", "id": _chosen[0], "from": _mouse, "last": _at, "moved": false, "placed": true}
+	else:
+		_chosen = before
+		edits.cancel()
 
 
 func _add(e: Dictionary) -> void:

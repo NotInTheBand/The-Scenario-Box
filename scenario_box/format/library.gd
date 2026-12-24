@@ -41,7 +41,8 @@ func began(id: String, scenario: String) -> bool:
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
 ## `level`: the difficulty, or "" if the scenario has only one.
-func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "") -> bool:
+## `helped`: Gods Eye View was used. Such a win counts, but never beats an earlier time.
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "", helped := false) -> bool:
 	return _change(id, scenario, func(p: Dictionary) -> void:
 		p.times = int(p.times) + 1
 		if not ending in p.endings:
@@ -49,20 +50,20 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 		if won:
 			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
 				p["level"] = level
-			p.best = seconds if not p.won or seconds < float(p.best) else float(p.best)
+			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
 			p.won = true)
 
 
 ## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
 ## `best` is missing if it was never won, `before` if it wasn't won before this battle.
-func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float) -> Dictionary:
+func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float, helped := false) -> Dictionary:
 	_read_progress()
 	var p: Dictionary = _progress.get(id + "/" + scenario, {"won": false, "best": 0.0, "endings": []})
 	var out := {"new_best": false, "endings": []}
 	if p.won:
 		out["before"] = float(p.best)
 		out["best"] = float(p.best)
-	if won:
+	if won and not (helped and p.won):
 		out["new_best"] = p.won and seconds < float(p.best)
 		out["best"] = minf(seconds, float(p.best)) if p.won else seconds
 	var s: Dictionary = reader.scenarios.get(scenario, {})

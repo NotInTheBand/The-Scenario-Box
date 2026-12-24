@@ -17,6 +17,7 @@ const KNOWN := {
 	"voices": {"first": 100, "least": 0, "most": 100},                # percent
 	"music": {"first": 70, "least": 0, "most": 100},
 	"subtitles": {"first": true},
+	"eye_key": {"first": "F7", "of": ["F5", "F6", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it
 }
 
 var file := FILE

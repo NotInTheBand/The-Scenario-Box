@@ -15,6 +15,8 @@ var library: RefCounted
 var online: Node           # playing together
 var store: RefCounted      # what came from other players
 var settings: RefCounted   # what the player has set
+var eye: Node              # Gods Eye View: the host changes the running battle
+var eye_screen: Node       # its screen
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var words_list := {}
 
@@ -60,6 +62,7 @@ func _mod_init(the_api) -> void:
 	walk.told.connect(_walk_told)
 	battle.maps.told.connect(editor.hear)
 	add_child(editor)
+	_add_eye()
 	set_process(true)
 
 
@@ -70,6 +73,8 @@ func _mod_unload() -> void:
 	if not is_processing() or api.get_se().get("_shutting_down") == true:
 		return
 	set_process(false)
+	if eye != null:
+		eye.let_go()
 	online.let_go()
 	battle.let_go()
 	walk.let_go()
@@ -130,7 +135,7 @@ func _pace() -> float:
 
 func _part(path: String) -> GDScript:
 	if not _parts.has(path):
-		_parts[path] = api.load_script(path)
+		_parts[path] = api.load_script(path) if FileAccess.file_exists(api.mod_dir.path_join(path)) else null
 	return _parts[path]
 
 
@@ -169,6 +174,45 @@ func _make_room() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY and is_processing() and not menu.works:
 		menu.open()
+
+
+# --- Gods Eye View -----------------------------------------------------------------------------
+
+# Without it everything else works as before.
+func _add_eye() -> void:
+	var script := _part("gods_eye/mode.gd")
+	if script == null:
+		return
+	eye = script.new()
+	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not api.is_online_mp()
+	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {}).get("side", "")
+	eye.settings = settings
+	add_child(eye)
+	if not eye.setup(_part, battle, words_list):
+		eye.queue_free()
+		eye = null
+		return
+	if eye.rights != null:
+		eye.rights.online = online
+	eye.log_line.connect(api.log_info)
+	var panel := _part("screens/gods_eye/panel.gd")
+	if panel == null:
+		return
+	eye_screen = panel.new()
+	add_child(eye_screen)
+	eye_screen.setup(eye, screens.look)
+	eye_screen.said.connect(eye.hear)
+	eye.told.connect(eye_screen.show_message)
+
+
+# Before the game hears of the key, but not while somebody writes.
+func _input(event: InputEvent) -> void:
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or battle.is_ != battle.Is.RUNNING:
+		return
+	if OS.get_keycode_string(event.keycode) != settings.value("eye_key") or battle.field.pause_menu_is_open() or _playing.has("guest"):
+		return
+	get_viewport().set_input_as_handled()
+	eye.toggle()
 
 
 # --- Our mod manager ---------------------------------------------------------------------------
@@ -473,18 +517,22 @@ func _told(message: Dictionary) -> void:
 		api.log_info("The screens don't know the message \"%s\"." % message.m)
 
 
+func _was_helped() -> bool:
+	return eye != null and eye.used
+
+
 # Writes the result down. Gives what the closing screen says besides, only on this player's screen: the others have a record of their own.
 func _remember(message: Dictionary) -> Dictionary:
 	var mine: Array = screens.how_it_ended(message)
 	var id: String = library.id_of(_playing.pack)
-	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds))}
+	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds), _was_helped())}
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries)
 	if not _next.is_empty():
 		own["next"] = _next.title
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {})))
 	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
-	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level):
+	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
 

@@ -293,6 +293,10 @@ func ended() -> bool:
 	return _m.get("end") != null
 
 
+func seat_is_taken(seat: String) -> bool:
+	return _m.get("seats", {}).get(seat) == "player"
+
+
 ## Everything an empty screen needs to show the present state.
 func picture() -> Array:
 	var list := []

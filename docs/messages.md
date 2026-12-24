@@ -28,7 +28,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 ```gdscript
 engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "host": "assault", "chosen": {"brings": "medic"}, "pace": 1.0, "test": false}
 engine.hear(message)      # from the game layer or the screens; kept until the next tick
-engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
+engine.tick(seconds)      # battle time since the last tick. Paused: don't call it, except with 0 to have a change by the host carried out at once
 engine.for_game()         # Array of orders since the last call, oldest first
 engine.for_screens()      # Array of what to show since the last call, oldest first
 engine.picture()          # Array that brings an empty screen up to date: after loading, or for someone who joins late

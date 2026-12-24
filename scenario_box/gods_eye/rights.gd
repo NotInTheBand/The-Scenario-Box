@@ -7,8 +7,14 @@ extends RefCounted
 const PARTS := ["units", "control", "triggers", "effects", "messages"]     # as in words.json, "gods_eye"
 
 var scenario_now := Callable()       # () -> the scenario that is being played, or {}
+var alone := func() -> bool: return true     # nobody else is in this battle
 var online                           # online/online.gd, or null
 var skirmish                         # gods_eye/skirmish.gd, once a battle that isn't ours is the stage
+
+
+func setup(mode) -> void:
+	scenario_now = mode.battle.scenario
+	alone = func() -> bool: return mode.alone.call()
 
 
 ## What a scenario lets the host do. Left out: everything, because then a maker needs to know nothing of it.
@@ -35,6 +41,9 @@ func now() -> Dictionary:
 		out.why = there.why
 		out.can_ask = there.can_ask and not may.is_empty()
 		may = may.filter(func(p): return p in there.may)
+	elif not alone.call():
+		out.alone = false
+		out.why = "Gods Eye View needs the consent of everybody in this match."
 	if out.why == "" and may.is_empty():
 		out.why = "The maker of this scenario doesn't want Gods Eye View in it."
 	elif out.why == "":

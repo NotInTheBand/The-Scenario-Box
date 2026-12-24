@@ -951,7 +951,7 @@ func not_theirs(seat: String) -> Dictionary:
 		if (side == "" or _groups[n].side == side) and not may_lead(n, seat):
 			units.append_array(_units(n))
 	if not reins.works:
-		return {"men": "", "vehicles": ""}
+		return {"men": [], "vehicles": []}
 	return {"men": reins.numbers(units.filter(field.is_man)), "vehicles": reins.numbers(units.filter(func(u): return not field.is_man(u)))}
 
 

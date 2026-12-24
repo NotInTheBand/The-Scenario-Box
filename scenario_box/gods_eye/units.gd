@@ -550,7 +550,7 @@ func take_over(who: Array) -> Array:
 		var there: Array = ([men, cars] if ride else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
 		battle.engine().live_forget(cars)
 		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
-		out.append([there, left, _afterwards.get(men, [])])
+		out.append([there, left, _afterwards.get(men, []), {"cars": cars, "there": there, "left": left.size(), "to": to}])
 		_afterwards.erase(men)
 	return out
 

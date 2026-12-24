@@ -10,6 +10,7 @@ godot --path dev/screens -- --shots=/some/folder   # also save a picture of each
 It ends with "All tries passed." or names what failed, and the exit code says the same. On a computer without a screen, put `xvfb-run -a` in front.
 
 - `--resolution 1280x720` (before the `--`) tries another size of window.
+- `--text=150`, `--contrast` and `--calm` show everything with these settings of a player.
 - `--menu=`, `--page=` and `--battle=` put a picture behind the screens. Use your own screenshots, and don't commit them.
 
 `godot --path dev/screens together.tscn` does the same for the window for playing together, with made-up lobbies.

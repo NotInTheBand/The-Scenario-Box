@@ -1390,7 +1390,7 @@
   "eye.key.sets": "Ctrl + 1 to 9",
   "eye.key.sets.does": "Keep the chosen on a number. Alt and the number chooses them",
   "eye.key.enter": "Enter",
-  "eye.key.enter.does": "Like a click where the mouse points",
+  "eye.key.enter.does": "Like a click, where the mouse or the white cross points",
   "eye.wait": "Wait {seconds} s",
   "eye.chosen.wait": "Then wait 30 s",
   "eye.chosen.wait.tip": "After the orders they have, they stay where they are for half a minute. What you add next comes after that.",

@@ -2846,6 +2846,8 @@ func _is_wiped_out(side: String) -> bool:
 	if left.wiped < 0.0:
 		left.wiped = _m.t
 		left.quiet = _m.t
+	if facts != null and facts.has_method("may_yet_come") and facts.may_yet_come(side):
+		left.quiet = _m.t                  # the host is about to bring somebody
 	if (not _m.runs.is_empty() or _m.speaking != null or _m.ask != null) and _m.t - left.wiped < LAST_WORDS:
 		left.quiet = _m.t
 	return _m.t - left.quiet >= WIPED_OUT - 0.001

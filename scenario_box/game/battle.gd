@@ -60,6 +60,7 @@ var pack_of := Callable()        # for a save that the player loads on the game'
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
+var brings := Callable()         # side -> whether the host of Gods Eye View took its people away and can still bring others
 var before_going := Callable()   # men and vehicles that are about to be taken away. Whoever only rides along gets out
 var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
@@ -769,6 +770,11 @@ func adopt() -> String:
 	_take_in()
 	told.emit({"m": "adopted"})
 	return ""
+
+
+## The engine asks before a side with nobody left has lost.
+func may_yet_come(side: String) -> bool:
+	return brings.is_valid() and brings.call(side)
 
 
 func is_adopted() -> bool:

@@ -343,6 +343,11 @@ func _keep(done: Dictionary, where: Array) -> void:
 	_next_picture = 0.0
 
 
+## Whether a change is under way. What the battle says meanwhile comes before the change is written down.
+func is_busy() -> bool:
+	return _busy
+
+
 func undo() -> Dictionary:
 	return _take_back(_back, _forth, "Taken back: %s", "undo")
 

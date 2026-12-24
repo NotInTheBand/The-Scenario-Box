@@ -53,8 +53,12 @@ func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
 	_log = _log.filter(func(e): return not e.undone)
 	if _log.size() >= MOST:
 		_log.pop_front()
-	_log.append({"t": time, "a": str(action.a), "text": str(answer.get("text", "")), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
+	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
+
+
+static func _large(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
 
 
 ## What the host did, in words, the first thing first: [{"t", "text"}]. The same thing several times in a row is one line.

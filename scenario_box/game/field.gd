@@ -480,17 +480,17 @@ func asked_as(number: int) -> int:
 
 ## False for a few kinds that can be in a battle, but can't be placed.
 func can_place(number: int) -> bool:
-	return asked_as(number) in script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
+	return _lent != null or asked_as(number) in script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
 
 
 ## `number` is what the game calls this kind of vehicle.
 func place_hull(team: int, number: int, at: Vector3) -> Array:
+	if _lent != null:
+		return _landed(_vehicle_there(team, number, at))
 	var rows: Array = script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
 	var row := rows.find(asked_as(number))
 	if row < 0:
 		return []
-	if _lent != null:
-		return _landed(_vehicle_there(team, number, at))
 	return _landed(_stage().hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))
 
 

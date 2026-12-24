@@ -934,6 +934,9 @@ func _groups() -> void:
 		men += by_choice[value].values().max()
 	for key in _seen:
 		var parts: PackedStringArray = key.split(":")
+		# Another step may open it to the players first.
+		if parts[0] == "handed" and groups.has(parts[1]) and not (_seen.has("opened:" + parts[1]) and _is(_entry(_part("sides"), _entry(groups, parts[1]).get("side")).get("led_by"), "players")):
+			_say("error", _seen[key], "\"%s\" has no \"seat\", so it can't be handed to a player." % parts[1])
 		if parts[0] == "ordered?" and groups.has(parts[1]) and not _entry(groups, parts[1]).has("order") and not _seen.has("order:" + parts[1]):
 			_say("warning", _seen[key], "\"%s\" never gets an order, so this never becomes true." % parts[1])
 	if men > r.limit("men", 600):
@@ -1630,12 +1633,16 @@ func _step(at: String, step) -> void:
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
 	if word == "owner" and step.get("to") is String and step.to == "player" and not step.has("seat") and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
-		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
+		_seen["handed:" + value] = at
+	if word == "may_lead" and value is String and not _is(step.get("on"), false):
+		_seen["opened:" + value] = at
 	if word == "owner" and step.has("seat"):
 		if not _is(step.get("to"), "player"):
 			_say("error", at + ".seat", "Only \"player\" goes with \"seat\".")
 		elif value is String and step.seat is String and _part("groups").has(value) and _part("seats").has(step.seat) and not _is(_entry(_part("seats"), step.seat).get("side"), _entry(_part("groups"), value).get("side")):
 			_say("error", at + ".seat", "This seat is on another side.")
+	if word == "owner" and _is(step.get("lend"), true) and _is(step.get("to"), "player"):
+		_say("error", at + ".lend", "\"lend\" is for handing a player's group to somebody else.")
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
 

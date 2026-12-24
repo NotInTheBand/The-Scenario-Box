@@ -56,6 +56,9 @@ var _next_look := 0.0
 var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
+var _looked_at := {}                      # group -> what the picture says about it
+var _to_look_at := []                     # groups whose turn is still to come
+var _kinds := []
 var _touched := {}                        # groups the host changed by hand meanwhile
 
 
@@ -605,23 +608,54 @@ func _process(seconds: float) -> void:
 		_allowed = _rights()
 		if not _allowed.on:
 			return close(str(_allowed.get("why", "")))
+		if not _allowed.get("alone", false):
+			_pause(false)                  # somebody came in
+	_look_at_some(seconds)
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
-		_tell_picture()
+		_tell_picture(false)
 
 
-func _tell_picture() -> void:
+# In a big battle, looking at every group takes several milliseconds. So each frame looks at a few of them, and the next
+# picture is made from that. After something was changed, all of them are looked at once.
+func _look_at_some(seconds: float) -> void:
+	var all: Dictionary = battle.scenario().get("groups", {})
+	if _to_look_at.is_empty():
+		_to_look_at = all.keys()
+	for i in ceili(all.size() * seconds / PICTURE_EVERY):
+		if _to_look_at.is_empty():
+			return
+		var n: String = _to_look_at.pop_back()
+		if all.has(n):
+			_looked_at[n] = _about(n)
+
+
+func _about(n: String) -> Dictionary:
+	var g: Dictionary = battle.about(n)
+	if g.is_empty():
+		return g
+	if control != null and not off.has("control"):
+		g.merge(control.about(n), true)
+	if units != null and not off.has("units"):
+		g.merge(units.about(n), true)
+	g["by_host"] = n.begins_with("eye_")
+	return g
+
+
+func _tell_picture(anew := true) -> void:
 	_next_picture = PICTURE_EVERY
-	var message := {"m": "picture", "picture": picture()}
+	var message := {"m": "picture", "picture": picture(anew)}
 	told.emit(message)
 	_tell_view(message)
 
 
 # --- What there is -----------------------------------------------------------------------------
 
-## Everything the screen shows, as plain data.
-func picture() -> Dictionary:
+## Everything the screen shows, as plain data. Without `anew`, groups are as they were within the last quarter of a second.
+func picture(anew := true) -> Dictionary:
 	var s: Dictionary = battle.scenario()
+	if anew:
+		_looked_at = {}
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
 		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
@@ -631,21 +665,20 @@ func picture() -> Dictionary:
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):
-		var g: Dictionary = battle.about(n)
+		if not _looked_at.has(n):
+			_looked_at[n] = _about(n)
+		var g: Dictionary = _looked_at[n]
 		if g.is_empty():
 			continue
-		if control != null and not off.has("control"):
-			g.merge(control.about(n), true)
-		if units != null and not off.has("units"):
-			g.merge(units.about(n), true)
-		g["by_host"] = n.begins_with("eye_")
 		out.groups[n] = g
 		if out.sides.has(g.side):
 			out.sides[g.side].men += g.men
 			out.sides[g.side].vehicles += g.vehicles
 	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
 	if units != null and not off.has("units"):
-		out.kinds = units.kinds()
+		if anew or _kinds.is_empty():
+			_kinds = units.kinds()
+		out.kinds = _kinds
 		out.limits = units.limits()
 	if control != null and not off.has("control"):
 		for side in out.sides:

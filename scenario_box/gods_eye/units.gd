@@ -507,16 +507,20 @@ func _owner_for(side: String) -> String:
 	return "story"
 
 
-# Where a scenario has seats, the player's groups belong to one of them. Without a word from the host that is their own
-# seat, or somebody's on that side.
+# Where a scenario has seats, the player's groups belong to one of them.
 func _seat(entry: Dictionary, wanted: String) -> void:
+	var seat := seat_for(entry.side, wanted) if entry.owner == "player" else ""
+	if seat != "":
+		entry["seat"] = seat
+
+
+## Whose a group of this side becomes: the player's that is wanted, or else the host's own, or somebody's on that side. "" for nobody's.
+func seat_for(side: String, wanted := "") -> String:
 	var seats: Dictionary = battle.scenario().get("seats", {})
-	if entry.owner != "player" or seats.is_empty():
-		return
 	for n in [wanted, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
-		if seats.has(n) and seats[n].side == entry.side:
-			entry["seat"] = n
-			return
+		if seats.has(n) and seats[n].side == side:
+			return n
+	return ""
 
 
 # "" or why not. Afterwards they are on the field, or nothing is left of the try.

@@ -19,6 +19,8 @@ const MOST_NAMES := 200
 ## Set by main.gd before the view opens.
 var look_at_map := Callable()            # () -> {"survey", "guesses"}, what the land looks like now
 var things := Callable()                 # () -> the groups and places of the mission, as the map draws them
+var named := true                        # the window writes them itself while the mission is worked on
+var _names: Node3D
 var name_of := Callable()                # id -> what people call it
 var side_colour := Callable()            # side -> Color
 var units_of := Callable()               # id of a group -> {"men", "vehicles"}
@@ -202,12 +204,21 @@ static func _posts(line: PackedVector2Array, step: float) -> Array:
 
 # --- The mission: only to be seen here
 
+func show_names(on: bool) -> void:
+	named = on
+	if is_instance_valid(_names):
+		_names.visible = on
+
+
 func show_people() -> void:
 	if not is_instance_valid(scenery):
 		return
 	if is_instance_valid(_people):
 		_people.queue_free()
 	_people = Node3D.new()
+	_names = Node3D.new()
+	_names.visible = named
+	_people.add_child(_names)
 	scenery.add_child(_people)
 	var s := Shapes.new()
 	s.ground = ground_at
@@ -246,7 +257,7 @@ func _name(text: String, at: Vector2, up: float) -> void:
 	made.outline_size = 7
 	made.no_depth_test = true
 	made.position = Vector3(at.x, ground_at(at) + up, at.y)
-	_people.add_child(made)
+	_names.add_child(made)
 
 
 # Men in rows of four behind their first one, vehicles beside each other in front.

@@ -24,7 +24,7 @@ const LIST := {
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
-	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
+	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "near": "name?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
 	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
 	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},

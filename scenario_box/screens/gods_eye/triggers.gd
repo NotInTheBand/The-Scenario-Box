@@ -25,6 +25,7 @@ var look: RefCounted
 var story                                    # gods_eye/live_story.gd, or null: says why a trigger waits
 var quick: GDScript
 var tell: RefCounted                         # story/tell.gd with the word list of quick.gd
+var looks_at: Callable                       # where the middle of the view is: {"at": [x, z]}
 var memory := {}                             # outlives this panel: half a trigger is still there after a look at the own team
 var draft := {}                              # {} : none is being made
 var editing := ""                            # the trigger that is being changed, or ""
@@ -43,6 +44,7 @@ var _live := {}                              # name -> what changes in its row w
 var _add: Button
 var _spots := []                             # what the battle shows of the draft
 var _names_one := false                      # somebody without a name gets one
+var _goes_on := false                        # something was written, so Enter may lead on to the next button
 var _writes_in := ""                         # the blank that the field for writing belongs to
 
 
@@ -147,6 +149,7 @@ func answered(message: Dictionary) -> void:
 	_waits = false
 	if message.get("ok", false):
 		_leave()
+		_goes_on = false
 	else:
 		_why = str(message.get("why", ""))
 	fill(kit.picture)
@@ -288,7 +291,11 @@ func _submit() -> void:
 		return
 	_close_blank()
 	_waits = true
-	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing)})
+	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing, _led())})
+
+
+func _led() -> Array:
+	return kit.picture.get("sides", {}).keys().filter(func(s: String) -> bool: return kit.picture.sides[s].get("led_by") == "players")
 
 
 # --- What is on the screen -------------------------------------------------------------------------
@@ -311,11 +318,25 @@ func _build() -> void:
 		field.text = half[0]
 		field.caret_column = half[1]
 	# Whoever goes through this with the keyboard stays where they were.
-	elif id != "":
-		for b in _all.find_children("*", "Button", true, false):
-			if b.get_meta("id", "") == id:
+	elif not get_viewport().gui_get_focus_owner() is LineEdit and (id != "" or _goes_on and not _asks):
+		_focus_near(id)
+	_goes_on = false
+
+
+# What had the keys may be gone, because it was pressed. Then what is likely next gets them.
+func _focus_near(id: String) -> void:
+	var all := _all.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled)
+	var likely := [id, "where_i_look", "fill.", "when.", "add", ""]
+	if draft.is_empty():
+		likely = [id, "ready.", ""]
+	if id == "":
+		likely.pop_front()
+	for wanted in likely:
+		for b in all:
+			var its := str(b.get_meta("id", ""))
+			if its == wanted and wanted != "" or wanted == "" or wanted.ends_with(".") and its.begins_with(wanted) and (its != "when.other"):
 				b.grab_focus()
-				break
+				return
 
 
 func _press_button(text: String, tip: String, id: String, done: Callable, on := false) -> Button:
@@ -390,6 +411,15 @@ func _build_draft() -> void:
 		often.add_child(kit.choice(AGAIN.map(func(t) -> Array: return [t, look.say("eye.trigger.once") if t == null else look.say("eye.trigger.again", {"time": t})]), draft.again, func(t) -> void:
 			draft.again = t
 			fill(kit.picture)))
+		if draft.again != null and draft.do.any(func(step: Dictionary) -> bool: return step.has("bring") or step.has("send")):
+			often.add_child(look.paragraph(look.say("eye.trigger.again_units"), 3, 13, look.FAINT))
+		if quick.leads_players(draft, kit.picture.get("groups", {}), _led()):
+			var whose: VBoxContainer = look.column(7)
+			_all.add_child(whose)
+			whose.add_child(look.group(look.say("eye.trigger.lead")))
+			whose.add_child(kit.choice([[true, look.say("eye.trigger.lead.yes"), look.say("eye.trigger.lead.yes.tip")], [false, look.say("eye.trigger.lead.no"), look.say("eye.trigger.lead.no.tip")]], draft.get("lead", true), func(yes: bool) -> void:
+				draft.lead = yes
+				fill(kit.picture)))
 	if _why != "":
 		_all.add_child(look.paragraph(_why, 6, 14, look.WARN))
 	var row: HFlowContainer = look.flow(6)
@@ -629,6 +659,13 @@ func _click_button(to: VBoxContainer, what: String) -> void:
 
 func _place_options(to: VBoxContainer, now) -> void:
 	_click_button(to, "eye.trigger.on_map")
+	# For whoever plays without a mouse, and for whoever is there already.
+	var there: Dictionary = looks_at.call() if looks_at.is_valid() else {}
+	if there.get("at") is Array:
+		to.add_child(_press_button(look.say("eye.trigger.where_i_look"), look.say("eye.trigger.where_i_look.tip"), "where_i_look", func() -> void:
+			var now_at: Dictionary = looks_at.call()
+			if now_at.get("at") is Array:
+				picked(now_at.at, [])))
 	if now is Array and not _spot.ends_with(".at"):
 		to.add_child(look.label(look.say("eye.trigger.how_wide"), 13, look.FAINT))
 		to.add_child(_choices(AROUND.map(func(r: int) -> Array: return [r, "%d m" % r]), int(now[2]) if now.size() > 2 else AROUND[1], func(r: int) -> void: _fill_blank([now[0], now[1], r], true)))
@@ -705,6 +742,7 @@ func _written(to: VBoxContainer, kind: String, now, then := _fill_blank) -> void
 			wrong.show()
 		else:
 			get_viewport().gui_release_focus()
+			_goes_on = true
 			then.call(value)
 	field.text_submitted.connect(done)
 	to.add_child(field)
@@ -717,6 +755,7 @@ func _written(to: VBoxContainer, kind: String, now, then := _fill_blank) -> void
 	_writes_in = _spot
 	field.grab_focus()
 	field.caret_column = field.text.length()
+	field.select_all()                     # to write something else, or to go on with the arrow keys
 
 
 ## What somebody wrote, as a scenario has it, or null.
@@ -740,10 +779,21 @@ func _build_list() -> void:
 	var mine: Array = events.keys().filter(func(n: String) -> bool: return events[n].get("by_host", false))
 	var theirs: Array = events.keys().filter(func(n: String) -> bool: return not events[n].get("by_host", false))
 	mine.reverse()
+	# Whoever chooses units wants to know what is waiting for them, also of the scenario's own.
+	var about: Array = (mine + theirs).filter(func(n: String) -> bool: return hand.chosen.any(func(g: String) -> bool: return quick.names(_event_of(n, events[n]), g)))
+	if not about.is_empty():
+		var first: VBoxContainer = look.column(4)
+		_all.add_child(first)
+		first.add_child(look.group(look.say("eye.trigger.about")))
+		for n in about.slice(0, MOST):
+			first.add_child(_row(n, events[n]))
+		mine = mine.filter(func(n: String) -> bool: return not n in about)
+		theirs = theirs.filter(func(n: String) -> bool: return not n in about)
 	var list: VBoxContainer = look.column(4)
 	_all.add_child(list)
-	list.add_child(look.group(look.say("eye.trigger.yours")))
-	if mine.is_empty():
+	if about.is_empty() or not mine.is_empty():
+		list.add_child(look.group(look.say("eye.trigger.yours" if about.is_empty() else "eye.trigger.others")))
+	if mine.is_empty() and about.is_empty():
 		list.add_child(look.paragraph(look.say("eye.trigger.none"), 3, 13, look.FAINT))
 	for n in mine.slice(0, MOST):
 		list.add_child(_row(n, events[n]))
@@ -761,7 +811,7 @@ func _row(n: String, e: Dictionary) -> Control:
 	var both: VBoxContainer = look.column(4)
 	var made: Button = look.list_row(50.0)
 	made.set_meta("id", "trigger." + n)
-	made.tooltip_text = look.plain(look.say("eye.trigger.sentence", {"when": e.get("when", ""), "then": e.get("then", "")}), 400)
+	made.tooltip_text = look.plain(_in_a_sentence(e), 400)
 	if _open.has(n):
 		look.choose_row(made, true)
 	made.pressed.connect(func() -> void:
@@ -775,7 +825,9 @@ func _row(n: String, e: Dictionary) -> Control:
 	inside.offset_right = -8
 	inside.alignment = BoxContainer.ALIGNMENT_CENTER
 	made.add_child(inside)
-	var first: Label = look.label(look.plain(str(e.get("when", "")).left(1).to_upper() + str(e.get("when", "")).substr(1), 200), 14, look.INK, 540)
+	# Of what only waits for a time, it says more what will happen.
+	var head := str(e.get("then" if _is_timer(e) else "when", ""))
+	var first: Label = look.label(look.plain(head.left(1).to_upper() + head.substr(1), 200), 14, look.INK, 540)
 	first.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(first)
 	var second: Label = look.label("", 12, look.FAINT)
@@ -787,12 +839,24 @@ func _row(n: String, e: Dictionary) -> Control:
 	return both
 
 
+static func _is_timer(e: Dictionary) -> bool:
+	return str(e.get("when", "")).left(1).is_valid_int()
+
+
+func _in_a_sentence(e: Dictionary) -> String:
+	return look.say("eye.trigger.sentence_later" if _is_timer(e) else "eye.trigger.sentence", {"when": e.get("when", ""), "then": e.get("then", "")})
+
+
+func _event_of(n: String, e: Dictionary):
+	return e.event if e.has("event") else story.events_of_the_scenario().get(n) if story != null else null
+
+
 func _details(n: String, e: Dictionary) -> Control:
 	var box: PanelContainer = look.pane(10, Color.TRANSPARENT, INSIDE)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	var all: VBoxContainer = look.column(6)
 	box.add_child(all)
-	all.add_child(look.paragraph(look.say("eye.trigger.sentence", {"when": e.get("when", ""), "then": e.get("then", "")}), 8, 14, look.SOFT))
+	all.add_child(look.paragraph(_in_a_sentence(e), 8, 14, look.SOFT))
 	var why: VBoxContainer = look.column(3)
 	all.add_child(why)
 	_live[n]["why"] = why
@@ -807,15 +871,17 @@ func _details(n: String, e: Dictionary) -> Control:
 		row.add_child(_press_button(look.say("eye.trigger.on"), look.say("eye.trigger.on.tip"), "on." + n, act.call({"a": "listen", "event": n, "on": true})))
 	else:
 		row.add_child(_press_button(look.say("eye.trigger.off"), look.say("eye.trigger.off.tip"), "off." + n, act.call({"a": "listen", "event": n, "on": false})))
-	var there := _where(e.get("event", story.scenario().get("events", {}).get(n) if story != null else null))
+	var there := _where(_event_of(n, e))
 	if not there.is_empty():
 		row.add_child(_press_button(look.say("eye.trigger.go"), look.say("eye.trigger.go.tip"), "go." + n, func() -> void: said.emit(there)))
 	if e.get("by_host", false):
 		if _can_change(e.get("event", {})):
 			row.add_child(_press_button(look.say("eye.trigger.change"), look.say("eye.trigger.change.tip"), "change." + n, func() -> void:
-				draft = quick.draft_of(e.event)
+				draft = quick.draft_of(e.event, story.scenario() if story != null else {})
 				editing = n
 				_close_blank()))
+			row.add_child(_press_button(look.say("eye.trigger.copy"), look.say("eye.trigger.copy.tip"), "copy." + n, func() -> void:
+				_take(quick.draft_of(e.event, story.scenario() if story != null else {}))))
 		row.add_child(_press_button(look.say("eye.trigger.away"), look.say("eye.trigger.away.tip"), "away." + n, act.call({"a": "trigger", "name": n, "event": null})))
 	return box
 
@@ -857,7 +923,7 @@ func _refresh() -> void:
 		elif int(e.get("runs", 0)) > 0 and state in ["waiting", "resting"]:
 			text = look.say("eye.trigger.state.ran", {"state": text, "count": int(e.runs)})
 		var tone: Color = {"running": look.GOOD, "waiting": look.ACCENT, "resting": look.ACCENT, "off": look.WARN}.get(state, look.FAINT)
-		_live[n].state.text = "%s  ·  %s" % [text, look.plain(e.get("then", ""), 120)]
+		_live[n].state.text = "%s  ·  %s" % [text, look.plain(e.get("when" if _is_timer(e) else "then", ""), 120)]
 		_live[n].state.add_theme_color_override("font_color", tone)
 		if _live[n].has("why"):
 			_refresh_why(n, e)

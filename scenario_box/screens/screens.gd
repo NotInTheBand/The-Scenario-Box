@@ -270,6 +270,7 @@ func begin_scenario(play: Dictionary) -> void:
 	add_child(_signs)
 	_eye = _scripts.eye_sign.new()
 	_eye.look = look
+	_eye.room = _scripts.eye_room.new()
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
 	_eye.grown.connect(func(high: float) -> void:
@@ -410,7 +411,11 @@ func show(message: Dictionary) -> bool:
 		return kind == "paused"
 	match kind:
 		"card":
-			_talk.show_card(_words(message.get("text", ""), message.get("with")), _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
+			var card := _words(message.get("text", ""), message.get("with"))
+			if _talk.covered:                      # its dark band would hide the battle from the host
+				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
+			else:
+				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
 			_talk.show_line(line)
@@ -835,3 +840,5 @@ func cover_goals(yes: bool) -> void:
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes
 		_talk._show_boxes()
+		if yes:
+			_talk.end_card()

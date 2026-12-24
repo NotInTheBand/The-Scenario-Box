@@ -90,6 +90,11 @@ func scenario() -> Dictionary:
 	return _raw.duplicate(true) if _is_ready() else {}
 
 
+## Another one after every change, so that others can tell with `is_same` whether what they worked out still holds.
+func state() -> Dictionary:
+	return _raw
+
+
 ## Only to read: {name: event}, without a copy of everything.
 func events_of_the_scenario() -> Dictionary:
 	return _raw.get("events", {}) if _is_ready() else {}
@@ -466,7 +471,7 @@ func _is_ready() -> bool:
 		_source = from[0]
 		_name = from[1]
 		# In a battle that was saved and loaded, the host's changes are there already.
-		_raw = _with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes())
+		_raw = _as_written(_with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes()))
 		_brought = {}
 		_before = null
 		_told = {}
@@ -496,6 +501,22 @@ func load_state(saved: Dictionary) -> void:
 					_brought[n][part].append(x)
 
 
+# The engine's entries have a little more in them than a file: what the reader works out by itself, and the Box's own steps.
+func _as_written(s: Dictionary) -> Dictionary:
+	for g in s.get("groups", {}).values():
+		g.erase("counted_in")
+	for talk in s.get("talks", {}).values():
+		for line in talk.get("lines", []):
+			line.erase("seconds")
+	var own: Dictionary = _source.scenarios[_name].get("own_steps", {})
+	for n in s.get("own_steps", {}).keys():
+		if not own.has(n):
+			s.own_steps.erase(n)
+	if s.get("own_steps", {}).is_empty():
+		s.erase("own_steps")
+	return s
+
+
 static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:
 	for part in changes["in"]:
 		s[part] = s.get(part, {}).merged(changes["in"][part].duplicate(true), true)
@@ -520,30 +541,40 @@ func check_saved(live, from: Array) -> Array:
 	_source = from[0]
 	_name = from[1]
 	var s: Dictionary = _with_changes(_source.scenarios[_name].duplicate(true), live)
-	# What was under way is looked at like triggers of its own.
-	var under_way := {}
-	var places := {}
-	for n in live.now:
-		if not live.now[n] is Array:
-			return DAMAGED
-		var made := _with_places(live.now[n])         # points are allowed there
-		places.merge(made[1])
-		under_way["eye_now_%d" % under_way.size()] = {"when": {"after": "0:00"}, "do": made[0]}
-	var with_all: Dictionary = s.duplicate()
-	with_all["places"] = s.get("places", {}).merged(places)
-	with_all["events"] = s.get("events", {}).merged(under_way, true)
-	var reader = _reader_for(with_all)
+	if live.now.values().any(func(steps): return not steps is Array):
+		return DAMAGED
+	var now: Dictionary = live.now.duplicate(true)
+	var reader = _with_under_way(s, now.values())
 	var found := _mistakes(reader)
+	if not found.is_empty():
+		# Steps under way may name a group that was taken away since. Those end here, and everything else goes on.
+		for n in now.keys():
+			if not _mistakes(_with_under_way(s, [now[n]])).is_empty():
+				now.erase(n)
+		reader = _with_under_way(s, now.values())
+		found = _mistakes(reader)
 	if not found.is_empty():
 		return [{}, "The changes from Gods Eye View in this save can't be used: " + found[0].text]
 	var ready: Dictionary = reader.for_play(_name)
-	var out := {"in": {}, "out": live.out.duplicate(true), "now": live.now.duplicate(true), "sums": reader.sums.duplicate(true), "count": int(live["count"])}
+	var out := {"in": {}, "out": live.out.duplicate(true), "now": now, "sums": reader.sums.duplicate(true), "count": int(live["count"])}
 	for part in live["in"]:
 		out["in"][part] = {}
 		for n in live["in"][part]:
 			if ready.get(part, {}).has(n):
 				out["in"][part][n] = ready[part][n]
 	return [out, ""]
+
+
+# What was under way is looked at like triggers of its own. Points are allowed there.
+func _with_under_way(s: Dictionary, all_steps: Array) -> RefCounted:
+	var with_all: Dictionary = s.duplicate()
+	with_all["places"] = s.get("places", {}).duplicate()
+	with_all["events"] = s.get("events", {}).duplicate()
+	for i in all_steps.size():
+		var made := _with_places(all_steps[i])
+		with_all.places.merge(made[1])
+		with_all.events["eye_now_%d" % i] = {"when": {"after": "0:00"}, "do": made[0]}
+	return _reader_for(with_all)
 
 
 func _engine_parts() -> Array:

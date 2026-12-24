@@ -774,7 +774,9 @@ func _begin(where: String, title: String) -> Control:
 	_parts["title"] = [head, null]
 	_parts["corner"] = [corner, null]
 	_all.add_child(look.gap(22))
-	var foot: HBoxContainer = look.row(14)
+	# In large text or another language, the last buttons go into a second row.
+	var foot: HFlowContainer = look.flow(14)
+	foot.last_wrap_alignment = FlowContainer.LAST_WRAP_ALIGNMENT_END
 	_all.add_child(foot)
 	return foot
 

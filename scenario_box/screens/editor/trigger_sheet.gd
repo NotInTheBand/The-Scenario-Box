@@ -26,6 +26,8 @@ var id := ""                       # the open trigger, or "" for all of them
 var body: Control
 var _head: HBoxContainer
 var _views := {}
+var media: Control:                # sounds and faces, also for a talk and a person
+	get: return _pages.music
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
@@ -61,7 +63,7 @@ func _ready() -> void:
 		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
 	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new()),
-		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new())}
+		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new()), "music": _put_view(window.scripts.media.new())}
 	_ready_to_fill = true
 
 

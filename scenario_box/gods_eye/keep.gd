@@ -96,8 +96,14 @@ func save() -> Dictionary:
 	return {"log": _log.duplicate(true)}
 
 
+## It may come from a file, which can hold anything. The checker looks at whatever is kept later, so here only the shape counts.
 func load_state(saved: Dictionary) -> void:
-	_log = saved.get("log", []).duplicate(true)
+	const SHAPE := {"t": TYPE_FLOAT, "a": TYPE_STRING, "text": TYPE_STRING, "action": TYPE_DICTIONARY, "made": TYPE_ARRAY, "undone": TYPE_BOOL, "back": TYPE_BOOL}
+	var had = saved.get("log")
+	_log = had.filter(func(e): return e is Dictionary and SHAPE.keys().all(func(key): return typeof(e.get(key)) == SHAPE[key]) \
+		and e.made.all(func(n): return n is String)).slice(-MOST).duplicate(true) if had is Array else []
+	for e in _log:
+		e.back = false             # nothing from before the save can be taken back
 
 
 # --- Keeping ---------------------------------------------------------------------------------------
@@ -397,7 +403,7 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 		"order":
 			for n in who:
 				var step := {"order": n}
-				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread"]:
+				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread", "quiet"]:
 					if action.has(key):
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":
@@ -417,6 +423,11 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 			for c in chains:
 				if c.group in who:
 					c.steps = c.steps.slice(0, 1)
+		"unqueue":
+			for c in chains:
+				var at: int = c.steps.size() - 1 - int(action.behind)
+				if c.group in who and at > 0 and not action.has("back"):
+					c.steps.remove_at(at)
 		"own":
 			for n in who:
 				var to := str(action.get("owner", "story"))

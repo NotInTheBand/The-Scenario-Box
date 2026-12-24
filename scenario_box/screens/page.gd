@@ -12,6 +12,7 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   saved              {time, changed}: a battle saved in the middle, at `time`. `changed`: the scenario is another one since. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   mine               the player made it, may be missing
@@ -24,6 +25,9 @@ signal play(pack: String, scenario: String)
 ## "easy", "normal" or "hard"
 signal level_picked(to: String)
 signal closed
+## To the battle that was saved in the middle, and away with it.
+signal go_on(pack: String, scenario: String)
+signal forget(pack: String, scenario: String)
 ## The player wants to make a scenario of their own.
 signal build
 ## Lobbies of our own, with others.
@@ -130,6 +134,8 @@ func _ready() -> void:
 	_list = look.column(2)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
+	# A line above or below the list comes and goes, and the chosen row stays in sight.
+	scroll.resized.connect(func() -> void: _keep_in_sight.call_deferred())
 	_detail = look.column()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_middle.add_child(_detail)
@@ -358,12 +364,19 @@ func _state(entry: Dictionary) -> String:
 		return look.say("state.problem" if (entry.get("lacks", []) as Array).is_empty() else "state.lacks")
 	if entry.has("stopped"):
 		return look.say("state.stopped")
+	if _is_saved(entry):
+		return look.say("state.saved", {time = look.clock(entry.saved.time)})
 	if entry.has("campaign"):
 		return look.say("state.campaign")
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
 	return look.say("state.new") if progress.is_empty() else look.say("state.tried")
+
+
+# Whether there is a saved battle that can go on.
+static func _is_saved(entry: Dictionary) -> bool:
+	return entry.get("saved") is Dictionary and not entry.saved.get("changed", false)
 
 
 static func _progress(entry: Dictionary) -> Dictionary:
@@ -407,6 +420,11 @@ func _choose_row(row: int) -> void:
 	tips.rest(_tip, not notice.is_empty() or not (entries[i].get("lacks", []) as Array).is_empty())
 
 
+func _keep_in_sight() -> void:
+	if _at >= 0 and _at < _rows.size() and is_instance_valid(_rows[_at]) and _rows[_at].is_inside_tree():
+		(_list.get_parent() as ScrollContainer).ensure_control_visible(_rows[_at])
+
+
 func _empty_detail() -> void:
 	for child in _detail.get_children():
 		_detail.remove_child(child)
@@ -433,6 +451,8 @@ func _sheet(entry: Dictionary) -> Control:
 	# Large text needs the room more than the picture does.
 	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
 	all.add_child(picture)
+	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
+	picture.visible = not (entry.get("saved") is Dictionary and look.big > 1.2)
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -496,11 +516,26 @@ func _sheet(entry: Dictionary) -> Control:
 		if child is Label:
 			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+	var stopped := blocked != "" or not problems.is_empty()
 	if entry.get("received") is Dictionary:
 		var received: HBoxContainer = look.row(12)
 		under.add_child(received)
 		_add_received(received, entry)
 
+	if entry.get("saved") is Dictionary:
+		var saved: HBoxContainer = look.row(12)
+		under.add_child(saved)
+		# Continue stays where it is while the player is asked about deleting, so that no button takes the place of another.
+		var about_it: HBoxContainer = look.row(12)
+		about_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		saved.add_child(about_it)
+		_add_saved(about_it, entry)
+		if _is_saved(entry):
+			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), true)
+			on.disabled = stopped
+			on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			on.pressed.connect(_play)
+			saved.add_child(on)
 	if entry.get("added") is Dictionary:
 		var own: HBoxContainer = look.row(12)
 		under.add_child(own)
@@ -519,11 +554,11 @@ func _sheet(entry: Dictionary) -> Control:
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
-	var go: Button = look.button(look.say("page.again" if won else "page.play"), true)
+	var go: Button = look.button(look.say("page.from_start" if _is_saved(entry) else "page.again" if won else "page.play"), not _is_saved(entry))
 	go.custom_minimum_size.x = 170
-	go.disabled = blocked != "" or not problems.is_empty()
+	go.disabled = stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	go.pressed.connect(_play)
+	go.pressed.connect(_play.bind(true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
 		foot.add_child(_levels(entry.levels))
 	foot.add_child(go)
@@ -573,6 +608,16 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			into.add_child(line)
 
 
+func _add_saved(into: HBoxContainer, entry: Dictionary) -> void:
+	var words: String = look.say("saved.changed" if entry.saved.get("changed", false) else "saved.is", {time = look.clock(entry.saved.time)})
+	_fill_received(into, words, "", Callable(), "saved.delete", func() -> void: _ask_forget(into, entry))
+
+
+func _ask_forget(into: HBoxContainer, entry: Dictionary) -> void:
+	_fill_received(into, look.say("saved.sure"), "received.yes", func() -> void: forget.emit(entry.pack, entry.scenario),
+		"received.no", func() -> void: _add_saved(into, entry)).grab_focus()
+
+
 func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
 	var kept: bool = entry.received.get("keep", false)
 	var days := int(entry.received.get("days", 0))
@@ -586,8 +631,15 @@ func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
 func _version_line(entry: Dictionary) -> Control:
 	var by: String = look.plain(entry.get("by", ""), 60)
 	var version: String = look.plain(entry.get("version", ""), 24)
-	var line: HBoxContainer = look.row(12)
-	line.add_child(look.label(look.say("version.by" if by != "" and version != "" else "version.only" if version != "" else "version.only_by", {version = version, name = by}), 14, look.FAINT, 480))
+	# In large text or another language, the button goes below, and a long name gives way.
+	var line := HFlowContainer.new()
+	line.add_theme_constant_override("h_separation", 12)
+	line.add_theme_constant_override("v_separation", 4)
+	var words: Label = look.label(look.say("version.by" if by != "" and version != "" else "version.only" if version != "" else "version.only_by", {version = version, name = by}), 14, look.FAINT, 480)
+	words.custom_minimum_size.x = minf(ceilf(look.font(480).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x) + 1.0, 440.0)
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL if int(entry.get("page", 0)) <= 0 else Control.SIZE_FILL
+	line.add_child(words)
 	if int(entry.get("page", 0)) > 0:
 		var copy := Button.new()
 		copy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -643,14 +695,15 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 func _no_scenarios() -> Control:
 	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0)
 	made.add_child(look.gap(12))
-	var own: Button = look.button(look.say("page.build"), true)
-	own.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	own.pressed.connect(func() -> void: build.emit())
-	made.add_child(own)
-	var more: Button = look.button(look.say("page.add"))
-	more.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var ways: HFlowContainer = look.flow(14)
+	ways.alignment = FlowContainer.ALIGNMENT_CENTER
+	made.add_child(ways)
+	var more: Button = look.button(look.say("page.add"), true)
 	more.pressed.connect(func() -> void: add.emit())
-	made.add_child(more)
+	ways.add_child(more)
+	var own: Button = look.button(look.say("page.build"))
+	own.pressed.connect(func() -> void: build.emit())
+	ways.add_child(own)
 	made.add_child(look.gap(18))
 	var tip: Control = tips.line("empty", true)
 	tip.custom_minimum_size.x = 460
@@ -659,17 +712,21 @@ func _no_scenarios() -> Control:
 	var scroll: ScrollContainer = look.scroll()
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(made)
-	scroll.set_meta("first", own)
+	scroll.set_meta("first", more)
 	return scroll
 
 
-func _play() -> void:
+# On with the saved battle if there is one, unless it is to be from the start.
+func _play(from_start := false) -> void:
 	if _chosen < 0:
 		return
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
 		entry.erase("stopped")
-		play.emit(entry.pack, entry.scenario)
+		if _is_saved(entry) and not from_start:
+			go_on.emit(entry.pack, entry.scenario)
+		else:
+			play.emit(entry.pack, entry.scenario)
 
 
 func close() -> void:

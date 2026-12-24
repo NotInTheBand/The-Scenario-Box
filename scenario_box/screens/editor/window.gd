@@ -17,7 +17,7 @@ const GROUPS := {
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
-		["group.story", ["triggers", "people", "posts", "talks", "goals", "values", "seats"]],
+		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats"]],
 		["group.around", ["briefing", "endings", "difficulty"]],
 		["group.made", ["unit_types"]],
 	],
@@ -61,7 +61,7 @@ const SAID_HERE := {
 	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
 }
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups",
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
@@ -95,6 +95,7 @@ var links: RefCounted
 ## Reads and writes the mission script. Null if this version of the Box has none.
 var script_text: RefCounted
 var blank: RefCounted
+var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
@@ -143,6 +144,7 @@ var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
 var _panels: Button              # pressed while the panels are there
+var _again: Control              # there while the walk view shows other land than what is drawn
 var _fit: Button
 var _land_note: Control
 var _hint: Label
@@ -273,7 +275,21 @@ func _make_top() -> Control:
 	_play = parts.main_button(_say("top.play"), play_it)
 	_play.tooltip_text = _say("top.play_tip")
 	row.add_child(_play)
+	var fit := func() -> void: _fit_top.call_deferred(bar)
+	bar.resized.connect(fit)
+	bar.minimum_size_changed.connect(fit)
 	return bar
+
+
+# The words on the buttons change with what is going on. The name gives way, so that "Play it" and the panel on the right never
+# end up outside of a small window.
+func _fit_top(bar: Control) -> void:
+	if not bar.is_inside_tree():
+		return
+	var others := bar.get_combined_minimum_size().x - _title.custom_minimum_size.x
+	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, 300.0)
+	if wide != _title.custom_minimum_size.x:
+		_title.custom_minimum_size.x = wide
 
 
 func _make_left() -> Control:
@@ -346,9 +362,14 @@ func _make_middle() -> Control:
 	field_view.symbols = symbols
 	field_view.map_data = desk.map_data
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	field_view.things = func() -> Array: return desk.things().filter(func(thing: Array) -> bool: return thing[1] in ["places", "groups"])
-	field_view.names_of = _name_on_map
-	field_view.draw_arrows = _draw_arrows
+	field_view.things = func() -> Array:
+		var land: bool = desk.work == "map"
+		return desk.things().filter(func(thing: Array) -> bool: return desk.is_land(thing[1]) if land else thing[1] in ["places", "groups"])
+	field_view.names_of = func(id: String) -> String:
+		return "" if _ground_follows and id.begins_with("country.towns") else _name_on_map(id)       # that ground has them already
+	field_view.draw_arrows = func(on: Control) -> void:
+		if desk.work == "mission":
+			_draw_arrows(on)
 	field_view.draw_over = func(on: Control) -> void: hand.draw(on)
 	field_view.take = _field_input
 	field_view.visible = false
@@ -383,6 +404,15 @@ func _make_middle() -> Control:
 	_land_note = parts.sheet("all")
 	_land_note.position = Vector2(12, 12)
 	stage.add_child(_land_note)
+	_again = parts.sheet("all")
+	_again.visible = false
+	var again_row: HBoxContainer = look.row(12)
+	_again.add_child(parts.padded(again_row, 12, 6, 6))
+	var again_text: Label = look.label(_say("walk.land_later"), 13, look.INK)
+	again_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	again_row.add_child(again_text)
+	again_row.add_child(parts.button(_say("walk.build_again"), build_again, "", _say("walk.build_again_tip")))
+	stage.add_child(_again)
 
 	_dry_note = parts.sheet("all")
 	_dry_note.position = Vector2(12, 12)
@@ -676,6 +706,8 @@ func _changed(ids: Array) -> void:
 			symbols.sides = _sides_in_order()
 	if _wait_survey == SURVEY_AFTER:
 		_fill_land_note.call_deferred()
+		if mode == "walking":
+			_again.visible = not _ground_follows and _land_drawn() != _land_shown
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
 
@@ -700,6 +732,9 @@ func _process(seconds: float) -> void:
 		_late_survey = null
 		_waiting_survey = false
 		_take_survey(survey)
+	if _again.visible:
+		var over: Control = _land_note if _land_note.visible else _side_box
+		_again.position = Vector2(12, over.position.y + over.size.y + 8.0 if over.visible else 12.0)
 	if _things_dirty:
 		_things_dirty = false
 		_mark_chosen()
@@ -733,7 +768,8 @@ func _process(seconds: float) -> void:
 	dry.go_on(seconds)
 	if tests.go_on():
 		tests_changed()
-	if _wait_survey >= 0.0 and not hand.busy():
+	# The game can't look at another map while it shows one.
+	if _wait_survey >= 0.0 and not hand.busy() and not mode in ["walking", "loading"]:
 		_wait_survey -= seconds
 		if _wait_survey < 0.0:
 			ask_survey()
@@ -1437,6 +1473,9 @@ func new_entry(row: String) -> void:
 	if row == "unit_types":
 		_ask_unit_type()
 		return
+	if row == "music":
+		_ask_music()
+		return
 	var called := _say("one." + mission.ONES[mission.PARTS[row][0]])
 	var made := {}
 	match row:
@@ -1474,6 +1513,19 @@ func _ask_unit_type() -> void:
 			toast(desk.edits.why)
 			return
 		_find_own_units()
+		desk.choose([id])
+		_details.focus_name.call_deferred())
+
+
+## Music begins with its file, and is called like it.
+func _ask_music() -> void:
+	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+		if not file is String:
+			return
+		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())
+		if id == "":
+			toast(desk.edits.why)
+			return
 		desk.choose([id])
 		_details.focus_name.call_deferred())
 
@@ -1884,7 +1936,7 @@ func _chosen_changed() -> void:
 			row.get_theme_stylebox("normal").bg_color = Color(1, 1, 1, 0.1) if on else Color.TRANSPARENT
 	_show_hint()
 	if mode == "walking" and not _quiet:
-		said.emit({"m": "chosen", "ids": desk.chosen.duplicate() if desk.work == "map" else []})
+		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
 
 var _quiet := false
 
@@ -1896,6 +1948,10 @@ func _layer_changed() -> void:
 	_fill_list()
 	_details.fill()
 	view.refresh()
+	if mode == "walking":
+		_show_field()
+		_tell_tool()
+		_show_hint()
 
 
 func _tool_changed() -> void:
@@ -1911,7 +1967,7 @@ func _tool_changed() -> void:
 
 
 func _tell_tool() -> void:
-	# What belongs to the mission is placed by our own hand, over there as well.
+	# What belongs to the mission and the land is placed by our own hand, over there as well.
 	if in_field():
 		said.emit({"m": "tool", "layer": "", "kind": ""})
 		return
@@ -1928,11 +1984,11 @@ func _show_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map":
-		key = "hint.walking"
+	if mode == "walking" and desk.work == "map" and (not in_field() or desk.tool.layer == "" and desk.chosen.is_empty() and hand.placing.is_empty()):
+		key = "hint.walking_land" if in_field() else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
-	elif mode == "walking" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
+	elif mode == "walking" and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
 		key = "hint.walking_mission"
 	elif not hand.placing.is_empty():
 		key = "hint.copy"
@@ -3045,6 +3101,8 @@ func _walk_or_back() -> void:
 func _start_walk() -> void:
 	keep()
 	_built = {}
+	_land_shown = _land_drawn()
+	_again.visible = false
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
@@ -3059,6 +3117,25 @@ func _start_walk() -> void:
 	said.emit(message)
 
 
+## Towns, roads, rivers, woods and high ground can't change on a map that stands. So the map is left, made anew, and the maker
+## is where they were.
+func build_again() -> void:
+	if mode != "walking":
+		return
+	_let_go()
+	hand.stop()
+	_again_next = true
+	said.emit({"m": "back"})
+
+
+var _again_next := false
+var _ground_follows := false     # the World Editor program shows drawn land at once
+var _land_shown := ""            # the drawn land that the walk view was built from
+
+func _land_drawn() -> String:
+	return JSON.stringify(_table(desk.edits.scenario.get("map")).get("country"), "", true)
+
+
 func _set_mode(now: String) -> void:
 	mode = now
 	_cover.visible = mode == "loading"
@@ -3071,8 +3148,8 @@ func _set_mode(now: String) -> void:
 	_show_hint()
 
 
-## While the maker looks at the real battlefield, groups, areas and routes are worked on there with the same hand as on the map.
-## The things of the map itself are walk.gd's own.
+## While the maker looks at the real battlefield, groups, areas, routes and the land are worked on there with the same hand as on
+## the map. What stands on the land (trenches, buildings, craters) is walk.gd's own.
 func _show_field() -> void:
 	var on := in_field()
 	if (hand.view == field_view) != on:
@@ -3080,6 +3157,7 @@ func _show_field() -> void:
 	hand.view = field_view if on else view
 	field_view.visible = on
 	_with_overview.visible = mode == "walking"
+	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
 	_overview.map.work = desk.work
@@ -3091,7 +3169,7 @@ func _show_field() -> void:
 
 
 func in_field() -> bool:
-	return mode == "walking" and desk.work == "mission" and desk.edits != null
+	return mode == "walking" and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer))
 
 
 func _field_input(event: InputEvent) -> bool:
@@ -3123,12 +3201,13 @@ func hear(message: Dictionary) -> void:
 			if mode == "loading":
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"walking":
+			_ground_follows = message.get("follows") == true
 			_set_mode("walking")
 			_tell_tool()
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
 				_told_after = ""
-			said.emit({"m": "chosen", "ids": desk.chosen.duplicate() if desk.work == "map" else []})
+			said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
 			_show_field()
 		"built":
 			_built[str(message.get("id", ""))] = message
@@ -3155,12 +3234,16 @@ func hear(message: Dictionary) -> void:
 			refresh_all()
 			var play_now := _play_next
 			_play_next = ""
+			var again := _again_next
+			_again_next = false
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
 				_walk_next = true
 				play_it(play_now)
 				_walk_next = _walk_next and _sheet == null
+			elif again:
+				_start_walk.call_deferred()
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

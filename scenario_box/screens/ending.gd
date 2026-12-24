@@ -6,6 +6,7 @@ extends CanvasLayer
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
+##   saved (battle time of a save one can go on from) or missing,
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
@@ -130,6 +131,8 @@ func _ready() -> void:
 		choices.push_front("next")
 	elif won:
 		choices = ["page", "again", "menu"]
+	if ending.has("saved"):
+		choices.push_front("saved")
 	if ending.get("together", false):
 		choices = ["lobby"]
 	elif ending.get("testing", false):
@@ -139,6 +142,8 @@ func _ready() -> void:
 		if choices[i] == "next":
 			var name := str(ending.next)
 			words = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"})
+		elif choices[i] == "saved":
+			words = look.say("end.saved", {time = look.clock(ending.saved)})
 		var made: Button = look.button(words, i == 0)
 		made.pressed.connect(func() -> void:
 			for b in _buttons:
@@ -152,11 +157,21 @@ func _ready() -> void:
 		foot.add_child(words)
 	_buttons[0].grab_focus.call_deferred()
 	look.appear(root, 0.5)
-	# How high texts are is known only once they were laid out.
-	for i in 2:
-		await get_tree().process_frame
-	var room := get_viewport().get_visible_rect().size.y - 40.0 - sheet.get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
+	# How high texts are is known only once they were laid out, and an answer about the saved war can be longer.
+	for part in [sheet, inside]:
+		part.minimum_size_changed.connect(func() -> void: _fit.call_deferred(sheet, scroll, inside))
+	_fit.call_deferred(sheet, scroll, inside)
+
+
+# The list in the middle takes what the rest leaves, and scrolls if that is too little.
+func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
+	if not is_inside_tree():
+		return
+	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
+	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
+	if not is_equal_approx(high, scroll.custom_minimum_size.y):
+		scroll.custom_minimum_size.y = high
 
 
 # Which endings were found, and the best time.

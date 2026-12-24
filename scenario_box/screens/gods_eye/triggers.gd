@@ -260,8 +260,8 @@ func _ask_for_click() -> void:
 	# The keys go to the battle for this one place, and come back afterwards.
 	var focus := get_viewport().gui_get_focus_owner()
 	_had_keys = _had_keys or focus != null and is_ancestor_of(focus)
+	_asks = true            # before the hand has it, because the panel is built anew then
 	said.emit({"m": "pick", "kind": "unit" if UNITS.has(_spot_kind) else "point", "text": _click_what()})
-	_asks = true
 
 
 # What the click is for, because a wave asks for two in a row.
@@ -342,8 +342,8 @@ func _build() -> void:
 		var field: LineEdit = get_viewport().gui_get_focus_owner()
 		field.text = half[0]
 		field.caret_column = half[1]
-	# Whoever goes through this with the keyboard stays where they were.
-	elif not get_viewport().gui_get_focus_owner() is LineEdit and (id != "" or _goes_on and not _asks):
+	# Whoever goes through this with the keyboard stays where they were, unless the battle needs the keys for a place.
+	elif not get_viewport().gui_get_focus_owner() is LineEdit and not _asks and (id != "" or _goes_on):
 		_focus_near(id)
 	_goes_on = false
 

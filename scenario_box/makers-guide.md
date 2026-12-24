@@ -59,7 +59,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
-- Look in 3D shows the map in the game, without a battle. You can go on building there.
+- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground, and Build it again shows how it came out.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 
@@ -161,6 +161,18 @@ A talk is a few lines between people. By itself it does nothing. A trigger start
 - Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
 - Anybody on the field can die, and then somebody else says their lines. So avoid "I" with a story behind it.
 - A talk can end with a question to the player. Let each answer set a switch, and a trigger wait for that switch. The green tick is the answer that counts when nobody gives one.
+
+## Sounds and faces
+<!-- here: music -->
+
+Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
+
+- Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
+- Copy the lines to record gives a list with every line and the name its file should get. A file with that name finds its line by itself.
+- The loudspeaker beside a line chooses a recording by hand.
+- A person or a role gets a face in its panel on the right.
+- Music plays from a moment you choose, or a trigger starts it.
+- Use only what you made yourself or are allowed to share.
 
 ## Switches and counters
 <!-- here: values -->

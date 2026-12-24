@@ -421,6 +421,7 @@ func load_state(saved: Dictionary) -> void:
 					all[key].erase(n)
 			all[key].merge(_m[key])
 	_m = _whole(all)
+	_m.runs = _m.runs.filter(func(run): return _events_.has(run.event))
 	_answers.clear()
 	_known.clear()
 	_run_asks.clear()

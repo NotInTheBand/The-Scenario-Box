@@ -502,30 +502,40 @@ func check_saved(live, from: Array) -> Array:
 	_source = from[0]
 	_name = from[1]
 	var s: Dictionary = _with_changes(_source.scenarios[_name].duplicate(true), live)
-	# What was under way is looked at like triggers of its own.
-	var under_way := {}
-	var places := {}
-	for n in live.now:
-		if not live.now[n] is Array:
-			return DAMAGED
-		var made := _with_places(live.now[n])         # points are allowed there
-		places.merge(made[1])
-		under_way["eye_now_%d" % under_way.size()] = {"when": {"after": "0:00"}, "do": made[0]}
-	var with_all: Dictionary = s.duplicate()
-	with_all["places"] = s.get("places", {}).merged(places)
-	with_all["events"] = s.get("events", {}).merged(under_way, true)
-	var reader = _reader_for(with_all)
+	if live.now.values().any(func(steps): return not steps is Array):
+		return DAMAGED
+	var now: Dictionary = live.now.duplicate(true)
+	var reader = _with_under_way(s, now.values())
 	var found := _mistakes(reader)
+	if not found.is_empty():
+		# Steps under way may name a group that was taken away since. Those end here, and everything else goes on.
+		for n in now.keys():
+			if not _mistakes(_with_under_way(s, [now[n]])).is_empty():
+				now.erase(n)
+		reader = _with_under_way(s, now.values())
+		found = _mistakes(reader)
 	if not found.is_empty():
 		return [{}, "The changes from Gods Eye View in this save can't be used: " + found[0].text]
 	var ready: Dictionary = reader.for_play(_name)
-	var out := {"in": {}, "out": live.out.duplicate(true), "now": live.now.duplicate(true), "sums": reader.sums.duplicate(true), "count": int(live["count"])}
+	var out := {"in": {}, "out": live.out.duplicate(true), "now": now, "sums": reader.sums.duplicate(true), "count": int(live["count"])}
 	for part in live["in"]:
 		out["in"][part] = {}
 		for n in live["in"][part]:
 			if ready.get(part, {}).has(n):
 				out["in"][part][n] = ready[part][n]
 	return [out, ""]
+
+
+# What was under way is looked at like triggers of its own. Points are allowed there.
+func _with_under_way(s: Dictionary, all_steps: Array) -> RefCounted:
+	var with_all: Dictionary = s.duplicate()
+	with_all["places"] = s.get("places", {}).duplicate()
+	with_all["events"] = s.get("events", {}).duplicate()
+	for i in all_steps.size():
+		var made := _with_places(all_steps[i])
+		with_all.places.merge(made[1])
+		with_all.events["eye_now_%d" % i] = {"when": {"after": "0:00"}, "do": made[0]}
+	return _reader_for(with_all)
 
 
 func _engine_parts() -> Array:

@@ -59,6 +59,7 @@ var pack_of := Callable()        # for a save that the player loads on the game'
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
+var before_going := Callable()   # men and vehicles that are about to be taken away. Whoever only rides along gets out
 var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
 
@@ -966,7 +967,7 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "aim", "seated", "sent"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "aim", "seated", "sent", "lent"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
@@ -1475,6 +1476,8 @@ func _carry_out(message: Dictionary) -> void:
 		"remove":
 			_drop_order(n, "group_gone")
 			_take_from_ai(n)
+			if before_going.is_valid():
+				before_going.call(_units(n))
 			field.remove(_units(n))
 			for p in _s.groups[n].get("people", []):
 				people.go(p)

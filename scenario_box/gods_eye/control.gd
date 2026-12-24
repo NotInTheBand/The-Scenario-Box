@@ -795,11 +795,7 @@ func load_state(saved: Dictionary) -> void:
 	for n in _of:
 		_of[n].id = int(_of[n].id)               # JSON has no whole numbers
 		_of[n].before = int(_of[n].before)
-		if _of[n].back == "player":
-			mode.battle.lend(n, true)
 	for n in _ai:
-		if _ai[n].was.owner == "player":
-			mode.battle.lend(n, true)
 		_ai[n].at = []                           # so that the AI hears its aim again
 
 

@@ -32,6 +32,7 @@ const WHENS := {
 	"half": {"half": "who"},
 	"gone": {"gone": "who"},
 	"arrived": {"arrived": "who"},
+	"dead": {"dead": null},
 	"later": {"in": "1:00"},
 	"low_ammo": {"low_ammo": "who"},
 	"called": {"called": null},
@@ -151,14 +152,15 @@ static func _find_empty(entry: Dictionary, spot: String, out: Array) -> void:
 # --- Real triggers of a draft ----------------------------------------------------------------------
 
 ## The action that makes it. `groups` is the picture's: who leads them now. `name` is for changing one that is there.
-static func action(draft: Dictionary, groups: Dictionary, name := "") -> Dictionary:
+## `led`: the sides that people lead. Their reinforcements listen to them as well.
+static func action(draft: Dictionary, groups: Dictionary, name := "", led := []) -> Dictionary:
 	var who: Array = draft.get("who", []).slice(0, MOST)
 	if who.size() < 2 or not _has(draft, THEM):
-		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name)
-	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "")), "text": "%d triggers added" % who.size()}
+		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name, led)
+	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "", led)), "text": "%d triggers added" % who.size()}
 
 
-static func _one(draft: Dictionary, groups: Dictionary, name: String) -> Dictionary:
+static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array) -> Dictionary:
 	var with := {}
 	var do := []
 	var when: Dictionary = _without_empty(draft.when)
@@ -176,7 +178,7 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String) -> Diction
 		if _has(step, "$where_they_are"):
 			with.get_or_add("places", {})["new_near"] = {"around": center, "radius": 40}
 			step = _put(step, "$where_they_are", "new_near")
-		_add(do, step, with, groups, again)
+		_add(do, step, with, groups, again, led)
 	var event := {"when": when, "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
@@ -188,11 +190,13 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String) -> Diction
 	return out
 
 
-static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictionary, again: bool) -> void:
+static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictionary, again: bool, led: Array) -> void:
 	if step.has("bring"):
 		var n := "new_group_%d" % with.get("groups", {}).size()
 		var units: Array = step.bring if step.bring is Array else [step.bring]
 		with.get_or_add("groups", {})[n] = {"side": step.side, "units": units, "at": step.at.slice(0, 2) if step.at is Array else step.at, "waits": true}
+		if step.side in led:
+			with.groups[n]["players"] = true
 		do.append({"send": n, "anew": true} if again else {"send": n})
 		if step["do"] != "stop":
 			do.append({"order": n, "do": step["do"], "place": step.place})
@@ -212,6 +216,9 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		var n = step.get("order", step.get("who") if step.has("use") else null)
 		if n is String and groups.get(n, {}).get("owner", "story") != "story" and not do.any(func(x): return x.get("owner") == n):
 			do.append({"owner": n, "to": "story"})
+			# Players may still overrule what a trigger tells their men, unless the host has said they can't lead them.
+			if groups[n].owner == "player" and groups[n].get("players", true) != false:
+				do.append({"may_lead": n, "on": true})
 		do.append(step)
 
 
@@ -222,8 +229,11 @@ static func draft_of(event: Dictionary) -> Dictionary:
 	var draft := {"when": event.get("when", {}).duplicate(true), "do": event.get("do", []).duplicate(true), "again": event.get("repeat", {}).get("rest") if event.get("repeat") is Dictionary else null, "who": []}
 	if draft.when == {"after": "0:00"} and not draft.do.is_empty() and draft.do[0].keys() == ["wait"]:
 		draft.when = {"in": draft.do.pop_front().wait}
+	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
-		if draft.do[i].get("owner") is String and draft.do[i].get("to") == "story" and draft.do[i + 1].get("order", draft.do[i + 1].get("who")) == draft.do[i].owner:
+		var one: Dictionary = draft.do[i]
+		var whose = one.get("owner") if one.get("to") == "story" else one.get("may_lead") if one.get("on") == true else null
+		if whose is String and draft.do[i + 1].get("order", draft.do[i + 1].get("who")) == whose:
 			draft.do.remove_at(i)
 	return draft
 

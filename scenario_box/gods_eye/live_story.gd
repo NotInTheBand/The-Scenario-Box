@@ -85,6 +85,17 @@ func scenario() -> Dictionary:
 	return _raw.duplicate(true) if _is_ready() else {}
 
 
+## Everybody in the story, also those who belong to the whole pack: {name: {"name", "here"}}. `here`: a man on the field.
+func people() -> Dictionary:
+	var out := {}
+	if _is_ready():
+		var all = _engine.scenario().get("people", {})
+		for n in all:
+			var words_: String = _source.words(all[n].get("name", ""))
+			out[n] = {"name": words_ if words_ != "" else n.replace("_", " "), "here": all[n].get("soldier", false) == true}
+	return out
+
+
 ## What names this entry, in words: ["When they see somebody"].
 func used_by(part: String, n: String) -> Array:
 	var out := {}
@@ -592,6 +603,8 @@ func _called(kind: String, value) -> String:
 	if kind == "point":
 		return _point_in_words(value)
 	if value is String:
+		if kind in ["person", "who"] and not _raw.get("people", {}).has(value) and _engine.scenario().get("people", {}).has(value):
+			return people()[value].name
 		for part in ["groups", "sides", "people", "places", "goals", "talks", "events", "seats"]:
 			var entry = _raw.get(part, {}).get(value) if _raw.get(part) is Dictionary else null
 			if entry is Dictionary:

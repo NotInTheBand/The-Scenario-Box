@@ -164,7 +164,7 @@ func act_trigger(action: Dictionary) -> Dictionary:
 		var undo := {"a": "trigger", "name": n, "event": had}
 		if not with.is_empty():
 			undo["with"] = with
-		return _answer(add_all(parts), [], [undo], "%s taken away" % _quoted(said))
+		return _answer(add_all(parts), [], [undo], "Taken away: %s" % _begun(said))
 	action = _with_names(action)
 	if n == "":
 		n = new_name.call("event")
@@ -194,7 +194,7 @@ func act_trigger(action: Dictionary) -> Dictionary:
 				away[part][x] = null
 		if not left.is_empty() and add_all(away) == "":
 			undo["with"] = left
-	return _answer(why, [n], [undo], "%s added" % _quoted(_title("events." + n)) if had == null else "%s changed" % _quoted(_title("events." + n)))
+	return _answer(why, [n], [undo], "Added: %s" % _begun(_title("events." + n)) if had == null else "Changed: %s" % _begun(_title("events." + n)))
 
 
 # What came with this trigger and is there for nothing else: its places, words, and groups that haven't come yet.
@@ -278,12 +278,12 @@ func _steer(action: Dictionary) -> Dictionary:
 		"run":
 			var why: String = _engine.live_run(n)
 			battle.nudge()
-			return _answer(why, [], null, "%s set off" % _quoted(said))
+			return _answer(why, [], null, "Set off: %s" % _begun(said))
 		"stop":
 			var why: String = _engine.live_stop(n)
 			battle.nudge()
-			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "%s stopped" % _quoted(said))
-	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "%s turned %s" % [_quoted(said), "on" if action.on else "off"])
+			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "Stopped: %s" % _begun(said))
+	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "Turned %s: %s" % ["on" if action.on else "off", _begun(said)])
 
 
 func _is_on(n: String) -> bool:
@@ -702,9 +702,8 @@ func _title(id: String) -> String:
 	return n.replace("_", " ") if n != "" else part
 
 
-# For a sentence. Words that have quotes in them get no others around them.
-func _quoted(title: String) -> String:
-	return title.left(1).to_upper() + title.substr(1) if title.contains("\"") else "\"%s\"" % title
+static func _begun(title: String) -> String:
+	return title.left(1).to_upper() + title.substr(1)
 
 
 static func _short(text: String) -> String:

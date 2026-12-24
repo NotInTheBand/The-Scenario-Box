@@ -572,13 +572,13 @@ func rides_in(n: String) -> bool:
 ## What the host reads about somebody who rides in, or about the vehicles that bring them. "" for everybody else.
 func about_the_ride(n: String) -> String:
 	for cars in _rides:
-		if n == _rides[cars][0] and _still_rides(n):
+		if n == _rides[cars][0] and rides_in(n):
 			return "Rides in. " + {"player": "Then a player leads it", "ai": "Then the AI leads it"}.get(_rides[cars][1], "Then it waits for you")
 		if n == cars:
 			for x in battle.engine().live_under_way():
 				var left: Array = x[0].slice(x[1])
 				if left.any(func(step): return step.get("remove") == n):
-					return "Brings them in and drives away. An order keeps it here" if _still_rides(_rides[cars][0]) else "Drives away. An order keeps it here"
+					return "Brings them in and drives away. An order keeps it here" if rides_in(_rides[cars][0]) else "Drives away. An order keeps it here"
 				if left.any(func(step): return step.get("owner") == n):
 					return "Brings them in and stays"
 	return ""

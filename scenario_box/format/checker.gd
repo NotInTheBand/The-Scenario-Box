@@ -134,8 +134,8 @@ func check() -> bool:
 		for f in _pieces.check(r.pieces[n]):
 			# Only the editor uses pieces, so a broken one doesn't stop anybody from playing.
 			_put_down("warning" if f.level == "error" else f.level, f)
-	_file = "text/%s.json" % r.language
-	for key in r.texts.get(r.language, {}):
+	_file = "text/%s.json" % r.main_language()
+	for key in r.texts.get(r.main_language(), {}):
 		if not _used.has(key):
 			_say("note", key, "Nothing uses this text.")
 	var named = r.pack.get("scenarios", [])
@@ -2109,10 +2109,24 @@ func _text(at: String, value) -> void:
 		var key: String = value.substr(1)
 		_used[key] = true
 		for lang in r.texts:
-			if not r.texts[lang].has(key):
-				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang]))
+			# A player whose language isn't finished yet reads the maker's own instead. So that stops nobody.
+			if not r.texts[lang].has(key) or _is(r.texts[lang][key], ""):
+				_say("error" if lang == r.main_language() else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], "" if r.texts[lang].has(key) else _near(key, r.texts[lang]))
 	else:
+		_used["text:" + value] = true
 		_letters(at, value)
+
+
+## Every text of the pack for whoever translates it: key -> what it says in the maker's language. After `check`.
+func texts_to_translate() -> Dictionary:
+	var own: Dictionary = r.texts.get(r.main_language(), {})
+	var out := {}
+	for key in own.keys() + _used.keys():
+		if key.begins_with("text:"):
+			out[key] = key.trim_prefix("text:")
+		elif own.get(key) is String:
+			out[key] = own[key]
+	return out
 
 
 func _letters(at: String, value) -> void:

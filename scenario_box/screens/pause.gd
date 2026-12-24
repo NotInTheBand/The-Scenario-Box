@@ -52,6 +52,10 @@ func _fill_bar() -> void:
 	if told.alone:
 		_button("pause.again", _ask.bind("pause.again_sure", again))
 		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind("pause.leave_sure", leave))
+	# In a small window the name gives way, never a button.
+	var over: float = _bar.get_parent().get_combined_minimum_size().x + 40.0 - get_viewport().get_visible_rect().size.x
+	if over > 0.0:
+		name.custom_minimum_size.x = maxf(60.0, name.custom_minimum_size.x - over)
 
 
 # "No" lies where the last button was, so a double click does no harm.

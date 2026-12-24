@@ -53,6 +53,7 @@ var _blocked_words: Label
 var _keys: Label
 var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
+var _story: ScrollContainer   # around what is said about the chosen one, only with large text
 var _search: LineEdit
 var _chips: HFlowContainer
 var _filter := "all"
@@ -149,7 +150,7 @@ func fill() -> void:
 	_nothing.visible = entries.is_empty()
 	_keys.text = look.say("page.keys_empty" if entries.is_empty() else "page.keys")
 	_blocked.visible = blocked != ""
-	_blocked_words.text = look.plain(blocked)
+	_blocked_words.text = look.plain(look.again(blocked))
 	_search.placeholder_text = look.say("page.search_one") if entries.size() == 1 else look.say("page.search", {count = entries.size()})
 	_fill_chips()
 	if entries.is_empty():
@@ -381,7 +382,8 @@ func _sheet(entry: Dictionary) -> Control:
 		picture.look = look
 		picture.content = entry.get("plan", {})
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	picture.custom_minimum_size.y = 150
+	# Large text needs the room more than the picture does.
+	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
 	all.add_child(picture)
 
 	var frame := MarginContainer.new()
@@ -395,13 +397,25 @@ func _sheet(entry: Dictionary) -> Control:
 	var halves: HBoxContainer = look.row(44)
 	# Room for the usual amount of text, so the picture keeps its size from one scenario to the next.
 	halves.custom_minimum_size.y = 196
-	under.add_child(halves)
+	_story = null
+	if look.big < 1.3:
+		under.add_child(halves)
+	else:
+		# Large text may need more room than there is.
+		_story = look.scroll()
+		_story.custom_minimum_size.y = 120
+		_story.size_flags_stretch_ratio = 3.0
+		halves.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_story.add_child(halves)
+		under.add_child(_story)
+		frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		frame.size_flags_stretch_ratio = 3.0
 
 	var story: VBoxContainer = look.column(8)
 	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(story)
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
-	story.add_child(look.label(look.facts(entry), 14, look.ACCENT, 520))
+	story.add_child(look.paragraph(look.facts(entry), 2, 14, look.ACCENT, 520))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
 
@@ -412,7 +426,7 @@ func _sheet(entry: Dictionary) -> Control:
 	if problems.is_empty() and entry.has("stopped"):
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.stopped"), look.WARN))
-		side.add_child(look.paragraph(entry.stopped, 6, 14, look.INK))
+		side.add_child(look.paragraph(look.again(entry.stopped), 6, 14, look.INK))
 	elif problems.is_empty():
 		if entry.has("campaign"):
 			side.add_child(look.heading(look.say("page.campaign"), look.ACCENT))
@@ -423,9 +437,14 @@ func _sheet(entry: Dictionary) -> Control:
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.problems"), look.WARN))
 		for problem in problems.slice(0, 4):
-			side.add_child(look.paragraph(problem, 3, 14, look.INK))
+			side.add_child(look.paragraph(look.again(problem), 3, 14, look.INK))
 		if problems.size() > 4:
 			side.add_child(look.label(look.say("page.more_problems", {count = problems.size() - 4}), 14, look.FAINT))
+
+	# In large text or another language, a long line may not push the sheet out of the window.
+	for child in side.get_children():
+		if child is Label:
+			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	if entry.get("received") is Dictionary:
 		var received: HBoxContainer = look.row(12)
@@ -532,7 +551,7 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 
 
 func _no_scenarios() -> Control:
-	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0)
+	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0)
 	made.add_child(look.gap(12))
 	var own: Button = look.button(look.say("page.build"), true)
 	own.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -543,8 +562,11 @@ func _no_scenarios() -> Control:
 	tip.custom_minimum_size.x = 460
 	tip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	made.add_child(tip)
-	made.set_meta("first", own)
-	return made
+	var scroll: ScrollContainer = look.scroll()
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(made)
+	scroll.set_meta("first", own)
+	return scroll
 
 
 func _play() -> void:
@@ -591,6 +613,9 @@ func _input(event: InputEvent) -> void:
 			_step(-1)
 		KEY_DOWN, KEY_S:
 			_step(1)
+		KEY_PAGEUP, KEY_PAGEDOWN:
+			if is_instance_valid(_story):
+				_story.scroll_vertical += int(_story.size.y * (0.8 if event.keycode == KEY_PAGEDOWN else -0.8))
 		KEY_ENTER, KEY_KP_ENTER:
 			# On a row, Enter plays. Elsewhere it presses the button that has the focus.
 			used = _at >= 0 and _rows[_at].has_focus()

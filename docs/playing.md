@@ -20,6 +20,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
@@ -89,6 +90,8 @@ Still rough: the Scenarios page has no place for a campaign as a whole. Who died
 - The game's own text and the editor stay as they are.
 
 **Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
+
+**Language** stands on top as soon as there is more than one. It counts for the windows of the Box, and for every scenario that has it too. A running battle changes with the next line. How a translation is made is in [translating.md](translating.md).
 
 ## Trying it
 

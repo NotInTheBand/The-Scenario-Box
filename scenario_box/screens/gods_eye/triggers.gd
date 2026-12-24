@@ -14,7 +14,7 @@ const HOW_MANY := [null, 2, 3, 5, 10]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
 ## The usual conditions and steps (WHENS and THENS in quick.gd), as they stand on the screen.
 const WHEN_GROUPS := {"units": ["sees", "shot_at", "half", "gone", "arrived", "low_ammo"], "else": ["enters", "later", "dead", "called", "done"]}
-const THEN_GROUPS := {"units": ["attack", "move", "hold", "fall_back", "search", "stop", "ai", "resupply"], "field": ["bring", "fire", "smoke"],
+const THEN_GROUPS := {"units": ["attack", "move", "hold", "lie_in_wait", "fall_back", "search", "stop", "ai", "resupply"], "field": ["bring", "fire", "smoke"],
 	"players": ["say", "card", "goal", "finish"], "course": ["wait", "end"]}
 const FEW := 12                               # triggers in each list, before somebody asks for all
 const ORDERS := ["attack", "move", "hold", "search", "patrol", "stop"]

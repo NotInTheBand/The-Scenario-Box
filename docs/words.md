@@ -1147,7 +1147,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | --- | --- | --- |
 | `owner` | group | The group. |
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
-| `place`? | place | For the AI: what it should take. |
+| `place`? | place | For the AI: what it should take. It fights enemies it knows of first and goes there once they are dealt with. Whoever has to get there in any case needs the owner `story` and an order. |
 | `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
 | `lend`? | yes no | Not for `player`: whoever led it may take it back with an order. |
 

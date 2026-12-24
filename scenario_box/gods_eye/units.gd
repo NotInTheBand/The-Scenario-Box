@@ -36,6 +36,7 @@ var hand                          # game/hand_of_host.gd
 var _mentions                     # edit/mentions.gd
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
+var _follows := {}                # person -> true: a leader in a group that another one leads
 var _joined := {}                 # group that went into another -> its "units" until then
 var _split_off := {}              # group that was made out of a part of another -> that one
 
@@ -46,6 +47,9 @@ func setup(mode_) -> void:
 	field = battle.field
 	hand = battle.load_part.call("game/hand_of_host.gd").new()
 	hand.setup(field, battle.types, battle.land.ground_at)
+	battle.before_going = func(units: Array) -> void:
+		if hand.missing().is_empty():
+			hand.let_strangers_out(units)
 
 
 ## Whether something in the mission names this group: a goal, a trigger, a talk. Then its loss may change the story.
@@ -66,6 +70,7 @@ func missing() -> Array:
 ## A new battle has begun.
 func begin() -> void:
 	_joined = {}
+	_follows = {}
 	_units_then = {}
 	_guessed = {}
 	_split_off = {}
@@ -1002,10 +1007,13 @@ func act_person(a: Dictionary) -> Dictionary:
 		if is_ == null:
 			battle._people.erase(n)
 		return _no(why)
+	var safe: bool = hand.is_safe(man)
 	if is_ != null:
 		battle.people.leave(n)
 	if said == "":
 		battle._people.erase(n)
+		if safe:                       # the host's wish for this man, not for the name
+			field.protect(man, true)
 	else:
 		battle.people.enter(n)
 	return _yes("%s is nobody of the story any more" % had if said == "" else "This man is %s now" % said if is_ == null else "%s is called %s now" % [had, said],
@@ -1226,7 +1234,25 @@ func _give_people(from: String, to: String, who: Array) -> String:
 			if entry.people.is_empty():
 				entry.erase("people")
 			parts[n] = entry
-	return mode.story.add_all({"groups": parts})
+	return mode.story.add_all({"groups": parts, "people": _leaders(parts.get(to, {}).get("people", who), who)})
+
+
+# A group has one leader. A second one who comes into it follows, and leads again once he leaves it. `all`: who is together then.
+func _leaders(all: Array, came: Array) -> Dictionary:
+	var out := {}
+	var people: Dictionary = battle.scenario().get("people", {})
+	var led: bool = all.any(func(p): return not p in came and people.get(p, {}).get("leader", false))
+	for p in came:
+		var leads: bool = people.get(p, {}).get("leader", false)
+		if led and leads:
+			_follows[p] = true
+			out[p] = people[p].duplicate(true)
+			out[p].erase("leader")
+		elif not led and _follows.has(p):
+			_follows.erase(p)
+			out[p] = people[p].merged({"leader": true})
+		led = led or leads or out.has(p)
+	return out
 
 
 # From one group into another, with squads of their own.

@@ -238,7 +238,7 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 
 - `online/gods_eye.gd` takes one call from a player in 20 seconds, whatever their Box sends, and only while everybody agrees. A point that makes no sense is left out. "No more calls" holds for this battle, and that player isn't told.
 - The mode says `called` (`who`, `name`, `role`, `at`, `key`). `others.calls` in the picture has those of the last minute with `ago`, and `others.muted` whom the host doesn't want to hear. The screen says `call_go` (`who`, and `stay` to put it away without going) and `call_mute` (`who`, `on`). `who` is a number for this lobby, never Steam's.
-- `screens/gods_eye/calls.gd` shows them.
+- `screens/gods_eye/calls.gd` shows them, and a sign stands where they were looking: in the 3D view, in the map window and on the small map (`draw_calls` in `ground.gd`).
 
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 

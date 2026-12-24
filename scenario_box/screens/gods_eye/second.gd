@@ -272,6 +272,7 @@ func _draw_over(on: Control) -> void:
 		on.draw_circle(from, 5.0, _symbols.INK, true, -1, true)
 		var side := from.direction_to(at).orthogonal() * maxf(from.distance_to(at) * 0.55, 12.0)
 		on.draw_polyline(PackedVector2Array([at + side, from, at - side]), Color(_symbols.INK, 0.8), 1.6, true)
+	_ground.draw_calls(on, panel.picture)
 	if _from != Vector2.INF and _moved:
 		if _on == "":
 			on.draw_rect(Rect2(_from, _mouse - _from).abs(), Color(_symbols.CHOSEN, 0.14))

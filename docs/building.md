@@ -4,6 +4,8 @@ How somebody makes a scenario in the editor, from the main menu to a friend's PC
 
 **Still open** marks what makes a step hard and isn't solved yet.
 
+The same steps work without the game, up to playing, in the [World Editor](world-editor.md).
+
 ## 1. Begin
 
 Main menu, **Scenarios**, **Build your own**.

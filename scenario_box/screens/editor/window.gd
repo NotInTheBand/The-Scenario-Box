@@ -2469,8 +2469,10 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	desk.edits.set_part(["map", "code"], code)
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
 	desk.edits.set_part(["map", "land"], desk.map_data.fingerprint(survey))
-	# Land drawn for another map would lie across this one.
-	if desk.edits.scenario.map.get("country") != null:
+	# Land drawn for another map would lie across this one. Land that no game made is all drawn, so it comes along whole.
+	if survey.get("own") == true:
+		desk.edits.set_part(["map", "country"], survey.country.duplicate(true))
+	elif desk.edits.scenario.map.get("country") != null:
 		desk.edits.set_part(["map", "country"], null)
 	desk.edits.finish()
 	_take_survey(survey)

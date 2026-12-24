@@ -1,0 +1,6 @@
+{
+  "id": "commander_riker",
+  "name": "Commander Riker",
+  "version": "0.1",
+  "depends": ["scenario_box"]
+}

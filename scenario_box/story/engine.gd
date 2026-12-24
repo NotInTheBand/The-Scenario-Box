@@ -469,13 +469,14 @@ func _take(message: Dictionary) -> void:
 
 
 ## Who leads a group and what it is doing, for those who give orders by hand: `is`, `owner`, `id` (of its order), `went`, and
-## `order`, the one under way as in the scenario, or {}.
+## `order`, the one under way as in the scenario, or {}. Whoever has got to where they hold goes on holding: that is `holds`.
 func about_group(n: String) -> Dictionary:
 	var state: Dictionary = _m.groups.get(n, {})
 	if state.is_empty():
 		return {}
 	var busy: bool = state["is"] == "here" and int(state.order) > 0 and state.went == ""
 	return {"is": state["is"], "owner": state.owner, "seat": _seat_of_group(n), "id": int(state.order), "went": state.went, "order": state.get("current", {}).duplicate(true) if busy else {},
+		"holds": state.current.duplicate(true) if state["is"] == "here" and state.owner == "story" and state.went == "done" and state.get("current", {}).get("do") == "hold" else {},
 		"players": state.get("players", s.groups[n].get("players"))}
 
 
@@ -648,7 +649,7 @@ func _command(n: String, o: Dictionary) -> int:
 		_wake("group " + n)
 		return 0
 	var message := {"m": "order", "group": n, "do": o.do}
-	for key in ["along", "vehicle", "forced", "spread", "rounds"]:
+	for key in ["along", "vehicle", "forced", "spread", "rounds", "quiet"]:
 		if o.has(key):
 			message[key] = o[key]
 	if o.has("place"):
@@ -658,7 +659,7 @@ func _command(n: String, o: Dictionary) -> int:
 	if o.do != "stop" or state.get("current", {}).get("do") != "stop":        # twice "stop" still leads back to what was before
 		state["before"] = state.get("current", {})
 	state["current"] = {}
-	for key in ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for"]:
+	for key in ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for", "quiet"]:
 		if o.has(key):
 			state.current[key] = o[key]
 	state.went = ""

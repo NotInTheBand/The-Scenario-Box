@@ -271,7 +271,7 @@ func _battle_told(message: Dictionary) -> void:
 	match message.get("m"):
 		"end", "left", "problem", "released":
 			close("The battle is over." if message.m == "end" else "")
-		"ready", "adopted":
+		"ready", "adopted", "continued":
 			close()
 			_back = []
 			_forth = []
@@ -284,6 +284,32 @@ func _battle_told(message: Dictionary) -> void:
 			for part in [units, control, story, keep]:
 				if part != null and part.has_method("begin"):
 					part.begin()
+			if message.m == "continued":
+				_ticked = battle.time()
+				_load(message.get("above", {}))
+
+
+## What a save of this battle has to remember of us. {} if nothing was changed. Steps back aren't kept.
+func save() -> Dictionary:
+	if not used:
+		return {}
+	var out := {"count": _count}
+	for n in ["control", "keep"]:
+		if get(n) != null:
+			out[n] = get(n).save()
+	return out
+
+
+# The battle goes on from a save. The host's changes to the mission are there already. This comes from a file, so each part
+# takes only what has the right shape.
+func _load(saved: Dictionary) -> void:
+	if saved.is_empty():
+		return
+	used = true
+	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
+	for n in ["control", "keep"]:
+		if get(n) != null and saved.get(n) is Dictionary:
+			get(n).load_state(saved[n])
 
 
 func _look_for_missing() -> void:

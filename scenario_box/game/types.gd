@@ -291,3 +291,24 @@ func _set_again(k: Dictionary) -> void:
 func forget() -> void:
 	_kept.clear()
 	_of.clear()
+
+
+const KEEPS := &"scenario_keeps"
+
+
+## Before the battle is saved: what is set again and again goes along with each man.
+func note() -> void:
+	for k in _kept:
+		if is_instance_valid(k.man):
+			var values: Dictionary = k.values.duplicate()
+			if k.man.cls != k.cls:       # he took up another weapon, and keeps what that gives him
+				values.erase("sight_range")
+				values.erase("aim_spread")
+			k.man.set_meta(KEEPS, values)
+
+
+func come_back(units: Array) -> void:
+	for u in units:
+		var values = u.get_meta(KEEPS) if field.is_man(u) and u.has_meta(KEEPS) else null
+		if values is Dictionary and not u.dead:
+			_kept.append({"man": u, "cls": u.cls, "values": values.duplicate()})

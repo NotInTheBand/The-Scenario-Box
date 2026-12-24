@@ -378,6 +378,27 @@ func save() -> Dictionary:
 	return all
 
 
+## Whether this looks like something that `save` gave. A file on the disk can hold anything.
+func is_whole(saved: Dictionary) -> bool:
+	var kinds := {TYPE_INT: TYPE_FLOAT}
+	for key in _m:
+		var had := typeof(_m[key])
+		var has := typeof(saved.get(key))
+		# What is empty now may be filled in the save, and the other way round.
+		if saved.has(key) and _m[key] != null and saved[key] != null and kinds.get(had, had) != kinds.get(has, has):
+			return false
+	for key in ["values", "events", "groups", "goals", "seats", "posts", "left"]:
+		for n in saved.get(key, {}):
+			if _m[key].has(n) and (_m[key][n] is Dictionary) != (saved[key][n] is Dictionary):
+				return false
+			if _m[key].get(n) is Dictionary and not saved[key][n].has_all(_m[key][n].keys()):
+				return false
+	return saved.get("dice") is Array and saved.dice.size() == 2 and saved.dice.all(func(x): return x is String) \
+		and ["log", "heard", "screens"].all(func(key): return saved.get(key) is Array and saved[key].all(func(x): return x is Dictionary)) \
+		and saved.get("orders", {}).values().all(func(x): return x is Dictionary) \
+		and saved.get("runs", []).all(func(x): return x is Dictionary)
+
+
 ## After setup() with the same scenario. Orders under way are given again with their old ids.
 func load_state(saved: Dictionary) -> void:
 	var all := saved.duplicate(true)
@@ -400,6 +421,7 @@ func load_state(saved: Dictionary) -> void:
 					all[key].erase(n)
 			all[key].merge(_m[key])
 	_m = _whole(all)
+	_m.runs = _m.runs.filter(func(run): return _events_.has(run.event))
 	_answers.clear()
 	_known.clear()
 	_run_asks.clear()
@@ -3692,9 +3714,14 @@ func _live_ready() -> void:
 	_watch()
 
 
-## After loading, before what was saved is taken over.
+## After loading and before what was saved is taken over: what the host had changed is there again. It has been checked.
+## Also before `is_whole`, which then knows those groups and goals, too.
+func live_from_save(live: Dictionary) -> void:
+	_live_again(live)
+
+
 func _live_again(live: Dictionary) -> void:
-	if live.is_empty() or live["in"].is_empty() and live.now.is_empty():
+	if live.is_empty() or live["in"].is_empty() and live.now.is_empty() and live.out.is_empty():
 		return
 	_live_own_copy()
 	s.sums.merge(live.sums, true)

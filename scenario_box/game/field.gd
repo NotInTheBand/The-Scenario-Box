@@ -55,6 +55,16 @@ const NEEDS := {
 	"weapons/shell.gd": ["launch"],
 	"weapons/heavy_artillery_shell.gd": ["launch"],
 }
+## Only for saving in the middle and going on from there.
+const SAVE_NEEDS := {
+	"core/save_game.gd": ["can_save", "save_now", "load_game", "busy", "last", "pending"],
+	"core/save_store.gd": ["root", "use_root", "generations", "delete"],
+	"core/game.gd": ["soldiers", "vehicles"],
+}
+const KEY_NEEDS := {"core/save_ids.gd": ["key_of", "_stamp"]}
+const FOG_NEEDS := {"ui/fog_shroud.gd": ["_img", "settle", "restore_found"]}
+const STORY := &"scenario_story"        # the story, on what the game saves with the battle
+const GENERAL := &"scenario_general"    # the group that an AI leads
 const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu", "_quit_to_tester_menu", "_spawn_round",
 	"sandbox_hold", "net_forfeit", "register_smoke", "human_team"]
 ## What only a skirmish needs that we take over.
@@ -86,6 +96,8 @@ var _ours = null          # the battle we started. The player can load one of th
 var _lent = null          # in a skirmish that we took over: some of the sandbox's tools, which don't exist there. Units are placed another way
 var _ground = null        # and the ground of that skirmish
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
+var _no_saving = null     # see no_saving
+var _saves := false       # our own save is being written
 var _falling := []        # artillery under way: {from, gap, left, next, place, radius, size}. Each shell is thrown when it is due
 
 
@@ -405,6 +417,13 @@ func squads_and_vehicles(but: Callable) -> Array:
 		if not but.call(v):
 			out.append([v.team, [v]])
 	return out
+
+
+## Takes a mark of ours from everybody.
+func wipe(mark: StringName) -> void:
+	for u in there(Array(game().soldiers) + Array(game().vehicles)):
+		if u.has_meta(mark):
+			u.remove_meta(mark)
 
 
 ## Whether the player at this computer leads this side.
@@ -1056,6 +1075,7 @@ func clear() -> void:
 		g.command.queue_free()
 	g.command = null
 	var old = g.sandbox
+	var keys := [_save_key(old), _save_key(_marks)]
 	_take_marks()
 	old.name = "SandboxGone"
 	old.queue_free()
@@ -1073,6 +1093,8 @@ func clear() -> void:
 	_ours = sb
 	g.add_child(sb)
 	sb.setup(g)
+	_give_save_key(sb, keys[0])
+	_give_save_key(sb.get("_marks"), keys[1])
 	g._spawn_round()
 	hide_tools()
 	await frames(5)
@@ -1111,6 +1133,168 @@ func _take_marks() -> void:
 	if is_instance_valid(_marks):
 		_marks.queue_free()
 	_marks = null
+
+
+# --- Saving in the middle ----------------------------------------------------------------------
+
+## What saving needs and the game doesn't have. Asked in every frame, and the game stays the same while it runs.
+func no_saving() -> Array:
+	if _no_saving == null:
+		_no_saving = missing(SAVE_NEEDS, {}, [])
+	return _no_saving
+
+
+func can_save() -> bool:
+	return is_open() and no_saving().is_empty() and script("core/save_game.gd").can_save(game())
+
+
+## Lays the story beside the battle, where the game takes it along whenever the battle is saved, also from its own page.
+## The men and vehicles get their marks from those who know them. The AI's groups get theirs here.
+func note(text: String, generals: Dictionary) -> void:
+	for n in generals:
+		if is_instance_valid(generals[n]):
+			generals[n].set_meta(GENERAL, n)
+	game().sandbox.set_meta(STORY, text)
+
+
+## The story of the battle on the field, "" if there is none.
+func noted() -> String:
+	var g := game()
+	var text = g.sandbox.get_meta(STORY, "") if is_instance_valid(g) and is_instance_valid(g.sandbox) else ""
+	return text if text is String else ""
+
+
+## Saves the battle in a folder of ours. "" if it is safe on the disk, otherwise why not.
+func save(folder: String, slot: String, title: String) -> String:
+	if not can_save():
+		return "Defilade can't save this battle right now."
+	_saves = true
+	var said = await _in_folder(folder, func(): return await script("core/save_game.gd").save_now(game(), slot, title))
+	_saves = false
+	return "" if said is Dictionary and said.get("ok") == true else "Defilade couldn't save it: %s." % (str(said.get("why", "")).left(200) if said is Dictionary else "?")
+
+
+## Begins to load a battle from a folder of ours. "" if it is on its way: then wait until `is_loading` is over.
+## If the newest save is damaged, the one before is taken.
+func load_saved(folder: String, slot: String) -> String:
+	return await _in_folder(folder, func():
+		var why := "it is gone"
+		for generation in script("core/save_store.gd").generations(slot):
+			why = str(script("core/save_game.gd").load_game(game(), slot, int(generation[0]))).left(200)
+			if why == "":
+				return ""
+		return "Defilade can't load this save: %s." % why)
+
+
+## False if it couldn't be deleted.
+func delete_saved(folder: String, slot: String) -> bool:
+	var said = await _in_folder(folder, func(): return script("core/save_store.gd").delete(slot))
+	return said is Dictionary and said.get("ok") == true
+
+
+# The player's own saves have a folder of their own. The game finds it again at once, whatever comes of this.
+func _in_folder(folder: String, what: Callable):
+	var store := script("core/save_store.gd")
+	var was: String = store.root
+	store.use_root(folder)
+	var said = await what.call()
+	store.use_root(was)
+	return said
+
+
+## Whether the game loads a saved battle now, from us or from its own page.
+func is_loading() -> bool:
+	return no_saving().is_empty() and script("core/save_game.gd").busy == true and not _saves
+
+
+## The story of the battle that is being loaded, before it is built. null as long as the game hasn't got that far, "" if there is none.
+func coming_story():
+	var pending = script("core/save_game.gd").pending
+	if not pending is Dictionary or pending.is_empty():
+		return null
+	var world = pending.get("world")
+	for x in world.objs if world is Dictionary and world.get("objs") is Array else []:
+		if x is Dictionary and x.get("m") is Dictionary and x.m.get(String(STORY)) is String:
+			return x.m[String(STORY)]
+	return ""
+
+
+## After loading: why the battle isn't there, or "".
+func not_loaded() -> String:
+	var last = script("core/save_game.gd").last
+	if last is Dictionary and last.get("restored") == true and is_instance_valid(game().sandbox) and game().arena != null:
+		return ""
+	return "Defilade couldn't bring this battle back: %s." % (str(last.get("why", "?")).left(200) if last is Dictionary else "?")
+
+
+## The loaded battle is ours from now on. Gives its men and vehicles.
+func take_loaded() -> Array:
+	_let_go()
+	_ours = game().sandbox
+	own_ending(true)
+	hide_tools()
+	return there(Array(game().soldiers) + Array(game().vehicles))
+
+
+## The AI that led this group when it was saved, or null.
+func general_of(n: String) -> Node:
+	for child in game().sandbox.get_children():
+		if str(child.get_meta(GENERAL, "")) == n and child.has_method("idle_step"):
+			if not child in _generals:
+				_generals.append(child)
+			return child
+	return null
+
+
+## Shells that are still to come. The game knows nothing of them.
+func falling() -> Array:
+	return _falling.duplicate(true)
+
+
+## Whether this has the shape of artillery that `shell` made.
+static func is_artillery(x) -> bool:
+	return x is Dictionary and ["from", "gap", "next", "late", "radius"].all(func(n): return x.get(n) is float and is_finite(x[n])) and x.gap >= 1.0 \
+		and x.get("left") is int and x.get("place") is Vector3 and x.place.is_finite() and x.get("size") is String
+
+
+func let_fall(shells: Array) -> void:
+	_falling = shells.duplicate(true)
+	for x in _falling:               # nothing falls for the time before, however old a save says it is
+		x.from = maxf(x.from, clock())
+		x.next = maxf(x.next, clock())
+
+
+## The ground that the player's side has seen, as a text. "" without fog.
+func seen_ground() -> String:
+	var shroud = game().shroud
+	if not is_instance_valid(shroud) or not missing(FOG_NEEDS, {}, []).is_empty():
+		return ""
+	shroud.settle()
+	return Marshalls.raw_to_base64(shroud._img.save_png_to_buffer()) if shroud._img is Image else ""
+
+
+func show_seen_ground(text: String) -> void:
+	var image := Image.new()
+	if text != "" and is_instance_valid(game().shroud) and missing(FOG_NEEDS, {}, []).is_empty() \
+			and image.load_png_from_buffer(Marshalls.base64_to_raw(text)) == OK and game().shroud._img is Image:
+		image.convert(game().shroud._img.get_format())
+		game().shroud.restore_found(image)
+
+
+# The game knows what it built itself by a key, and puts a saved battle back into the one it builds anew. `clear` makes
+# such a part anew by hand, so it gets the key of the one before. Without this a battle after "Start over" can't be loaded.
+func _save_key(node) -> String:
+	return str(script("core/save_ids.gd").key_of(node)) if missing(KEY_NEEDS, {}, []).is_empty() and is_instance_valid(node) else ""
+
+
+func _give_save_key(node, key: String) -> void:
+	if key == "" or not is_instance_valid(node):
+		return
+	var ids := script("core/save_ids.gd")
+	var meta = ids.get_script_constant_map().get("META")
+	if meta != null:
+		node.set_meta(meta, key)
+		ids._stamp(node, key)
 
 
 func menu_is_up() -> bool:

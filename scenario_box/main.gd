@@ -14,6 +14,7 @@ var menu: Node
 var editor: Node           # the map editor's window
 var library: RefCounted
 var online: Node           # playing together
+var saves: RefCounted      # battles saved in the middle
 var store: RefCounted      # what came from other players
 var shelf: RefCounted      # what the player added from a file
 var settings: RefCounted   # what the player has set
@@ -66,6 +67,8 @@ func _mod_init(the_api) -> void:
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(_note)
 	battle.busy = func(): return "Go back from the map to the editor first." if walk.is_open() else ""
+	battle.pack_of = _pack_of
+	battle.said_so_far = screens.said_so_far
 	walk.may_start = _why_no_walk
 	walk.log_line.connect(_note)
 	add_child(screens)
@@ -127,7 +130,7 @@ func _mod_unload() -> void:
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
-	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
+	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/reader.gd", "format/checker.gd",
 			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
@@ -142,6 +145,9 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	saves = _part("format/saves.gd").new()
+	saves.load_part = _part
+	library.saves = saves
 	diary = _part("care/diary.gd").new()
 	health = _part("care/health.gd").new()
 	atlas = _part("format/atlas.gd").new()
@@ -279,9 +285,10 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
+	battle.above = eye.save
 	eye.log_line.connect(_note)
 	online.watch(eye)
-	online.eye.not_yours.connect(func() -> void: screens.tell(screens.look.say("eye.not_yours")))
+	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))
 	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
@@ -342,7 +349,7 @@ func _input(event: InputEvent) -> void:
 	if (writes is LineEdit or writes is TextEdit) and event.keycode in [KEY_HOME, KEY_INSERT]:
 		return                             # these belong to the text
 	if _playing.has("guest"):
-		return screens.tell(screens.look.say("eye.only_host"))
+		return screens.tell_briefly(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
@@ -567,8 +574,10 @@ func _said(message: Dictionary) -> void:
 		"page_closed":
 			screens.close_page()
 			menu.give_back()
-		"start":
+		"start", "continue":
 			_start(message)
+		"forget":
+			_forget(message)
 		"build":
 			_open_editor()
 		"together":
@@ -775,11 +784,54 @@ func _start(message: Dictionary) -> void:
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)
+	_playing["id"] = library.id_of(message.pack)
+	if message.m == "continue":
+		var note: Dictionary = saves.about(_playing.id, message.scenario)
+		if note.is_empty():
+			return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "The saved battle isn't there any more."})
+		_playing.merge(note.start, true)
+		_playing["slot"] = saves.slot(_playing.id, message.scenario)
+		return battle.hear(_playing)
 	if not _playing.has("seat"):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
 	if not _playing.has("others") and not _playing.has("campaign"):
 		_playing.merge(library.campaign().start_of(library.id_of(message.pack), _reader, message.scenario))
 	battle.hear(_playing)
+
+
+# The player loads a battle on the game's own page, and it is one of ours. Which pack was it?
+func _pack_of(story: Dictionary) -> Dictionary:
+	for place in _folders() + _received():
+		if library.id_of(place.folder) != story.id:
+			continue
+		var reader = library.reader_for(place.folder, place.get("absent", []))
+		if reader != null and reader.scenarios.has(story.start.scenario):
+			_reader = reader
+			var found := {"pack": place.folder, "id": story.id, "absent": place.get("absent", []), "pace": _pace()}
+			_playing = story.start.merged(found).merged({"m": "continue"})
+			return found
+	return {"text": "The scenario isn't there any more."}
+
+
+# Only the saved battle goes. What was won stays.
+func _forget(message: Dictionary) -> void:
+	var id: String = library.id_of(message.pack)
+	if battle.is_ != battle.Is.IDLE:
+		return
+	if await battle.field.delete_saved(saves.folder, saves.slot(id, message.scenario)):
+		saves.forget_note(id, message.scenario)
+	else:
+		_note_error("The saved battle couldn't be deleted.")
+	if screens.page_is_open():
+		_show_page()
+
+
+# The save of the scenario being played, if one can go on from it.
+func _saved_now() -> Dictionary:
+	if _playing.has("others") or _playing.has("test") or _playing.has("guest"):
+		return {}
+	var saved: Dictionary = library.saved_in(library.id_of(_playing.pack), _playing.scenario, _reader)
+	return {} if saved.get("changed", false) else saved
 
 
 func _told(message: Dictionary) -> void:
@@ -797,7 +849,7 @@ func _told(message: Dictionary) -> void:
 			screens.show(message)
 		return
 	# A try from the editor is no progress.
-	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
+	if message.m in ["ready", "continued"] and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
 	# The host may have ended it from above. The closing screen waits until that is written down, too.
 	if message.m == "end" and eye != null and eye.is_busy():
@@ -813,11 +865,15 @@ func _told(message: Dictionary) -> void:
 				if _playing.has("test"):
 					editor.step_aside()
 			if message.part == "placing":
+				screens.close_page()
 				_begin_screens(not _playing.has("others"))
 		"end":
 			# A try from the editor is no progress. The closing screen comes all the same.
 			if not _playing.has("test"):
 				own = _remember(message)
+				var saved := _saved_now()
+				if not saved.is_empty():
+					own["saved"] = saved.time
 			# Everybody reads what the host changed from above. Only the host can keep it.
 			if eye != null and eye.keep != null and eye.keep.has_work():
 				message = message.duplicate()
@@ -851,7 +907,7 @@ func _remember(message: Dictionary) -> Dictionary:
 		own["next"] = _next.title
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
-	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
+	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
@@ -879,7 +935,7 @@ func _begin_screens(alone := true, host := true) -> void:
 	for one in data.get("music", {}).values():
 		media.sound(_reader, one.file)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
@@ -894,6 +950,10 @@ func _unit_names() -> Dictionary:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	if message.then == "loaded":
+		# The player's own battle comes next. What isn't saved in the editor is kept.
+		_playing = {}
+		return editor.close()
 	if _playing.has("test"):
 		if message.then != "again":
 			_back_to_editor()
@@ -904,6 +964,11 @@ func _left(message: Dictionary) -> void:
 			_open_together()
 	elif message.then == "page":
 		menu.open()
+	elif message.then == "saved":
+		# By way of the page, like the next one.
+		menu.open()
+		if not message.has("warning"):
+			_start.call_deferred({"m": "continue", "pack": _playing.pack, "scenario": _playing.scenario})
 	elif message.then == "next":
 		# By way of the page: if the next one can't start, the reason stands there. A warning about the saved war comes first.
 		menu.open()
@@ -924,6 +989,8 @@ func _problem(message: Dictionary) -> void:
 		return
 	if not screens.page_is_open() and menu.menu_is_back():
 		menu.open()
+	if not screens.page_is_open():
+		return screens.tell(message.text)      # in a battle that goes on without its story
 	screens.show(message)
 
 

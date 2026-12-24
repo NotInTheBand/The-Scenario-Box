@@ -479,9 +479,13 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		for step in steps:                     # one that was there from the start and is gone may come once more
 			if step is Dictionary and step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
 				checked["groups"] = checked["groups"].merged({step.send: next.groups[step.send].merged({"waits": true})}, true)
-		checked["events"] = next.get("events", {}).merged({NOW: {"when": {"after": "0:00"}, "do": made[0]}})
+		var now := {NOW: {"when": {"after": "0:00"}, "do": made[0]}}
+		if parts.is_empty():
+			checked = _only_for(checked, now)
+		else:
+			checked["events"] = next.get("events", {}).merged(now)
 	var reader = _reader_for(checked)
-	var why := _mistake(reader)
+	var why := _mistake(reader) if not parts.is_empty() else _mistake_now(reader)
 	if why == "":
 		why = battle.live_lacks([parts, steps])
 	if why != "":
@@ -532,6 +536,42 @@ func _mistake(reader) -> String:
 		if _before == null:
 			_before = _mistakes(_reader_for(_raw)).map(func(x): return [x.where, x.text])
 		if not [f.where, f.text] in _before:
+			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+	return ""
+
+
+# As much of the scenario as these steps speak of. The hosts of big battles give orders to dozens of groups at once, and each
+# order looks at all of it again.
+func _only_for(all: Dictionary, now: Dictionary) -> Dictionary:
+	var out := all.duplicate()
+	for part in ["desk", "briefing"]:
+		out.erase(part)
+	out["map"] = {"code": all.get("map", {}).get("code", "")}
+	var few := {"events": now.duplicate(), "talks": {}, "groups": {}, "lists": {}}
+	var look := [{"events": now}]
+	while not look.is_empty():
+		for m in _mentions.of(look.pop_back()):
+			var part: String = m.to.get_slice(".", 0)
+			var n: String = m.to.get_slice(".", 1)
+			if few.has(part) and not few[part].has(n) and all.get(part, {}).has(n):
+				few[part][n] = all[part][n]
+				if part == "lists":
+					look.append({"lists": {n: all.lists[n]}})
+	var sides := {}
+	for n in all.get("groups", {}):            # somebody of each side, and whoever has a name
+		var g: Dictionary = all.groups[n]
+		if not sides.has(g.get("side")) or g.has("people"):
+			sides[g.get("side")] = true
+			few.groups[n] = g
+	out.merge(few, true)
+	return out
+
+
+# The same for steps alone. All the rest was looked at when it came, so it needs no second look with every order.
+func _mistake_now(reader) -> String:
+	reader.campaigns = {}
+	for f in _mistakes(reader):
+		if f.where.begins_with("events.%s." % NOW):
 			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
 	return ""
 

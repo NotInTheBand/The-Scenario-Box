@@ -580,6 +580,8 @@ func _process(seconds: float) -> void:
 		_allowed = _rights()
 		if not _allowed.on:
 			return close(str(_allowed.get("why", "")))
+		if not _allowed.get("alone", false):
+			_pause(false)                  # somebody came in
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
 		_tell_picture()

@@ -40,6 +40,7 @@ class Units extends RefCounted:
 	func after_the_ride(_a: Dictionary): return null
 	func told_for_later(_n: String) -> Array: return []
 	func tick() -> void: pass
+	func ride_on(_rides: Array) -> void: pass
 	func act_place(a: Dictionary) -> Dictionary:
 		if a.at[0] > 900: return {"ok": false, "why": "Outside of the map."}
 		var n: String = a.get("name", mode.new_name())

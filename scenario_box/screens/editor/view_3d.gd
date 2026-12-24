@@ -226,6 +226,7 @@ func _draw_all() -> void:
 	if draw_arrows.is_valid():
 		draw_arrows.call(self)
 	var groups := []
+	var names := []                  # [what goes first, how far, its middle, the words]
 	for thing in things.call():
 		if thing[1] == "places":
 			if map_data.points_of(thing[1], thing[2]).size() < 2 and not _is_ahead(map_data.middle_of(thing[1], thing[2])):
@@ -233,7 +234,7 @@ func _draw_all() -> void:
 			draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
 			var middle: Vector2 = map_data.middle_of(thing[1], thing[2])
 			if _is_ahead(middle):
-				write(self, to_screen(middle), names_of.call(thing[0]))
+				names.append([2, _far_to(middle), to_screen(middle), names_of.call(thing[0])])
 		elif thing[1] == "groups" and _is_ahead(map_data.point(thing[2].at)):
 			groups.append(thing)
 	# From far to near, so that the nearest sign is on top and is found first.
@@ -247,7 +248,8 @@ func _draw_all() -> void:
 		if chosen.has(thing[0]):
 			draw_rect(box.grow(3.5), symbols.CHOSEN, false, 3.0)
 		if chosen.has(thing[0]) or _far(thing) < 250.0:
-			write(self, Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0]))
+			names.append([0 if chosen.has(thing[0]) else 1, _far(thing), Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0])])
+	_write_names(names)
 	var ids := signs.keys()
 	ids.reverse()
 	for id in ids:
@@ -256,8 +258,26 @@ func _draw_all() -> void:
 		draw_over.call(self)
 
 
+# Seen flat, much lies in one line. A name that would run into another stays away, and comes when its thing is chosen or when
+# the camera is somewhere else.
+func _write_names(names: Array) -> void:
+	names.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	var font: Font = look.font(560)
+	var taken: Array[Rect2] = []
+	for x in names:
+		var room := Vector2(font.get_string_size(x[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0, 15.0)
+		var box := Rect2(x[2] - room * 0.5, room)
+		if not get_rect().grow(200.0).has_point(x[2]) or (x[0] > 0 and taken.any(func(t: Rect2) -> bool: return t.intersects(box))):
+			continue
+		taken.append(box)
+		write(self, x[2], x[3])
+
+
 func _far(thing: Array) -> float:
-	var p: Vector2 = map_data.point(thing[2].at)
+	return _far_to(map_data.point(thing[2].at))
+
+
+func _far_to(p: Vector2) -> float:
 	return camera.global_position.distance_to(Vector3(p.x, 0.0, p.y))
 
 

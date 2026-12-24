@@ -16,6 +16,7 @@ const LATEST := 5999            # seconds, the longest time a scenario writes
 
 var mode
 var _log := []                  # {"t", "a", "text", "action", "made", "undone", "back"}
+var _units := {}               # in a skirmish: group -> its units in the words of a scenario
 
 
 func setup(the_mode) -> void:
@@ -53,6 +54,7 @@ func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
 	_log = _log.filter(func(e): return not e.undone)
 	if _log.size() >= MOST:
 		_log.pop_front()
+	_note_units()
 	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
@@ -86,6 +88,8 @@ func has_work() -> bool:
 
 func begin() -> void:
 	_log = []
+	_units = {}
+	_note_units()
 
 
 func save() -> Dictionary:
@@ -131,8 +135,27 @@ func state_of(battle) -> Dictionary:
 				if other != n and not battle._groups[other].vehicles.is_empty() and battle.field.aboard(men, battle._groups[other].vehicles).is_empty():
 					one.rides = other
 		groups[n] = one
-	return {"groups": groups, "time": battle.time(), "remembered": battle._start.get("remember", {}), "remember": engine.get("remember", {}).duplicate(true), "values": engine.get("values", {}).duplicate(true), "stage": str(engine.get("stage", "")),
+	var out := {"groups": groups, "time": battle.time(), "remembered": battle._start.get("remember", {}), "remember": engine.get("remember", {}).duplicate(true), "values": engine.get("values", {}).duplicate(true), "stage": str(engine.get("stage", "")),
 		"goals": _each(engine.get("goals", {}), "state"), "events": engine.get("events", {}).duplicate(true)}
+	# What has begun and only waits for its time goes on afterwards. Whatever waits for something else has no such end.
+	out["waiting"] = engine.get("runs", []).filter(func(run): return run.stack.size() == 1 and run.stack[0].own == "" and run.stack[0]["in"].is_empty() \
+			and run.wait is Dictionary and run.wait.get("for", "") == "time" and run.wait.has("until")).map(
+			func(run): return {"event": run.event, "next": int(run.stack[0].pc), "left": run.wait.until - battle.time()})
+	if battle.is_adopted():
+		_note_units()
+		out["skirmish"] = {"code": battle.field.map_code(), "side": battle._reader.scenarios.skirmish.seats.host.side, "units": _units}
+	return out
+
+
+# The groups of a skirmish have no words for what they are, so they are noted before anybody falls.
+func _note_units() -> void:
+	if mode == null or not mode.battle.is_adopted() or mode.units == null:
+		return
+	for n in mode.battle._groups:
+		if not _units.has(n):
+			var there: Array = mode.units._of(n)
+			if not there.is_empty():
+				_units[n] = mode.units.words_for(mode.units.hand.what_is_left(there, {}, mode.units._type_name))
 
 
 static func _each(of: Dictionary, key: String) -> Dictionary:
@@ -145,6 +168,14 @@ static func _each(of: Dictionary, key: String) -> Dictionary:
 ## Writes it. {"why", "folder", "name", "title", "left"}. `live` is the running scenario with what the host added.
 func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: String, title: String, load_part: Callable, words_list: Dictionary) -> Dictionary:
 	var raw: Dictionary = reader.scenarios.get(scenario, {})
+	if state.has("skirmish"):
+		raw = _own_scenario(raw, state.skirmish)
+		live = live.duplicate(true)
+		for n in live.get("groups", {}):
+			if live.groups[n].get("units", []).is_empty():
+				live.groups[n]["units"] = state.skirmish.units.get(n, ["rifles"])
+			if live.groups[n].side != state.skirmish.side:
+				live.groups[n].erase("players")
 	var left := []
 	var made := from_the_start(raw, live, _log, left) if how == "start" else from_now(raw, live, state, words_list, left)
 	# A copy has no campaign. What that remembers becomes a value of the scenario itself.
@@ -162,6 +193,8 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 	files.words_list = words_list
 	files.writer = load_part.call("format/writer.gd").new()
 	files.copy_of(reader)
+	if state.has("skirmish") and state.skirmish.code == "":
+		left.append("the map, because it is one of the game's own. Choose one in the editor")
 	if _without_media(made):
 		left.append("voices and pictures")
 	made = _mended(files, made, left)
@@ -171,6 +204,19 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 	if not files.save(made):
 		return {"why": "It couldn't be saved. Is the disk full?"}
 	return {"why": "", "folder": files.folder, "name": files.name, "title": made.title, "left": left}
+
+
+# A skirmish ends by the game's own rules. A scenario needs a goal, and a map that everybody can load.
+static func _own_scenario(raw: Dictionary, about: Dictionary) -> Dictionary:
+	var made: Dictionary = raw.duplicate(true)
+	made.erase("ends_by")
+	made.erase("wiped_out")
+	made["map"] = {"code": about.code}
+	for side in made.sides:
+		if side != about.side:
+			made.sides[side] = {"led_by": "ai"}
+			made["goals"] = {"win": {"do": "destroy", "group": side, "text": "Defeat the other side"}}
+	return made
 
 
 # A copy has no sound and no picture files.
@@ -330,6 +376,12 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 				step = step.duplicate(true)
 				_name_points(made, step)
 				_moment(moments, e.t).append(step)
+		"trigger":
+			# One that is made later listens only from then on.
+			for n in e.made if e.t > AT_ONCE else []:
+				if n.begins_with("eye_") and made.get("events", {}).has(n) and not made.events[n].get("off", false):
+					made.events[n]["off"] = true
+					_moment(moments, e.t).append({"event": n, "on": true})
 		"say":
 			if str(action.get("how", "line")) != "card":
 				_moment(moments, e.t).append({"talk": _radio(made, action)})
@@ -487,6 +539,16 @@ static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words
 			made.events[n]["off"] = true
 		else:
 			made.events[n].erase("off")
+			_shift(made.events[n].get("when"), state)
+	for run in state.get("waiting", []):
+		var steps = made.get("events", {}).get(run.event, {}).get("do")
+		if steps is Array and int(run.next) < steps.size():
+			var rest: Dictionary = made.events[run.event].duplicate(true)
+			for key in ["off", "repeat", "stage"]:
+				rest.erase(key)
+			rest["when"] = {"after": time_text(maxf(1.0, run.left))}
+			rest["do"] = rest["do"].slice(int(run.next))
+			made.events[_free(made.events, ("%s_rest" % run.event).left(32))] = rest
 	for n in made.get("goals", {}).keys():
 		match str(state.goals.get(n, "waits")):
 			"done", "failed":
@@ -505,6 +567,32 @@ static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words
 		made.stages.push_front(state.stage)
 	made.erase("briefing")               # it speaks of the beginning
 	return made
+
+
+# Its clock begins anew, so "after five minutes" comes nearer by the time that has passed.
+static func _shift(when, state: Dictionary) -> void:
+	if when is Array:
+		for one in when:
+			_shift(one, state)
+	if not when is Dictionary:
+		return
+	for key in when:
+		if key != "after":
+			_shift(when[key], state)
+	if not when.get("after") is String or not when.after.replace(":", "").is_valid_int():
+		return
+	var from := 0.0
+	if when.has("since"):
+		var e: Dictionary = state.events.get(when.since, {})
+		if e.get("runs", 0) == 0 or not e.has("last"):
+			return                       # it counts from something that is still to come
+		from = e.last
+		when.erase("since")
+	var parts: PackedStringArray = when.after.split(":")
+	var seconds := 0
+	for x in parts:
+		seconds = seconds * 60 + int(x)
+	when.after = time_text(maxf(1.0, from + seconds - state.get("time", 0.0)))
 
 
 ## The units of a group with so many men and vehicles left. Nobody knows which squad a fallen man belonged to, so all of them

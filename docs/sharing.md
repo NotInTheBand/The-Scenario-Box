@@ -6,7 +6,7 @@ How a maker turns a mission into a file, and how players add, update and remove 
 
 ## What a player does
 
-1. **Add a scenario** at the bottom of the Scenarios page, then choose the downloaded .zip, or drop one or more onto the game's window. A folder can be dropped as well. Nothing has to be unpacked and the game doesn't have to start again.
+1. **Add a scenario** at the top of the Scenarios page, then choose the downloaded .zip, or drop one or more onto the game's window. A folder can be dropped as well. Nothing has to be unpacked and the game doesn't have to start again.
 2. The Box looks through all of it before it asks anything: name, maker, version, what is in it, and what has changed since the version that is here.
 3. **Add** or **Update**. The page opens with that scenario chosen.
 

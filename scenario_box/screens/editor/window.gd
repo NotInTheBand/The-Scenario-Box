@@ -920,7 +920,7 @@ func _fill_top() -> void:
 		_works[one].disabled = not open or mode == "loading"
 	_walk.text = _say("top.back" if mode != "map" else "top.walk")
 	_walk.disabled = not open or mode == "loading"
-	_play.disabled = not open or mode != "map"
+	_play.disabled = not open or mode == "loading"
 
 
 func _fill_layers() -> void:
@@ -2541,7 +2541,7 @@ func _take_survey(survey: Dictionary) -> void:
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
 func play_it() -> void:
-	if desk.edits == null or mode != "map" or _sheet != null or _picker != null or _empty != null:
+	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
 	_let_go()
 	hand.stop()
@@ -2555,6 +2555,11 @@ func play_it() -> void:
 		ask_people(_say("play.not_yet"), _in_our_words(str(made.wrong[0].text)), [[_say("walk.stay"), Callable()]])
 		return
 	keep()
+	if mode == "walking":
+		# The game can't begin a battle on the map it shows. So it's left first, and "left" comes back here.
+		_play_next = true
+		said.emit({"m": "back"})
+		return
 	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name()})
 
 
@@ -2573,6 +2578,9 @@ func _played(message: Dictionary) -> void:
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
 	refresh_all()
 	toast(text, 10.0)
+
+## "Play it" was pressed in the walk view.
+var _play_next := false
 
 ## Was it tried since it was opened?
 var played := false
@@ -2681,8 +2689,12 @@ func hear(message: Dictionary) -> void:
 				view.go_to(Vector2(message.at[0], message.at[1]))
 			desk.forget()
 			refresh_all()
+			var play_now := _play_next
+			_play_next = false
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
+			elif play_now:
+				play_it()
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

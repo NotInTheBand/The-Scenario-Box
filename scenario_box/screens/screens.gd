@@ -27,6 +27,7 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
+var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
@@ -265,6 +266,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs = _scripts.signs.new()
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
+	_signs.others = signs_there
 	add_child(_signs)
 	_eye = _scripts.eye_sign.new()
 	_eye.look = look

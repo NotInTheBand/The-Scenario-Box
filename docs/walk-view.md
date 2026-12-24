@@ -11,7 +11,7 @@ The part of the map editor where the maker flies through the built map and digs,
 
 ## Map and Mission
 
-The switch **Map | Mission** at the top works in the walk view too.
+The switch **Map | Mission** at the top works in the walk view too. "Play it" works from here as well: the way back is taken first.
 
 - **Map:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. Here `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is. **A new thing the hand needs from the map belongs in both files.** A sign hangs above each group; click or pull that.

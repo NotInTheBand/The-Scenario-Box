@@ -17,6 +17,8 @@ const INSIDE := Rect2(0.14, 0.18, 0.61, 0.52)     # part of the window in which 
 var look: RefCounted
 ## ("person", name) -> [x, y, z], or null while there is nobody.
 var where: Callable
+## What lies there already and isn't ours, as a list of Rect2: the signs of Gods Eye View. May be empty.
+var others: Callable
 
 var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
 
@@ -144,6 +146,9 @@ func _process(seconds: float) -> void:
 	# The nearest keeps its place, the others make way upwards.
 	seen.sort_custom(func(a, b): return a[0] < b[0])
 	var taken: Array[Rect2] = []
+	if others.is_valid():
+		taken.assign(others.call())
+		taken.sort_custom(func(a, b): return a.position.y > b.position.y)
 	var window := get_viewport().get_visible_rect()
 	for x in seen:
 		var s: Dictionary = x[2]

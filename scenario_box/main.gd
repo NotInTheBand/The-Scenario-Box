@@ -207,6 +207,7 @@ func _add_eye() -> void:
 	eye.log_line.connect(api.log_info)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell(screens.look.say("eye.not_yours")))
+	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return

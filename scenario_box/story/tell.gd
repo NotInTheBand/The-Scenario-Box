@@ -257,6 +257,9 @@ func value_text(kind: String, value: Variant) -> String:
 	# A point on the ground, which only a change in a running battle has. Nobody wants to read numbers for it.
 	if kind == "place" and value is Array and value.size() > 1 and (value[0] is float or value[0] is int) and names.is_valid():
 		return str(names.call("point", value))
+	# A point on the ground, in whole metres.
+	if value is Array and value.size() == 2 and value.all(func(n: Variant) -> bool: return n is float or n is int):
+		return "%d, %d" % [roundi(value[0]), roundi(value[1])]
 	if value is Array:
 		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place"}.get(kind, kind), one)))
 	if value is Dictionary:

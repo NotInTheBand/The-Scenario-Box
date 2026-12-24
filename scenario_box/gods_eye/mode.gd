@@ -52,6 +52,8 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _next_look := 0.0
+var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _touched := {}                        # groups the host changed by hand meanwhile
@@ -116,6 +118,20 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		_look_for_a_no(passed)
+
+
+# Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
+# somebody who comes into the battle may only be counted as agreed after a look or two.
+func _look_for_a_no(passed: float) -> void:
+	_next_look -= passed
+	if _next_look > 0.0 or not control.holds_something():
+		return
+	_next_look = 1.0
+	_without = _without + 1 if not _rights().on else 0
+	if _without >= 3:
+		_without = 0
+		control.give_all_back()
 
 
 # --- In and out --------------------------------------------------------------------------------

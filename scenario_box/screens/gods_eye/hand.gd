@@ -193,7 +193,8 @@ func _put_down(m: Dictionary) -> void:
 	var shift: bool = m.get("shift", false)
 	if held.get("a") == "pick":
 		if held.get("kind") == "unit" and names(m.get("who")).is_empty():
-			return note.emit(kit.look.say("eye.need_unit"))
+			note.emit(kit.look.say("eye.need_unit"))
+			return
 		var where: Array = at if at is Array else []
 		take({})
 		picked.emit(where, names(m.get("who")))

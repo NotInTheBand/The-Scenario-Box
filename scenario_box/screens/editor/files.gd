@@ -22,6 +22,7 @@ var why := ""
 var folder := ""
 var name := ""
 var _date := 0
+var _unread := false               # another program changed the file, and what it wrote can't be read
 var _reader: RefCounted
 var _title_before := ""            # as it stands in the file
 ## The safety copy of a scenario that has no file yet. Each has one of its own, so that none takes another's place.
@@ -69,6 +70,7 @@ func open(of: String, which: String) -> Dictionary:
 	_new_kept = ""
 	folder = of
 	name = which
+	_unread = false
 	_date = FileAccess.get_modified_time(_file(folder, name))
 	_title_before = words(from.scenarios[which].get("title", "")).strip_edges()
 	return from.scenarios[which]
@@ -94,6 +96,7 @@ func make_copy() -> void:
 func _become_new(kept_as := "") -> void:
 	folder = ""
 	_date = 0
+	_unread = false
 	_new_kept = kept_as
 	while _new_kept == "" or kept_as == "" and FileAccess.file_exists(_new_kept):
 		_new_kept = kept.path_join("new_%d_%04d.json" % [Time.get_unix_time_from_system(), randi() % 10000])
@@ -112,13 +115,23 @@ func save(scenario: Dictionary) -> bool:
 	why = ""
 	too_much = ""
 	var safe := kept_file()
+	var before := [folder, name, _title_before]
+	var made := ""
 	# Somebody may have thrown the pack away while it was open here. A scenario alone would never be found again.
 	if folder == "" or not is_mine() or not FileAccess.file_exists(folder.path_join("pack.json")):
 		if not _make_pack(scenario):
 			return false
+		made = folder
 	if not _write(folder, "scenarios/%s.json" % name, scenario):
 		why = "write"
+		if made != "":
+			# A pack without its scenario is found by nobody, and neither is a safety copy that belongs to it.
+			folder = before[0]
+			name = before[1]
+			_title_before = before[2]
+			_take_down(made)
 		return false
+	_unread = false
 	_date = FileAccess.get_modified_time(_file(folder, name))
 	_name_pack(scenario)
 	forget_kept(safe)
@@ -126,6 +139,12 @@ func save(scenario: Dictionary) -> bool:
 	var kb := FileAccess.get_size(_file(folder, name)) / 1024
 	if too_much == "" and kb >= limit("file_kb"):
 		too_much = "The file has %d KB, at most %d." % [kb, limit("file_kb")]
+	if too_much == "":
+		var again := reader(folder)
+		if again == null or not again.scenarios.has(name):
+			var file := "scenarios/%s.json" % name
+			var wrong: Array = again.found.filter(func(f: Dictionary) -> bool: return f.file == file) if again != null else []
+			too_much = wrong[0].text if not wrong.is_empty() else "The pack can't be read."
 	return true
 
 ## After `save`: why what was saved can't be opened again as it is, or "".
@@ -142,6 +161,7 @@ func _make_pack(scenario: Dictionary) -> bool:
 	# What a stranger's pack.json says is never used as a file name: only the names that the reader let through.
 	var pack := {"format": 1, "languages": ["en"], "scenarios": [free]}
 	var texts := {}
+	why = "write"
 	if _reader != null:
 		# A copy of somebody's scenario keeps its people and its words. Pictures and voices stay behind.
 		for part in SHARED:
@@ -152,16 +172,28 @@ func _make_pack(scenario: Dictionary) -> bool:
 			pack.languages = texts.keys()
 	for language in pack.languages:
 		if not _write(to, "text/%s.json" % language, texts.get(language, {})):
-			why = "write"
+			_take_down(to)
 			return false
 	var mod := {"id": free, "name": title if title != "" else free, "version": "0.1", "depends": ["scenario_box"]}
 	if not _write(to, "mod.json", mod) or not _write(to, "pack.json", pack):
-		why = "write"
+		_take_down(to)
 		return false
+	why = ""
 	folder = to
 	name = free
 	_title_before = str(mod.name)
 	return true
+
+
+# Removes a pack that was begun a moment ago and couldn't be finished. It holds nothing but what `_make_pack` wrote.
+func _take_down(to: String) -> void:
+	if not to.begins_with(mine + "/") or to.simplify_path() != to:
+		return
+	for part in ["scenarios", "text", ""]:
+		var at := to.path_join(part) if part != "" else to
+		for n in DirAccess.get_files_at(at) if DirAccess.dir_exists_absolute(at) else PackedStringArray():
+			DirAccess.remove_absolute(at.path_join(n))
+		DirAccess.remove_absolute(at)
 
 
 # Others see the name of the mod. A pack with this one scenario is called like it, also after it got another title.
@@ -253,18 +285,20 @@ func is_changed_outside() -> bool:
 	if folder == "":
 		return false
 	var now := FileAccess.get_modified_time(_file(folder, name))
-	return now != 0 and now != _date
+	return now != 0 and (now != _date or _unread)
 
 
 ## The same, but true only once for each time.
 func changed_outside() -> bool:
-	if not is_changed_outside():
+	var now := FileAccess.get_modified_time(_file(folder, name)) if folder != "" else 0
+	if now == 0 or now == _date:
 		return false
-	_date = FileAccess.get_modified_time(_file(folder, name))
+	_date = now
 	return true
 
 
 func read_again() -> Dictionary:
+	_unread = true
 	var from := reader(folder)
 	if from == null or not from.scenarios.has(name):
 		why = from.found[0].text if from != null and not from.found.is_empty() else "unreadable"
@@ -272,6 +306,7 @@ func read_again() -> Dictionary:
 	why = wrong_shape(from.scenarios[name])
 	if why != "":
 		return {}
+	_unread = false
 	_reader = from
 	return from.scenarios[name]
 
@@ -389,13 +424,17 @@ func kept_file(of := folder, which := name) -> String:
 	return _new_kept
 
 
-## Beside the maker's file, never into it: only Save changes that one.
-func keep(scenario: Dictionary) -> bool:
+## Beside the maker's file, never into it: only Save changes that one. `scripts` are the texts of triggers that still have a
+## mistake, so that the scenario doesn't hold them.
+func keep(scenario: Dictionary, scripts := {}) -> bool:
 	DirAccess.make_dir_recursive_absolute(kept)
 	var data := {"of": folder, "name": name, "scenario": scenario}
-	if folder == "" and _reader != null:
-		# A copy of somebody's scenario has no pack to find its people and words in yet.
-		data["texts"] = _reader.texts
+	if not scripts.is_empty():
+		data["scripts"] = scripts
+	if _reader != null:
+		# A copy of somebody's scenario has no pack to find its people and words in yet, and a pack can be gone later.
+		if folder == "":
+			data["texts"] = _reader.texts
 		for part in SHARED:
 			if _reader.pack.get(part) is Dictionary:
 				data[part] = _reader.pack[part]
@@ -416,23 +455,39 @@ func kept_scenario(of := folder, which := name) -> Dictionary:
 	return _read_kept(kept_file(of, which)).get("scenario", {})
 
 
+## The unfinished scripts in a safety copy.
+func kept_scripts(file: String) -> Dictionary:
+	var all: Variant = _read_kept(file).get("scripts")
+	return all if all is Dictionary else {}
+
+
 ## Was the scenario's file written after its safety copy?
 func is_kept_older(of: String, which: String) -> bool:
 	return FileAccess.get_modified_time(_file(of, which)) > FileAccess.get_modified_time(kept_file(of, which))
 
 
-## Scenarios that were never saved: [{file, title, date}], the last one first.
+## Scenarios that were never saved, and changes whose own file is gone or can't be read: [{file, title, date}], the last one first.
 func kept_new() -> Array:
 	var out := []
 	for n in DirAccess.get_files_at(kept) if DirAccess.dir_exists_absolute(kept) else PackedStringArray():
-		if n != "new.json" and not (n.begins_with("new_") and n.ends_with(".json")):
+		if not n.ends_with(".json"):
 			continue
 		var file := kept.path_join(n)
 		var data := _read_kept(file)
-		if not data.is_empty():
-			out.append({"file": file, "title": _reader_of(data).words(data.scenario.get("title", "")), "date": FileAccess.get_modified_time(file)})
+		if not data.is_empty() and (n == "new.json" or n.begins_with("new_") or _is_homeless(data)):
+			var title: String = _reader_of(data).words(data.scenario.get("title", ""))
+			out.append({"file": file, "title": str(data.get("name", "")) if title.begins_with("@") else title, "date": FileAccess.get_modified_time(file)})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date)
 	return out
+
+
+# Nobody can open the scenario that this copy belongs to, so nobody would be asked about the copy either.
+func _is_homeless(data: Dictionary) -> bool:
+	var of: Variant = data.get("of")
+	if not of is String or not of.begins_with(mine + "/") or of.simplify_path() != of or of.contains("\\"):
+		return false
+	var from := reader(of) if DirAccess.dir_exists_absolute(of) else null
+	return from == null or not from.scenarios.has(data.get("name"))
 
 
 ## Goes on with one of those.

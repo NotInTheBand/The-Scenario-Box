@@ -681,7 +681,7 @@ func _draw_time() -> void:
 	var y := 42.0
 	var now := _x_of(run.t)
 	_time.draw_line(Vector2(8, y), Vector2(_time.size.x - 8, y), Color(1, 1, 1, 0.16), 2.0)
-	_time.draw_line(Vector2(8, y), Vector2(now, y), look.GOLD, 2.0)
+	_time.draw_line(Vector2(8, y), Vector2(now, y), look.ACCENT, 2.0)
 	var every := 60.0
 	while _x_of(every) - _x_of(0.0) < 64.0:
 		every *= 2.0 if every < 100.0 else 2.5
@@ -701,7 +701,7 @@ func _draw_time() -> void:
 	var below := -99.0
 	for row in _rows:
 		if row.has("id"):
-			_time.draw_circle(Vector2(_x_of(row.t), y), 5.0, look.GOLD, true, -1, true)
+			_time.draw_circle(Vector2(_x_of(row.t), y), 5.0, look.ACCENT, true, -1, true)
 			if _x_of(row.t) > below:
 				below = _write_time(font, Vector2(_x_of(row.t), 64), row.title, look.INK)
 	_time.draw_line(Vector2(now, 4), Vector2(now, 72), look.WARN, 2.0)

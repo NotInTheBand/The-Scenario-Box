@@ -35,7 +35,7 @@ func _ready() -> void:
 			sheet.desk.chosen_changed.emit())
 	add_child(_scroll)
 	_mark = ColorRect.new()
-	_mark.color = sheet.look.GOLD
+	_mark.color = sheet.look.ACCENT
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.visible = false
 	add_child(_mark)

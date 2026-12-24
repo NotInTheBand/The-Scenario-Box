@@ -15,6 +15,7 @@ const MOST := 7000
 const PART := 1000                   # longer messages are sent in parts
 const MOST_PARTS := 128 * 1024       # of one message, as in letters.gd
 const MOST_WAITING := 2 * MOST
+const AT_ONCE := 4                   # messages of one note in a frame. The rest follows in the next ones: each may change the screen
 const OFF := 0.5                     # seconds that the others' clocks may be wrong
 const CLOCK_AGAIN := 10.0
 
@@ -186,6 +187,7 @@ func _read(from: int, text: String) -> void:
 		line.out.pop_front()
 		line.first += 1
 		line.changed = true
+	var count := 0
 	for i in range(1, parts.size()):
 		var number := head[2].to_int() + i - 1
 		if number <= line.got:
@@ -203,6 +205,10 @@ func _read(from: int, text: String) -> void:
 			if not message.is_empty():
 				heard.call(from, message)
 				if not _lines.has(from) or not is_same(_lines[from], line):      # it ended the match
+					return
+				count += 1
+				if count == AT_ONCE:
+					line.seen = ""
 					return
 
 

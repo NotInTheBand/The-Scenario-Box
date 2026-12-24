@@ -9,7 +9,7 @@ const COLOURS := {
 	"": [Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.24), Color(0.94, 0.95, 0.96)],
 }
 const EMPTY := Color(0.95, 0.5, 0.44)
-const ON_MAP := ["place", "path", "group", "groups", "who", "person"]
+const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals"}
 const MOST := 60
 
@@ -101,8 +101,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_as_it_was = []
 	_kind = kind
 	_done = done
-	_many = (value.duplicate() if value is Array else []) if kind in ["groups", "persons"] else null
-	var single: String = {"groups": "group", "persons": "person"}.get(kind, kind)
+	_many = (value.duplicate() if value is Array else []) if kind in ["groups", "persons", "places"] else null
+	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]

@@ -9,7 +9,7 @@ const PORT := 757                    # a number inside Steam's connections, not 
 const OPTIONS := {104: 0}            # what to share for a direct connection: nothing
 const RELAYED := 16                  # in a connection's "info_flags"
 const RELIABLE := 8
-const MOST_AT_ONCE := 32
+const PATIENCE := 4000               # microseconds in a frame for all that comes in. The rest waits, so that nobody can make the game stand still
 const AGAIN := 5.0                   # seconds until the host calls once more
 const NEEDS := ["createListenSocketP2P", "connectP2P", "acceptConnection", "closeConnection", "closeListenSocket", "sendMessageToConnection",
 	"receiveMessagesOnConnection", "getConnectionInfo"]
@@ -21,6 +21,7 @@ var steam: Object
 
 var _lines := {}                     # id -> {"handle", "open", "again"}
 var _listen := 0
+var _turn := 0                       # who is heard first in this frame
 
 
 static func missing(from: Object) -> Array:
@@ -81,7 +82,13 @@ func post(to: int, bytes: PackedByteArray) -> bool:
 func tick(seconds: float) -> void:
 	if steam == null:
 		return
-	for id in _lines.keys():
+	var ids := _lines.keys()
+	_turn += 1
+	var until := Time.get_ticks_usec() + PATIENCE
+	for i in ids.size():
+		var id: int = ids[(i + _turn) % ids.size()]
+		if not _lines.has(id):
+			continue
 		var line: Dictionary = _lines[id]
 		if not may_talk.call(id):
 			leave(id)
@@ -96,13 +103,14 @@ func tick(seconds: float) -> void:
 		_look(line)
 		if not line.open:
 			continue
-		var list = steam.call("receiveMessagesOnConnection", line.handle, MOST_AT_ONCE)
-		if not list is Array:
-			continue
-		for message in list:             # who it is from is known by the connection, whatever the message says
-			var bytes = message.get("payload", message.get("data")) if message is Dictionary else null
-			if bytes is PackedByteArray and heard.is_valid():
-				heard.call(id, bytes)
+		while Time.get_ticks_usec() < until and steam != null and line.handle != 0:
+			var list = steam.call("receiveMessagesOnConnection", line.handle, 1)
+			if not list is Array or list.is_empty():
+				break
+			for message in list:         # who it is from is known by the connection, whatever the message says
+				var bytes = message.get("payload", message.get("data")) if message is Dictionary else null
+				if bytes is PackedByteArray and heard.is_valid():
+					heard.call(id, bytes)
 
 
 func _look(line: Dictionary) -> void:

@@ -242,7 +242,7 @@ func shown(bit: Dictionary) -> String:
 
 func value_text(kind: String, value: Variant) -> String:
 	if value is Array:
-		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text("group" if kind == "groups" else kind, one)))
+		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place"}.get(kind, kind), one)))
 	if value is Dictionary:
 		if value.get("of") is String:
 			return "all of " + value_text("side", value.of)

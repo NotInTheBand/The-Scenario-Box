@@ -300,7 +300,7 @@ func _slider(value: float, least: float, most: float, step: float, give: Callabl
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	made.scrollable = false
 	var line: StyleBoxFlat = look.box(Color(1, 1, 1, 0.16), 0, 1.5)
-	var full: StyleBoxFlat = look.box(look.GOLD, 0, 1.5)
+	var full: StyleBoxFlat = look.box(look.ACCENT, 0, 1.5)
 	made.add_theme_stylebox_override("slider", line)
 	made.add_theme_stylebox_override("grabber_area", full)
 	made.add_theme_stylebox_override("grabber_area_highlight", full)

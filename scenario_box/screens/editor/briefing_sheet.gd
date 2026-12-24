@@ -107,7 +107,7 @@ func _add(some: Array) -> void:
 
 func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	var row: HBoxContainer = look.row(6)
-	var mark: Label = look.label(str(number) if number > 0 else "", 14, look.GOLD, 640)
+	var mark: Label = look.label(str(number) if number > 0 else "", 14, look.ACCENT, 640)
 	mark.custom_minimum_size.x = 16
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)

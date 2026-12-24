@@ -76,13 +76,14 @@ func ended(id: String, reader, step: Dictionary, remember: Dictionary) -> bool:
 	return _put(id, step.campaign, step.to, remember)
 
 
-## The mission at which the campaign stands, if "Next" after this one would begin the campaign anew. Otherwise "".
+## The mission at which the campaign stands, if "Next" after this one would go on from an older place. Otherwise "".
+## Whichever older mission it is: once the player is back where the campaign stands, what it remembers would be replaced.
 func anew(id: String, reader, step: Dictionary) -> String:
 	var kept: Dictionary = where(id, reader).get(step.campaign, {})
-	return kept.mission if not kept.is_empty() and step.mission == reader.campaigns[step.campaign].get("start") and step.mission != kept.mission else ""
+	return kept.mission if not kept.is_empty() and step.mission != kept.mission else ""
 
 
-## The player goes on after the first mission, although the campaign stood somewhere else.
+## The player goes on after an older mission, although the campaign stood somewhere else.
 func begin_anew(id: String, campaign: String, mission: String, remember: Dictionary) -> bool:
 	return _put(id, campaign, mission, remember)
 

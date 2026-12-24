@@ -4,7 +4,7 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
-##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" begins it anew) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
 
 signal chosen(what: String)

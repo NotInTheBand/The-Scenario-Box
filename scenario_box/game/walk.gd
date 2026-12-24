@@ -253,6 +253,8 @@ func _is_stage() -> bool:
 
 
 func _leave() -> void:
+	if _line.size() > 1:
+		_finish_line()            # whoever draws a trench and goes back to the map wants to have it
 	is_ = Is.LEAVING
 	_run += 1
 	_stop_drag()

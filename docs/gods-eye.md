@@ -133,6 +133,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 
 - `quick.gd` knows neither window nor battle. A **draft** is `when`, `do`, `again` (how often), `who` (the units it was begun with) and `lead`. A blank is `null`, and `missing` names those that are left. `action` makes the real action of it: one trigger, or one for each unit.
 - A draft has words that the scenario format doesn't have, because there they take several entries: `bring` (units, `send` and their order), `say` (a person, a talk and its step), `goal`, and `in` (a time from now). `draft_of` with the scenario turns them back, so that a message or a wave can be changed or copied later. A new word of this kind needs both ways, and its line in `test_what_was_made_for_a_trigger_can_be_changed`.
+- A click on units as the target of a step means them (`NEAR` and the group in the draft). It becomes a place `around` that group, so the order goes wherever they are by then.
 - A trigger that tells a player's group something borrows it (`owner` with `lend`), so that the player's next order counts. With `lead` false it isn't on loan, and only the host gives it back.
 - What was made only for a trigger goes with it, and what a change leaves over goes at once. What has already come into the battle stays.
 - The panel never shows a name like `eye_place_3` or two numbers for a place. `_called` in `live_story.gd` says "Bridge", "a place near Bridge" or "the marked place". While somebody makes a trigger, the battlefield shows its places (message `spots`).

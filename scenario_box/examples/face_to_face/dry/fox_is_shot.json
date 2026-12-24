@@ -1,0 +1,8 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "chosen": { "trick": "wheels", "nose": "snipers", "second_vehicle": "fighter", "knot": "squad" },
+  "then": [{ "at": "3:00", "die": "fox" }],
+  "expect": { "winner": "west", "done": ["catch_him"] }
+}

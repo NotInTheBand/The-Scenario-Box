@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Hold the crossroads",
+  "about": "A defence against two waves, until help arrives.",
+  "minutes": 8,
+  "note": "Shows how an attack comes in waves and how a battle ends by time.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" }
+  },
+  "places": {
+    "crossroads": { "name": "Crossroads", "at": [0, 0], "radius": 45 },
+    "first_side": { "name": "First wave", "at": [310, -60], "radius": 30 },
+    "second_side": { "name": "Second wave", "at": [150, 290], "radius": 30 },
+    "help_side": { "name": "Help", "at": [-330, 0], "radius": 30 }
+  },
+  "groups": {
+    "squad": {
+      "name": "Your squad",
+      "side": "west",
+      "units": ["rifles", "mg"],
+      "at": "crossroads",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "wave_1": {
+      "name": "First wave",
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "first_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "crossroads" }
+    },
+    "wave_2": {
+      "name": "Second wave",
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "second_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "crossroads" }
+    },
+    "help": {
+      "name": "Help",
+      "side": "west",
+      "units": ["apc", "rifles"],
+      "at": "help_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "crossroads" }
+    }
+  },
+  "goals": { "hold_out": { "do": "hold", "place": "crossroads", "for": "6:00", "text": "Hold the crossroads" } },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "base",
+          "say": "Nobody gets past that crossroads. Help is on its way, but it needs time.",
+          "by": "radio"
+        },
+        { "who": "sergeant", "say": "Then we dig in.", "by": "radio" }
+      ]
+    },
+    "second": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They're trying another side now!", "by": "shout" }] },
+    "help_comes": {
+      "kind": "story",
+      "lines": [{ "who": "base", "say": "Your help is on the road. Hold on a little longer.", "by": "radio" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "Opening",
+      "when": { "after": "0:03" },
+      "do": [{ "talk": "opening" }, { "wait": "0:20" }, { "send": "wave_1" }]
+    },
+    "second_wave": {
+      "name": "Second wave",
+      "note": "When the first wave has lost half, or two minutes after the start at the latest.",
+      "when": { "any": [{ "half": "wave_1" }, { "after": "2:30" }] },
+      "do": [{ "wait": "0:30" }, { "send": "wave_2" }, { "talk": "second" }]
+    },
+    "help_comes": {
+      "name": "Help comes",
+      "when": { "after": "4:30" },
+      "do": [{ "talk": "help_comes", "meanwhile": true }, { "send": "help" }]
+    }
+  }
+}

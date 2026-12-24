@@ -1,0 +1,16 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "8:00",
+  "then": [
+    { "at": "3:00", "kill": "mast_guards" },
+    { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:00", "kill": "gun_guards" },
+    { "at": "3:05", "put": "wren_team", "place": "mast" },
+    { "at": "3:05", "put": "mole_team", "place": "fuel" },
+    { "at": "3:05", "put": "badger_team", "place": "big_gun" },
+    { "at": "4:00", "kill": "wren_team" }
+  ],
+  "expect": { "ending": "lost", "ran": ["boats_wait"], "failed": ["home"] }
+}

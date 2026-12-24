@@ -1,0 +1,395 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@three_minutes_late.title",
+  "about": "@three_minutes_late.about",
+  "minutes": 13,
+  "tried_with": [],
+  "needs": [],
+  "note": "Comes after Radio Silence if the doctor came along. Each truck is a group of its own, so that the ones lost before stay away. The land is drawn, so the map code only gives its season and size.",
+  "map": {
+    "code": "W1-0C2T-R0H0W1-F-BI",
+    "works": {
+      "block_traps": { "kind": "tank_traps", "side": "east", "points": [[-226, 14], [-214, 20]] },
+      "block_hole": { "kind": "foxhole", "side": "east", "at": [-238, -20], "facing": 90 }
+    },
+    "buildings": {
+      "mill": { "kind": "farm", "at": [-318, 312], "size": [11, 9], "facing": 0 },
+      "mill_barn": { "kind": "barn", "at": [-290, 318], "size": [12, 7.5], "facing": 0 }
+    },
+    "country": {
+      "towns": {
+        "orsa": { "kind": "town", "at": [180, 0], "radius": 60, "name": "Orsa", "seed": 8 },
+        "station": { "kind": "town", "at": [-440, -10], "radius": 44, "name": "Karrow Halt", "seed": 3 }
+      },
+      "roads": {
+        "main_road": { "points": [[620, 10], [400, 5], [180, 0], [0, 0], [-230, -4], [-440, -10], [-620, -10]] },
+        "mill_road": { "points": [[0, 0], [-60, 130], [-130, 250], [-320, 285], [-430, 180], [-440, -10]] }
+      },
+      "rivers": {},
+      "woods": {
+        "quarry_wood": { "outline": [[-245, -174], [-63, -180], [-55, -70], [-233, -60]], "density": 75 },
+        "middle_wood": { "outline": [[-265, 61], [-123, 55], [-115, 155], [-253, 165]], "density": 75 },
+        "east_wood": { "outline": [[245, 131], [407, 125], [415, 245], [257, 255]], "density": 70 },
+        "north_wood": { "outline": [[15, -319], [217, -325], [225, -205], [27, -195]], "density": 70 },
+        "mill_wood": { "outline": [[-295, 351], [-113, 345], [-105, 445], [-283, 455]], "density": 70 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [450, 6], "side": "west" }, "east_start": { "at": [-495, -10], "side": "east" } }
+    },
+    "game": "0.1.261"
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
+  "places": {
+    "start": { "at": [430, 45], "radius": 35 },
+    "column": { "at": [470, 6], "radius": 30 },
+    "orsa": { "at": [180, 0], "radius": 55 },
+    "fork": { "at": [0, 0], "radius": 40 },
+    "roadblock": { "at": [-230, -4], "radius": 35 },
+    "mill": { "at": [-320, 285], "radius": 40 },
+    "halt": { "at": [-440, -10], "radius": 45 },
+    "to_orsa": { "path": [[470, 6], [400, 5], [300, 3]] },
+    "to_fork": { "path": [[300, 3], [180, 0], [45, 0]] },
+    "to_block": { "path": [[45, 0], [0, 0], [-120, -2]] },
+    "to_halt": { "path": [[-120, -2], [-230, -4], [-440, -10]] },
+    "mill_way": { "path": [[45, 0], [0, 0], [-60, 130], [-130, 250], [-320, 285]] },
+    "mill_to_halt": { "path": [[-320, 285], [-430, 180], [-440, -10]] },
+    "behind": { "at": [490, -60], "radius": 30 },
+    "quarry": { "at": [-150, -190], "radius": 30 },
+    "mill_wood": { "at": [-380, 390], "radius": 30 },
+    "truck_1": { "at": [470, 6], "radius": 10 },
+    "truck_2": { "at": [492, 6], "radius": 10 },
+    "truck_3": { "at": [514, 6], "radius": 10 }
+  },
+  "lists": { "lantern": ["rifles_1", "rifles_2", "gunners", "rockets", "sappers"], "trucks": ["truck_1", "truck_2", "truck_3"] },
+  "groups": {
+    "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["reyk"], "seat": "platoon" },
+    "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start", "people": ["lind"], "seat": "platoon" },
+    "rockets": { "side": "west", "units": ["at"], "at": "start", "seat": "platoon" },
+    "sappers": { "side": "west", "units": ["engineers:6"], "at": "start", "people": ["sima"], "seat": "platoon", "waits": true },
+    "truck_1": { "side": "west", "units": ["truck"], "at": "truck_1", "owner": "story", "waits": true },
+    "truck_2": { "side": "west", "units": ["truck"], "at": "truck_2", "owner": "story", "waits": true },
+    "truck_3": { "side": "west", "units": ["truck"], "at": "truck_3", "owner": "story", "waits": true },
+    "village_guard": { "side": "east", "units": ["rifles:7", "mg"], "at": "orsa", "order": { "do": "hold", "place": "orsa" } },
+    "block": { "side": "east", "units": ["rifles", "mg"], "at": "roadblock", "order": { "do": "hold", "place": "roadblock" } },
+    "quarry_men": {
+      "side": "east",
+      "units": ["rifles:7"],
+      "at": "quarry",
+      "waits": true,
+      "order": { "do": "attack", "place": "roadblock" }
+    },
+    "mill_men": {
+      "side": "east",
+      "units": ["rifles:7"],
+      "at": "mill_wood",
+      "waits": true,
+      "order": { "do": "attack", "place": "mill" }
+    },
+    "pursuit": {
+      "side": "east",
+      "units": ["apc", "rifles"],
+      "at": "behind",
+      "waits": true,
+      "order": { "do": "move", "place": "orsa" }
+    }
+  },
+  "values": {
+    "short_way": { "type": "switch", "start": false },
+    "long_way": { "type": "switch", "start": false },
+    "block_open": { "type": "switch", "start": false },
+    "mill_reached": { "type": "switch", "start": false },
+    "lost_one": { "type": "switch", "start": false }
+  },
+  "goals": {
+    "open_orsa": { "do": "story", "text": "@three_minutes_late.goal.open_orsa" },
+    "open_block": { "do": "story", "waits": true, "text": "@three_minutes_late.goal.open_block" },
+    "hold_mill": { "do": "story", "waits": true, "text": "@three_minutes_late.goal.hold_mill" },
+    "reach_halt": { "do": "story", "text": "@three_minutes_late.goal.reach_halt" },
+    "every_truck": { "do": "story", "optional": true, "text": "@three_minutes_late.goal.every_truck" },
+    "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@three_minutes_late.goal.keep_reyk" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "in_time": { "result": "won", "title": "@three_minutes_late.end.in_time.title", "text": "@three_minutes_late.end.in_time" },
+    "late": { "result": "won", "title": "@three_minutes_late.end.late.title", "text": "@three_minutes_late.end.late" }
+  },
+  "briefing": [
+    { "say": "@three_minutes_late.brief.1", "who": "voss", "look": "halt" },
+    { "say": "@three_minutes_late.brief.2", "who": "voss", "look": "orsa" },
+    { "say": "@three_minutes_late.brief.3", "who": "brandt" },
+    {
+      "say": "@three_minutes_late.brief.4",
+      "who": "voss",
+      "look": "roadblock",
+      "if": { "value": "voice", "equals": "taken" }
+    },
+    { "draw": "arrow", "from": "column", "to": "orsa", "ink": "blue" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@three_minutes_late.opening.1", "by": "radio" },
+        { "who": "brandt", "say": "@three_minutes_late.opening.2", "by": "radio" },
+        { "who": "lind", "say": "@three_minutes_late.opening.3", "by": "radio" },
+        { "who": "brandt", "say": "@three_minutes_late.opening.4", "by": "radio" }
+      ]
+    },
+    "contact": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.contact.1", "by": "radio" }] },
+    "orsa_open": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.orsa_open.1", "by": "radio" }] },
+    "fork": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@three_minutes_late.fork.1", "by": "radio" },
+        { "who": "brandt", "say": "@three_minutes_late.fork.2", "by": "radio" },
+        { "who": "lind", "say": "@three_minutes_late.fork.3", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "@three_minutes_late.fork.ask",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          { "say": "@three_minutes_late.fork.answer_1", "set": { "short_way": true }, "otherwise": true },
+          { "say": "@three_minutes_late.fork.answer_2", "set": { "long_way": true } }
+        ]
+      }
+    },
+    "short": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.short.1", "by": "radio" }] },
+    "long": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@three_minutes_late.long.1", "by": "radio" },
+        { "who": "brandt", "say": "@three_minutes_late.long.2", "by": "radio" }
+      ]
+    },
+    "quarry_men": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.quarry_men.1", "by": "radio" }] },
+    "mill_men": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.mill_men.1", "by": "radio" }] },
+    "pursuit": { "kind": "story", "lines": [{ "who": "voss", "say": "@three_minutes_late.pursuit.1", "by": "radio" }] },
+    "sima_wall": { "kind": "story", "lines": [{ "who": "sima", "say": "@three_minutes_late.sima_wall.1", "by": "radio" }] },
+    "no_sima": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@three_minutes_late.no_sima.1", "by": "radio" },
+        { "who": "lind", "say": "@three_minutes_late.no_sima.2", "by": "radio" }
+      ]
+    },
+    "wall_gone": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.wall_gone.1", "by": "radio" }] },
+    "truck_lost": { "kind": "story", "lines": [{ "who": "brandt", "say": "@three_minutes_late.truck_lost.1", "by": "radio" }] },
+    "home_short": {
+      "kind": "story",
+      "lines": [
+        { "who": "maren", "say": "@three_minutes_late.home_short.1", "by": "radio" },
+        { "who": "brandt", "say": "@three_minutes_late.home_short.2", "by": "radio" },
+        { "who": "maren", "say": "@three_minutes_late.home_short.3", "by": "radio" }
+      ]
+    },
+    "home_long": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@three_minutes_late.home_long.1", "by": "radio" },
+        { "who": "reyk", "say": "@three_minutes_late.home_long.2", "by": "radio" },
+        { "who": "voss", "say": "@three_minutes_late.home_long.3", "by": "radio" }
+      ]
+    },
+    "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@three_minutes_late.reyk_down.1", "by": "radio" }] }
+  },
+  "events": {
+    "trucks_line_up": {
+      "when": { "after": "0:01" },
+      "do": [
+        { "send": "truck_1", "note": "Only as many as came home from the farm" },
+        { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "send": "truck_2" }] },
+        { "if": { "value": "trucks", "at_least": 3 }, "then": [{ "send": "truck_3" }] },
+        { "if": { "value": "engineers" }, "then": [{ "send": "sappers" }] }
+      ]
+    },
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "card": "@three_minutes_late.title", "sub": "@three_minutes_late.opening.sub" },
+        { "talk": "opening" },
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "to_orsa" }, { "wait": "0:04" }]
+        }
+      ]
+    },
+    "contact": {
+      "when": { "any": [{ "notices": "lantern", "what": "village_guard" }, { "shot_at": "lantern" }] },
+      "do": [{ "talk": "contact" }]
+    },
+    "orsa_open": {
+      "when": { "any": [{ "men": "village_guard", "at_most": 4 }, { "gone": "village_guard" }] },
+      "stays_true": "0:04",
+      "do": [
+        { "finish": "open_orsa" },
+        { "talk": "orsa_open" },
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "to_fork" }, { "wait": "0:04" }]
+        },
+        { "wait": "0:15" },
+        { "talk": "fork" }
+      ]
+    },
+    "quarry_road": {
+      "when": { "value": "short_way" },
+      "do": [
+        { "set": "maren_awake", "to": true },
+        { "start": "open_block" },
+        { "talk": "short" },
+        { "wait": "0:30" },
+        { "send": "pursuit" },
+        { "talk": "pursuit" },
+        { "wait": "0:45" },
+        { "send": "quarry_men" },
+        { "wait": "0:10" },
+        { "talk": "quarry_men" },
+        { "wait": "0:40" },
+        { "owner": "pursuit", "to": "ai", "place": "fork" }
+      ]
+    },
+    "trucks_follow": {
+      "when": { "all": [{ "value": "short_way" }, { "enters": "fork", "who": "lantern" }] },
+      "stays_true": "0:20",
+      "do": [
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "to_block" }, { "wait": "0:04" }]
+        }
+      ]
+    },
+    "block_falls": {
+      "when": {
+        "all": [
+          { "started": "open_block" },
+          { "any": [{ "men": "block", "at_most": 4 }, { "gone": "block" }] },
+          { "enters": "roadblock", "who": "lantern" }
+        ]
+      },
+      "do": [
+        {
+          "if": { "alive": "sappers" },
+          "then": [{ "talk": "sima_wall", "meanwhile": true }, { "wait": "0:20" }],
+          "else": [{ "talk": "no_sima", "meanwhile": true }, { "wait": "1:15" }]
+        },
+        { "finish": "open_block" },
+        { "set": "block_open", "to": true },
+        { "talk": "wall_gone", "meanwhile": true },
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "to_halt" }, { "wait": "0:04" }]
+        }
+      ]
+    },
+    "mill_road": {
+      "when": { "value": "long_way" },
+      "do": [
+        { "set": "maren_awake", "to": false },
+        { "start": "hold_mill" },
+        { "talk": "long" },
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "mill_way" }, { "wait": "0:04" }]
+        },
+        { "wait": "0:20" },
+        { "send": "mill_men" },
+        { "send": "pursuit" },
+        { "talk": "mill_men" },
+        { "wait": "1:00" },
+        { "owner": "pursuit", "to": "ai", "place": "fork" }
+      ]
+    },
+    "past_the_mill": {
+      "when": {
+        "all": [
+          { "started": "hold_mill" },
+          { "enters": "mill", "who": "trucks" },
+          { "any": [{ "men": "mill_men", "at_most": 4 }, { "gone": "mill_men" }] }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        { "set": "mill_reached", "to": true },
+        { "finish": "hold_mill" },
+        {
+          "each": { "list": "trucks" },
+          "as": "g",
+          "do": [{ "order": "$g", "do": "move", "along": "mill_to_halt" }, { "wait": "0:04" }]
+        }
+      ]
+    },
+    "drivers_risk_it": {
+      "when": {
+        "all": [
+          { "any": [{ "value": "short_way" }, { "value": "long_way" }] },
+          { "not": { "value": "block_open" } },
+          { "not": { "value": "mill_reached" } }
+        ]
+      },
+      "stays_true": "7:00",
+      "do": [
+        {
+          "if": { "value": "long_way" },
+          "then": [
+            { "each": { "list": "trucks" }, "as": "g", "do": [{ "order": "$g", "do": "move", "along": "mill_to_halt" }] }
+          ],
+          "else": [{ "each": { "list": "trucks" }, "as": "g", "do": [{ "order": "$g", "do": "move", "along": "to_halt" }] }]
+        },
+        { "talk": "pursuit" }
+      ],
+      "note": "However the fight goes, the trucks try their luck in the end"
+    },
+    "truck_burns": {
+      "when": { "all": [{ "after": "0:05" }, { "is": "=vehicles(\"trucks\") < trucks" }] },
+      "do": [{ "set": "lost_one", "to": true }, { "fail": "every_truck" }, { "talk": "truck_lost" }]
+    },
+    "home": {
+      "when": {
+        "all": [
+          { "enters": "halt", "who": "trucks", "share": "half" },
+          { "vehicles": "trucks", "at_least": 1 },
+          { "any": [{ "value": "short_way" }, { "value": "long_way" }] }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        { "set": "trucks", "to": "=vehicles(\"trucks\")" },
+        { "if": { "not": { "value": "lost_one" } }, "then": [{ "finish": "every_truck" }] },
+        { "finish": "reach_halt" },
+        {
+          "if": { "value": "short_way" },
+          "then": [{ "talk": "home_short" }, { "end": "in_time" }],
+          "else": [{ "talk": "home_long" }, { "end": "late" }]
+        }
+      ]
+    },
+    "trucks_lost": {
+      "when": {
+        "all": [
+          { "after": "0:10" },
+          { "gone": "truck_1" },
+          { "any": [{ "is": "=trucks < 2" }, { "gone": "truck_2" }] },
+          { "any": [{ "is": "=trucks < 3" }, { "gone": "truck_3" }] }
+        ]
+      },
+      "do": [{ "end": "lost", "why": "@three_minutes_late.trucks_lost" }]
+    },
+    "platoon_lost": {
+      "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "block_open" } }, { "not": { "value": "mill_reached" } }] },
+      "stays_true": "0:05",
+      "do": [{ "end": "lost", "why": "@three_minutes_late.platoon_lost" }]
+    },
+    "train_gone": { "when": { "after": "25:00" }, "do": [{ "end": "lost", "why": "@three_minutes_late.train_gone" }] },
+    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+  }
+}

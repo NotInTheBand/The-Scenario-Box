@@ -7,7 +7,7 @@ The planned layout, from the bottom up:
 | Path | What goes there | May use |
 | --- | --- | --- |
 | `format/` | Reads, checks and writes scenario files, their maps and reusable pieces. The same code runs in the game and outside it. `words.json` is the one list of conditions and steps, from which the editor, the checker and the guide for AI assistants are made | Nothing else |
-| `edit/` | Every change that an editor can make to a scenario's map, with undo and redo. No windows in it | `format/` |
+| `edit/` | Every change that an editor can make to a scenario's map, with undo and redo, and finding places for a mission on another map. No windows in it | `format/` |
 | `assistant/` | Lets an AI assistant such as Claude work on the mission that is open in the editor, when the maker turns it on ([`docs/assistant.md`](../docs/assistant.md)) | `edit/`, `format/`, `story/`, the editor's window |
 | `story/` | The story engine: events, stages, talks, goals and what a campaign remembers. Knows nothing about Defilade, so it can run and be tested without the game. What it says to the others is in [`docs/messages.md`](../docs/messages.md) | `format/` |
 | `game/` | The only part that touches Defilade: start a battle, place, order, end, clean up. After a game update, this is the place to mend. Also changes the map for a scenario, and holds the walk view of the map editor ([`docs/walk-view.md`](../docs/walk-view.md)) | Messages from `story/`, `format/` |
@@ -17,6 +17,8 @@ The planned layout, from the bottom up:
 | `manager/` | The line to our mod manager, which may be there or not. See [`docs/manager.md`](../docs/manager.md) | Nothing else |
 | `care/` | Notes what is going on, notices a crash or an update of the game that broke something, and makes the report that players copy ([`docs/after-an-update.md`](../docs/after-an-update.md)) | The lists in `game/` |
 | `examples/` | Scenarios that come with the mod | |
+| `starters/` | Half-finished missions that a maker can begin from in the editor | |
+| `makers-guide.md` | How to build a mission in the editor, for people. The editor shows it at F1 | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people. What can be drawn on its map is in `assistant-guide-maps.md` | |
 | `text/` | The mod's own words, one file per language | |
 | `LICENSE` | A copy of the licence, because players get only this folder | |

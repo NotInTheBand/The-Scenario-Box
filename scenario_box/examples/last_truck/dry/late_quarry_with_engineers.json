@@ -1,0 +1,15 @@
+{
+  "scenario": "three_minutes_late",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "engineers": true, "trucks": 2 },
+  "then": [
+    { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "5:00", "put": "rifles_1", "place": "fork" },
+    { "at": "7:00", "put": "rifles_1", "place": "roadblock" },
+    { "at": "7:10", "kill": "block" }
+  ],
+  "answers": { "fork": 1 },
+  "expect": { "ending": "in_time", "remember": { "trucks": 2 }, "never": ["truck_burns"] }
+}

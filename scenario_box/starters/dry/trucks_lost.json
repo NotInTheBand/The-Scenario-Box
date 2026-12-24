@@ -1,0 +1,8 @@
+{
+  "scenario": "bring_the_trucks_through",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "1:30", "kill": "trucks" }],
+  "expect": { "ending": "lost", "ran": ["all_lost"] }
+}

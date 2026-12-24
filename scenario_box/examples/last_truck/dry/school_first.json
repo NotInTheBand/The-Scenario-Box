@@ -1,0 +1,9 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "doctor": "left" },
+  "then": [{ "at": "5:00", "put": "rifles_1", "place": "school" }, { "at": "5:20", "kill": "school_guard" }],
+  "expect": { "ending": "in_a_hurry", "never": ["village_clear"] }
+}

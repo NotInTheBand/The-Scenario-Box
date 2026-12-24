@@ -13,6 +13,7 @@ const ASK := 0.1                 # seconds between two looks at what is under th
 const HERE := 0.06               # seconds between two looks at where everybody is, for the signs
 const AGAIN := 6000              # pressed again within this time, it goes on to the next fight
 const TWICE := 1500
+const ECHO := 600
 const RECENT := 30000            # that long a loss counts as a fight that goes on
 const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
@@ -66,6 +67,7 @@ var _here_old := 0.0
 var _fell := {}                  # group -> how many it had lost at the last look
 var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
 var _went := {"who": null, "when": -100000}
+var _echo := {}                  # the spot of the last right click
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -730,6 +732,8 @@ func _click(event: InputEventMouseButton, button: String, was := {}) -> void:
 	if was.has("facing"):
 		message["facing"] = was.facing
 	if message.at != null or message.has("who"):
+		if button == "right" and not _chosen.is_empty() and was.get("at", _at) != Vector2.INF:
+			_echo = {"at": was.get("at", _at), "when": Time.get_ticks_msec()}
 		said.emit(message)
 
 
@@ -805,6 +809,15 @@ func _draw() -> void:
 		if handle != Vector2.INF:
 			_marks.line([_middle(), handle], CHOSEN, 1.5)
 			_marks.knob(handle, 11.0, CHOSEN)
+	# The answer to a right click comes at once, also in a pause, when nobody moves yet.
+	if not _echo.is_empty():
+		var gone: float = (Time.get_ticks_msec() - _echo.when) / float(ECHO)
+		if gone >= 1.0:
+			_echo = {}
+		else:
+			var wide: float = _pixels(_echo.at, 22.0)
+			_marks.ring(_echo.at, wide * (0.75 if _look.calm else 1.0 - gone * 0.7), Color(NEW, 1.0 - gone * gone), 3.0)
+			_marks.ring(_echo.at, wide * 0.15, Color(NEW, 1.0 - gone * gone), 3.0)
 	_draw_hand(rings)
 	_ghosts.put(_shadow.team, _shadow.men, _shadow.hulls, _shadow.good)
 	var words := _draw_places()

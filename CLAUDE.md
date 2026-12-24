@@ -95,6 +95,7 @@ What to know before changing them:
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
+- Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.
@@ -124,6 +125,7 @@ What to know before changing them:
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
 - "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. What `carry` in a campaign says about people isn't followed yet.
 - `format/campaign.gd` keeps how far a campaign has come, in `user://scenario_box/campaigns.json`. Nothing in that file is trusted. Only the mission at which the campaign stands takes it further, so that playing an old one again costs nobody their place.
+- Files with the player's progress are read with `own` and written with `save_own` in `format/writer.gd`: one that can't be read now is never written over, and a damaged one is kept as `.damaged`.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.

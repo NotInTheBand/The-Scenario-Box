@@ -88,22 +88,20 @@ func begin_anew(id: String, campaign: String, mission: String, remember: Diction
 
 
 func _put(id: String, campaign: String, mission: String, remember: Dictionary) -> bool:
-	var all := _read()
+	var writer = load_part.call("format/writer.gd").new()
+	var was: Dictionary = writer.own(file, MOST_BYTES)
+	var all: Dictionary = was.data
 	var key := "%s/%s" % [id, campaign]
 	if mission == "end":
 		if not all.erase(key):
-			return true
+			return was.state != "shut"
 	else:
 		all[key] = {"mission": mission, "remember": remember.duplicate(true), "last": Time.get_unix_time_from_system()}
-	return load_part.call("format/writer.gd").new().save(file, all)
+	return writer.save_own(file, all, was.state)
 
 
 func _read() -> Dictionary:
-	var f := FileAccess.open(file, FileAccess.READ)
-	if f == null or f.get_length() > MOST_BYTES:
-		return {}
-	var json := JSON.new()
-	return json.data if json.parse(f.get_as_text()) == OK and json.data is Dictionary else {}
+	return load_part.call("format/writer.gd").own(file, MOST_BYTES).data
 
 
 # Only what the campaign knows, of the right kind and within its limits. The rest begins with its start value.
@@ -119,8 +117,10 @@ static func _fitting(kept: Dictionary, declared) -> Dictionary:
 				if value is bool:
 					out[n] = value
 			"number":
-				if value is float and is_finite(value):
-					out[n] = clampf(value, float(about.get("least", -INF)), float(about.get("most", INF)))
+				# The page asks this about packs with mistakes, too.
+				var limits := [about.get("least", -INF), about.get("most", INF)]
+				if value is float and is_finite(value) and limits.all(func(x): return x is float or x is int):
+					out[n] = clampf(value, limits[0], limits[1])
 			"word":
 				if value is String and about.get("of") is Array and value in about.of:
 					out[n] = value
@@ -140,6 +140,9 @@ static func _way(ways: Array, ending: String, result: String, remember: Dictiona
 static func _is_so(asked: Dictionary, remember: Dictionary) -> bool:
 	var value = remember.get(str(asked.get("value", "")))
 	if asked.has("equals"):
+		# A sum in a scenario gives 3, and the file says 3.0.
+		if [value, asked.equals].all(func(x): return x is float or x is int):
+			return is_equal_approx(value, asked.equals)
 		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
 	if asked.has("at_least") or asked.has("at_most"):
 		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):

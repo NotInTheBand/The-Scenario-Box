@@ -1153,6 +1153,19 @@ func test_waiting_for_orders_and_conditions() -> void:
 	check(absf(p.shown("card")[2].t - 30.0) < 0.6, "as soon as it is true")
 
 
+## Whoever gets another leader or is taken away in the middle of an order hasn't given up.
+func test_replaced_is_no_giving_up() -> void:
+	for step in [{"owner": "them", "to": "ai"}, {"remove": "them"}]:
+		for why in ["replaced", "group_gone", "stuck"]:
+			var p := play({"events": {"a": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "move", "place": "farm"}, {"wait": "0:02"}, step]},
+				"x": {"when": {"gave_up": "them"}, "do": []}, "y": {"when": {"arrived": "them"}, "do": []}}})
+			p.answer_orders = false
+			p.run(4)
+			p.e.hear({"m": "failed", "id": p.orders("order")[0].id, "why": why})
+			p.run(1)
+			same([p.ran("x"), p.ran("y")], [0 if why == "replaced" or step.has("remove") else 1, 0], "%s, %s" % [step, why])
+
+
 func test_orders_to_nobody() -> void:
 	var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [
 		{"order": "late", "do": "move", "place": "farm", "and_wait": true}, {"owner": "late", "to": "ai"}, {"card": "on"}]}, "x": {"when": {"gave_up": "late"}, "do": []}}})

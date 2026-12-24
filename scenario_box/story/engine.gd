@@ -418,7 +418,10 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 			_m.groups[n]["warned"] = true
 			_wake("warned " + n)
 	elif order.m == "order":
-		if _m.groups[n].order == int(id):
+		if _m.groups[n].order == int(id) and (message.get("why") == "replaced" or _m.groups[n]["is"] != "here"):
+			_m.groups[n].order = 0           # somebody else leads them now, or they were taken away: they didn't give up
+			_wake("group " + n)
+		elif _m.groups[n].order == int(id):
 			_m.groups[n].went = ("stopped" if order["do"] == "stop" else "done") if good else "failed"       # a stop is no arrival
 			_wake("group " + n)
 		for run in _m.runs:

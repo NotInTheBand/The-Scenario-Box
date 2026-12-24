@@ -783,7 +783,7 @@ func about(n: String) -> Dictionary:
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
 		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else mode.units.about_the_ride(n) + ". Hold Shift to order what comes afterwards",
-		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
+		"aim": _ai[n].at.duplicate() if ai_by == "side" else [], "sprung": mode.battle.has_sprung(n)}
 
 
 # Whether players may choose it: what the box says, or else whether it is theirs. A group on loan still is.
@@ -826,7 +826,7 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 	if now.get("holds", {}).get("do") == "hold":
 		if now.holds.get("quiet") != true:
 			return "Is where it was told to stay"
-		return "Has opened fire from where it lay in wait. Once it's quiet, it hides again" if mode.battle.ambushes().get(n) == true \
+		return "Has opened fire from where it lay in wait. Men in cover hide again once it's quiet" if mode.battle.has_sprung(n) \
 			else "Lies in wait and holds its fire until an enemy is close"
 	var ride: String = mode.units.about_the_ride(n) if mode.units != null and mode.units.has_method("about_the_ride") else ""
 	if ride != "":

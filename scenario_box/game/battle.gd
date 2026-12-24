@@ -1428,8 +1428,12 @@ func ambushes() -> Dictionary:
 	var out := {}
 	for n in _groups:
 		if _groups[n].quiet:
-			out[n] = field.has_sprung(_units(n))
+			out[n] = has_sprung(n)
 	return out
+
+
+func has_sprung(n: String) -> bool:
+	return _groups.has(n) and _groups[n].quiet and field.has_sprung(_units(n))
 
 
 ## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.

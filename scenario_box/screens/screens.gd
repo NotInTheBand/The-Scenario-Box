@@ -305,8 +305,12 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.eye.key_name = eye_key
 	_together.entries = entries
 	_together.wanted = _last
+	_together.with_eye = settings != null and settings.value("eye_lobby")
 	_together.blocked = look.again(blocked)
-	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	_together.said.connect(func(message: Dictionary) -> void:
+		if message.m == "open" and settings != null:
+			settings.put("eye_lobby", message.eye)
+		said.emit(message))
 	add_child(_together)
 
 

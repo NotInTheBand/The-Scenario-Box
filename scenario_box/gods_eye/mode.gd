@@ -14,7 +14,6 @@ const MOST_LOG := 60
 const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to the host then
 const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
-const SAVED := ["units", "control", "story", "keep"]      # parts that have to remember something in a save
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
 const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance", "spots"]
@@ -325,8 +324,8 @@ func save() -> Dictionary:
 	if not used:
 		return {}
 	var out := {"count": _count}
-	for n in SAVED:
-		if get(n) != null and get(n).has_method("save"):
+	for n in ["control", "keep", "story", "units"]:
+		if get(n) != null:
 			out[n] = get(n).save()
 	return out
 
@@ -338,8 +337,8 @@ func _load(saved: Dictionary) -> void:
 		return
 	used = true
 	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
-	for n in SAVED:
-		if get(n) != null and get(n).has_method("load_state") and saved.get(n) is Dictionary:
+	for n in ["control", "keep", "story", "units"]:
+		if get(n) != null and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
 
 

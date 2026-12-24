@@ -478,22 +478,6 @@ func _is_ready() -> bool:
 	return true
 
 
-# The engine's entries have a little more in them than a file: what the reader works out by itself, and the Box's own steps.
-func _as_written(s: Dictionary) -> Dictionary:
-	for g in s.get("groups", {}).values():
-		g.erase("counted_in")
-	for talk in s.get("talks", {}).values():
-		for line in talk.get("lines", []):
-			line.erase("seconds")
-	var own: Dictionary = _source.scenarios[_name].get("own_steps", {})
-	for n in s.get("own_steps", {}).keys():
-		if not own.has(n):
-			s.own_steps.erase(n)
-	if s.get("own_steps", {}).is_empty():
-		s.erase("own_steps")
-	return s
-
-
 ## For a save of the battle: what was made for which trigger. The changes themselves are in the engine's own save.
 func save() -> Dictionary:
 	return {"brought": _brought.duplicate(true)}
@@ -513,6 +497,22 @@ func load_state(saved: Dictionary) -> void:
 			for x in names:
 				if x is String and x.begins_with("eye_") and _raw.get(part, {}).has(x) and not x in _brought.get_or_add(n, {}).get_or_add(part, []):
 					_brought[n][part].append(x)
+
+
+# The engine's entries have a little more in them than a file: what the reader works out by itself, and the Box's own steps.
+func _as_written(s: Dictionary) -> Dictionary:
+	for g in s.get("groups", {}).values():
+		g.erase("counted_in")
+	for talk in s.get("talks", {}).values():
+		for line in talk.get("lines", []):
+			line.erase("seconds")
+	var own: Dictionary = _source.scenarios[_name].get("own_steps", {})
+	for n in s.get("own_steps", {}).keys():
+		if not own.has(n):
+			s.own_steps.erase(n)
+	if s.get("own_steps", {}).is_empty():
+		s.erase("own_steps")
+	return s
 
 
 static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:

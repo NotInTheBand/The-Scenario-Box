@@ -32,6 +32,8 @@ class Battle extends Node:
 	func time() -> float: return clock
 	func words(t) -> String: return str(t)
 	func is_anothers(n) -> bool: return n in others
+	var cover := []
+	func cover_near(_at, _radius, _foe := Vector3.INF) -> Array: return cover
 	func place_at(n) -> Vector3: return Vector3(s.places[n].at[0], 0, s.places[n].at[1])
 	func about(n) -> Dictionary:
 		return {"side": s.groups[n].side, "men": 0, "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0, "at": null, "owner": "ai"}.merged(now.get(n, {}), true)
@@ -44,6 +46,12 @@ class Mind extends RefCounted:
 
 class Leads extends RefCounted:
 	var orders := {}
+	var aimed := {}
+	var covered := true
+	var off_by := 0            # metres from the point that was named to the cover
+	func knows_cover() -> bool: return true
+	func has_cover(_at, _men) -> bool: return covered
+	func most_cover(spots, _at, _men, _most) -> Array: return spots
 	func has_order(n) -> bool: return orders.has(n)
 	func about(n) -> Dictionary: return {"order": orders.get(n, {}), "queue": [], "players": n == "alpha"}
 	func side(_s) -> Dictionary: return {"ai": false, "aim": ""}
@@ -119,6 +127,7 @@ class Mode extends Node:
 		for n in a.get("who", []):
 			if a.a == "order" and a.get("queue") != true:
 				control.orders[n] = {"do": a["do"]}
+				control.aimed.get_or_add(n, {})[a["do"]] = [a.at[0], a.at[1] + control.off_by] if a.get("cover") == true else a.get("at")
 				battle.now[n].owner = "story"
 			elif a.a == "own":
 				battle.now[n].owner = a.owner
@@ -329,6 +338,7 @@ func news() -> void:
 	mode.battle.clock += 130.0
 	ai.eyes.sample()
 	check("\n".join(ai.eyes.news(true)[0]).contains("e1 gets no further"), "somebody who is stuck")
+	cover()
 	text = yes("battle_bring", {"units": ["rifles"], "at": [400, 0], "name": "reserve"}, "a group with a name")
 	check(text.contains("eye_reserve") and not text.contains("_ride"), "nothing of the trucks: " + text)
 	no("battle_bring", {"units": ["rifles"], "at": [400, 0], "name": "reserve"}, "the same name again")
@@ -359,6 +369,40 @@ func news() -> void:
 	no("battle_plan", {"tell": "And more"}, "but not all the time")
 	mode.told.disconnect(hear)
 	check(lines == ["AI commander: The next wave comes soon."], "the host reads it")
+
+
+func cover() -> void:
+	mode.control.off_by = 30
+	mode.battle.noticing.known = {"alpha": {"men": 8, "vehicles": 0, "at": [260, 0], "seen": true}}
+	mode.battle.now.e1.at = [200, 0]
+	ai.eyes.sample()
+	var text := yes("battle_order", {"who": ["e1"], "do": "hold", "to": [500, 0], "why": ""}, "hold where cover is some way off")
+	var gone: Dictionary = mode.did.back()[0].actions[0] if mode.did.back()[0].has("actions") else mode.did.back()[0]
+	check(gone.cover and gone.against == [260, 0] and text.contains("e1 [500, 30] with cover"), "they take cover from the enemy they know of, and it hears where: " + text)
+	ai.eyes.sample()
+	mode.battle.clock += 50.0
+	ai.eyes.sample()
+	text = "\n".join(ai.eyes.news(true)[0])
+	check(text.contains("e1 gets no further") and text.contains("stopped to fight enemy_1, 60 m east"), "held up by an enemy, it hears that soon, and why: " + text)
+	mode.battle.now.e1.at = [500, 30]
+	mode.control.orders.erase("e1")
+	ai.eyes.sample()
+	text = "\n".join(ai.eyes.news(true)[0])
+	check(text.contains("e1 has done"), "there is where the cover is, not the point that was named: " + text)
+	mode.battle.now.e1.at = [200, 0]
+	text = yes("battle_order", {"who": ["e1"], "do": "hold", "to": [500, 0], "exact": true, "why": ""}, "to the very point")
+	gone = mode.did.back()[0].actions[0] if mode.did.back()[0].has("actions") else mode.did.back()[0]
+	check(not gone.has("cover") and not text.contains("with cover"), "then nobody looks for cover")
+	no("battle_order", {"who": ["e1"], "do": "hold", "to": [500, 0], "exact": 1, "why": ""}, "exact is yes or no")
+	check(not ai.use("battle_look", {}).text.contains("NO COVER"), "whoever has cover")
+	mode.control.covered = false
+	check(ai.use("battle_look", {}).text.contains("in the open, NO COVER"), "whoever has none")
+	mode.control.covered = true
+	check(ai.use("battle_ground", {"at": [0, 0]}).text.contains("none within 150 m"), "no cover far and wide")
+	mode.battle.cover = [Vector2(20, 30)]
+	check(ai.use("battle_ground", {"at": [0, 0]}).text.contains("Cover for a squad: at [20, 30]"), "and where it is")
+	mode.battle.cover = []
+	mode.control.off_by = 0
 
 
 func host() -> void:

@@ -19,6 +19,7 @@ const APART := 14.0              # metres between the units of a group when they
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
 const FIGHT := 200.0
 const LONG_FIGHT := 240.0        # and with somebody near, it is stuck after this long. Every order has to end some time
+const ALMOST := 12.0             # metres short of its point at which a group that comes no nearer counts as there. Men who shoot spread out
 const HALTED := 30.0             # an attack that has gained no ground for this long goes on man by man
 const MOST_STEP := 0.25          # the engine never gets a longer step
 const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
@@ -883,6 +884,15 @@ func about(n: String) -> Dictionary:
 		"vehicles": field.able(g.vehicles).size(), "vehicles_at_start": g.vehicles_at_start, "at": [at.x, at.z] if at != Vector3.INF else null,
 		"owner": g.owner, "order": {"do": _orders[n]["do"], "place": _orders[n].place} if _orders.has(n) else {},
 		"seat": e.get("seat", ""), "people": e.get("people", []).filter(func(p): return _people.has(p))}
+
+
+## Where men find cover around a point (`cover_near` in field.gd).
+func cover_near(at: Vector3, radius: float, foe := Vector3.INF) -> Array:
+	return field.cover_near(at, radius, foe)
+
+
+func knows_cover() -> bool:
+	return field.knows_cover()
 
 
 ## What runs, as a file: [reader, name of the scenario].
@@ -1916,6 +1926,8 @@ func _follow(n: String, o: Dictionary) -> void:
 		o.since = _clock
 		o.gained = _clock
 		o.again = false
+	elif last and o["do"] in ["move", "hold", "withdraw"] and left <= reach + ALMOST and _clock - o.gained > HALTED:
+		_arrive(n, o)
 	else:
 		_ask_if_stuck(n, o)
 

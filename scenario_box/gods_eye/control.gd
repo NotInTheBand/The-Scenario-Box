@@ -13,6 +13,8 @@ const LOOK := 0.25                   # seconds between two looks at how far the 
 const AIM_AGAIN := 5.0               # seconds between two aims of the AI for the same group
 const AIM_MOVED := 40.0              # metres: another aim has to be this far from the last one, or the AI would turn all the time
 const BESIDE := 12.0                 # metres between groups that would otherwise stand on the same spot
+const TO_COVER := 40.0               # metres that a group goes at most out of its way for cover
+const AROUND_IT := 11.0              # metres around its point in which a squad looks for cover
 const NEAREST := 4.0                  # metres around a point that count as there, at least and at most, where an order says so itself
 const FARTHEST_NEAR := 200.0
 const FURTHEST := 60.0               # metres from the point, at most, for groups that keep their places beside each other
@@ -25,6 +27,7 @@ var mode
 var _of := {}        # group -> {now, id, before, queue, wait, back}: what the host told it. `now` is {} while it only waits. `back`: who gets it afterwards, "player", "ai" or ""
 var _ai := {}        # group -> {kind, at, next, was}: led by the AI because its side is, and what was before
 var _side := {}      # side -> kind of aim, while the AI leads it: "goals", "enemies" or "here"
+var aimed := {}      # group -> {"move": [x, z, ...]}: where each kind of order led it last, once its place beside others and its cover were found
 var _by_hand := {}   # group -> true: the host has told it something himself, so the AI of the side leaves it alone
 var _coming := {}    # group -> true: it rides in, on a side that the AI leads
 var _taken := {}     # group -> {"owner", "players"}: which of the two the host took from the players
@@ -53,6 +56,7 @@ func begin() -> void:
 	_ai = {}
 	_side = {}
 	_by_hand = {}
+	aimed = {}
 	_coming = {}
 	_fell = {}
 	_sprung = {}
@@ -157,6 +161,8 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 	var given := 0
 	var whys := []
 	var aims := _beside(who, order, action.get("together") == true)
+	if action.get("cover") is bool and action.cover:
+		_into_cover(who, order, action.get("against"), aims)
 	for n in who:
 		var step: Dictionary = order.duplicate(true)
 		if aims.has(n):
@@ -168,6 +174,8 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		if why == "":
 			given += 1
 			undo.append_array(before)
+			if step.get("place") is Array:
+				aimed.get_or_add(n, {})[step["do"]] = step.place
 		elif not why in whys:
 			whys.append(why)
 	if given == 0:
@@ -1033,6 +1041,95 @@ func _beside(who: Array, order: Dictionary, together: bool) -> Dictionary:
 			off = way.orthogonal() * BESIDE * (i - (who.size() - 1) * 0.5)
 		out[who[i]] = [snappedf(to.x + off.x, 0.1), snappedf(to.y + off.y, 0.1)] + order.place.slice(2)
 	return out
+
+
+# Whoever is to stand somewhere gets a spot close by where the squad finds something to get behind. Nobody goes where others are
+# sent already. `against`: where the enemy is, so that the cover is on the right side of them, or null.
+func _into_cover(who: Array, order: Dictionary, against, aims: Dictionary) -> void:
+	if not order["do"] in ["move", "hold", "withdraw"] or not order.get("place") is Array:
+		return
+	var foe := Vector3(against[0], 0.0, against[1]) if against is Array else Vector3.INF
+	var taken := []
+	for n in aimed:
+		var theirs: Dictionary = {} if n in who else _about(n).get("order", {})
+		if theirs.get("place") is Array and theirs.get("do") in ["move", "hold", "withdraw"]:
+			taken.append(Vector2(theirs.place[0], theirs.place[1]))
+	for n in who:
+		var to: Array = aims.get(n, order.place)
+		var at := Vector2(to[0], to[1])
+		var spots: Array = mode.battle.cover_near(Vector3(at.x, 0.0, at.y), TO_COVER + AROUND_IT, foe)
+		var g: Dictionary = mode.battle.about(n)
+		var best := best_cover(spots, at, int(g.get("men", 0)) if int(g.get("vehicles", 0)) == 0 else 0, taken)
+		taken.append(best)
+		if best != at:
+			aims[n] = [snappedf(best.x, 0.1), snappedf(best.y, 0.1), minf(to[2] if to.size() > 2 else AROUND_IT, AROUND_IT)]      # right at it, not somewhere near
+
+
+## Of the places behind something, the one around which most of a squad finds its own, not far from `at`. `at` itself if
+## nothing is better enough to go there.
+static func best_cover(spots: Array, at: Vector2, men: int, taken := []) -> Vector2:
+	if men <= 0 or spots.is_empty():
+		return at
+	var cells := _in_cells(spots)
+	var best := at
+	var worth := _covered(cells, at, men) + 0.25          # a few places more aren't worth the way
+	for cell in cells:
+		var p := _middle_of_cell(cell)
+		var way := p.distance_to(at)
+		if way > TO_COVER or taken.any(func(t): return t.distance_to(p) < BESIDE):
+			continue
+		var is_worth := _covered(cells, p, men) - way / TO_COVER * 0.25
+		if is_worth > worth:
+			worth = is_worth
+			best = p
+	return best
+
+
+## Up to `most` spots around which a whole squad finds cover, the nearest first, well apart from each other.
+static func most_cover(spots: Array, at: Vector2, men: int, most: int) -> Array:
+	var cells := _in_cells(spots)
+	var there := cells.keys().map(_middle_of_cell)
+	there.sort_custom(func(a, b): return a.distance_squared_to(at) < b.distance_squared_to(at))
+	var out := []
+	for p in there:
+		if out.size() < most and not out.any(func(o): return o.distance_to(p) < TO_COVER) and _covered(cells, p, men) >= 1.0:
+			out.append(p)
+	return out
+
+
+# How many there are in each square of 6 m, so that a town with thousands of them costs no more than a wood.
+static func _in_cells(spots: Array) -> Dictionary:
+	var cells := {}
+	for p in spots:
+		var cell := Vector2i((p / 6.0).floor())
+		cells[cell] = cells.get(cell, 0) + 1
+	return cells
+
+
+static func _middle_of_cell(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * 6.0 + Vector2(3.0, 3.0)
+
+
+# The part of the men that finds cover around a point, 0 to 1.
+static func _covered(cells: Dictionary, p: Vector2, men: int) -> float:
+	var sum := 0
+	var middle := Vector2i((p / 6.0).floor())
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			var cell := middle + Vector2i(x, z)
+			if cells.has(cell) and _middle_of_cell(cell).distance_to(p) <= AROUND_IT:
+				sum += cells[cell]
+	return minf(1.0, float(sum) / men)
+
+
+## Whether this version of the game can say where cover is.
+func knows_cover() -> bool:
+	return mode.battle.knows_cover()
+
+
+## Whether at least half of a group could get behind something where it stands.
+func has_cover(at: Vector2, men: int) -> bool:
+	return men > 0 and mode.battle.cover_near(Vector3(at.x, 0.0, at.y), AROUND_IT).size() * 2 >= men
 
 
 ## The same for units.gd, for a group that is taken away or joined to another and may come back.

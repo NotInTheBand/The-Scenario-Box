@@ -82,6 +82,9 @@ const VALUES := {
 
 ## For showing a place. Without them a scenario is played all the same, only less conveniently.
 const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
+## For finding cover near a point. Without them the AI commander's groups go to the point itself.
+const COVER_NEEDS := {"core/game.gd": ["cover"], "ai/cover_system.gd": ["near"], "ai/cover_point.gd": ["position", "protection_from", "is_tree", "carrier"]}
+const BEHIND := 0.5              # how much a place has to be turned towards somebody to give cover from them, 0 to 1
 ## For lying in wait. Without them whoever should hold their fire holds the place like anybody else.
 const AMBUSH_NEEDS := {"ai/soldier_brain.gd": ["stance", "hold_here", "_sprung"], "units/soldier.gd": ["concealed"]}
 const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
@@ -484,6 +487,24 @@ func height_at(at: Vector3) -> float:
 
 func can_look() -> bool:
 	return _can(LOOK_NEEDS)
+
+
+func knows_cover() -> bool:
+	return _can(COVER_NEEDS)
+
+
+## The places around a point where a man can get behind something, as [Vector2], or none if the game can't say. `foe`: only
+## those that help against somebody there. It only reads. Vehicles drive off, so what is beside them doesn't count.
+func cover_near(at: Vector3, radius: float, foe := Vector3.INF) -> Array:
+	var out := []
+	if not knows_cover() or game() == null or game().cover == null:
+		return out
+	for p in game().cover.near(at, radius):
+		if is_instance_valid(p.carrier) or flat(p.position).distance_to(flat(at)) > radius:
+			continue
+		if not foe.is_finite() or p.is_tree() or p.protection_from(foe) >= BEHIND:      # a man goes round a tree as he needs it
+			out.append(flat(p.position))
+	return out
 
 
 ## Turns the player's view to a place. Only when the player asks for it.

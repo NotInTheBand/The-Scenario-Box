@@ -12,7 +12,7 @@ const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
 const FEW := 12                               # triggers in each list, before somebody asks for all
-const ORDERS := ["attack", "move", "hold", "search", "stop"]
+const ORDERS := ["attack", "move", "hold", "search", "patrol", "stop"]
 const MOST := 60                             # rows of the list, and names to choose from
 ## Kinds of blanks that take a group, and whether a whole side will do.
 const UNITS := {"group": false, "groups": false, "group_or_side": true, "who": true}
@@ -141,6 +141,8 @@ func picked(at: Array, who: Array) -> void:
 	if UNITS.has(_spot_kind):
 		if not who.is_empty():
 			_fill_blank(who[0])
+	elif _spot_kind == "place" and not who.is_empty() and _spot.begins_with("do.") and not _spot.ends_with(".at"):
+		_fill_blank(quick.NEAR + who[0])       # a click on units means them, not the ground under them
 	elif _spot_kind == "place" and at.size() == 2:
 		var was = _value()
 		var spot := [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
@@ -253,8 +255,8 @@ func _ask_for_click() -> void:
 	# The keys go to the battle for this one place, and come back afterwards.
 	var focus := get_viewport().gui_get_focus_owner()
 	_had_keys = _had_keys or focus != null and is_ancestor_of(focus)
+	_asks = true            # before the hand has it, because the panel is built anew then
 	said.emit({"m": "pick", "kind": "unit" if UNITS.has(_spot_kind) else "point", "text": _click_what()})
-	_asks = true
 
 
 # What the click is for, because a wave asks for two in a row.
@@ -335,15 +337,15 @@ func _build() -> void:
 		var field: LineEdit = get_viewport().gui_get_focus_owner()
 		field.text = half[0]
 		field.caret_column = half[1]
-	# Whoever goes through this with the keyboard stays where they were.
-	elif not get_viewport().gui_get_focus_owner() is LineEdit and (id != "" or _goes_on and not _asks):
+	# Whoever goes through this with the keyboard stays where they were, unless the battle needs the keys for a place.
+	elif not get_viewport().gui_get_focus_owner() is LineEdit and not _asks and (id != "" or _goes_on):
 		_focus_near(id)
 	_goes_on = false
 
 
 # What had the keys may be gone, because it was pressed. Then what is likely next gets them.
 func _focus_near(id: String) -> void:
-	_had_keys = false
+	_had_keys = _asks      # whoever flies to the place first gets them back after it
 	var all := _all.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled)
 	var likely := [id, "where_i_look", "fill.", "when.", "add", ""]
 	if draft.is_empty():
@@ -567,6 +569,8 @@ func _shown(bit: Dictionary) -> String:
 # What people read for a name in a sentence. The mission's own names come from the mode's picture.
 func _name_of(kind: String, value) -> String:
 	if value is String:
+		if value.begins_with(quick.NEAR):
+			return look.say("eye.trigger.near", {"who": kit.group_name(value.trim_prefix(quick.NEAR))})
 		if kit.picture.get("groups", {}).has(value):
 			return kit.group_name(value)
 		if kit.picture.get("sides", {}).has(value):

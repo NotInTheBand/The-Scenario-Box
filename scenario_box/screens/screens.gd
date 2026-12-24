@@ -42,6 +42,7 @@ var _briefing: CanvasLayer
 var _pause: CanvasLayer
 ## What was said and answered in this battle, for the pause: [{time, name, text, colour}].
 var _said_so_far := []
+var _goes_on := false            # a saved battle was just loaded, and nobody has said anything since
 var _asked := {}
 var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
@@ -182,6 +183,10 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.remove.connect(func(pack: String) -> void: said.emit({m = "remove_pack", pack = pack}))
 		_page.go_back.connect(func(pack: String) -> void: said.emit({m = "go_back", pack = pack}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
+		_page.go_on.connect(func(pack: String, scenario: String) -> void:
+			said.emit({m = "continue", pack = pack, scenario = scenario}))
+		_page.forget.connect(func(pack: String, scenario: String) -> void:
+			said.emit({m = "forget", pack = pack, scenario = scenario}))
 		_page.level = settings.value("difficulty") if settings != null else "normal"
 		_page.level_picked.connect(func(to: String) -> void:
 			if settings != null:
@@ -396,6 +401,7 @@ func end_scenario() -> void:
 	_briefing = null
 	pause(false)
 	_said_so_far = []
+	_goes_on = false
 	_asked = {}
 	_play = {}
 	sound.let_go()
@@ -434,15 +440,48 @@ func pause(open: bool) -> void:
 	_pause = _scripts.pause.new()
 	_pause.look = look
 	_pause.told = {title = _words(_table(_play.get("data")).get("title", "")), time = _talk.now, goals = goals, said = _said_so_far, alone = _play.get("alone", true), testing = _play.get("testing", false)}
+	var may = _play.get("may_save")
+	_pause.told.may_save = may is Callable and may.is_valid() and may.call()
+	_pause.told.saved = float(_play.get("saved", -1.0))
+	_pause.save.connect(func() -> void: said.emit({m = "save"}))
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	_pause.options.connect(show_options)
 	add_child(_pause)
 
 
+## What the pause shows of the talks, for saving it with the battle.
+func said_so_far() -> Array:
+	return _said_so_far.duplicate(true)
+
+
+## A saved battle goes on: what was said before is there again. It comes from a file, so only what has the right shape.
+func _continued(message: Dictionary) -> void:
+	tick(float(message.get("clock", 0.0)))
+	_said_so_far = (message.get("said", []) as Array).filter(func(x: Variant) -> bool:
+		return x is Dictionary and x.get("time") is float and x.get("name") is String and x.get("text") is String and x.get("colour") is Color).slice(-300)
+	_goes_on = true
+
+
+func _saved(message: Dictionary) -> void:
+	var good: bool = message.get("good") == true
+	if good:
+		_play.saved = float(message.get("clock", 0.0))
+	if _pause != null:
+		_pause.answer(good, float(_play.get("saved", -1.0)), look.plain(str(message.get("text", ""))))
+	elif _talk != null:
+		_talk.show_notice(look.say("pause.saved", {time = look.clock(float(message.get("clock", 0.0)))}) if good else look.plain(str(message.get("text", ""))), look.GOLD if good else look.WARN)
+
+
 func _note_said(message: Dictionary, name: String, text: String, colour: Color) -> void:
 	if text != "":
-		_said_so_far.append({time = float(message.get("t", _talk.now)), name = name, text = text, colour = colour})
+		var time := float(message.get("t", _talk.now))
+		# After loading, a line that is still on the screen comes once more.
+		var repeats := _goes_on
+		_goes_on = false
+		if repeats and not _said_so_far.is_empty() and _said_so_far[-1].text == text and _said_so_far[-1].name == name and absf(_said_so_far[-1].time - time) < 0.01:
+			return
+		_said_so_far.append({time = time, name = name, text = text, colour = colour})
 		if _said_so_far.size() > 300:
 			_said_so_far.pop_front()
 
@@ -464,9 +503,9 @@ func answers_with_keys() -> bool:
 
 
 ## One line for the player over the battle, for a few seconds.
-func tell(text: String) -> void:
+func tell_briefly(text: String, seconds := 4.0) -> void:
 	if _talk != null:
-		_talk.show_notice(text, look.GOLD, 4.0)
+		_talk.show_notice(text, look.GOLD, seconds)
 
 
 ## Returns false for a message we don't know, so that the caller can log it once.
@@ -534,6 +573,10 @@ func show(message: Dictionary) -> bool:
 		"answered":
 			_note_answer(message)
 			_talk.close_ask()
+		"continued":
+			_continued(message)
+		"saved":
+			_saved(message)
 		"goal":
 			_talk.show_goal(_goal(message))
 			_goal_sign(message)
@@ -556,7 +599,9 @@ func show(message: Dictionary) -> bool:
 		"eye":
 			_eye.show_sign(message.get("on") == true)
 		"eye_heard":
-			tell(look.say("eye_sign.heard", {"host": host_name()}))
+			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
+		"eye_led":
+			tell_briefly(look.say("eye_sign.quiet" if message.get("quiet") == true else "eye_sign.led", {"host": host_name()}), 8.0)
 		"end":
 			_eye.hide()
 			_end(message)
@@ -838,6 +883,8 @@ func _end(message: Dictionary) -> void:
 	if message.get("above") is Array:
 		shown.above = message.above
 		shown.keep = message.get("keep", false) == true
+	if message.has("saved") and not won:
+		shown.saved = float(message.saved)
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -853,14 +900,19 @@ func _end(message: Dictionary) -> void:
 	_ending.chosen.connect(func(what: String) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
-		var goes: bool = what in ["page", "menu", "next", "editor"]
+		var goes: bool = what in ["page", "menu", "next", "editor", "saved"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
 	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 
 
-## Stays when a battle's screens go, because it is shown after them.
-func _show_sheet(text: String) -> void:
+## Something the player has to know while our page isn't there.
+func tell(text: String) -> void:
+	_show_sheet(text, false)
+
+
+## Stays when a battle's screens go, because it is shown after them. `war`: it is about the saved war.
+func _show_sheet(text: String, war := true) -> void:
 	# As a weak reference, because the menu may be gone by then.
 	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
 	_remove(_sheet)
@@ -869,6 +921,7 @@ func _show_sheet(text: String) -> void:
 	_sheet.saved_war_script = _scripts.saved_war
 	_sheet.tips = tips
 	_sheet.text = text
+	_sheet.war = war
 	_sheet.put_back.connect(func() -> void: said.emit({m = "put_back"}))
 	_sheet.closed.connect(func() -> void:
 		_remove(_sheet)

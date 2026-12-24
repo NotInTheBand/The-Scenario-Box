@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal again
 signal leave
+signal save
 signal options
 
 ## Above the game's pause menu, below the pages that open from it.
@@ -12,12 +13,14 @@ const LAYER := 47
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
 ## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
+## `may_save`: this battle can be saved now. `saved`: the battle time of the save there is, or -1.
 var told := {}
 
 var _root: Control
 var _bar: HBoxContainer
 var _sheet: Control
 var _close: Button
+var _just_saved := false      # in this pause, so nothing has happened since
 var _keys := false          # F6 brought the keys here, until it or Escape gives them back to the game's menu
 var _had: WeakRef           # what had the focus before
 
@@ -41,33 +44,64 @@ func _ready() -> void:
 
 func _fill_bar() -> void:
 	_empty(_bar)
-	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600)
+	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600) if not _just_saved \
+		else look.label(look.say("pause.saved", {time = look.clock(told.saved)}), 15, look.GOOD, 600)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.custom_minimum_size.x = minf(name.get_minimum_size().x + 200.0, 360.0) * look.big
 	_bar.add_child(look.gap(0, 8))
 	_bar.add_child(name)
 	_button("pause.told", open)
+	if told.get("may_save", false):
+		if told.get("saved", -1.0) >= 0.0 and not _just_saved:
+			_button("pause.save", _ask.bind(look.say("pause.save_sure", {time = look.clock(told.saved)}), _save))
+		else:
+			_button("pause.save", _save)
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
-		_button("pause.again", _ask.bind("pause.again_sure", again))
-		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind("pause.leave_sure", leave))
+		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit))
+		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind(look.say(_leave_question()), leave.emit))
 	# In a small window the name gives way, never a button.
 	var over: float = _bar.get_parent().get_combined_minimum_size().x + 40.0 - get_viewport().get_visible_rect().size.x
 	if over > 0.0:
 		name.custom_minimum_size.x = maxf(60.0, name.custom_minimum_size.x - over)
 
 
-# "No" lies where the last button was, so a double click does no harm.
-func _ask(question: String, does: Signal) -> void:
+func _leave_question() -> String:
+	return "pause.leave_unsaved" if told.get("may_save", false) and not _just_saved else "pause.leave_sure"
+
+
+func _save() -> void:
+	_say(look.say("pause.saving"), look.SOFT)
+	save.emit()
+
+
+## What came of saving. `time`: of the save there is now, or -1.
+func answer(good: bool, time: float, what: String) -> void:
+	_just_saved = good
+	told.saved = time
+	_fill_bar()
+	if not good:
+		_say(what, look.WARN)
+		_button("pause.close", _fill_bar)
+
+
+func _say(text: String, colour: Color) -> void:
 	_empty(_bar)
-	var words: Label = look.label(look.say(question), 15, look.WARN, 600)
+	var words: Label = look.label(text, 15, colour, 600)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.custom_minimum_size.x = minf(look.font(600).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(15)).x + 2.0, 900.0)
 	_bar.add_child(look.gap(0, 8))
 	_bar.add_child(words)
+
+
+# "No" lies where the last button was, so a double click does no harm.
+func _ask(question: String, does: Callable) -> void:
+	_say(question, look.WARN)
 	_button("pause.yes", func() -> void:
 		_empty(_bar)
-		does.emit())
+		does.call())
 	_button("pause.no", _fill_bar)
 
 
@@ -87,7 +121,7 @@ func _buttons() -> Array:
 
 
 func _take_keys(yes: bool) -> void:
-	if yes == _keys:
+	if yes == _keys or yes and _buttons().is_empty():
 		return
 	_keys = yes
 	if yes:
@@ -111,7 +145,7 @@ func _bar_key(event: InputEventKey) -> void:
 		match event.keycode:
 			KEY_ESCAPE:
 				_take_keys(false)
-			KEY_LEFT, KEY_RIGHT, KEY_TAB:
+			KEY_LEFT, KEY_RIGHT, KEY_TAB when not all.is_empty():
 				all[wrapi(at + (-1 if event.keycode == KEY_LEFT or event.shift_pressed else 1), 0, all.size())].grab_focus()
 	get_viewport().set_input_as_handled()
 

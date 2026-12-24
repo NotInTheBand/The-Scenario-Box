@@ -1,11 +1,11 @@
 <!-- Made by dev/assistant_guide.py from dev/guide.md and format/words.json. Don't change it here. -->
 # Write a scenario for The Scenario Box: guide for AI assistants
 
-You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker tells you what is wrong with them, and a dry run plays the story without the game.
+You are an AI assistant, and somebody wants a scenario or a campaign for the game Defilade. You write text files, a checker finds mistakes, and a dry run plays the story without the game.
 
 **If the mission is open in the editor and you have the tools `look`, `change` and `try`,** use them instead of files and commands. They know the map, so what is said here about not seeing it doesn't hold then.
 
-**The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check here still has to be tried in the game, because you can't see the map or judge a fight.
+**The state of things:** the format isn't final before the first release. Tell your person that a mission which passes every check still has to be tried in the game, because you can't judge a fight.
 
 - [What a scenario is](#what-a-scenario-is)
 - [How to work](#how-to-work)
@@ -29,9 +29,9 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 ## What a scenario is
 
-A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), tell your person so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), say so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
-The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. So write events that react to what happened, not to the second in which you hope it will happen.
+The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. So write events that react to what happened, not to the second in which it should happen.
 
 ## How to work
 
@@ -846,11 +846,13 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 Tell your person what you did and did not check:
 
 - The checker's result, and the dry runs with their endings.
-- What nobody has tried yet: the fights, the difficulty, how long it really takes, and whether the places fit the map.
-- What to look at in the game: does every group stand somewhere sensible, can the player reach every goal, is each attack too weak or too strong, are the lines readable while fighting?
-- `tried_with` stays empty until people have played it. Then it lists with how many players.
+- What nobody has tried: the fights, the difficulty, the length, and whether the places fit the map.
+- What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
+- `tried_with` stays empty until people have played it, then lists with how many.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings), and in *Small Battles* an ambush (groups change hands), a last stand (waves) and a convoy (vehicles, riding).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding).
+
+To begin from: five short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 
 ## Every word you may use
 

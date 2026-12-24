@@ -1,0 +1,8 @@
+{
+  "id": "starters",
+  "name": "Half-finished missions",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "What the editor offers to begin with. They aren't on the Scenarios page.",
+  "depends": ["scenario_box"]
+}

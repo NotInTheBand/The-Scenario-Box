@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Bring the trucks through",
+  "about": "An escort along a road, with an ambush on the way.",
+  "minutes": 8,
+  "note": "Shows vehicles that follow a route, stop when somebody shoots, and drive on.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "driver" },
+    "driver": { "name": "Lead driver", "side": "west" }
+  },
+  "places": {
+    "start": { "name": "Start", "at": [-360, 0], "radius": 30 },
+    "ambush": { "name": "Ambush on the road", "at": [0, 0], "radius": 50 },
+    "hideout": { "name": "Where they hide", "at": [20, 95], "radius": 25 },
+    "end": { "name": "End of the road", "at": [360, 0], "radius": 40 },
+    "road": { "name": "The trucks' way", "path": [[-360, 0], [-180, 0], [0, 0], [180, 0], [360, 0]] }
+  },
+  "groups": {
+    "trucks": { "name": "Trucks", "side": "west", "units": ["truck", "truck"], "at": "start", "owner": "story" },
+    "squad": {
+      "name": "Your squad",
+      "side": "west",
+      "units": ["rifles", "rifles:6"],
+      "at": [-300, 0],
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "raiders": {
+      "name": "Raiders",
+      "side": "east",
+      "units": ["rifles:6", "mg"],
+      "at": "hideout",
+      "owner": "story",
+      "order": { "do": "hold", "place": "hideout" }
+    }
+  },
+  "goals": {
+    "trucks_through": {
+      "do": "reach",
+      "group": "trucks",
+      "place": "end",
+      "share": "half",
+      "text": "Bring the trucks to the end of the road"
+    },
+    "both_trucks": { "do": "story", "optional": true, "text": "Lose no truck" }
+  },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "driver", "say": "We stay on the road. You keep it clear for us.", "by": "radio" },
+        { "who": "sergeant", "say": "Give us a head start, then follow.", "by": "radio" }
+      ]
+    },
+    "ambush": { "kind": "battle", "lines": [{ "who": "driver", "say": "They're shooting at us! We stop here!", "by": "radio" }] },
+    "go_on": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "It's clear. Drive!", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "name": "Opening",
+      "when": { "after": "0:03" },
+      "do": [{ "talk": "opening" }, { "wait": "0:40" }, { "order": "trucks", "do": "move", "along": "road" }]
+    },
+    "ambush": {
+      "name": "The ambush",
+      "note": "Whoever comes close first sets it off: the trucks or the squad.",
+      "when": { "enters": "ambush", "who": "west" },
+      "do": [
+        { "order": "raiders", "do": "attack", "place": "ambush" },
+        { "order": "trucks", "do": "stop" },
+        { "talk": "ambush" }
+      ]
+    },
+    "go_on": {
+      "name": "The road is clear",
+      "when": { "all": [{ "after": "0:05", "since": "ambush" }, { "half": "raiders" }] },
+      "stays_true": "0:10",
+      "do": [{ "talk": "go_on" }, { "order": "trucks", "do": "move", "along": "road" }]
+    },
+    "truck_lost": {
+      "name": "A truck is lost",
+      "when": { "any": [{ "vehicles": "trucks", "at_most": 1 }, { "gone": "trucks" }] },
+      "do": [{ "fail": "both_trucks" }]
+    },
+    "both_there": {
+      "name": "Both are through",
+      "when": { "all": [{ "done": "trucks_through" }, { "vehicles": "trucks", "at_least": 2 }] },
+      "do": [{ "finish": "both_trucks" }]
+    },
+    "all_lost": {
+      "name": "No truck is left",
+      "when": { "gone": "trucks" },
+      "do": [{ "fail": "trucks_through" }, { "end": "lost", "why": "No truck got through." }]
+    }
+  }
+}

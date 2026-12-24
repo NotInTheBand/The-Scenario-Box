@@ -28,6 +28,9 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `docs/`: what several parts have to agree on. `building.md` goes through the editor as a maker does and marks where they still get stuck. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
+- `scenario_box/starters/`: five half-finished missions for "New scenario", without a map. The page doesn't list them. They have to pass the checker and their dry runs, and each needs an entry in `edit/lands.json` with what its places want from the land (town, crossing, road, cover, open).
+- `scenario_box/edit/fit.gd`: puts a mission on a map it wasn't made for. It knows no window and no game, and gives the same result every time. After a change to it, the starters or `lands.json` run `dev/tests/fit.gd`.
+- `scenario_box/makers-guide.md`: the guide for people, which the editor shows at F1 (`handbook.gd`). `<!-- here: row -->` under a heading says at which rows of the editor's list the chapter opens. Every row needs one, and `handbook` in `dev/editor` checks it. Only headings, paragraphs, lists, quotes and tables of two columns work there. So a change to what a maker sees changes this guide and `docs/building.md`, too.
 - `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
 - `project.godot`: only there so that Godot can run the checks from this folder.
 
@@ -138,6 +141,7 @@ What to know before changing them:
 - `_nothing_lost` in `dev/editor/tries.gd` tries the ways in which a maker's work could vanish. Add to it whenever something new can close, replace or empty what is open.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
 - "Play it" hands `main.gd` what is open, and the editor is only hidden during that battle, never closed (`step_aside`), so that undo and view stay. Every way out of the battle has to go through `_back_to_editor`. A battle with `test` in its start writes no progress.
+- `begin.gd` is the "New scenario" sheet, `guided.gd` the guided first mission. The guide works out its step from the scenario each time and changes nothing itself. If a button it points to moves, change it there; `guided` in `dev/editor` presses only what the ring shows. While it is on, `first_steps.gd` stays away.
 - `first_steps.gd` works out the list of what comes next from the scenario each time. Nothing of it is saved in the scenario.
 - Page and editor close by themselves when a lobby or match begins (`_make_room` in `main.gd`), so that nothing of ours lies over it.
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.

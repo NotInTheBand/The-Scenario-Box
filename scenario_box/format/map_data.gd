@@ -243,9 +243,15 @@ static func length_of(points: PackedVector2Array) -> float:
 
 ## Half the width of the map in metres, or 0 if it can't be told.
 func half_of(map: Dictionary, survey := {}) -> float:
-	if _is_number(survey.get("half")) and survey.half > 0:
-		return survey.half
 	var code = map.get("code")
+	var known := _is_number(survey.get("half")) and survey.half > 0
+	# Another map may be in place already, while the survey of the one before is still the newest.
+	if known and (survey.get("code") == code or not code is String or not survey.get("code") is String or absf(_half_by_code(code) - survey.half) < 5.0 or _half_by_code(code) <= 0.0):
+		return survey.half
+	return _half_by_code(code)
+
+
+func _half_by_code(code: Variant) -> float:
 	# Season, size, then the rest. A map that is all city is measured in another way.
 	if code is String and code.length() > 3 and code[0] in "WAD" and code[2] == "-":
 		return float(w.get("halves", {}).get(code[1], 0.0))

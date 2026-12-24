@@ -45,6 +45,7 @@ func run(part := "") -> void:
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
+	await _another_map()
 	if part == "":
 		await _second_half()
 
@@ -988,6 +989,49 @@ func _lost_land() -> void:
 	var many: int = desk.ids("country.woods").size()
 	desk.add_line_with_tool(line)
 	ok("afterwards it is, with all that was there", many > 0 and edits.ids("country.woods").size() == many + 1)
+
+
+# Another map can also come from undo or an assistant.
+func _another_map() -> void:
+	print("--- another map without the picker")
+	w.work_on(w.files.fresh("Other map"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	ok("its land is asked for", w.view.survey.get("code") == "W1-MADE-UP-1" and not w.view.stale)
+	var small: float = w.view.half
+	edits.set_part(["map", "code"], "W3-MADE-UP-2")
+	ok("its size counts at once, for Claude, too", w.view.half > small + 100.0 and w.view.stale and desk.map_data.half_of(edits.scenario.map, desk.survey) == w.view.half)
+	await t._wait(1.2)
+	ok("then its land is shown", w.view.survey.get("code") == "W3-MADE-UP-2" and desk.survey.code == "W3-MADE-UP-2" and not w.view.stale)
+	edits.undo()
+	await t._wait(1.2)
+	ok("undo brings back the land, too", w.view.survey.get("code") == "W1-MADE-UP-1" and absf(w.view.half - small) < 5.0)
+	edits.undo()
+	await t._wait(0.2)
+	ok("and without a map nothing is left of it", w.view.survey.is_empty() and desk.survey.is_empty() and not w.view.stale)
+	edits.redo()
+	await t._wait(1.2)
+	ok("which can be done again", w.view.survey.get("code") == "W1-MADE-UP-1")
+	# Another program writes a different map into the file.
+	w.save()
+	var file: Dictionary = _file_now()
+	file.map.code = "W2-MADE-UP-3"
+	w.files.writer.save(w.files.folder.path_join("scenarios/%s.json" % w.files.name), file)
+	w._wait_look = 3.0
+	await t._wait(1.5)
+	ok("a file changed outside brings its land", edits.scenario.map.code == "W2-MADE-UP-3" and w.view.survey.get("code") == "W2-MADE-UP-3" and w.view.half > small + 100.0)
+	# DefiladeSE's button lies above the window.
+	var before: Rect2 = w._title.get_global_rect()
+	w.in_the_way = func() -> Rect2: return Rect2(260, 12, 114, 24)
+	await t._wait(0.2)
+	ok("the name makes room for a button above it", w._title.get_global_rect().position.x >= 374.0 and w._play.get_global_rect().end.x <= w.view.get_viewport_rect().size.x)
+	await t.shot("77-button-above")
+	w.in_the_way = func() -> Rect2: return Rect2(260, 300, 114, 24)
+	await t._wait(0.2)
+	ok("and goes back when it is moved away", w._title.get_global_rect().is_equal_approx(before))
+	w.in_the_way = Callable()
+	w.files.drop_kept()
 
 
 # --- Work that is never thrown away without a word ------------------------------------------------

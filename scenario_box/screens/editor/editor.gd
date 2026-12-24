@@ -16,6 +16,8 @@ var window: CanvasLayer
 var examples := []
 ## The folder of the mod, for the files that aren't scripts.
 var home := ""
+## Says where something of others lies over the window, as a Rect2.
+var in_the_way := Callable()
 ## Other places for the maker's files, for tests.
 var folders := {}
 
@@ -143,6 +145,7 @@ func open() -> void:
 	window.sound.line_over.connect(window.sound.let_go)
 	window.examples = examples
 	window.home = home
+	window.in_the_way = in_the_way
 	window.pieces_folder = folders.get("pieces", window.pieces_folder)
 	window.said.connect(func(message: Dictionary) -> void: said.emit(message))
 	var link = _scripts["assistant/link.gd"].new()

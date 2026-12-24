@@ -22,7 +22,7 @@ const WHY := {
 	"nobody_asks": "With others in the match, Gods Eye View needs everybody's yes. Defilade Mod Management asks them in the lobby, and it isn't at work here.",
 	"not_wanted": "With others in the match, Gods Eye View needs everybody's yes. Switch it on in the lobby next time, and they are asked.",
 	"alone": "A match from a lobby counts as online, also when nobody else is in it. To use Gods Eye View by yourself, start a skirmish from the main menu.",
-	"not_all": "Not everybody in this match has said yes to Gods Eye View.",
+	"not_all": "Not everybody in this match has said yes to Gods Eye View. Back in the lobby they can still do that.",
 	"second": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, let DefiladeSE run battles in a single process, then start again.",
 }
 const STATES := ["none", "wait", "yes", "no", "on", "off"]

@@ -20,6 +20,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 - An editor inside the game: place groups, mark places and routes, and choose who leads each group: a player, the story or the AI.
 - Events that read like sentences: *when* this happens, *only if* that is true, *do* these things in order. No programming needed.
 - Conversations written like a script, with choices for the player.
+- The same editor as a program of its own, which opens without the game, with a map from above and a simple 3D view. Playing needs Defilade. Built, and tried on Linux only, with no download yet.
 - A quick way to test: start your scenario from the editor and come straight back to it.
 - Generated maps you can keep and change. A map editor is being built: trenches, buildings, towns, roads and rivers of your own. No part of it has run in the game yet.
 - Triggers in three ways: as sentences with blanks to fill in, as nodes, or as a short script. All three show the same trigger. Built, but tried outside the game only.

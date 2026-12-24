@@ -29,6 +29,10 @@ function places() {
   out.push(path.join(home, "Library", "Application Support", inside), path.join(home, ".local", "share", inside));
   for (const steam of [".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam"])
     out.push(path.join(home, steam, "steamapps/compatdata", GAME, "pfx/drive_c/users/steamuser/AppData/Roaming", inside));
+  // The World Editor on a PC without Defilade.
+  const alone = path.join("Scenario Box World Editor", "scenario_box", "assistant");
+  if (process.env.APPDATA) out.push(path.join(process.env.APPDATA, alone));
+  out.push(path.join(home, "Library", "Application Support", alone), path.join(home, ".local", "share", alone));
   return out.filter(Boolean);
 }
 

@@ -22,6 +22,7 @@ var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
 var second: Window                     # or null
+var _second_waits := false             # it hasn't shown the newest picture yet
 
 var _mode                              # gods_eye/mode.gd
 var _kit: RefCounted                   # the hand's. It always knows everything
@@ -280,7 +281,12 @@ func hear(message: Dictionary) -> void:
 				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
 				_made = []
 			hand.see(picture)
-			_show_all()
+			# The map window waits for the next frame, so that no single one has the work of both.
+			_second_waits = second != null
+			if desk != null:
+				desk.show_picture(picture)
+			elif _second_waits:
+				_show_second_now()
 		"pointed":
 			hand.hear(message)
 			_look_whether_it_fits()
@@ -308,8 +314,18 @@ func _show_all() -> void:
 		return
 	if desk != null:
 		desk.show_picture(picture)
-	if second != null:
+	_show_second_now()
+
+
+func _show_second_now() -> void:
+	_second_waits = false
+	if second != null and not picture.is_empty():
 		second.show_picture(picture)
+
+
+func _process(_seconds: float) -> void:
+	if _second_waits:
+		_show_second_now()
 
 
 # The answer stands where the host is working.

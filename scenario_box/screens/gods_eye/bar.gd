@@ -5,6 +5,7 @@ extends PanelContainer
 signal said(message: Dictionary)
 signal help
 signal hide_panels
+signal tidy                            # who could go?
 
 const ORDERS := ["move", "attack", "hold", "withdraw", "search", "ride", "unload", "stop", "patrol"]
 const AT_ONCE := ["unload", "stop"]    # these need no place
@@ -22,6 +23,7 @@ var _undo: Button
 var _redo: Button
 var _mean: Container
 var _hide: Button
+var _tidy: Button                      # only while the battle gets heavy
 var _window: Button
 var _out: Button
 var _row: HBoxContainer
@@ -65,6 +67,9 @@ func _ready() -> void:
 	_strengths.alignment = BoxContainer.ALIGNMENT_CENTER
 	_strengths.clip_contents = true
 	row.add_child(_strengths)
+	_tidy = _button(look.say("eye.tidy"), "eye.tidy.tip", func() -> void: tidy.emit(), "tidy")
+	_tidy.hide()
+	row.add_child(_tidy)
 	_undo = _button(look.say("eye.undo"), "eye.undo.tip", func() -> void: said.emit({"m": "undo"}), "undo")
 	_redo = _button(look.say("eye.redo"), "eye.redo.tip", func() -> void: said.emit({"m": "redo"}), "redo")
 	_hide = _button(look.say("eye.hide"), "eye.hide.tip", func() -> void: hide_panels.emit(), "hide")
@@ -211,7 +216,7 @@ func fill(picture: Dictionary) -> void:
 		_build(picture)
 	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == ""
 	for i in ORDERS.size():
-		look.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
+		kit.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
 	show_pointed()
 
 
@@ -236,7 +241,7 @@ func _build(picture: Dictionary) -> void:
 		one.mouse_filter = Control.MOUSE_FILTER_PASS
 		one.tooltip_text = look.say("eye.room.tip")
 		one.set_meta("room", true)
-		var warn: float = men_room[1] if men_room.size() > 2 else men_room[-1] * 0.9
+		var warn := _warn_at(men_room)
 		one.add_child(kit.room(men_room[0], men_room[-1], warn))
 		one.add_child(look.label(look.say("eye.room", {"have": int(men_room[0]), "most": int(men_room[-1])}), 13, look.WARN if men_room[0] >= warn else look.FAINT))
 		_strengths.add_child(one)
@@ -255,13 +260,28 @@ func _build(picture: Dictionary) -> void:
 		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))
 		_strengths.add_child(one)
+	_tidy.visible = not flat and _heavy_here(picture) and kit.why_not("units") == "" and kit.units != null and kit.units.has_method("idle")
 	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room") and not c.has_meta("side"))
 	for one in _strengths.get_children():
 		if one.has_meta("room"):
-			_can_go.push_front(one)
+			# The first to go, unless the battle gets heavy. Then it says why "Tidy up" is there.
+			if _tidy.visible:
+				_can_go.push_back(one)
+			else:
+				_can_go.push_front(one)
 		elif one.has_meta("side"):         # last of all, before a way out would fall off the window
 			_can_go.push_back(one)
 	_fit_top()
+
+
+# So many men that this PC may get slow.
+static func _heavy_here(picture: Dictionary) -> bool:
+	var men = picture.get("limits", {}).get("men")
+	return _heavy(picture) or men is Array and men.size() > 1 and men[0] >= _warn_at(men)
+
+
+static func _warn_at(men: Array) -> float:
+	return men[1] if men.size() > 2 else men[-1] * 0.9
 
 
 # So many units that joined players see the battle late.

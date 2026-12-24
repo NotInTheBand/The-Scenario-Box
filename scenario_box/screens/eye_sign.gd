@@ -150,6 +150,10 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
 	high = pane.get_combined_minimum_size().y + 10.0
+	# Only once it is laid out are its texts as wide as they will be, and so as high.
+	pane.resized.connect(func() -> void:
+		if _box == pane:
+			high = pane.size.y + 10.0)
 
 
 func _answers(into: Control, answers: Array) -> void:

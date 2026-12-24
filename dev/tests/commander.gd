@@ -47,9 +47,15 @@ class Leads extends RefCounted:
 	func has_order(n) -> bool: return orders.has(n)
 	func about(n) -> Dictionary: return {"order": orders.get(n, {}), "queue": [], "players": n == "alpha"}
 	func side(_s) -> Dictionary: return {"ai": false, "aim": ""}
+	func is_ai(_s) -> bool: return false
 
 
 class Units extends RefCounted:
+	const OURS := "eye_"
+	var riding := []
+	func rides_in(n) -> bool: return n in riding
+	func is_taxi(n) -> bool: return str(n).ends_with("_ride")
+	func told_for_later(_n) -> Array: return []
 	var seen := false
 	var rides := {}
 	func rides_for(n) -> String: return rides.get(n, "")
@@ -103,14 +109,23 @@ class Mode extends Node:
 		var no: String = _actions.wrong(a)
 		if no != "": return {"ok": false, "why": no}
 		did.append([a, by])
+		for x in a.actions if a.a == "many" else [a]:
+			_one(x)
+		return {"ok": true, "text": a.a if says == "" else says, "undo": [{"a": "order", "who": a.get("who", ["e1"]), "do": "stop"}], "made": a.get("names", [])}
+	func _one(a) -> void:
+		for n in a.get("names", []):
+			battle.s.groups[n] = {"side": a.side, "units": a.units}
+			battle.now[n] = {"men": 8, "at": [400, 0], "owner": "story"}
 		for n in a.get("who", []):
-			if a.a == "order":
+			if a.a == "order" and a.get("queue") != true:
 				control.orders[n] = {"do": a["do"]}
 				battle.now[n].owner = "story"
 			elif a.a == "own":
 				battle.now[n].owner = a.owner
 				control.orders.erase(n)
-		return {"ok": true, "text": a.a if says == "" else says, "undo": [{"a": "order", "who": a.get("who", ["e1"]), "do": "stop"}], "made": []}
+			elif a.a == "join" and n != a.who[0]:
+				battle.now[a.who[0]].men += battle.now[n].men
+				battle.now.erase(n)
 
 
 func _initialize() -> void:
@@ -123,6 +138,8 @@ func _initialize() -> void:
 	mode.add_child(ai)
 	ai.setup(Part.new(mode))
 	await commands()
+	planning()
+	news()
 	await host()
 	await waiting()
 	await quiet()
@@ -167,6 +184,10 @@ func start(message := {}) -> void:
 	mode.did = []
 	mode.back = []
 	mode.battle.noticing.known = {}
+	for n in mode.battle.s.groups.keys():
+		if n.begins_with("eye_"):
+			mode.battle.s.groups.erase(n)
+			mode.battle.now.erase(n)
 	mode.battle.now.e1 = {"men": 8, "at": [200, 0], "owner": "ai"}
 	ai.begin()
 	ai.hear({"do": "on", "role": "commander", "sides": ["east"], "wish": "Attack in waves", "fire": false, "bring": true, "most": 100}.merged(message, true))
@@ -219,8 +240,10 @@ func commands() -> void:
 	mode.battle.noticing.known = {"alpha": {"men": 3, "vehicles": 0, "at": [40, 0], "seen": true}}
 	ai.eyes.sample()
 	yes("battle_order", {"who": ["e1"], "do": "attack", "to": "alpha"}, "now it knows them")
-	check(mode.did.back()[0].get("at") == [40, 0] and not mode.did.back()[0].has("near"), "and goes to where they were seen")
-	check(ai.use("battle_look", {}).text.contains("alpha: 3 men"), "as many as they have seen")
+	var both: Array = mode.did.back()[0].actions
+	check(both[0].get("at") == [40, 0] and both.all(func(x): return not x.has("near")), "and goes to where they were seen")
+	check(both[1]["do"] == "hold" and both[1].queue, "and holds there, instead of being led back into the fire")
+	check(ai.use("battle_look", {}).text.contains("enemy_1: 3 men"), "as many as they have seen")
 	for x in [{"a": "kill", "who": ["e1"]}, {"a": "do", "steps": [{"explode": [0, 0]}]}, {"a": "trigger", "event": {}}, {"a": "keep", "how": "start"}, {"a": "time", "paused": true}, {"a": "own", "who": ["e1"], "owner": "player"},
 			{"a": "order", "who": ["alpha"], "do": "stop"}, {"a": "order", "who": ["e1"], "do": "move", "place": "secret"}, {"a": "order", "who": ["e1"], "do": "move", "near": "alpha"}, {"a": "side_ai", "side": "west", "on": true},
 			{"a": "place", "units": ["rifles"], "side": "west", "at": [0, 0]}, {"a": "copy", "who": ["alpha"], "at": [0, 0]}, {"a": "place", "units": ["rifles"], "side": "east", "at": [0, 0], "was": {}}, {"a": "fly"}, 5, null]:
@@ -239,6 +262,103 @@ func commands() -> void:
 	check(mode.back.size() == 1, "goes through the mode")
 	ai.hear({"do": "pause", "on": true})
 	no("battle_order", {"who": ["e1"], "do": "stop"}, "while the host wants to wait")
+
+
+func planning() -> void:
+	start()
+	var both := {"orders": [{"who": ["e1"], "do": "move", "to": [100, 100]}, {"who": ["e2"], "do": "attack", "to": "hill", "after": ["e1"]}], "why": "Together"}
+	var text := yes("battle_order", both, "one order now and one for later")
+	check(mode.did.size() == 1 and text.contains("once e1 is there"), "only the first has gone out: " + text)
+	check(ai.use("battle_look", {}).text.contains("PLANNED: e2 attack hill"), "it stands in the look")
+	ai.orders.tick()
+	check(mode.did.size() == 1, "e1 isn't there yet")
+	mode.control.orders.erase("e1")
+	ai.orders.tick()
+	check(mode.did.size() == 2 and mode.did.back()[0].actions[0].who == ["e2"] and ai.steps.back().why == "Together", "now the second goes")
+	yes("battle_order", {"orders": [{"who": ["e1"], "do": "attack", "to": "hill", "in": 60}], "why": ""}, "in a minute")
+	yes("battle_order", {"orders": [{"who": ["e1"], "do": "hold", "why": ""}], "why": ""}, "another word")
+	mode.battle.clock += 70.0
+	var before: int = mode.did.size()
+	ai.orders.tick()
+	check(mode.did.size() == before and ai.orders.later.is_empty(), "and what was planned before is off")
+	yes("battle_order", {"orders": [{"who": ["e1"], "do": "hold", "to": [200, 0], "fall_back": {"left": 4, "to": [300, 0]}}], "why": ""}, "hold until half are left")
+	ai.orders.tick()
+	check(mode.did.size() == before + 1, "enough of them are there")
+	mode.battle.now.e1.men = 4
+	ai.hear({"do": "pause", "on": true})
+	ai.orders.tick()
+	check(mode.did.size() == before + 1, "nothing goes on by itself while the host wants to wait")
+	ai.hear({"do": "pause", "on": false})
+	ai.orders.tick()
+	check(mode.did.back()[0].actions[0]["do"] == "withdraw" and mode.did.back()[0].actions[0].at == [300, 0], "then they fall back by themselves")
+	yes("battle_order", {"orders": [{"who": ["e1"], "do": "hold", "to": [200, 0], "fall_back": {"left": 3, "to": [300, 0]}}, {"who": ["e1"], "do": "move", "to": [0, 0], "in": 5}], "why": ""}, "plans")
+	mode.acted.emit({"a": "order", "who": ["e1"], "do": "move", "at": [0, 0]})
+	check(ai.orders.later.is_empty() and ai.orders.limits.is_empty(), "nothing is planned any more for whom the host leads")
+	ai.hear({"do": "free"})
+	for x in [{"orders": []}, {"orders": 5}, {"orders": [5]}, {"orders": [{"who": ["e1"], "do": "move", "to": [0, 0]}, {"who": ["alpha"], "do": "stop"}]}, {"orders": [{"who": ["e1"], "do": "stop"}, {"who": ["e1"], "do": "hold"}]},
+			{"who": ["e1"], "do": "hold", "after": ["alpha"]}, {"who": ["e1"], "do": "hold", "after": 5}, {"who": ["e1"], "do": "hold", "in": -1}, {"who": ["e1"], "do": "hold", "in": NAN}, {"who": ["e1"], "do": "hold", "in": "x"},
+			{"who": ["e1"], "do": "hold", "fall_back": 5}, {"who": ["e1"], "do": "hold", "fall_back": {"left": 0, "to": [0, 0]}}, {"who": ["e1"], "do": "hold", "fall_back": {"left": 2, "to": "secret"}}, {"who": ["e1"], "do": "join"}, {"who": ["e1", "alpha"], "do": "join"},
+			{"who": ["e1"], "do": "move", "to": "secret", "in": 5}, {"orders": range(13).map(func(_i): return {"who": ["e1"], "do": "stop", "queue": true})}]:
+		no("battle_order", x, "nonsense %s" % str(x).left(50))
+	mode.battle.now.e2.at = [390, 0]
+	no("battle_order", {"who": ["e1", "e2"], "do": "join"}, "joining from far away")
+	mode.battle.now.e2.at = [230, 0]
+	yes("battle_order", {"who": ["e1", "e2"], "do": "join", "why": "Two remnants"}, "joining")
+	check(not ai.eyes.news()[0].any(func(l): return l.contains("lost")), "that is no loss")
+	mode.battle.now.e2 = {"men": 4, "at": [300, 0], "owner": "ai"}
+
+
+func news() -> void:
+	start()
+	yes("battle_look", {}, "a look")
+	check(not ai.use("battle_look", {}).text.contains("UNITS THERE ARE") and ai.use("battle_look", {"all": true}).text.contains("UNITS THERE ARE"), "the second look is shorter")
+	yes("battle_order", {"who": ["e1"], "do": "hold", "to": [200, 0], "why": ""}, "an order")
+	mode.control.orders.erase("e1")
+	ai.eyes.sample()
+	var text: String = "\n".join(ai.eyes.news(true)[0])
+	check(text.contains("e1 has done") and text.contains("holds there") and not ai.eyes.short().contains("Without an order: e1"), "who holds isn't idle: " + text)
+	mode.battle.noticing.known = {"alpha": {"men": 8, "vehicles": 0, "at": [260, 0], "seen": true}}
+	ai.eyes.sample()
+	text = "\n".join(ai.eyes.news(true)[0])
+	check(text.contains("e1 has enemy_1 close by, 60 m east"), "an enemy close by: " + text)
+	check(ai.use("battle_look", {}).text.contains("nearest enemy enemy_1, 60 m east"), "and in the look")
+	yes("battle_order", {"who": ["e1"], "do": "attack", "to": "enemy_1", "fall_back": {"left": 3, "to": [300, 0]}, "why": ""}, "against an enemy by the name it was told")
+	no("battle_order", {"who": ["e1"], "do": "hold", "fall_back": {"left": 60, "to": [300, 0]}, "why": ""}, "falling back with fewer men than it has")
+	check(yes("battle_order", {"who": ["e1"], "do": "move", "to": [900, 0], "why": ""}, "somewhere else").contains("No longer planned"), "and it hears that nobody falls back any more")
+	ai.eyes.sample()
+	mode.battle.clock += 130.0
+	ai.eyes.sample()
+	check("\n".join(ai.eyes.news(true)[0]).contains("e1 gets no further"), "somebody who is stuck")
+	text = yes("battle_bring", {"units": ["rifles"], "at": [400, 0], "name": "reserve"}, "a group with a name")
+	check(text.contains("eye_reserve") and not text.contains("_ride"), "nothing of the trucks: " + text)
+	no("battle_bring", {"units": ["rifles"], "at": [400, 0], "name": "reserve"}, "the same name again")
+	no("battle_bring", {"units": ["rifles"], "at": [400, 0], "name": "a b"}, "a name of two words")
+	check(ai.eyes.men_of("east") == 20, "nor do their crews count: %d" % ai.eyes.men_of("east"))
+	mode.units.riding = ["eye_reserve"]
+	ai._look_who_came()
+	ai.eyes.sample()
+	yes("battle_order", {"who": ["eye_reserve"], "do": "move", "to": [300, 0], "why": ""}, "an order for those who still ride")
+	check(mode.did.back()[0].actions.all(func(x): return x.queue), "waits until they are out")
+	mode.control.orders.erase("eye_reserve")
+	ai._hand_over()
+	check(mode.battle.now.eye_reserve.owner == "story", "nobody stops their ride")
+	mode.units.riding = []
+	ai._look_who_came()
+	check(ai.eyes.news()[0].any(func(l): return l.contains("eye_reserve is there")), "they are there")
+	mode.battle.now.erase("eye_reserve_ride")
+	ai.eyes.sample()
+	check(not "\n".join(ai.eyes.news()[0]).contains("lost"), "trucks that drive off are no loss")
+	check(ai.eyes.balance().contains("strong as the other"), "roughly how strong: " + ai.eyes.balance())
+	mode.is_alone = false
+	check(ai.eyes.balance() == "", "but not with others, who haven't agreed to that")
+	mode.is_alone = true
+	var lines := []
+	var hear := func(m): lines.append(m.get("text", ""))
+	mode.told.connect(hear)
+	yes("battle_plan", {"tell": "The next wave\ncomes soon."}, "a word to the host")
+	no("battle_plan", {"tell": "And more"}, "but not all the time")
+	mode.told.disconnect(hear)
+	check(lines == ["AI commander: The next wave comes soon."], "the host reads it")
 
 
 func host() -> void:
@@ -407,7 +527,7 @@ func names() -> void:
 	mode.battle.s.places.hill.name = name_
 	mode.says = name_
 	var texts := [yes("battle_order", {"who": ["e1"], "do": "stop", "why": ""}, "an order to somebody with an odd name"), yes("battle_look", {}, "a look"), yes("battle_take_back", {}, "and back")]
-	check(ai.steps.back().text == name_, "the host reads the name as it is")
+	check(ai.steps.back().text.contains(mode.units.called("e1")), "the host reads the name as it is")
 	for text in texts:
 		var parts: PackedStringArray = text.split("\"")
 		var outside := range(0, parts.size(), 2).map(func(i): return parts[i])
@@ -425,5 +545,5 @@ func the_list() -> void:
 	for t in list.tools:
 		check(t.name.begins_with("battle_") and t.inputSchema.type == "object" and t.description.length() > 30, t.name)
 		check(t.name == "battle_wait" or not ai.use(t.name, {}).text.contains("There is no tool"), "  is known")
-	check(list.tools[2].inputSchema.properties["do"]["enum"] == ai.ORDERS, "the same orders in both")
+	check(list.tools[2].inputSchema.properties.orders.items.properties["do"]["enum"] == ai.ORDERS, "the same orders in both")
 	check(guide.contains("battle_wait") and guide.contains("battle_tools.json"), "the guide")

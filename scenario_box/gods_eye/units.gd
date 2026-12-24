@@ -610,6 +610,11 @@ func _still_rides(n: String) -> bool:
 	return battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return step.get("owner") == n))
 
 
+## Whether these are the vehicles of such a ride, on their way there or back. An order of somebody keeps them here.
+func is_taxi(n: String) -> bool:
+	return _rides.has(n) and battle.engine() != null and battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return n in [step.get("remove"), step.get("owner")]))
+
+
 ## What the host reads about somebody who rides in, or about the vehicles that bring them. "" for everybody else.
 func about_the_ride(n: String) -> String:
 	for cars in _rides:

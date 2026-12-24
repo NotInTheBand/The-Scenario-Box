@@ -16,6 +16,8 @@ const LIST := {
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
 	"heal": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},

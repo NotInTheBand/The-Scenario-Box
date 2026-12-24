@@ -51,6 +51,7 @@ var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var is_ := Is.IDLE
+var before_going := Callable()   # men and vehicles that are about to be taken away. Whoever only rides along gets out
 var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
 
@@ -1143,6 +1144,8 @@ func _carry_out(message: Dictionary) -> void:
 		"remove":
 			_drop_order(n, "group_gone")
 			_take_from_ai(n)
+			if before_going.is_valid():
+				before_going.call(_units(n))
 			field.remove(_units(n))
 			for p in _s.groups[n].get("people", []):
 				people.go(p)

@@ -335,7 +335,7 @@ func _battle() -> void:
 	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 95, unit = "seconds", with = {who = "Hale"}})
 	screens.show({m = "counter", counter = "saved", state = "open", text = "Wounded brought back", have = 3, need = 12, unit = "count"})
 	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 94, unit = "seconds", with = {who = "Hale"}})
-	_check("numbers stand above the goals and are kept up to date", screens._talk._counter_rows.values().map(func(row: Control) -> Array: return [row.get_child(0).text, row.get_child(1).text]) == [["They pull out, Hale says", "1:34"], ["Wounded brought back", screens.look.say("goals.count", {have = "3", need = 12})]])
+	_check("numbers stand above the goals and are kept up to date", screens._talk._counter_rows.values().map(func(row: Control) -> Array: return [row.get_child(0).text, row.get_child(1).text]) == [["They pull out, Hale says", "1:34"], ["Wounded brought back", words["goals.count"].format({have = 3, need = 12})]])
 	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the {what}", left = 2, with = {what = "bridge"}})
 	screens.show({m = "call", call = "guns", state = "rests", text = "Mortars on the ridge", until = 290.0})
 	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})

@@ -284,6 +284,13 @@ func _show_first() -> void:
 	_first.offset_bottom = -GAP
 	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
+	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
+
+
+# The first steps make way for the chosen ones, and come back when there is room.
+func _room_for_first() -> void:
+	if _first != null:
+		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
 
 
 # --- Keys --------------------------------------------------------------------------------------

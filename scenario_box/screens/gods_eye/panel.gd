@@ -226,7 +226,7 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 			_number += 1
 			if message.action.get("a") in ["place", "copy"]:
 				_brings[_number] = true
-			if message.action.get("a") in FOR_GOOD:
+			if message.action.get("a") in FOR_GOOD or message.action.get("ammo", false):
 				_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
 		"undo", "redo":

@@ -166,6 +166,26 @@ func _control() -> void:
 	await _press("here.bravo")
 	_check("once more leads there", stage.heard.any(func(m): return m.m == "go" and m.who == ["bravo"]))
 	stage.middle = Vector2.ZERO
+	await _press("more")
+	await _press("safe")
+	var one: String = panel.hand.chosen[0]
+	_check("nothing can kill them", stage.picture.groups[one].get("safe") == true)
+	var called: String = stage.picture.groups[one].title
+	await _wait(0.2)
+	panel.desk.chosen._name.grab_focus()
+	for letter in "ox":
+		await _letter(letter)
+	stage.picture.groups[one].hurt += 1
+	await _wait(0.4)
+	_check("a name can be written while they are shot at", panel.desk.chosen._name.has_focus() and panel.desk.chosen._name.text == "ox")
+	await _shot("3b-more")
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	_check("and is taken", stage.picture.groups[one].title == "ox" and _shows("ox"))
+	stage.picture.groups[one].title = called
+	stage.picture.groups[one].hurt -= 1
+	await _press("more")
+	await _wait(0.3)
 	await _press("lock")
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)

@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal help
 signal hide_panels
 
-const ORDERS := ["move", "attack", "hold", "withdraw", "search", "ride", "unload", "stop"]
+const ORDERS := ["move", "attack", "hold", "withdraw", "search", "ride", "unload", "stop", "patrol"]
 const AT_ONCE := ["unload", "stop"]    # these need no place
 const MEANWHILE := ["go_on", "ai", "hold"]
 

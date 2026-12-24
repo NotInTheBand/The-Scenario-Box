@@ -60,7 +60,8 @@ def every_check():
         out.append(Check(f"pack {pack.name}", script("scenario_box/box.gd", "check", at), 1))
         if any((pack / "dry").glob("*.json")):
             out.append(Check(f"dry runs of {pack.name}", script("scenario_box/box.gd", "dry", at), 2))
-    for name, folder, rest, seconds in (("screens", "screens", [], 90), ("screens together", "screens", ["together.tscn"], 90), ("editor", "editor", [], 260)):
+    for name, folder, rest, seconds in (("screens", "screens", [], 90), ("screens together", "screens", ["together.tscn"], 90),
+            ("editor, map side", "editor", ["--", "--only=map_side"], 180), ("editor, mission side", "editor", ["--", "--only=mission_side"], 200)):
         out.append(Check(name, [GODOT, "--path", str(HOME / "dev" / folder), *rest], seconds, window=True))
     out.append(Check("download", [sys.executable, str(HOME / "pack.py"), "--try"], 5))
     return out

@@ -4,8 +4,8 @@ A small Godot project that opens the editor's window, clicks, drags and types as
 
 ```
 godot --path dev/editor -- --play                    # use the editor yourself
-godot --path dev/editor                              # all tries, about 3 minutes
-godot --headless --path dev/editor -- --only=land    # one part of them
+godot --path dev/editor                              # all tries, about 6 minutes
+godot --headless --path dev/editor -- --only=land    # one part of them, or one half: map_side, mission_side
 godot --path dev/editor -- --shots=/some/folder      # also save pictures (the folder has to be there)
 ```
 

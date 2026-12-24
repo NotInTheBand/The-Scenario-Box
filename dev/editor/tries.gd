@@ -11,15 +11,26 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side.
+## `part`: only this one, after a map was chosen. So several can run side by side. "map_side" and "mission_side" are the two
+## halves of all of them, for whoever has more than one core.
 func run(part := "") -> void:
 	await _start_and_picker()
-	if part != "":
+	if not part in ["", "map_side", "mission_side"]:
 		if part != "draw_works":
 			_put_works()
 			await look(0, 0, 1.6)
 		await call("_" + part)
 		return
+	if part != "mission_side":
+		await _map_side()
+	else:
+		_put_works()
+		await look(0, 0, 1.6)
+	if part != "map_side":
+		await _mission_side()
+
+
+func _map_side() -> void:
 	await _moving_the_view()
 	await _draw_works()
 	await _choose_and_move()
@@ -39,6 +50,9 @@ func run(part := "") -> void:
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
+
+
+func _mission_side() -> void:
 	await _mission()
 	await _first_steps()
 	await _next_and_play()

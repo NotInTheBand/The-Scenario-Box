@@ -38,7 +38,9 @@ The same command works for the folder of the mod: `translate scenario_box de <fi
 - Whatever stands in `{ }` has to stay as it is, such as `{count}`. It can move to another place in the sentence. A text in which one is missing is shown in English, and the command names it.
 - Everything that begins with `map.` belongs to the editor. The rest is what players see, so begin there.
 - Leave room: buttons and lists have space for words about 40% longer than the English ones.
-- What the checker says about mistakes in a scenario, and the words of the script, exist only in English.
+- What the checker says about mistakes in a scenario, the sentences and units in the editor, and the words of the script exist only in English.
+
+There is German in `scenario_box/text/de.json`. Nobody whose first language is German has read it yet, so it calls itself "Deutsch (ungeprüft)" under Options, and says so in the line below. Whoever reads it through and corrects it can take both away. To see it without the game: `godot --path dev/screens -- --language=de`.
 
 A finished translation goes into `scenario_box/text/` of the repository in a pull request.
 

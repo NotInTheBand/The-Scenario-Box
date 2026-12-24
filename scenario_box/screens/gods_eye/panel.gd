@@ -23,6 +23,7 @@ var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
 var second: Window                     # or null
+var _holds := false
 var _second_waits := false             # it hasn't shown the newest picture yet
 
 var _mode                              # gods_eye/mode.gd
@@ -316,6 +317,12 @@ func hear(message: Dictionary) -> void:
 
 
 func _show_all() -> void:
+	# Whoever took something in hand with the keys wants to fly with them next, and put it down.
+	if hand.held.is_empty() == _holds:
+		_holds = not _holds
+		if _holds:
+			for d in _desks():
+				d.hand_is_full()
 	if picture.is_empty():
 		return
 	if desk != null:

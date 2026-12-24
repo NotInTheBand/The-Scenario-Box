@@ -72,6 +72,7 @@ class Battle:
 	var words_list := {}
 	var load_part := func(_path: String): return Hand
 	var brought := {}
+	var before_going := Callable()
 	var _reader = self
 	var _start := {"seat": "second"}
 	var _people := {}

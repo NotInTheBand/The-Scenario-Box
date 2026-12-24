@@ -1299,6 +1299,8 @@
   "eye.trigger.won": "Won",
   "eye.trigger.lost": "Lost",
   "eye.trigger.none_there": "There is nothing like that in this battle.",
+  "eye.trigger.all": "Show all {count}",
+  "eye.trigger.fewer": "Show fewer",
   "eye.trigger.about": "Of the chosen units",
   "eye.trigger.others": "Your other triggers",
   "eye.trigger.lead": "Whose word goes first",

@@ -492,6 +492,7 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	var n: String = did.made[0]
 	var one: Dictionary = o[0].scenario()
 	var back: Dictionary = quick.draft_of(one.events[n], one)
+	same(back.do[1].place, [30, 40, 20], "a place is a point again")
 	same(back.do[0], draft.do[0], "the message reads as it was written")
 	same([back.do[1].bring, back.do[1].side, back.do[1].at, back.do[1]["do"]], [["rifles", "tank"], "west", [5, 6], "attack"], "the units")
 	same(back.do[2], draft.do[2], "those that only wait")
@@ -501,7 +502,7 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	var changed := act(o, quick.action(back, {}, n, ["west"]))
 	check(changed.ok, "changed: %s" % changed.get("why", ""))
 	var two: Dictionary = o[0].scenario()
-	for p in ["talks", "groups", "goals", "people"]:
+	for p in ["talks", "groups", "goals", "people", "places"]:
 		same(two[p].size(), one[p].size(), "nothing of before stays in " + p)
 	check(str(two.talks).contains("Stop") and not str(two.talks).contains("\"Go\""), "the new words")
 	check(act(o, changed.undo[0]).ok, "undone")
@@ -510,6 +511,13 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	check(act(o, {"a": "trigger", "name": n, "event": null}).ok, "taken away")
 	for p in ["talks", "groups", "goals", "people", "events"]:
 		same(o[0].scenario().get(p, {}).size(), before.get(p, {}).size(), "as before: " + p)
+	# A copy stands on its own.
+	did = act(o, quick.action(quick.ready_one("help", {"who": ["guards"], "own": "east", "others": "west", "players": "west"}).merged({"do": [{"bring": "rifles", "side": "east", "at": [5, 5], "do": "attack", "place": "$where_they_are"}]}, true), {}))
+	check(did.ok, "help: %s" % did.get("why", ""))
+	back = quick.draft_of(o[0].scenario().events[did.made[0]], o[0].scenario())
+	same(back.do[0].place, "$where_they_are", "where they are then")
+	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok, "the first one goes")
+	check(act(o, quick.action(back, {})).ok, "and the copy can still be added")
 	# Units of a player: whose word goes first.
 	var order := {"when": {"after": "0:00"}, "do": [{"order": "platoon", "do": "hold", "place": [1, 2, 20]}, {"card": "x"}], "again": null, "lead": false}
 	var groups := {"platoon": {"owner": "player"}}
@@ -519,6 +527,22 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	o[1].run(0.5)
 	check(o[1].of("owner").any(func(m): return m.group == "platoon" and m.who == "story" and not m.get("lend", false)), "the battle hears that they aren't only on loan")
 	same([quick.draft_of(o[0].scenario().events[did.made[0]]).lead, quick.draft_of(o[0].scenario().events[did.made[0]]).do.size()], [false, 2], "and the draft still knows")
+
+
+func test_another_when_leaves_no_step_without_its_place() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var draft: Dictionary = quick.ready_one("help", {"who": ["guards"], "own": "east", "others": "west", "players": "west"})
+	quick.fit(draft, ["west", "east"])
+	same(draft.do[0].place, "$where_they_are", "it still fits")
+	draft.when = {"notices": "guards"}
+	draft.do.append({"fire": "$seen_at", "size": "small"})
+	quick.fit(draft, ["west", "east"])
+	same([draft.do[0].place, draft.do[1].fire], [null, "$seen_at"], "only what is lost is asked for again")
+	check("do.0.place" in quick.missing(draft), "as a blank")
+	draft.when = {"half": "west"}
+	draft.do[0].place = "$where_they_are"
+	quick.fit(draft, ["west", "east"])
+	same(draft.do[0].place, null, "a whole side is nowhere")
 
 
 ## What the host presses in every mission that comes with the Box, for every kind of group in it.

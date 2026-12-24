@@ -11,6 +11,7 @@ const AROUND := [15, 30, 60, 120]            # metres
 const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
+const FEW := 12                               # triggers in each list, before somebody asks for all
 const ORDERS := ["attack", "move", "hold", "search", "stop"]
 const MOST := 60                             # rows of the list, and names to choose from
 ## Kinds of blanks that take a group, and whether a whole side will do.
@@ -39,6 +40,7 @@ var _why := ""
 var _all: VBoxContainer
 var _built = null
 var _open := {}                              # triggers whose details are open
+var _long := false                           # all of them, not only the first few
 var _theirs := false                         # those of the scenario are shown as well
 var _live := {}                              # name -> what changes in its row without building it anew
 var _add: Button
@@ -87,8 +89,8 @@ func fill(picture: Dictionary) -> void:
 		var events: Dictionary = picture.get("events", {})
 		for n in events:
 			var e: Dictionary = events[n]
-			rows[n] = [e.get("state"), e.get("name"), e.get("runs"), e.get("why", "") if _open.has(n) else ""]
-		now = [[_open.duplicate(), _theirs], rows, hand.chosen.duplicate()]
+			rows[n] = [e.get("name"), e.get("then")] + ([e.get("state"), e.get("runs"), e.get("why", "")] if _open.has(n) else [])     # `_refresh` does the rest
+		now = [[_open.duplicate(), _theirs, _long], rows, hand.chosen.duplicate()]
 	else:
 		now = [[draft.duplicate(true), _spot, _more, _asks, _why], picture.get("groups", {}).keys() if UNITS.has(_spot_kind) else [], picture.get("goals", {}).keys() if _spot_kind == "goal" else [], hand.chosen.duplicate() if _spot_kind == "person" else [], _names_one]
 	# What only the battle has changed waits until the mouse is let go. Otherwise the button under it would be another one.
@@ -135,7 +137,7 @@ func picked(at: Array, who: Array) -> void:
 	if UNITS.has(_spot_kind):
 		if not who.is_empty():
 			_fill_blank(who[0])
-	elif at.size() == 2:
+	elif _spot_kind == "place" and at.size() == 2:
 		var was = _value()
 		var spot := [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
 		# Units come in at a point. Everything else has a width.
@@ -280,6 +282,13 @@ func _kind_of_spot(spot: String) -> String:
 func _fill_blank(value, stay := false) -> void:
 	var spot := _spot
 	_entry()[spot.get_slice(".", spot.get_slice_count(".") - 1)] = value
+	if spot.ends_with(".do"):                  # only "stop" needs no place
+		if value == "stop":
+			_entry().erase("place")
+		elif not _entry().has("place"):
+			_entry()["place"] = null
+	if spot.begins_with("when."):
+		quick.fit(draft, kit.picture.get("sides", {}).keys())
 	_why = ""
 	if not stay:
 		_next_blank()
@@ -378,7 +387,7 @@ func _build_draft() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	if draft.when.is_empty():
-		_offer(when, "when", quick.WHENS.keys(), func(id: String) -> Dictionary: return quick.when_of(id, about))
+		_offer(when, "when", about, quick.WHENS.keys(), func(id: String) -> Dictionary: return quick.when_of(id, about))
 	else:
 		head.add_child(_small_button("✕", "eye.trigger.other_when", "when.other", func() -> void:
 			draft.when = {}
@@ -401,7 +410,7 @@ func _build_draft() -> void:
 			x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			line.add_child(x)
 		if draft.do.is_empty() or _more == "do":
-			_offer(then, "do", quick.THENS.keys(), func(id: String) -> Dictionary: return quick.then_of(id, about))
+			_offer(then, "do", about, quick.THENS.keys(), func(id: String) -> Dictionary: return quick.then_of(id, about))
 		elif _spot == "":
 			then.add_child(_press_button(look.say("eye.trigger.and_then"), look.say("eye.trigger.and_then.tip"), "and_then", func() -> void: _more = "do"))
 	if not draft.do.is_empty():
@@ -439,10 +448,13 @@ func _small_button(text: String, tip: String, id: String, done: Callable) -> But
 
 
 ## The usual ones as buttons, and behind "More" everything the scenario editor knows, as far as a few blanks are enough.
-func _offer(to: VBoxContainer, part: String, usual: Array, make: Callable) -> void:
+func _offer(to: VBoxContainer, part: String, about: Dictionary, usual: Array, make: Callable) -> void:
 	var put := func(entry: Dictionary) -> void:
+		if draft.get("who", []).is_empty():        # begun without units, which were chosen meanwhile
+			draft["who"] = about.who
 		if part == "when":
 			draft.when = entry
+			quick.fit(draft, kit.picture.get("sides", {}).keys())
 		else:
 			draft.do.append(entry)
 		_next_blank()
@@ -457,10 +469,10 @@ func _offer(to: VBoxContainer, part: String, usual: Array, make: Callable) -> vo
 	var words := "conditions" if part == "when" else "steps"
 	var under := {}
 	for word in tell.about_all(words):
-		var about: Dictionary = tell.about(word, words)
-		if about.get("soon", false) or not about.has("menu") or not about.has("takes") or tell.needed(word, words).any(func(f: String) -> bool: return tell.fields(word, words)[f] in NOT_HERE) or about.has("one_of") and not "at_most" in about.one_of:
+		var told: Dictionary = tell.about(word, words)
+		if told.get("soon", false) or not told.has("menu") or not told.has("takes") or tell.needed(word, words).any(func(f: String) -> bool: return tell.fields(word, words)[f] in NOT_HERE) or told.has("one_of") and not "at_most" in told.one_of:
 			continue
-		under.get_or_add(str(about.get("under", "")), []).append(word)
+		under.get_or_add(str(told.get("under", "")), []).append(word)
 	for title in under:
 		to.add_child(look.label(title, 13, look.FAINT))
 		var more: HFlowContainer = look.flow(5)
@@ -670,16 +682,23 @@ func _place_options(to: VBoxContainer, now) -> void:
 		to.add_child(look.label(look.say("eye.trigger.how_wide"), 13, look.FAINT))
 		to.add_child(_choices(AROUND.map(func(r: int) -> Array: return [r, "%d m" % r]), int(now[2]) if now.size() > 2 else AROUND[1], func(r: int) -> void: _fill_blank([now[0], now[1], r], true)))
 	var of := []
-	if _spot.begins_with("do."):
+	# Units come in at one point, so not where somebody moves about.
+	var moves: Array = []
+	if _spot.ends_with(".at"):
+		var all: Dictionary = story.scenario().get("places", {}) if story != null else {}
+		moves = all.keys().filter(func(n: String) -> bool: return all[n].has("around"))
+		if draft.when.has("enters"):
+			of.append(["$there", look.say("eye.trigger.there")])
+	elif _spot.begins_with("do."):
 		if draft.when.has("notices"):
 			of.append(["$seen_at", look.say("eye.trigger.seen_at")])
 		if draft.when.has("enters"):
 			of.append(["$there", look.say("eye.trigger.there")])
-		if ["half", "gone", "shot_at"].any(func(w: String) -> bool: return draft.when.has(w) and not kit.picture.get("sides", {}).has(draft.when[w])):
+		if quick.knows_where(draft.when, kit.picture.get("sides", {}).keys()):
 			of.append(["$where_they_are", look.say("eye.trigger.where_they_are")])
 	var places: Dictionary = kit.picture.get("places", {})
 	for p in places:
-		if not p.begins_with("eye_") and places[p].has("at") and of.size() < MOST:
+		if not p.begins_with("eye_") and not p in moves and places[p].has("at") and of.size() < MOST:
 			of.append([p, _name_of("place", p)])
 	if not of.is_empty():
 		to.add_child(_choices(of, now, _fill_blank))
@@ -785,8 +804,7 @@ func _build_list() -> void:
 		var first: VBoxContainer = look.column(4)
 		_all.add_child(first)
 		first.add_child(look.group(look.say("eye.trigger.about")))
-		for n in about.slice(0, MOST):
-			first.add_child(_row(n, events[n]))
+		_rows(first, about, events)
 		mine = mine.filter(func(n: String) -> bool: return not n in about)
 		theirs = theirs.filter(func(n: String) -> bool: return not n in about)
 	var list: VBoxContainer = look.column(4)
@@ -795,16 +813,22 @@ func _build_list() -> void:
 		list.add_child(look.group(look.say("eye.trigger.yours" if about.is_empty() else "eye.trigger.others")))
 	if mine.is_empty() and about.is_empty():
 		list.add_child(look.paragraph(look.say("eye.trigger.none"), 3, 13, look.FAINT))
-	for n in mine.slice(0, MOST):
-		list.add_child(_row(n, events[n]))
+	_rows(list, mine, events)
 	if theirs.is_empty():
 		return
 	var other: VBoxContainer = look.column(4)
 	_all.add_child(other)
 	other.add_child(_press_button(look.say("eye.trigger.hide_theirs" if _theirs else "eye.trigger.show_theirs", {"count": theirs.size()}), look.say("eye.trigger.theirs.tip"), "theirs", func() -> void: _theirs = not _theirs))
 	if _theirs:
-		for n in theirs.slice(0, MOST):
-			other.add_child(_row(n, events[n]))
+		_rows(other, theirs, events)
+
+
+# The first few, and the rest on request. Dozens of rows would hold up the battle each time the list changes.
+func _rows(to: VBoxContainer, names: Array, events: Dictionary) -> void:
+	for n in names if _long else names.slice(0, FEW):
+		to.add_child(_row(n, events[n]))
+	if names.size() > FEW:
+		to.add_child(_press_button(look.say("eye.trigger.fewer") if _long else look.say("eye.trigger.all", {"count": names.size()}), "", "long", func() -> void: _long = not _long))
 
 
 func _row(n: String, e: Dictionary) -> Control:
@@ -815,7 +839,9 @@ func _row(n: String, e: Dictionary) -> Control:
 	if _open.has(n):
 		look.choose_row(made, true)
 	made.pressed.connect(func() -> void:
-		if not _open.erase(n):
+		var was := _open.has(n)
+		_open.clear()                          # one at a time, or the list gets long
+		if not was:
 			_open[n] = true
 		fill(kit.picture))
 	both.add_child(made)

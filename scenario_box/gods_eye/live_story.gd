@@ -157,6 +157,30 @@ func act_place_mark(action: Dictionary) -> Dictionary:
 		"Place taken away" if action.get("place") == null else "Place marked" if had == null else "Place changed")
 
 
+## A goal as in a scenario, or null to take it away. Its state is told by the steps `finish` and `fail`.
+func act_goal(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var n: String = action.get("name", "")
+	var had = _raw.get("goals", {}).get(n)
+	if action.goal == null and had == null:
+		return {"ok": false, "why": "This goal isn't there any more."}
+	if n == "":
+		n = new_name.call("goal")
+	var said := _title("goals." + n)
+	var entry = null
+	var with := {}
+	if action.goal != null:
+		var made := _with_places(action.goal)
+		entry = made[0]
+		if not made[1].is_empty():
+			with["places"] = made[1]
+	with["goals"] = {n: entry}
+	var why := add_all(with)
+	return _answer(why, [n], [{"a": "goal", "name": n, "goal": had}],
+		"Goal \"%s\" taken away" % said if entry == null else "New goal: %s" % _title("goals." + n) if had == null else "Goal changed: %s" % _title("goals." + n))
+
+
 func _steer(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
@@ -267,7 +291,7 @@ func goals() -> Dictionary:
 	for n in states:
 		var entry: Dictionary = _raw.get("goals", {}).get(n, {})
 		if not entry.is_empty():
-			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("for", ""), "by_host": n.begins_with("eye_")}
+			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("side", ""), "by_host": n.begins_with("eye_")}
 	return out
 
 
@@ -295,7 +319,19 @@ func _is_ready() -> bool:
 		_raw = _source.scenarios[_name].duplicate(true)
 		_spots = {}
 		_told = {}
+	if battle.is_adopted():
+		_take_in()
 	return true
+
+
+# In a skirmish that we didn't start, units come without us. A scenario can't have a group without units, so these stand for them.
+func _take_in() -> void:
+	var there: Dictionary = _engine.scenario().get("groups", {})
+	for n in there:
+		if not _raw.groups.has(n):
+			_raw.groups[n] = there[n].duplicate()
+			if there[n].units.is_empty():
+				_raw.groups[n].units = ["tank" if there[n].get("counted_in") == "vehicles" else "rifles"]
 
 
 ## Everything in one go: check, hand it to the battle and the engine, and do what follows at once.
@@ -320,6 +356,9 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		var made := _with_places(steps)
 		checked = next.duplicate()
 		checked["places"] = next.get("places", {}).merged(made[1])
+		for step in steps:                     # one that was there from the start and is gone may come once more
+			if step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
+				checked["groups"] = checked["groups"].merged({step.send: next.groups[step.send].merged({"waits": true})}, true)
 		checked["events"] = next.get("events", {}).merged({NOW: {"when": {"after": "0:00"}, "do": made[0]}})
 	var reader = _reader_for(checked)
 	var why := _mistake(reader)

@@ -155,9 +155,11 @@ What to know before changing them:
 - The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
 - `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
-- `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
+- Whoever adds, changes or takes out a group, place, trigger, goal or message goes through `gods_eye/live_story.gd` (`add`, `take_out`, `add_all`, `do`). It checks the whole scenario with the Box's checker first, because the engine trusts what it gets. Then `live_parts` in `battle.gd` hears of it, then the engine's section "Live". Never write into `scenario()`.
+- `_written` in `battle.gd` stays as the maker wrote it. In the engine, what was taken out stays in `s`, because steps and orders under way may name it; `scenario()` has only what is there.
+- Whatever `setup` in the engine works out from the scenario has to be worked out in `_live_ready` too, or a change during a battle doesn't count.
 - While the mode is closed it takes no key but its own and costs nothing.
-- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd` and `live.gd`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

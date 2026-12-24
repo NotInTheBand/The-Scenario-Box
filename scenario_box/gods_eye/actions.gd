@@ -26,6 +26,7 @@ const LIST := {
 	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
 	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null", "with": "entries?"}},
 	"place_mark": {"part": "story", "may": "triggers", "with": {"name": "name?", "place": "data_or_null"}},
+	"goal": {"part": "story", "may": "messages", "with": {"name": "name?", "goal": "data_or_null"}},
 	"run": {"part": "story", "may": "triggers", "with": {"event": "name"}},
 	"stop": {"part": "story", "may": "triggers", "with": {"event": "name"}},
 	"listen": {"part": "story", "may": "triggers", "with": {"event": "name", "on": "bool"}},

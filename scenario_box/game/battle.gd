@@ -58,6 +58,8 @@ var _clock := 0.0
 var _look := 0.0
 var _begun := false
 var _paused := false
+var _adopted := false            # a skirmish that we didn't start
+var _next_look := 0.0            # for whoever came into it since
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
 
 
@@ -295,16 +297,7 @@ func _set_up(run: int) -> void:
 		if x.why != "":
 			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
-	types.forget()
-	_groups = {}
-	_orders = {}
-	_shells = []
-	_people = {}
-	_were = {}
-	_around = []
-	_begun = false
-	_paused = false
-	_look = 0.0
+	_forget_all()
 	for n in _s.get("groups", {}):
 		_groups[n] = _new_group(n)
 	noticing.begin(_groups, _people)
@@ -336,6 +329,19 @@ func _set_up(run: int) -> void:
 		log_line.emit("Not everyone found room: " + ", ".join(short))
 	is_ = Is.READY
 	told.emit({"m": "ready"})
+
+
+func _forget_all() -> void:
+	types.forget()
+	_groups = {}
+	_orders = {}
+	_shells = []
+	_people = {}
+	_were = {}
+	_around = []
+	_begun = false
+	_paused = false
+	_look = 0.0
 
 
 # What was picked inside of the roles. The engine looks whether the scenario offers it.
@@ -623,12 +629,105 @@ func seat_is_taken(seat: String) -> bool:
 	return _engine != null and _engine.seat_is_taken(seat)
 
 
-## Carries out what the engine has to say, without letting time pass. So a change is there at once, also in a pause.
-func nudge() -> void:
-	if is_ != Is.RUNNING or not field.is_open():
-		return
+## A skirmish that runs already becomes a battle we can change: a scenario with nothing in it but two sides and who is there.
+## Its ending, its map and the saved war stay as they are. "" or why not.
+func adopt() -> String:
+	if is_ != Is.IDLE:
+		return "Another battle is on its way."
+	var lost: Array = field.missing()
+	if not lost.is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+		return "This version of Defilade has changed, and The Scenario Box can't change battles in it yet. An update of the mod is needed."
+	if not field.adopt():
+		return "There is no battle here."
+	_run += 1
+	_start = {"scenario": "skirmish", "seat": "host"}
+	_reader = load_part.call("format/reader.gd").new()
+	_reader.words_list = words_list
+	var own: String = "west" if field.own_team() == 0 else "east"
+	_reader.pack = {"format": 1}
+	_reader.scenarios = {"skirmish": {"format": 1, "title": "Skirmish", "map": {"code": ""}, "places": {}, "groups": {}, "events": {}, "ends_by": "events", "wiped_out": "goes_on",
+		"sides": {"west": {"led_by": "players" if own == "west" else "ai"}, "east": {"led_by": "players" if own == "east" else "ai"}},
+		"seats": {"host": {"side": own, "name": "You"}}}}
+	_s = _reader.for_play("skirmish")
+	_written = _s
+	_teams = {"west": 0, "east": 1}
+	_forget_all()
+	for part in [noticing, people]:
+		part.works = part.missing().is_empty()
+	noticing.begin(_groups, _people)
+	people.begin({}, _people, _s.sides.keys(), _reader.words)
+	_engine = load_part.call("story/engine.gd").new()
+	_engine.setup(_s, self, {"seed": randi() % 1000000, "seats": {"host": "player"}, "host": "host"})
+	_adopted = true
+	_clock = field.clock()
+	is_ = Is.RUNNING
+	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
 	_engine.tick(0.0)
-	_hand_on()
+	_take_in()
+	told.emit({"m": "adopted"})
+	return ""
+
+
+func is_adopted() -> bool:
+	return _adopted
+
+
+## Lets go of a skirmish. It goes on without us.
+func release() -> void:
+	if not _adopted:
+		return
+	_adopted = false
+	_run += 1
+	for n in _groups:
+		for u in field.there(_units(n)):
+			u.remove_meta(&"scenario_group")
+	_let_go_of_engine()
+	field.release()
+	types.forget()
+	_groups = {}
+	_orders = {}
+	_people = {}
+	_shells = []
+	is_ = Is.IDLE
+	told.emit({"m": "released"})
+
+
+# Whoever is on the field without a group gets one: a squad or a vehicle each. Its commander goes on leading it: the player, or
+# the game's own AI, which doesn't hear of us before the host gives the group an order.
+func _take_in() -> void:
+	var owners := {}
+	_own_copy()
+	for x in field.everybody(func(u): return u.has_meta(&"scenario_group")):
+		var side: String = _teams.find_key(int(x[0]))
+		var n := "was_%d" % (_groups.size() + 1)
+		var at: Vector3 = field.middle(x[1])
+		var is_vehicle: bool = not field.is_man(x[1][0])
+		_s.groups[n] = {"side": side, "units": [], "at": [snappedf(at.x, 0.1), snappedf(at.z, 0.1)], "counted_in": "vehicles" if is_vehicle else "men"}
+		var g := _new_group(n)
+		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
+		g["vehicles" if is_vehicle else "men"] = x[1]
+		g.sent = true
+		_groups[n] = g
+		g.men_at_start = _men(n)
+		g.vehicles_at_start = g.vehicles.size()
+		for u in x[1]:
+			u.set_meta(&"scenario_group", n)
+		owners[n] = g.owner
+	var groups := {}
+	for n in owners:
+		groups[n] = _s.groups[n]
+	_engine.live_here(groups, owners)
+
+
+## Carries out what the engine has to say, without letting time pass. So a change is there at once, also in a pause.
+## Twice, because it goes on after the answers: units that have come get their owner and their first order.
+func nudge() -> void:
+	for i in 2:
+		if is_ != Is.RUNNING or not field.is_open():
+			return
+		_engine.tick(0.0)
+		_hand_on()
 
 
 ## The units of a group, for the parts of Gods Eye View: {"men", "vehicles", "team", "side", "owner", ...}. {} for none.
@@ -667,11 +766,17 @@ func live_lacks(data) -> String:
 	return ""
 
 
+# The engine takes changes in by itself, and has to see what is new. So each has a scenario of its own from the first one on.
+func _own_copy() -> void:
+	if is_same(_s, _engine.s):
+		_s = _s.duplicate()
+		_s.groups = _s.groups.duplicate()
+
+
 ## Entries as in a scenario, or null for one that is taken out. Has to come before the engine hears of them, because
 ## the engine then asks about them. It has checked nothing.
 func live_parts(parts: Dictionary) -> void:
-	if is_same(_s, _engine.s):                       # the engine takes them in by itself, and has to see what is new
-		_s = _s.duplicate()
+	_own_copy()
 	for part in parts:
 		_s[part] = _s.get(part, {}).duplicate()
 		for n in parts[part]:
@@ -710,6 +815,9 @@ func _process(_seconds: float) -> void:
 		return
 	field.step()
 	field.only_select(_may_lead)
+	if _adopted and now >= _next_look:
+		_next_look = now + 1.0
+		_take_in()
 	_follow_orders(passed)
 	noticing.tick(passed)
 	people.tick(passed)
@@ -1192,6 +1300,8 @@ func _enemy_near(n: String) -> bool:
 # --- End ---------------------------------------------------------------------------------------
 
 func _over(message: Dictionary) -> void:
+	if _adopted:            # a skirmish ends by its own rules
+		return
 	is_ = Is.OVER
 	field.stop(winner_of(message, _teams), "The scenario is over")
 
@@ -1238,6 +1348,8 @@ func _leave(then: String) -> void:
 ## The mod is being taken out while the game runs on. Without us a battle has no story and no ending, so it ends here.
 ## We are freed right afterwards: whatever waits for a later frame doesn't come back.
 func let_go() -> void:
+	if _adopted:
+		return release()
 	if is_ == Is.IDLE:
 		return
 	is_ = Is.LEAVING
@@ -1254,6 +1366,8 @@ func let_go() -> void:
 
 # The player left through the game's own menu, or the game ended the battle.
 func _gone() -> void:
+	if _adopted:
+		return release()
 	if is_ in [Is.IDLE, Is.LEAVING]:
 		return
 	is_ = Is.LEAVING

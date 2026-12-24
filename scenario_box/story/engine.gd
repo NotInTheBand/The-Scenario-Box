@@ -3345,6 +3345,18 @@ func live_change(parts: Dictionary, sums := {}) -> String:
 	return ""
 
 
+## Groups that are on the field already without having been sent, in a skirmish that Gods Eye View took over. Nobody is told
+## anything: whoever leads them goes on. `owners` is {name: who}.
+func live_here(groups: Dictionary, owners: Dictionary) -> void:
+	if groups.is_empty():
+		return
+	_live_own_copy()
+	for n in groups:
+		_live_put("groups", n, groups[n])
+		_m.groups[n].merge({"is": "here", "owner": owners[n]}, true)
+	_live_ready()
+
+
 ## Runs steps once, now, as if an event had come true. "" or why not.
 func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	var why := live_why_not()

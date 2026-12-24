@@ -28,13 +28,20 @@ class Battle:
 	var lacks := ""
 	func engine(): return story
 	func live_source() -> Array: return [reader, "bridge"]
+	func is_adopted() -> bool: return false
 	func live_lacks(_data) -> String: return lacks
 	func live_parts(more: Dictionary) -> void: parts.append(more)
+	var slow := false
+	var _later := []
 	func nudge() -> void:
 		for m in story.for_game():
 			orders.append(m)
-			if m.m != "end": story.hear({"m": "done", "id": m.id})
+			if slow: _later.append(m)
+			elif m.m != "end": story.hear({"m": "done", "id": m.id})
 		shown.append_array(story.for_screens())
+	func late() -> void:
+		for m in _later: story.hear({"m": "done", "id": m.id})
+		_later.clear()
 	func group(n): return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func inside(_n, _p): return 0
 	func side_inside(_n, _p): return 0
@@ -186,6 +193,46 @@ func test_messages() -> void:
 	for text in ["", "  ", "x".repeat(500), "a\u202eb"]:
 		check(not act(o, {"a": "say", "text": text}).ok, "refused: %d letters" % text.length())
 	check(not act(o, {"a": "say", "text": "x", "to": "north"}).ok, "to nobody")
+
+
+func test_goals() -> void:
+	var o := begun()
+	var did := act(o, {"a": "goal", "goal": {"text": "Hold the mill", "side": "west", "kind": "story"}})
+	check(not did.ok, "a wrong word is refused")
+	did = act(o, {"a": "goal", "goal": {"text": "Hold the mill", "side": "west", "do": "hold", "place": [5, 5, 40], "for": "2:00"}})
+	check(did.ok, str(did))
+	o[1].run(1)
+	same(o[1].of("goal").back().text, "Hold the mill", "they see it")
+	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true}, "the host too")
+	same(o[0].do([{"finish": did.made[0]}]), "", "done")
+	same(o[0].goals()[did.made[0]].state, "done", "is done")
+	check(act(o, did.undo[0]).ok, "taken away")
+	same(o[1].of("goal").back().state, "gone", "it goes")
+
+
+func test_undo_right_away() -> void:
+	var o := begun()
+	o[1].slow = true                       # the answers come later
+	o[0].add("groups", "eye_1", group())
+	o[0].do([{"send": "eye_1"}])
+	same(o[0].take_out("groups", "eye_1"), "", "taken out while they come")
+	o[1].late()
+	o[1].run(1)
+	same(o[0].add("groups", "eye_1", group()), "", "back")
+	o[0].do([{"send": "eye_1"}])
+	o[1].late()
+	o[1].run(1)
+	same(o[1].story.why_not("pressure").is_empty(), false, "the story goes on")
+	# One of the scenario's own, too.
+	var own: Dictionary = o[0].scenario().groups.guards
+	same(o[0].do([{"remove": "guards"}]), "", "removed")
+	same(o[0].take_out("groups", "eye_1"), "", "and the other")
+	o[1].late()
+	o[1].run(1)
+	same(o[0].add("groups", "guards", own), "", "the same entry again")
+	var before: int = o[1].of("send").size()
+	same(o[0].do([{"send": "guards"}]), "", "sent")
+	same(o[1].of("send").size(), before + 1, "it comes")
 
 
 func test_steering() -> void:

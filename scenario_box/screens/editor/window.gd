@@ -1626,6 +1626,8 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 		few = all
 	var shown: Control = plan if plan != null else hand.view
 	var told := {}
+	var seen := Rect2(Vector2.ZERO, on.size).grow(40.0)
+	var edge := PackedVector2Array([seen.position, Vector2(seen.end.x, seen.position.y), seen.end, Vector2(seen.position.x, seen.end.y)])
 	for a in few.slice(0, 40):
 		var line: PackedVector2Array = shown.on_screen(PackedVector2Array([a.from]) + a.to)
 		var colour: Color = symbols.side_colour(mission.side_of(a.group))
@@ -1638,9 +1640,12 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 			continue
 		line[0] += first * 26.0
 		for i in line.size() - 1:
-			on.draw_dashed_line(line[i], line[i + 1], colour, 2.0, 8.0)
+			# In 3D a line can be a million pixels long: thousands of dashes that nobody sees.
+			for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([line[i], line[i + 1]]), edge):
+				on.draw_dashed_line(part[0], part[-1], colour, 2.0, 8.0)
 		var back := line[-1].direction_to(line[-2])
-		on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
+		if back != Vector2.ZERO and seen.has_point(line[-1]):
+			on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
 		var middle := line[0].lerp(line[1], 0.5)
 		var spot := Vector2i(middle / 24.0)
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):

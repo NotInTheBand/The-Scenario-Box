@@ -543,6 +543,7 @@ static func _same(a: Variant, b: Variant) -> bool:
 
 func _walk() -> void:
 	t.game.heard.clear()
+	var steps: int = edits._done.size()
 	w.found = []
 	w._start_walk()
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
@@ -603,12 +604,16 @@ func _walk() -> void:
 	ok("the dry run leads back to the flat map and begins, or says what is missing: %s" % w.mode, w.mode == "dry" or w._sheet != null)
 	w.leave_dry_run()
 	w._drop_sheet()
+	w.set_work("map")
 	w._start_walk()
 	await t._wait(0.8)
 	ok("and from there it goes on in 3D", w.mode == "walking")
 	await escape(2)
 	await t._wait(0.2)
 	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))
+	while edits._done.size() > steps:
+		edits.undo()
+	w.keep()          # or the copy of these changes would be offered to the tries after this one
 
 
 ## A map with as much on it as may be: does it stay quick?

@@ -140,6 +140,14 @@ func refresh() -> void:
 			sheet.queue_redraw()
 
 
+## Only what stands on the land, for a map on which much of it moves all the time.
+func refresh_units() -> void:
+	if _mission != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
+		_mission.queue_redraw()
+	else:
+		refresh()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()

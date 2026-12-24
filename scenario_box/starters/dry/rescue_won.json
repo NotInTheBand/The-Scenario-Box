@@ -1,0 +1,12 @@
+{
+  "scenario": "bring_them_home",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [
+    { "at": "2:00", "kill": "guards" },
+    { "at": "3:00", "put": "squad", "place": "hideout" },
+    { "at": "6:00", "put": "stranded", "place": "home" }
+  ],
+  "expect": { "ending": "won", "ran": ["found"] }
+}

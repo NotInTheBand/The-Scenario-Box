@@ -1,0 +1,19 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "then": [
+    { "at": "2:00", "kill": "warden_1" },
+    { "at": "2:00", "kill": "warden_2" },
+    { "at": "2:00", "kill": "warden_medics" },
+    { "at": "2:00", "kill": "nest_1" },
+    { "at": "2:00", "kill": "nest_rockets" },
+    { "at": "2:10", "put": "storm_1", "place": "line_1" },
+    { "at": "6:00", "kill": "nest_2" },
+    { "at": "6:00", "kill": "reserve_men" },
+    { "at": "6:00", "kill": "warden_engineers" },
+    { "at": "6:00", "kill": "nest_rockets_2" },
+    { "at": "6:10", "put": "storm_1", "place": "line_2" }
+  ],
+  "expect": { "winner": "west", "ran": ["line_2_falls", "too_late_3"] }
+}

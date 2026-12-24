@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "view_3d", "overview", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "first_steps"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -32,7 +32,7 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 	for file in FILES:
 		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
 	for path in ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd",
-			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd",
+			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd",
 			"story/tell.gd", "story/links.gd"]:
 		_scripts[path] = load_part.call(path)
 	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
@@ -122,6 +122,7 @@ func open() -> void:
 	window.blank.window = window
 	window.scripts = _scripts
 	window.examples = examples
+	window.home = home
 	window.pieces_folder = folders.get("pieces", window.pieces_folder)
 	window.said.connect(func(message: Dictionary) -> void: said.emit(message))
 	var link = _scripts["assistant/link.gd"].new()

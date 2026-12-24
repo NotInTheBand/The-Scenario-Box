@@ -1,0 +1,352 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@their_frequency.title",
+  "about": "@their_frequency.about",
+  "minutes": 18,
+  "tried_with": [],
+  "needs": [],
+  "note": "Three targets in any order; one is enough to leave. What is destroyed here is missing in the last mission. The land is drawn, so the map code only gives its season and size.",
+  "map": {
+    "code": "W2-0C2T-R0H0W1-FD-BJ",
+    "works": {
+      "gun_pit_1": { "kind": "gun_nest", "side": "east", "at": [222, -300], "facing": 270 },
+      "gun_pit_2": { "kind": "gun_nest", "side": "east", "at": [236, -262], "facing": 270 },
+      "command_trench": { "kind": "trench", "side": "east", "points": [[92, -58], [88, -30], [94, -2]], "facing": 270 }
+    },
+    "buildings": {
+      "command_house": { "kind": "house", "at": [136, -34], "size": [14, 10], "facing": 270 },
+      "command_barn": { "kind": "barn", "at": [128, -8], "size": [12, 7.5], "facing": 0 },
+      "fuel_barn": { "kind": "barn", "at": [318, 240], "size": [12, 7.5], "facing": 0 },
+      "fuel_shed": { "kind": "barn", "at": [272, 192], "size": [12, 7.5], "facing": 90 }
+    },
+    "country": {
+      "towns": { "veld": { "kind": "town", "at": [-60, 340], "radius": 50, "name": "Veld", "seed": 17 } },
+      "roads": {
+        "west_road": { "points": [[-800, 90], [-500, 70], [-200, 30], [60, 10], [130, 14], [420, 0], [800, -10]] },
+        "gun_road": { "points": [[230, 10], [215, -130], [262, -240], [300, -400], [320, -800]] },
+        "fuel_road": { "points": [[420, 0], [340, 130], [304, 224]] },
+        "veld_road": { "points": [[-200, 30], [-60, 340], [304, 224]] }
+      },
+      "rivers": {},
+      "woods": {
+        "gun_wood": { "outline": [[45, -364], [187, -370], [195, -240], [57, -230]], "density": 75 },
+        "mid_wood": { "outline": [[-145, -199], [17, -205], [25, -65], [-133, -55]], "density": 75 },
+        "south_wood": { "outline": [[65, 81], [227, 75], [235, 195], [77, 205]], "density": 75 },
+        "fuel_wood": { "outline": [[335, 241], [497, 235], [505, 355], [347, 365]], "density": 75 },
+        "home_wood": { "outline": [[-525, -114], [-343, -120], [-335, -10], [-513, 0]], "density": 75 },
+        "north_wood": { "outline": [[-290, -464], [-78, -470], [-70, -340], [-278, -330]], "density": 70 },
+        "east_wood": { "outline": [[430, -269], [602, -275], [610, -115], [442, -105]], "density": 70 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-520, 72], "side": "west" }, "east_start": { "at": [600, -4], "side": "east" } }
+    },
+    "game": "0.1.261"
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
+  "people": {
+    "strake": {
+      "name": "@their_frequency.person.strake",
+      "side": "east",
+      "soldier": true,
+      "class": "colonel",
+      "temper": "steady",
+      "sign": "when_noticed",
+      "if_dead": "nobody"
+    },
+    "aide": {
+      "name": "@their_frequency.person.aide",
+      "side": "east",
+      "soldier": true,
+      "class": "colonel",
+      "temper": "cautious",
+      "sign": "when_noticed",
+      "if_dead": "nobody"
+    },
+    "hauke": { "name": "@their_frequency.person.hauke", "side": "east" },
+    "tarn": { "name": "@their_frequency.person.tarn", "side": "east" }
+  },
+  "unit_types": {
+    "staff_guard": {
+      "from": "rifles",
+      "name": "@their_frequency.unit.staff_guard",
+      "men": ["rifleman", "gunner", "rifleman", "marksman", "medic", "rifleman", "rifleman", "rifleman"],
+      "skill": "seasoned",
+      "uniform": 4
+    },
+    "colonel": { "from": "rifles", "name": "@their_frequency.unit.colonel", "men": ["rifleman"], "skill": "veteran", "uniform": 2 }
+  },
+  "places": {
+    "start": { "at": [-460, 95], "radius": 35 },
+    "home": { "at": [-520, 72], "radius": 50 },
+    "guns": { "at": [238, -280], "radius": 35 },
+    "fuel": { "at": [306, 224], "radius": 35 },
+    "command": { "at": [130, -28], "radius": 35 },
+    "gun_mark": { "at": [238, -280], "radius": 60 },
+    "round_guns": { "path": [[170, -160], [200, -230], [290, -240], [300, -320], [200, -340]] },
+    "main_road": { "at": [620, -4], "radius": 30 },
+    "crossing": { "at": [60, 10], "radius": 30 },
+    "fuel_yard": { "at": [306, 224], "radius": 18 },
+    "gun_yard": { "at": [238, -280], "radius": 20 },
+    "veld": { "at": [-60, 340], "radius": 45 }
+  },
+  "lists": { "lantern": ["scouts", "rifles_1", "rifles_2", "gunners", "rockets", "sappers"] },
+  "groups": {
+    "scouts": { "side": "west", "units": ["recon"], "at": "start", "seat": "platoon" },
+    "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["reyk"], "seat": "platoon" },
+    "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start", "people": ["lind"], "seat": "platoon" },
+    "rockets": { "side": "west", "units": ["at"], "at": "start", "seat": "platoon" },
+    "sappers": { "side": "west", "units": ["engineers:6"], "at": "start", "people": ["sima"], "seat": "platoon", "waits": true },
+    "gun_crews": { "side": "east", "units": ["mortar", "mortar"], "at": "guns", "order": { "do": "hold", "place": "guns" } },
+    "gun_guard": { "side": "east", "units": ["rifles:6"], "at": "round_guns", "order": { "do": "patrol", "along": "round_guns" } },
+    "fuel_guard": { "side": "east", "units": ["rifles", "mg"], "at": "fuel", "order": { "do": "hold", "place": "fuel" } },
+    "staff": {
+      "side": "east",
+      "units": ["staff_guard"],
+      "at": "command",
+      "people": ["strake", "aide"],
+      "order": { "do": "hold", "place": "command" }
+    },
+    "reserve": {
+      "side": "east",
+      "units": ["ifv", "rifles", "rifles:6"],
+      "at": "main_road",
+      "waits": true,
+      "order": { "do": "move", "place": "command" }
+    }
+  },
+  "posts": {
+    "east_command": {
+      "side": "east",
+      "held_by": ["strake", "aide"],
+      "takes": "0:45",
+      "leads": ["reserve", "staff"],
+      "while_vacant": "hold"
+    }
+  },
+  "values": {
+    "targets": { "type": "number", "start": 0 },
+    "loud": { "type": "switch", "start": false },
+    "too_light": { "type": "switch", "start": false }
+  },
+  "goals": {
+    "one_target": { "do": "story", "text": "@their_frequency.goal.one_target" },
+    "guns": { "do": "story", "optional": true, "text": "@their_frequency.goal.guns" },
+    "fuel": { "do": "story", "optional": true, "text": "@their_frequency.goal.fuel" },
+    "strake": { "do": "story", "optional": true, "text": "@their_frequency.goal.strake" },
+    "go_home": { "do": "story", "waits": true, "text": "@their_frequency.goal.go_home" },
+    "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@their_frequency.goal.keep_reyk" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "one_down": { "result": "won", "title": "@their_frequency.end.one_down.title", "text": "@their_frequency.end.one_down" },
+    "two_down": { "result": "won", "title": "@their_frequency.end.two_down.title", "text": "@their_frequency.end.two_down" },
+    "all_down": { "result": "won", "title": "@their_frequency.end.all_down.title", "text": "@their_frequency.end.all_down" }
+  },
+  "briefing": [
+    { "say": "@their_frequency.brief.1", "who": "voss", "look": "command" },
+    { "say": "@their_frequency.brief.2", "who": "voss", "look": "guns" },
+    { "say": "@their_frequency.brief.3", "who": "voss", "look": "fuel" },
+    { "say": "@their_frequency.brief.4", "who": "voss", "if": { "value": "voice", "equals": "taken" } },
+    { "draw": "circle", "at": "guns", "ink": "red", "text": "@their_frequency.brief.5" },
+    { "draw": "circle", "at": "fuel", "ink": "red", "text": "@their_frequency.brief.6" },
+    { "draw": "circle", "at": "command", "ink": "red", "text": "@their_frequency.brief.7" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@their_frequency.opening.1", "by": "radio" },
+        { "who": "lind", "say": "@their_frequency.opening.2", "by": "radio" },
+        { "who": "reyk", "say": "@their_frequency.opening.3", "by": "radio" }
+      ]
+    },
+    "tarn": {
+      "kind": "story",
+      "lines": [
+        { "who": "tarn", "say": "@their_frequency.tarn.1", "by": "radio" },
+        { "who": "voss", "say": "@their_frequency.tarn.2", "by": "radio" }
+      ]
+    },
+    "hauke": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@their_frequency.hauke.1", "by": "radio" },
+        { "who": "reyk", "say": "@their_frequency.hauke.2", "by": "radio" },
+        { "who": "hauke", "say": "@their_frequency.hauke.3", "by": "radio" }
+      ]
+    },
+    "strake_calls": { "kind": "story", "lines": [{ "who": "strake", "say": "@their_frequency.strake_calls.1", "by": "radio" }] },
+    "guns_out": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@their_frequency.guns_out.1", "by": "radio" },
+        { "who": "voss", "say": "@their_frequency.guns_out.2", "by": "radio" }
+      ]
+    },
+    "fuel_out": {
+      "kind": "story",
+      "lines": [
+        { "who": "lind", "say": "@their_frequency.fuel_out.1", "by": "radio" },
+        { "who": "voss", "say": "@their_frequency.fuel_out.2", "by": "radio" }
+      ]
+    },
+    "strake_out": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@their_frequency.strake_out.1", "by": "radio" },
+        { "who": "voss", "say": "@their_frequency.strake_out.2", "by": "radio" }
+      ]
+    },
+    "sima_ready": { "kind": "story", "lines": [{ "who": "sima", "say": "@their_frequency.sima_ready.1", "by": "radio" }] },
+    "by_hand": { "kind": "story", "lines": [{ "who": "lind", "say": "@their_frequency.by_hand.1", "by": "radio" }] },
+    "reserve": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.reserve.1", "by": "radio" }] },
+    "enough": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.enough.1", "by": "radio" }] },
+    "light": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.light.1", "by": "radio" }] },
+    "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@their_frequency.reyk_down.1", "by": "radio" }] }
+  },
+  "own_steps": {
+    "charge": {
+      "blanks": { "at": "place" },
+      "do": [
+        {
+          "if": { "alive": "sappers" },
+          "then": [{ "talk": "sima_ready", "meanwhile": true }, { "wait": "0:22" }],
+          "else": [{ "talk": "by_hand", "meanwhile": true }, { "wait": "0:32" }]
+        },
+        { "explode": "$at", "size": "large" },
+        { "wait": "0:01" },
+        { "explode": "$at", "size": "medium" },
+        { "add": "targets", "by": 1 },
+        { "set": "loud", "to": true }
+      ]
+    }
+  },
+  "events": {
+    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "card": "@their_frequency.title", "sub": "@their_frequency.opening.sub" },
+        { "talk": "opening" },
+        { "if": { "value": "voice", "equals": "taken" }, "then": [{ "wait": "0:20" }, { "talk": "tarn" }] }
+      ]
+    },
+    "hauke_looks_away": {
+      "when": { "all": [{ "value": "truce" }, { "after": "1:30" }] },
+      "do": [{ "talk": "hauke" }, { "order": "fuel_guard", "do": "move", "place": "veld" }]
+    },
+    "guns_out": {
+      "when": {
+        "all": [
+          { "enters": "gun_yard", "who": "lantern", "at_least": 2 },
+          { "any": [{ "half": "gun_crews" }, { "gone": "gun_crews" }] }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "use": "charge", "at": "guns" },
+        { "set": "guns_silent", "to": true },
+        { "finish": "guns" },
+        { "remove": "gun_crews" },
+        { "talk": "guns_out" }
+      ]
+    },
+    "fuel_out": {
+      "when": { "enters": "fuel_yard", "who": "lantern", "at_least": 2 },
+      "stays_true": "0:05",
+      "do": [
+        { "use": "charge", "at": "fuel" },
+        { "set": "fuel_burned", "to": true },
+        { "finish": "fuel" },
+        { "talk": "fuel_out" }
+      ]
+    },
+    "strake_out": {
+      "when": { "any": [{ "dead": "strake" }, { "captured": "strake" }] },
+      "do": [
+        { "set": "strake_dead", "to": true },
+        { "add": "targets", "by": 1 },
+        { "set": "loud", "to": true },
+        { "finish": "strake" },
+        { "talk": "strake_out" }
+      ]
+    },
+    "strake_gives_up": {
+      "when": {
+        "all": [
+          { "men": "staff", "at_most": 3 },
+          { "enters": "command", "who": "lantern", "at_least": 3 },
+          { "not": { "dead": "strake" } }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [{ "surrender": "strake" }],
+      "note": "His guard is beaten and Lantern is in the house: he puts his hands up"
+    },
+    "shots": {
+      "when": { "any": [{ "shot_at": "east" }, { "notices": "east", "what": "west", "how": "seen", "at_least": 3 }] },
+      "stays_true": "0:04",
+      "do": [{ "set": "loud", "to": true }]
+    },
+    "reserve_wakes": {
+      "when": { "value": "loud" },
+      "do": [
+        {
+          "if": { "value": "voice", "equals": "taken" },
+          "then": [{ "wait": "5:00", "note": "Tarn tells them it's a drill, and they believe it for a while" }],
+          "else": [{ "wait": "1:00" }]
+        },
+        {
+          "if": { "all": [{ "not": { "dead": "strake" } }, { "not": { "captured": "strake" } }] },
+          "then": [{ "talk": "strake_calls" }]
+        },
+        { "if": { "value": "fuel_burned" }, "then": [{ "wait": "1:00" }] },
+        { "send": "reserve" },
+        { "talk": "reserve" },
+        { "owner": "reserve", "to": "ai", "place": "crossing" }
+      ]
+    },
+    "one_is_enough": {
+      "when": { "value": "targets", "at_least": 1 },
+      "do": [{ "finish": "one_target" }, { "start": "go_home" }, { "wait": "0:12" }, { "talk": "enough" }]
+    },
+    "light": { "when": { "after": "20:00" }, "do": [{ "set": "too_light", "to": true }, { "talk": "light" }] },
+    "home": {
+      "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "home", "who": "lantern", "share": "half" }] },
+      "stays_true": "0:05",
+      "do": [
+        { "finish": "go_home" },
+        {
+          "if": { "value": "targets", "equals": 1 },
+          "then": [{ "end": "one_down" }],
+          "else": [
+            {
+              "if": { "value": "targets", "equals": 2 },
+              "then": [{ "end": "two_down" }],
+              "else": [{ "end": "all_down" }]
+            }
+          ]
+        }
+      ]
+    },
+    "nothing_done": {
+      "when": { "all": [{ "value": "too_light" }, { "value": "targets", "equals": 0 }] },
+      "stays_true": "2:00",
+      "do": [{ "end": "lost", "why": "@their_frequency.nothing_done" }]
+    },
+    "caught_by_daylight": {
+      "when": { "after": "8:00", "since": "light" },
+      "do": [{ "end": "lost", "why": "@their_frequency.caught_by_daylight" }]
+    },
+    "platoon_lost": {
+      "when": { "gone": "lantern" },
+      "stays_true": "0:05",
+      "do": [{ "end": "lost", "why": "@their_frequency.platoon_lost" }]
+    },
+    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+  }
+}

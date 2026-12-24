@@ -49,6 +49,7 @@ var _kept_for                    # the ground that this was on
 
 var _picture := {}
 var _chosen := []
+var _spots := []                 # places of a trigger that is being made: {"at", "radius", "says"}
 var _hold := {}                  # the message "hold"
 var _keys := true
 var _mouse := Vector2.ZERO
@@ -309,6 +310,8 @@ func hear(message: Dictionary) -> void:
 			_look_who_is_here()
 		"chosen":
 			_chosen = message.get("who", []).duplicate()
+		"spots":
+			_spots = message.get("of", [])
 		"hold":
 			drop()
 			_hold = message if message.get("action") is Dictionary and not message.action.is_empty() else {}
@@ -860,6 +863,8 @@ func _way_of(g: Dictionary) -> void:
 	if not g.get("at") is Array:
 		return
 	var from: Vector2 = _land.map_data.point(g.at)
+	if g.get("aim") is Array and g.aim.size() == 2:       # where the AI of its side sends it
+		_marks.arrow(PackedVector2Array([from, _land.map_data.point(g.aim)]), FIGHTS, 2.0)
 	var orders: Array = [g.get("order", {})] + (g.queue if g.get("queue") is Array else [])
 	for o in orders:
 		if not o is Dictionary:
@@ -948,7 +953,8 @@ func _draw_places() -> Array:
 	var words := []
 	for n in _picture.get("places", {}):
 		var e = _picture.places[n]
-		if not e is Dictionary or words.size() >= MOST_PLACES:
+		# `says` comes for places that the host made with a trigger. Empty: nothing waits for it any more.
+		if not e is Dictionary or words.size() >= MOST_PLACES or e.get("says") == "":
 			continue
 		var points: PackedVector2Array = _land.map_data.points_of("places", e)
 		if points.is_empty():
@@ -960,8 +966,12 @@ func _draw_places() -> Array:
 			_marks.line(points, PLACE, 1.5, _land.map_data.shape_of("places", e) == "area")
 		elif e.get("radius") is float or e.get("radius") is int:
 			_marks.ring(points[0], float(e.radius), PLACE, 1.5)
-		var name_ := str(mode.battle.words(e.get("name", ""))) if e.has("name") else str(n).capitalize()
+		var name_ := str(mode.battle.words(e.get("name", ""))) if e.has("name") else str(e.get("says", str(n).capitalize()))
 		words.append({"at": middle, "text": name_})
+	for s in _spots:
+		var at := Vector2(s.at[0], s.at[1])
+		_marks.ring(at, s.radius, NEW, 2.0)
+		words.append({"at": _marks.on_ground(at), "text": s.says})
 	return words
 
 

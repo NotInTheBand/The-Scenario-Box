@@ -1,0 +1,7 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "then": [],
+  "expect": { "winner": "west", "done": ["keep"], "ran": ["too_late_1", "minute_1"], "within": "6:05" }
+}

@@ -46,6 +46,11 @@ static func same(a, b) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
 
+## The mouse is held down on it. Whoever builds it anew now takes the button away under a click.
+static func is_pressed(what: Control) -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and what.is_visible_in_tree() and what.get_global_rect().has_point(what.get_global_mouse_position())
+
+
 ## A line to search in, which Escape empties first.
 func search(hint: String, changed: Callable) -> LineEdit:
 	var made: LineEdit = look.field(hint, 60)
@@ -72,6 +77,11 @@ static func fits(text: String, wanted: String) -> bool:
 func own_side() -> String:
 	var sides: Dictionary = picture.get("sides", {})
 	return str(picture.get("own_side", sides.keys()[0] if not sides.is_empty() else ""))
+
+
+## A side that players lead: the host's own, and with others also the one that somebody else leads.
+func is_led(side: String) -> bool:
+	return side == own_side() or picture.get("seats", {}).values().any(func(s: Dictionary) -> bool: return s.get("side") == side and s.get("here", true))
 
 
 func side_colour(side: String) -> Color:
@@ -101,7 +111,7 @@ func sign_of(kind: String) -> String:
 		var own = unit_types.get(kind)
 		if not own is Dictionary:
 			break
-		kind = str(own.get("mark", own.get("from", "")))
+		kind = str(own.get("mark", own.get("from", own.get("unit", ""))))
 	return kind
 
 
@@ -123,6 +133,10 @@ func kinds(side: String) -> Array:
 		for card in units.cards(side):
 			out.append({"unit": str(card.unit), "title": look.plain(card.get("title", kind_name(str(card.unit))), 40), "vehicle": card.get("vehicle", false),
 				"own": card.get("type", false), "off": str(card.get("off", ""))})
+		# An own type without a name would be called like what it is made from.
+		for one in out:
+			if one.own and out.any(func(o: Dictionary) -> bool: return o.unit != one.unit and o.title == one.title):
+				one["title"] = look.plain(one.unit.capitalize(), 40)
 		return out
 	for id in words_list.get("units", {}).keys() + unit_types.keys():
 		out.append({"unit": id, "title": kind_name(id), "vehicle": is_vehicle(id), "own": unit_types.has(id), "off": ""})
@@ -132,6 +146,14 @@ func kinds(side: String) -> Array:
 ## Several kinds that come together, such as a platoon: [{title, units}].
 func sets() -> Array:
 	return units.sets() if units != null and units.has_method("sets") else []
+
+
+## A line from the mode, with groups called as the host knows them and not by the names in the file.
+func told(text: String) -> String:
+	if text.contains("\""):
+		for n in picture.get("groups", {}):
+			text = text.replace("\"%s\"" % n, group_name(n)).replace("\"%s\"" % picture.groups[n].get("title", ""), group_name(n))
+	return look.plain(text, 200)
 
 
 func group_name(name_: String) -> String:
@@ -164,7 +186,12 @@ func order_name(order) -> String:
 	var what := str(order.get("do", ""))
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
-	return str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	# Where to, if that place has a name.
+	var where = order.get("place", order.get("along"))
+	if where is String and where != "" and not where.begins_with("eye_"):
+		says = look.say("eye.order_to", {"what": says, "place": look.plain(where.capitalize(), 40)})
+	return says
 
 
 ## "" if the host may do this now, or why not.
@@ -197,7 +224,7 @@ class UnitSign extends Control:
 	var signs: RefCounted
 
 	func _draw() -> void:
-		var box := Rect2(Vector2.ONE, size - Vector2(2, 2))
+		var box := Rect2(Vector2.ONE, (size - Vector2(2, 2)).max(Vector2.ZERO))
 		draw_rect(box, Color(colour, 0.16))
 		signs.unit(self, kind, box, colour)
 		draw_rect(box, colour, false, 1.6)
@@ -280,7 +307,7 @@ class Tick extends Control:
 	var colour := Color.WHITE
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), colour, false, 1.6)
+		draw_rect(Rect2(Vector2.ONE, (size - Vector2(2, 2)).max(Vector2.ZERO)), colour, false, 1.6)
 		if on == null:
 			draw_line(size * Vector2(0.28, 0.5), size * Vector2(0.72, 0.5), colour, 2.2)
 		elif on:

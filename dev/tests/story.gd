@@ -48,6 +48,9 @@ const PLANTED := [
 	[S, "\"units\": [\"mg\"]", "\"units\": [\"apc:3\"]", "no number of men"],
 	[S, "\"fire\": \"bridge\"", "\"fire\": \"road\"", "is a path"],
 	[S, "\"owner\": \"$it\"", "\"owner\": \"$who\"", "no blank"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"ai\", \"seat\": \"assault\"", "goes with"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"column\", \"to\": \"player\", \"seat\": \"assault\"", "on another side"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"player\", \"seat\": \"asault\"", "asault"],
 	[S, "\"half\": \"column\"", "\"half\": \"$it\"", "no blank"],
 	[S, "\"warned\": {", "\"bridge_blown\": {", "already remembers"],
 	[S, "\"to\": true }", "\"to\": 1 }", "is a switch"],
@@ -1452,6 +1455,21 @@ func test_who_may_lead() -> void:
 	# Nobody's in particular, but on a side that players lead.
 	var free := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player", "players": true}}}).run(1)
 	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
+
+
+func test_owner_with_a_seat() -> void:
+	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
+		"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "owner": "story"}},
+		"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	var p := play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	var last := func() -> Array: return [p.orders("owner")[-1].group, p.orders("owner")[-1].get("seat")]
+	same(last.call(), ["more", "two"], "to this one")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	p.run(1)
+	same(last.call(), ["more", "one"], "to whoever stands in")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(1)
+	same(last.call(), ["more", "two"], "and back")
 
 
 func test_goals() -> void:
@@ -2876,3 +2894,21 @@ func test_ammunition_and_help() -> void:
 	same(dry.mistakes(plan, o[0].scenarios), [], "a dry run knows the line")
 	var told := str(dry.new().play(load(HOME + "story/engine.gd").new(), o[0].for_play("lookout"), plan, words, o[0].words).told)
 	same([told.count("TITLE  short"), told.count("guard gets new ammunition")], [2, 2], "and plays it: %s" % told.left(900))
+
+
+func test_the_checker_reads_the_names_of_towns() -> void:
+	var o := opened(LOOKOUT)
+	var texts: Dictionary = o[0].texts[o[0].language]
+	texts["place.mill"] = "Mill"
+	var town := {"kind": "town", "at": [0, 0], "radius": 50, "name": "@place.mill", "seed": 1}
+	o[0].scenarios.lookout.map["country"] = {"towns": {"mill": town}}
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.get("spot", f.get("where", "")) == "place.mill"), false, "a town's name counts as used")
+	town.name = "@place.nowhere"
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.level == "error" and f.get("spot", f.get("where", "")) == "map.country.towns.mill.name"), true, "a town's name that no text has")
+	for strange in [[], 7, "x", {"mill": 3}, {"mill": {"name": 4}}]:
+		o[0].scenarios.lookout.map.country = {"towns": strange}
+		o[1].check()

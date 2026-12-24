@@ -13,9 +13,11 @@ var stage: Node2D
 var panel: CanvasLayer
 var failed := 0
 var closed := 0
+var where: Window                      # the window that mouse and keys go to
 
 
 func _ready() -> void:
+	where = get_window()
 	for part in OS.get_cmdline_user_args():
 		options[part.get_slice("=", 0).trim_prefix("--")] = part.get_slice("=", 1)
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
@@ -55,10 +57,13 @@ func _ready() -> void:
 	await _choose_and_order()
 	await _control()
 	await _story()
+	await _triggers()
 	await _keys()
 	await _rights()
 	await _hostile()
+	await _question()
 	await _in_and_out()
+	await _second()
 	print(stage.refused)
 	_check("every action has the shape that the mode wants", stage.refused.is_empty())
 	_check("every word is there", _missing_words().is_empty())
@@ -69,22 +74,24 @@ func _ready() -> void:
 func _place() -> void:
 	await _shot("1-open")
 	var count: int = stage.picture.groups.size()
-	_check("a new host sees what to try", panel._first != null)
+	_check("a new host sees what to try", panel.desk._first != null)
 	await _press("bring.mg")
 	_check("a press takes it into the hand", panel.hand.held.get("units") == ["mg"] and panel.hand.held.side == "west")
 	await _move(_spot(0, 40))
-	_check("the line says what a click does", panel.bar._hint.text.contains("Machine gun team") and panel.bar._hint.text.contains("West"))
+	_check("the line says what a click does", panel.desk.bar._hint.text.contains("Machine gun team") and panel.desk.bar._hint.text.contains("West"))
 	await _move(_spot(35, 40))
-	_check("and has room for it", panel.bar._hint.size.x > 300 and panel.bar._hint.get_line_count() <= 2)
-	_check("a warning where players would see it", panel.bar._hint.text.begins_with(words["eye.hint.seen"]))
+	_check("and has room for it", panel.desk.bar._hint.size.x > 300 and panel.desk.bar._hint.get_line_count() <= 2)
+	_check("a warning where players would see it", panel.desk.bar._hint.text.begins_with(words["eye.hint.seen"]))
 	await _shot("2-placing")
 	await _click(_spot(0, 40))
 	_check("a click puts it there, once", stage.picture.groups.size() == count + 1 and panel.hand.held.is_empty())
-	_check("it says so, with undo", panel._did.visible and panel._did_undo.visible)
+	await _wait(0.3)
+	_check("what was placed is chosen", panel.hand.chosen == [stage.picture.groups.keys()[-1]])
+	_check("it says so, with undo", panel.desk._did.visible and panel.desk._did_undo.visible)
 	await _key(KEY_Z, true)
 	_check("undo takes it back", stage.picture.groups.size() == count)
 	await _press("like.tank")
-	_check("a favourite stands first", panel.tabs.bring._tiles[0][1] == ["tank"])
+	_check("a favourite stands first", panel.desk.tabs.bring._tiles[0][1] == ["tank"])
 	await _press("bring.tank")
 	await _click(_spot(-80, 30), true)
 	await _click(_spot(-80, 45), true)
@@ -92,38 +99,43 @@ func _place() -> void:
 	await _click(_spot(-60, 45), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button puts it away and orders nothing", panel.hand.held.is_empty() and stage.picture.groups.size() == count + 2)
 	await _key(KEY_F, true)
-	_check("Ctrl+F leads to the search", panel.tabs.bring.search.has_focus())
+	_check("Ctrl+F leads to the search", panel.desk.tabs.bring.search.has_focus())
 	for letter in "hsn":
 		await _letter(letter)
-	_check("letters go into it and nowhere else", panel.tabs.bring.search.text == "hsn" and not panel._hidden)
-	panel.tabs.bring.search.text = "snip"
-	panel.tabs.bring.search.text_changed.emit("snip")
+	_check("letters go into it and nowhere else", panel.desk.tabs.bring.search.text == "hsn" and not panel.desk._hidden)
+	panel.desk.tabs.bring.search.text = "snip"
+	panel.desk.tabs.bring.search.text_changed.emit("snip")
 	await _key(KEY_ENTER)
 	_check("Enter takes the first that fits", panel.hand.held.get("units") == ["snipers"])
 	await _key(KEY_ESCAPE)
 	_check("Escape puts it away", panel.hand.held.is_empty() and closed == 0)
-	panel.tabs.bring.search.text = "nothing like it"
-	panel.tabs.bring.search.text_changed.emit("nothing like it")
+	panel.desk.tabs.bring.search.text = "nothing like it"
+	panel.desk.tabs.bring.search.text_changed.emit("nothing like it")
 	_check("nothing found says so", _shows("Nothing is called \"nothing like it\"."))
 	await _key(KEY_F, true)
 	await _key(KEY_ESCAPE)
-	_check("Escape empties the search", panel.tabs.bring.search.text == "")
+	_check("Escape empties the search", panel.desk.tabs.bring.search.text == "")
 	await _key(KEY_ESCAPE)
-	_check("then gives the keys back", get_viewport().gui_get_focus_owner() == null and closed == 0)
+	_check("then gives the keys back", where.gui_get_focus_owner() == null and closed == 0)
 
 
 func _choose_and_order() -> void:
 	await _click(_group("bravo"))
-	_check("a click chooses", panel.hand.chosen == ["bravo"] and panel.chosen.visible)
+	_check("a click chooses", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible)
 	await _click(_spot(-5, 48), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button sends them", stage.picture.groups.bravo.order.get("do") == "move")
-	_check("first steps are ticked", panel._first._did.has("order") and panel._first._did.has("place"))
+	_check("first steps are ticked", panel.desk._first._did.has("order") and panel.desk._first._did.has("place"))
 	await _click(_group("e2"), true, MOUSE_BUTTON_RIGHT)
 	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
+	if not panel.desk._first.visible:          # with large text the chosen ones need the room
+		panel.hand.choose([])
+		await _wait(0.4)
 	await _press("first.close")
-	_check("closed first steps stay away", panel._first == null and not stage.settings.value("eye_first_steps"))
+	panel.hand.choose(["bravo"])
+	await _wait(0.4)
+	_check("closed first steps stay away", panel.desk._first == null and not stage.settings.value("eye_first_steps"))
 	await _click(_group("alpha"))
 	await _shot("3-chosen")
 	await _key(KEY_3)
@@ -145,7 +157,7 @@ func _choose_and_order() -> void:
 	_check("only one side stays chosen", panel.hand.chosen_sides() == ["west"])
 	await _click(_group("e4"))
 	await _key(KEY_DELETE)
-	_check("removing one doesn't ask", not stage.picture.groups.has("e4") and not panel.chosen.visible)
+	_check("removing one doesn't ask", not stage.picture.groups.has("e4") and not panel.desk.chosen.visible)
 	await _key(KEY_Z, true)
 	_check("and comes back", stage.picture.groups.has("e4"))
 	await _click(_spot(0, -70))
@@ -153,13 +165,33 @@ func _choose_and_order() -> void:
 
 func _control() -> void:
 	await _press("tab.here")
-	_check("everybody is in the list, own side first", panel.tabs.here._order[0] == "side:west" and panel.tabs.here._rows.size() == stage.picture.groups.size())
+	_check("everybody is in the list, own side first", panel.desk.tabs.here._order[0] == "side:west" and panel.desk.tabs.here._rows.size() == stage.picture.groups.size())
 	await _press("here.bravo")
 	_check("a row chooses", panel.hand.chosen == ["bravo"])
 	await _shot("6-here")
 	await _press("here.bravo")
 	_check("once more leads there", stage.heard.any(func(m): return m.m == "go" and m.who == ["bravo"]))
 	stage.middle = Vector2.ZERO
+	await _press("more")
+	await _press("safe")
+	var one: String = panel.hand.chosen[0]
+	_check("nothing can kill them", stage.picture.groups[one].get("safe") == true)
+	var called: String = stage.picture.groups[one].title
+	await _wait(0.2)
+	panel.desk.chosen._name.grab_focus()
+	for letter in "ox":
+		await _letter(letter)
+	stage.picture.groups[one].hurt += 1
+	await _wait(0.4)
+	_check("a name can be written while they are shot at", panel.desk.chosen._name.has_focus() and panel.desk.chosen._name.text == "ox")
+	await _shot("3b-more")
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	_check("and is taken", stage.picture.groups[one].title == "ox" and _shows("ox"))
+	stage.picture.groups[one].title = called
+	stage.picture.groups[one].hurt -= 1
+	await _press("more")
+	await _wait(0.3)
 	await _press("lock")
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
@@ -195,20 +227,20 @@ func _control() -> void:
 
 func _story() -> void:
 	await _press("tab.tell")
-	panel.tabs.tell.text.grab_focus()
-	panel.tabs.tell.text.text = "The bridge is open"
+	panel.desk.tabs.tell.text.grab_focus()
+	panel.desk.tabs.tell.text.text = "The bridge is open"
 	await _key(KEY_ENTER)
 	_check("Enter sends a message", stage.heard.any(func(m): return m.m == "act" and m.action == {"a": "say", "text": "The bridge is open", "to": "everyone", "how": "card"}))
-	panel._let_go_of_keys()
-	if panel.tabs.tell._new_goal != null:
-		panel.tabs.tell._new_goal.grab_focus()
+	panel.desk.let_go_of_keys()
+	if panel.desk.tabs.tell._new_goal != null:
+		panel.desk.tabs.tell._new_goal.grab_focus()
 		for letter in "hold":
 			await _letter(letter)
 		await _wait(0.4)
-		_check("a goal is written while the battle goes on", panel.tabs.tell._new_goal.text == "hold" and panel.tabs.tell._new_goal.has_focus())
+		_check("a goal is written while the battle goes on", panel.desk.tabs.tell._new_goal.text == "hold" and panel.desk.tabs.tell._new_goal.has_focus())
 		await _key(KEY_ENTER)
 		_check("and is there at once", stage.picture.goals.values().any(func(g): return g.text == "hold"))
-		panel._let_go_of_keys()
+		panel.desk.let_go_of_keys()
 	await _press("effect.fire")
 	await _shot("7-story")
 	await _click(_spot(40, 0))
@@ -220,26 +252,107 @@ func _story() -> void:
 	_check("and is done at the second press", stage.heard.filter(func(m): return m.m == "act")[-1].action == {"a": "do", "steps": [{"finish": "bridge"}]})
 
 
+func _triggers() -> void:
+	var last := func() -> Dictionary: return stage.heard.filter(func(m): return m.m == "act")[-1].action
+	panel.hand.choose([])
+	await _press("tab.triggers")
+	var tab: Control = panel.desk.tabs.triggers
+	await _shot("t1-triggers")
+	await _press("ready.trap")
+	_check("a ready-made one asks for its place at once", panel.hand.held.get("a") == "pick" and _button("add").disabled)
+	await _shot("t2-place")
+	await _click(_spot(30, -30))
+	_check("one click fills it", not _button("add").disabled and panel.hand.held.is_empty())
+	await _shot("t3-filled")
+	await _press("add")
+	var made: Dictionary = last.call()
+	_check("a trigger as the scenario format has it", made.a == "trigger" and made.event.when.enters is Array and made.event["do"][0].fire == made.event.when.enters)
+	_check("back in the list", not tab.busy() and stage.picture.events.has(stage.picture.events.keys()[-1]) and stage.picture.events.values()[-1].by_host)
+	await _click(_group("e2"))
+	await _press("trigger")
+	_check("from the unit it leads here, with what fits it", panel.desk._tab == "triggers" and _button("ready.ambush") != null and _button("ready.trap") == null)
+	await _shot("t4-units")
+	await _press("ready.ambush")
+	await _shot("t5-ambush")
+	await _press("add")
+	_check("an ambush is two presses", last.call().event == {"when": {"notices": "e2"}, "do": [{"order": "e2", "do": "attack", "place": "$seen_at"}], "repeat": {"rest": "0:30"}})
+	await _press("new")
+	await _shot("t6-own")
+	await _press("when.later")
+	await _press("do.card")
+	_check("a text is written at once", get_viewport().gui_get_focus_owner() is LineEdit)
+	for letter in "go":
+		await _letter(letter)
+	await _wait(0.4)
+	_check("while the battle goes on", get_viewport().gui_get_focus_owner() is LineEdit and get_viewport().gui_get_focus_owner().text == "go")
+	stage.picture.goals["new"] = {"text": "Something new", "state": "open"}
+	await _wait(0.4)
+	_check("and changes", get_viewport().gui_get_focus_owner() is LineEdit and get_viewport().gui_get_focus_owner().text == "go")
+	stage.picture.goals.erase("new")
+	await _key(KEY_ENTER)
+	await _wait(0.3)          # what was written goes away, and the buttons move up
+	await _press("and_then")
+	await _shot("t7-more")
+	await _press("do.bring")
+	await _shot("t8-units-place")
+	await _click(_spot(60, 40))
+	await _click(_spot(-20, 0))
+	await _press("blank.do.1.bring")
+	await _press("kind.tank")
+	await _shot("t9-kinds")
+	await _press("that_is_all")
+	await _press("blank.when.in")
+	await _shot("t10-time")
+	await _press("fill.2:00")
+	await _shot("t11-long")
+	await _press("add")
+	made = last.call()
+	_check("reinforcements come along", made.event["do"][0] == {"wait": "2:00"} and made["with"].groups.new_group_0.units == ["rifles", "tank"])
+	await _press("trigger." + stage.picture.events.keys()[-1])
+	await _shot("t12-open")
+	_check("open, it says what it waits for", _shows("○  Alpha has lost half  (6 of 4)"))
+	await _press("change." + stage.picture.events.keys()[-1])
+	_check("it can be changed", tab.busy() and tab.draft.when == {"in": "2:00"})
+	await _key(KEY_ESCAPE)
+	_check("Escape leaves the draft, not the view", not tab.busy() and closed == 0)
+	await _press("run." + stage.picture.events.keys()[-1])
+	await _press("theirs")
+	await _shot("t13-running")
+	_check("one can be stopped", _button("stop." + stage.picture.events.keys()[-1]) != null)
+	panel.hand.choose(["e1", "e3", "e5"])
+	await _wait(0.4)
+	await _press("ready.fall_back")
+	await _click(_spot(80, -60))
+	await _shot("t14-many")
+	await _press("add")
+	_check("three units get one each", last.call().a == "many" and last.call().actions.size() == 3)
+	await _press("new")
+	await _press("when.more")
+	await _shot("t15-all-words")
+	await _press("leave")
+	panel.hand.choose([])
+
+
 func _keys() -> void:
 	panel.hand.choose([])
 	await _key(KEY_H)
-	_check("H hides the panels", not panel._left.visible)
+	_check("H hides the panels", not panel.desk._left.visible)
 	await _shot("8-hidden")
 	await _key(KEY_ESCAPE)
-	_check("Escape brings them back", panel._left.visible and closed == 0)
+	_check("Escape brings them back", panel.desk._left.visible and closed == 0)
 	await _key(KEY_F1)
 	await _shot("9-keys")
 	_check("the keys belong to the sheet", stage.heard[-1] == {"m": "keys", "on": false})
 	await _key(KEY_ESCAPE)
 	await _key(KEY_TAB)
-	_check("Tab goes into the panels", get_viewport().gui_get_focus_owner() != null)
+	_check("Tab goes into the panels", where.gui_get_focus_owner() != null)
 	await _key(KEY_ESCAPE)
 	await _key(KEY_SPACE)
 	_check("Space pauses", stage.picture.paused)
 	await _key(KEY_SPACE)
 	await _key(KEY_ESCAPE)
 	_check("with nothing left, Escape leads back to the team", closed == 1)
-	_check("W and Q are left to the camera", not panel._key(_event(KEY_W)) and not panel._key(_event(KEY_Q)))
+	_check("W and Q are left to the camera", not panel.desk._key(_event(KEY_W)) and not panel.desk._key(_event(KEY_Q)))
 
 
 func _rights() -> void:
@@ -250,9 +363,9 @@ func _rights() -> void:
 	stage.picture.seats["second"] = {"title": "Mira", "side": "west", "here": true}
 	stage.tell()
 	await _press("tab.bring")
-	_check("what isn't allowed says why", panel._off.visible and not panel.tabs.bring.visible)
+	_check("what isn't allowed says why", panel.desk._off.visible and not panel.desk.tabs.bring.visible)
 	await _click(_group("alpha"))
-	_check("nor orders", not panel.bar._orders.visible)
+	_check("nor orders", not panel.desk.bar._orders.visible)
 	await _click(_spot(0, 0), false, MOUSE_BUTTON_RIGHT)
 	_check("nor by the right button", stage.heard[-1].get("m") != "act")
 	await _press("tab.tell")
@@ -263,6 +376,16 @@ func _rights() -> void:
 	await _click(_group("alpha"))
 	await _shot("11-two-players")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# The other player leads the other side.
+	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
+	stage.picture.seats.second.side = "east"
+	stage.tell()
+	panel.hand.choose(panel.desk.kit.groups_of("east").slice(0, 1))
+	await _wait(0.1)
+	_check("an opponent's units can be handed over and locked, too", _button("lock") != null and panel.desk.chosen.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(words["eye.owner.player"])))
+	stage.picture.seats.second.side = "west"
+	stage.tell()
+	panel.hand.choose([])
 
 
 # A stranger's scenario brings the names.
@@ -272,33 +395,154 @@ func _hostile() -> void:
 	stage.picture.goals["x"] = {"text": "Y".repeat(3000), "state": "open"}
 	for i in 200:
 		stage._add("many_%d" % i, "", ["rifles"], "east", Vector2(i % 20, i / 20.0) * 6.0)
+	var t := Time.get_ticks_usec()
+	for i in 10:
+		panel.hear({"m": "picture", "picture": stage.picture})
+	print("        a picture with %d groups takes %.1f ms" % [stage.picture.groups.size(), (Time.get_ticks_usec() - t) / 10000.0])
 	stage.tell()
 	await _press("tab.here")
-	_check("a long list ends somewhere", panel.tabs.here._rows.size() <= 80 and panel.tabs.here._more.visible)
+	_check("a long list ends somewhere", panel.desk.tabs.here._rows.size() <= 80 and panel.desk.tabs.here._more.visible)
 	await _shot("12-hostile")
 	var window: Rect2 = get_viewport().get_visible_rect()
-	_check("the way back and all orders are in the window", window.encloses(_button("back").get_global_rect()) and panel.bar._order_buttons.all(func(b) -> bool: return window.encloses(b.get_global_rect())))
-	_check("nothing pushes a panel out of the window", panel.chosen.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and panel._left.size.x < 420 * look.big)
+	_check("the way back and all orders are in the window", window.encloses(_button("back").get_global_rect()) and panel.desk.bar._order_buttons.all(func(b) -> bool: return window.encloses(b.get_global_rect())))
+	_check("nothing pushes a panel out of the window", panel.desk.chosen.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and panel.desk._left.size.x < 420 * look.big)
+
+
+# A question of the story while the host is up here.
+func _question() -> void:
+	var screens: Node = _script("screens/screens.gd").new()
+	screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words)
+	add_child(screens)
+	move_child(screens, 0)
+	screens.use_settings(stage.settings)
+	panel.keys_elsewhere = screens.answers_with_keys
+	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
+	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
+	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})
+	panel.desk._show_first()
+	await _wait(0.1)
+	_check("the first steps cover no words of the story", not screens._talk._notice.get_global_rect().intersects(panel.desk._first.get_global_rect()))
+	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
+	await _shot("12-question")
+	var answers := []
+	screens.said.connect(func(m: Dictionary) -> void: answers.append(m))
+	var before := closed
+	await _key(KEY_F6)
+	await _key(KEY_ESCAPE)
+	_check("Escape only leaves the question", closed == before and not screens.answers_with_keys())
+	await _key(KEY_F6)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_check("the arrows and Enter answer it", answers.size() == 1 and answers[0].get("choice") == 2)
+	panel.desk._first.done.emit()
+	screens.queue_free()
+	panel.keys_elsewhere = Callable()
 
 
 func _in_and_out() -> void:
 	stage.told.emit({"m": "closed", "why": "The battle is over."})
 	await _wait(0.1)
-	_check("closed, nothing is left but the reason", panel._root == null and panel.get_child_count() == 1 and _shows("The battle is over.") and not panel.is_processing_input())
+	_check("closed, nothing is left but the reason", panel.desk == null and panel.get_child_count() == 1 and _shows("The battle is over."))
 	stage.tell()
 	stage.told.emit({"m": "opened"})
 	stage.tell()
 	await _wait(0.1)
-	_check("and it comes back as it was left", panel._tab == "here" and panel._why == null and panel.tabs.bring._recent[0] == "rifles")
+	_check("and it comes back as it was left", panel.desk._tab == "here" and panel._why == null and panel.desk.tabs.bring._recent[0] == "rifles")
+	stage.told.emit({"m": "closed", "why": ""})
 	stage.told.emit({"m": "refused", "why": "Not in this lobby."})
 	stage.told.emit({"m": "hint", "key": "F7"})
 	await _wait(0.1)
 	_check("a line says that it exists", _shows("F7: Gods Eye View. Change the battle from above."))
 
 
+# The map in a window of its own.
+func _second() -> void:
+	stage.picture.groups.erase("alpha")
+	for i in 200:
+		stage.picture.groups.erase("many_%d" % i)
+	stage.picture.goals.erase("x")
+	stage.told.emit({"m": "opened", "inside": true, "window": false})
+	stage.tell()
+	await _press("window")
+	await _wait(0.4)
+	var second: Window = panel.second
+	_check("the map opens in a window of the system", second != null and second.visible and second.get_window_id() > 0)
+	if second == null:
+		return
+	where = second
+	_check("the land is on it", second._land.size() == 5)
+	var at: Vector2 = second.view.to_screen(Vector2(-10, 60))
+	await _press("tab.bring")
+	await _press("bring.mg")
+	_check("what is taken there is in the hand in both", panel.hand.held.get("units") == ["mg"])
+	await _move(at)
+	await _shot("13-second")
+	var count: int = stage.picture.groups.size()
+	await _click(at)
+	var made: Dictionary = stage.picture.groups[stage.picture.groups.keys()[-1]]
+	_check("a click on the map puts it there", stage.picture.groups.size() == count + 1 and Vector2(made.at[0], made.at[1]).distance_to(Vector2(-10, 60)) < 1.0)
+	_check("the answer stands in that window", second.desk._did.visible)
+	await _click(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])))
+	_check("a click chooses, for both", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible and second.desk.chosen.visible)
+	await _click(second.view.to_screen(Vector2(-40, 70)), false, MOUSE_BUTTON_RIGHT)
+	_check("the right button orders", stage.picture.groups.bravo.order.get("do") == "move")
+	await _drag(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])), second.view.to_screen(Vector2(-60, 60)))
+	_check("pulling moves who is chosen", stage.heard.any(func(m): return m.m == "act" and m.action.a == "put"))
+	await _drag(second.view.to_screen(Vector2(-130, -40)), second.view.to_screen(Vector2(-10, 90)))
+	_check("a frame chooses who is in it", panel.hand.chosen.size() > 3)
+	var middle: Vector2 = second.view.centre
+	var down := _event(KEY_W)
+	down.window_id = second.get_window_id()
+	Input.parse_input_event(down)
+	await _wait(0.15)
+	var up: InputEventKey = down.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _wait(0.05)
+	_check("W flies over the map", second.view.centre.y < middle.y - 2.0 and second._keys.is_empty())
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	_check("Escape never closes it", panel.second == second and stage.picture.inside)
+	where = get_window()
+	await _press("back")
+	_check("back with the team, the map stays", panel.desk == null and panel.second == second and not stage.picture.inside)
+	where = second
+	for g in stage.picture.groups.values():
+		g["seen"] = false
+	stage.tell()
+	_check("and shows only what the team sees", second._units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
+	await _press("see")
+	_check("or everybody", not second._units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
+	var frame := Rect2(Vector2.ZERO, second.get_visible_rect().size)
+	_check("both ways out are in the window", ["window", "back"].all(func(id): return _button(id) != null and frame.encloses(_button(id).get_global_rect())))
+	await _shot("14-second-alone")
+	second.position = Vector2i(40, 50)
+	await _wait(0.1)
+	await _press("window")
+	where = get_window()
+	_check("closed, it is remembered", panel.second == null and stage.settings.value("eye_window").size() == 5 and stage.settings.value("eye_window")[4] == 0)
+	_check("the game has its keys again", stage.heard.filter(func(m): return m.m == "hands").is_empty() or stage.heard.filter(func(m): return m.m == "hands")[-1].on)
+	_places()
+
+
+# Where the window goes, for monitors that nobody here has.
+func _places() -> void:
+	var place: Callable = _script("screens/gods_eye/second.gd").place
+	var left := Rect2i(-1920, 0, 1920, 1040)
+	var home := Rect2i(0, 0, 2560, 1400)
+	var right := Rect2i(2560, 200, 1920, 1040)
+	_check("a monitor on the right comes first", right.encloses(place.call([], [left, home, right], 1)))
+	_check("or the other one", left.encloses(place.call([], [left, home], 1)))
+	_check("with one monitor it is at its right edge", home.encloses(place.call([], [home], 0)) and place.call([], [home], 0).end.x == home.end.x)
+	_check("it comes back to where it was", place.call([2700, 300, 1000, 700, 0], [home, right], 0) == Rect2i(2700, 300, 1000, 700))
+	_check("a monitor that is gone doesn't hide it", home.encloses(place.call([2700, 300, 1000, 700, 0], [home], 0)))
+	_check("nor a strange number", home.encloses(place.call([99999, -99999, 1, 1, 0], [home], 0)))
+
+
 func _missing_words() -> Array:
 	var out := []
-	for path in ["panel", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help"]:
+	for path in ["panel", "desk", "second", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help", "triggers"]:
 		var found := RegEx.create_from_string("\"(eye\\.[a-z_.]*[a-z_])\"")
 		for m in found.search_all(FileAccess.get_file_as_string(box.path_join("screens/gods_eye/%s.gd" % path))):
 			if not words.has(m.get_string(1)):
@@ -325,7 +569,7 @@ func _check(what: String, good: bool) -> void:
 
 func _button(id: String) -> Button:
 	for b in panel.find_children("*", "Button", true, false):
-		if b.get_meta("id", "") == id and b.is_visible_in_tree() and not b.is_queued_for_deletion():
+		if b.get_meta("id", "") == id and b.is_visible_in_tree() and b.get_window() == where and not b.is_queued_for_deletion():
 			return b
 	return null
 
@@ -341,6 +585,7 @@ func _press(id: String) -> void:
 				over.ensure_control_visible(b)
 			over = over.get_parent()
 	await _wait(0.05)
+	b = _button(id)                     # it may have been built anew meanwhile
 	await _click(b.get_global_rect().get_center())
 
 
@@ -358,8 +603,9 @@ func _group(n: String) -> Vector2:
 
 func _move(at: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
-	event.position = get_viewport().get_screen_transform() * at
+	event.position = where.get_screen_transform() * at
 	event.global_position = event.position
+	event.window_id = where.get_window_id()
 	Input.parse_input_event(event)
 	await _wait(0.05)
 
@@ -368,8 +614,9 @@ func _click(at: Vector2, shift := false, button := MOUSE_BUTTON_LEFT, twice := f
 	await _move(at)
 	for down in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.position = get_viewport().get_screen_transform() * at
+		event.position = where.get_screen_transform() * at
 		event.global_position = event.position
+		event.window_id = where.get_window_id()
 		event.button_index = button
 		event.pressed = down
 		event.shift_pressed = shift
@@ -384,8 +631,9 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	for one in [[from, true], [to, false]]:
 		await _move(one[0])
 		var event := InputEventMouseButton.new()
-		event.position = get_viewport().get_screen_transform() * one[0]
+		event.position = where.get_screen_transform() * one[0]
 		event.global_position = event.position
+		event.window_id = where.get_window_id()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = one[1]
 		Input.parse_input_event(event)
@@ -398,6 +646,7 @@ func _event(code: Key, ctrl := false) -> InputEventKey:
 	event.physical_keycode = code
 	event.pressed = true
 	event.ctrl_pressed = ctrl
+	event.window_id = where.get_window_id()
 	return event
 
 
@@ -424,4 +673,4 @@ func _shot(name_: String) -> void:
 	await _wait(0.2)
 	if options.has("shots"):
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name_ + ".png"))
+		where.get_texture().get_image().save_png(options.shots.path_join(name_ + ".png"))

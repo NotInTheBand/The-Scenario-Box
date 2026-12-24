@@ -1,0 +1,26 @@
+{
+  "scenario": "sallow_bridge",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "2:00", "kill": "scouts" },
+    { "at": "5:40", "put": "rifles_north", "place": "far_farm" },
+    { "at": "7:00", "kill": "first_company" },
+    { "at": "7:30", "put": "rifles_north", "place": "west_bank" },
+    { "at": "7:30", "put": "sappers", "place": "west_bank" },
+    { "at": "10:30", "kill": "ford_party" },
+    { "at": "13:30", "put": "rifles_north", "place": "road_home" },
+    { "at": "13:30", "put": "rifles_south", "place": "road_home" },
+    { "at": "13:30", "put": "gunners", "place": "road_home" },
+    { "at": "13:30", "put": "rockets", "place": "road_home" }
+  ],
+  "answers": { "sima": 2 },
+  "expect": {
+    "ending": "six_more",
+    "remember": { "bridge_blown": false, "engineers": true },
+    "ran": ["they_fetch_them", "they_meet", "they_are_back"],
+    "never": ["they_blow_it", "sappers_lost", "nobody_comes"],
+    "done": ["bring_sima", "keep_reyk"]
+  }
+}

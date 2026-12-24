@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -33,7 +33,7 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
 	for path in ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd",
 			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd",
-			"story/tell.gd", "story/links.gd"]:
+			"story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]:
 		_scripts[path] = load_part.call(path)
 	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
 		return false
@@ -75,6 +75,7 @@ func open() -> void:
 	files.load_part = _load
 	files.words_list = _words_list
 	files.writer = writer
+	files.media_reader = _scripts["format/media.gd"].new()
 	files.mine = folders.get("mine", files.mine)
 	files.kept = folders.get("kept", files.kept)
 	var tell = _scripts["story/tell.gd"].new()
@@ -120,6 +121,10 @@ func open() -> void:
 	window.blank = _scripts.blank.new()
 	window.blank.window = window
 	window.scripts = _scripts
+	window.sound = _scripts["screens/sound.gd"].new()
+	window.add_child(window.sound)
+	# Nothing of ours stays among the game's channels longer than it is heard.
+	window.sound.line_over.connect(window.sound.let_go)
 	window.examples = examples
 	window.home = home
 	window.pieces_folder = folders.get("pieces", window.pieces_folder)
@@ -138,6 +143,7 @@ func open() -> void:
 ## A battle is tried. The window stays as it is behind it, and hears and shows nothing until `come_back`.
 func step_aside() -> void:
 	if window != null:
+		window.sound.let_go()
 		window.visible = false
 		window.process_mode = Node.PROCESS_MODE_DISABLED
 

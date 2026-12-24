@@ -59,6 +59,7 @@ func _second_half() -> void:
 	await _side_by_side()
 	await _roles()
 	await _unit_types()
+	await _sounds_and_faces()
 	await _posts_and_orders()
 	await _dry_run()
 	await _rest_of_the_format()
@@ -2333,7 +2334,7 @@ func _many_triggers() -> void:
 func _strange_mission() -> void:
 	var before := JSON.stringify(edits.scenario)
 	var bad := [null, true, 7, "x", [], {}, [[]], [null, 3], {"a": null}, "[b]bold[/b]\n\u202e", {"all": [{"any": 3}]}, {"not": {"not": {"not": null}}}]
-	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "seats", "posts", "unit_types", "endings", "lists"]:
+	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "music", "seats", "posts", "unit_types", "endings", "lists"]:
 		var made := {}
 		for i in bad.size():
 			made["bad_%d" % i] = bad[i]
@@ -2342,7 +2343,7 @@ func _strange_mission() -> void:
 				"about": bad[i], "with": bad[i], "choices": {"one": bad[i], "two": {"value": "one_0", "name": bad[i], "of": bad[i]}, "three": {"value": "one_1", "of": {"a": bad[i]}}}, "if_empty": bad[i], "person": bad[i],
 				"held_by": bad[i], "leads": bad[i], "takes": bad[i], "while_vacant": bad[i], "from": "rifles" if i % 2 == 0 else bad[i], "men": bad[i], "health": bad[i], "skill": bad[i], "special": bad[i], "mark": bad[i], "model": bad[i],
 				"title": bad[i], "result": bad[i], "around": bad[i] if i % 3 == 0 else null, "of": bad[i], "heard_by": bad[i],
-				"magazines": bad[i], "class": bad[i], "soldier": true, "picture": bad[i], "troops": bad[i]}
+				"magazines": bad[i], "class": bad[i], "soldier": true, "picture": bad[i], "troops": bad[i], "file": bad[i], "for": bad[i], "loudness": bad[i], "once": bad[i]}
 			made["two_%d" % i] = {"when": {"half": bad[i]}, "do": [bad[i], {"order": bad[i], "do": bad[i]}, {"use": bad[i]}, {"if": bad[i], "then": bad[i]}, {"wait": bad[i]}], "do_": 1, "rides": bad[i], "seen_by": bad[i], "lines": [{"look": bad[i], "who": bad[i], "say": bad[i]}],
 				"then_ask": {"text": bad[i], "asked": bad[i], "within": bad[i], "choices": [bad[i], {"say": bad[i], "set": bad[i], "otherwise": bad[i]}, {"set": {"one_0": bad[i], "gone": bad[i]}}]}, "type": ["word", "number"][i % 2], "of": [bad[i]]}
 		edits.set_part([part], made)
@@ -2455,6 +2456,132 @@ func _roles() -> void:
 	desk.choose(["groups.patrol"])
 	await t._wait(0.1)
 	ok("the group says what it waits for", t.button("Mortar") != null)
+
+
+## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
+func _sounds_and_faces() -> void:
+	await _in_the_mission()
+	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
+	var pc: String = t.at.path_join("strange")
+	DirAccess.make_dir_recursive_absolute(pc)
+	DirAccess.copy_absolute(from.path_join("low.ogg"), pc.path_join("Radio Check 1.OGG"))
+	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("night watch.ogg"))
+	FileAccess.open(pc.path_join("song.mp3"), FileAccess.WRITE).store_string("no")
+	FileAccess.open(pc.path_join("broken.ogg"), FileAccess.WRITE).store_string("no".repeat(100))
+	Image.create(1200, 1500, false, Image.FORMAT_RGB8).save_jpg(pc.path_join("Riker.jpg"))
+	Image.create(9, 9, false, Image.FORMAT_RGB8).save_png(pc.path_join("small.png"))
+	edits.set_part(["people"], {"riker": {"name": "Riker", "side": "east"}})
+	edits.set_part(["talks"], {"radio_check": {"kind": "story", "lines": [{"who": "riker", "say": "Do you hear me?"}, {"who": "riker", "say": "Good.", "by": "near"}]}})
+	edits.set_part(["briefing"], [{"say": "Listen.", "who": "riker"}])
+	await layer("music")
+	var media: Control = sheet.media
+	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
+	ok("every line that can be recorded has a name", media.lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	if not w.files.is_mine():
+		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
+		await t._wait(0.1)
+		ok("a mission without a folder is saved first", w._sheet != null and not w.files.is_mine())
+		await t.push(say("media.save"))
+		await t._wait(0.3)
+		ok("and then the file comes in", w.files.is_mine() and w.files.media().size() == 1)
+	var folder: String = w.files.folder
+	w.get_window().files_dropped.emit(PackedStringArray(["Radio Check 1.OGG", "night watch.ogg", "song.mp3", "broken.ogg", "Riker.jpg", "small.png"].map(func(n: String) -> String: return pc.path_join(n))))
+	await t._wait(0.2)
+	ok("four of six files fit", w.files.media().map(func(f: Dictionary) -> String: return f.file) == ["media/night_watch.ogg", "media/radio_check_1.ogg", "media/riker.png", "media/small.png"])
+	ok("the others are named, with the reason", w._sheet != null and _texts(w._sheet).contains("song.mp3") and _texts(w._sheet).contains("broken.ogg"))
+	await escape(1)
+	ok("a recording found its line", mission.entry("talks.radio_check").lines[0].get("voice") == "media/radio_check_1.ogg" and not mission.entry("talks.radio_check").lines[1].has("voice"))
+	edits.undo()
+	ok("which can be undone", not mission.entry("talks.radio_check").lines[0].has("voice"))
+	edits.redo()
+	ok("a large photo is made smaller", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/riker.png" and f.size.y == 512))
+	DirAccess.copy_absolute(from.path_join("low.ogg"), pc.path_join("night watch.ogg"))
+	media.add_files([pc.path_join("night watch.ogg")])
+	await t._wait(0.1)
+	ok("another file with the same name is asked about", w._sheet != null)
+	await t.push(say("media.keep_both"))
+	ok("both are kept", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/night_watch_2.ogg"))
+	media.add_files([pc.path_join("night watch.ogg")])
+	await t._wait(0.1)
+	await t.push(say("media.replace"))
+	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
+	media.add_files([pc.path_join("night watch.ogg")])
+	await t._wait(0.1)
+	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
+	await t.push(say("new.music"))
+	await _take("night_watch.ogg")
+	var id: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("music begins with its file", mission.entry(id) == {"file": "media/night_watch.ogg"} and id == "music.night_watch")
+	await t.push(say("music.at_briefing"))
+	await t.push(say("music.at_battle"))
+	ok("it plays by itself at two moments", mission.entry(id).get("for") == ["briefing", "battle"])
+	await t.push(say("music.at_briefing"))
+	ok("or at one", mission.entry(id).get("for") == "battle")
+	edits.set_part(["events", "tune"], {"when": {"after": "0:05"}, "do": [{"music": "night_watch"}, {"music": "none"}]})
+	var now: String = edits.rename(id, "evening")
+	ok("its steps follow a new name, and silence stays silence", now == "music.evening" and mission.entry("events.tune").do == [{"music": "evening"}, {"music": "none"}])
+	ok("a trigger offers it, and none", mission.options("music").map(func(o: Array) -> String: return o[0]) == ["none", "evening"])
+	media.play("media/night_watch.ogg", 50)
+	ok("a click plays a file", w.sound.is_talking())
+	media.play("media/night_watch.ogg", 50)
+	ok("the next one stops it, and leaves no channel behind", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
+	media.play("media/night_watch.ogg", 50)
+	t.editor.step_aside()
+	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
+	t.editor.come_back()
+	media.copy_lines()
+	var copied := DisplayServer.clipboard_get()
+	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
+		or copied.contains("radio_check_2.ogg\tRiker\tGood.") and copied.contains("briefing_1.ogg\tRiker\tListen.") and not copied.contains("radio_check_1.ogg"))
+	desk.choose([])
+	await t._wait(0.5)
+	await t.shot("64-sounds-and-faces")
+	var used: Dictionary = media.used_files()
+	ok("who uses a file is known", used.has("media/radio_check_1.ogg") and used.has("media/night_watch.ogg") and not used.has("media/small.png"))
+	media._ask_remove("media/small.png")
+	await t._wait(0.05)
+	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
+	await t.click(sure[0].get_global_rect().get_center())
+	ok("one that nobody uses can go", not FileAccess.file_exists(folder.path_join("media/small.png")) and w.files.media().size() == 4)
+	ok("nothing outside of the pack can", not w.files.remove_media("../../x.png") and not w.files._write_bytes(folder, "../x.png", PackedByteArray([1])) and not w.files._write_bytes(folder, "media/x.gd", PackedByteArray([1])))
+	desk.choose(["people.riker"])
+	await t._wait(0.1)
+	await t.push(say("person.no_picture"))
+	await _take("riker.png")
+	ok("a person gets a face", mission.entry("people.riker").get("picture") == "media/riker.png")
+	await t.shot("65-a-face")
+	await layer("talks")
+	await t._wait(0.1)
+	await t.shot("66-talk-with-recordings")
+	ok("the checker finds nothing wrong with the files", not w.files.check_all(edits.scenario).found.any(func(f: Dictionary) -> bool: return f.level == "error" and f.text.contains("file")))
+	# The briefing and the endings have the same loudspeaker.
+	mission.add_ending("won", {"text": "Done."})
+	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("briefing_1.ogg"))
+	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("ending_won.ogg"))
+	media.add_files([pc.path_join("briefing_1.ogg"), pc.path_join("ending_won.ogg")])
+	ok("recordings find the briefing and the ending, too", edits.scenario.briefing[0].get("voice") == "media/briefing_1.ogg" and mission.entry("endings.won").get("voice") == "media/ending_won.ogg")
+	await layer("briefing")
+	await t._wait(0.1)
+	var beside: Array = sheet.now().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.tooltip_text == say("talk.voice", {"file": "briefing_1.ogg"}))
+	ok("the briefing shows it", beside.size() == 1)
+	await t.shot("67-briefing-with-recordings")
+	await layer("endings")
+	desk.choose(["endings.won"])
+	await t._wait(0.1)
+	await t.shot("68-ending-with-recording")
+	# A copy takes along what it uses.
+	await t.key(KEY_S, true)
+	await t._wait(0.2)
+	w.files.make_copy(edits.scenario)
+	w.files.keep(edits.scenario)
+	var kept: Dictionary = w.files._reader_of(w.files._read_kept(w.files.kept_file())).files
+	ok("a copy that isn't saved yet still finds its files", kept.has("media/riker.png"))
+	ok("a copy is saved in a folder of its own", w.files.save(edits.scenario) and w.files.folder != folder)
+	ok("with the files it uses, and only those", w.files.media().map(func(f: Dictionary) -> String: return f.file) == ["media/briefing_1.ogg", "media/ending_won.ogg", "media/night_watch.ogg", "media/radio_check_1.ogg", "media/riker.png"])
+
+
+func _texts(of: Node) -> String:
+	return " ".join(of.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
 
 
 func _unit_types() -> void:

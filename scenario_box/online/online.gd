@@ -296,7 +296,7 @@ func call_for(what: String) -> void:
 func battle_over() -> void:
 	story.end()
 	eye.end()
-	lobby.close_match()
+	lobby.end_match()
 	if is_host():
 		room.match_over()
 
@@ -308,6 +308,7 @@ func leave_match() -> void:
 ## The mod is being taken out while the game runs on: out of the match and out of our lobby.
 func let_go() -> void:
 	leave_match()
+	lobby.end_match()
 	lobby.leave()
 	room.leave()
 
@@ -319,6 +320,7 @@ func _match_told(message: Dictionary) -> void:
 	if message.m in ["left", "problem"]:
 		story.end()
 		eye.end()
+		lobby.end_match()
 		room.match_over()
 	joined.emit(message)
 

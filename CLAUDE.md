@@ -50,7 +50,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war, and the texts and notes of saves. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run `python3 dev/check.py` with Godot 4.7.1: every test, the check and dry runs of every pack, the screens, the editor and the download, several at a time (about 5 minutes on 4 cores). `--quick` leaves out the slow ones (about a minute), `--only story` runs one, `--list` names them. GitHub runs the same for every pull request, the quick part on Windows, too (`.github/workflows/check.yml`).
 
@@ -148,6 +148,12 @@ What to know before changing them:
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
 - "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. It also says who has died and doesn't come along (`gone`). Only `for_play` in the reader acts on that: it takes them out of their groups and leaves out lines of the briefing, so everybody who starts a battle hands it `start`.
 - `format/campaign.gd` keeps how far a campaign has come, in `user://scenario_box/campaigns.json`. Nothing in that file is trusted. Only the mission at which the campaign stands takes it further, so that playing an old one again costs nobody their place.
+- **Saving in the middle** (`docs/messages.md`, "A save"): the story lies as a text on the battle and is written anew in every pause (`_note_story` in `battle.gd`), because the game's own page can save at any time then. `format/saves.gd` makes and reads the text and has the notes for the page.
+- Whatever `battle.gd`, `watch.gd`, `people.gd` or `types.gd` newly remembers about a running battle has to go into `_story` and come back in `_take_over`, or it is lost with a save. Same for a new field in `start` (`START` in `saves.gd`) and in an order (`ORDER` in `battle.gd`). If an old story can't go on with the new code, raise `VERSION`.
+- The game's save functions are called only in `field.gd`, from `SAVE_NEEDS`. If one is missing, only saving is off. `_in_folder` turns the game to our folder and back at once, so the player's own saves are never touched.
+- Loads that the player starts on the game's own page arrive in `_hear_loading`. A battle without our story is left alone.
+- After loading, `again` goes by way of the menu, because nobody can tell what the battle did to the ground.
+- Saving was only tried in a stand-in, never in the real game (December 2026).
 - Files with the player's progress are read with `own` and written with `save_own` in `format/writer.gd`: one that can't be read now is never written over, and a damaged one is kept as `.damaged`.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.

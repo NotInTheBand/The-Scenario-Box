@@ -629,7 +629,7 @@ func _with_spot(order: Dictionary) -> Dictionary:
 func after_put(who: Array) -> void:
 	for n in who:
 		if mode.engine().about_group(str(n)).get("is") == "here":
-			mode.battle.go_on(n)
+			mode.battle.order_again(n)
 			if _ai.has(n) and _ai[n].kind == "here":
 				_ai[n].at = []
 

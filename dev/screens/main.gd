@@ -148,8 +148,49 @@ func _menu_and_page() -> void:
 	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
 	await _finding()
+	await _saved_on_the_page()
 	await _manager()
 	tester_menu.queue_free()
+
+
+# A battle that was saved in the middle.
+func _saved_on_the_page() -> void:
+	var list := _entries()
+	list[1].saved = {time = 272.0, changed = false}
+	list[2].saved = {time = 60.0, changed = true}
+	screens.show_page(list)
+	await _wait(0.1)
+	screens._page.choose(1)
+	await _shot("5b-page-saved")
+	_check("nothing is pushed out of the window", _in_window(screens._page))
+	_check("the save can be seen in the list and beside it", _reads("Saved at 4:32") and _reads("Continue from 4:32"))
+	screens._page.take_focus()
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("Enter goes on", said == [{m = "continue", pack = "box_examples", scenario = "ambush"}])
+	said.clear()
+	await _press("page.from_start")
+	_check("the other button begins anew", said == [{m = "start", pack = "box_examples", scenario = "ambush"}])
+	said.clear()
+	await _press("saved.delete")
+	_check("deleting asks first", said.is_empty() and _reads(words["saved.sure"]))
+	await _press("received.no")
+	await _press("saved.delete")
+	await _press("received.yes")
+	_check("and then deletes", said == [{m = "forget", pack = "box_examples", scenario = "ambush"}])
+	screens._page.choose(2)
+	await _shot("5c-page-save-changed")
+	said.clear()
+	screens._page.take_focus()
+	await _key(KEY_ENTER)
+	_check("a save that doesn't fit any more isn't offered", said == [{m = "start", pack = "box_examples", scenario = "stand"}])
+	screens.close_page()
+	screens.tell("This saved battle belongs to \"Ambush\", but without its story: goals and talks don't go on. The scenario isn't there any more.")
+	await _shot("5d-told")
+	for key in [KEY_TAB, KEY_ENTER]:
+		await _key(key)
+	await _wait(0.1)
+	_check("a window with a line of text closes with Enter", screens._sheet == null)
 
 
 # Search, filters and what was played last.
@@ -464,6 +505,7 @@ func _pause(data: Dictionary) -> void:
 	var scroll: ScrollContainer = screens._pause._sheet.find_children("*", "ScrollContainer", true, false)[1]
 	_check("a long list begins at the end", scroll.scroll_vertical > 200)
 	await _shot("11m-pause-long")
+	await _saving(button_)
 	screens._play.alone = false
 	screens.pause(false)
 	screens.pause(true)
@@ -471,8 +513,54 @@ func _pause(data: Dictionary) -> void:
 	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500})
 	screens.pause(true)
 	_check("it goes when the battle is over", screens._pause == null)
+	screens._play.alone = true
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, saved = 272.0})
+	await _wait(0.6)
+	await _shot("11q-lost-with-a-save")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("after a defeat the save comes first", said == [{m = "leave", then = "saved"}])
+	screens.show({m = "end", result = "won", ending = "won", seconds = 500, saved = 272.0})
+	_check("after a victory it isn't offered", not screens._ending.ending.has("saved"))
 	screens.end_scenario()
 	theirs.queue_free()
+
+
+# Save in the bar, and what the question before leaving says.
+func _saving(button_: Callable) -> void:
+	var open_again := func() -> void:
+		screens.pause(false)
+		screens.pause(true)
+		await _wait(0.1)
+		said.clear()
+	await open_again.call()
+	_check("no Save if the battle can't be saved", button_.call("pause.save").x < 0)
+	screens._play.may_save = func() -> bool: return true
+	await open_again.call()
+	await _click(button_.call("pause.leave"))
+	_check("leaving says that nothing was saved", _reads(words["pause.leave_unsaved"]))
+	await _click(button_.call("pause.no"))
+	await _click(button_.call("pause.save"))
+	_check("Save saves", said == [{m = "save"}] and _reads(words["pause.saving"]))
+	screens.show({m = "saved", good = true, clock = 520.0, text = ""})
+	await _shot("11n-pause-saved")
+	_check("and says so", _reads("Saved at 8:40"))
+	await _wait(0.1)
+	await _click(button_.call("pause.leave"))
+	_check("then leaving only asks", _reads(words["pause.leave_sure"]))
+	await open_again.call()
+	await _click(button_.call("pause.save"))
+	await _shot("11o-pause-replace")
+	_check("a save isn't replaced without a question", said.is_empty() and _reads("Replace your save from 8:40?"))
+	await _click(button_.call("pause.yes"))
+	screens.show({m = "saved", good = false, clock = 530.0, text = "Defilade couldn't save it: %s." % "the disk is full ".repeat(20)})
+	await _shot("11p-pause-not-saved")
+	_check("the reason stays inside of the window", screens._pause._bar.get_parent().get_global_rect().size.x < get_viewport().get_visible_rect().size.x)
+	await _click(button_.call("pause.close"))
+	await _wait(0.1)
+	_check("back in the bar, the old save is still known", button_.call("pause.save").x > -1 and screens._pause.told.saved == 520.0)
+	screens._play.erase("may_save")
+
 
 
 func _briefing(data: Dictionary) -> void:
@@ -933,6 +1021,17 @@ func _backdrop(which: String) -> void:
 
 func _shows(text: String) -> bool:
 	return screens._page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
+
+
+# Anywhere on our screens, also on a button, whose letters are all big.
+func _reads(text: String) -> bool:
+	return (screens.find_children("*", "Label", true, false) + screens.find_children("*", "Button", true, false)).any(func(l: Control) -> bool: return l.text in [text, text.to_upper()] and l.is_visible_in_tree())
+
+
+# Whether every button that can be seen lies inside of the window.
+func _in_window(what: Node) -> bool:
+	return what.find_children("*", "Button", true, false).all(func(b: Control) -> bool:
+		return not b.is_visible_in_tree() or get_viewport().get_visible_rect().encloses(b.get_global_rect().grow(-1.0)))
 
 
 func _first_choice() -> Vector2:

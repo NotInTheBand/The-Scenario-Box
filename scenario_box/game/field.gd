@@ -34,7 +34,7 @@ const NEEDS := {
 	"modes/sandbox_goals.gd": ["set_kind", "hold_squad", "mark_mine"],
 	"modes/sandbox_hand.gd": ["setup", "squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
-	"ai/field_general.gd": ["setup_group", "idle_step"],
+	"ai/field_general.gd": ["setup_group", "idle_step", "storm_at"],
 	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
@@ -53,23 +53,32 @@ const NEEDS := {
 }
 const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu", "_quit_to_tester_menu", "_spawn_round",
 	"sandbox_hold", "net_forfeit", "register_smoke"]
+## What only a skirmish needs that we take over.
+const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
+const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team"]
+const KEPT := &"scenario_kept"
 ## Values that are looked up by name, because their numbers can change with an update.
 const VALUES := {
 	"ai/squad.gd": {"Cmd": ["MOVE", "ASSAULT", "WITHDRAW"]},
 	"vehicles/vehicle.gd": {"Kind": ["MAXXPRO", "KOZAK", "STRYKER", "BRADLEY", "BMP", "LEOPARD", "T90"]},
 }
 
+## For showing a place. Without them a scenario is played all the same, only less conveniently.
+const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
+const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
+
 var get_game: Callable
 var tree: SceneTree
 var factions := [0, 1]
 
 var _scripts := {}
+var _has := {}            # what `_can` was asked: list of names -> whether they are all there
 var _generals := []
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
-var _lent = null          # in a skirmish: what places units there, because only our own battles have the game's tools for it
+var _lent = null          # in a skirmish that we took over: some of the sandbox's tools, which don't exist there. Units are placed another way
 var _ground = null        # and the ground of that skirmish
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
-var _falling := []        # shells still to come: {at: battle time, place, size}
+var _falling := []        # artillery under way: {from, gap, left, next, place, radius, size}. Each shell is thrown when it is due
 
 
 func game() -> Node:
@@ -226,19 +235,29 @@ func hide_tools() -> void:
 
 # --- A battle that somebody else started ---
 
+# What has the sandbox's tools: our own battle, or what lies beside a skirmish.
 func _stage():
 	return _lent if _lent != null else game().sandbox
 
 
 ## Whether a normal battle runs that isn't ours.
+# Never on a joined computer: whatever it changed there, the host wouldn't know of.
 func foreign_battle() -> bool:
 	var g := game()
-	return is_instance_valid(g) and g.arena != null and not is_instance_valid(g.sandbox) and g.match_over != true and not menu_is_up()
+	var net := script("core/net.gd")
+	return net != null and net.has_method("is_client") and not net.is_client() and is_instance_valid(g) and g.arena != null and not is_instance_valid(g.sandbox) and g.match_over != true and not menu_is_up()
+
+
+## Whether this program only shows a battle that runs somewhere else: at another player, or in a second process on this computer.
+## Whatever we changed here would be gone with the next picture.
+func only_shown() -> bool:
+	var net := script("core/net.gd")
+	return net != null and net.has_method("is_client") and net.is_client()
 
 
 ## From now on we may place and lead units in the battle that runs. It goes on as it is.
 func adopt() -> bool:
-	if not foreign_battle():
+	if not foreign_battle() or only_shown():
 		return false
 	_ground = game().arena
 	_lent = script("modes/sandbox.gd").new()
@@ -254,8 +273,13 @@ func adopt() -> bool:
 	return true
 
 
-## Lets go of it. What was placed stays, and the AI that we gave units to goes on leading them.
+## Lets go of it. Everything stays as it is, and the game's own general may lead everybody on its sides again.
 func release() -> void:
+	if is_instance_valid(game()):
+		for sq in game().squads:
+			if is_instance_valid(sq) and sq.has_meta(KEPT):
+				sq.remove_meta(KEPT)
+				sq.remove_meta(&"stage_hold")
 	if is_instance_valid(_lent):
 		_lent.free()
 	_lent = null
@@ -264,8 +288,79 @@ func release() -> void:
 	_falling.clear()
 
 
+## In a skirmish: whether the game's own general keeps its hands off these. It leads everybody on a side that no person leads, and
+## for vehicles there is no way to tell it.
+func keep_from_general(units: Array, on: bool) -> void:
+	for sq in squads_of(there(units)):
+		if on and not sq.has_meta(&"stage_hold"):
+			sq.set_meta(&"stage_hold", true)
+			sq.set_meta(KEPT, true)
+		elif not on and sq.has_meta(KEPT):
+			sq.remove_meta(&"stage_hold")
+			sq.remove_meta(KEPT)
+
+
+# One squad in a skirmish. The game tells joined players about it by itself.
+func _squad_there(team: int, kinds: Array, at: Vector3) -> Array:
+	var g := game()
+	var were := {}
+	for m in g.soldiers:
+		were[m] = true
+	var squads := {}
+	for sq in g.squads:
+		squads[sq] = true
+	g._spawn_squad(team, g.squads.size(), free_near(at, team), kinds)
+	for sq in g.squads:
+		if not squads.has(sq):
+			sq.objective = at
+			if g.human_team(team):
+				script("core/squad_book.gd").make_whole(g, sq)
+				_for_a_person("person_squad", [g, sq])
+	return g.soldiers.filter(func(m): return not were.has(m))
+
+
+func _vehicle_there(team: int, kind: int, at: Vector3) -> Array:
+	var g := game()
+	var v = script("vehicles/vehicle.gd").new()
+	g.add_child(v, true)
+	v.setup(g, kind, team, free_vehicle_spot(at), 0.0)
+	v.player = g.human_team(team)
+	g.vehicles.append(v)
+	return [v]
+
+
+func free_vehicle_spot(at: Vector3) -> Vector3:
+	var p = game()._free_vehicle_spot(at, [])
+	return p if p is Vector3 and p != Vector3.INF else at
+
+
+# The game marks what a person leads, so that its own AI leaves it alone.
+func _for_a_person(what: String, with: Array) -> void:
+	var seat = game().get_script().get_script_constant_map().get("RTS_SEAT")
+	if seat is GDScript and seat.has_method(what):
+		seat.callv(what, with)
+
+
+func _remove_there(units: Array) -> void:
+	var g := game()
+	for u in units:
+		if is_man(u):
+			g.remove_body(u)
+			continue
+		if is_instance_valid(u.bay):
+			u.bay.release_everyone()
+		g.vehicles.erase(u)
+		if is_instance_valid(g.command):
+			g.command.selected_vehicles.erase(u)
+		u.queue_free()
+	for sq in g.squads.duplicate():
+		if is_instance_valid(sq) and sq.members.is_empty():
+			g.squads.erase(sq)
+			sq.queue_free()
+
+
 ## Everybody on the field: squads as lists of men, and vehicles one by one, as [[team, units]]. Without those that `but` is true for.
-func everybody(but: Callable) -> Array:
+func squads_and_vehicles(but: Callable) -> Array:
 	var out := []
 	for sq in game().squads:
 		if not is_instance_valid(sq):
@@ -301,6 +396,29 @@ func clock() -> float:
 	return float(game().sim_time)
 
 
+# --- Looking -----------------------------------------------------------------------------------
+
+func _can(needs: Dictionary) -> bool:
+	if not _has.has(needs):
+		_has[needs] = missing(needs, {}, []).is_empty()
+	return _has[needs]
+
+
+## How high the ground is there, 0 if the game can't say.
+func height_at(at: Vector3) -> float:
+	return float(script("world/terraces.gd").y_at(Vector3(at.x, 0.0, at.z))) if _can(HEIGHT_NEEDS) else 0.0
+
+
+func can_look() -> bool:
+	return _can(LOOK_NEEDS)
+
+
+## Turns the player's view to a place. Only when the player asks for it.
+func look_at(at: Vector3) -> void:
+	if can_look() and game() != null:
+		game().look_at_ground(Vector3(at.x, 0.0, at.z))
+
+
 # --- Units -------------------------------------------------------------------------------------
 
 ## Which men "rifles:6" are: a list of squads, each a list of kinds.
@@ -328,6 +446,8 @@ static func squads_for(kind: String, count: int, own := []) -> Array:
 
 ## One squad. They stand still until they are let go.
 func place_squad(team: int, kinds: Array, at: Vector3) -> Array:
+	if _lent != null:
+		return _landed(_squad_there(team, kinds, at))
 	var picks := []
 	var brought := []
 	for k in kinds:
@@ -369,6 +489,8 @@ func place_hull(team: int, number: int, at: Vector3) -> Array:
 	var row := rows.find(asked_as(number))
 	if row < 0:
 		return []
+	if _lent != null:
+		return _landed(_vehicle_there(team, number, at))
 	return _landed(_stage().hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))
 
 
@@ -376,13 +498,16 @@ func place_hull(team: int, number: int, at: Vector3) -> Array:
 func free_near(at: Vector3, team: int) -> Vector3:
 	if _lent != null or _stage().fighting():
 		return open_near(at)
-	var p = _stage()._open_near(at, team)
+	var p = game().sandbox._open_near(at, team)
 	return p if p is Vector3 and p != Vector3.INF else at
 
 
 ## Who arrives during the fight is held still at first, too.
 func _landed(units: Array) -> Array:
-	if _lent != null or _stage().fighting():
+	if _lent != null:
+		stay(units)                # nobody holds them here
+		return units
+	if _stage().fighting():
 		hold_still(units, false)
 		stay(units)
 	if _lent != null:
@@ -442,7 +567,14 @@ func on_field() -> Array:
 
 func hold_still(units: Array, on: bool) -> void:
 	var here := there(units)
-	game().sandbox_hold(here + squads_of(here), on)
+	var all := here + squads_of(here)
+	# Whoever is let go in a skirmish would belong to the game's AI from then on.
+	var led := all.map(func(x): return x.get("player"))
+	game().sandbox_hold(all, on)
+	if _lent != null and not on:
+		for i in all.size():
+			if led[i] != null:
+				all[i].player = led[i]
 
 
 ## Units that still exist, dead or not.
@@ -540,6 +672,8 @@ func protect(man, on: bool) -> void:
 
 ## Takes units away. Nobody counts as dead.
 func remove(units: Array) -> void:
+	if _lent != null:
+		return _remove_there(there(units))
 	_stage().hand.remove(there(units))
 
 
@@ -637,6 +771,13 @@ func _let_go_of(sq) -> void:
 
 ## Gives a group to the game's AI. Hand what this returns to `from_ai` or `aim_ai`.
 func to_ai(units: Array, team: int, at: Vector3) -> Node:
+	# In a skirmish a side that no person leads has the game's own general already. Two of them would fight over the men.
+	if _lent != null and not game().human_team(team):
+		keep_from_general(units, false)
+		var theirs := Node.new()
+		theirs.set_meta(&"theirs", true)
+		game().add_child(theirs)
+		return theirs
 	var general = script("ai/field_general.gd").new()
 	(game() if _lent != null else _stage()).add_child(general)
 	var men := []
@@ -656,6 +797,8 @@ func from_ai(general, units: Array, team: int) -> void:
 	_generals.erase(general)
 	if is_instance_valid(general):
 		general.queue_free()
+		if general.has_meta(&"theirs"):
+			return keep_from_general(units, true)
 	var men := []
 	for u in able(units):
 		if is_man(u):
@@ -665,6 +808,38 @@ func from_ai(general, units: Array, team: int) -> void:
 			u.cancel_orders()
 	for i in range(0, men.size(), 8):
 		script("core/squad_book.gd").form(game(), team, men.slice(i, i + 8), [])
+
+
+## The marks of all who are chosen on this computer, each once.
+func chosen(mark: StringName) -> Array:
+	var c = game().command
+	if not is_instance_valid(c):
+		return []
+	var out := {}
+	var sq = c.selected_squad()
+	for b in c.selected_men + (sq.alive() if is_instance_valid(sq) else []):
+		if is_instance_valid(b) and is_instance_valid(b.body):
+			out[b.body.get_meta(mark, "")] = true
+	for v in c.selected_vehicles:
+		if is_instance_valid(v):
+			out[v.get_meta(mark, "")] = true
+	return out.keys()
+
+
+## Another aim for a group that the AI leads already. It goes on with what it is doing and turns there next.
+func aim_ai(general, at: Vector3) -> void:
+	if is_instance_valid(general):
+		general.storm_at = Vector3(at.x, 0.0, at.z)
+
+
+## The AI lets a group go, and nobody is told anything: a player has just given them an order.
+func leave_ai(general, units: Array) -> void:
+	_generals.erase(general)
+	if is_instance_valid(general):
+		general.queue_free()
+	for u in able(units):
+		if not is_man(u):
+			script("core/squad_book.gd").detach_hull(game(), u)
 
 
 ## Sends everyone who is on foot to these vehicles. Gives the number who are in one or on their way.
@@ -718,9 +893,14 @@ func step(budget_us := 1000) -> void:
 	for general in _generals:
 		if is_instance_valid(general):
 			general.idle_step(budget_us)
-	while not _falling.is_empty() and clock() >= _falling[0].at:
-		var x: Dictionary = _falling.pop_front()
-		_drop(x.place, x.size)
+	var now := clock()
+	for x in _falling:
+		while x.left > 0 and now >= x.next:
+			var away: Vector2 = Vector2.from_angle(randf() * TAU) * x.radius * sqrt(randf())
+			_drop(x.place + Vector3(away.x, 0.0, away.y), x.size)
+			_next_shell(x)
+	if _falling.any(func(x): return x.left <= 0):
+		_falling = _falling.filter(func(x): return x.left > 0)
 
 
 # --- Fire and smoke ----------------------------------------------------------------------------
@@ -733,11 +913,18 @@ func explode(at: Vector3, size: String) -> void:
 ## Shells all over the place, for this long. Gives the battle time when the last one has landed.
 func shell(at: Vector3, radius: float, size: String, seconds: float) -> float:
 	var gap: float = {"small": 1.5, "medium": 2.5, "large": 4.0}.get(size, 2.5)
-	for i in maxi(1, int(seconds / gap)):
-		var away := Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		_falling.append({"at": clock() + i * gap + randf() * minf(gap, seconds) * 0.5, "place": at + Vector3(away.x, 0.0, away.y), "size": size})
-	_falling.sort_custom(func(a, b): return a.at < b.at)
-	return clock() + maxf(seconds, _falling.back().at - clock()) + 2.0
+	var x := {"from": clock(), "gap": gap, "left": maxi(1, int(seconds / gap)) + 1, "next": 0.0, "late": minf(gap, seconds) * 0.5,
+		"place": at, "radius": radius, "size": size}
+	_next_shell(x)
+	_falling.append(x)
+	return clock() + seconds + 2.0
+
+
+# When the one after this comes: at even times, each a little late.
+func _next_shell(x: Dictionary) -> void:
+	x.left -= 1
+	x.next = x.from + randf() * x.late
+	x.from += x.gap
 
 
 func _drop(at: Vector3, size: String) -> void:
@@ -751,12 +938,16 @@ func _drop(at: Vector3, size: String) -> void:
 func smoke(at: Vector3, radius: float) -> void:
 	var g := game()
 	var clouds := clampi(int(radius / 8.0), 1, 7)
+	# The game tells joined players of grenades by itself, but not of a cloud that somebody else makes.
+	var others := script("core/net_vehicles.gd")
 	for i in clouds:
 		var away := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / (clouds - 1)) * radius * 0.6
 		var c = script("fx/smoke_cloud.gd").new()
 		g.add_child(c)
 		c.ignite(at + Vector3(away.x, 0.0, away.y), 0)
 		g.register_smoke(c)
+		if others != null and others.has_method("smoked"):
+			others.smoked(g, at + Vector3(away.x, 0.0, away.y), 0)
 
 
 # --- Fog of war --------------------------------------------------------------------------------

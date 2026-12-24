@@ -20,6 +20,7 @@ class Battle extends Node:
 	var s := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "seats": {"boss": {"side": "west", "name": "Boss"}}}
 	var nudged := 0
 	func scenario() -> Dictionary: return s
+	func is_adopted() -> bool: return false
 	func engine(): return null
 	func time() -> float: return 12.0
 	func words(t) -> String: return str(t)
@@ -51,6 +52,13 @@ class Units extends RefCounted:
 	func act_kill(_a) -> Dictionary: return {"ok": true, "undo": null, "text": "Killed"}
 
 
+# Writes down what it hears.
+class Notes extends RefCounted:
+	var heard := []
+	func did(a: Dictionary, answer: Dictionary, _time: float) -> void:
+		heard.append("%s%s %d" % [a.a, a.actions.size() if a.has("actions") else "", answer.get("made", []).size()])
+
+
 # Leads the made-up groups, as far as `meanwhile` needs it.
 class Leads extends RefCounted:
 	var mode
@@ -79,6 +87,7 @@ class Rights extends RefCounted:
 
 func _initialize() -> void:
 	shapes()
+	rights()
 	await the_way()
 	print("%d failed" % bad)
 	quit(mini(bad, 1))
@@ -104,6 +113,62 @@ func shapes() -> void:
 	check(a.rights_for({"a": "many", "actions": [good, good, {"a": "say", "text": "x"}]}) == ["units", "messages"], "several need all of theirs")
 	for n in a.LIST:
 		check(a.LIST[n].part in ["", "units", "control", "story", "keep"] and (a.LIST[n].may == "" or a.LIST[n].may in a.RIGHTS), "the entry " + n)
+
+
+class Others extends RefCounted:
+	var playing := true
+	var there := {"why": "", "can_ask": false, "may": ["units", "control", "triggers", "effects", "messages"]}
+	func is_playing() -> bool: return playing
+	func eye_rights() -> Dictionary: return there
+
+
+class Skirmish extends RefCounted:
+	var here := true
+	var no := "Not everybody has agreed."
+	func is_here() -> bool: return here
+	func why() -> String: return no
+
+
+class Mode extends RefCounted:
+	var battle := Battle.new()
+	var skirmish
+	var nobody_else := true
+	var alone := func() -> bool: return nobody_else
+
+
+# Whether it may be used, asked anew each time.
+func rights() -> void:
+	var r = load(HOME + "gods_eye/rights.gd").new()
+	check(not r.now().on, "nothing without a battle")
+	var mode := Mode.new()
+	r.setup(mode)
+	var s: Dictionary = mode.battle.s
+	check(r.now().on and r.now().may == r.PARTS and r.now().alone and r.now().why == "", "alone all of it")
+	s["gods_eye"] = ["messages", "units", "tanks"]
+	check(r.now().may == ["units", "messages"], "or what the maker allows")
+	s["gods_eye"] = "no"
+	check(not r.now().on and r.now().may.is_empty() and r.now().why != "" and not r.now().can_ask, "or none of it")
+	s.erase("gods_eye")
+	mode.nobody_else = false
+	check(not r.now().on and not r.now().alone, "with others only if somebody can say that they agreed")
+	var others := Others.new()
+	r.online = others
+	check(r.now().on and not r.now().alone, "they did")
+	others.there.may = ["units"]
+	s["gods_eye"] = ["units", "effects"]
+	check(r.now().may == ["units"], "only what both the maker and the players allow")
+	s["gods_eye"] = ["effects"]
+	check(not r.now().on, "which can be nothing")
+	s.erase("gods_eye")
+	others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}
+	check(not r.now().on and r.now().why == "Not all agreed." and r.now().can_ask, "somebody didn't, and can be asked")
+	mode.skirmish = Skirmish.new()
+	check(not r.now().on and r.now().why == mode.skirmish.no and r.now().may.is_empty(), "a normal skirmish has its own answer")
+	mode.skirmish.no = ""
+	check(r.now().on and r.now().may == r.PARTS, "which can be yes")
+	mode.skirmish.here = false
+	check(not r.now().on, "and counts only there")
+	mode.battle.free()
 
 
 func the_way() -> void:
@@ -151,6 +216,17 @@ func the_way() -> void:
 	check(done.ok and done.made.size() == 3 and battle.s.groups.size() == 3 and m.undo().ok and battle.s.groups.is_empty(), "several are one step")
 	done = m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
 	check(not done.ok and done.why == "Outside of the map." and battle.s.groups.size() == 1 and m.undo().ok and battle.s.groups.is_empty(), "what came before a failure can be taken back")
+	m.keep = Notes.new()
+	m.act(squad)
+	m.act({"a": "many", "actions": [squad, squad]})
+	m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
+	m.act(squad.merged({"at": [999, 0]}, true))
+	m.undo()
+	m.redo()
+	for i in 3:
+		m.undo()
+	check(m.keep.heard == ["place 1", "many2 2", "many1 1", "undo 0", "redo 1", "undo 0", "undo 0", "undo 0"] and battle.s.groups.is_empty(), "the diary hears each step once: %s" % [m.keep.heard])
+	m.keep = null
 	n = m.act(squad).made[0]
 	battle.s.groups.erase(n)
 	check(not m.undo().ok and m.picture().undo == "", "what the battle took can't be taken back, and doesn't block the rest")
@@ -180,6 +256,15 @@ func the_way() -> void:
 	m.own_side = func(): return "west"
 	rights.may = ["units", "control"]
 	m.meanwhile = "ai"
+	check(m.beside(true) == "" and m.is_open() and not m.is_inside() and m.control.ai == false, "the map in its own window: the host goes on leading")
+	check(m.act({"a": "place", "side": "west", "units": ["rifles"], "at": [0, 0]}).ok, "and changes work")
+	check(m.picture().window and not m.picture().inside, "the screen hears which it is")
+	m.toggle()
+	check(m.is_inside(), "the key leads in")
+	m.toggle()
+	check(m.is_open() and not m.is_inside(), "and out, the window stays")
+	m.beside(false)
+	check(not m.is_open() and heard.back().m == "closed", "without the window that's the end")
 	m.open()
 	check(control.ai, "the AI leads the own team meanwhile")
 	m.hear({"m": "meanwhile", "how": "go_on"})

@@ -10,6 +10,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 - **Never silence.** Whatever takes longer than a moment says what it waits for.
 - **Name the reason where the player looks.** What went wrong stands beside the scenario that it's about, in words that say what to do next.
 - **Keep the player's place.** Whoever comes back finds the same scenario chosen.
+- **One look.** Every page has the same head, rows, filters and foot, all from `look.gd`. Light blue is for what can be pressed or is chosen, gold for goals and victory, orange for what is wrong. At most one filled button at a time: the one that people most likely want.
+- **Nothing to show is a state, too.** An empty list says so with the open box in its place, and what to do about it.
 - **Ask only before something is lost** or others are affected, and only once.
 
 ## 1. Choose
@@ -18,6 +20,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
+   - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
@@ -25,21 +29,23 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 ## 2. Start
 
-1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
-2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
-3. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
-4. The line goes with the first message of the story, or once the battle has run for a second.
-5. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
+2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
+4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+5. The line goes with the first message of the story, or once the battle has run for a second.
+6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
 Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people.
-2. A choice shows its answers, how long there is, and what counts if nobody answers.
-3. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
-4. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
-5. The game's own menu still leads to the main menu.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
+3. A choice shows its answers, how long there is, and what counts if nobody answers.
+4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
+5. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
+6. The game's own menu still leads to the main menu.
 
 ## 4. The end
 
@@ -50,22 +56,25 @@ Without a briefing of its own a scenario starts straight away. With others the b
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
 5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
 
-6. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after the first mission begins the campaign anew, and the closing screen says so before.
+6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
+7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
 
-Still rough: the Scenarios page has no place for a campaign as a whole. What `carry` says about people isn't followed yet, so somebody who died is back in the next mission.
+Still rough: the Scenarios page has no place for a campaign as a whole. Who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 
 ## 5. Find a lobby and join
 
 1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
-2. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
-3. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
-4. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host.
+2. Lobbies with Gods Eye View say so, and a filter leaves them out.
+3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
+4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
+5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it. In the battle, the key for it takes a yes back.
 
 ## 6. Host
 
 1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and how many are ready. The host can start at any time.
-3. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+2. The lobby shows roles taken, and how many are ready. The host can start at any time. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
+3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
+4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 

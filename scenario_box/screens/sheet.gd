@@ -17,9 +17,7 @@ var _close: Button
 func _ready() -> void:
 	layer = 52
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade(look.SHEET)
 	add_child(dim)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)

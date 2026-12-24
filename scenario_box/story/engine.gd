@@ -165,11 +165,16 @@ static func chosen_in(scenario: Dictionary, picked: Dictionary) -> Dictionary:
 		for choice in seat.get("choices", {}).values():
 			var word = picked.get(choice.value)
 			out[choice.value] = word if word is String and choice.of.has(word) else scenario["values"][choice.value].start
+	if scenario.get("levels") is Dictionary:           # from `for_play` in reader.gd. Empty if there is only one
+		var level = picked.get("difficulty")
+		out["difficulty"] = level if level is String and scenario.levels.has(level) else "normal"
 	return out
 
 
-## Whether a group isn't in this battle, because something else was picked. `chosen` comes from chosen_in.
+## Whether a group isn't in this battle, because something else was picked or because nobody of it is left. `chosen` comes from chosen_in.
 static func is_left_out(group: Dictionary, chosen: Dictionary) -> bool:
+	if group.has("left_out"):          # everybody in it died in an earlier mission (reader.for_play)
+		return true
 	var needs: Dictionary = group.get("with", {})
 	return needs.keys().any(func(n): return not chosen.get(n) in (needs[n] if needs[n] is Array else [needs[n]]))
 
@@ -441,6 +446,8 @@ func _take(message: Dictionary) -> void:
 				# Whoever left can't answer any more, so nobody waits for them.
 				if _m.ask != null and not _m.ask.votes.is_empty():
 					_count_votes(false)
+		"taken":
+			_taken(str(message.get("group", "")))
 		"pace":
 			_set_pace(message.get("times"))
 		"answer":
@@ -454,6 +461,43 @@ func _take(message: Dictionary) -> void:
 				now["cut"] = true
 		_:
 			_once("message " + str(message.get("m")), "A message that the engine doesn't know: %s" % str(message.get("m")))
+
+
+## Who leads a group and what it is doing, for those who give orders by hand: `is`, `owner`, `id` (of its order), `went`, and
+## `order`, the one under way as in the scenario, or {}.
+func about_group(n: String) -> Dictionary:
+	var state: Dictionary = _m.groups.get(n, {})
+	if state.is_empty():
+		return {}
+	var busy: bool = state["is"] == "here" and int(state.order) > 0 and state.went == ""
+	return {"is": state["is"], "owner": state.owner, "id": int(state.order), "went": state.went, "order": state.get("current", {}).duplicate(true) if busy else {},
+		"players": state.get("players", s.groups[n].get("players"))}
+
+
+## Where the open goals are: `side` it belongs to, and `place` or `group`.
+func open_aims() -> Array:
+	var out := []
+	for n in _m.goals:
+		var g: Dictionary = s.goals[n]
+		if _m.goals[n].state == "open" and (g.has("place") or g.get("do") == "destroy" and g.has("group")):
+			out.append({"side": _side_of_goal(n), "do": g["do"]}.merged({"place": g.place} if g.has("place") else {"group": g.group}))
+	return out
+
+
+# A player gave a group an order of their own, so it is theirs now. That isn't the end of a story's order: they
+# neither arrived nor gave up.
+func _taken(n: String) -> void:
+	if not _m.groups.has(n) or _m.groups[n]["is"] != "here":
+		return
+	var state: Dictionary = _m.groups[n]
+	_note("", "", "A player leads \"%s\" now." % n)
+	state.owner = "player"
+	state["aim"] = ""
+	state.order = 0
+	state.went = ""
+	state["current"] = {}
+	_m.left[_own_side(s.groups[n].side)].led = true
+	_wake("group " + n)
 
 
 func _order_is_over(id: String, message: Dictionary) -> void:
@@ -477,7 +521,10 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 			_m.groups[n]["warned"] = true
 			_wake("warned " + n)
 	elif order.m == "order":
-		if _m.groups[n].order == int(id):
+		if _m.groups[n].order == int(id) and (message.get("why") == "replaced" or _m.groups[n]["is"] != "here"):
+			_m.groups[n].order = 0           # somebody else leads them now, or they were taken away: they didn't give up
+			_wake("group " + n)
+		elif _m.groups[n].order == int(id):
 			_m.groups[n].went = ("stopped" if order["do"] == "stop" else "done") if good else "failed"       # a stop is no arrival
 			_wake("group " + n)
 		for run in _m.runs:
@@ -546,11 +593,18 @@ func _give_to_player(n: String) -> void:
 			seat = ""
 		else:
 			seat = next
-	if seat == "":
+	if seat == "" and s.groups[n].get("seat", "") == "" and _players_may(n):
+		_own(n, "player")                  # nobody's in particular, so everybody's on this side
+	elif seat == "":
 		_own(n, "ai")
 		_m.groups[n].owner = "player"      # goes back to the player when someone takes the seat
 	else:
 		_own(n, "player", "", seat)
+
+
+# Whether players may lead this group although it says nothing about whose it is.
+func _players_may(n: String) -> bool:
+	return _m.groups[n].get("players", s.groups[n].get("players")) == true and s.sides[s.groups[n].side].get("led_by") == "players"
 
 
 # --- Orders to the game layer
@@ -1174,6 +1228,15 @@ func _step_owner(run, step) -> void:
 		_give_to_player(step.owner)
 	else:
 		_own(step.owner, step.to, step.get("place", ""))
+
+
+func _step_may_lead(run, step) -> void:
+	var state: Dictionary = _m.groups[step.may_lead]
+	if state["is"] != "here":
+		_note(run.event, "may_lead", "\"%s\" isn't on the field." % step.may_lead)
+		return
+	state["players"] = step.on
+	_order({"m": "may_lead", "group": step.may_lead, "on": step.on})
 
 
 func _step_remove(_run, step) -> void:
@@ -2187,6 +2250,8 @@ func _side_inside(side: String, place: String) -> int:
 
 
 func _person(n: String):
+	if s.get("people", {}).get(n, {}).has("gone"):          # died in an earlier mission of the campaign
+		return "dead"
 	return _ask_fact("person " + n, func(): return facts.person(n))
 
 
@@ -2445,6 +2510,8 @@ func _own_side(side: String) -> String:
 
 
 func _open(n: String) -> void:
+	if s.goals[n].do == "keep_alive" and s.get("people", {}).get(s.goals[n].get("person", ""), {}).has("gone"):
+		return
 	_m.goals[n].state = "open"
 	_wake("goal " + n)
 	_m.goals[n].since = _m.t

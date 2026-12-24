@@ -89,6 +89,25 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
 - A change among 200 triggers took 3 to 18 ms on a slow computer.
 
+## Orders, and who leads whom
+
+`gods_eye/control.gd`. It says everything in steps of the story (`order`, `owner`, `may_lead`) through `mode.story.do`, so the engine always knows who leads a group.
+
+- **The last word counts.** A player's order goes before the story's, a trigger's and the AI's, and it ends the queue of the host. The exception is a group with the box "players can't command this" ticked (`players` is `false`): nobody can choose it, and an order that comes anyway is taken back.
+- **On loan.** When the host orders a group that a player leads, the story leads it meanwhile (`lent` in `battle.gd`), the player can still choose it, and it goes back to them once the orders are done. After `hold` it stays, because holding has no end.
+- **The queue** is ours, not the engine's. The next order goes out when the engine says that the last one has arrived. One that fails is passed over and the host is told. A trigger's new order ends the queue. `patrol` without an end lets nothing follow it. `wait` works only in a queue.
+- **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
+- **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host ordered by hand, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
+- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
+- `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
+- What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
+
+How a player's order is noticed: `game/reins.gd` reads what each unit was last told, `_listen_to_players` in `battle.gd` compares. Groups chosen on this computer and those the AI leads are looked at in every frame, the rest in turn, within 0.1 ms. This comes before the AI's next thought, or the AI would send them elsewhere first. On a joined computer `keep_off` takes out of the selection what that player may not lead; the numbers come from the host (`not_theirs`).
+
+In a normal skirmish every squad and vehicle has a group of its own. On a side with people the AI works the same way there. A side without people has the game's own general, so `to_ai` only hands the group back to it, and an aim changes nothing.
+
+`dev/tests/gods_eye_control.gd` tries it with the real story engine and a made-up battle.
+
 ## The 3D view
 
 `game/live_view.gd` shows the real battle through a camera of its own. It says what the hand did, and the screen decides what that means, so it never changes the battle.

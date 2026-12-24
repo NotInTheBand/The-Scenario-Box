@@ -39,7 +39,7 @@ const NEEDS := {
 	"modes/sandbox_hand.gd": ["setup", "squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
 	"ai/field_general.gd": ["setup_group", "idle_step", "storm_at"],
-	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints"],
+	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints", "player"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
 	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "has_orders", "stop", "cancel_orders"],
@@ -56,7 +56,7 @@ const NEEDS := {
 	"weapons/heavy_artillery_shell.gd": ["launch"],
 }
 const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu", "_quit_to_tester_menu", "_spawn_round",
-	"sandbox_hold", "net_forfeit", "register_smoke"]
+	"sandbox_hold", "net_forfeit", "register_smoke", "human_team"]
 ## What only a skirmish needs that we take over.
 const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
 const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team", "spawn_helicopter"]
@@ -257,6 +257,10 @@ func foreign_battle() -> bool:
 func only_shown() -> bool:
 	var net := script("core/net.gd")
 	return net != null and net.has_method("is_client") and net.is_client()
+
+
+func led_by_people(team: int) -> bool:
+	return game().human_team(team)
 
 
 ## From now on we may place and lead units in the battle that runs. It goes on as it is.
@@ -698,10 +702,10 @@ func remove(units: Array) -> void:
 
 
 ## Leaves only what the player may lead in their selection.
-func only_select(may: Callable) -> void:
+func only_select(may: Callable) -> bool:
 	var c = game().command
 	if not is_instance_valid(c):
-		return
+		return false
 	var men: Array = c.selected_men.duplicate()
 	var sq = c.selected_squad()
 	if is_instance_valid(sq):
@@ -711,6 +715,8 @@ func only_select(may: Callable) -> void:
 	var keep_hulls := hulls.filter(func(v): return is_instance_valid(v) and may.call(v))
 	if keep_men.size() < men.size() or keep_hulls.size() < hulls.size():
 		c.select_units(keep_men, keep_hulls, false)
+		return keep_men.is_empty() and keep_hulls.is_empty()
+	return false
 
 
 # --- Orders ------------------------------------------------------------------------------------
@@ -809,7 +815,14 @@ func to_ai(units: Array, team: int, at: Vector3) -> Node:
 			hulls.append(u)
 	general.setup_group(game(), team, men, hulls, at)
 	_generals.append(general)
+	_led_by_people(units, false)
 	return general
+
+
+# The game lets squads that a person leads wait for that person in some things: getting out of a vehicle, for example.
+func _led_by_people(units: Array, on: bool) -> void:
+	for sq in squads_of(able(units)):
+		sq.player = on and game().human_team(sq.team)
 
 
 ## Takes a group back. The AI has made squads of its own, so they get fresh ones.
@@ -857,6 +870,7 @@ func leave_ai(general, units: Array) -> void:
 	_generals.erase(general)
 	if is_instance_valid(general):
 		general.queue_free()
+	_led_by_people(units, true)
 	for u in able(units):
 		if not is_man(u):
 			script("core/squad_book.gd").detach_hull(game(), u)

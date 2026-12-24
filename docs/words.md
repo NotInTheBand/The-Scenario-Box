@@ -1131,6 +1131,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | `owner` | group | The group. |
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
 | `place`? | place | For the AI: what it should take. |
+| `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
 
 ```json
 {"owner": "column", "to": "ai", "place": "bridge"}
@@ -1139,7 +1140,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 owner("column", "ai", "bridge")
 ```
 
-- **Not:** `player` for a group without a seat. **But:** Give the group a `seat` first, and start it with `"owner": "story"`.
+- **Not:** `player` for a group without a seat. **But:** Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
 
 #### `may_lead`
 

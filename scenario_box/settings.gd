@@ -13,6 +13,7 @@ const KNOWN := {
 	"contrast": {"first": false},
 	"calm": {"first": false},                                         # nothing fades, glides or types itself
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
+	"difficulty": {"first": "normal", "of": ["easy", "normal", "hard"]},      # picked last, beside Play
 	"voices": {"first": 100, "least": 0, "most": 100},                # percent
 	"music": {"first": 70, "least": 0, "most": 100},
 	"subtitles": {"first": true},

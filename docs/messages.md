@@ -92,6 +92,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet), perhaps `place` (or `at` with `radius`) instead of the group's own place | They are on the field. The engine then gives their first order as a message of its own. It may send a group again whose people have all fallen or were removed: then new ones stand there, and its numbers at the start are theirs |
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
 | `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat` | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
+| `may_lead` | `group`, `on` | Players may choose this group from now on, or not |
 | `remove` | `group` | Gone, without counting as dead |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
@@ -99,7 +100,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `resupply` | `who`: a person, a group or a side | At least one of them is there |
 | `revive` | `who`: a person, a group or a side | At least one of them got up |
-| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
+| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 
 | `do` | Done when |
@@ -129,9 +130,10 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | --- | --- | --- |
 | `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
 | `done` | `id` | See above |
-| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | `"replaced"` isn't giving up: neither `arrived` nor `gave_up` comes true with it |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
-| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
+| `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 
@@ -163,14 +165,23 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 
 From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. `to` is a side, a seat or `"everyone"`, and the same person can have one sign for each. Without `to` it is for the player at this computer. `soldier` is the number the game gave this man, which is the same on every computer in a match. Where they are, the screens ask in every frame with `where("person", who)`, which `begin_scenario` gets.
 
+Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `eye` | `on`, `used` | The host is in Gods Eye View now, and has changed something in this battle |
+| `reins` | `men`, `vehicles`: numbers in short, such as `"12-19,40"` | What this player can't lead now. For the game layer of a guest, never shown |
+
+`line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
+
 ## Screens to engine: what a player does
 
 | `m` | Also in it | |
 | --- | --- | --- |
 | `answer` | `ask`, `choice`, `seat` | Only the first answer of a seat counts, and only while the question is open |
 | `pace` | `times` | From the settings of whoever runs the story: how much longer lines, title cards and questions stay than the maker thought, from 1 to 5. It counts from the next one on |
-| `call` | `call`, `seat` | The player calls for it. Only counts while it is `"ready"` for this seat. The answer is a new `call` message; without one for 3 seconds the button works again |
 | `look_at` | `spot` | Only for `main.gd`, on this player's own computer: turn the view there. The engine never hears of it |
+| `call` | `call`, `seat` | The player calls for it. Only counts while it is `"ready"` for this seat. The answer is a new `call` message; without one for 3 seconds the button works again |
 | `skip` | `talk`, `line`, `seat` | Alone, the talk moves on. With others, only the player's own screen hides it, and nothing is sent |
 
 ## Screens and game layer: around the battle
@@ -179,7 +190,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word), and for tests `stage`, `seed`, `test`. From the editor also `reader`: the open scenario, already checked, because it may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. From the editor also `reader`: the open scenario, already checked, because it may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
@@ -189,6 +200,7 @@ The engine has no part in these.
 | `tips` | `on`: whether the player wants to see the lines about our mod manager ([manager.md](manager.md)) | | |
 | `keep` | `pack`, `on`: a scenario that came from another player stays, or no longer | | The page is shown anew |
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |
+| `keep_work` | The host wants to keep what they changed in Gods Eye View as a scenario, offered on the closing screen | `kept` | `good`, and `text` in plain words: under which name, or why not |
 | `put_back` | The player wants the copy of the saved war back, offered on the closing screen | `war_back` | `good`, and `text` in plain words: whether it worked, and where the copy is if not |
 
 `problem` also names `pack` and `scenario`, so that the page can show it in the right place. With `found` the files are wrong and Play is off. Without it the start failed only this once: the reason stands under "It didn't start" and Play stays on.
@@ -197,7 +209,9 @@ The screens turn `loading` with `players`, `works` or `placing` into a line at t
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
-To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well.
+To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
+
+If the host changed the battle in Gods Eye View, `end` also has `above`: what they did, as lines with the minute. Everybody gets those. `keep` is only for the host's own screen, and puts the button for `keep_work` there.
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 

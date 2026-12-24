@@ -685,7 +685,8 @@ A group is one or more units that you name and order together. Every group has o
 | `ai` | The game's AI leads it towards the `place` you name |
 | `frozen` | Stands in the open, notices nobody and doesn't shoot back |
 
-- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued and ambushes are sprung. A group without a seat can't be handed to a player.
+- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued.
+- **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
 - **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
@@ -796,7 +797,7 @@ Write at least these: the player does well, each ending, each answer, nobody ans
 
 ## Chapters, own steps, briefings and campaigns
 
-A first mission needs none of these. They can be written and checked. Ask your person whether their version of the Box already plays them.
+A first mission needs none of these.
 
 **Stages** are chapters. An event with a `stage` only listens during it. The first one is where the mission begins:
 
@@ -845,7 +846,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. `if_dead` is `gone`, `wounded` or `replaced`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 
@@ -857,6 +858,8 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `tried_with` | Numbers of players it was really played with, such as `[1, 2]`. Empty until then |
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
+| `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
+| `gods_eye` | `"no"` keeps the host from changing the running battle from above, a list such as `["units", "messages"]` allows only that. Leave it out unless the mission needs it |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -867,7 +870,7 @@ These hold named entries, each with:
 | `sides` | `led_by`, `name` |
 | `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
-| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
+| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with`, `players` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
@@ -906,6 +909,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
 - **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
+- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`. No goal may need it.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -993,6 +997,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
 - **`fire`** (place, `size`? (size), `for`? (time)) Artillery on the place, for 20 seconds unless you say otherwise. `fire("bridge", { seconds = 30 })`
@@ -1156,6 +1161,35 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
 
+### Gods Eye View
+
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+
+| Part | What the host can do with it |
+| --- | --- |
+| `units` | Bring in soldiers and vehicles, move them, heal them, take them away |
+| `control` | Give orders to every unit, decide who leads it, and let the AI lead a side |
+| `triggers` | Add events to the running mission, and start or stop them |
+| `effects` | Shells, smoke, fire and explosions |
+| `messages` | Messages, goals and marks for the players |
+
+An example: `"gods_eye": ["units", "messages"]`
+
+### Difficulty
+
+The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `"difficulty": "none"` leaves only that one, and so do players on both sides.
+
+| Level | Meaning | What it changes by itself |
+| --- | --- | --- |
+| `easy` | Our side takes more, and the enemy shoots worse and reacts later | `{"ours": {"health": 130, "nerve": 130}, "theirs": {"accuracy": 75, "reaction": 75}}` |
+| `normal` | The battle as its maker built it | Nothing, ever |
+| `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
+
+An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}}`
+
+- A value of your own can't be called `difficulty`, and no step can change it.
+- `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
+
 ### Short lists
 
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
@@ -1165,7 +1199,7 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 
 ### Limits
 
-At most: file kb 2048, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

@@ -7,6 +7,7 @@ extends CanvasLayer
 ##   minutes, players   numbers of minutes and of the players it was tried with, may be missing
 ##   picture            Texture2D, or missing: then a sketch is drawn from `plan` (see plan.gd)
 ##   mods               names of other mods it needs
+##   levels             ["easy", "normal", "hard"], or empty if there is only one
 ##   problems           why it can't be played; empty when it can
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
@@ -17,6 +18,8 @@ extends CanvasLayer
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
 signal play(pack: String, scenario: String)
+## "easy", "normal" or "hard"
+signal level_picked(to: String)
 signal closed
 ## The player wants to make a scenario of their own.
 signal build
@@ -38,6 +41,8 @@ var tips: RefCounted
 var entries := []
 ## Shown instead of Play when nothing can be started at all, for example after an update of the game.
 var blocked := ""
+
+var level := "normal"        # the difficulty picked last
 
 var _root: Control
 var _list: VBoxContainer
@@ -445,8 +450,28 @@ func _sheet(entry: Dictionary) -> Control:
 	go.disabled = blocked != "" or not problems.is_empty()
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go.pressed.connect(_play)
+	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
+		foot.add_child(_levels(entry.levels))
 	foot.add_child(go)
 	return sheet
+
+
+# How difficult it will be, beside Play. What it means stands below.
+func _levels(levels: Array) -> Control:
+	var both: VBoxContainer = look.column(6)
+	both.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var help: Label = look.paragraph("", 2, 13, look.FAINT)
+	var tell := func() -> void:
+		help.text = look.say("level.%s_help" % level)
+	var chips: HFlowContainer = look.levels(levels, level, func(to: String) -> void:
+		level = to
+		tell.call()
+		level_picked.emit(to))
+	chips.custom_minimum_size.x = look.px(330)
+	tell.call()
+	both.add_child(chips)
+	both.add_child(help)
+	return both
 
 
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
@@ -456,6 +481,8 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 		return
 	if progress.has("best"):
 		into.add_child(look.label(look.say("page.best", {time = look.clock(progress.best)}), 15, look.INK))
+	if progress.get("level", "") in ["easy", "normal", "hard"]:
+		into.add_child(look.label(look.say("page.won_on", {level = look.say("level." + progress.level)}), 15, look.INK))
 	into.add_child(look.label(look.say("page.played_once" if int(progress.times) == 1 else "page.played", {count = int(progress.times)}), 15, look.INK))
 	var endings: Array = progress.get("endings", [])
 	if endings.size() > 1:

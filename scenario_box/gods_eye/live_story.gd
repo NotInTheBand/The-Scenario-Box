@@ -21,6 +21,7 @@ var _engine = null               # the battle that `_raw` belongs to
 var _raw := {}                   # the scenario as a file, with everything that was added
 var _source                      # the reader of the pack
 var _name := ""
+var _before = null               # mistakes that the scenario had by itself, worked out when they matter
 var _brought := {}               # event -> {part: names} of what came with it and goes with it
 var _count := 0
 var _tell
@@ -371,6 +372,7 @@ func _is_ready() -> bool:
 		_name = from[1]
 		_raw = _source.scenarios[_name].duplicate(true)
 		_brought = {}
+		_before = null
 		_told = {}
 	if battle.is_adopted():
 		_take_in()
@@ -465,14 +467,20 @@ func _reader_for(s: Dictionary) -> RefCounted:
 
 ## What is wrong with it that wasn't wrong before, in words for the host, or "".
 func _mistake(reader) -> String:
+	for f in _mistakes(reader):
+		# A skirmish that was taken over has no ending of ours, for example. That's no reason to refuse a change.
+		if _before == null:
+			_before = _mistakes(_reader_for(_raw)).map(func(x): return [x.where, x.text])
+		if not [f.where, f.text] in _before:
+			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+	return ""
+
+
+func _mistakes(reader) -> Array:
 	var checker = load_part.call("format/checker.gd").new()
 	checker.setup(reader, load_part)
 	checker.check()
-	for f in checker.stops(_name):
-		# A skirmish that we took over ends by the game's own rules, so nothing in it has to.
-		if f.file == "scenarios/%s.json" % _name and not (f.where == "goals" and battle.is_adopted()):
-			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
-	return ""
+	return checker.stops(_name).filter(func(f): return f.file == "scenarios/%s.json" % _name)
 
 
 # Points become places with a name. [the same entry with these names, the places]

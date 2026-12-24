@@ -16,12 +16,14 @@ const LIST := {
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
 	"heal": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
 	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
-	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?"}},
+	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},
 	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
 	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null", "with": "entries?"}},
@@ -45,7 +47,7 @@ const ENTRIES := {"groups": "units", "places": "", "goals": "triggers", "talks":
 const STEPS := {
 	"explode": "effects", "fire": "effects", "smoke": "effects",
 	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages",
-	"order": "control", "owner": "control", "resume": "control", "warn": "control",
+	"order": "control", "owner": "control", "may_lead": "control", "resume": "control", "warn": "control",
 	"send": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
 }
 

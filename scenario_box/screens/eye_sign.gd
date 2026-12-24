@@ -123,7 +123,8 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		line.add_child(drawn)
 		line.add_child(look.label(look.say("eye_sign.on", {"host": host}), 14, look.INK, 560))
 	else:
-		pane.custom_minimum_size.x = 560
+		# Wider with large text, so that what is said meanwhile still has room below it.
+		pane.custom_minimum_size.x = 560 * (1.0 + (look.big - 1.0) * 0.6)
 		var all: VBoxContainer = look.column()
 		pane.add_child(all)
 		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))

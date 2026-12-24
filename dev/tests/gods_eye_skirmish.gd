@@ -22,6 +22,8 @@ class Normal extends RefCounted:
 	func about_lobby() -> Dictionary: return about if id != 0 else {}
 	func battle() -> String: return runs
 	func only_shown() -> bool: return shown
+	var on_page := {}
+	func page() -> Dictionary: return on_page
 	func one_window(yes: bool) -> void: one = yes
 	func let_go() -> void: one = false
 	var said := []
@@ -38,12 +40,26 @@ class Se extends RefCounted:
 	func is_online_mp() -> bool: return online
 
 
+# DefiladeSE since 1.3.0: whoever plays alone can choose where battles run, for all mods or for one.
+class NewSe extends Se:
+	var mode := "auto"
+	var game_has_it := true
+	var own := {}
+	var works := []                      # say so in their mod.json
+	var mods := {}
+	func get_battle_process_mode() -> String: return mode
+	func set_battle_process_mode(m: String) -> void: mode = m
+	func get_mod_battle_process_override(id: String) -> String: return own.get(id, "")
+	func set_mod_battle_process_override(id: String, x: String) -> void: own[id] = x
+	func get_mods_needing_one_process() -> Array:
+		return mods.keys().filter(func(id): return own.get(id, "") == "one" or own.get(id, "") == "" and not id in works)
+	func get_game_split_default() -> bool: return game_has_it
+	func two() -> bool: return mode == "two" or mode == "auto" and get_mods_needing_one_process().is_empty()
+
+
 # DefiladeSE. With `asks` there is a manager behind it, which answers as docs/gods-eye.md says.
-class NewApi extends Api:
-	func get_battle_process_mode() -> String: return "auto"
-
-
 class Api extends RefCounted:
+	var mod_id := "scenario_box"
 	var se := Se.new()
 	var allowed := false
 	var asks := true
@@ -84,6 +100,7 @@ var mode_: Mode
 
 func _initialize() -> void:
 	alone()
+	before()
 	asked()
 	on_the_way()
 	long_words()
@@ -107,6 +124,7 @@ func anew() -> void:
 	s.setup(mode, api)
 	normal = Normal.new()
 	s.normal = normal
+	s.solo.normal = normal
 	s.works = true
 	mode_ = mode
 
@@ -125,8 +143,73 @@ func alone() -> void:
 	check(api.sent.is_empty() and s.look().place == "battle", "and nothing is sent")
 	normal.shown = true
 	check(s.is_here() and s.why() == s.WHY.second, "in a second program it says what to do")
-	s._api = NewApi.new()
-	check(s.why() == s.WHY.second_mode, "with the names that DefiladeSE uses since 1.3.0")
+	check(s.is_far() and s.look_far() == {"place": "far", "state": "far_old", "names": "", "can": false}, "and the card, too")
+	api.se = NewSe.new()
+	check(s.why() == s.WHY.second_mode and s.look_far().can, "since DefiladeSE 1.3.0 it can be chosen")
+	api.se.online = true
+	check(not s.is_far(), "in a match with others that card has no place")
+
+
+# Where a skirmish alone is going to run, and the choice about it.
+func before() -> void:
+	anew()
+	var kept := {}
+	s.solo.settings = Settings.new()
+	s.solo.settings.kept = kept
+	check(s.look().place == "", "nothing on other pages")
+	normal.on_page = {"second": false, "always_here": false, "sides": 2}
+	check(s.look() == {"state": "window", "names": "", "can": false, "place": "menu"}, "an older DefiladeSE: it works, and there is nothing to choose")
+	normal.on_page.second = true
+	check(s.look().state == "second_old", "or it doesn't, and F9 is named")
+	var se := NewSe.new()
+	api.se = se
+	se.mods = {"scenario_box": {"manifest": {"name": "The Scenario Box"}, "dir": "res://scenario_box"}}
+	var now := func() -> Dictionary:
+		normal.on_page.second = se.two()
+		return s.look()
+	check(now.call().state == "window" and s.look().can, "1.3.0 with the Box: it works without a choice")
+	s.choose(false)
+	check(now.call().state == "second" and se.own.scenario_box == "works" and se.mode == "auto", "one click: the second program")
+	s.choose(true)
+	check(now.call().state == "window" and se.own.scenario_box == "one", "one click: back again")
+	se.mode = "two"
+	check(now.call().state == "second", "\"Always two\" under F9 goes over everything, and the page says so")
+	s.choose(true)
+	check(now.call().state == "window" and se.mode == "auto" and kept.eye_solo_two, "one click is still enough")
+	s.choose(false)
+	check(now.call().state == "second" and se.mode == "two" and not kept.eye_solo_two, "and the way back gives \"Always two\" back")
+	se.mode = "one"
+	se.own = {}
+	check(now.call().state == "window", "\"Always one\"")
+	s.choose(false)
+	check(now.call().state == "second" and se.mode == "auto", "from there, too")
+	se.mods.merge({"b": {"manifest": {"name": "Big Guns"}}, "c": {"manifest": 5}, "d": 7, "e": {}})
+	check(now.call() == {"state": "held", "names": "Big Guns, c, d (+1)", "can": true, "place": "menu"}, "other mods that keep it here are named, whatever they say about themselves")
+	check(se.own.keys() == ["scenario_box"], "and nothing is decided for them")
+	s.choose(true)
+	check(now.call().state == "window", "from there the click means to keep Gods Eye View")
+	se.mods = {"scenario_box": {}, "pack": {"manifest": {"entry": "none.gd"}, "dir": ProjectSettings.globalize_path("res://dev/tests/night_bridge")}, "own_script": {"manifest": {"entry": "../story.gd"}, "dir": ProjectSettings.globalize_path("res://dev/tests/night_bridge")}}
+	s.choose(false)
+	check(se.own.get("pack") == "works" and not se.own.has("own_script"), "a scenario that is only data doesn't stand in the way")
+	normal.on_page.merge({"always_here": true, "second": true}, true)
+	check(s.look().state == "window" and not s.look().can, "a kind of battle that always runs in the window")
+	normal.on_page.merge({"always_here": false, "sides": 3}, true)
+	check(s.look().state == "three", "three sides")
+	normal.on_page.sides = 2
+	s.works = false
+	check(s.look().state == "changed", "the game has changed")
+	s.works = true
+	se.game_has_it = false
+	normal.on_page.second = false
+	var was := se.own.duplicate()
+	s.choose(true)
+	check(not s.look().can and se.own == was, "a game without a second program: nothing to choose, nothing changed")
+
+
+class Settings extends RefCounted:
+	var kept := {}
+	func value(k: String): return kept.get(k, false)
+	func put(k: String, x) -> void: kept[k] = x
 
 
 func asked() -> void:
@@ -280,6 +363,13 @@ func card() -> void:
 		check(texts(c).all(func(t): return not "eye." in t.to_lower() and not "{" in t), "words for \"%s\"" % state)
 	c.show_state({"place": "", "wanted": false, "state": "", "yes": 0, "all": 0})
 	check(not c.is_open() and not c.is_there(), "it goes with the lobby")
+	for state in ["window", "held", "second", "second_old", "three", "changed"]:
+		c.show_state({"place": "menu", "state": state, "names": "Big Guns", "can": true})
+		check(texts(c).all(func(t): return not "eye." in t.to_lower() and not "{" in t), "words before a skirmish: %s" % state)
+	for state in ["far", "far_old"]:
+		c.show_state({"place": ""})
+		c.tell({"place": "far", "state": state, "names": "", "can": state == "far"})
+		check(texts(c).all(func(t): return not "eye." in t.to_lower() and not "{" in t), "words in the battle: %s" % state)
 	c.free()
 
 

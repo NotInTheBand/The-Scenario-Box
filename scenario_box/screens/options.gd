@@ -52,9 +52,21 @@ func fill(at := "") -> void:
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
+	# Large text needs more room than a small window has, so the rows can scroll.
+	var rolls: ScrollContainer = look.scroll()
+	var rows: VBoxContainer = look.column(18)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rolls.add_child(rows)
+	all.add_child(rolls)
 	for row in ROWS:
 		if not row.get("hidden", false):
-			all.add_child(_row(row))
+			rows.add_child(_row(row))
+	var fit := func() -> void:
+		var others: float = pane.get_combined_minimum_size().y - rolls.custom_minimum_size.y
+		rolls.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y, maxf(120, get_viewport().get_visible_rect().size.y - 80 - others))
+	rows.minimum_size_changed.connect(fit)
+	rows.resized.connect(fit)
+	fit.call()
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)

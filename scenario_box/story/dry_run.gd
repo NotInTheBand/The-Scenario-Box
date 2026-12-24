@@ -37,6 +37,7 @@ var _end := 0.0
 var _travel := 30.0
 var _answers := {}
 var _words: Callable
+var _seats := {}             # seat -> who has it
 var _brought := []          # names of the values that the plan says are remembered from before
 
 
@@ -186,6 +187,7 @@ func begin(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dicti
 	_travel = _seconds(plan.get("travel", "0:30"))
 	_answers = plan.get("answers", {})
 	_words = words
+	_seats = seats
 	expected = plan.get("expect", {})
 
 
@@ -396,6 +398,19 @@ func _spot(place, first := false) -> Array:
 func _where(n: String) -> Array:
 	var on: String = groups[n]["in"]
 	return groups[on].at if on != "" and groups.has(on) else groups[n].at
+
+
+## What a player could call for at this moment: [{event, text}, ...].
+func calls() -> Array:
+	var out := []
+	for c in engine.picture():
+		if c.m != "call" or c.state != "ready":
+			continue
+		for seat in s.get("seats", {}):
+			if _seats.get(seat) == "player" and c.to in [seat, s.seats[seat].side, "everyone"]:
+				out.append({"event": c.call, "text": engine.filled(_words.call(c.text), c.get("with", {}))})
+				break
+	return out
 
 
 func _happens(x: Dictionary) -> void:

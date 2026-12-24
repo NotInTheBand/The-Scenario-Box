@@ -61,6 +61,7 @@ func _second_half() -> void:
 	await _unit_types()
 	await _posts_and_orders()
 	await _dry_run()
+	await _dry_calls()
 	await _rest_of_the_format()
 	# These begin other missions, so nothing that counts on this one comes after them.
 	await _beginnings()
@@ -2922,6 +2923,36 @@ func _dry_run() -> void:
 	await t.key(KEY_ESCAPE)
 	w.tests.drop("riker_falls")
 	ok("a test that is deleted is gone from the pack", not FileAccess.file_exists(file))
+
+
+## What a player can call for has a button while it can be pressed, also a second time after its rest.
+func _dry_calls() -> void:
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s.events["smoke"] = {"name": "Smoke falls", "when": {"called": "Smoke on the bridge"}, "repeat": {"rest": "0:10", "most": 2}, "do": [{"card": "Smoke!"}]}
+	w.work_on(s, false)
+	await t._wait(0.6)
+	var errors: Array = w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+	ok("the mission with a call has no mistake %s" % [errors], errors.is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	var there := func() -> bool: return t.button("Smoke on the bridge") != null
+	dry.go_to(2.0)
+	ok("a call has a button", await _until(there))
+	await t.shot("70-dry-call")
+	await t.push("Smoke on the bridge")
+	ok("which sets off its trigger", await _until(func() -> bool: return "Smoke falls" in _titles()))
+	ok("and goes into the plan", dry.plan.then.size() == 1 and dry.plan.then[0].get("call") == "smoke")
+	ok("while it rests there is no button", await _until(func() -> bool: return not dry.is_working() and not there.call()))
+	dry.go_to(dry.run.t + 12.0)
+	ok("then it comes back", await _until(there))
+	await t.push("Smoke on the bridge")
+	ok("and works again", await _until(func() -> bool: return _titles().count("Smoke falls") == 2))
+	dry.go_to(dry.run.t + 15.0)
+	ok("after the last time it is gone for good", await _until(func() -> bool: return not dry.is_working() and dry._calls.is_empty()) and not there.call())
+	await t.key(KEY_ESCAPE)
 
 
 func await_next(dry: Control) -> bool:

@@ -26,7 +26,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 - What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
 - `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
-- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download.
+- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download, up to 8 MB of `.json` for the whole pack.
 
 ## Rules for names, texts and times
 

@@ -235,7 +235,7 @@ func _folders() -> Array:
 	var mods: Dictionary = api.get_se().mods
 	for id in mods:
 		if id != api.mod_id:
-			out.append({"folder": mods[id].dir, "name": str(mods[id].manifest.get("name", id))})
+			out.append({"folder": mods[id].dir, "name": str(mods[id].manifest.get("name", id)).left(100)})
 	return out + _new_packs(mods)
 
 
@@ -250,12 +250,11 @@ func _new_packs(mods: Dictionary) -> Array:
 			var folder: String = str(place).path_join(n)
 			if not FileAccess.file_exists(folder.path_join("pack.json")) or not FileAccess.file_exists(folder.path_join("mod.json")):
 				continue
-			var json := JSON.new()
-			var mod = json.data if json.parse(FileAccess.get_file_as_string(folder.path_join("mod.json"))) == OK else null
-			if not mod is Dictionary or str(mod.get("id", n)) in known or FileAccess.file_exists(folder.path_join(str(mod.get("entry", "main.gd")))):
+			var mod: Dictionary = library.mod_in(folder)
+			if mod.is_empty() or str(mod.get("id", n)) in known or FileAccess.file_exists(folder.path_join(str(mod.get("entry", "main.gd")))):
 				continue
 			known.append(str(mod.get("id", n)))
-			out.append({"folder": folder, "name": str(mod.get("name", n))})
+			out.append({"folder": folder, "name": str(mod.get("name", n)).left(100)})
 	return out
 
 
@@ -288,8 +287,7 @@ func _received_as(folder: String) -> Dictionary:
 
 
 func _name_of(folder: String, otherwise: String) -> String:
-	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json")))
-	return str(mod.get("name", otherwise)) if mod is Dictionary else otherwise
+	return str(library.mod_in(folder).get("name", otherwise)).left(100)
 
 
 # --- Messages ----------------------------------------------------------------------------------

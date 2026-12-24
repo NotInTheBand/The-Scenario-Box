@@ -466,6 +466,26 @@ func test_hidden_letters_and_long_texts() -> void:
 		same(opened(to)[1].errors(), 1, "text " + text.left(10))
 
 
+## What looks right to the checker and does something else in the battle.
+func test_small_ways_past_the_checker() -> void:
+	for value in ["=1 + 1", "$it", "=nonsense("]:
+		var o := opened(PACK)
+		var talk: Dictionary = o[0].scenarios.bridge.talks.values().filter(func(t): return t.has("then_ask"))[0]
+		for c in talk.then_ask.choices:
+			c["set"] = {o[0].scenarios.bridge["values"].keys()[0]: value}
+		o[0].found = []
+		check(not o[1].check(), "an answer that sets a value to %s" % value)
+	var script = load(HOME + "format/script.gd").new()
+	script.setup(words)
+	same(script.sum("=1e999"), {}, "a number without end")
+	check(not script.read("x = 1e999").found.is_empty(), "a number without end in a script")
+	catcher.errors.clear()          # Godot warns of such numbers itself
+	check(not script.sum("=1e9").is_empty(), "a large number")
+	var r = opened(PACK)[0]
+	check(not r.is_name("camp\n") and r.is_name("camp"), "a name that ends in a new line")
+	check(not opened(PACK)[1]._is_time("1:00\n"), "a time that ends in a new line")
+
+
 ## Damages the example in many ways. Whatever the checker lets through, the engine has to be able to play.
 func test_damaged_files_break_nothing() -> void:
 	damaged(PACK, "bridge", "hold", 1500)

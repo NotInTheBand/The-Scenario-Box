@@ -42,6 +42,7 @@ var _theirs := false                         # those of the scenario are shown a
 var _live := {}                              # name -> what changes in its row without building it anew
 var _add: Button
 var _spots := []                             # what the battle shows of the draft
+var _names_one := false                      # somebody without a name gets one
 var _writes_in := ""                         # the blank that the field for writing belongs to
 
 
@@ -87,7 +88,7 @@ func fill(picture: Dictionary) -> void:
 			rows[n] = [e.get("state"), e.get("name"), e.get("runs"), e.get("why", "") if _open.has(n) else ""]
 		now = [[_open.duplicate(), _theirs], rows, hand.chosen.duplicate()]
 	else:
-		now = [[draft.duplicate(true), _spot, _more, _asks, _why], picture.get("groups", {}).keys() if UNITS.has(_spot_kind) else [], picture.get("goals", {}).keys() if _spot_kind == "goal" else []]
+		now = [[draft.duplicate(true), _spot, _more, _asks, _why], picture.get("groups", {}).keys() if UNITS.has(_spot_kind) else [], picture.get("goals", {}).keys() if _spot_kind == "goal" else [], hand.chosen.duplicate() if _spot_kind == "person" else [], _names_one]
 	# What only the battle has changed waits until the mouse is let go. Otherwise the button under it would be another one.
 	if now != _built and not (_built != null and now[0] == _built[0] and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		_built = now
@@ -210,6 +211,7 @@ func _close_blank() -> void:
 	if _asks and hand.held.get("a") == "pick":
 		hand.take({})
 	_asks = false
+	_names_one = false
 	_spot = ""
 	_spot_kind = ""
 	_more = ""
@@ -517,6 +519,8 @@ func _name_of(kind: String, value) -> String:
 			return kit.group_name(value)
 		if kit.picture.get("sides", {}).has(value):
 			return kit.side_name(value)
+		if kind in ["person", "who"] and story != null and story.people().has(value):
+			return look.plain(story.people()[value].name, 40)
 		if kind == "goal":
 			return look.plain(kit.picture.get("goals", {}).get(value, {}).get("text", value), 40)
 		if kind == "place":
@@ -564,6 +568,13 @@ func _fill_options(to: VBoxContainer) -> void:
 	elif kind == "goal":
 		var goals: Dictionary = kit.picture.get("goals", {})
 		of = goals.keys().filter(func(g: String) -> bool: return not goals[g].get("state") in ["gone", "done", "failed"]).map(func(g: String) -> Array: return [g, _name_of("goal", g)])
+	elif kind == "person":
+		of = _people_here()
+		if of.is_empty() or _names_one:
+			return _name_somebody(to)
+		to.add_child(_choices(of.slice(0, MOST), now, _fill_blank))
+		to.add_child(_press_button(look.say("eye.trigger.name_one"), look.say("eye.trigger.name_one.tip"), "name_one", func() -> void: _names_one = true))
+		return
 	elif NAMED.has(kind) and story != null:
 		of = story.scenario().get(NAMED[kind], {}).keys().map(func(n: String) -> Array: return [n, _name_of(kind, n)])
 	elif kit.words_list.get(kind + "s") is Dictionary:
@@ -572,6 +583,29 @@ func _fill_options(to: VBoxContainer) -> void:
 		to.add_child(look.paragraph(look.say("eye.trigger.none_there"), 3, 13, look.WARN))
 		return
 	to.add_child(_choices(of.slice(0, MOST), now, _fill_blank))
+
+
+# Those of the story who stand on the field. A voice on the radio can't fall.
+func _people_here() -> Array:
+	var people: Dictionary = story.people() if story != null else {}
+	return people.keys().filter(func(n: String) -> bool: return people[n].here).map(func(n: String) -> Array: return [n, _name_of("person", n)])
+
+
+# Somebody of the chosen unit becomes a person of the story, whom a trigger can wait for.
+func _name_somebody(to: VBoxContainer) -> void:
+	var who: Array = hand.chosen.slice(0, 1)
+	if who.is_empty():
+		to.add_child(look.paragraph(look.say("eye.trigger.name_whom"), 4, 13, look.ACCENT))
+		return
+	to.add_child(look.paragraph(look.say("eye.trigger.name_in", {"who": kit.group_name(who[0])}), 3, 13, look.FAINT))
+	_written(to, "text", null, func(text: String) -> void:
+		_names_one = false
+		said.emit({"m": "act", "action": {"a": "person", "who": who, "name": text}})
+		var people: Dictionary = story.people() if story != null else {}
+		for n in people:
+			if people[n].here and people[n].name == text:
+				return _fill_blank(n)
+		fill(kit.picture))
 
 
 func _choices(of: Array, now, done: Callable) -> HFlowContainer:
@@ -629,6 +663,8 @@ func _unit_options(to: VBoxContainer, now, sides: bool) -> void:
 	var names: Array = hand.chosen.filter(func(n: String) -> bool: return groups.has(n))
 	for side in kit.picture.get("sides", {}):
 		names.append_array(kit.groups_of(side).filter(func(n: String) -> bool: return not n in names))
+	if _spot_kind == "who":
+		of.append_array(_people_here().slice(0, 12))
 	for n in names.slice(0, 12):
 		of.append([n, kit.group_name(n)])
 	to.add_child(_choices(of, now, _fill_blank))
@@ -655,7 +691,7 @@ func _kind_options(to: VBoxContainer, now) -> void:
 	to.add_child(_press_button(look.say("eye.trigger.that_is_all"), "", "that_is_all", _next_blank))
 
 
-func _written(to: VBoxContainer, kind: String, now) -> void:
+func _written(to: VBoxContainer, kind: String, now, then := _fill_blank) -> void:
 	var field: LineEdit = look.field(look.say("map.blank.write_%s" % ("number" if kind == "percent" else kind)), 200 if kind == "text" else 8)
 	field.add_theme_font_size_override("font_size", look.px(14))
 	field.text = str(now) if now != null else ""
@@ -669,7 +705,7 @@ func _written(to: VBoxContainer, kind: String, now) -> void:
 			wrong.show()
 		else:
 			get_viewport().gui_release_focus()
-			_fill_blank(value)
+			then.call(value)
 	field.text_submitted.connect(done)
 	to.add_child(field)
 	to.add_child(wrong)

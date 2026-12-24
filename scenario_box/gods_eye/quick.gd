@@ -32,6 +32,7 @@ const WHENS := {
 	"half": {"half": "who"},
 	"gone": {"gone": "who"},
 	"arrived": {"arrived": "who"},
+	"dead": {"dead": null},
 	"later": {"in": "1:00"},
 	"low_ammo": {"low_ammo": "who"},
 	"called": {"called": null},

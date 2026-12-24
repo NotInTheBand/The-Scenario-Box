@@ -323,7 +323,7 @@ func test_every_ready_made_one() -> void:
 		for spot in quick.missing(draft):
 			var at: PackedStringArray = spot.split(".")
 			var entry: Dictionary = draft.when if at[0] == "when" else draft.do[int(at[1])]
-			entry[at[-1]] = {"called": "Flare", "done": "take_bridge", "finish": "take_bridge", "card": "Hi", "say": "Hi", "goal": "Go", "from": "x"}.get(at[-1], [5, 5])
+			entry[at[-1]] = {"dead": "orlov", "called": "Flare", "done": "take_bridge", "finish": "take_bridge", "card": "Hi", "say": "Hi", "goal": "Go", "from": "x"}.get(at[-1], [5, 5])
 	for id in quick.READY:
 		var draft: Dictionary = quick.ready_one(id, about)
 		fill.call(draft)
@@ -403,3 +403,10 @@ func test_told_the_way_it_was_made() -> void:
 	var n: String = did.made[0]
 	check(o[0].scenario().events[n]["do"].size() == 2, "handed over first")
 	check(o[0].events()[n].then.begins_with("order") and not o[0].events()[n].then.contains("hand"), o[0].events()[n].then)
+
+
+func test_people_of_the_pack() -> void:
+	var o := begun()
+	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))
+	var did := act(o, {"a": "trigger", "event": {"when": {"dead": "orlov"}, "do": [{"card": "x"}]}})
+	check(did.ok and o[0].events()[did.made[0]].when == "Sgt. Orlov is dead", str(o[0].events().values()[-1].when))

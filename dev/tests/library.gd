@@ -256,7 +256,7 @@ func test_remarks_hide_no_mistakes() -> void:
 		same(checked(to).stops("bridge").is_empty(), before, "damage %d, good behind 600 remarks" % i)
 
 
-## Files made to keep the page busy. Each of these took from half a minute to hours.
+## Files made to keep the page busy. Before the limits, most of these took from twenty seconds to more than a minute.
 func test_hostile_packs_are_quick() -> void:
 	var list := func(n: int, what: Callable) -> Array: return range(n).map(what)
 	var named := func(n: int, what: Callable) -> Dictionary:

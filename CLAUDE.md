@@ -66,7 +66,7 @@ What to know before changing them:
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 - Remarks never push out a mistake: every file with an error keeps one in `found`, however full that is, because `stops` decides by it what the engine gets. `test_remarks_hide_no_mistakes` tries it.
-- In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took minutes to hours before that.
+- In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took more than a minute before that.
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 

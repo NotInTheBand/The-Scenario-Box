@@ -27,6 +27,7 @@ var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
 var _last_note = null
+var _brought := []          # names of the values that the plan says are remembered from before
 
 
 ## Checks the shape of a dry run. A list of what is wrong, empty if it can be played.
@@ -39,14 +40,14 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	var s_: Dictionary = scenarios[plan.scenario]
 	var people: Dictionary = everybody.merged(s_.get("people", {}))
 	for key in plan:
-		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "then", "answers", "expect", "note"]:
+		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "remember", "gone", "then", "answers", "expect", "note"]:
 			wrong.append("\"%s\" isn't known here." % str(key))
 	if plan.has("travel") and not is_time.call(plan.travel):
 		wrong.append("\"travel\" is a time, like \"0:30\".")
 	for key in ["minutes", "seed"]:
 		if plan.has(key) and not (plan[key] is float or plan[key] is int):
 			wrong.append("\"%s\" is a number." % key)
-	for key in ["answers", "expect", "seats", "chosen"]:
+	for key in ["answers", "expect", "seats", "chosen", "remember"]:
 		if plan.has(key) and not plan[key] is Dictionary:
 			wrong.append("\"%s\" has entries with names, inside { }." % key)
 			return wrong
@@ -60,6 +61,12 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append("chosen: no role lets anybody pick \"%s\"." % str(n))
 		elif not plan.chosen[n] is String or not offered[n].has(plan.chosen[n]):
 			wrong.append("chosen: \"%s\" can be \"%s\"." % [n, "\" or \"".join(offered[n].keys())])
+	if not plan.get("gone", []) is Array:
+		wrong.append("\"gone\" is a list of people.")
+	else:
+		for p in plan.get("gone", []):
+			if not people.has(p):
+				wrong.append("gone: There is no person called \"%s\" in this scenario." % str(p))
 	if not plan.get("then", []) is Array:
 		return wrong + ["\"then\" is a list."]
 	for i in plan.get("then", []).size():
@@ -103,10 +110,12 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append("answers: the answer to \"%s\" is a number, from 1." % str(n))
 	var expect: Dictionary = plan.get("expect", {})
 	for key in expect:
-		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "note"]:
+		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "remember", "note"]:
 			wrong.append("expect: \"%s\" isn't known here." % str(key))
 	if expect.has("winner") and not (expect.winner is String and (expect.winner == "nobody" or s_.get("sides", {}).has(expect.winner))):
 		wrong.append("expect: \"winner\" is a side, or \"nobody\".")
+	if expect.has("remember") and not expect.remember is Dictionary:
+		wrong.append("expect: \"remember\" has entries with names, inside { }.")
 	if expect.has("within") and not is_time.call(expect.within):
 		wrong.append("expect: \"within\" is a time.")
 	for key in ["ran", "never", "done", "failed"]:
@@ -120,10 +129,19 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	return wrong
 
 
+## What the missions before left behind, for `for_play` in the reader.
+static func before(plan: Dictionary) -> Dictionary:
+	var gone := {}
+	for p in plan.get("gone", []):
+		gone[p] = "gone"
+	return {"remember": plan.get("remember", {}), "gone": gone}
+
+
 ## Plays it. `words` turns "@key" into text. Gives the engine's report, with what was told and what didn't come true.
 func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> Dictionary:
 	s = scenario
 	engine = new_engine
+	_brought = plan.get("remember", {}).keys()
 	units = scenario.get("unit_types", {}).merged(words_list.get("units", {}), true)
 	for p in s.get("people", {}):
 		var how = "full" if s.people[p].get("if_dead") == "protected" else s.people[p].get("protected", "no")
@@ -137,7 +155,7 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 	if seats.is_empty():
 		for n in s.get("seats", {}):
 			seats[n] = "player"
-	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "test": true})
+	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "remember": plan.get("remember", {}), "test": true})
 	engine.hear({"m": "placed", "missing": []})
 	var then: Array = plan.get("then", []).duplicate()
 	then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
@@ -643,6 +661,9 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 		wrong.append("It should end with \"%s\", but %s." % [expect.ending, "it ended with \"%s\"" % report.ending if report.ended else "it hasn't ended"])
 	if expect.has("winner") and (not report.ended or report.winner != ("" if expect.winner == "nobody" else expect.winner)):
 		wrong.append("\"%s\" should have won, but %s." % [expect.winner, "it hasn't ended" if not report.ended else "it was " + (report.winner if report.winner != "" else "nobody")])
+	for n in expect.get("remember", {}):
+		if not report.remember.has(n) or not _is_same(report.remember[n], expect.remember[n]):
+			wrong.append("\"%s\" should be remembered as %s, and is: %s." % [n, str(expect.remember[n]), str(report.remember.get(n))])
 	for n in expect.get("ran", []):
 		if report.events.get(n, 0) == 0:
 			wrong.append("The event \"%s\" should have run. %s" % [n, _why(n)])
@@ -658,9 +679,17 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 	for x in report.expected:
 		if x.result == "failed":
 			wrong.append("In the event \"%s\" this was expected and didn't happen: %s" % [x.event, JSON.stringify(x.what)])
+	for n in _brought:
+		if not report.remember.has(n):
+			wrong.append("remember: No campaign with this scenario remembers \"%s\"." % n)
 	if report.stopped != "":
 		wrong.append(report.stopped)
 	return wrong
+
+
+# A number is the same whether it was written 3 or 3.0.
+static func _is_same(a, b) -> bool:
+	return is_equal_approx(a, b) if (a is float or a is int) and (b is float or b is int) else typeof(a) == typeof(b) and a == b
 
 
 func _why(n: String) -> String:

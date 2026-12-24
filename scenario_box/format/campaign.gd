@@ -1,6 +1,6 @@
 extends RefCounted
 ## Where the ways of a campaign lead, and how far the player has come in each. That is in a file of our own, away from the
-## game's saved war: {"<pack>/<campaign>": {"mission", "remember", "last"}}. Nothing in it is trusted, and what doesn't fit
+## game's saved war: {"<pack>/<campaign>": {"mission", "remember", "gone", "last"}}. Nothing in it is trusted, and what doesn't fit
 ## the campaign any more counts as not there.
 
 const FILE := "user://scenario_box/campaigns.json"
@@ -10,9 +10,9 @@ var load_part: Callable
 var file := FILE
 
 
-## What an ending leads to: {campaign, mission, to}. `to` is a mission, "end" or "retry". Empty if the scenario is in no
-## campaign. `playing` is what `start` said.
-func leads(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary) -> Dictionary:
+## What an ending leads to: {campaign, mission, to}, and "gone" if somebody whom the campaign carries along has died. `to` is a
+## mission, "end" or "retry". Empty if the scenario is in no campaign. `playing` is what `start` said, `people` how everybody is.
+func leads(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, people := {}) -> Dictionary:
 	for n in reader.campaigns:
 		if str(playing.get("campaign", n)) != n:
 			continue
@@ -23,9 +23,11 @@ func leads(playing: Dictionary, reader, ending: String, won: bool, remember: Dic
 			if not mission is Dictionary or str(mission.get("scenario", "")) != playing.scenario or str(playing.get("mission", m)) != m \
 					or not mission.get("next") is Array or not mission.next.all(func(way): return way is Dictionary and way.get("if", {}) is Dictionary):
 				continue
-			var to := _way(mission.next, ending, "won" if won else "lost", remember)
+			var to := _way(reader, mission.next, ending, "won" if won else "lost", remember)
 			if to == "end" or scenario_of(reader, n, to) != "":
-				return {"campaign": n, "mission": m, "to": to}
+				var step := {"campaign": n, "mission": m, "to": to}
+				var gone := _gone(reader.campaigns[n], playing.get("gone", {}), people)
+				return step if gone.is_empty() else step.merged({"gone": gone})
 			return {"campaign": n, "mission": m, "to": "retry"}
 	return {}
 
@@ -38,7 +40,7 @@ static func scenario_of(reader, campaign: String, mission: String) -> String:
 	return scenario if reader.scenarios.has(scenario) else ""
 
 
-## How far the campaigns of a pack have come: {campaign: {mission, scenario, remember, last}}.
+## How far the campaigns of a pack have come: {campaign: {mission, scenario, remember, last}}, and "gone" if somebody has died.
 func where(id: String, reader) -> Dictionary:
 	var out := {}
 	var all := _read()
@@ -52,6 +54,9 @@ func where(id: String, reader) -> Dictionary:
 		var last = kept.get("last")
 		out[n] = {"mission": kept.mission, "scenario": scenario, "remember": _fitting(kept.remember, reader.campaigns[n].get("remember")),
 			"last": last if last is float and is_finite(last) else 0.0}
+		var gone := _gone(reader.campaigns[n], kept.gone if kept.get("gone") is Dictionary else {}, {})
+		if not gone.is_empty():
+			out[n]["gone"] = gone
 	return out
 
 
@@ -64,6 +69,8 @@ func start_of(id: String, reader, scenario: String) -> Dictionary:
 		if all[n].scenario == scenario and all[n].last > newest:
 			newest = all[n].last
 			out = {"campaign": n, "mission": all[n].mission, "remember": all[n].remember}
+			if all[n].has("gone"):
+				out["gone"] = all[n].gone
 	return out
 
 
@@ -73,7 +80,7 @@ func ended(id: String, reader, step: Dictionary, remember: Dictionary) -> bool:
 	var at := str(where(id, reader).get(step.campaign, {}).get("mission", reader.campaigns[step.campaign].get("start", "")))
 	if step.mission != at or step.to == "retry":
 		return true
-	return _put(id, step.campaign, step.to, remember)
+	return _put(id, step.campaign, step.to, remember, step.get("gone", {}))
 
 
 ## The mission at which the campaign stands, if "Next" after this one would begin the campaign anew. Otherwise "".
@@ -83,11 +90,11 @@ func anew(id: String, reader, step: Dictionary) -> String:
 
 
 ## The player goes on after the first mission, although the campaign stood somewhere else.
-func begin_anew(id: String, campaign: String, mission: String, remember: Dictionary) -> bool:
-	return _put(id, campaign, mission, remember)
+func begin_anew(id: String, campaign: String, mission: String, remember: Dictionary, gone := {}) -> bool:
+	return _put(id, campaign, mission, remember, gone)
 
 
-func _put(id: String, campaign: String, mission: String, remember: Dictionary) -> bool:
+func _put(id: String, campaign: String, mission: String, remember: Dictionary, gone: Dictionary) -> bool:
 	var all := _read()
 	var key := "%s/%s" % [id, campaign]
 	if mission == "end":
@@ -95,6 +102,8 @@ func _put(id: String, campaign: String, mission: String, remember: Dictionary) -
 			return true
 	else:
 		all[key] = {"mission": mission, "remember": remember.duplicate(true), "last": Time.get_unix_time_from_system()}
+		if not gone.is_empty():
+			all[key]["gone"] = gone.duplicate()
 	return load_part.call("format/writer.gd").new().save(file, all)
 
 
@@ -104,6 +113,19 @@ func _read() -> Dictionary:
 		return {}
 	var json := JSON.new()
 	return json.data if json.parse(f.get_as_text()) == OK and json.data is Dictionary else {}
+
+
+# Who doesn't come along any more: those who were gone before and those who have died now, if the campaign carries them.
+# {person: "gone" or "replaced"}. With "wounded" everybody comes back.
+static func _gone(campaign: Dictionary, before: Dictionary, people: Dictionary) -> Dictionary:
+	var carry = campaign.get("carry")
+	if not carry is Dictionary or not carry.get("people") is Array or not carry.get("if_dead", "gone") in ["gone", "replaced"]:
+		return {}
+	var out := {}
+	for p in carry.people:
+		if before.has(p) or str(people.get(p, "")) == "dead":
+			out[p] = carry.get("if_dead", "gone")
+	return out
 
 
 # Only what the campaign knows, of the right kind and within its limits. The rest begins with its start value.
@@ -128,21 +150,9 @@ static func _fitting(kept: Dictionary, declared) -> Dictionary:
 
 
 # What is written for this very ending goes before what holds for every "won" or "lost".
-static func _way(ways: Array, ending: String, result: String, remember: Dictionary) -> String:
+static func _way(reader, ways: Array, ending: String, result: String, remember: Dictionary) -> String:
 	for how in [ending, result]:
 		for way in ways:
-			if str(way.get("ended", "")) == how and (not way.has("if") or _is_so(way["if"], remember)):
+			if str(way.get("ended", "")) == how and (not way.has("if") or reader.fits(way["if"], remember)):
 				return str(way.get("to", ""))
 	return ""
-
-
-# Like the condition `value` in a scenario.
-static func _is_so(asked: Dictionary, remember: Dictionary) -> bool:
-	var value = remember.get(str(asked.get("value", "")))
-	if asked.has("equals"):
-		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
-	if asked.has("at_least") or asked.has("at_most"):
-		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):
-			return false
-		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
-	return value is bool and value

@@ -134,6 +134,8 @@ static func renamed_in_dry_run(plan: Dictionary, part: String, old: String, new:
 			for f in IN_DRY_RUN:
 				if part in IN_DRY_RUN[f] and x.get(f) is String and x[f] == old:
 					x[f] = new
+	if part == "people" and out.get("gone") is Array:
+		out["gone"] = out.gone.map(func(n: Variant) -> Variant: return new if n is String and n == old else n)
 	if out.get("expect") is Dictionary:
 		for f in EXPECTED:
 			var value = out.expect.get(f)

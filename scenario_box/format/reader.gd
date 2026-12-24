@@ -185,8 +185,9 @@ func ready_steps(s: Dictionary) -> Dictionary:
 
 
 ## A scenario as the story engine takes it: with its people, remembered values and the length of every line.
-## Only for a scenario in which the checker found no errors.
-func for_play(scenario: String, campaign := "") -> Dictionary:
+## Only for a scenario in which the checker found no errors. `before` is what a campaign brings along from the missions
+## before: "remember" with its values, and "gone" with the people who died, each with "gone" or "replaced".
+func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 	if not scenarios.has(scenario):
 		return {}
 	var s: Dictionary = scenarios[scenario].duplicate(true)
@@ -202,6 +203,14 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	for n in campaigns:
 		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):
 			s["remember"].merge(campaigns[n].get("remember", {}).duplicate(true))
+	_without(s, before.get("gone", {}))
+	if s.has("briefing"):
+		var known := {}
+		for values in [s.get("values", {}), s["remember"]]:
+			for v in values:
+				known[v] = values[v].get("start")
+		known.merge(before.get("remember", {}), true)
+		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
 			line["seconds"] = line_seconds(line)
@@ -209,6 +218,34 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
 	return s
+
+
+## Takes people out who died in an earlier mission. The engine counts them as dead, and a group of nobody else isn't there.
+static func _without(s: Dictionary, gone: Dictionary) -> void:
+	for p in s.people:
+		s.people[p].erase("gone")            # a file can't say so
+		if gone.has(p):
+			s.people[p]["gone"] = true
+	for g in s.get("groups", {}).values():
+		g.erase("left_out")
+		for p in g.get("people", []).filter(func(x): return gone.has(x) and s.people.has(x)):
+			g.people.erase(p)
+			if gone[p] == "replaced" and s.people[p].has("class"):
+				g["units"] = g.get("units", []) + ["%s:1" % s.people[p]["class"]]
+			elif s.people[p].has("class") and g.people.is_empty() and g.get("units", []).is_empty():
+				g["left_out"] = true
+
+
+## A question about one value, like the condition `value`, but asked outside of a battle: by the ways of a campaign and in briefings.
+static func fits(asked: Dictionary, values: Dictionary) -> bool:
+	var value = values.get(str(asked.get("value", "")))
+	if asked.has("equals"):
+		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
+	if asked.has("at_least") or asked.has("at_most"):
+		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):
+			return false
+		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
+	return value is bool and value
 
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.

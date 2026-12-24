@@ -200,7 +200,7 @@ func _check() -> bool:
 		if not good or not wrong.is_empty():
 			_problem("This scenario has mistakes, so it can't be played.", wrong)
 			return false
-	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
+	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")), _start)
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
 		return false

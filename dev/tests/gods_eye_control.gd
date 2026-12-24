@@ -57,6 +57,7 @@ class Battle extends Node:
 	func is_lent(n: String) -> bool: return lent.get(n, false)
 	var sprung := {}           # group that lies in wait -> whether it fires
 	func ambushes() -> Dictionary: return sprung.duplicate()
+	func has_sprung(n: String) -> bool: return sprung.get(n, false)
 	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}

@@ -796,7 +796,7 @@ func lie_in_wait(units: Array, on: bool) -> bool:
 	return true
 
 
-## Whether somebody of them lay in wait and fires now. When it's quiet again, they hide by themselves.
+## Whether somebody of them lay in wait and fires now. When it's quiet again, those in cover hide by themselves, the others don't.
 func has_sprung(units: Array) -> bool:
 	return able(units).any(func(u): return is_man(u) and is_instance_valid(u.brain) and u.brain.has_method(&"ambush_sprung") and u.brain.ambush_sprung())
 

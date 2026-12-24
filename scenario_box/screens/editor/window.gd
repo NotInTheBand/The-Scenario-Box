@@ -1106,7 +1106,7 @@ func _fill_top() -> void:
 	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode in ["loading", "dry"]
-	_dry_button.disabled = not open or not mode in ["map", "dry"]
+	_dry_button.disabled = not open or mode == "loading"
 	_dry_button.set_pressed_no_signal(mode == "dry")
 
 
@@ -1991,7 +1991,7 @@ func _show_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map" and (not in_field() or desk.tool.layer == "" and desk.chosen.is_empty() and hand.placing.is_empty()):
+	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
 		key = "hint.walking_land" if in_field() else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
@@ -3022,6 +3022,13 @@ func dry_run(test := "") -> void:
 	if mode == "dry" and test == "":
 		leave_dry_run()
 		return
+	if mode == "walking" and desk.edits != null and _sheet == null:
+		# It is played on the flat map, so that comes first.
+		_let_go()
+		hand.stop()
+		_dry_next = true
+		said.emit({"m": "back"})
+		return
 	if desk.edits == null or not mode in ["map", "dry"] or _sheet != null or _picker != null or _empty != null:
 		_fill_top()
 		return
@@ -3175,6 +3182,7 @@ func build_again() -> void:
 
 
 var _again_next := false
+var _dry_next := false
 var _ground_follows := false     # the World Editor program shows drawn land at once
 var _land_shown := ""            # the drawn land that the walk view was built from
 
@@ -3282,6 +3290,8 @@ func hear(message: Dictionary) -> void:
 			_play_next = ""
 			var again := _again_next
 			_again_next = false
+			var dry_now := _dry_next
+			_dry_next = false
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
@@ -3290,6 +3300,8 @@ func hear(message: Dictionary) -> void:
 				_walk_next = _walk_next and _sheet == null
 			elif again:
 				_start_walk.call_deferred()
+			elif dry_now:
+				dry_run()
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

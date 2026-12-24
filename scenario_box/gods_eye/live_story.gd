@@ -275,6 +275,9 @@ func act_goal(action: Dictionary) -> Dictionary:
 	if action.goal != null:
 		var made := _with_places(action.goal)
 		entry = made[0]
+		# The host ends the battle, not a goal that somebody added on the way.
+		if had == null and n.begins_with("eye_") and not entry.has("optional"):
+			entry["optional"] = true
 		if not made[1].is_empty():
 			with["places"] = made[1]
 	with["goals"] = {n: entry}
@@ -446,6 +449,8 @@ func goals() -> Dictionary:
 		var entry: Dictionary = _raw.get("goals", {}).get(n, {})
 		if not entry.is_empty():
 			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("side", ""), "by_host": n.begins_with("eye_")}
+			if states[n] == "open":
+				out[n]["ends"] = {"finish": _engine.would_end(n, "done"), "fail": _engine.would_end(n, "failed")}
 	return out
 
 
@@ -791,7 +796,7 @@ func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 # What people read for a name in a sentence.
 func _called(kind: String, value) -> String:
 	if kind in ["text"]:
-		return "\"%s\"" % _source.words(value).left(60)
+		return "\"%s\"" % _source.words(value).strip_edges().left(60)
 	if kind == "point":
 		return _point_in_words(value)
 	if kind == "units":

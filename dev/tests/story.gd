@@ -1470,6 +1470,11 @@ func test_owner_with_a_seat() -> void:
 	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
 	p.run(1)
 	same(last.call(), ["more", "two"], "and back")
+	# To everybody on its side, once a step has opened it. Without that the checker refuses it.
+	change.groups.erase("us")
+	change.events.e.do = [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]
+	p = play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("seat")], ["player", null], "nobody's in particular")
 
 
 func test_goals() -> void:

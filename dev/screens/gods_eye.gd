@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _control()
 	await _story()
 	await _triggers()
+	await _tidy_up()
 	await _keys()
 	await _rights()
 	await _hostile()
@@ -385,6 +386,43 @@ func _keys() -> void:
 	await _key(KEY_ESCAPE)
 	_check("with nothing left, Escape leads back to the team", closed == 1)
 	_check("W and Q are left to the camera", not panel.desk._key(_event(KEY_W)) and not panel.desk._key(_event(KEY_Q)))
+
+
+class Idle extends RefCounted:
+	var who := []
+	func idle() -> Dictionary:
+		return {"who": who, "men": 12, "vehicles": 0}
+
+
+func _tidy_up() -> void:
+	var kit: RefCounted = panel.desk.kit
+	var had = kit.units
+	var idle := Idle.new()
+	kit.units = idle
+	var most: Array = stage.picture.limits.men.duplicate()
+	stage.tell()
+	_check("nothing to tidy up while there is room", _button("tidy") == null)
+	stage.picture.limits.men[1] = 10
+	stage.tell()
+	await _press("tidy")
+	_check("nobody can go", _shows(words["eye.tidy.nobody"]) and panel.desk._tidy == null)
+	idle.who = ["guns", "alpha"]
+	await _press("tidy")
+	await _wait(0.1)
+	_check("who could go is chosen", panel.hand.chosen == ["guns", "alpha"] and panel.desk._tidy != null)
+	await _shot("8b-tidy")
+	await _press("tidy.no")
+	_check("a no changes nothing", panel.desk._tidy == null and panel.hand.chosen.is_empty() and stage.picture.groups.has("guns"))
+	await _press("tidy")
+	await _click(_group("e2"))
+	_check("the question goes when somebody else is chosen", panel.desk._tidy == null)
+	await _press("tidy")
+	await _press("tidy.yes")
+	_check("a yes is one step", stage.heard.filter(func(m): return m.m == "act")[-1].action == {"a": "remove", "who": ["guns", "alpha"]})
+	await _key(KEY_Z, true)
+	stage.picture.limits.men = most
+	kit.units = had
+	stage.tell()
 
 
 func _rights() -> void:

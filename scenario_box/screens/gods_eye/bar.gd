@@ -216,7 +216,7 @@ func fill(picture: Dictionary) -> void:
 		_build(picture)
 	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == ""
 	for i in ORDERS.size():
-		look.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
+		kit.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
 	show_pointed()
 
 

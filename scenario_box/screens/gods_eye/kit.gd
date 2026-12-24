@@ -14,6 +14,32 @@ var actions := {}                      # what the mode can do, by name
 var has_triggers := false              # that part is there
 
 
+var _names := {}                       # what a title looks like once it is made harmless, because this is asked for every group
+
+
+# --- What changes seldom, but is asked with every picture ---
+
+## Like the ones in look.gd, but without making the same boxes again.
+func choose_row(made: Button, yes: bool) -> void:
+	if not made.has_meta("lit") or made.get_meta("lit") != yes:
+		made.set_meta("lit", yes)
+		look.choose_row(made, yes)
+
+
+func light_chip(made: Button, on: bool) -> void:
+	if not made.has_meta("lit") or made.get_meta("lit") != on:
+		made.set_meta("lit", on)
+		look.light_chip(made, on)
+
+
+func _name(title: String) -> String:
+	if not _names.has(title):
+		if _names.size() > 1000:
+			_names.clear()
+		_names[title] = look.plain(title, 40)
+	return _names[title]
+
+
 ## A dark sheet that lets nothing of the battle through where text stands.
 func sheet(mark := Color.TRANSPARENT, padding := 14.0) -> PanelContainer:
 	var made: PanelContainer = look.pane(padding, mark, Color(look.GLASS, 0.96))
@@ -133,7 +159,7 @@ func kinds(side: String) -> Array:
 	var out := []
 	if units != null and units.has_method("cards"):
 		for card in units.cards(side):
-			out.append({"unit": str(card.unit), "title": look.plain(card.get("title", kind_name(str(card.unit))), 40), "vehicle": card.get("vehicle", false),
+			out.append({"unit": str(card.unit), "title": _name(str(card.get("title", kind_name(str(card.unit))))), "vehicle": card.get("vehicle", false),
 				"own": card.get("type", false), "off": str(card.get("off", ""))})
 		# An own type without a name would be called like what it is made from.
 		for one in out:
@@ -161,7 +187,7 @@ func told(text: String) -> String:
 func group_name(name_: String) -> String:
 	var g: Dictionary = picture.get("groups", {}).get(name_, {})
 	var title := str(g.get("title", ""))
-	return look.plain(title if title != "" else kind_name(kind_of(g.get("units"))), 40)
+	return _name(title if title != "" else kind_name(kind_of(g.get("units"))))
 
 
 ## "6 of 8 men", "2 vehicles".

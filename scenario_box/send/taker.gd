@@ -45,9 +45,14 @@ var _offer_wait := 0.0
 
 ## `have`: gives the packs the player installed or made, {fingerprint: folder}. Sees only what comes from the lobby's owner.
 func hear(from: int, bytes: PackedByteArray, have := Callable()) -> void:
+	if from == host and host != 0:
+		take(from, letters.read(bytes), have)
+
+
+## The same for a message that was read already.
+func take(from: int, d: Dictionary, have := Callable()) -> void:
 	if from != host or host == 0:
 		return
-	var d: Dictionary = letters.read(bytes)
 	match d.get("m", ""):
 		"offer":
 			_offer = [d.get("parcel"), have]
@@ -149,11 +154,14 @@ func _offered(p, have: Dictionary) -> void:
 	if wrong != "":
 		_be("refused", wrong)
 		return
-	parcel = p
+	parcel = {}                             # only what belongs in it: all of it is written to the disk later
+	for key in ["parcel", "id", "scenario", "title", "version", "needs", "files", "print"]:
+		parcel[key] = p[key]
 	parcel.title = parcels.shown(parcel.title, 80)
 	for f in parcel.files:
 		f[1] = int(f[1])
-	if have.has(parcel.print):
+	# A pack of the player's own with mistakes in it doesn't count, whatever the host says: nothing that comes later checks it again.
+	if have.has(parcel.print) and check.call(have[parcel.print], parcel.scenario, _absent()) == "":
 		folder = have[parcel.print]
 		media_missing = false
 		_be("ready")

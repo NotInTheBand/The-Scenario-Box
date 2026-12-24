@@ -18,6 +18,8 @@ const NEAR := 30.0               # radius of a place that names none, and how ne
 const APART := 14.0              # metres between the units of a group when they are placed
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
 const FIGHT := 200.0
+const LONG_FIGHT := 240.0        # and with somebody near, it is stuck after this long. Every order has to end some time
+const HALTED := 30.0             # an attack that has gained no ground for this long goes on man by man
 const MOST_STEP := 0.25          # the engine never gets a longer step
 const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
 const FOLLOW := 3.0              # and at most this often
@@ -1142,6 +1144,9 @@ func _take_over(story: Dictionary) -> String:
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
+	for n in _orders:
+		if not _orders[n].get("gained") is float:        # older saves don't have it
+			_orders[n]["gained"] = _clock
 	var last_steps = story.get("last_steps")
 	if last_steps is Dictionary:         # older saves don't have it
 		for n in last_steps:
@@ -1701,7 +1706,7 @@ func _order(n: String, message: Dictionary) -> void:
 	_drop_order(n, "replaced")
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
-		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
+		"left": INF, "since": _clock, "again": false, "out_first": false, "gained": _clock, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
 		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
 		"quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
@@ -1786,6 +1791,8 @@ func _drop_order(n: String, why: String) -> void:
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
+		if o["do"] == "attack":
+			field.stop_pushing(_groups[n].men)
 		if not o.answered:
 			_failed(o.id, why, "")
 
@@ -1858,6 +1865,7 @@ func _follow(n: String, o: Dictionary) -> void:
 			o.way = [spot[0]]
 			o.given = _clock
 			o.since = _clock
+			o.gained = _clock
 			o.left = INF
 			o.stands = false
 			_rise(n)
@@ -1880,18 +1888,34 @@ func _follow(n: String, o: Dictionary) -> void:
 			_begin_search(n, o)
 		elif o["do"] != "attack" or not _enemy_in(n, at, reach):
 			_arrive(n, o)
+		else:
+			_ask_if_stuck(n, o)
 		return
 	var left: float = field.flat(field.middle(on)).distance_to(field.flat(at))
-	if left < o.left - 5.0 or _enemy_near(n):
-		o.left = minf(o.left, left)
+	if left < o.left - 5.0:
+		o.left = left
 		o.since = _clock
-	elif _clock - o.since > STILL:
-		# Whoever follows somebody has long been there. They go on trying.
-		if o.again and not o.answered:
-			return _drop_order(n, "stuck")
-		o.again = true
-		o.since = _clock
-		_give(n, o)
+		o.gained = _clock
+		o.again = false
+	else:
+		_ask_if_stuck(n, o)
+
+
+# They have gained no ground. A fight may take its time, but not for ever, or the story would wait for them without end.
+# So they are told once more, and if that doesn't help either, the order has failed.
+func _ask_if_stuck(n: String, o: Dictionary) -> void:
+	if _clock - o.gained <= LONG_FIGHT:
+		if _enemy_near(n):
+			o.since = _clock
+		if _clock - o.since <= STILL:
+			return
+	# Whoever follows somebody has long been there. They go on trying.
+	if o.again and not o.answered:
+		return _drop_order(n, "stuck")
+	o.again = true
+	o.since = _clock
+	o.gained = _clock
+	_give(n, o)
 
 
 # The game drops some orders by itself, long before anybody is there.
@@ -1905,12 +1929,17 @@ func _press(n: String, o: Dictionary, at: Vector3, reach: float) -> void:
 		if owner_ != "player":
 			field.drive_on(_groups[n].vehicles, at, reach)
 	if o["do"] == "attack":
-		field.press(_groups[n].men, at, again, owner_ == "player")
+		var halted: bool = _clock - o.gained > HALTED
+		if field.press(_groups[n].men, at, again, owner_ == "player", halted, not _open_to_players(_groups[n])):
+			o.pressed = _clock       # the next one only when this storm is over
+	elif again and owner_ != "player":
+		field.walk_on(_groups[n].men, "WITHDRAW" if o["do"] == "withdraw" else "MOVE", at)
 
 
 func _next_leg(n: String, o: Dictionary, leg: int) -> void:
 	o.leg = leg
 	o.since = _clock
+	o.gained = _clock
 	o.left = INF
 	o.again = false
 	_give(n, o)

@@ -9,7 +9,7 @@ const STAY := 1          # its goal for a side: stay where you are
 const SQUAD := 12        # most men in one squad
 const FULL := &"scenario_health"
 const RIM := 12.0          # metres from the edge of the map where nobody is put
-const CLOSE := 50.0      # metres from which a squad storms. The game ends a storm by itself after a short while
+const CLOSE := 40.0      # metres from which a squad storms. The game ends a storm by itself after a short while
 
 
 ## Men of each kind of unit, in the order in which they are taken when a scenario asks for fewer.
@@ -91,6 +91,10 @@ const ATTACK_NEEDS := {"ai/field_order.gd": ["give_attack", "let_squad_go"], "ai
 const HALT_NEEDS := {"units/soldier.gd": ["halt", "stop_aiming"]}
 ## For manning the guns that a scenario has built. Without them these stay empty, unless a player sends somebody.
 const GUN_NEEDS := {"core/game.gd": ["nests"], "units/mg_nest.gd": ["manned", "order_to_man", "stand_down", "gunner", "walker", "team"], "units/soldier.gd": ["on_gun"]}
+## For sending each man by himself when an attack has come to a halt. Without it the squad is only told once more.
+const PUSH_NEEDS := {"ai/soldier_brain.gd": ["take_order", "clear_order"]}
+const PUSHED := &"scenario_pushed"     # on a squad whose men have an order each: where to
+const BESIDE := 4.0              # metres between their places
 const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
 
 var get_game: Callable
@@ -865,6 +869,7 @@ func go(units: Array, how: String, at: Vector3) -> void:
 # with it they stop at the first enemy they meet and shoot it out there. The game's own order to attack goes on.
 func _send_squad(sq, how: String, at: Vector3) -> void:
 	_let_go_of(sq)
+	_forget_own_orders(sq)
 	if how == "MOVE" or how == "ASSAULT" and not _close(sq, at):
 		if how == "MOVE" or not _advance(sq, at):
 			sq.order_move(at)
@@ -879,8 +884,33 @@ func _send_squad(sq, how: String, at: Vector3) -> void:
 	if sq.drill != null:
 		sq.drill.firm = false
 	sq.sent_alone.clear()
+
+
+# Whoever has an order of his own, from us or from a gun he stood at, wouldn't go with the others.
+func _forget_own_orders(sq) -> void:
+	sq.remove_meta(PUSHED)
 	for m in sq.alive():
 		m.clear_order(true)
+
+
+# Sends every man to a place of his own beside the others. They still take cover, but don't stay for the fight.
+func _push(sq, at: Vector3) -> void:
+	_let_go_of(sq)
+	_forget_own_orders(sq)
+	var men: Array = sq.alive().filter(func(b): return not is_instance_valid(b.body.carrier) and not b.body.downed)
+	var there := flat(at) - flat(sq.centre())
+	var across := there.orthogonal().normalized() * BESIDE
+	for i in men.size():
+		var to := across * (i - (men.size() - 1) / 2.0)
+		men[i].take_order(at + Vector3(to.x, 0.0, to.y), null, 11, true)
+	sq.set_meta(PUSHED, at)
+
+
+## The attack is over, so nobody goes on alone.
+func stop_pushing(units: Array) -> void:
+	for sq in squads_of(able(units)):
+		if sq.has_meta(PUSHED):
+			_forget_own_orders(sq)
 
 
 func _advance(sq, at: Vector3) -> bool:
@@ -909,19 +939,37 @@ static func _close(sq, at: Vector3) -> bool:
 
 ## Keeps an attack going: squads that advanced storm once they are close, and with `again` also those whose storm is over.
 ## `led` is true for a group with a player. Then only squads that are still on our order are touched.
-func press(units: Array, at: Vector3, again: bool, led: bool) -> void:
+## `halted`: they have gained no ground for a while. Then each man gets an order of his own, if `alone` allows it. A player's
+## men don't, because they would keep it when the player tells their squad something else.
+## True if somebody began to storm.
+func press(units: Array, at: Vector3, again: bool, led: bool, halted := false, alone := false) -> bool:
+	var stormed := false
 	var storm := value("ai/squad.gd", "Cmd", "ASSAULT")
 	var walk := value("ai/squad.gd", "Cmd", "MOVE")
 	for sq in squads_of(able(units)):
 		var advances := _advances(sq, at)
-		var ours: bool = advances or flat(sq.cmd_at).distance_to(flat(at)) < 1.0
+		var pushed: bool = flat(sq.get_meta(PUSHED, Vector3.INF)).distance_to(flat(at)) < 1.0
+		var ours: bool = advances or pushed or flat(sq.cmd_at).distance_to(flat(at)) < 1.0
 		if sq.cmd == storm and ours or led and not ours:
 			continue
-		if sq.cmd == walk and ours:
-			if _close(sq, at):
+		if _close(sq, at):
+			if again or sq.cmd == walk and ours or pushed:
 				_send_squad(sq, "ASSAULT", at)
-		elif again and not advances:
+				stormed = true
+		elif again and (halted or pushed) and alone and _can(PUSH_NEEDS):
+			_push(sq, at)
+		# An attack under way may stand still for a moment. A squad that only holds never goes on by itself.
+		elif again and (halted or not (advances or sq.cmd == walk and ours)):
 			_send_squad(sq, "ASSAULT", at)
+	return stormed
+
+
+## Squads that have stopped for good on their way walk on. Whoever still walks is left alone.
+func walk_on(units: Array, how: String, at: Vector3) -> void:
+	var going := [value("ai/squad.gd", "Cmd", "MOVE"), value("ai/squad.gd", "Cmd", "WITHDRAW")]
+	for sq in squads_of(able(units)):
+		if not sq.cmd in going:
+			_send_squad(sq, how, at)
 
 
 ## Sends on the vehicles that stopped before they were there.
@@ -947,6 +995,8 @@ func to_ai(units: Array, team: int, at: Vector3) -> Node:
 		return theirs
 	var general = script("ai/field_general.gd").new()
 	(game() if _lent != null else _stage()).add_child(general)
+	for sq in squads_of(able(units)):
+		_forget_own_orders(sq)
 	var men := []
 	var hulls := []
 	for u in able(units):

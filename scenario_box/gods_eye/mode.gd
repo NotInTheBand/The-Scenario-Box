@@ -126,6 +126,8 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		if units != null and not off.has("units"):
+			units.tick()
 		_look_for_a_no(passed)
 
 
@@ -370,6 +372,11 @@ func _covered_do(action: Dictionary) -> Array:
 # --- Changes: the one door ---------------------------------------------------------------------
 
 ## Does one thing. {"ok": true, "made", "text"} or {"ok": false, "why"}.
+## Whether an action from a file has the right shape.
+func is_action(action: Dictionary) -> bool:
+	return _actions.wrong(action) == ""
+
+
 func act(action: Dictionary) -> Dictionary:
 	if not _open:
 		return _no("Gods Eye View isn't open.")
@@ -415,6 +422,10 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
+	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+		var later = units.after_the_ride(action)
+		if later != null:
+			return later
 	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null and not off.has("units") else []
 	var done = get(n).call("act_" + action.a, action) if get(n).has_method("act_" + action.a) else null
 	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):

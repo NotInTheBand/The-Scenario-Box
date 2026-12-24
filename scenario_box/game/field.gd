@@ -234,9 +234,11 @@ func hide_tools() -> void:
 # --- A battle that somebody else started ---
 
 ## Whether a normal battle runs that isn't ours.
+# Never on a joined computer: whatever it changed there, the host wouldn't know of.
 func foreign_battle() -> bool:
 	var g := game()
-	return is_instance_valid(g) and g.arena != null and not is_instance_valid(g.sandbox) and g.match_over != true and not menu_is_up()
+	var net := script("core/net.gd")
+	return net != null and net.has_method("is_client") and not net.is_client() and is_instance_valid(g) and g.arena != null and not is_instance_valid(g.sandbox) and g.match_over != true and not menu_is_up()
 
 
 ## Whether this program only shows a battle that runs somewhere else: at another player, or in a second process on this computer.

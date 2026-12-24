@@ -131,11 +131,13 @@ func check() -> bool:
 	_unit_types(_dict(r.pack, "unit_types", "unit_types"), {})
 	for lang in r.texts:
 		_file = "text/%s.json" % lang
-		for key in r.texts[lang]:
+		for key in r.texts[lang] if not r.stopped else {}:
 			_letters(key, r.texts[lang][key])
-	for n in r.campaigns:
+	for n in r.campaigns if not r.stopped else {}:
 		_campaign(n)
 	for n in r.scenarios:
+		if r.stopped:
+			return false
 		_scenario(n)
 	for n in r.pieces:
 		_file = "pieces/%s.json" % n
@@ -1607,6 +1609,8 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 
 
 func _step(at: String, step) -> void:
+	if r.stopped:
+		return
 	step = _as_entry(step, at)
 	var word := _word(at, step, w.steps, "step")
 	if word == "" or _not_yet(at, w.steps[word], word):
@@ -1773,6 +1777,8 @@ var _soldier_name := RegEx.create_from_string("^[\\p{L}0-9 .'-]{1,48}\\z")
 
 
 func _condition(at: String, c, deep: int) -> void:
+	if r.stopped:
+		return
 	if deep > r.limit("condition_depth", 12):
 		_say("error", at, "These conditions are nested too deeply.")
 		return

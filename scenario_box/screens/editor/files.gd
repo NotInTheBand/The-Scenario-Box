@@ -88,9 +88,21 @@ func fresh(title: String) -> Dictionary:
 	}
 
 
-## From now on this is a scenario of the maker's own, whatever it was opened from.
-func make_copy() -> void:
+## From now on this is a scenario of the maker's own, whatever it was opened from. A copy belongs to no campaign any more, so what
+## that remembers becomes values of its own.
+func make_copy(scenario: Dictionary) -> void:
+	for campaign in _reader.campaigns.values():
+		var known: Variant = campaign.get("remember")
+		if name in _scenarios_in(campaign) and known is Dictionary and scenario.get("values", {}) is Dictionary:
+			scenario["values"] = scenario.get("values", {}).merged(known.duplicate(true))
+	_reader.campaigns = {}
+	_reader.pack.erase("campaigns")
 	_become_new()
+
+
+func _scenarios_in(campaign: Dictionary) -> Array:
+	var missions: Variant = campaign.get("missions")
+	return missions.values().map(func(m: Variant) -> String: return str(m.get("scenario", "")) if m is Dictionary else "") if missions is Dictionary else []
 
 
 func _become_new(kept_as := "") -> void:

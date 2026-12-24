@@ -1,0 +1,8 @@
+{
+  "scenario": "their_frequency",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["nothing_done"] }
+}

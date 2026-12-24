@@ -509,7 +509,7 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
 		return false
 	if copy:
-		files.make_copy()
+		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())

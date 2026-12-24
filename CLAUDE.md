@@ -28,7 +28,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. Its own `pack.py` makes the download, and the one in the main folder calls it.
 - `docs/`: what several parts have to agree on. `building.md` goes through the editor as a maker does and marks where they still get stuck. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
-- `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
+- `scenario_box/examples/`: the missions that come with the mod. Nobody has played them. After a change, run the checker and every file in `dry/`. `last_truck` is the campaign *Hold Your Fire* (it keeps the folder name of its oldest mission, because tests and tries use it); after a change there, also run `dev/tests/campaign.gd`. It draws its own land, and the other packs still need a map.
 - `scenario_box/assistant-guide.md`: the guide from which an AI assistant can write a scenario without reading anything else. Keep it true and complete, and keep its example mission passing the checker.
 - `project.godot`: only there so that Godot can run the checks from this folder.
 

@@ -62,7 +62,7 @@ func fill(picture: Dictionary) -> void:
 		picture.get("seats", {}), picture.get("rights", {}), picture.get("off", {})]
 	# Whoever is writing a name isn't interrupted because somebody was hit meanwhile.
 	var writes: bool = is_instance_valid(_name) and _name.has_focus() and not _built.is_empty() and _built[0] == who
-	if now != _built and not writes:
+	if now != _built and not writes and not kit.is_pressed(self):
 		_built = now.duplicate(true)
 		_was = []
 		_build(groups)

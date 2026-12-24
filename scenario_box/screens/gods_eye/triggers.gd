@@ -67,7 +67,7 @@ func fill(picture: Dictionary) -> void:
 		now = [rows, hand.chosen.duplicate(), _open.duplicate(), _theirs, kit.why_not("triggers")]
 	else:
 		now = [draft.duplicate(true), _spot, _more, _asks, _why, picture.get("groups", {}).keys(), picture.get("goals", {}).keys(), hand.chosen.duplicate()]
-	if now != _built:
+	if now != _built and not kit.is_pressed(self):
 		_built = now
 		_build()
 	_refresh()

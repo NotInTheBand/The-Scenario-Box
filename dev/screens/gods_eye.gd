@@ -128,7 +128,12 @@ func _choose_and_order() -> void:
 	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
+	if not panel.desk._first.visible:          # with large text the chosen ones need the room
+		panel.hand.choose([])
+		await _wait(0.4)
 	await _press("first.close")
+	panel.hand.choose(["bravo"])
+	await _wait(0.4)
 	_check("closed first steps stay away", panel.desk._first == null and not stage.settings.value("eye_first_steps"))
 	await _click(_group("alpha"))
 	await _shot("3-chosen")

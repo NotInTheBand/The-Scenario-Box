@@ -18,8 +18,10 @@ That's most of it. **F1** shows all keys.
 
 ## Good to know
 
-- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have.
+- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out.
+- **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
+- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
 - **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.
@@ -36,6 +38,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 - **Everybody knows before the match.** The lobby shows that this host may use Gods Eye View and what they may do with it. While you're up there, the others see a small sign.
 - **A maker can limit it.** Some scenarios allow only messages, or nothing at all.
 - **In a normal skirmish** it works at once when you play alone. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
+- **Players can call you.** Whoever agreed presses F7 twice in the battle. You read who it is and see a sign where they're looking, and for half a minute your F7 leads right there.
 - **At the end** the closing screen lists what you changed, for everybody. Nobody has to wonder whether it was the battle or you.
 
 ## Being a good host
@@ -46,7 +49,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 - **Leave what players have won.** Don't send new enemies into a village they have just cleared.
 - **Let them rest** after a hard fight.
 - **Don't aim at one player**, above all not at the one who plays best.
-- **Watch the number at the top.** The more men there are, the slower the battle gets, for everybody.
+- **Watch the number at the top.** The more men there are, the slower the battle gets, for everybody. When it gets heavy, **Tidy up** shows who is far from the fight with nothing to do, and asks before it takes them away.
 
 ## Keeping what you built
 

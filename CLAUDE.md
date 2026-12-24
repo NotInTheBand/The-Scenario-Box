@@ -133,10 +133,11 @@ What to know before changing them:
 
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
+- The game draws shots and hits, keeps small details and hears only from its own camera. So `follow` in `land.gd` takes that camera along with ours, also its direction. A new view of ours has to do the same.
 - `ghosts.gd` shows men and vehicles that aren't there yet, for the walk view (through `troops.gd`) and Gods Eye View. They are pictures from the game's own models and never take part in anything. What a game update took away is left out without a word, because rings and signs say the same.
 - `screens/editor/view_3d.gd` is the flat map's twin in the walk view, for groups, areas and routes. What `hand.gd` or `_draw_arrows` needs from a view has to be in `map_view.gd` and `view_3d.gd` alike.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
-- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
+- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest. The same place lifts the fog, opens roofs over everybody's men, stops the blur at the edges, and leaves a scope or a drone.
 - Not tried in the real game yet (December 2026): everything here.
 
 ## Screens
@@ -151,6 +152,7 @@ What to know before changing them:
 - `settings.gd` holds everything a player can set, for all parts: a line in `KNOWN`, a row in `ROWS` in `options.gd`, and its words. `look.follow` takes over what concerns the look.
 - **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`. With `--long` as well, and `dev/screens` names whatever sticks out of the window.
 - **Languages:** every word of ours stands in `text/en.json`. `format/language.gd` puts a translation over it key by key, and whatever is wrong in one is shown in English. Parts without a window go on speaking and logging English: their sentences stand in `en.json` as `why.*`, letter by letter, and `look.again` turns them round on the screen. After changing such a sentence run `dev/tests/language.gd`. `docs/translating.md` is for translators, keep it true. `dev/screens` with `--long` shows whether longer words fit.
+- `editor.gd` loads the editor's other scripts in `load_all`, when it is first opened, because they are a third of the mod. So a new file of the editor goes into `FILES` or `OTHERS` there, never into `_load_parts` in `main.gd`.
 - The editor has a `look` of its own (`twin`), which doesn't follow the settings.
 - `signs.gd` puts names above people, and signs at places: open goals, words on the map (`mark`) and `look`, which points there from the edge of the window. Where a place is comes along as `spot` from `battle.gd`, because joined players don't know the places. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.

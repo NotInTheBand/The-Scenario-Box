@@ -590,7 +590,11 @@ func _key(event: InputEventKey) -> bool:
 			return true
 		return false
 	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
-		panel.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		var there: Dictionary = hand.pointed
+		# Whoever plays without a mouse, and hasn't flown anywhere yet, points at nothing. They mean the middle.
+		if not flat and not there.get("at") is Array and there.get("who", "") == "":
+			there = there.merged({"at": panel.where().get("at")}, true)
+		panel.hear(there.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
 		return true
 	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false

@@ -439,7 +439,7 @@ func _begin() -> void:
 # Whose it was stays known, for a group that comes once more.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
+		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
 
 
 # Groups others ride in come first.
@@ -781,6 +781,8 @@ func _take_in() -> void:
 		var g := _new_group(n)
 		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
 		g["vehicles" if is_vehicle else "men"] = x[1]
+		if not is_vehicle:
+			g["kinds"] = x[1].map(func(m): return int(m.cls.kind))       # whom Gods Eye View brings back for the fallen
 		g.sent = true
 		_groups[n] = g
 		g.men_at_start = _men(n)
@@ -1042,6 +1044,8 @@ func _put_back(n: String) -> void:
 		_give_to_ai(n, g.aim)
 	else:
 		field.stay(_units(n))
+		if g.quiet:
+			field.lie_in_wait(_units(n), true)
 		if g.owner == "frozen":
 			field.hold_still(_units(n), true)
 
@@ -1053,6 +1057,10 @@ func lend(n: String, on: bool) -> void:
 		reins_changed.emit()
 	if on:
 		still_theirs(n)
+
+
+func is_lent(n: String) -> bool:
+	return _groups.has(n) and _groups[n].lent
 
 
 ## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
@@ -1322,7 +1330,8 @@ func _order(n: String, message: Dictionary) -> void:
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
-		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0))}
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
+		"quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -1399,6 +1408,7 @@ func _give(n: String, o: Dictionary) -> void:
 
 func _drop_order(n: String, why: String) -> void:
 	_last_steps.erase(n)
+	_rise(n)
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
@@ -1475,6 +1485,7 @@ func _follow(n: String, o: Dictionary) -> void:
 			o.since = _clock
 			o.left = INF
 			o.stands = false
+			_rise(n)
 			_give(n, o)
 	if o.stands:
 		return
@@ -1574,8 +1585,7 @@ func _arrive(n: String, o: Dictionary) -> void:
 	if o["do"] != "hold" or not o.moves:
 		return _finish(n, o)
 	o.stands = true
-	if _groups[n].owner == "story":
-		field.stay(_units(n))
+	_stay(n, o)
 	if not o.answered:
 		o.answered = true
 		_done(o.id)
@@ -1585,9 +1595,26 @@ func _finish(n: String, o: Dictionary) -> void:
 	_orders.erase(n)
 	if o.get("exact", false):
 		_last_steps[n] = {"at": o.way[-1], "left": INF, "since": _clock}
-	elif _groups[n].owner == "story" and not o["do"] in ["ride", "unload"]:
-		field.stay(_units(n))
+	elif not o["do"] in ["ride", "unload"]:
+		_stay(n, o)
 	_done(o.id)
+
+
+# Nobody holds their fire any more.
+func _rise(n: String) -> void:
+	if _groups[n].quiet:
+		_groups[n].quiet = false
+		field.lie_in_wait(_units(n), false)
+
+
+func _stay(n: String, o: Dictionary) -> void:
+	if _groups[n].owner != "story":
+		return
+	field.stay(_units(n))
+	if o.quiet:
+		_groups[n].quiet = field.lie_in_wait(_units(n), true)
+		if not _groups[n].quiet:
+			log_line.emit("This version of the game can't let \"%s\" hold their fire. They hold the place all the same." % n)
 
 
 # Whoever was sent to a point counts as there from some way off. They still go all the way, and only then are told to stay.

@@ -36,6 +36,7 @@ class Story extends RefCounted:
 	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
 	func scenario() -> Dictionary: return {}
 	func events_of_the_scenario() -> Dictionary: return {}
+	func waiting_groups() -> Dictionary: return {}
 	func people() -> Dictionary: return {"riker": {"name": "Commander Riker", "here": true}, "hq": {"name": "Command", "here": false}}
 
 
@@ -165,6 +166,9 @@ func _act(a: Dictionary, n: int) -> void:
 		"players":
 			for who in a.who:
 				picture.groups[who].players = a.on
+		"unqueue":
+			for who in a.who:
+				picture.groups[who].queue.remove_at(picture.groups[who].queue.size() - 1 - a.behind)
 		"clear_queue":
 			for who in a.who:
 				picture.groups[who].queue = []

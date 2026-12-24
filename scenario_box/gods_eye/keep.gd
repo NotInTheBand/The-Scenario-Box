@@ -403,7 +403,7 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 		"order":
 			for n in who:
 				var step := {"order": n}
-				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread"]:
+				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread", "quiet"]:
 					if action.has(key):
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":
@@ -423,6 +423,11 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 			for c in chains:
 				if c.group in who:
 					c.steps = c.steps.slice(0, 1)
+		"unqueue":
+			for c in chains:
+				var at: int = c.steps.size() - 1 - int(action.behind)
+				if c.group in who and at > 0 and not action.has("back"):
+					c.steps.remove_at(at)
 		"own":
 			for n in who:
 				var to := str(action.get("owner", "story"))

@@ -11,6 +11,8 @@ const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
+const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to the host then
+const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
@@ -20,7 +22,9 @@ var battle: Node                          # game/battle.gd
 var field: RefCounted
 var load_part: Callable
 var words_list := {}
-var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy"}, from online/gods_eye.gd
+var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy", "calls", "muted"}, from online/gods_eye.gd
+var take_call := func(_who: int) -> Dictionary: return {}      # from there, too: a player's call that the host looks after now
+var mute := func(_who: int, _on: bool) -> void: pass
 var alone := func() -> bool: return true  # nobody else is in this battle
 var units
 var control
@@ -53,6 +57,7 @@ var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
 var _next_look := 0.0
+var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
 var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
@@ -121,6 +126,8 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		if units != null and not off.has("units"):
+			units.tick()
 		_look_for_a_no(passed)
 
 
@@ -201,7 +208,27 @@ func _go_in() -> String:
 	if is_processing():                    # from the window. Otherwise "opened" says it
 		told.emit({"m": "inside", "on": true})
 		_next_picture = 0.0
+	if not _call.is_empty() and battle.time() <= _call.until and battle.time() > _call.until - CALL_LEADS - 1.0:      # and not one of the battle before
+		_go_to_call(_call.who, false, _call.at)
+	_call = {}
 	return ""
+
+
+## A player asks the host to look. Whoever is up here reads it with the rest, and otherwise the key leads there for a while.
+func hear_call(message: Dictionary) -> void:
+	if battle.is_ != battle.Is.RUNNING:
+		return
+	_call = {} if _inside else {"who": message.who, "at": message.get("at", []), "until": battle.time() + CALL_LEADS}
+	told.emit(message.merged({"key": key.call()}))
+	_next_picture = 0.0
+
+
+# `at`: where to, if the call has left the list meanwhile.
+func _go_to_call(who: int, stay := false, at := []) -> void:
+	at = take_call.call(who).get("at", at)
+	if not at.is_empty() and not stay:
+		_tell_view({"m": "go", "at": at})
+	_next_picture = 0.0
 
 
 # Back to leading the team, at once.
@@ -240,6 +267,9 @@ func close(why := "") -> void:
 	set_process(false)
 	if _inside:
 		_go_out()
+	# Whoever closes it from the map's own window: that window can't say any more that it is gone.
+	if view != null and view.has_method("hands_off"):
+		view.hands_off(false)
 	_window = false
 	_chosen = []
 	showed.emit(false)
@@ -294,7 +324,7 @@ func save() -> Dictionary:
 	if not used:
 		return {}
 	var out := {"count": _count}
-	for n in ["control", "keep"]:
+	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null:
 			out[n] = get(n).save()
 	return out
@@ -307,7 +337,7 @@ func _load(saved: Dictionary) -> void:
 		return
 	used = true
 	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
-	for n in ["control", "keep"]:
+	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
 
@@ -344,16 +374,17 @@ func _cover(how: String) -> void:
 		return
 	var side: String = own_side.call()
 	if how == "":
-		for x in _covered:
-			_covered_do(x)
+		var back := _covered
 		_covered = []
+		control.at_once(func() -> Array: return back.map(_covered_do))
 	elif how == "ai" and side != "" and not control.side(side).ai:
 		_covered = _covered_do({"a": "side_ai", "side": side, "on": true})
 	elif how == "hold" and side != "":
-		for n in battle.scenario().get("groups", {}):
+		var who: Array = battle.scenario().get("groups", {}).keys().filter(func(n: String) -> bool:
 			var g: Dictionary = battle.about(n)
-			if not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0:
-				_covered.append_array(_covered_do({"a": "order", "who": [n], "do": "stop"}))
+			return not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0 and not _touched.has(n))
+		if not who.is_empty():
+			_covered = _covered_do({"a": "order", "who": who, "do": "stop"})
 	battle.nudge()
 
 
@@ -367,6 +398,11 @@ func _covered_do(action: Dictionary) -> Array:
 # --- Changes: the one door ---------------------------------------------------------------------
 
 ## Does one thing. {"ok": true, "made", "text"} or {"ok": false, "why"}.
+## Whether an action from a file has the right shape.
+func is_action(action: Dictionary) -> bool:
+	return _actions.wrong(action) == ""
+
+
 func act(action: Dictionary) -> Dictionary:
 	if not _open:
 		return _no("Gods Eye View isn't open.")
@@ -412,7 +448,14 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
+	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+		var later = units.after_the_ride(action)
+		if later != null:
+			return later
+	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null and not off.has("units") else []
 	var done = get(n).call("act_" + action.a, action) if get(n).has_method("act_" + action.a) else null
+	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):
+		units.ride_on(rides)
 	if not done is Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):
@@ -590,6 +633,11 @@ func hear(message: Dictionary) -> void:
 				_go_in()
 		"window":
 			_set_window(message.get("on", false) == true)
+		"call_go":
+			_go_to_call(int(message.get("who", -1)), message.get("stay", false) == true)
+		"call_mute":
+			mute.call(int(message.get("who", -1)), message.get("on", true) == true)
+			_next_picture = 0.0
 		"chosen":
 			_chosen = message.get("who", [])
 			_tell_view(message)

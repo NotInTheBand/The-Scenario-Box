@@ -1,6 +1,8 @@
 extends RefCounted
 ## What the parts of the Gods Eye View screen share: small buttons, sheets, the sign of a unit, and how things are called.
 
+const NEAR := "eye_near_"            # begins the name of a place that goes along with a unit (gods_eye/control.gd)
+
 var look: RefCounted
 var words_list := {}
 var unit_types := {}
@@ -10,6 +12,32 @@ var picture := {}
 var key := "F7"                        # leads in and out
 var actions := {}                      # what the mode can do, by name
 var has_triggers := false              # that part is there
+
+
+var _names := {}                       # what a title looks like once it is made harmless, because this is asked for every group
+
+
+# --- What changes seldom, but is asked with every picture ---
+
+## Like the ones in look.gd, but without making the same boxes again.
+func choose_row(made: Button, yes: bool) -> void:
+	if not made.has_meta("lit") or made.get_meta("lit") != yes:
+		made.set_meta("lit", yes)
+		look.choose_row(made, yes)
+
+
+func light_chip(made: Button, on: bool) -> void:
+	if not made.has_meta("lit") or made.get_meta("lit") != on:
+		made.set_meta("lit", on)
+		look.light_chip(made, on)
+
+
+func _name(title: String) -> String:
+	if not _names.has(title):
+		if _names.size() > 1000:
+			_names.clear()
+		_names[title] = look.plain(title, 40)
+	return _names[title]
 
 
 ## A dark sheet that lets nothing of the battle through where text stands.
@@ -131,7 +159,7 @@ func kinds(side: String) -> Array:
 	var out := []
 	if units != null and units.has_method("cards"):
 		for card in units.cards(side):
-			out.append({"unit": str(card.unit), "title": look.plain(card.get("title", kind_name(str(card.unit))), 40), "vehicle": card.get("vehicle", false),
+			out.append({"unit": str(card.unit), "title": _name(str(card.get("title", kind_name(str(card.unit))))), "vehicle": card.get("vehicle", false),
 				"own": card.get("type", false), "off": str(card.get("off", ""))})
 		# An own type without a name would be called like what it is made from.
 		for one in out:
@@ -159,7 +187,7 @@ func told(text: String) -> String:
 func group_name(name_: String) -> String:
 	var g: Dictionary = picture.get("groups", {}).get(name_, {})
 	var title := str(g.get("title", ""))
-	return look.plain(title if title != "" else kind_name(kind_of(g.get("units"))), 40)
+	return _name(title if title != "" else kind_name(kind_of(g.get("units"))))
 
 
 ## "6 of 8 men", "2 vehicles".
@@ -187,8 +215,13 @@ func order_name(order) -> String:
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
 	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
-	# Where to, if that place has a name.
+	if what == "hold" and order.get("quiet") is bool and order.quiet:
+		says = look.say("eye.order.quiet")
+	# Where to, if that place has a name, or whom it is about.
 	var where = order.get("place", order.get("along"))
+	var near = order.get("near", where.trim_prefix(NEAR) if where is String and where.begins_with(NEAR) else "")
+	if near is String and picture.get("groups", {}).has(near):
+		return look.say("eye.order_to", {"what": says, "place": group_name(near)})
 	if where is String and where != "" and not where.begins_with("eye_"):
 		says = look.say("eye.order_to", {"what": says, "place": look.plain(where.capitalize(), 40)})
 	return says

@@ -28,26 +28,38 @@ func show_groups(scenario: Dictionary, seconds: float) -> void:
 	var groups = scenario.get("groups")
 	for n in (groups if groups is Dictionary else {}):
 		var e = groups[n]
-		if not e is Dictionary or not map_data.is_point(e.get("at")) or not e.get("units") is Array:
+		if not e is Dictionary or not e.get("units") is Array:
 			continue
-		var at: Vector2 = map_data.point(e.at)
+		var at := _stands(e.get("at"), scenario.get("places"))
+		if at == Vector2.INF:
+			continue
 		var far := camera.global_position.distance_to(Vector3(at.x, 0.0, at.y))
 		if far < FAR:
-			near.append([far, n])
+			near.append([far, n, at])
 	near.sort()
 	var now := {}
 	for x in near.slice(0, MOST):
-		now[x[1]] = true
+		now[x[1]] = x[2]
 	for n in _shown.keys():
 		if not now.has(n):
 			_shown[n].queue_free()
 			_shown.erase(n)
 	var own = scenario.get("unit_types")
 	for n in now:
-		_put(n, groups[n], own if own is Dictionary else {})
+		_put(n, groups[n], now[n], own if own is Dictionary else {})
 
 
-func _put(n: String, e: Dictionary, own: Dictionary) -> void:
+# Most missions put their groups at a named place, not at a point. On a route they begin at its first point, as in the battle.
+func _stands(at: Variant, places: Variant) -> Vector2:
+	if at is String and places is Dictionary and places.get(at) is Dictionary:
+		var place: Dictionary = places[at]
+		at = place.get("at")
+		if at == null and place.get("path") is Array and not place.path.is_empty():
+			at = place.path[0]
+	return map_data.point(at) if map_data.is_point(at) else Vector2.INF
+
+
+func _put(n: String, e: Dictionary, middle: Vector2, own: Dictionary) -> void:
 	if not _shown.has(n):
 		_shown[n] = ghosts_script.new()
 		_shown[n].setup(field)
@@ -56,7 +68,6 @@ func _put(n: String, e: Dictionary, own: Dictionary) -> void:
 	var team: int = teams.get(side, 0) if side is String else 0
 	var facing = e.get("facing")
 	var turned := deg_to_rad(float(facing)) if facing is float or facing is int else 0.0
-	var middle: Vector2 = map_data.point(e.at)
 	var men := []
 	var hulls := []
 	for spot in ghosts_script.formation(e.units, map_data.units, own):

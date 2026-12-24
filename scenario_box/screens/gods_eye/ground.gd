@@ -63,6 +63,26 @@ func draw_dots(on: Control) -> void:
 			on.draw_circle(at, 3.5 if chosen else 3.0, symbols.side_colour(u[2].side), true, -1, true)
 
 
+## Where players who call the host were looking. That comes from their computers, so it is looked at once more.
+func draw_calls(on: Control, now: Dictionary) -> void:
+	var calls = now.others.get("calls") if now.get("others") is Dictionary else null
+	var to: Transform2D = view.put()
+	for c in calls if calls is Array else []:
+		var at = c.get("at") if c is Dictionary else null
+		if not (at is Array and at.size() == 2 and (at[0] is float or at[0] is int) and (at[1] is float or at[1] is int)):
+			continue
+		var there: Vector2 = to * Vector2(at[0], at[1])
+		for ring in [[7.0, symbols.INK, 4.0], [7.0, symbols.CHOSEN, 2.2], [13.0, symbols.CHOSEN, 1.6]]:
+			on.draw_circle(there, ring[0], ring[1], false, ring[2], true)
+		if not small:
+			var says: String = kit.look.plain(c.get("name", ""), 24)
+			for line in [[4, symbols.PAPER], [0, symbols.INK]]:
+				if line[0] > 0:
+					on.draw_string_outline(kit.look.font(), there + Vector2(17, 5), says, HORIZONTAL_ALIGNMENT_LEFT, -1, kit.look.px(14), line[0], line[1])
+				else:
+					on.draw_string(kit.look.font(), there + Vector2(17, 5), says, HORIZONTAL_ALIGNMENT_LEFT, -1, kit.look.px(14), line[1])
+
+
 ## `now` is the picture, with only those groups that may be seen here.
 func take_units(now: Dictionary, chosen: Array) -> void:
 	var own: String = kit.own_side()

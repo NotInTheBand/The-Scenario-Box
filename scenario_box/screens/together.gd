@@ -33,7 +33,7 @@ var _sort := 0                      # in SORTS
 var _removing := -1                 # the number of the person whose removal waits for a second press
 var _picked := -1
 var _kind := "everyone"
-var _with_eye := false               # the new lobby has Gods Eye View from the start
+var with_eye := false                # the new lobby has Gods Eye View from the start
 var _changing := false               # picking another scenario for a lobby that is open
 var _view := {}
 var _role := ""                      # whose page is open
@@ -292,8 +292,8 @@ func _show_pick() -> void:
 	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
 	if not _changing:
 		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
-		foot.add_child(_switch("together.eye.open_with", _with_eye, func(on: bool) -> void:
-			_with_eye = on
+		foot.add_child(_switch("together.eye.open_with", with_eye, func(on: bool) -> void:
+			with_eye = on
 			_pick(can, _picked)))
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
 	for i in can.size():
@@ -328,7 +328,7 @@ func _pick(can: Array, i: int) -> void:
 	if i >= 0 and i < rows.size():
 		look.choose_row(rows[i], true)
 	_picked = i
-	_put("scenario", [i, _with_eye], func(box: Control) -> void:
+	_put("scenario", [i, with_eye], func(box: Control) -> void:
 		if i < 0:
 			return
 		box.add_child(look.paragraph(can[i].title, 2, 28, look.INK, 660))
@@ -338,11 +338,11 @@ func _pick(can: Array, i: int) -> void:
 			box.add_child(look.label(facts, 14, look.ACCENT, 520))
 			box.add_child(look.gap(6))
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
-		var above: bool = _with_eye and not _changing and not can[i].get("no_eye", false)
+		var above: bool = with_eye and not _changing and not can[i].get("no_eye", false)
 		if can[i].get("seats", 0) == 1:
 			box.add_child(look.gap(14))
 			box.add_child(look.paragraph(look.say("together.one_role_above" if above else "together.one_role"), 4, 14, look.SOFT if above else look.WARN))
-		if _with_eye and not _changing and not above:
+		if with_eye and not _changing and not above:
 			box.add_child(look.gap(14))
 			box.add_child(look.paragraph(look.say("together.eye.not_with_this"), 4, 14, look.WARN))
 		box.add_child(look.gap(14))
@@ -368,7 +368,7 @@ func _open() -> void:
 		return
 	_opening = true
 	note(look.say("together.opening"), true)
-	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind, "eye": _with_eye})
+	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind, "eye": with_eye})
 
 
 # --- The lobby ----------------------------------------------------------------------------------------------
@@ -448,7 +448,7 @@ func _fill_room() -> void:
 		elif v.eye.holds:
 			var agree: Button = look.button(look.say("together.eye.agree_join"), true)
 			_name(agree, "eye_agree")
-			agree.pressed.connect(func() -> void: said.emit({"m": "eye_answer", "yes": true}))
+			agree.pressed.connect(func() -> void: said.emit(eye.to({"m": "eye_answer", "yes": true}, v.eye)))
 			box.add_child(agree)
 		elif v.can_go_in:
 			var back: Button = look.button(look.say("together.go_in"), true)
@@ -461,12 +461,12 @@ func _fill_room() -> void:
 				var without: Button = look.button(look.say("together.eye.ready_without"))
 				_name(without, "ready_without")
 				without.disabled = v.door
-				without.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": true, "eye": false}))
+				without.pressed.connect(func() -> void: said.emit(eye.to({"m": "ready_mark", "on": true, "eye": false}, v.eye)))
 				box.add_child(without)
 			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready" if v.eye.on.is_empty() else "together.eye.ready_with"), not v.ready)
 			_name(ready_, "ready")
 			ready_.disabled = v.door and not v.eye.on.is_empty()
-			ready_.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": not v.ready, "eye": not v.eye.on.is_empty()}))
+			ready_.pressed.connect(func() -> void: said.emit(eye.to({"m": "ready_mark", "on": not v.ready, "eye": not v.eye.on.is_empty()}, v.eye)))
 			box.add_child(ready_))
 	_fill_person()
 

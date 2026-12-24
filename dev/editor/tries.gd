@@ -2064,6 +2064,19 @@ func _parts_of_a_trigger() -> void:
 	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))
 	w.blank.close()
 
+	# The check may find something new just while a blank is being pressed.
+	await t._wait(0.1)
+	var pressed_at: Vector2 = sheet._find_chip(sheet.now(), "when.gone").get_global_rect().get_center()
+	await t.move_to(pressed_at)
+	await t.press(pressed_at, true)
+	sheet.now()._told = "something else"
+	w._wait_check = 0.0
+	await t._wait(0.2)
+	await t.press(pressed_at, false)
+	await t._wait(0.05)
+	ok("a click isn't lost when the check is done in the middle of it", w.blank.is_open())
+	w.blank.close()
+
 
 ## The maker and an assistant at the same trigger.
 func _side_by_side() -> void:

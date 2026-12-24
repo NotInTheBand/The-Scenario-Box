@@ -1,0 +1,155 @@
+extends RefCounted
+## Makes the game step aside while the player looks through a camera of ours, and puts everything back exactly as it was.
+## Its keys, its mouse and its screen rest. In a running battle, also its camera and the fog of war of this player's own picture:
+## the battle itself goes on, and other players notice nothing. Used by the walk view and by the live view.
+
+## Only a running battle needs these. Without them the live view stays shut. The walk view gets along without.
+const NEEDS := {"core/game.gd": ["_cam_pivot", "_cam_zoom", "_zoom_to", "_cam_yaw", "_apply_camera", "camera", "hud", "command", "soldiers", "vehicles"]}
+const FOG_NEEDS := {"ui/fog_of_war.gd": ["_show_man", "team"]}
+const DEEP := 5                  # how far below the game's own node its listeners are looked for
+const MOST := 3000               # and how many nodes are looked at
+const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_unhandled_input", "set_process_unhandled_input"],
+	["is_processing_unhandled_key_input", "set_process_unhandled_key_input"], ["is_processing_shortcut_input", "set_process_shortcut_input"]]
+
+var field
+var _held := []                  # [node, how to put it back, what it was]
+var _camera := {}
+var _fog = null
+var _fog_wait := 0.0
+
+
+## What a running battle needs and this version of the game doesn't have.
+func missing(field_) -> Array:
+	return field_.missing(NEEDS, {}, []) + field_.missing(FOG_NEEDS, {}, [])
+
+
+## `live`: a battle is running, so camera and fog have to come back as well.
+func begin(field_, live := false) -> void:
+	end()
+	field = field_
+	var g: Node = field.game()
+	for n in _listeners(g):
+		for x in LISTENS:
+			if n.call(x[0]):
+				_hold(n, n.get(x[1]), true, false)
+	_hide(g.get("hud"))
+	if not live:
+		return
+	# The game also asks for some keys by itself in every frame. It has a switch of its own against that.
+	if g.get("_noinput") is bool:
+		_hold(g, func(on: bool) -> void: g.set("_noinput", on), g.get("_noinput"), true)
+	var command = g.get("command")
+	if is_instance_valid(command):
+		_hide(command)
+		for n in command.get_children():
+			_hide(n)
+	_remember_camera(g)
+	_lift_fog(g)
+
+
+func is_on() -> bool:
+	return field != null
+
+
+## Every frame, in real seconds. Who arrives meanwhile isn't hidden either.
+func keep(seconds: float) -> void:
+	_fog_wait -= seconds
+	if _fog != null and _fog_wait <= 0.0:
+		_fog_wait = 0.25
+		_show_everybody()
+
+
+## At once, also when the battle or the whole game is already gone.
+func end() -> void:
+	if field == null:
+		return
+	var g = field.game()
+	for i in range(_held.size() - 1, -1, -1):
+		if is_instance_valid(_held[i][0]):
+			_held[i][1].call(_held[i][2])
+	_held.clear()
+	if is_instance_valid(_fog):
+		# It works out at once whom this player sees, so nobody shows for a moment who shouldn't.
+		_fog.set("_t", 1000.0)
+	_fog = null
+	if is_instance_valid(g) and not _camera.is_empty() and is_instance_valid(g.get("_cam_pivot")):
+		g._cam_pivot.position = _camera.at
+		for n in ["_cam_zoom", "_zoom_to", "_cam_yaw"]:
+			g.set(n, _camera[n])
+		g.set("_pan_vel", Vector3.ZERO)
+		g._apply_camera()
+		if is_instance_valid(_camera.follows):
+			g.set("_follow_target", _camera.follows)
+	_camera = {}
+	field = null
+
+
+## Where the player was looking, for a view of ours that begins there: {"at", "wide", "yaw", "pitch"}.
+func looked() -> Dictionary:
+	if _camera.is_empty():
+		return {}
+	return {"at": Vector2(_camera.at.x, _camera.at.z), "wide": _camera.wide, "yaw": _camera.yaw, "pitch": _camera.pitch}
+
+
+func _hold(n: Object, put: Callable, was: Variant, now: Variant) -> void:
+	_held.append([n, put, was])
+	put.call(now)
+
+
+func _hide(n) -> void:
+	if is_instance_valid(n) and n is CanvasLayer and n.visible:
+		_hold(n, n.set_visible, true, false)
+
+
+# Everything of the game that listens to keys and mouse. Men, vehicles and the ground don't, and there are thousands of them.
+func _listeners(g: Node) -> Array:
+	var out := []
+	var next := [[g, 0]]
+	var looked_at := 0
+	while not next.is_empty() and looked_at < MOST:
+		var x: Array = next.pop_front()
+		looked_at += 1
+		if LISTENS.any(func(l: Array) -> bool: return x[0].call(l[0])):
+			out.append(x[0])
+		if x[1] >= DEEP:
+			continue
+		for n in x[0].get_children():
+			if not "team" in n and not is_same(n, g.get("arena")) and not n is GeometryInstance3D:
+				next.append([n, x[1] + 1])
+	return out
+
+
+func _remember_camera(g: Node) -> void:
+	# From a view out of a unit's eyes there is no way back to exactly there. The game's own view from above comes back instead.
+	var follows = g.get("_follow_target")
+	if g.has_method("stop_follow_camera"):
+		g.stop_follow_camera()
+	var camera: Camera3D = g.camera
+	_camera = {"at": g._cam_pivot.position, "_cam_zoom": g._cam_zoom, "_zoom_to": g._zoom_to, "_cam_yaw": g._cam_yaw, "follows": follows,
+		"yaw": camera.global_rotation.y if camera.is_inside_tree() else 0.0, "pitch": camera.global_rotation.x if camera.is_inside_tree() else -0.7,
+		"wide": camera.size if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else float(g._cam_zoom)}
+
+
+func _lift_fog(g: Node) -> void:
+	var fog = g.get("fog")
+	if not is_instance_valid(fog):
+		return
+	_fog = fog
+	_hold(fog, fog.set_process, fog.is_processing(), false)
+	var shroud = g.get("shroud")
+	if is_instance_valid(shroud) and "visible" in shroud:
+		_hold(shroud, func(on: bool) -> void: shroud.visible = on, shroud.visible, false)
+	_show_everybody()
+
+
+func _show_everybody() -> void:
+	if not is_instance_valid(_fog):
+		return
+	var g: Node = field.game()
+	var fog_script: GDScript = field.script("ui/fog_of_war.gd")
+	for m in g.soldiers:
+		if is_instance_valid(m) and not m.visible and m.team != _fog.team and m.get("below") != true:
+			fog_script._show_man(m, true)
+	for v in g.vehicles:
+		if is_instance_valid(v) and not v.visible and v.team != _fog.team:
+			v.visible = true

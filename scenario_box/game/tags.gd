@@ -1,0 +1,96 @@
+extends CanvasLayer
+## Signs over groups in a 3D view, with the same symbols as on the editor's map, so that a squad is found from far away and can
+## be clicked. Also words beside the pointer. Knows nothing of the game: walk.gd and live_view.gd say what stands where.
+
+const UP := 16.0                 # pixels between the men and their sign
+const GAP := 2.0
+const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
+const GONE := Color(0.45, 0.45, 0.45)
+
+var camera: Camera3D
+var symbols: RefCounted          # screens/editor/symbols.gd
+var look: RefCounted             # screens/look.gd
+
+var _all := []
+var _hint := {}
+var _board := Control.new()
+
+
+func _init() -> void:
+	name = "ScenarioTags"
+	layer = -1                   # behind every window, before the battle
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.draw.connect(_draw)
+	add_child(_board)
+
+
+## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale"}]. Every frame.
+func put(list: Array) -> void:
+	_all = []
+	var window := get_viewport().get_visible_rect()
+	for x in list:
+		if camera.is_position_behind(x.at):
+			continue
+		var spot := camera.unproject_position(x.at)
+		if window.grow(40.0).has_point(spot):
+			_all.append(x.merged({"spot": spot, "far": camera.global_position.distance_squared_to(x.at)}))
+	# The nearest keeps its place, the others make way upwards.
+	_all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
+	var taken: Array[Rect2] = []
+	for x in _all:
+		var box: Rect2 = symbols.group_box({}, TIGHT)
+		box.position += x.spot - Vector2(0, UP + box.size.y * 0.5)
+		for i in 12:
+			var hit := taken.find_custom(func(other: Rect2) -> bool: return other.grow(GAP).intersects(box))
+			if hit < 0:
+				break
+			box.position.y = taken[hit].position.y - box.size.y - GAP - 0.5
+		taken.append(box)
+		x["box"] = box
+	_board.queue_redraw()
+
+
+## Words beside the pointer, or "".
+func hint(at: Vector2, text: String, bad := false) -> void:
+	_hint = {"at": at, "text": text, "bad": bad} if text != "" else {}
+
+
+## The id of the sign under the mouse, or "".
+func at(mouse: Vector2) -> String:
+	for x in _all:
+		if x.box.grow(2.0).has_point(mouse):
+			return x.id
+	return ""
+
+
+func _draw() -> void:
+	for i in range(_all.size() - 1, -1, -1):
+		var x: Dictionary = _all[i]
+		var box: Rect2 = x.box
+		var alpha: float = 0.5 if x.get("pale", false) else 1.0
+		var foot := Vector2(x.spot.x, x.spot.y - 2.0)
+		if foot.y - box.end.y > 3.0:
+			_board.draw_line(Vector2(box.get_center().x, box.end.y), foot, Color(symbols.INK, 0.65 * alpha), 1.4, true)
+		if x.get("chosen", false):
+			_board.draw_rect(box.grow(4.0), symbols.CHOSEN, false, 3.0)
+		elif x.get("over", false):
+			_board.draw_rect(box.grow(3.0), Color.WHITE, false, 2.0)
+		symbols.group(_board, x.entry, box.get_center(), TIGHT, alpha)
+		if str(x.get("below", "")) != "":
+			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), 11, 1.0)
+		if x.get("chosen", false) or x.get("over", false) or x.get("named", false):
+			_write(Vector2(box.get_center().x, box.position.y - 11.0), str(x.get("text", "")), 13, 0.5)
+	if not _hint.is_empty():
+		_write(_hint.at + Vector2(20.0, 22.0), _hint.text, 13, 0.0, Color("8c1f14") if _hint.bad else symbols.INK)
+
+
+# Dark words with a light edge, so that they can be read on anything. `share`: how much of them is left of the spot.
+func _write(spot: Vector2, text: String, big: int, share: float, colour: Color = symbols.INK) -> void:
+	text = look.plain(text, 80)
+	var font: Font = look.font(600)
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var from := (spot + Vector2(-wide * share, big * 0.36)).round()
+	_board.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color(symbols.PAPER.lightened(0.3), 0.95))
+	_board.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)

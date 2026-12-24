@@ -15,6 +15,7 @@ var map_data
 var _mesh := ImmediateMesh.new()
 var _corners := PackedVector3Array()
 var _colours := PackedColorArray()
+var _rings := MultiMeshInstance3D.new()
 
 
 func _init() -> void:
@@ -32,11 +33,21 @@ func _init() -> void:
 	paint.disable_fog = true
 	paint.render_priority = 100
 	material_override = paint
+	_rings.multimesh = MultiMesh.new()
+	_rings.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_rings.multimesh.use_colors = true
+	_rings.multimesh.mesh = _one_ring()
+	_rings.material_override = paint
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rings.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rings.extra_cull_margin = 16384.0
+	add_child(_rings)
 
 
 func wipe() -> void:
 	_corners.clear()
 	_colours.clear()
+	_rings.multimesh.visible_instance_count = 0
 
 
 func show_all() -> void:
@@ -52,6 +63,39 @@ func show_all() -> void:
 
 func on_ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, (ground.call(p) if ground.is_valid() else 0.0) + LIFT, p.y)
+
+
+# --- Many small ones --------------------------------------------------------------------------
+
+## A ring under each man and vehicle: [[Vector3, radius, colour], ...]. The graphics card draws them, so hundreds cost little.
+## From far away they stay large enough to be seen.
+func rings(list: Array) -> void:
+	var many := _rings.multimesh
+	if many.instance_count < list.size():
+		many.instance_count = maxi(64, nearest_po2(list.size()))
+	for i in list.size():
+		var r := maxf(list[i][1], pixel(list[i][0]) * 5.0)
+		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), list[i][0] + Vector3.UP * LIFT))
+		many.set_instance_color(i, list[i][2])
+	many.visible_instance_count = list.size()
+
+
+static func _one_ring() -> ArrayMesh:
+	var corners := PackedVector3Array()
+	var white := PackedColorArray()
+	for i in 24:
+		var a := Vector3(cos(TAU * i / 24.0), 0.0, sin(TAU * i / 24.0))
+		var b := Vector3(cos(TAU * (i + 1) / 24.0), 0.0, sin(TAU * (i + 1) / 24.0))
+		for p in [a, b, b * 0.8, a, b * 0.8, a * 0.8]:
+			corners.append(p)
+			white.append(Color.WHITE)
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = corners
+	parts[Mesh.ARRAY_COLOR] = white
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return made
 
 
 # --- Shapes ------------------------------------------------------------------------------------
@@ -70,6 +114,16 @@ func ring(middle: Vector2, radius: float, colour: Color, thick := 2.5) -> void:
 	for i in 40:
 		points.append(middle + Vector2.from_angle(TAU * i / 40.0) * radius)
 	line(points, colour, thick, true)
+
+
+## A line with a head at its end.
+func arrow(points: PackedVector2Array, colour: Color, thick := 2.5) -> void:
+	if points.size() < 2 or points[-1].distance_to(points[-2]) < 0.1:
+		return
+	line(points, colour, thick)
+	var way := (points[-1] - points[-2]).normalized()
+	var long := maxf(1.6, pixel(on_ground(points[-1])) * 12.0)
+	line([points[-1] - way.rotated(0.5) * long, points[-1], points[-1] - way.rotated(-0.5) * long], colour, thick)
 
 
 ## A box standing on the ground.

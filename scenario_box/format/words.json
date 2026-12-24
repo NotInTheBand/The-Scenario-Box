@@ -622,12 +622,12 @@
     "owner": {
       "takes": "group",
       "with": {"to": "owner"},
-      "may": {"place": "place"},
+      "may": {"place": "place", "seat": "seat"},
       "says": "Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.",
-      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take."},
+      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group."},
       "example": {"owner": "column", "to": "ai", "place": "bridge"},
-      "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Give the group a `seat` first, and start it with `\"owner\": \"story\"`"}],
-      "sentence": "hand {owner} to {to}[, to take {place}]",
+      "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Name a `seat` in the step, or give the group one and start it with `\"owner\": \"story\"`"}],
+      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}]",
       "shown": {"to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
       "under": "Groups",
       "menu": "Who leads a group"

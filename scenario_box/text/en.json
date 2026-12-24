@@ -1539,7 +1539,7 @@
   "eye.key.pause": "Space",
   "eye.key.pause.does": "Pause the battle",
   "eye.key.back": "Escape, {key}",
-  "eye.key.back.does": "One step back. Back to your team"
+  "eye.key.back.does": "One step back. Back to your team",
   "map.start.guided": "Show me how",
   "map.start.book": "Read the guide",
   "map.begin.with": "Begin with",

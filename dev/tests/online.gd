@@ -589,9 +589,16 @@ func test_eye_when_the_host_takes_a_side() -> void:
 	give.call("guns")
 	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "another role on the same side changes nothing")
 	give.call(""); give.call("voss")
-	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "neither does stepping back, or taking up again what they agreed to")
+	is_true(o.room.view().eye.mine == "", "stepping back and taking it up again does: every text they read belongs to one question")
+	o.room.set_ready(true, true); pass_time(1.0)
 	give.call("commander")
-	is_true(o.room.view().eye.mine == "", "but the other side does")
+	is_true(o.room.view().eye.mine == "", "so does the other side")
+	var old: String = o.room.view().eye.question
+	h.room.want_eye(["units", "effects"])
+	o.room.set_ready(true, true, old); pass_time(1.0)
+	is_true(o.room.view().eye.mine == "" and not o.room.view().ready, "a yes pressed while the question changed doesn't count for the new one")
+	o.room.set_ready(true, true, o.room.view().eye.question); pass_time(1.0)
+	is_true(o.room.view().eye.mine == "yes" and o.room.view().ready, "and the next one does")
 	give.call(""); o.room.set_ready(true, true); pass_time(1.0)
 	h.room.cast_do({"do": "give", "number": me, "seat": "voss"}); h.room.start(); pass_time(1.0)
 	is_true(h.said.back().get("m") != "play_host" or told_why(h) != "", "a side taken in the moment of the start doesn't slip through")
@@ -605,6 +612,73 @@ func test_eye_makes_two_of_a_mission_for_one() -> void:
 	is_true(h.room.seat_of(HOST) == "" and h.room.seat_of(2) != "", "the host leaves it, so the other gets it")
 	o.room.set_ready(true, true); pass_time(1.0); h.room.start(); pass_time(1.0)
 	is_true(h.said.back().get("m") == "play_host" and h.said.back().seats.size() == 1 and told_why(h) == "", "and they begin, one of them from above: %s" % [h.said.back()])
+
+
+# A few evenings in which everybody presses whatever there is, in any order and with Steam's delays. Whenever the host has it,
+# everybody in the battle has said yes, to just these parts and to the side that the host plays for.
+func test_eye_never_without_a_yes() -> void:
+	seed(2412)
+	var had := 0; var wrong := []; var asked_again := 0
+	for evening in 6:
+		for c in all.values(): c.room.leave()
+		all = {}; meeting = Meeting.new()
+		var all_ := ridge(["Oskar", "Ines"], {"voss": {"side": "east", "name": "Colonel Voss"}, "guns": {"side": "east", "name": "Guns"}})
+		var h: Computer = all_[0]
+		var parts: Array = h.room.eye.known
+		var meant := {}                    # id -> what they had before them when they last said yes
+		var no := {}                       # id -> when they said no. With a slow Steam the host hears it up to 2 seconds later
+		var time := 0.0
+		for c in all.values(): c.lobby.slow = [0.2, 2.0] if evening % 2 == 1 else []
+		for i in 160:
+			var g: Computer = all_[randi_range(1, 2)]
+			var here: bool = meeting.members.has(g.id)
+			match randi_range(0, 11):
+				0: h.room.want_eye(parts.filter(func(_p): return randf() < 0.7))
+				1, 2: h.room.cast_do({"do": "give", "number": h.room.view().people.filter(func(p): return p.me)[0].number, "seat": ["", "commander", "voss", "guns", "scouts"].pick_random()})
+				3, 4, 5:
+					if here:
+						var v: Dictionary = g.room.view().eye
+						var yes := randf() < 0.85
+						if v.again: asked_again += 1
+						# Now and then the host changes something while they press.
+						if randf() < 0.2:
+							h.room.want_eye(parts.slice(0, randi_range(1, 5)))
+						if g.room.running: g.room.answer_eye(yes, v.question)
+						else: g.room.set_ready(true, yes, v.question)
+						if v.question != g.room.eye.question() and yes: continue
+						meant[g.id] = [v.on.duplicate(), v.plays.side] if yes else []
+						if not yes: no[g.id] = time
+				6: if here: g.room.sit(["commander", "voss", "guns", "scouts"].pick_random())
+				7, 8:
+					if not h.room.running and h.room.start() == "":
+						meeting.state = "ready"
+						for x in [all_[1], all_[2]]:
+							if meeting.members.has(x.id): x.room.match_open()
+				9: if h.room.running: h.room.ask_eye(parts)
+				10:
+					if h.room.running and randf() < 0.5:
+						h.room.match_over()
+						for x in [all_[1], all_[2]]:
+							if x.room.role != "": x.room.match_over()
+				11:
+					if randf() < 0.3:
+						if here: g.room.leave(); meeting.members.erase(g.id)
+						else: come_in(g, "Again")
+			for step in randi_range(1, 8):
+				pass_time(STEP)
+				time += STEP
+				if not h.room.running or told_why(h) != "" or h.room.eye.on().is_empty():
+					continue
+				had += 1
+				var plays: Dictionary = h.room._host_plays()
+				for id in h.room.in_battle():
+					var said: Array = meant.get(id, [])
+					if said.is_empty() and evening % 2 == 1 and time - no.get(id, -9.0) < 2.5:
+						continue
+					if said.is_empty() or said[0] != h.room.eye.on() or plays.side != "" and said[1] != plays.side:
+						wrong.append([evening, i, id, said, h.room.eye.on(), plays.side])
+	is_true(had > 50 and asked_again > 5, "the host had it now and then, and others were asked again: %d, %d" % [had, asked_again])
+	is_true(wrong.is_empty(), "never without a yes to just that: %d times, first %s" % [wrong.size(), wrong.slice(0, 3)])
 
 
 func test_eye_from_the_start_and_odd_marks() -> void:

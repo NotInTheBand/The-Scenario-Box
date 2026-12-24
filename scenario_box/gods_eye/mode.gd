@@ -14,7 +14,7 @@ const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
-const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance"]
+const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance", "spots"]
 
 var battle: Node                          # game/battle.gd
 var field: RefCounted
@@ -570,6 +570,9 @@ func picture() -> Dictionary:
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
 		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
+	for p in out.places.values():
+		if p.has("name"):
+			p.name = battle.words(p.name)          # a text of the scenario may stand for it
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):
@@ -594,6 +597,10 @@ func picture() -> Dictionary:
 			out.sides[side].merge(control.side(side), true)
 	if story != null and not off.has("story"):
 		out.events = story.events()
+		var spots: Dictionary = story.spots()
+		for n in spots:
+			if out.places.has(n):
+				out.places[n]["says"] = spots[n]
 		out.goals = story.goals()
 	for n in s.get("seats", {}):
 		out.seats[n] = {"side": s.seats[n].get("side", ""), "title": battle.words(s.seats[n].get("name", n)), "here": battle.seat_is_taken(n)}

@@ -6,6 +6,7 @@ extends VBoxContainer
 
 signal said(message: Dictionary)
 
+const INSIDE := Color(0.075, 0.085, 0.1, 0.85)      # a shade lighter than the panel, also with strong contrast
 const AROUND := [15, 30, 60, 120]            # metres
 const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
@@ -24,6 +25,7 @@ var look: RefCounted
 var story                                    # gods_eye/live_story.gd, or null: says why a trigger waits
 var quick: GDScript
 var tell: RefCounted                         # story/tell.gd with the word list of quick.gd
+var memory := {}                             # outlives this panel: half a trigger is still there after a look at the own team
 var draft := {}                              # {} : none is being made
 var editing := ""                            # the trigger that is being changed, or ""
 
@@ -39,6 +41,7 @@ var _open := {}                              # triggers whose details are open
 var _theirs := false                         # those of the scenario are shown as well
 var _live := {}                              # name -> what changes in its row without building it anew
 var _add: Button
+var _spots := []                             # what the battle shows of the draft
 var _writes_in := ""                         # the blank that the field for writing belongs to
 
 
@@ -54,9 +57,27 @@ func _ready() -> void:
 	scroll.add_child(_all)
 
 
+# Half a trigger from before the host looked after their team, if it's the same battle.
+func _take_up_again(picture: Dictionary) -> void:
+	var half = memory.get("draft")
+	if not half is Array or not draft.is_empty():
+		return
+	memory.erase("draft")
+	if half[2] <= picture.get("time", 0.0) and half[0].get("who", []).all(func(n: String) -> bool: return picture.get("groups", {}).has(n)):
+		draft = half[0]
+		editing = half[1]
+
+
+func _exit_tree() -> void:
+	if not draft.is_empty():
+		memory["draft"] = [draft, editing, kit.picture.get("time", 0.0)]
+	_show_spots([])
+
+
 ## With every picture. What is on the screen is built anew only if something in it is another.
 func fill(picture: Dictionary) -> void:
 	_forget_the_click()
+	_take_up_again(picture)
 	var now: Array
 	if draft.is_empty():
 		var rows := {}
@@ -64,11 +85,13 @@ func fill(picture: Dictionary) -> void:
 		for n in events:
 			var e: Dictionary = events[n]
 			rows[n] = [e.get("state"), e.get("name"), e.get("runs"), e.get("why", "") if _open.has(n) else ""]
-		now = [rows, hand.chosen.duplicate(), _open.duplicate(), _theirs, kit.why_not("triggers")]
+		now = [[_open.duplicate(), _theirs], rows, hand.chosen.duplicate()]
 	else:
-		now = [draft.duplicate(true), _spot, _more, _asks, _why, picture.get("groups", {}).keys(), picture.get("goals", {}).keys(), hand.chosen.duplicate()]
-	if now != _built and not kit.is_pressed(self):
+		now = [[draft.duplicate(true), _spot, _more, _asks, _why], picture.get("groups", {}).keys() if UNITS.has(_spot_kind) else [], picture.get("goals", {}).keys() if _spot_kind == "goal" else []]
+	# What only the battle has changed waits until the mouse is let go. Otherwise the button under it would be another one.
+	if now != _built and not (_built != null and now[0] == _built[0] and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		_built = now
+		_show_spots(_marked().map(func(p: Array) -> Dictionary: return {"at": [p[0], p[1]], "radius": float(p[2]) if p.size() > 2 else 10.0, "says": _spot_name(p).left(1).to_upper() + _spot_name(p).substr(1)}))
 		_build()
 	_refresh()
 
@@ -111,7 +134,9 @@ func picked(at: Array, who: Array) -> void:
 			_fill_blank(who[0])
 	elif at.size() == 2:
 		var was = _value()
-		_fill_blank([snappedf(at[0], 0.1), snappedf(at[1], 0.1), was[2] if was is Array and was.size() > 2 else AROUND[1]])
+		var spot := [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
+		# Units come in at a point. Everything else has a width.
+		_fill_blank(spot if _spot.ends_with(".at") else spot + [was[2] if was is Array and was.size() > 2 else AROUND[1]])
 
 
 ## The mode's answer to what we asked for last.
@@ -124,6 +149,29 @@ func answered(message: Dictionary) -> void:
 	else:
 		_why = str(message.get("why", ""))
 	fill(kit.picture)
+
+
+# --- The places of a draft, which the battle shows with the same numbers -------------------------
+
+func _marked() -> Array:
+	var out := []
+	if not draft.is_empty():
+		for entry in [draft.when] + draft.do:
+			for v in entry.values():
+				if v is Array and v.size() > 1 and not v[0] is String and not v in out:
+					out.append(v)
+	return out
+
+
+func _spot_name(p: Array) -> String:
+	var all := _marked()
+	return look.say("eye.trigger.place") if all.size() < 2 else look.say("eye.trigger.place_number", {"number": all.find(p) + 1})
+
+
+func _show_spots(now: Array) -> void:
+	if now != _spots:
+		_spots = now
+		said.emit({"m": "spots", "of": now})
 
 
 # --- Drafts --------------------------------------------------------------------------------------
@@ -191,8 +239,17 @@ func _open_blank(spot: String) -> void:
 
 
 func _ask_for_click() -> void:
-	said.emit({"m": "pick", "kind": "unit" if UNITS.has(_spot_kind) else "point", "text": look.say("eye.trigger.click_unit" if UNITS.has(_spot_kind) else "eye.trigger.click_place")})
+	said.emit({"m": "pick", "kind": "unit" if UNITS.has(_spot_kind) else "point", "text": _click_what()})
 	_asks = true
+
+
+# What the click is for, because a wave asks for two in a row.
+func _click_what() -> String:
+	if UNITS.has(_spot_kind):
+		return look.say("eye.trigger.click_unit")
+	var key := "eye.trigger.click." + _spot.get_slice(".", _spot.get_slice_count(".") - 1)
+	var text: String = look.say(key)
+	return text if text != key else look.say("eye.trigger.click_place")
 
 
 func _entry(spot := _spot) -> Dictionary:
@@ -401,7 +458,7 @@ func _sentence(to: VBoxContainer, told: Dictionary, own: String) -> void:
 			continue
 		row.add_child(_chip(bit))
 	if _spot.begins_with(own):
-		var box: PanelContainer = look.pane(10, look.ACCENT, Color(1, 1, 1, 0.05))
+		var box: PanelContainer = look.pane(10, look.ACCENT, INSIDE)
 		box.mouse_filter = Control.MOUSE_FILTER_PASS
 		to.add_child(box)
 		var inside: VBoxContainer = look.column(7)
@@ -444,8 +501,10 @@ func _empty_text(kind: String) -> String:
 
 
 func _shown(bit: Dictionary) -> String:
+	if bit.value is Array and bit.kind == "place" and bit.value.size() < 3:
+		return _spot_name(bit.value)
 	if bit.value is Array and bit.kind == "place":
-		return look.say("eye.trigger.marked", {"metres": int(bit.value[2]) if bit.value.size() > 2 else AROUND[1]})
+		return look.say("eye.trigger.marked", {"place": _spot_name(bit.value), "metres": int(bit.value[2]) if bit.value.size() > 2 else AROUND[1]})
 	if bit.value is String and bit.value == quick.THEM:
 		return look.say("eye.trigger.each")
 	return look.plain(tell.shown(bit).strip_edges(), 40)
@@ -462,7 +521,7 @@ func _name_of(kind: String, value) -> String:
 			return look.plain(kit.picture.get("goals", {}).get(value, {}).get("text", value), 40)
 		if kind == "place":
 			var p = kit.picture.get("places", {}).get(value, {})
-			return look.say("eye.trigger.marked", {"metres": int(p.get("radius", AROUND[1]))}) if value.begins_with("eye_") else look.plain(p.get("name", value.replace("_", " ")), 40)
+			return look.say("eye.trigger.marked", {"place": look.say("eye.trigger.place"), "metres": int(p.get("radius", AROUND[1]))}) if value.begins_with("eye_") else look.plain(p.get("name", value.capitalize()), 40)
 		if kind == "units" or kit.words_list.get("units", {}).has(value):
 			return kit.kind_name(value.get_slice(":", 0))
 		if kind == "order":
@@ -531,12 +590,12 @@ func _click_button(to: VBoxContainer, what: String) -> void:
 		else:
 			_ask_for_click(), _asks))
 	if _asks:
-		to.add_child(look.paragraph(look.say("eye.trigger.click_now"), 2, 13, look.ACCENT))
+		to.add_child(look.paragraph(_click_what(), 2, 13, look.ACCENT))
 
 
 func _place_options(to: VBoxContainer, now) -> void:
 	_click_button(to, "eye.trigger.on_map")
-	if now is Array:
+	if now is Array and not _spot.ends_with(".at"):
 		to.add_child(look.label(look.say("eye.trigger.how_wide"), 13, look.FAINT))
 		to.add_child(_choices(AROUND.map(func(r: int) -> Array: return [r, "%d m" % r]), int(now[2]) if now.size() > 2 else AROUND[1], func(r: int) -> void: _fill_blank([now[0], now[1], r], true)))
 	var of := []
@@ -693,7 +752,7 @@ func _row(n: String, e: Dictionary) -> Control:
 
 
 func _details(n: String, e: Dictionary) -> Control:
-	var box: PanelContainer = look.pane(10, Color.TRANSPARENT, Color(1, 1, 1, 0.04))
+	var box: PanelContainer = look.pane(10, Color.TRANSPARENT, INSIDE)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	var all: VBoxContainer = look.column(6)
 	box.add_child(all)
@@ -712,6 +771,9 @@ func _details(n: String, e: Dictionary) -> Control:
 		row.add_child(_press_button(look.say("eye.trigger.on"), look.say("eye.trigger.on.tip"), "on." + n, act.call({"a": "listen", "event": n, "on": true})))
 	else:
 		row.add_child(_press_button(look.say("eye.trigger.off"), look.say("eye.trigger.off.tip"), "off." + n, act.call({"a": "listen", "event": n, "on": false})))
+	var there := _where(e.get("event", story.scenario().get("events", {}).get(n) if story != null else null))
+	if not there.is_empty():
+		row.add_child(_press_button(look.say("eye.trigger.go"), look.say("eye.trigger.go.tip"), "go." + n, func() -> void: said.emit(there)))
 	if e.get("by_host", false):
 		if _can_change(e.get("event", {})):
 			row.add_child(_press_button(look.say("eye.trigger.change"), look.say("eye.trigger.change.tip"), "change." + n, func() -> void:
@@ -720,6 +782,23 @@ func _details(n: String, e: Dictionary) -> Control:
 				_close_blank()))
 		row.add_child(_press_button(look.say("eye.trigger.away"), look.say("eye.trigger.away.tip"), "away." + n, act.call({"a": "trigger", "name": n, "event": null})))
 	return box
+
+
+# What leads the camera to where a trigger waits, or to where something will happen. {} if it's nowhere.
+func _where(x) -> Dictionary:
+	if x is String:
+		var g = kit.picture.get("groups", {}).get(x)
+		if g is Dictionary and g.get("at") is Array and g.get("men", 0) + g.get("vehicles", 0) > 0:
+			return {"m": "go", "who": [x]}
+		var p = kit.picture.get("places", {}).get(x)
+		return {"m": "go", "at": [p.at[0], p.at[-1]]} if p is Dictionary and p.get("at") is Array and p.at.size() > 1 else {}
+	if x is Dictionary:
+		x = [x.get("when"), x.get("do")] if x.has("when") else x.values()
+	for one in x if x is Array else []:
+		var found := _where(one)
+		if not found.is_empty():
+			return found
+	return {}
 
 
 # Steps inside of steps have no place in one sentence.

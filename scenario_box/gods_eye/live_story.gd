@@ -320,7 +320,7 @@ func events() -> Dictionary:
 			continue
 		if not _told.has(n) or not is_same(_told[n][0], entry):
 			_tell.own_steps = _raw.get("own_steps", {})
-			var said := _event_in_words(entry)
+			var said := _event_in_words(entry, one.live)
 			_told[n] = [entry, said.when, said.then, _title("events." + n)]
 		var state := "waiting"
 		if one.running:
@@ -335,6 +335,53 @@ func events() -> Dictionary:
 		if one.live:
 			out[n]["event"] = entry          # so that it can be changed
 	return out
+
+
+## The places that the host made on the way: {name: what the map says there}. "" is for those that nothing waits for any more,
+## such as where shells fell, so that the map doesn't fill up with them.
+func spots() -> Dictionary:
+	var out := {}
+	var places = _raw.get("places")
+	for n in places if places is Dictionary else {}:
+		if n.begins_with("eye_") and not places[n].has("name"):
+			out[n] = ""
+	if out.is_empty():
+		return out
+	for one in _engine.live_events():
+		if not one.live or one.used and not one.running or not one.on:
+			continue
+		var entry: Dictionary = _raw.get("events", {}).get(one.event, {})
+		var steps: Array = entry.get("do", []) if entry.get("do") is Array else []
+		var first := ""
+		for step in steps:
+			var what := _menu_of(step)
+			if first == "" and _tell.word_of(step, "steps") != "wait":
+				first = what
+			for n in _named_in(step):
+				if out.get(n) == "":
+					out[n] = what
+		for n in _named_in(entry.get("when")):
+			if out.has(n):
+				out[n] = "Trigger: " + first
+	return out
+
+
+# A word or two for a step: "Attack", "Artillery".
+func _menu_of(step) -> String:
+	var word: String = _tell.word_of(step, "steps")
+	var about: Dictionary = _tell.about(step.get("do", ""), "orders") if word == "order" and step.get("do") is String else _tell.own_step(step.get("use")) if word == "use" else _tell.about(word, "steps")
+	return str(about.get("menu", word))
+
+
+func _named_in(x) -> Array:
+	if x is Dictionary:
+		x = x.values()
+	if x is Array:
+		var out := []
+		for one in x:
+			out.append_array(_named_in(one))
+		return out
+	return [x] if x is String else []
 
 
 ## The goals as they stand: {name: {"text", "state", "side", "by_host"}}. Those that nobody has seen yet are "waits".
@@ -521,16 +568,21 @@ func _title(id: String) -> String:
 			if entry.get(key) is String and entry[key] != "":
 				return _source.words(entry[key]).left(60)
 		if part == "events":
-			return _event_in_words(entry).when.left(60)
+			var said := _event_in_words(entry, n.begins_with("eye_"))
+			return (said.then if said.when.ends_with(" it was added") else said.when).left(60)
 	return n.replace("_", " ") if n != "" else part
 
 
-func _event_in_words(entry: Dictionary) -> Dictionary:
-	var do = entry.get("do")
-	# What the host made for some time from now waits in its first step.
-	if entry.get("when") == {"after": "0:00"} and do is Array and do.size() > 1 and do[0] is Dictionary and do[0].keys() == ["wait"]:
-		return {"when": "%s after it was added" % do[0].wait, "then": _tell.event({"do": do.slice(1)}).then}
-	return _tell.event(entry)
+# `ours`: made by the host. Then it is told the way it was made, without the steps that the panel adds by itself.
+func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
+	if not ours or not entry.get("do") is Array or not entry["do"].all(func(step): return step is Dictionary):
+		return _tell.event(entry)
+	var draft: Dictionary = load_part.call("gods_eye/quick.gd").draft_of(entry)
+	var said: Dictionary = _tell.event(entry.merged({"do": draft.do}, true))
+	if draft.when.has("in"):
+		said.when = "%s after it was added" % draft.when["in"]
+	said.then = said.then.replace("play the talk \"", "radio message \"")      # only the host's own are told with quotes
+	return said
 
 
 # What people read for a name in a sentence.
@@ -549,9 +601,10 @@ func _called(kind: String, value) -> String:
 					return _point_in_words(entry.get("at"))
 				if part == "talks" and value.begins_with("eye_") and not entry.get("lines", []).is_empty():
 					return "\"%s\"" % _source.words(entry.lines[0].say).left(60)
-				if part == "groups" and not entry.has("name") and value.begins_with("eye_"):
+				if part == "groups" and not entry.has("name"):
 					return _units_of(entry)
-				return _title("%s.%s" % [part, value])
+				var title := _title("%s.%s" % [part, value])
+				return title.capitalize() if part == "sides" and not entry.has("name") else title
 	return str(value).replace("_", " ")
 
 

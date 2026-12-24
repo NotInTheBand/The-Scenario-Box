@@ -27,6 +27,7 @@ var told := Callable()        # gets a message for the screens
 var field
 
 var _data := {}               # people of the scenario
+var _new := {}                # those whom the screens don't know from the scenario
 var _men := {}                # the battle's: name -> man
 var _names := Callable()      # text of the scenario -> words
 var _sides := []
@@ -44,11 +45,15 @@ func begin(data: Dictionary, men: Dictionary, sides: Array, names: Callable) -> 
 	_sides = sides
 	_names = names
 	_now_ = {}
+	_new = {}
 	_wait = 0.0
 
 
 ## Somebody got a name, or another one, while the battle runs.
 func know(data: Dictionary) -> void:
+	for n in data:
+		if not _data.has(n):
+			_new[n] = true
 	_data = data
 
 
@@ -230,8 +235,7 @@ func _sign(n: String, on: bool, to: String) -> void:
 	# The same number on every computer in the match, so that the others find the man, too.
 	if is_instance_valid(_men.get(n)) and _men[n].record != null:
 		message["soldier"] = _men[n].record.id
-	# Whom the host named while the battle runs, no scenario file knows.
-	if n.begins_with("eye_"):
-		message["name"] = str(_data[n].get("name", ""))
-		message["side"] = str(_data[n].get("side", ""))
+	if _new.has(n):
+		message["name"] = _names.call(_data.get(n, {}).get("name", ""))
+		message["side"] = _data.get(n, {}).get("side", "")
 	told.call(message)

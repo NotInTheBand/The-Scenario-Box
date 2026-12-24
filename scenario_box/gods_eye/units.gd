@@ -451,7 +451,7 @@ func act_place(a: Dictionary) -> Dictionary:
 	var why := _send(name_, entry)
 	if why != "":
 		return _no(why)
-	var text := "%s placed" % title(a.units) + _short(n.men + n.vehicles, name_)
+	var text := "%s placed" % called(name_) + _short(n.men + n.vehicles, name_)
 	var slow := _too_many({"men": 1, "vehicles": 1}, true)
 	return _yes(text + (". " + slow if slow != "" else ""), [{"a": "remove", "who": [name_]}], [name_])
 

@@ -475,6 +475,7 @@ func _make_middle() -> Control:
 	foot.add_child(parts.padded(row, 12, 3, 8))
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
 	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
 	row.add_child(_hint)
@@ -1992,6 +1993,11 @@ func _show_where(p: Vector2) -> void:
 
 
 func _show_hint() -> void:
+	_fill_hint()
+	_hint.tooltip_text = _hint.text          # a small window or a long language cuts it
+
+
+func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
 		return
@@ -3001,7 +3007,7 @@ func play_it(level := "normal") -> void:
 	if desk.edits == null or mode in ["loading", "dry"] or _sheet != null or _picker != null or _empty != null:
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	stop_picking()
 	_close_menu()
 	var made: Dictionary = files.to_play(desk.edits.scenario)
@@ -3030,7 +3036,7 @@ func dry_run(test := "") -> void:
 	if mode == "walking" and desk.edits != null and _sheet == null:
 		# It is played on the flat map, so that comes first.
 		_let_go()
-		hand.stop()
+		_put_down()
 		_dry_next = true
 		said.emit({"m": "back"})
 		return
@@ -3126,12 +3132,19 @@ var played := false
 
 # --- To the walk view and back -------------------------------------------------------------------
 
+# Whoever draws a road and presses "Back to the map" or "Play it" wants to have it. Esc and undo are there for the others.
+func _put_down() -> void:
+	if not hand.draft.is_empty():
+		hand.finish_draft()
+	hand.stop()
+
+
 func _walk_or_back() -> void:
 	_let_go()
+	_put_down()
 	if mode == "walking":
 		said.emit({"m": "back"})
 		return
-	hand.stop()
 	check()
 	if found.any(func(f: Dictionary) -> bool: return f.level == "error"):
 		_problem_box.visible = true
@@ -3181,7 +3194,7 @@ func build_again() -> void:
 	if mode != "walking":
 		return
 	_let_go()
-	hand.stop()
+	_put_down()
 	_again_next = true
 	said.emit({"m": "back"})
 

@@ -109,8 +109,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
-	if single == "value" and (field in NUMBERS or field == "set"):
-		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")      # can only be asked about
+	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
+		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.entry("values." + str(one[0]))
@@ -325,7 +325,8 @@ func _take() -> void:
 		one = [value]
 	if one == null:
 		return
-	if _many != null:
+	# A name for several groups stands alone, in place of a list of single ones.
+	if _many != null and not (one.size() > 4 and one[4] == "whole"):
 		if one[0] in _many:
 			_many.erase(one[0])
 		else:

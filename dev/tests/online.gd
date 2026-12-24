@@ -1196,6 +1196,16 @@ func test_story_with_points() -> void:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
 
 
+# A guest hears the same, from files of their own. Only names go over the line.
+func test_story_with_sound() -> void:
+	var s = a_story()
+	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	for x in [7, ["a"], {"a": 1}, null]:
+		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
+	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")
+
+
 func test_story_seats() -> void:
 	var engine := []; var h = a_story(); var seats := {2: "right", 3: "left"}
 	h.seat_of = func(id): return seats[id]
@@ -1269,6 +1279,8 @@ func test_story_from_strangers() -> void:
 	is_true(reached[0] == 4, "answer after answer doesn't crowd out what else the engine has to hear: %d" % reached[0])
 	h.tick_host(1.0, 5.0, [2]); h.hear(2, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
 	is_true(reached[0] == 5, "and later ones still count")
+	for k in 5000: h.hear(2, {"m": "answer", "do": "call", "call": "smoke"})
+	is_true(reached[0] == 8, "calls count towards the same limit: %d" % reached[0])
 
 
 # --- Gods Eye View with others ------------------------------------------------------------------------------------

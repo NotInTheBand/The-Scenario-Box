@@ -21,6 +21,8 @@ func _ready() -> void:
 	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	if "--long" in OS.get_cmdline_user_args():
+		words = load("res://main.gd")._longer(words)
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
@@ -679,6 +681,9 @@ func _key(key: Key) -> void:
 
 func _shot(name_: String) -> void:
 	await _wait(0.35)
+	var out: Array = load("res://main.gd")._outside(screens)
+	if not out.is_empty():
+		_check("%s: nothing sticks out of the window: %s" % [name_, ", ".join(out)], false)
 	if shots != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shots.path_join("together-%s.png" % name_))

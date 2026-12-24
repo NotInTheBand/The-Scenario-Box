@@ -1,0 +1,206 @@
+extends Node
+## Plays what a scenario brings along to hear: the recording of a line, and music. Makes no decision and knows no scenario.
+##
+## It has channels of its own for sound, so that nothing of the game's gets louder, softer or different. They are there only
+## while something plays, and `let_go` takes them away at once.
+
+signal line_over                     # a recording has reached its end by itself
+
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic"}
+const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
+const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
+const SILENT := 0.0001
+
+## From the player's settings. `voices` and `music` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
+var volumes := {"voices": 100.0, "music": 70.0}
+var subtitles := true
+
+var _voice: AudioStreamPlayer
+var _with_battle := false            # whether the recording waits when the battle does
+var _since_step := 0.0
+var _battle_time := -1.0
+var _held := false
+var _music: AudioStreamPlayer        # the one that plays or comes
+var _file := ""
+var _under := 1.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _exit_tree() -> void:
+	let_go()
+
+
+## Also in a running battle. What isn't in `values` stays.
+func use(values: Dictionary) -> void:
+	for what in volumes:
+		var value: Variant = values.get(what)
+		if value is float or value is int:
+			volumes[what] = clampf(float(value), 0.0, 100.0)
+	if values.get("subtitles") is bool:
+		subtitles = values.subtitles
+	_set_volumes()
+
+
+# --- Recordings --------------------------------------------------------------------------------------
+
+## `from`: where to begin, for somebody who comes in the middle of it. `with_battle`: it stops while the battle stands still.
+## False if there is nothing to hear.
+func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := true) -> bool:
+	stop_line()
+	if stream == null or from >= stream.get_length() - 0.05:
+		return false
+	_make_channels()
+	_voice = _player(stream, CHANNELS.radio if by == "radio" else CHANNELS.voices)
+	_with_battle = with_battle
+	_since_step = 0.0
+	_held = false
+	_voice.finished.connect(_line_is_over)
+	_voice.play(maxf(from, 0.0))
+	return true
+
+
+func stop_line() -> void:
+	_remove(_voice)
+	_voice = null
+
+
+func is_talking() -> bool:
+	return _voice != null
+
+
+## What the battle's clock says now. Recordings of a battle play only as long as it goes on.
+func step(battle_time: float) -> void:
+	if battle_time != _battle_time:
+		_since_step = 0.0
+	_battle_time = battle_time
+
+
+func _line_is_over() -> void:
+	stop_line()
+	line_over.emit()
+
+
+# --- Music -------------------------------------------------------------------------------------------
+
+## In place of what plays now, or silence with null. The same `file` again just goes on. `loudness` from 1 to 100.
+func play_music(stream: AudioStream, file := "", loudness := 100.0, once := false, fade := 2.0) -> void:
+	if stream != null and _music != null and file == _file:
+		return
+	_file = file if stream != null else ""
+	if _music != null:
+		_fade(_music, SILENT, fade, true)
+		_music = null
+	if stream == null:
+		return
+	_make_channels()
+	var own: AudioStreamOggVorbis = stream.duplicate() if stream is AudioStreamOggVorbis else null
+	if own != null:
+		own.loop = not once
+	_music = _player(own if own != null else stream, CHANNELS.music)
+	var mine := _music
+	_music.finished.connect(func() -> void:
+		if _music == mine:
+			_music = null
+			_file = ""
+		_remove(mine))
+	_music.volume_linear = SILENT
+	_music.play()
+	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
+
+
+## The file of the music that plays now, "" for none.
+func music_now() -> String:
+	return _file
+
+
+func _fade(player: AudioStreamPlayer, to: float, seconds: float, then_gone: bool) -> void:
+	if player.has_meta("fade"):
+		player.get_meta("fade").kill()
+	if seconds <= 0.0:
+		player.volume_linear = to
+		if then_gone:
+			_remove(player)
+		return
+	# A tween of its own node goes with it.
+	var tween := player.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(player, "volume_linear", to, seconds)
+	if then_gone:
+		tween.tween_callback(_remove.bind(player))
+	player.set_meta("fade", tween)
+
+
+# --- Both --------------------------------------------------------------------------------------------
+
+func _process(seconds: float) -> void:
+	if _voice == null and _music == null and _under == 1.0:
+		return
+	_since_step += seconds
+	if _voice != null:
+		var still := _with_battle and _since_step > STANDS_STILL
+		if still != _held:
+			_held = still
+			_voice.stream_paused = still
+	var wanted := UNDER_VOICES if _voice != null and not _held else 1.0
+	if _under != wanted:
+		_under = move_toward(_under, wanted, seconds * 2.0)
+		_set_volumes()
+
+
+## Stops everything and gives the game its list of channels back as it was. Waits for no later frame.
+func let_go() -> void:
+	for child in get_children():
+		_remove(child)
+	_voice = null
+	_music = null
+	_file = ""
+	_under = 1.0
+	for name_ in CHANNELS.values():
+		var i := AudioServer.get_bus_index(name_)
+		if i > 0:
+			AudioServer.remove_bus(i)
+
+
+func _player(stream: AudioStream, channel: String) -> AudioStreamPlayer:
+	var made := AudioStreamPlayer.new()
+	made.stream = stream
+	made.bus = channel
+	add_child(made)
+	return made
+
+
+func _remove(what: Node) -> void:
+	if what != null and is_instance_valid(what) and not what.is_queued_for_deletion():
+		what.stop()
+		what.queue_free()
+
+
+# They stand behind all of the game's own, so that none of those gets another number.
+func _make_channels() -> void:
+	if AudioServer.get_bus_index(CHANNELS.voices) > 0 and AudioServer.get_bus_index(CHANNELS.radio) > 0 and AudioServer.get_bus_index(CHANNELS.music) > 0:
+		return
+	for what in ["voices", "music", "radio"]:
+		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
+			continue
+		var i := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(i, CHANNELS[what])
+		if what == "radio":
+			AudioServer.set_bus_send(i, CHANNELS.voices)
+			# What a radio leaves of a voice: neither the deep nor the high.
+			for cut in [AudioEffectHighPassFilter.new(), AudioEffectLowPassFilter.new()]:
+				cut.cutoff_hz = 380.0 if cut is AudioEffectHighPassFilter else 3400.0
+				cut.db = AudioEffectFilter.FILTER_12DB
+				AudioServer.add_bus_effect(i, cut)
+	_set_volumes()
+
+
+func _set_volumes() -> void:
+	for what in volumes:
+		var i := AudioServer.get_bus_index(CHANNELS[what])
+		if i > 0:
+			var now: float = volumes[what] / 100.0 * (_under if what == "music" else 1.0)
+			AudioServer.set_bus_mute(i, now <= 0.0)
+			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

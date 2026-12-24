@@ -58,11 +58,14 @@ func fill() -> void:
 	var some: Array = sheet.mission.ids(row)
 	if some.is_empty():
 		_all.add_child(sheet.look.paragraph(say(row + ".none"), 5, 16, sheet.look.SOFT))
+	if row == "endings":
+		_usual_endings()
 	for id in some.slice(0, 100):
 		match row:
 			"talks": _talk(id)
 			"goals": _simple(id, sheet.tell.plain(sheet.tell.goal(sheet.mission.entry(id))) if str(sheet.mission.entry(id).get("do")) != "story" else say("goal.story_decides"), _goal_words(id))
 			"posts": _simple(id, _holder_words(id), _post_words(id))
+			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else "", sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
 			"values": _simple(id, _value_words(id), _used_words(id))
 	if some.size() > 100:
 		_all.add_child(sheet.look.label(say("list.more", {"count": some.size() - 100}), 14, sheet.look.FAINT))
@@ -171,6 +174,12 @@ func _talk(id: String) -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.text_submitted.connect(func(_t: String) -> void: _next_line(id, i))
 		row.add_child(text)
+		if line.has("look") or not sheet.mission.ids("areas").is_empty():
+			row.add_child(sheet.window.scripts.briefing_sheet.place_chip(sheet, line.get("look"), say("talk.look"), func(now: Variant) -> void:
+				if now == null:
+					mission.take_out(id, ["lines.%d.look" % i])
+				else:
+					mission.put_in(id, "lines.%d.look" % i, now)))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
 		all.add_child(row)
 		if _after == [id, i]:
@@ -185,8 +194,151 @@ func _talk(id: String) -> void:
 		first.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		all.add_child(first)
 	if e.has("then_ask"):
-		all.add_child(sheet.look.paragraph(say("talk.asks", {"what": mission.read(e.then_ask.get("text", "")) if e.then_ask is Dictionary else ""}), 2, 13, sheet.look.SOFT))
+		_question(id, e.then_ask if e.then_ask is Dictionary else {}, all)
+	else:
+		var asks: Button = sheet.parts.button(say("ask.add"), _new_question.bind(id), "plus")
+		asks.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all.add_child(asks)
 	_problems(id, all)
+
+
+# --- A question to the players -------------------------------------------------------------------
+
+func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
+	var mission: RefCounted = sheet.mission
+	var most: Dictionary = mission.words.get("limits", {})
+	all.add_child(sheet.look.gap(2))
+	var head: HBoxContainer = sheet.look.row(6)
+	head.add_child(_word(say("ask.title")))
+	head.add_child(sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300))
+	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
+	all.add_child(head)
+	var under: HBoxContainer = sheet.look.row(6)
+	under.add_child(_word(say("ask.asked")))
+	under.add_child(_chip("hearer", ask.get("asked"), say("ask.players"), func(chip: Button) -> void:
+		var some: Array = mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n), say("ask.votes")]) + mission.options("seat").map(func(o: Array) -> Array: return [o[0], o[1], ""])
+		if mission.led_by_players().size() < 2:
+			some.push_front([null, say("ask.players"), ""])
+		sheet.window.blank.choose_from(chip.get_global_rect(), some, say("list.search"), func(now: Variant) -> void:
+			if now == null:
+				mission.take_out(id, ["then_ask.asked"])
+			else:
+				mission.put_in(id, "then_ask.asked", now))))
+	under.add_child(_word(say("ask.within")))
+	under.add_child(_chip("time", ask.get("within"), "", func(chip: Button) -> void:
+		sheet.window.blank.ask(chip.get_global_rect(), "time", ask.get("within"), func(now: Variant) -> void: mission.put_in(id, "then_ask.within", now))))
+	all.add_child(under)
+	var choices: Array = ask.choices if ask.get("choices") is Array else []
+	for i in mini(choices.size(), 12):
+		_answer(id, choices, i, all)
+	var more: Button = sheet.parts.button(say("seat.add_answer"), func() -> void: mission.insert(id, "then_ask.choices", choices.size(), [{"say": ""}]), "plus")
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	more.disabled = choices.size() >= int(most.get("choices", 4))
+	all.add_child(more)
+	all.add_child(sheet.look.paragraph(say("ask.about"), 4, 13, sheet.look.FAINT))
+
+
+func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
+	var mission: RefCounted = sheet.mission
+	var c: Dictionary = choices[i] if choices[i] is Dictionary else {}
+	var spot := "then_ask.choices.%d" % i
+	var row: HBoxContainer = sheet.look.row(6)
+	var usual: bool = mission._yes(c.get("otherwise"))
+	# One of them counts when nobody answers, and only one.
+	var first: Button = sheet.parts.button("", func() -> void:
+		var now := choices.duplicate(true)
+		for k in now.size():
+			if now[k] is Dictionary:
+				now[k].erase("otherwise")
+				if k == i:
+					now[k]["otherwise"] = true
+		mission.put_in(id, "then_ask.choices", now), "good" if usual else "open", say("ask.otherwise"))
+	first.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	first.get_meta("sign").colour = sheet.look.GOOD if usual else sheet.look.FAINT
+	row.add_child(first)
+	row.add_child(sheet.parts.field(mission.read(c.get("say", "")), func(now: String) -> void: mission.put_in(id, spot + ".say", now), say("ask.answer"), 200))
+	var sets: Dictionary = c.set if c.get("set") is Dictionary else {}
+	for v in sets.keys().slice(0, 4):
+		var chip := _chip("anything", null, "%s: %s" % [mission.title("values." + str(v)), sheet.tell.value_text("anything", sets[v])], func(chip: Button) -> void: _what_to_set(chip, id, spot, sets, str(v)))
+		row.add_child(chip)
+	var remember: Button = sheet.parts.button("" if not sets.is_empty() else say("ask.remember"), Callable(), "plus", say("ask.remember_tip"))
+	remember.pressed.connect(func() -> void: sheet.window.blank.ask(remember.get_global_rect(), "value", null, func(v: Variant) -> void:
+		if v is String:
+			mission.put_in(id, spot + ".set", mission_with(sets, v, _first_of(v)))))
+	row.add_child(remember)
+	var gone: Button = sheet.parts.button("", func() -> void: mission.take_out(id, [spot]), "cross", say("menu.remove"))
+	gone.disabled = choices.size() <= 2
+	row.add_child(gone)
+	all.add_child(row)
+
+
+static func mission_with(what: Dictionary, key: String, value: Variant) -> Dictionary:
+	var made := what.duplicate(true)
+	made[key] = value
+	return made
+
+
+# What an answer sets a switch, counter or word to, before the maker says more.
+func _first_of(v: String) -> Variant:
+	var e: Variant = sheet.mission.entry("values." + v)
+	var type: Variant = e.get("type") if e != null else "switch"
+	return true if sheet.parts.same(type, "switch") else e.get("start", 0)
+
+
+func _what_to_set(chip: Button, id: String, spot: String, sets: Dictionary, v: String) -> void:
+	var mission: RefCounted = sheet.mission
+	var e: Variant = mission.entry("values." + v)
+	var put := func(now: Variant) -> void:
+		if now == null:
+			mission.take_out(id, ["%s.set.%s" % [spot, v]] if sets.size() > 1 else [spot + ".set"])
+		else:
+			mission.put_in(id, spot + ".set", mission_with(sets, v, now))
+	if e != null and sheet.parts.same(e.get("type"), "number"):
+		sheet.window.blank.ask(chip.get_global_rect(), "number", sets[v], put, true)
+		return
+	var some := [[true, mission.shown("yes_no", "on"), ""], [false, mission.shown("yes_no", "off"), ""]]
+	if e != null and sheet.parts.same(e.get("type"), "word"):
+		some = e.of.filter(func(w: Variant) -> bool: return w is String).map(func(w: String) -> Array: return [w, w, ""]) if e.get("of") is Array else []
+	sheet.window.blank.choose_from(chip.get_global_rect(), some + [[null, say("blank.leave_out"), ""]], say("list.search"), put)
+
+
+func _new_question(id: String) -> void:
+	var led: Array = sheet.mission.led_by_players()
+	var made := {"text": "", "within": "0:30", "choices": [{"say": say("yes")}, {"say": say("no"), "otherwise": true}]}
+	if led.size() > 1:
+		var heard: Variant = sheet.mission.entry(id).get("heard_by")
+		made["asked"] = heard if heard is String and heard != "everyone" else led[0]
+	sheet.mission.change(id, {"then_ask": made})
+
+
+func _word(text: String) -> Label:
+	var made: Label = sheet.look.label(text, 13, sheet.look.SOFT)
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return made
+
+
+# With `usual`, that is what it says while it is empty.
+func _chip(kind: String, value: Variant, usual: String, press: Callable) -> Button:
+	var made: Button = sheet.window.blank.chip({"spot": "", "field": "", "kind": kind, "value": value, "usual": usual} if usual != "" else {"spot": "", "field": "", "kind": kind, "value": value}, press, 14)
+	return made
+
+
+# --- Endings -------------------------------------------------------------------------------------
+
+## "Won" and "Lost" are always there. The maker can give them words of their own.
+func _usual_endings() -> void:
+	for n in ["won", "lost"]:
+		if sheet.mission.all_of("endings").has(n):
+			continue
+		var row: HBoxContainer = sheet.look.row(10)
+		var name: Label = sheet.look.label(sheet.mission.readable(sheet.mission.shown("ending", n)), 16, sheet.look.INK, 600)
+		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(name)
+		row.add_child(_word(say("ending.usual_words")))
+		row.add_child(sheet.parts.button(say("ending.own_words"), func() -> void:
+			sheet.mission.add_ending(n, {"title": sheet.mission.readable(sheet.mission.shown("ending", n))})
+			sheet.desk.choose.call_deferred(["endings." + n]), "edit"))
+		_all.add_child(row)
 
 
 ## Somebody who speaks, without leaving the talk: it goes on with their first line.

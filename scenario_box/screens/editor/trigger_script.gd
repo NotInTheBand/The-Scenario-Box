@@ -68,8 +68,8 @@ func _ready() -> void:
 	_code.add_theme_color_override("font_color", CODE.plain)
 	_code.add_theme_color_override("current_line_color", Color(1, 1, 1, 0.035))
 	_code.add_theme_color_override("line_number_color", sheet.look.FAINT)
-	_code.add_theme_color_override("caret_color", sheet.look.GOLD)
-	_code.add_theme_color_override("selection_color", Color(sheet.look.GOLD, 0.25))
+	_code.add_theme_color_override("caret_color", sheet.look.ACCENT)
+	_code.add_theme_color_override("selection_color", Color(sheet.look.ACCENT, 0.25))
 	for state in ["normal", "focus", "read_only"]:
 		_code.add_theme_stylebox_override(state, sheet.look.box(sheet.BACK, 12, 12))
 	_code.syntax_highlighter = _colours()

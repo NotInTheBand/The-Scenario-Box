@@ -115,7 +115,7 @@ More of `edits`, for triggers and for two who work on one mission:
 | Call | |
 | --- | --- |
 | `put_in(id, spot, value, insert)`, `take_out(id, spot)`, `move_in(id, from, to)` | Inside one entry. A spot is `"do.1.then.0.place"`, lists count from 0. `to` is counted before the line is taken out |
-| `used_by(id)`, `rename(id, name)` | `[{"id", "spot", "to"}]`. Renaming changes them all, in the same step |
+| `used_by(id)`, `rename(id, name)` | `[{"id", "spot", "to"}]`. Renaming changes them all, in the same step. The signal `renamed(part, from, to)` tells it to whoever keeps names outside the scenario, also on undo |
 | `begin(text, by, request)` | `by` is `"maker"` or `"claude"`. Steps with the same `request` belong to one wish |
 | `steps()`, `last_step()`, `has_step(step)`, `since(step)` | What was done, and what was changed after a step and by whom |
 | `take_back(step)` | Undoes one older step and leaves the entries that were changed since: `{"ids", "kept"}`. It is a new step |

@@ -626,6 +626,13 @@ func test_on_the_page() -> void:
 	is_true(t.state == "ready" and t.store.list()[0].keep, "the second time without a question")
 
 
+func test_music_goes_along() -> void:
+	var r = open_pack(box + "/../test_scenarios/test_range")
+	var paths: Array = parcel_gd.list_of(r, "sound_check").files.map(func(f): return f[0])
+	is_true(["calm.ogg", "tense.ogg", "low.ogg", "high.ogg", "low.png", "high.png"].all(func(f): return "media/" + f in paths), "music, voices and faces: %s" % [paths])
+	is_true(not parcel_gd.list_of(r, r.scenarios.keys().filter(func(n): return n != "sound_check")[0]).files.any(func(f): return f[0].begins_with("media/")), "but only with the scenario that has them")
+
+
 func test_media_elsewhere() -> void:
 	var folder := big_pack(1, 20, "7.5")
 	DirAccess.rename_absolute(folder + "/media/v0.ogg", folder + "/v0.ogg")

@@ -31,6 +31,7 @@ const STRONG := {
 const EDGE := 72.0
 
 var words := {}
+var language: RefCounted          # format/language.gd, null for English only
 ## How large the player wants text, 1 for normal. Every size goes through `px`.
 var big := 1.0
 ## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
@@ -65,6 +66,7 @@ func follow(settings: RefCounted) -> void:
 func twin() -> RefCounted:
 	var made = get_script().new()
 	made.words = words
+	made.language = language
 	return made
 
 
@@ -124,6 +126,11 @@ func font(weight := 450, spacing := 0) -> Font:
 ## Our own words, from `text/<language>.json`. A missing one shows its key, so it gets noticed.
 func say(key: String, values := {}) -> String:
 	return str(words.get(key, key)).format(values)
+
+
+## What another part of the Box said in English, in the player's language.
+func again(text) -> String:
+	return language.again(text) if language != null else str(text)
 
 
 ## Makes text from a scenario fit to show: one paragraph style, no invisible characters

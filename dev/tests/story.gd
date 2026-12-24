@@ -461,6 +461,190 @@ func test_sounds_and_pictures() -> void:
 	same(o[0].line_seconds({"say": "ten letter"}), 2.1, "a line without")
 
 
+# --- Recordings and music
+
+const RANGE := "res://test_scenarios/test_range"
+const WRONG_MUSIC := [      # where in the scenario, what to put there, and a part of what the checker says
+	["music.calm.file", "media/clam.ogg", "no sound file"],
+	["music.calm.file", null, "no sound file"],
+	["music.calm.file", 7, "no sound file"],
+	["music.calm.loudness", 0, "from 1 to 100"],
+	["music.calm.loudness", "loud", "from 1 to 100"],
+	["music.calm.once", "yes", "true or false"],
+	["music.calm.for", "batle", "batle"],
+	["music.calm.for", [["battle"]], "moment"],
+	["music.calm.volume", 5, "volume"],
+	["music.calm", [], "an entry with"],
+	["music.none", {"file": "media/calm.ogg", "for": "won"}, "means silence"],
+	["music.more", {"file": "media/calm.ogg"}, "Nothing ever plays"],
+	["events.listen.do", [{"music": "clam"}], "clam"],
+	["events.listen.do", [{"music": "calm", "fade": "soon"}], "minutes and seconds"],
+	["events.listen.do", [{"music": "calm", "to": "wset"}], "wset"],
+]
+
+
+func test_mistakes_about_music() -> void:
+	var o := opened(RANGE)
+	var clean: Dictionary = o[0].scenarios.sound_check
+	same(o[1].errors(), 0, "the example is right")
+	for x in WRONG_MUSIC:
+		o[0].scenarios.sound_check = clean.duplicate(true)
+		var spot: Dictionary = o[0].scenarios.sound_check
+		var way: PackedStringArray = x[0].split(".")
+		for i in way.size() - 1: spot = spot[way[i]]
+		spot[way[-1]] = x[1]
+		o[0].found.clear()
+		o[1].check()
+		check(o[0].found.any(func(f): return not f.text.contains("No map has been chosen") and f.text.contains(x[2])), "%s\n    says: %s" % [x, o[0].found.map(func(f): return "%s: %s" % [f.where, f.text])])
+	o[0].scenarios.sound_check = clean.duplicate(true)
+	for i in 21: o[0].scenarios.sound_check.music["m%d" % i] = {"file": "media/calm.ogg", "for": "won"}
+	o[0].found.clear()
+	check(not o[1].check(), "far too much music")
+
+
+func test_damaged_music_breaks_nothing() -> void:
+	damaged(RANGE, "sound_check", "sound_check", 1000)
+
+
+func test_only_usual_sounds_are_loaded() -> void:
+	var media = load(HOME + "format/media.gd")
+	var good := FileAccess.get_file_as_bytes(RANGE + "/media/low.ogg")
+	same(media.why_no_sound(good), "", "an ordinary sound")
+	check(media.sound_from(good) != null, "and it is loaded")
+	check(media.why_no_sound(huge_tables()).contains("unusual way"), "3 KB that ask for gigabytes")
+	same(media.sound_from(huge_tables()), null, "are never handed on")
+	check(media.why_no_sound(good.slice(0, good.size() - 9)).contains("damaged"), "a file that was cut off")
+	check(media.why_no_sound(good + good).contains("damaged"), "the same sound twice")
+	var other := good.duplicate()
+	for at in pages(other): other.encode_u32(at + 14, 99)
+	for at in pages(other): sum_up(other, at)
+	check(media.why_no_sound(good + other).contains("more than one"), "two sounds in one file")
+	var opus := good.duplicate()
+	for i in 8: opus[28 + i] = "OpusHead".unicode_at(i)
+	check(media.why_no_sound(opus).contains("isn't an Ogg Vorbis"), "another kind of sound")
+	for x in [[39, 6, "6 channels"], [40, 0x00ffffff, "samples a second"]]:
+		var wrong := good.duplicate()
+		if x[0] == 39: wrong[39] = x[1]
+		else: wrong.encode_u32(40, x[1])
+		sum_up(wrong, 0)
+		check(media.why_no_sound(wrong).contains(x[2]), x[2])
+	for bytes in [PackedByteArray(), good.slice(0, 58), "OggS".to_ascii_buffer()]:
+		check(media.why_no_sound(bytes) != "", "%d bytes" % bytes.size())
+
+
+## Whatever is wrong in a file: no script error, no crash, and never an endless length. The sums are put right again, so that
+## the damage gets as far as it can.
+func test_damaged_sounds_break_nothing() -> void:
+	var media = load(HOME + "format/media.gd")
+	var good := FileAccess.get_file_as_bytes(RANGE + "/media/low.ogg")
+	var starts := pages(good)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var through := 0
+	OS.remove_logger(catcher)          # the engine itself complains about some of them, which is fine
+	for i in 400:
+		var b := good.duplicate()
+		for k in dice.randi_range(1, 4):
+			b[dice.randi() % (starts[2] if i % 4 else b.size())] = dice.randi() % 256
+		for at in starts: sum_up(b, at)
+		var made = media.sound_from(b)
+		if made != null:
+			through += 1
+			check(is_finite(made.get_length()), "damage %d has a length" % i)
+	OS.add_logger(catcher)
+	check(through > 20 and through < 400, "some get through, some don't: %d" % through)
+
+
+func test_a_recording_can_be_too_long() -> void:
+	var o := opened(RANGE)
+	var s: Dictionary = o[0].scenarios.sound_check
+	var talk: String = s.talks.keys()[0]
+	o[1].w.limits["voice_seconds"] = 0
+	o[0].found.clear()
+	o[1].check()
+	o[1].w.limits["voice_seconds"] = 180
+	check(o[0].found.any(func(f): return f.where.contains(talk) and f.text.contains("Cut it into several lines")), "a long recording is an error")
+
+
+func test_music() -> void:
+	var tune := {"music": {"calm": {"file": "a.ogg", "for": "battle"}, "tense": {"file": "b.ogg"}, "last": {"file": "b.ogg", "for": ["won"]}}}
+	var at := func(when: String, step: Dictionary): return {"when": {"after": when}, "do": [step]}
+	var p := play(tune.merged({"events": {
+		"a": at.call("0:02", {"music": "tense", "fade": "0:05", "to": "west"}), "b": at.call("0:04", {"music": "tense", "to": "one"}),
+		"c": at.call("0:06", {"music": "none"}), "d": at.call("0:08", {"music": "calm", "to": "west"})}}))
+	var seen := func(): return p.shown("music").map(func(m): return [m.music, m.to, m.fade])
+	p.run(1)
+	same(seen.call(), [["calm", "everyone", 0.0]], "the battle's own music begins with it")
+	p.run(4)
+	same(seen.call().slice(1), [["tense", "west", 5.0], ["tense", "one", 2.0]], "steps change it, also for some alone")
+	var now := func(e): return e.picture().filter(func(m): return m.m == "music").map(func(m): return [m.music, m.to])
+	same(now.call(p.e), [["calm", "everyone"], ["tense", "west"], ["tense", "one"]], "who comes later hears the same")
+	var kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	p.run(2)
+	same(now.call(p.e), [["", "everyone"]], "silence for everyone")
+	p.run(2)
+	same(now.call(p.e), [["", "everyone"], ["calm", "west"]], "and something for one side again")
+	var again := play(tune.merged({"events": {}}))
+	again.e.load_state(kept)
+	same(now.call(again.e), [["calm", "everyone"], ["tense", "west"], ["tense", "one"]], "a saved battle still knows it")
+
+
+func pages(b: PackedByteArray) -> Array:
+	var list := []
+	var at := 0
+	while at + 27 < b.size():
+		list.append(at)
+		var size := 27 + b[at + 26]
+		for i in b[at + 26]: size += b[at + 27 + i]
+		at += size
+	return list
+
+
+## Puts the sum of a page right after it was changed.
+func sum_up(b: PackedByteArray, at: int) -> void:
+	if at + 27 > b.size(): return
+	var size := 27 + b[at + 26]
+	for i in b[at + 26]:
+		if at + 27 + i < b.size(): size += b[at + 27 + i]
+	b.encode_u32(at + 22, load(HOME + "format/media.gd")._sum_of(b.slice(at, at + size)))
+
+
+## A small sound file whose tables for unpacking say that they are huge.
+func huge_tables() -> PackedByteArray:
+	var bits := ""
+	var add := func(x: int, count: int) -> String:
+		var text := ""
+		for i in count: text += str((x >> i) & 1)
+		return text
+	bits += add.call(99, 8)
+	for i in 100:
+		for x in [[0x564342, 24], [1, 16], [8388607, 24], [1, 1], [22, 5], [8388607, 23], [0, 4]]: bits += add.call(x[0], x[1])
+	var setup := PackedByteArray([5]) + "vorbis".to_ascii_buffer()
+	for i in range(0, bits.length(), 8): setup.append(bits.substr(i, 8).reverse().bin_to_int())
+	setup.append(1)
+	var title := PackedByteArray([3]) + "vorbis".to_ascii_buffer() + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 1])
+	var first := FileAccess.get_file_as_bytes(RANGE + "/media/low.ogg").slice(28, 58)
+	var file := PackedByteArray()
+	var part := [[first], [title, setup], [PackedByteArray([0]), PackedByteArray([0]), PackedByteArray([0]), PackedByteArray([0])]]
+	for n in part.size():
+		var lengths := PackedByteArray()
+		var inside := PackedByteArray()
+		for x in part[n]:
+			for k in x.size() / 255: lengths.append(255)
+			lengths.append(x.size() % 255)
+			inside.append_array(x)
+		var head := PackedByteArray()
+		head.resize(27)
+		for i in 4: head[i] = "OggS".unicode_at(i)
+		head[5] = [2, 0, 4][n]
+		head.encode_u32(18, n)
+		head[26] = lengths.size()
+		var at := file.size()
+		file.append_array(head + lengths + inside)
+		sum_up(file, at)
+	return file
+
+
 func test_hidden_letters_and_long_texts() -> void:
 	for text in ["a\\u0007b", "a\\u202eb", "x".repeat(700)]:
 		var to := copied("letters")
@@ -1966,7 +2150,7 @@ func test_sleeping_changes_nothing() -> void:
 			var goals := {"g1": {"do": "take", "place": "hill", "text": "1 {left}", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}, "g4": {"do": "destroy", "group": pick_side(seed_), "count": true, "text": "4"}}
 			var talks := {"t1": {"lines": [line("ann", 1.0)]}, "t2": {"lines": [line("ann", 0.5)], "question": {"to": "west", "text": "?", "seconds": "0:04", "if_nobody": "a", "choices": {"a": {"text": "a", "set": {"alarm": true}}, "b": {"text": "b"}}}}}
 			var watching: bool = seed_ % 4 != 0
-			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
+			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "music": {"tune": {"file": "a.ogg"}}, "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
 				"values": {"n": {"type": "number", "start": 0, "least": 0, "most": 6}, "left": {"type": "number", "start": 3}}, "remember": {"r": {"type": "number", "start": 0}},
 				"own_steps": {"own": {"blanks": {"who": "group"}, "do": [{"wait_until": {"half": "$who"}, "give_up": "0:07"}, {"add": "n", "by": 1}]}}}, {"never_sleep": never, "seed": seed_}, watching)
 			if watching: p.f.spots = {"them": [5, 5], "us": [9, 9], "hill": [0, 0]}
@@ -2063,7 +2247,7 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
 			{"countdown": pick.call(["left", "n"]), "for": "0:%02d" % (dice.randi() % 6)}, {"countdown": "left", "on": dice.randi() % 2 == 0}, pick.call([{"show": "left", "text": "{n} {alarm}", "like": "time"}, {"show": "n", "text": "{left:time}", "of": 6}]), {"hide": pick.call(["left", "n"])},
 			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"warn": ["them", "us"], "about": "late"}, {"resume": pick.call(["us", "them"])}, {"owner": pick.call(["them", "late"]), "to": pick.call(["ai", "ai", "story"])}, {"aside": [{"nearest": ["us", "them", "more"], "to": "hill", "calm": true, "at_least": 3, "as": "g"}, {"order": "$g", "do": "patrol", "along": "way"}]},
-			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}]))
+			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}, {"music": pick.call(["none", "tune"]), "to": pick.call(["west", "one", "everyone"])}]))
 	return e
 
 
@@ -2727,6 +2911,24 @@ func test_the_checker_warns_of_a_wait_without_end() -> void:
 		same(str(o[0].found).contains("only when its steps are through"), x[2], "a warning for %s, %s" % [str(x[0]), str(x[1])])
 
 
+func test_the_checker_reads_the_names_of_towns() -> void:
+	var o := opened(LOOKOUT)
+	var texts: Dictionary = o[0].texts[o[0].language]
+	texts["place.mill"] = "Mill"
+	var town := {"kind": "town", "at": [0, 0], "radius": 50, "name": "@place.mill", "seed": 1}
+	o[0].scenarios.lookout.map["country"] = {"towns": {"mill": town}}
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.get("spot", f.get("where", "")) == "place.mill"), false, "a town's name counts as used")
+	town.name = "@place.nowhere"
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.level == "error" and f.get("spot", f.get("where", "")) == "map.country.towns.mill.name"), true, "a town's name that no text has")
+	for strange in [[], 7, "x", {"mill": 3}, {"mill": {"name": 4}}]:
+		o[0].scenarios.lookout.map.country = {"towns": strange}
+		o[1].check()
+
+
 func test_countdowns() -> void:
 	var values := {"left": {"type": "number", "start": 0}, "other": {"type": "number", "start": 2}}
 	var p := play({"values": values, "events": {
@@ -2907,21 +3109,3 @@ func test_ammunition_and_help() -> void:
 	same(dry.mistakes(plan, o[0].scenarios), [], "a dry run knows the line")
 	var told := str(dry.new().play(load(HOME + "story/engine.gd").new(), o[0].for_play("lookout"), plan, words, o[0].words).told)
 	same([told.count("TITLE  short"), told.count("guard gets new ammunition")], [2, 2], "and plays it: %s" % told.left(900))
-
-
-func test_the_checker_reads_the_names_of_towns() -> void:
-	var o := opened(LOOKOUT)
-	var texts: Dictionary = o[0].texts[o[0].language]
-	texts["place.mill"] = "Mill"
-	var town := {"kind": "town", "at": [0, 0], "radius": 50, "name": "@place.mill", "seed": 1}
-	o[0].scenarios.lookout.map["country"] = {"towns": {"mill": town}}
-	o[0].found.clear()
-	o[1].check()
-	same(o[0].found.any(func(f): return f.get("spot", f.get("where", "")) == "place.mill"), false, "a town's name counts as used")
-	town.name = "@place.nowhere"
-	o[0].found.clear()
-	o[1].check()
-	same(o[0].found.any(func(f): return f.level == "error" and f.get("spot", f.get("where", "")) == "map.country.towns.mill.name"), true, "a town's name that no text has")
-	for strange in [[], 7, "x", {"mill": 3}, {"mill": {"name": 4}}]:
-		o[0].scenarios.lookout.map.country = {"towns": strange}
-		o[1].check()

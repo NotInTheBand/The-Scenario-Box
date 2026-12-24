@@ -87,6 +87,10 @@ Choose groups that triggers or the AI lead, and click with the right mouse butto
 
 Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
+### Riding, and one name for several groups
+
+A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+
 ## Areas and routes
 <!-- here: areas, routes -->
 
@@ -97,6 +101,8 @@ An area is a circle with a name. Goals, orders and triggers use areas to say whe
 - Give areas names that you would say aloud: "Mill", "Behind the mill". You choose them from lists later, and "Area 7" tells you nothing.
 
 A route is a line of clicks. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
+
+An area can also go along with a group instead of staying where it is. Then "somebody comes near the convoy" works wherever the convoy is.
 
 ## Goals
 <!-- here: goals -->
@@ -135,6 +141,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
 - Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
+- A long mission can have stages. A trigger that belongs to one listens only during it, and the step "Next stage" leads on.
 
 ### Five that every mission can use
 
@@ -153,6 +160,7 @@ A talk is a few lines between people. By itself it does nothing. A trigger start
 - Say what the player can't see: "More of them behind the village!"
 - Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
 - Anybody on the field can die, and then somebody else says their lines. So avoid "I" with a story behind it.
+- A talk can end with a question to the player. Let each answer set a switch, and a trigger wait for that switch. The green tick is the answer that counts when nobody gives one.
 
 ## Switches and counters
 <!-- here: values -->
@@ -179,10 +187,38 @@ A post is a command with an order of people. When the one who holds it is out, t
 
 Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field.
 
+## The briefing
+<!-- here: briefing -->
+
+The briefing is what players read before the battle. Their goals and what they lead are added by themselves, so write what those don't say: why they are here, and what to watch out for.
+
+- Three or four lines are enough. Enter adds the next one.
+- A line can speak of a place. It gets a number, and the same number stands on the map.
+- Draw an arrow, a circle or a cross on that map, with a word beside it if you like.
+
+The map shows the start of the player, the goals and the places that you name here. So don't name the place of an ambush.
+
+## How it ends
+<!-- here: endings -->
+
+Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone".
+
+With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
+
+## Easy, normal and hard
+<!-- here: difficulty -->
+
+Players pick the difficulty before the battle. Normal is what you built. What easy and hard change is set already, and nobody has tried those numbers in the game yet.
+
+- My own lets you change the numbers. 100 percent changes nothing.
+- Only normal takes the choice away.
+- A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
+- Play it: Hard starts the mission on that level.
+
 ## Unit types of your own
 <!-- here: unit_types -->
 
-A unit type begins as a copy of a unit that is there. Then you change who is in it, how much they take, how well they shoot and more. What you changed is gold, and the arrow behind a line takes it back. It is in the list wherever you choose a unit, and it travels with the mission.
+A unit type begins as a copy of a unit that is there. Then you change who is in it, how much they take, how well they shoot and more. What you changed stands out in blue, and the arrow behind a line takes it back. It is in the list wherever you choose a unit, and it travels with the mission.
 
 Change little. Men who take twice as much feel wrong to a player who knows the game, unless you say why.
 
@@ -200,12 +236,18 @@ Play it like somebody who doesn't know it:
 
 Then let somebody else play it and watch without explaining anything. Nothing teaches you more.
 
+### Without the battle
+
+Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. The right side tells what each trigger did, and what the others still wait for.
+
+Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Nobody fights in a dry run, so it never says whether the battle can be won.
+
 ## Building with an AI assistant
 <!-- here: assistant -->
 
 An assistant such as Claude can build with you. It knows every word that a trigger can use, and it is quick at the parts that are many clicks.
 
-- **In the editor:** press Claude at the top, then Turn on, and follow How to connect. You say what you want, and it changes the mission that is open. Every change is listed and can be taken back alone.
+- **In the editor:** press Claude at the top, then Turn on, and follow How to connect. You say what you want, and it changes the mission that is open. Every change is listed and can be taken back alone, or all of one wish together. Until you keep it or save, a violet mark shows what is new. Wait holds the assistant back at once.
 - **Outside:** any assistant that can write files can make a whole mission. Give it the file `assistant-guide.md` from The Scenario Box. It says everything the assistant has to know, and a checker tells it what is wrong.
 
 What works well:

@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "view_3d", "overview", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -115,6 +115,10 @@ func open() -> void:
 	window.mission = mission
 	window.tell = tell
 	window.links = links
+	window.share = _scripts.share.new()
+	window.share.window = window
+	window.share.load_part = _load
+	window.share.box_version = str(_words_list.get("box_version", ""))
 	if _script is GDScript:
 		window.script_text = _script.new()
 		window.script_text.setup(_words_list)

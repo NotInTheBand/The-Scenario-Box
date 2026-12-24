@@ -167,7 +167,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
 - For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
 - `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
-- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+- Which key it is: what the player chose, or with "Any free" the first of F7, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. F6 is never one of them, because it answers questions of the story, also up here. A few seconds into a scenario a line names it once.
 
 ## A normal skirmish
 

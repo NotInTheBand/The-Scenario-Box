@@ -216,6 +216,7 @@ func _add_eye() -> void:
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
 	eye_screen.covers_goals.connect(screens.cover_goals)
+	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(eye_screen.show_message)
 
 
@@ -237,7 +238,7 @@ func _show_eye_card() -> void:
 	eye_card.show_state(eye.skirmish.look())
 
 
-# The key the player chose, or else the first one that no other mod has asked DefiladeSE for.
+# The key the player chose, or else the first one that no other mod has asked DefiladeSE for. Never F6, which answers questions.
 func _eye_key() -> String:
 	var chosen: String = settings.value("eye_key")
 	if chosen != "auto":
@@ -247,7 +248,7 @@ func _eye_key() -> String:
 	for x in all if all is Array else []:
 		if x is Dictionary and x.get("mod_id") != api.mod_id:
 			taken.append(OS.get_keycode_string(int(x.get("keycode", 0))))
-	for n in ["F7", "F6", "Home", "Insert", "F10", "F5"]:
+	for n in ["F7", "Home", "Insert", "F10", "F5"]:
 		if not n in taken:
 			return n
 	return "F7"

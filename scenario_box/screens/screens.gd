@@ -362,6 +362,11 @@ func _note_answer(message: Dictionary) -> void:
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
 
 
+## The player is choosing an answer with the keys.
+func answers_with_keys() -> bool:
+	return _talk != null and _talk.has_keys()
+
+
 ## One line for the player over the battle, for a few seconds.
 func tell(text: String) -> void:
 	if _talk != null:

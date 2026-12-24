@@ -16,6 +16,7 @@ const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
 
 var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
+var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
 var picture := {}
 var hand: RefCounted

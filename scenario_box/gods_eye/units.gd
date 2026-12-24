@@ -36,6 +36,8 @@ var hand                          # game/hand_of_host.gd
 var _mentions                     # edit/mentions.gd
 var _afterwards := {}             # group that rides in -> the host's orders for the time after it
 var _joined := {}                 # group that went into another -> its "units" until then
+var _named_in = null              # the mission that `_named_ones` was made from
+var _named_ones := {}             # "groups.x" -> true: something in it names them
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
 var _numbers := {}                # group -> [side and title, its number among those of the same name]
@@ -62,7 +64,14 @@ func is_needed(n: String) -> bool:
 		var data = battle.load_part.call("format/map_data.gd").new()
 		data.setup(battle.words_list)
 		_mentions.setup(battle.words_list, data)
-	return not _mentions.used_by(battle.scenario(), "groups." + n).is_empty()
+	# Going through the whole mission takes a while, and the screen asks about many groups.
+	var state = mode.story.state() if mode.story != null else null
+	if state == null or not is_same(state, _named_in):
+		_named_in = state
+		_named_ones = {}
+		for m in _mentions.of(battle.scenario()):
+			_named_ones[m.to] = true
+	return _named_ones.has("groups." + n)
 
 
 ## What this version of the game lacks for it. Empty is good.
@@ -72,6 +81,7 @@ func missing() -> Array:
 
 ## A new battle has begun.
 func begin() -> void:
+	_named_in = null
 	_rides = {}
 	_afterwards = {}
 	_joined = {}

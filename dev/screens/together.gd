@@ -396,7 +396,19 @@ func _eye() -> void:
 	said.clear()
 	_press_on("eye_effects")
 	_press_on("eye_off")
+	_press_on("eye_commander")
+	_check("an AI is added by itself", said.pop_back().parts == v.eye.may + ["commander"])
 	_check("less, or nothing", said == [{"m": "eye_parts", "parts": ["units", "control", "triggers", "messages"]}, {"m": "eye_parts", "parts": []}])
+	v = v.duplicate(true)
+	v.eye.on = v.eye.may + ["commander"]
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_scroll_to("eye_commander")
+	await _shot("22b-eye-host-ai")
+	said.clear()
+	_press_on("eye_effects")
+	_press_on("eye_commander")
+	_check("the host reads what an AI may do, and can take it out", said == [{"m": "eye_parts", "parts": ["units", "control", "triggers", "messages", "commander"]}, {"m": "eye_parts", "parts": v.eye.may}] and _shows(words["together.eye.does.commander"]))
 	v = v.duplicate(true)
 	v.eye.on = ["units"]
 	v.eye.missing = []
@@ -520,6 +532,14 @@ func _eye_in_battle() -> void:
 	said.clear()
 	_press_on("eye_no")
 	_check("or no", said == [{"m": "eye_answer", "yes": false}])
+	screens.tell_eye(on, false)
+	var ai := asked.merged({"on": ["units", "control", "triggers", "effects", "messages", "commander"], "more": true}, true)
+	screens.tell_eye(ai, false)
+	await _shot("32-eye-asked-ai")
+	_nothing_cut()
+	_check("asked for an AI on top, and what a no means", _shows("Mira would like to let an AI command") and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]))
+	_press_on("eye_no")
+	screens.tell_eye(on, false)
 	screens.end_scenario()
 	screens.begin_scenario({"data": {"title": "The last truck"}, "people": {}, "seat": "escort", "alone": false, "host": true, "host_name": "Mira"})
 	screens.offer_eye("Gods Eye View wasn't switched on in the lobby.")
@@ -534,6 +554,12 @@ func _eye_in_battle() -> void:
 	screens.tell_eye(asked.merged({"in_match": "on"}, true), true)
 	await _shot("29-eye-agreed")
 	_check("everybody agreed", _shows("Everybody has agreed."))
+	for led in [false, true]:
+		screens.eye_asked("")
+		screens.tell_eye(ai, true)
+		screens.tell_eye(ai.merged({"in_match": "on", "more": false, "on": ai.on if led else on.on}, true), true)
+		await _wait(0.1)
+		_check("what came of asking for an AI", _shows(words["eye_sign.commander_yes" if led else "eye_sign.commander_no"]))
 	screens.end_scenario()
 
 

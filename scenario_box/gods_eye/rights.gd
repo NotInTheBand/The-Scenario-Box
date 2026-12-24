@@ -26,26 +26,32 @@ static func allowed(scenario: Dictionary) -> Array:
 	return PARTS.duplicate() if said is String and said == "yes" else []
 
 
-## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now}
+## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now, "commander": an
+## AI program may lead units, too, "can_ask_commander": the others could be asked about that}
 func now() -> Dictionary:
-	var out := {"on": false, "why": "", "may": [], "alone": true, "can_ask": false}
+	var out := {"on": false, "why": "", "may": [], "alone": true, "can_ask": false, "commander": false, "can_ask_commander": false}
 	var skirmish = _mode.get("skirmish") if _mode != null else null
 	if skirmish != null and skirmish.is_here():
 		out.why = skirmish.why()
 		out.on = out.why == ""
 		out.may = PARTS.duplicate() if out.on else []
 		out.alone = alone.call()
+		out.commander = out.on and out.alone          # nobody asks the others about it there yet
 		return out
 	var scenario: Dictionary = scenario_now.call() if scenario_now.is_valid() else {}
 	if scenario.is_empty():
 		out.why = "Gods Eye View works in a running scenario."
 		return out
 	var may := allowed(scenario)
+	var agreed := true
+	var can_ask := false
 	if online != null and online.is_playing():
 		out.alone = false
 		var there: Dictionary = online.eye_rights()
 		out.why = there.why
 		out.can_ask = there.can_ask and not may.is_empty()
+		agreed = "commander" in there.may
+		can_ask = not agreed and there.get("can_ask_more", false) and "units" in may and "control" in may
 		may = may.filter(func(p): return p in there.may)
 	elif not alone.call():
 		out.alone = false
@@ -55,4 +61,11 @@ func now() -> Dictionary:
 	elif out.why == "":
 		out.on = true
 		out.may = may
+		out.commander = agreed and "units" in may and "control" in may
+		out.can_ask_commander = can_ask
 	return out
+
+
+## Asks everybody in the battle whether an AI may command, too. "" or why not. Meanwhile, and after a no, everything else goes on.
+func ask_commander() -> String:
+	return online.ask_eye(["units", "control", "commander"]) if online != null else ""

@@ -107,6 +107,8 @@ func _clicked(m: Dictionary) -> void:
 	elif right:
 		if not chosen.is_empty():
 			_order_by_click(m)
+		else:
+			note.emit(kit.look.say("eye.need_chosen"))
 	else:
 		_choose_by_click(m)
 

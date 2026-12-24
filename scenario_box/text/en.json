@@ -1453,6 +1453,7 @@
   "eye.order.ride.tip": "Then click the vehicle",
   "eye.order.unload.tip": "Out of the vehicle, at once",
   "eye.order.stop.tip": "Stay where they are, at once",
+  "eye.need_chosen": "Click a unit first, then right click where it should go.",
   "eye.need_vehicle": "Click a vehicle that they can climb into.",
   "eye.need_unit": "Click a unit.",
   "eye.hint.none": "Click a unit to choose it, or drag a box around several.   F1: all keys",

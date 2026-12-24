@@ -36,6 +36,7 @@ class Story extends RefCounted:
 	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
 	func scenario() -> Dictionary: return {}
 	func events_of_the_scenario() -> Dictionary: return {}
+	func waiting_groups() -> Dictionary: return {}
 	func people() -> Dictionary: return {"riker": {"name": "Commander Riker", "here": true}, "hq": {"name": "Command", "here": false}}
 
 
@@ -56,6 +57,7 @@ func _init() -> void:
 	picture = {"groups": {}, "events": {"opening": {"name": "The convoy comes", "when": "it has been 2:00 since the start", "then": "send in Convoy, order Convoy to go to Bridge", "on": true, "runs": 0, "running": false, "by_host": false, "state": "waiting", "why": "", "left": 0.0},
 		"alarm": {"name": "Alarm", "when": "West is in Bridge", "then": "show the title \"They know\"", "on": true, "runs": 1, "running": false, "by_host": false, "state": "done", "why": "", "left": 0.0}}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
 		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "inside": true, "window": false, "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
+		"commander": {"on": false, "why": "", "role": "commander", "sides": [], "bring": true, "fire": false, "most": 100, "pace": 20.0, "wish": "", "paused": false, "plan": "", "heard": false, "silent": false, "waits": false, "locked": 0, "can": "", "can_ask": false, "alone": true, "path": "/somewhere/commander", "steps": []},
 		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "log": [], "time": 93.0, "limits": {"men": [0, 300, 400]},
 		"seats": {"assault": {"title": "Commander Riker", "side": "west", "here": true}}}
 	for one in [["alpha", "Alpha", "rifles", "west", -55, 20], ["bravo", "Bravo", "rifles", "west", -30, 38], ["guns", "", "mg", "west", -20, 10], ["hammer", "Hammer", "tank", "west", -70, -10],
@@ -112,6 +114,9 @@ func hear(message: Dictionary) -> void:
 				picture.inside = message.m == "inside"
 				told.emit({"m": "inside", "on": picture.inside})
 				tell()
+		"commander":
+			_command(message)
+			tell()
 		"meanwhile":
 			picture.meanwhile = message.how
 			tell()
@@ -123,6 +128,28 @@ func hear(message: Dictionary) -> void:
 			_act(message.action, message.n)
 		"undo":
 			_act({"a": "undo"}, message.n)
+
+
+# The AI commander, as assistant/commander.gd would answer.
+func _command(m: Dictionary) -> void:
+	var c: Dictionary = picture.commander
+	match m["do"]:
+		"on":
+			c.merge({"on": true, "role": m.role, "sides": m.sides, "wish": m.wish}, true)
+		"off":
+			c.on = false
+		"pause":
+			c.paused = m.on
+		"free":
+			c.locked = 0
+		"take_back":
+			for x in c.steps:
+				if x.n == m.n:
+					x.gone = true
+		"set":
+			for k in m:
+				if c.has(k):
+					c[k] = m[k]
 
 
 func _act(a: Dictionary, n: int) -> void:
@@ -165,6 +192,9 @@ func _act(a: Dictionary, n: int) -> void:
 		"players":
 			for who in a.who:
 				picture.groups[who].players = a.on
+		"unqueue":
+			for who in a.who:
+				picture.groups[who].queue.remove_at(picture.groups[who].queue.size() - 1 - a.behind)
 		"clear_queue":
 			for who in a.who:
 				picture.groups[who].queue = []

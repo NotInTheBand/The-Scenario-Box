@@ -37,7 +37,64 @@ async function change(editor) {
   return { code, text, left };
 }
 
+// An app that speaks MCP, with a made-up editor and a made-up battle. A wait may not hold up the rest.
+async function battle() {
+  const make = (state, list) => {
+    const box = fs.mkdtempSync(path.join(os.tmpdir(), "scenario-box-helper-"));
+    for (const n of ["asks", "answers"]) fs.mkdirSync(path.join(box, n));
+    fs.writeFileSync(path.join(box, "state.json"), JSON.stringify({ open: true, at: Date.now() / 1000, ...state }));
+    fs.copyFileSync(path.join(__dirname, "../../scenario_box/assistant", list), path.join(box, list));
+    return box;
+  };
+  const editor = make({}, "tools.json");
+  const field = make({ battle: true }, "battle_tools.json");
+  const waits = [];
+  const look = setInterval(() => {
+    for (const box of [editor, field])
+      for (const name of fs.readdirSync(path.join(box, "asks")).filter((n) => n.endsWith(".json"))) {
+        const ask = JSON.parse(fs.readFileSync(path.join(box, "asks", name), "utf8"));
+        fs.unlinkSync(path.join(box, "asks", name));
+        const answer = () => fs.writeFileSync(path.join(box, "answers", name), JSON.stringify({ ok: true, text: `${ask.tool} in the ${box === field ? "battle" : "editor"}` }));
+        if (ask.tool === "battle_wait") waits.push(answer);
+        else answer();
+      }
+  }, 5);
+  const run = (env, ...words) => {
+    const helper = spawn(process.execPath, [HELPER, ...words], { env: { ...process.env, SCENARIO_BOX_LETTERBOX: editor, SCENARIO_BOX_COMMANDER: field, ...env } });
+    const got = [];
+    helper.stdout.on("data", (part) => { for (const l of String(part).split("\n")) if (l) got.push(JSON.parse(l)); });
+    const call = (id, method, params) => helper.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+    const has = async (id) => { for (let i = 0; i < 300 && !got.some((m) => m.id === id); i++) await new Promise((d) => setTimeout(d, 10)); return got.find((m) => m.id === id); };
+    return { helper, got, call, has };
+  };
+  const both = run({});
+  both.call(1, "tools/list", {});
+  const names = (await both.has(1)).result.tools.map((t) => t.name);
+  check("the tools of the editor and of the battle", names.includes("change") && names.includes("battle_wait") && new Set(names).size === names.length);
+  both.call(2, "tools/call", { name: "battle_wait", arguments: { seconds: 30 } });
+  both.call(3, "tools/call", { name: "battle_look", arguments: {} });
+  both.call(4, "tools/call", { name: "look", arguments: {} });
+  check("each goes to its own folder", (await both.has(3)).result.content[0].text === "battle_look in the battle" && (await both.has(4)).result.content[0].text === "look in the editor");
+  check("while the wait still waits", !both.got.some((m) => m.id === 2) && waits.length === 1);
+  waits[0]();
+  check("until there is news", (await both.has(2)).result.content[0].text === "battle_wait in the battle");
+  both.helper.stdin.end();
+  const few = run({}, "--battle");
+  few.call(1, "tools/list", {});
+  check("only the tools for a battle, if asked for", (await few.has(1)).result.tools.every((t) => t.name.startsWith("battle_")));
+  few.helper.stdin.end();
+  fs.unlinkSync(path.join(field, "state.json"));
+  const over = run({});
+  over.call(1, "tools/call", { name: "battle_look", arguments: {} });
+  const off = (await over.has(1)).result || {};
+  check("no battle, and it says so", off.isError === true && off.content[0].text.includes("No battle is listening"));
+  over.helper.stdin.end();
+  clearInterval(look);
+  for (const box of [editor, field]) fs.rmSync(box, { recursive: true });
+}
+
 async function main() {
+  await battle();
   const [gap, gone, off] = await Promise.all([
     // On Windows the old state.json goes before the new one takes its name.
     change((e) => {

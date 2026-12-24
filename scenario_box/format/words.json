@@ -619,7 +619,7 @@
         "give_up": "The longest wait with `and_wait`.",
         "for": "For `search`: how long they look around.",
         "rounds": "For `patrol`: how often. Left out: without end.",
-        "quiet": "For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet."
+        "quiet": "For `hold`: once there, men lie in wait. They hold their fire until an enemy is about 20 m away or shoots at them. Vehicles fire as always."
       },
       "usual": {"and_wait": false, "give_up": "3:00", "forced": false, "for": "0:45", "quiet": false},
       "least": {"spread": 0, "rounds": 1},
@@ -629,7 +629,8 @@
       "sentence": "order {order} to {do}",
       "under": "Groups",
       "menu": "Give an order",
-      "soon_fields": ["quiet", "forced", "spread"]
+      "soon_fields": ["forced", "spread"],
+      "shown": {"quiet": {"true": "lying in wait", "false": "firing as usual"}}
     },
     "owner": {
       "takes": "group",
@@ -1072,9 +1073,9 @@
   "orders": {
     "move": {
       "needs": ["place", "along"],
-      "may": ["forced", "quiet"],
+      "may": ["forced"],
       "says": "Go to the place, or along a path to its end. Once there, they stay.",
-      "sentence": "order {order} to go[ to {place}][ along {along}][, {forced}][, {quiet}]",
+      "sentence": "order {order} to go[ to {place}][ along {along}][, {forced}]",
       "menu": "Go there"
     },
     "attack": {

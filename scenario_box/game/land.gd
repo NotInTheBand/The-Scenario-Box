@@ -60,6 +60,7 @@ var _teams := {}                 # side -> team
 var _arena                       # the ground that `_built` belongs to
 var _built := {}                 # id -> {entry, state, why} and what came of it, see the _lay_... functions
 var _followed := Vector3.INF     # where the game's camera was sent last: x, z and how wide
+var _followed_yaw := 0.0
 var _game_was := {}              # what was switched in the game while we build
 
 
@@ -841,13 +842,14 @@ func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
 
 
 ## Grass, snow and shadows are drawn around the game's own camera. So it comes along with ours.
-func follow(p: Vector2, wide: float) -> void:
+func follow(p: Vector2, wide: float, yaw := NAN) -> void:
 	var to := Vector3(p.x, wide, p.y)
-	if _followed != Vector3.INF and _followed.distance_to(to) < 2.0:
+	if _followed != Vector3.INF and _followed.distance_to(to) < 2.0 and (is_nan(yaw) or absf(wrapf(yaw - _followed_yaw, -180.0, 180.0)) < 3.0):
 		return
 	_followed = to
+	_followed_yaw = yaw if not is_nan(yaw) else 0.0
 	field.game().look_at_ground(_in_3d(p))
-	field.game().set_showcase_view(wide, field.game()._cam_yaw)
+	field.game().set_showcase_view(wide, yaw if not is_nan(yaw) else field.game()._cam_yaw)
 
 
 ## Somebody else moved the game's camera meanwhile.

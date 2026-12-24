@@ -13,6 +13,7 @@ var stage: Node2D
 var panel: CanvasLayer
 var failed := 0
 var closed := 0
+var covered := 0.0                     # how far down the screen says that its top is taken
 var where: Window                      # the window that mouse and keys go to
 
 
@@ -58,6 +59,8 @@ func _ready() -> void:
 	await _control()
 	await _story()
 	await _triggers()
+	await _tidy_up()
+	await _commander()
 	await _keys()
 	await _rights()
 	await _hostile()
@@ -132,7 +135,10 @@ func _choose_and_order() -> void:
 	_check("the right button sends them", stage.picture.groups.bravo.order.get("do") == "move")
 	_check("first steps are ticked", panel.desk._first._did.has("order") and panel.desk._first._did.has("place"))
 	await _click(_group("e2"), true, MOUSE_BUTTON_RIGHT)
-	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
+	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack" and stage.picture.groups.bravo.queue[0].get("near") == "e2")
+	await _key(KEY_3)
+	await _click(_group("hammer"))
+	_check("a hold put down on a friend stays with them", stage.picture.groups.bravo.order.get("do") == "hold" and stage.picture.groups.bravo.order.get("near") == "hammer" and panel.desk.kit.order_name(stage.picture.groups.bravo.order).ends_with("Hammer"))
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
 	if not panel.desk._first.visible:          # with large text the chosen ones need the room
@@ -212,6 +218,11 @@ func _control() -> void:
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
 	_check("L lets them again", stage.picture.groups.bravo.players == true)
+	await _key(KEY_C, true)
+	panel.hand.choose([])
+	await _key(KEY_V, true)
+	_check("Ctrl+C and Ctrl+V take a copy in the hand", panel.hand.held.get("a") == "copy" and panel.hand.held.who == ["bravo"])
+	await _key(KEY_ESCAPE)
 	await _key(KEY_D, true)
 	await _click(_spot(-10, 50))
 	_check("a copy", panel.hand.held.is_empty() and stage.heard[-2 if stage.heard[-1].m != "act" else -1].get("action", stage.heard[-1].get("action", {})).get("a", "copy") == "copy")
@@ -220,6 +231,10 @@ func _control() -> void:
 	await _click(_group("bravo"))
 	await _press("wait")
 	_check("a pause between two orders", stage.picture.groups.bravo.queue.any(func(o): return o.get("do") == "wait"))
+	var waiting: Array = stage.picture.groups.bravo.queue.map(func(o): return o.do)
+	await _shot("3q-queue")
+	await _press("unqueue.0")
+	_check("one waiting order can be left out", stage.picture.groups.bravo.queue.map(func(o): return o.do) == waiting.slice(1))
 	await _key(KEY_2, true)
 	await _click(_spot(0, -70))
 	var event := _event(KEY_2)
@@ -379,6 +394,100 @@ func _keys() -> void:
 	_check("W and Q are left to the camera", not panel.desk._key(_event(KEY_W)) and not panel.desk._key(_event(KEY_Q)))
 
 
+class Idle extends RefCounted:
+	var who := []
+	func idle() -> Dictionary:
+		return {"who": who, "men": 12, "vehicles": 0}
+
+
+# The sheet for the AI commander.
+func _commander() -> void:
+	var tab: String = panel.desk._tab
+	var c: Dictionary = stage.picture.commander
+	await _press("tab.here")
+	await _press("commander.east")
+	await _wait(0.1)
+	_check("the sheet comes with that side", panel.desk._command != null and panel.desk._command._choice.sides == ["east"])
+	await _shot("8c-commander")
+	await _press("commander.may.fire")
+	_check("what it may do is said", c.fire)
+	panel.desk._command._wish.grab_focus()
+	for letter in "wzg":
+		await _type(letter)
+	_check("letters go into the line, not to the camera or the battle", panel.desk._command._wish.text == "wzg")
+	panel.desk._command._wish.text = "Attack in waves, but let us hold the bridge"
+	await _press("commander.start")
+	_check("it begins", c.on and c.sides == ["east"] and c.wish.begins_with("Attack in waves"))
+	c.merge({"heard": true, "locked": 2, "plan": "Two squads go along the river, the tank waits behind the wood until the bridge is lost.", "steps": [{"n": 1, "t": 65.0, "text": "\"Guns\": holds this place", "why": "They cover the bridge", "can": true, "gone": false}, {"n": 2, "t": 80.0, "text": "Rifle squad on the way by Truck, 300 m to go", "why": "A reserve", "can": true, "gone": false}]}, true)
+	stage.tell()
+	await _wait(0.1)
+	_check("what it did is there with its reason", _shows("They cover the bridge") and _shows(words["eye.commander.is.here"]))
+	await _shot("8d-commander-at-work")
+	await _press("commander.back.1")
+	_check("each step can be taken back", c.steps[0].gone and _button("commander.back.1") == null)
+	await _press("commander.wait")
+	_check("it waits", c.paused)
+	await _press("commander.go_on")
+	await _press("commander.free")
+	_check("everybody is free again", c.locked == 0 and _button("commander.free") == null)
+	await _press("commander.stop")
+	_check("and it ends", not c.on)
+	c.alone = false
+	c.can = "With other players, an AI commands only once all of them have agreed to that."
+	c.can_ask = true
+	stage.tell()
+	await _wait(0.1)
+	_check("with others it asks first", _button("commander.ask") != null and _button("commander.start").disabled and _button("commander.may.fire") == null)
+	await _shot("8e-commander-with-others")
+	panel.desk.step_back()
+	await _wait(0.1)
+	_check("Escape closes it", panel.desk._help == null)
+	c.merge({"alone": true, "can": "", "can_ask": false}, true)
+	stage.tell()
+	await _press("tab." + tab)
+
+
+func _type(letter: String) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = OS.find_keycode_from_string(letter.to_upper())
+		e.unicode = letter.unicode_at(0) if down else 0
+		e.pressed = down
+		where.push_input(e)
+	await _wait(0.03)
+
+
+func _tidy_up() -> void:
+	var kit: RefCounted = panel.desk.kit
+	var had = kit.units
+	var idle := Idle.new()
+	kit.units = idle
+	var most: Array = stage.picture.limits.men.duplicate()
+	stage.tell()
+	_check("nothing to tidy up while there is room", _button("tidy") == null)
+	stage.picture.limits.men[1] = 10
+	stage.tell()
+	await _press("tidy")
+	_check("nobody can go", _shows(words["eye.tidy.nobody"]) and panel.desk._tidy == null)
+	idle.who = ["guns", "alpha"]
+	await _press("tidy")
+	await _wait(0.1)
+	_check("who could go is chosen", panel.hand.chosen == ["guns", "alpha"] and panel.desk._tidy != null)
+	await _shot("8b-tidy")
+	await _press("tidy.no")
+	_check("a no changes nothing", panel.desk._tidy == null and panel.hand.chosen.is_empty() and stage.picture.groups.has("guns"))
+	await _press("tidy")
+	await _click(_group("e2"))
+	_check("the question goes when somebody else is chosen", panel.desk._tidy == null)
+	await _press("tidy")
+	await _press("tidy.yes")
+	_check("a yes is one step", stage.heard.filter(func(m): return m.m == "act")[-1].action == {"a": "remove", "who": ["guns", "alpha"]})
+	await _key(KEY_Z, true)
+	stage.picture.limits.men = most
+	kit.units = had
+	stage.tell()
+
+
 func _rights() -> void:
 	stage.picture.rights.may = ["messages"]
 	stage.picture.alone = false
@@ -405,6 +514,25 @@ func _rights() -> void:
 	_check("the list says whose group it is", panel.desk.tabs.here._rows.alpha.under.text.contains(panel.desk.kit.look.plain(stage.picture.seats.second.title, 24)))
 	await _press("tab.bring")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# Somebody asks the host to look.
+	panel.covers_top.connect(func(to: float) -> void: covered = to)
+	stage.picture.others = {"here": 2, "calls": [{"who": 4, "name": "Mira", "role": "Scout", "ago": 1.0, "at": [10.0, 20.0]}, {"who": 5, "name": "W".repeat(60), "role": "", "ago": 9.0}], "muted": []}
+	stage.tell()
+	await _wait(0.1)
+	_check("notes for the players begin below it", covered > panel.desk._calls.get_global_rect().end.y)
+	await _shot("12-called")
+	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(0).find_children("*", "Button", true, false).size() == 2)
+	await _press("call_go")
+	_check("the host goes there", stage.heard[-1] == {"m": "call_go", "who": 4})
+	await _press("call_mute")
+	_check("or wants no more of it", stage.heard[-1] == {"m": "call_mute", "who": 5, "on": true})
+	stage.picture.others.calls = []
+	stage.tell()
+	await _press("call_undo")
+	_check("which can be taken back", stage.heard[-1] == {"m": "call_mute", "who": 5, "on": false})
+	stage.picture.others = {"here": 1, "late": ["Mira"], "heavy": true}
+	stage.tell()
+	_check("then nothing is left of it", panel.desk._calls.get_child_count() == 0)
 	# The other player leads the other side.
 	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
 	stage.picture.seats.second.side = "east"
@@ -511,6 +639,12 @@ func _second() -> void:
 	where = second
 	_check("the land is on it", second._ground._land.size() == 5)
 	var at: Vector2 = second.view.to_screen(Vector2(-10, 60))
+	stage.picture["others"] = {"here": 1, "calls": [{"who": 4, "name": "Mira", "role": "", "ago": 1.0, "at": [40.0, 70.0]}, {"who": 5, "name": "x", "ago": 1.0, "at": ["a", null]}]}
+	stage.tell()
+	await _wait(0.3)
+	await _shot("13a-called")
+	stage.picture.erase("others")
+	stage.tell()
 	await _press("tab.bring")
 	await _press("bring.mg")
 	_check("what is taken there is in the hand in both", panel.hand.held.get("units") == ["mg"])
@@ -521,6 +655,18 @@ func _second() -> void:
 	var made: Dictionary = stage.picture.groups[stage.picture.groups.keys()[-1]]
 	_check("a click on the map puts it there", stage.picture.groups.size() == count + 1 and Vector2(made.at[0], made.at[1]).distance_to(Vector2(-10, 60)) < 1.0)
 	_check("the answer stands in that window", second.desk._did.visible)
+	await _click(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])))
+	await _shot("13b-second-chosen")
+	second.desk.tell_did({"ok": false, "why": "A long reason why this can't be done here and now, with more words than any window has room for in one line. ".repeat(2)})
+	await _wait(0.2)
+	await _shot("13c-long")
+	var room := Rect2(Vector2.ZERO, second.get_visible_rect().size)
+	_check("a long message stays between the panels", room.encloses(second.desk._did.get_global_rect()) and second.desk._did.get_global_rect().end.x <= second.desk.chosen.get_global_rect().position.x + 1.0)
+	second.desk._did_left = 0.01
+	await _key(KEY_F, true)
+	_check("Ctrl+F finds the search, also in a folded panel", where.gui_get_focus_owner() == second.desk.tabs.bring.search and second.desk.tabs.bring.is_visible_in_tree())
+	await _key(KEY_ESCAPE)
+	panel.hand.choose([])
 	await _click(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])))
 	_check("a click chooses, for both", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible and second.desk.chosen.visible)
 	await _click(second.view.to_screen(Vector2(-40, 70)), false, MOUSE_BUTTON_RIGHT)
@@ -550,6 +696,7 @@ func _second() -> void:
 	for g in stage.picture.groups.values():
 		g["seen"] = false
 	stage.tell()
+	await _wait(0.05)
 	_check("and shows only what the team sees", second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
 	await _press("see")
 	_check("or everybody", not second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
@@ -581,7 +728,7 @@ func _places() -> void:
 
 func _missing_words() -> Array:
 	var out := []
-	for path in ["panel", "desk", "second", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help", "triggers"]:
+	for path in ["panel", "desk", "second", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help", "triggers", "commander"]:
 		var found := RegEx.create_from_string("\"(eye\\.[a-z_.]*[a-z_])\"")
 		for m in found.search_all(FileAccess.get_file_as_string(box.path_join("screens/gods_eye/%s.gd" % path))):
 			if not words.has(m.get_string(1)):

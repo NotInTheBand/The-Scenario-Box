@@ -7,9 +7,10 @@ extends CanvasLayer
 ## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
 
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
+signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -22,6 +23,8 @@ var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
 var second: Window                     # or null
+var _holds := false
+var _second_waits := false             # it hasn't shown the newest picture yet
 
 var _mode                              # gods_eye/mode.gd
 var _kit: RefCounted                   # the hand's. It always knows everything
@@ -61,6 +64,9 @@ func show_message(message: Dictionary) -> void:
 			_open(message.get("inside", true), message.get("window", false))
 		"inside":
 			_show_desk(message.get("on", false))
+			# The key works in both windows. Afterwards the hands belong to the battle, up here or down there.
+			if second != null:
+				second.hands_back()
 		"window":
 			_show_second(message.get("on", false))
 		"closed", "refused":
@@ -72,6 +78,10 @@ func show_message(message: Dictionary) -> void:
 			# Once in each battle, for a host who may not know that this exists.
 			if hand == null:
 				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
+		"called":
+			# From above it stands with the rest of the picture (calls.gd).
+			if desk == null:
+				_say_line(look.say("eye.called.key", {"key": message.get("key", ""), "who": look.plain(message.get("name", ""), 60)}), look.ACCENT)
 		_:
 			if hand != null:
 				hear(message)
@@ -160,6 +170,7 @@ func _show_desk(on: bool) -> void:
 		desk.queue_free()
 		desk = null
 		covers_goals.emit(false)
+		covers_top.emit(0.0)
 
 
 func _show_second(on: bool) -> void:
@@ -248,8 +259,8 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 			hand.choose(message.who, message.get("more", false))
 		"act":
 			_number += 1
-			if message.action.get("a") in ["place", "copy"]:
-				_brings[_number] = true
+			if message.action.get("a") in ["place", "copy", "arrive"]:
+				_brings[_number] = message.action.a
 			if message.action.get("a") in FOR_GOOD or message.action.get("ammo", false):
 				_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
@@ -277,7 +288,12 @@ func hear(message: Dictionary) -> void:
 				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
 				_made = []
 			hand.see(picture)
-			_show_all()
+			# The map window waits for the next frame, so that no single one has the work of both.
+			_second_waits = second != null
+			if desk != null:
+				desk.show_picture(picture)
+			elif _second_waits:
+				_show_second_now()
 		"pointed":
 			hand.hear(message)
 			_look_whether_it_fits()
@@ -293,20 +309,38 @@ func hear(message: Dictionary) -> void:
 				if d.tabs.has("triggers"):
 					d.tabs.triggers.answered(message)
 			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
-			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
-				_made = message.made
+			var how: String = _brings.get(int(message.get("n", 0)), "")
+			_brings.erase(int(message.get("n", 0)))
+			if how != "" and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
+				_made = message.made if how != "arrive" else message.made.slice(0, 1)      # the men, not what they ride in
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
 			_tell({"ok": false, "text": message.get("text", "")})
 
 
 func _show_all() -> void:
+	# Whoever took something in hand with the keys wants to fly with them next, and put it down.
+	if hand.held.is_empty() == _holds:
+		_holds = not _holds
+		if _holds:
+			for d in _desks():
+				d.hand_is_full()
 	if picture.is_empty():
 		return
 	if desk != null:
 		desk.show_picture(picture)
-	if second != null:
+	_show_second_now()
+
+
+func _show_second_now() -> void:
+	_second_waits = false
+	if second != null and not picture.is_empty():
 		second.show_picture(picture)
+
+
+func _process(_seconds: float) -> void:
+	if _second_waits:
+		_show_second_now()
 
 
 # The answer stands where the host is working.

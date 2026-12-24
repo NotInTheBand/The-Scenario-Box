@@ -13,6 +13,7 @@ signal reins_changed                       # who may lead what isn't what it was
 enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
 
 const LOOK := 0.5                # seconds of battle between two looks at the orders under way
+const STANDS := 3.0              # seconds without coming nearer after which somebody has arrived at a point
 const NEAR := 30.0               # radius of a place that names none, and how near counts at the points of a path
 const APART := 14.0              # metres between the units of a group when they are placed
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
@@ -32,7 +33,7 @@ const FOLLOWING := 200           # microseconds for following orders in one tick
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
 const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicle": TYPE_STRING, "way": TYPE_ARRAY, "leg": TYPE_INT, "left": TYPE_FLOAT,
 	"since": TYPE_FLOAT, "again": TYPE_BOOL, "out_first": TYPE_BOOL, "look": TYPE_FLOAT, "radius": TYPE_FLOAT, "moves": TYPE_BOOL, "given": TYPE_FLOAT,
-	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT}
+	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT, "quiet": TYPE_BOOL}
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
 const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
@@ -71,6 +72,7 @@ var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
+var _last_steps := {}            # group -> {"at", "left", "since"}: there as far as the story is concerned, and still going to the exact point
 var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
@@ -396,6 +398,7 @@ func _forget_all() -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_shells = []
 	_booms = [0.0, 0]
 	_people = {}
@@ -468,7 +471,7 @@ func _begin() -> void:
 # Whose it was stays known, for a group that comes once more.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
+		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
 
 
 # Groups others ride in come first.
@@ -786,6 +789,7 @@ func release() -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE
@@ -969,17 +973,21 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
 		if there.has(n):
 			orders[n] = _orders[n].duplicate(true)
+	var last_steps := {}
+	for n in _last_steps:
+		if there.has(n):
+			last_steps[n] = _last_steps[n].at
 	var how := {}
 	for p in _people:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
-		"groups": groups, "orders": orders, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
+		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
 		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
 
 
@@ -1120,6 +1128,11 @@ func _take_over(story: Dictionary) -> String:
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
+	var last_steps = story.get("last_steps")
+	if last_steps is Dictionary:         # older saves don't have it
+		for n in last_steps:
+			if _groups.has(n) and last_steps[n] is Vector3 and last_steps[n].is_finite():
+				_last_steps[n] = {"at": last_steps[n], "left": INF, "since": _clock}
 	field.let_fall(story.falling)
 	for p in story.people:
 		_people[p] = null            # who isn't found any more is dead
@@ -1142,6 +1155,8 @@ func _take_over(story: Dictionary) -> String:
 	for n in _groups:
 		if _groups[n].owner == "ai" and _groups[n].general == null:
 			_give_to_ai(n, _groups[n].aim if _groups[n].aim != Vector3.INF else _enemies_of(n))
+		if _groups[n].quiet:
+			_groups[n].quiet = field.lie_in_wait(_units(n), true)
 	_begun = true
 	_paused = get_tree().paused
 	is_ = Is.RUNNING
@@ -1306,6 +1321,16 @@ func not_theirs(seat: String) -> Dictionary:
 	return {"men": reins.numbers(units.filter(field.is_man)), "vehicles": reins.numbers(units.filter(func(u): return not field.is_man(u)))}
 
 
+## The groups of this seat that the story or the host leads for now, and whether each holds its fire.
+func borrowed(seat: String) -> Dictionary:
+	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
+	var out := {}
+	for n in _groups:
+		if _groups[n].lent and _groups[n].side == side and may_lead(n, seat) and not field.able(_units(n)).is_empty():
+			out[n] = _groups[n].quiet or _orders.get(n, {}).get("quiet", false)
+	return out
+
+
 # --- What players tell their units -------------------------------------------------------------
 
 # A player's order goes before the story's, where they may lead. Where they may not, it doesn't count: on a computer with the
@@ -1379,6 +1404,8 @@ func _put_back(n: String) -> void:
 		_give_to_ai(n, g.aim)
 	else:
 		field.stay(_units(n))
+		if g.quiet:
+			field.lie_in_wait(_units(n), true)
 		if g.owner == "frozen":
 			field.hold_still(_units(n), true)
 
@@ -1390,6 +1417,10 @@ func lend(n: String, on: bool) -> void:
 		reins_changed.emit()
 	if on:
 		still_theirs(n)
+
+
+func is_lent(n: String) -> bool:
+	return _groups.has(n) and _groups[n].lent
 
 
 ## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
@@ -1659,7 +1690,8 @@ func _order(n: String, message: Dictionary) -> void:
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
-		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0))}
+		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
+		"quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -1693,6 +1725,7 @@ func _order(n: String, message: Dictionary) -> void:
 	if what == "search":
 		noticing.look_for(n)
 	_orders[n] = o
+	o["exact"] = what == "move" and message.get("at") is Array
 	o.out_first = what != "unload" and not field.aboard(_groups[n].men, _wanted(o)).is_empty()
 	_give(n, o)
 
@@ -1734,6 +1767,8 @@ func _give(n: String, o: Dictionary) -> void:
 
 
 func _drop_order(n: String, why: String) -> void:
+	_last_steps.erase(n)
+	_rise(n)
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
@@ -1747,6 +1782,7 @@ func _follow_orders(passed: float) -> void:
 		_look = LOOK
 		types.keep()
 		_hand_over_late()
+		_let_them_finish()
 		if _adopted:
 			for n in _groups:
 				field.keep_from_general(_units(n), _groups[n].owner != "ai")
@@ -1809,6 +1845,7 @@ func _follow(n: String, o: Dictionary) -> void:
 			o.since = _clock
 			o.left = INF
 			o.stands = false
+			_rise(n)
 			_give(n, o)
 	if o.stands:
 		return
@@ -1908,8 +1945,7 @@ func _arrive(n: String, o: Dictionary) -> void:
 	if o["do"] != "hold" or not o.moves:
 		return _finish(n, o)
 	o.stands = true
-	if _groups[n].owner == "story":
-		field.stay(_units(n))
+	_stay(n, o)
 	if not o.answered:
 		o.answered = true
 		_done(o.id)
@@ -1917,9 +1953,45 @@ func _arrive(n: String, o: Dictionary) -> void:
 
 func _finish(n: String, o: Dictionary) -> void:
 	_orders.erase(n)
-	if _groups[n].owner == "story" and not o["do"] in ["ride", "unload"]:
-		field.stay(_units(n))
+	if o.get("exact", false):
+		_last_steps[n] = {"at": o.way[-1], "left": INF, "since": _clock}
+	elif not o["do"] in ["ride", "unload"]:
+		_stay(n, o)
 	_done(o.id)
+
+
+# Nobody holds their fire any more.
+func _rise(n: String) -> void:
+	if _groups[n].quiet:
+		_groups[n].quiet = false
+		field.lie_in_wait(_units(n), false)
+
+
+func _stay(n: String, o: Dictionary) -> void:
+	if _groups[n].owner != "story":
+		return
+	field.stay(_units(n))
+	if o.quiet:
+		_groups[n].quiet = field.lie_in_wait(_units(n), true)
+		if not _groups[n].quiet:
+			log_line.emit("This version of the game can't let \"%s\" hold their fire. They hold the place all the same." % n)
+
+
+# Whoever was sent to a point counts as there from some way off. They still go all the way, and only then are told to stay.
+func _let_them_finish() -> void:
+	for n in _last_steps.keys():
+		var x: Dictionary = _last_steps[n]
+		var on: Array = field.able(_units(n))
+		if on.is_empty() or _groups[n].owner != "story" or _orders.has(n):
+			_last_steps.erase(n)
+			continue
+		var left: float = field.flat(field.middle(on)).distance_to(field.flat(x.at))
+		if left < x.left - 0.5:
+			x.left = left
+			x.since = _clock
+		elif _clock - x.since > STANDS:
+			_last_steps.erase(n)
+			field.stay(_units(n))
 
 
 func _enemy_in(n: String, at: Vector3, radius: float) -> bool:
@@ -2040,6 +2112,7 @@ func _all_left(then: String) -> void:
 	types.forget()
 	_groups = {}
 	_orders = {}
+	_last_steps = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE

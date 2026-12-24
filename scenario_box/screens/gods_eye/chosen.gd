@@ -7,6 +7,7 @@ signal reaches                         # it became higher or lower
 signal when_something(who: Array)      # the host wants a trigger for these
 
 const OWNERS := ["player", "ai", "story", "frozen"]
+const MOST_QUEUED := 6                  # waiting orders that are named one by one
 const SKILLS := ["green", "trained", "seasoned", "veteran", "elite"]
 const MANY_MEN := 24                   # removing more than this asks first
 
@@ -265,8 +266,11 @@ func _refresh(groups: Array) -> void:
 			_doing.add_child(look.paragraph(groups[0].why, 3, 13, look.SOFT))
 		_doing.add_child(look.paragraph(look.say("eye.chosen.now", {"what": kit.doing(groups[0].merged({"queue": []}, true))}), 2, 14, look.INK, 560))
 		var queue = groups[0].get("queue", [])
-		for i in mini(queue.size(), 6) if queue is Array else 0:
-			_doing.add_child(look.label("%d.  %s" % [i + 1, kit.order_name(queue[i])], 13, look.SOFT))
+		var more: int = queue.size() - MOST_QUEUED if queue is Array else 0
+		for i in mini(queue.size(), MOST_QUEUED) if queue is Array else 0:
+			_doing.add_child(_waiting(i, queue))
+		if more > 0:
+			_doing.add_child(look.label(look.say("eye.chosen.more_orders", {"count": more}), 13, look.FAINT))
 	if kit.why_not("control") != "":
 		return
 	var row: HFlowContainer = look.flow(5)
@@ -276,11 +280,33 @@ func _refresh(groups: Array) -> void:
 		wait.set_meta("id", "wait")
 		wait.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "wait", "seconds": 30, "queue": true}))
 		row.add_child(wait)
+	if groups.any(func(g: Dictionary) -> bool: return int(g.get("men", 0)) > 0):
+		var waits: bool = groups.all(func(g: Dictionary) -> bool: return g.get("order") is Dictionary and g.order.get("quiet") == true)
+		var lie: Button = kit.button(look.say("eye.chosen.fire" if waits else "eye.chosen.quiet"), look.say("eye.chosen.fire.tip" if waits else "eye.chosen.quiet.tip"))
+		lie.set_meta("id", "quiet")
+		lie.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "hold", "quiet": not waits}))
+		row.add_child(lie)
 	if groups.any(func(g: Dictionary) -> bool: return g.get("queue") is Array and not g.queue.is_empty()):
 		var b: Button = kit.button(look.say("eye.chosen.clear"), look.say("eye.chosen.clear.tip"))
 		b.set_meta("id", "clear")
 		b.pressed.connect(func() -> void: hand.act({"a": "clear_queue", "who": hand.chosen.duplicate()}))
 		row.add_child(b)
+
+
+# An order that waits, and the button that takes it out again.
+func _waiting(i: int, queue: Array) -> Control:
+	var row := HBoxContainer.new()
+	var what: Label = kit.look.label("%d.  %s" % [i + 1, kit.order_name(queue[i])], 13, kit.look.SOFT)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(what)
+	if kit.why_not("control") == "" and kit.actions.has("unqueue"):
+		var away: Button = kit.button("✕", kit.look.say("eye.chosen.unqueue"))
+		away.set_meta("id", "unqueue.%d" % i)
+		var behind := queue.size() - 1 - i
+		away.pressed.connect(func() -> void: hand.act({"a": "unqueue", "who": hand.chosen.duplicate(), "behind": behind}))
+		row.add_child(away)
+	return row
 
 
 # --- What the keys do as well ---

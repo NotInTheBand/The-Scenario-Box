@@ -6,7 +6,7 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 
 ## Who may do what
 
-- It is **off until the maker turns it on** with the button "Claude" at the top of the editor, and off again when the editor closes. The editor closes when a lobby or a match begins, so nothing can be changed in a battle.
+- It is **off until the maker turns it on** with the button "Claude" at the top of the editor, and off again when the editor closes. The editor closes when a lobby or a match begins, so this can't change anything in a battle. For that there is the [AI commander](commander.md), which is switched on by itself.
 - "Only let it look" refuses every change.
 - **Wait**, in the bar over the map, refuses every change until the maker presses it again. **Stop** turns the assistant off.
 - The Box opens no port and no connection. What an assistant reads goes to its maker's company like everything else a person tells it. The button says so.
@@ -19,7 +19,7 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 | --- | --- |
 | The Claude app | Get the Claude helper. Then Settings, Extensions, Advanced settings, Install Extension, and choose `scenario-box.mcpb` from it. Once is enough |
 | Claude Code | Open the folder below. It finds `CLAUDE.md` there and writes asks as files. With the helper's `server.js` in the folder, turn Claude off and on in the editor. Then there is a `.mcp.json`, and it has the tools as its own |
-| Other programs that speak MCP | Start `node server.js` from the helper |
+| Other programs that speak MCP | Start `node server.js` from the helper. Its README has the steps for some of them |
 | Anything that can write files | Write an ask, read the answer |
 
 ## The Claude helper
@@ -81,7 +81,8 @@ Changes belong to one wish if they carry the same `wish`. Only what it does in o
 
 | Script | |
 | --- | --- |
-| `assistant/link.gd` | The folder: on and off, asks, answers, pictures, pins |
+| `assistant/link.gd` | On and off, who may change what, pictures, pins |
+| `assistant/folder.gd` | The folder: asks and answers as files. Also used in a battle ([commander.md](commander.md)) |
 | `assistant/tools.gd` | What each tool does. Changes go through `edit/edits.gd` |
 | `assistant/marks.gd`, `assistant/panel.gd` | What the maker sees of it: marks and pointer on the map; button, bar and lists |
 | `edit/ground.gd` | Questions about the land, from the plan |

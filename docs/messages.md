@@ -90,7 +90,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `m` | Also in it | `done` means |
 | --- | --- | --- |
 | `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet), perhaps `place` (or `at` with `radius`) instead of the group's own place | They are on the field. The engine then gives their first order as a message of its own. It may send a group again whose people have all fallen or were removed: then new ones stand there, and its numbers at the start are theirs |
-| `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
+| `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread`, `rounds`, `quiet` (for `hold`: lie in wait) | See below |
 | `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat`; `lent`: true if its player may take it back with an order | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
 | `may_lead` | `group`, `on` | Players may choose this group from now on, or not |
 | `remove` | `group` | Gone, without counting as dead |
@@ -174,6 +174,7 @@ Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
 | --- | --- | --- |
 | `eye` | `on`, `used` | The host is in Gods Eye View now, and has changed something in this battle |
 | `reins` | `men`, `vehicles`: numbers in short, such as `"12-19,40"` | What this player can't lead now. For the game layer of a guest, never shown |
+| `eye_led` | `quiet` | The host leads some of this player's units for now. `quiet`: they hold their fire until an enemy is close |
 
 `line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
 

@@ -272,6 +272,7 @@ func _draw_over(on: Control) -> void:
 		on.draw_circle(from, 5.0, _symbols.INK, true, -1, true)
 		var side := from.direction_to(at).orthogonal() * maxf(from.distance_to(at) * 0.55, 12.0)
 		on.draw_polyline(PackedVector2Array([at + side, from, at - side]), Color(_symbols.INK, 0.8), 1.6, true)
+	_ground.draw_calls(on, panel.picture)
 	if _from != Vector2.INF and _moved:
 		if _on == "":
 			on.draw_rect(Rect2(_from, _mouse - _from).abs(), Color(_symbols.CHOSEN, 0.14))
@@ -302,15 +303,20 @@ func _draw_over(on: Control) -> void:
 
 # --- The mouse ---------------------------------------------------------------------------------
 
+# Where signs lie over each other, the one whose middle is nearest.
 func _group_at(p: Vector2) -> String:
+	var best := ""
+	var near := INF
 	for i in range(_ground.units.size() - 1, -1, -1):
 		var u: Array = _ground.units[i]
 		if u[1] == "groups":
 			var box: Rect2 = _symbols.group_box(u[2], view.zoom)
 			box.position += view.to_screen(Vector2(u[2].at[0], u[2].at[1]))
-			if box.grow(2.0).has_point(p):
-				return u[0].trim_prefix("groups.")
-	return ""
+			var far := box.get_center().distance_to(p)
+			if far < near and box.grow(2.0).has_point(p):
+				near = far
+				best = u[0].trim_prefix("groups.")
+	return best
 
 
 func _pulled_to(from: Vector2) -> float:
@@ -427,6 +433,13 @@ func _process(seconds: float) -> void:
 	for key in _keys:
 		way += FLY_KEYS[key]
 	view.pan(-way.limit_length(1.0) * FLY * seconds)
+
+
+## The battle's window comes to the front again.
+func hands_back() -> void:
+	if has_focus():
+		get_tree().root.grab_focus()
+	_take_hands(false)
 
 
 # The game asks the keyboard and the mouse itself, whichever window they are used in. So it is told to look away while

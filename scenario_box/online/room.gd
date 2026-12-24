@@ -629,7 +629,11 @@ static func _team(game_seat: String) -> int:
 
 
 ## `with_eye`: whether they agree to Gods Eye View, if the host has switched it on.
-func set_ready(yes: bool, with_eye := false) -> void:
+## `shown`: the question that was on the screen. If the host has just changed it, nobody is ready for something they haven't read.
+func set_ready(yes: bool, with_eye := false, shown: Variant = null) -> void:
+	if yes and shown != null and str(shown) != eye.question():
+		_next = 0.0
+		return
 	_ready = yes
 	if yes:
 		eye.answer(with_eye)
@@ -647,24 +651,25 @@ func want_eye(parts: Array) -> void:
 
 
 ## A player answers in the lobby or in the battle. Before the match, "ready" goes with it (`set_ready`).
-func answer_eye(yes: bool) -> void:
+func answer_eye(yes: bool, shown: Variant = null) -> void:
 	if role == "guest":
-		eye.answer(yes)
+		eye.answer(yes, shown)
 		_next = 0.0
 
 
 # What the host is besides: {"how": "against" somebody, "above" without a role, or "with" the others, "side", "side_name"}.
 # The side is only there if somebody else can play on another one.
 func _host_plays() -> Dictionary:
+	# Whoever is asked reads what the question says, so that a yes is to just that. It's also there before the scenario is.
+	if role == "guest" and eye.side_in_question() != "":
+		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	var sides := {}
 	for r in _roles:
 		sides[r.side] = r.side_name
 	var mine: String = seat_of(lobby.host())
 	for r in _roles:
-		if r.seat == mine and sides.size() > 1:
+		if r.seat == mine and sides.size() > 1 and (role == "host" or eye.on().is_empty()):
 			return {"how": "against", "side": r.side, "side_name": r.side_name}
-	if _roles.is_empty() and eye.side_in_question() != "":       # the scenario isn't here yet
-		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	return {"how": "above" if mine == "" and not _roles.is_empty() else "with", "side": "", "side_name": ""}
 
 
@@ -705,7 +710,7 @@ func _in_it() -> Dictionary:
 func eye_rights() -> Dictionary:
 	if role != "host":
 		return {"why": "Only the host can use Gods Eye View.", "may": [], "can_ask": false}
-	return {"why": eye.why_not(_in_it()), "may": eye.on(), "can_ask": eye.in_match() in ["", "off"]}
+	return {"why": eye.why_not(_in_it()), "may": eye.granted(), "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
 
 
 ## The host asks everybody in the battle. "" or why not.
@@ -718,7 +723,7 @@ func ask_eye(parts: Array) -> String:
 
 
 func _eye_view() -> Dictionary:
-	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "again": role == "guest" and eye.has_changed(lobby.me())}
+	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "more": eye.is_more(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "question": eye.question(), "again": role == "guest" and eye.has_changed(lobby.me())}
 	if role == "host" and not running and not out.on.is_empty():
 		var going := _going_in()
 		out.missing = going.keys().filter(func(id): return eye.answer_of(id) != "yes").map(func(id): return {"name": going[id], "why": "no_box" if not _people[id].box else "no" if eye.answer_of(id) == "no" else "open"})
@@ -840,7 +845,7 @@ func view() -> Dictionary:
 		full[r.side] = _on_side(r.side) >= cast.MOST_ON_A_SIDE
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
-		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": _number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
+		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
 			"full": full[r.side], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()
@@ -862,7 +867,7 @@ func name_of(id: int) -> String:
 
 
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
-func _number_of(id: int) -> int:
+func number_of(id: int) -> int:
 	if not _numbers.has(id):
 		_numbers[id] = _numbers.size()
 	return _numbers[id]
@@ -912,7 +917,7 @@ func _person(id: int) -> Dictionary:
 		share = taker.share()
 	if not state in ["host", "no_box", "asked", "getting", "checking", "ready", "no", "refused", "missing"]:
 		state = "coming"
-	return {"number": _number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
+	return {"number": number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
 
 
 # The name of a role they would like and don't have.

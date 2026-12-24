@@ -74,9 +74,15 @@ func where() -> Dictionary:
 	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "from": [snappedf(from.x, 0.1), snappedf(from.y, 0.1)]}
 
 
-func _process(_seconds: float) -> void:
-	if is_visible_in_tree():
-		queue_redraw()          # the camera may have moved
+func _process(seconds: float) -> void:
+	_rested += seconds
+	if camera != null and is_visible_in_tree() and (_rested > 0.2 or camera.global_transform != _seen_from):
+		_rested = 0.0
+		_seen_from = camera.global_transform
+		queue_redraw()          # what changes otherwise calls refresh
+
+var _rested := 0.0
+var _seen_from := Transform3D()
 
 
 # --- As map_view.gd ------------------------------------------------------------------------------
@@ -167,7 +173,7 @@ func over_signs(ids: Array) -> float:
 func inside(frame: Rect2) -> Array:
 	var out := _signs.keys().filter(func(id: String) -> bool: return frame.has_point(_signs[id].get_center()))
 	for thing in things.call():
-		if thing[1] == "places" and _is_ahead(map_data.middle_of(thing[1], thing[2])) and frame.encloses(area_on_screen(map_data.bounds_of(thing[1], thing[2]))):
+		if thing[1] != "groups" and _is_ahead(map_data.middle_of(thing[1], thing[2])) and frame.encloses(area_on_screen(map_data.bounds_of(thing[1], thing[2]))):
 			out.append(thing[0])
 	return out
 
@@ -182,14 +188,39 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		points[i] += by
 	if layer == "groups":
 		var at := to_screen(points[0])
+		# Beside the camera a spot comes out millions of pixels away, where nothing can be drawn any more.
+		if not _is_ahead(points[0]) or not Rect2(Vector2.ZERO, size).grow(300.0).has_point(at):
+			return
 		symbols.group(on, entry, at - Vector2(0, UP), 0.5, alpha)
 		on.draw_line(at - Vector2(0, UP - 11.0), at, Color(symbols.INK, 0.6 * alpha), 1.4, true)
 		if map_data._is_number(entry.get("facing")):
 			_facing(on, points[0], entry.facing, Color(symbols.side_colour(entry.get("side")), alpha))
 		return
-	var colour := Color(PLACE if look_ != "chosen" else symbols.CHOSEN, 0.9 * alpha)
-	if points.size() == 1:
-		var r := maxf(map_data.width_of(layer, entry) * 0.5, 0.5)
+	var colour := Color(LAND.get(layer, PLACE) if look_ != "chosen" else symbols.CHOSEN, 0.9 * alpha)
+	var wide: float = map_data.width_of(layer, entry)
+	if layer == "country.starts":
+		wide = 24.0
+	var step := STEP
+	if layer.begins_with("country."):
+		# A map has a lot of land, so nothing is worked out that can't be seen anyway.
+		var from := Vector2(camera.global_position.x, camera.global_position.z)
+		var area: Rect2 = map_data.bounds_of(layer, entry)
+		var away := Vector2(from.distance_to(from.clamp(area.position + by, area.end + by)), camera.global_position.y).length()
+		if _is_outside(Rect2(area.position + by, area.size)):
+			return
+		step = clampf(away * 0.15, STEP, 60.0)
+		if points.size() > 1 and wide * size.y < away * 6.0 and map_data.shape_of(layer, entry) == "line":
+			_line(on, points, colour, false, step)
+			return
+	if points.size() > 2 and map_data.shape_of(layer, entry) == "area":
+		points.append(points[0])
+		_line(on, points, colour, false, step)
+	elif points.size() > 1 and layer != "places":
+		# Both edges, so that one sees how much ground it takes.
+		for side in [-0.5, 0.5]:
+			_line(on, _beside(points, wide * side), colour, false, step)
+	elif points.size() == 1:
+		var r := maxf(wide * 0.5, 0.5)
 		var round_ := PackedVector2Array()
 		for i in RING + 1:
 			round_.append(points[0] + Vector2.from_angle(TAU * i / RING) * r)
@@ -198,6 +229,29 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		_line(on, points, colour, layer == "places")
 
 const PLACE := Color(0.96, 0.97, 1.0)
+const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c")}
+
+
+# True if all of it lies on one side of the picture, or behind the camera.
+func _is_outside(area: Rect2) -> bool:
+	var out := [true, true, true, true, true]
+	for p in [area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]:
+		var at: Vector3 = camera.global_transform.affine_inverse() * Vector3(p.x, _height.call(p), p.y)
+		var high := tan(deg_to_rad(camera.fov * 0.5)) * -at.z * 1.1
+		var broad := high * camera.get_viewport().get_visible_rect().size.aspect()
+		for i in 5:
+			out[i] = out[i] and [at.z > 0.0, at.x < -broad, at.x > broad, at.y < -high, at.y > high][i]
+	return out.has(true)
+
+
+# The line moved to one side, for the edge of a road or river.
+static func _beside(points: PackedVector2Array, by: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points.size():
+		var way := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+		out.append(points[i] + way.orthogonal() * by)
+	return out
 
 
 # --- Drawing -------------------------------------------------------------------------------------
@@ -223,15 +277,16 @@ func _draw_all() -> void:
 	if draw_arrows.is_valid():
 		draw_arrows.call(self)
 	var groups := []
+	var names := []                  # [what goes first, how far, its middle, the words]
 	for thing in things.call():
-		if thing[1] == "places":
+		if thing[1] != "groups":
 			if map_data.points_of(thing[1], thing[2]).size() < 2 and not _is_ahead(map_data.middle_of(thing[1], thing[2])):
 				continue
 			draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
 			var middle: Vector2 = map_data.middle_of(thing[1], thing[2])
-			if _is_ahead(middle):
-				write(self, to_screen(middle), names_of.call(thing[0]))
-		elif thing[1] == "groups" and _is_ahead(map_data.point(thing[2].at)):
+			if _is_ahead(middle) and names_of.call(thing[0]) != "":
+				names.append([2, _far_to(middle), to_screen(middle), names_of.call(thing[0])])
+		elif _is_ahead(map_data.point(thing[2].at)):
 			groups.append(thing)
 	# From far to near, so that the nearest sign is on top and is found first.
 	groups.sort_custom(func(a: Array, b: Array) -> bool: return _far(a) > _far(b))
@@ -244,7 +299,8 @@ func _draw_all() -> void:
 		if chosen.has(thing[0]):
 			draw_rect(box.grow(3.5), symbols.CHOSEN, false, 3.0)
 		if chosen.has(thing[0]) or _far(thing) < 250.0:
-			write(self, Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0]))
+			names.append([0 if chosen.has(thing[0]) else 1, _far(thing), Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0])])
+	_write_names(names)
 	var ids := signs.keys()
 	ids.reverse()
 	for id in ids:
@@ -253,20 +309,42 @@ func _draw_all() -> void:
 		draw_over.call(self)
 
 
+# Seen flat, much lies in one line. A name that would run into another stays away, and comes when its thing is chosen or when
+# the camera is somewhere else.
+func _write_names(names: Array) -> void:
+	names.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	var font: Font = look.font(560)
+	var taken: Array[Rect2] = []
+	for x in names:
+		var room := Vector2(font.get_string_size(x[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0, 15.0)
+		var box := Rect2(x[2] - room * 0.5, room)
+		if not get_rect().grow(200.0).has_point(x[2]) or (x[0] > 0 and taken.any(func(t: Rect2) -> bool: return t.intersects(box))):
+			continue
+		taken.append(box)
+		write(self, x[2], x[3])
+
+
 func _far(thing: Array) -> float:
-	var p: Vector2 = map_data.point(thing[2].at)
+	return _far_to(map_data.point(thing[2].at))
+
+
+func _far_to(p: Vector2) -> float:
 	return camera.global_position.distance_to(Vector3(p.x, 0.0, p.y))
 
 
 # A line along the ground. What lies behind the camera is left out.
-func _line(on: CanvasItem, points: PackedVector2Array, colour: Color, head: bool) -> void:
+func _line(on: CanvasItem, points: PackedVector2Array, colour: Color, head: bool, step := STEP) -> void:
 	var out := PackedVector2Array()
+	var eye := camera.global_position
+	var ahead := -camera.global_basis.z
+	var from_window := get_global_transform().affine_inverse()
 	for i in points.size() - 1:
-		var steps := clampi(ceili(points[i].distance_to(points[i + 1]) / STEP), 1, 60)
+		var steps := clampi(ceili(points[i].distance_to(points[i + 1]) / step), 1, 60)
 		for k in steps + (1 if i == points.size() - 2 else 0):
 			var p := points[i].lerp(points[i + 1], float(k) / steps)
-			if _is_ahead(p):
-				out.append(to_screen(p))
+			var at := Vector3(p.x, _height.call(p), p.y)
+			if (at - eye).dot(ahead) > 0.5:
+				out.append(from_window * camera.unproject_position(at))
 			else:
 				_stroke(on, out, colour)
 				out = PackedVector2Array()

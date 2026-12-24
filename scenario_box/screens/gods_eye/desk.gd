@@ -8,6 +8,7 @@ const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}  
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
+const NARROW := 360.0                  # with less between the panels, only one of them is open at a time
 const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
@@ -38,8 +39,15 @@ var _did_undo: Button
 var _did_left := 0.0
 var _did_good := false
 var _help: Control
+var _command: Control                  # the sheet for the AI commander, which is then `_help`, too
+var _calls: Control                    # players who ask the host to look
 var _first: Control                    # the first steps, for a host who is new here
+var _tidy: PanelContainer              # the question whether those with nothing to do may go
+var _tidy_who := []
 var _hidden := false
+var _left_first := true                # in a narrow window: the left panel is the open one
+var _last_chosen := []
+var _fitted := []
 var _keys_on := true
 
 
@@ -62,6 +70,15 @@ func _ready() -> void:
 		# The host has the goals in the story tab. The players' own list would lie over the battle.
 		panel.covers_goals.emit(true)
 	_make_bottom()
+	_calls = _scripts.calls.new()
+	_calls.look = look
+	_calls.kit = kit
+	_calls.said.connect(_say_on)
+	_high.add_child(_calls)
+	if not flat:
+		_high.minimum_size_changed.connect(func() -> void:
+			var high := _high.get_combined_minimum_size().y
+			panel.covers_top.emit(TOP + GAP * 2 + high if high > 0.0 else 0.0))
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -96,6 +113,7 @@ func _make_top() -> void:
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.custom_minimum_size.y = TOP
 	bar.help.connect(show_help)
+	bar.tidy.connect(show_tidy)
 	bar.hide_panels.connect(func() -> void: hide_panels(not _hidden))
 	add_child(bar)
 
@@ -114,7 +132,10 @@ func _make_left() -> void:
 	all.add_child(row)
 	for name_ in TABS:
 		var b: Button = kit.button(look.say("eye.tab." + name_), look.say("eye.tab.%s.tip" % name_))
-		b.pressed.connect(open_tab.bind(name_))
+		b.pressed.connect(func() -> void:
+			_left_first = true
+			open_tab(name_)
+			_arrange())
 		b.set_meta("id", "tab." + name_)
 		row.add_child(b)
 		_tab_buttons[name_] = b
@@ -129,6 +150,8 @@ func _make_left() -> void:
 		_dress(made)
 		if name_ == "triggers":
 			panel.dress_triggers(made)
+		if name_ == "here":
+			made.wants_commander.connect(show_commander)
 		if name_ == "bring":
 			made.settings = panel.settings
 			made.memory = _memory
@@ -175,13 +198,61 @@ func _make_bottom() -> void:
 
 
 func _fit() -> void:
-	bar.fit(size.x, size.x - (_wide() + GAP * 2) * 2)
+	_fitted = []
+	_arrange()
+
+
+func _place_did() -> void:
 	# In a low window what came of something stands at the top. With the orders and the hint it would cover the middle, where
 	# the host has just clicked.
-	var to: VBoxContainer = _high if size.y < LOW * look.big else _low
+	# Folded panels leave room below.
+	var to: VBoxContainer = _high if size.y < LOW * look.big and _left.anchor_bottom > 0.0 else _low
 	if _did.get_parent() != to:
 		_did.reparent(to, false)
-		to.move_child(_did, 0)
+		if to == _low:                     # at the top it comes last, so that it pushes no button away from under the mouse
+			to.move_child(_did, 0)
+
+
+# One line where it fits, or else several.
+func _fit_did() -> void:
+	var most: float = size.x + _low.offset_right - _low.offset_left - 28.0 - (_did_undo.get_combined_minimum_size().x + 12.0 if _did_undo.visible else 0.0)
+	var need := _did_label.get_theme_font("font").get_string_size(_did_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _did_label.get_theme_font_size("font_size")).x + 4.0
+	_did_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if need > most else TextServer.AUTOWRAP_OFF
+	_did_label.custom_minimum_size.x = maxf(most, 80.0) if need > most else 0.0
+
+
+# Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
+# press on one of its tabs. Then nothing but these tabs is left of it.
+func _arrange() -> void:
+	if _tidy != null and hand.chosen != _tidy_who:
+		end_tidy()
+	if hand.chosen != _last_chosen:
+		_last_chosen = hand.chosen.duplicate()
+		_left_first = _last_chosen.is_empty() or _tab == "triggers" and tabs.has("triggers") and tabs.triggers.busy()
+	var narrow: bool = size.x - (_wide() + GAP * 2) * 2 < NARROW * _wide() / WIDE
+	var folded := narrow and not _left_first
+	chosen.away = _hidden or narrow and _left_first
+	chosen.visible = not chosen.away and not hand.chosen.is_empty()
+	var now := [size, narrow, folded, _hidden]
+	if now == _fitted:
+		return
+	_fitted = now
+	_left.visible = not _hidden
+	var all: Control = _left.get_child(0)
+	all.get_child(1).visible = not folded       # the line under the tabs
+	_left.anchor_bottom = 0.0 if folded else 1.0
+	_left.offset_bottom = _left.offset_top if folded else -GAP
+	_open_tab_now()
+	var side := _wide() + GAP * 2
+	var left := GAP if folded else side
+	var right := GAP if narrow and not folded else side
+	_low.offset_left = left
+	_low.offset_right = -right
+	_high.offset_left = side
+	_high.offset_right = -right
+	bar.fit(size.x, size.x - left - right)
+	_place_did()
+	_fit_did()
 
 
 # --- What there is -----------------------------------------------------------------------------
@@ -189,10 +260,14 @@ func _fit() -> void:
 func show_picture(now: Dictionary) -> void:
 	picture = now
 	kit.picture = now
+	_arrange()
 	bar.fill(now)
 	chosen.fill(now)
+	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
 	_open_tab_now()
+	if _help != null and _help == _command:
+		_command.fill()
 	if _first != null:
 		_first.fill()
 	if _corner != null:
@@ -213,6 +288,7 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
 	_did_left = DID * look.pace * (1.0 if good else 1.8)
+	_fit_did()
 	_did.reset_size()
 	_did.show()
 
@@ -255,11 +331,12 @@ func open_tab(name_: String) -> void:
 # Only the open one is filled, so the others cost nothing.
 func _open_tab_now() -> void:
 	var why: String = kit.why_not(NEEDED.get(_tab, ""))
+	var folded: bool = _left.anchor_bottom == 0.0
 	_off.text = why
-	_off.visible = why != ""
+	_off.visible = why != "" and not folded
 	for n in tabs:
-		tabs[n].visible = n == _tab and why == ""
-	if tabs.has(_tab) and why == "" and not picture.is_empty():
+		tabs[n].visible = n == _tab and why == "" and not folded
+	if tabs.has(_tab) and why == "" and not folded and not picture.is_empty():
 		tabs[_tab].fill(picture)
 
 
@@ -267,7 +344,9 @@ func begin_trigger(who: Array, at = null) -> void:
 	if tabs.has("triggers"):
 		if _hidden:
 			hide_panels(false)
+		_left_first = true
 		open_tab("triggers")
+		_arrange()
 		tabs.triggers.begin(who, at)
 
 
@@ -275,8 +354,7 @@ func begin_trigger(who: Array, at = null) -> void:
 func hide_panels(yes: bool) -> void:
 	_hidden = yes
 	_memory["hidden_flat" if flat else "hidden"] = yes
-	_left.visible = not yes
-	chosen.away = yes
+	_arrange()
 	chosen.fill(picture)
 	bar.panels_hidden(yes)
 	let_go_of_keys()
@@ -289,6 +367,59 @@ func leave() -> void:
 		_first.done.emit()
 
 
+## Who could go when the battle gets heavy. They are chosen, so that the host sees them, and nothing happens before a yes.
+func show_tidy() -> void:
+	end_tidy()
+	var idle: Dictionary = kit.units.idle()
+	if idle.who.is_empty():
+		tell_did({"ok": false, "why": look.say("eye.tidy.nobody")})
+		return
+	_did_left = 0.0
+	_did.hide()
+	_tidy_who = idle.who.duplicate()
+	hand.choose(_tidy_who)
+	_tidy = kit.sheet(look.WARN)
+	_tidy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_low.add_child(_tidy)
+	_low.move_child(_tidy, 0)
+	var all: VBoxContainer = look.column(10)
+	_tidy.add_child(all)
+	var names: Array = _tidy_who.slice(0, 3).map(func(n: String) -> String: return kit.group_name(n))
+	var who := ", ".join(PackedStringArray(names))
+	if _tidy_who.size() > names.size():
+		who = look.say("eye.tidy.more", {"who": who, "count": _tidy_who.size() - names.size()})
+	var frees := PackedStringArray()
+	for what in ["men", "vehicles"]:
+		if int(idle.get(what, 0)) > 0:
+			frees.append(kit.count(what, int(idle[what]), int(idle[what])))
+	var words: Label = look.paragraph(look.say("eye.tidy.ask", {"who": who, "frees": ", ".join(frees)}), 4, 15, look.INK, 520)
+	words.custom_minimum_size.x = minf(look.px(420), size.x - (_wide() + GAP * 2) * 2 - 28.0)
+	all.add_child(words)
+	var row: HFlowContainer = look.flow(8)
+	all.add_child(row)
+	var yes: Button = kit.button(look.say("eye.tidy.yes"))
+	yes.set_meta("id", "tidy.yes")
+	yes.pressed.connect(func() -> void:
+		var go := _tidy_who.filter(func(n: String) -> bool: return picture.get("groups", {}).has(n))
+		end_tidy()
+		if not go.is_empty():
+			act({"a": "remove", "who": go}))
+	row.add_child(yes)
+	var no: Button = kit.button(look.say("eye.tidy.no"))
+	no.set_meta("id", "tidy.no")
+	no.pressed.connect(func() -> void:
+		end_tidy()
+		hand.choose([]))
+	row.add_child(no)
+
+
+## The question was about those who were chosen for it, so it goes when others are.
+func end_tidy() -> void:
+	if _tidy != null:
+		_tidy.queue_free()
+		_tidy = null
+
+
 func show_help() -> void:
 	if _help != null:
 		_help.queue_free()
@@ -297,6 +428,19 @@ func show_help() -> void:
 	_help = _scripts.help.new()
 	_help.kit = kit
 	_help.closed.connect(show_help)
+	add_child(_help)
+
+
+## The sheet for the AI commander. Like the one with the keys, it lies over everything until it is closed.
+func show_commander(side: String) -> void:
+	if _help != null:
+		show_help()
+	_command = _scripts.commander.new()
+	_command.kit = kit
+	_command.side = side
+	_command.said.connect(_say_on)
+	_command.closed.connect(show_help)
+	_help = _command
 	add_child(_help)
 
 
@@ -349,6 +493,7 @@ func show_corner(yes: bool) -> void:
 	var ground := _ground
 	_ground.view.draw_over = func(on: Control) -> void:
 		ground.draw_dots(on)
+		ground.draw_calls(on, picture)
 		camera.call(on)
 	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
 	add_child(_corner)
@@ -367,6 +512,11 @@ func let_go_of_keys() -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus != null and is_ancestor_of(focus):
 		focus.release_focus()
+
+
+func hand_is_full() -> void:
+	if not _is_writing():
+		let_go_of_keys()
 
 
 func _is_writing() -> bool:
@@ -403,6 +553,9 @@ func _key(event: InputEventKey) -> bool:
 	# A question of the story comes first, once the player answers it with the keys. It stands over the battle.
 	if not flat and panel.keys_elsewhere.is_valid() and code in [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER] and panel.keys_elsewhere.call():
 		return false
+	# In a match the game's own chat opens over us with Enter. While somebody writes there, every key is theirs.
+	if not flat and _is_writing() and not panel.is_ancestor_of(get_viewport().gui_get_focus_owner()):
+		return false
 	if code == KEY_ESCAPE:
 		if not event.echo:
 			step_back()
@@ -410,12 +563,15 @@ func _key(event: InputEventKey) -> bool:
 	if _help != null:
 		if code == KEY_F1:
 			show_help()
-		return not code in [KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN]
+		return not _is_writing() and not code in [KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN]
 	if ctrl and code == KEY_F:
 		find()
 		return true
 	if _is_writing():
 		return false
+	# "Where I look" has the keys while a trigger waits for its place. Whoever wants to look somewhere else first just flies there.
+	if not flat and not ctrl and not event.alt_pressed and hand.held.get("a") == "pick" and code in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		let_go_of_keys()
 	var in_panels := get_viewport().gui_get_focus_owner() != null
 	var who: Array = hand.chosen
 	if ctrl:
@@ -426,6 +582,17 @@ func _key(event: InputEventKey) -> bool:
 				_say_on({"m": "redo"})
 			KEY_A:
 				hand.choose(kit.groups_of(kit.own_side()))
+			KEY_C:
+				if who.is_empty():
+					return false
+				_memory["copied"] = who.duplicate()
+			KEY_V:
+				var them: Array = _memory.get("copied", []).filter(func(n) -> bool: return picture.get("groups", {}).has(n))
+				if them.is_empty():
+					return false
+				if not event.echo:
+					hand.choose(them)
+					chosen.copy()
 			KEY_D:
 				if not event.echo and not who.is_empty():
 					chosen.copy()
@@ -444,7 +611,11 @@ func _key(event: InputEventKey) -> bool:
 			return true
 		return false
 	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
-		panel.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		var there: Dictionary = hand.pointed
+		# Whoever plays without a mouse, and hasn't flown anywhere yet, points at nothing. They mean the middle.
+		if not flat and not there.get("at") is Array and there.get("who", "") == "":
+			there = there.merged({"at": panel.where().get("at")}, true)
+		panel.hear(there.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
 		return true
 	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false
@@ -503,6 +674,8 @@ func find() -> void:
 	hide_panels(false)
 	if not _tab in ["bring", "here"]:
 		open_tab("bring")
+	_left_first = true
+	_arrange()
 	if tabs[_tab].visible:
 		tabs[_tab].search.grab_focus()
 		tabs[_tab].search.select_all()

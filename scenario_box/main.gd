@@ -281,6 +281,7 @@ func _add_eye() -> void:
 	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online() and (eye.skirmish == null or eye.skirmish.is_alone())
 	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
 	eye.settings = settings
+	eye.home = api.mod_dir
 	eye.api = api
 	eye.key = _eye_key
 	add_child(eye)
@@ -290,6 +291,8 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
+	if eye.commander != null:
+		eye.commander.asked.connect(screens.eye_asked)
 	battle.above = eye.save
 	eye.log_line.connect(_note)
 	online.watch(eye)
@@ -303,6 +306,7 @@ func _add_eye() -> void:
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
 	eye_screen.covers_goals.connect(screens.cover_goals)
+	eye_screen.covers_top.connect(screens.top_is_taken)
 	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(eye_screen.show_message)
 
@@ -1186,6 +1190,8 @@ func _said_online(message: Dictionary) -> bool:
 				online.choose(int(message.ask), int(message.choice))
 			"call":
 				online.call_for(str(message.call))
+			"eye_call":
+				_call_host()
 			"leave":
 				online.leave_match()
 			"put_back":
@@ -1199,6 +1205,13 @@ func _said_online(message: Dictionary) -> bool:
 		battle.hear({"m": "leave", "then": "together"})
 		return true
 	return false
+
+
+# A joined player would like the host to look at what they see now.
+func _call_host() -> void:
+	var looks: Dictionary = _part("game/aside.gd").looks_now(battle.field.game())
+	var wait: int = online.eye.call_host([snappedf(looks.at.x, 1.0), snappedf(looks.at.y, 1.0)] if looks.has("at") else [])
+	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.host_name(), "seconds": str(wait)}))
 
 
 # The page of a mod on Nexus Mods, if the manager noted it. 0 if not.

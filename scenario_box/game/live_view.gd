@@ -46,6 +46,7 @@ var _marks: MeshInstance3D
 var _tags: CanvasLayer
 var _open := false
 var _kept := {}                  # where the view was when it was closed
+var _left_at := Vector2.INF      # where the player's own picture was when they went back
 var _kept_for                    # the ground that this was on
 
 var _picture := {}
@@ -55,6 +56,7 @@ var _hold := {}                  # the message "hold"
 var _keys := true
 var _mouse := Vector2.ZERO
 var _inside := false             # the pointer is over the battlefield, not over a panel
+var _blind := false              # somebody flies with the keys and the mouse points at nothing: the middle of the picture points then
 var _at := Vector2.INF           # the ground under it
 var _over := {}                  # {"who", "man", "node"}
 var _drag := {}                  # what the left button holds
@@ -161,7 +163,8 @@ func open() -> String:
 		_look.follow(mode.settings)
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
 	var was: Dictionary = _aside.looked()
-	if not _kept.is_empty() and is_same(_kept_for, g.arena):
+	# Back to where the host was up here, unless they have gone to another place with their team since.
+	if not _kept.is_empty() and is_same(_kept_for, g.arena) and was.at.distance_to(_left_at) < maxf(was.wide * 0.5, 30.0):
 		_eye.take(_kept)
 	else:
 		# It begins with the picture the player had, so that nobody has to find their way first, and then
@@ -179,6 +182,7 @@ func open() -> String:
 	_over = {}
 	_mouse = get_viewport().get_mouse_position()
 	_inside = true
+	_blind = false
 	_asked = 0.0
 	_was_usec = Time.get_ticks_usec()
 	_fell = {}
@@ -211,6 +215,7 @@ func close(at_once := false) -> void:
 		_kept = {}
 		_kept_for = null
 	_aside.end()
+	_left_at = _scripts.aside.looks_now(g).get("at", Vector2.INF)
 	if not at_once and not _look.calm and mode.field.is_open() and is_instance_valid(_eye):
 		_leaving = _eye
 		_leaving.leave(func() -> Dictionary: return _scripts.aside.looks_now(mode.field.game()) if mode.field.is_open() else {}, BACK, _arrived_back)
@@ -394,8 +399,15 @@ func _process(_seconds: float) -> void:
 		_eye.hold_keys(seconds)
 	else:
 		_eye.fly(seconds, [], false)
-	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
-	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
+	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours. It turns with ours,
+	# because the game's ears hang on it, and what is on the left has to be heard there.
+	# Beyond 80 it leaves out the small things in trenches, so it stays below while one is near enough to see them.
+	var away: float = _eye.distance()
+	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
+	if _blind:
+		_mouse = get_viewport().get_visible_rect().get_center()
+	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
+	_tags.middle = _mouse if _blind else Vector2.INF
 	_asked -= seconds
 	if _asked <= 0.0:
 		_asked = ASK
@@ -592,6 +604,8 @@ func _let_go_of_mouse() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_blind = false
 	if event is InputEventMouseMotion:
 		_inside = true
 		if not _turn.is_empty():
@@ -616,7 +630,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
 		if not to_the_fight():
 			return
-	elif not (event is InputEventKey and _keys and _eye.is_mine(event)):
+	elif event is InputEventKey and _keys and _eye.is_mine(event):
+		_blind = _blind or event.pressed and not _inside
+	else:
 		return
 	get_viewport().set_input_as_handled()
 
@@ -654,12 +670,15 @@ func _go_to_group(n: String) -> void:
 
 ## Where somebody has just been lost. Again and again, it goes through the others.
 func to_the_fight() -> bool:
-	var last := _fire.merged(_hit, true)          # where somebody fell counts more than where shots fall
-	var there: Array = (_hit if not _hit.is_empty() else _fire).keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
+	var now := Time.get_ticks_msec()
+	# Where somebody fell just now counts more than where shots fall, but a loss of long ago doesn't.
+	var last := _fire.duplicate()
+	for n in _hit:
+		last[n] = maxi(last.get(n, 0), _hit[n] + (RECENT if now - _hit[n] < RECENT else 0))
+	var there: Array = last.keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
 	if there.is_empty():
 		return false
 	there.sort_custom(func(a: String, b: String) -> bool: return last[a] > last[b])
-	var now := Time.get_ticks_msec()
 	there = there.filter(func(n: String) -> bool: return n == there[0] or now - last[n] < RECENT)
 	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
 	_fight = {"who": there[next], "when": now}
@@ -854,6 +873,7 @@ func _draw() -> void:
 	if _signs_now.is_empty() or _signs_for != now:
 		_signs_now = _signs()
 		_signs_for = now
+	_tags.quiet = _hold.is_empty() and not _eye.is_on_the_way()
 	_tags.put(_signs_now, words)
 
 
@@ -985,6 +1005,13 @@ func _draw_places() -> Array:
 		var at := Vector2(s.at[0], s.at[1])
 		_marks.ring(at, s.radius, NEW, 2.0)
 		words.append({"at": _marks.on_ground(at), "text": s.says})
+	# Where a player who calls the host was looking. It comes from their computer, so its shape is looked at once more.
+	var calls = _picture.get("others", {}).get("calls") if _picture.get("others") is Dictionary else null
+	for c in calls if calls is Array else []:
+		if c is Dictionary and _land.map_data.is_point(c.get("at")):
+			var at: Vector2 = _land.map_data.point(c.at)
+			_marks.ring(at, _pixels(at, 26.0), NEW, 3.0)
+			words.append({"at": _marks.on_ground(at), "text": _look.plain(c.get("name", ""), 32)})
 	return words
 
 

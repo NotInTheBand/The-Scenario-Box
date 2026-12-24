@@ -147,7 +147,7 @@ func sets() -> Array:
 func told(text: String) -> String:
 	if text.contains("\""):
 		for n in picture.get("groups", {}):
-			text = text.replace("\"%s\"" % n, group_name(n))
+			text = text.replace("\"%s\"" % n, group_name(n)).replace("\"%s\"" % picture.groups[n].get("title", ""), group_name(n))
 	return look.plain(text, 200)
 
 

@@ -6,6 +6,8 @@ const UP := 16.0                 # pixels between the men and their sign
 const GAP := 2.0
 const SMALL := 11                # sizes of text, before what the player set
 const BIG := 13
+const FULL := Color(0.55, 0.85, 0.6)
+const LOW := Color(0.9, 0.25, 0.18)
 const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
 
 var camera: Camera3D
@@ -37,7 +39,8 @@ func _init() -> void:
 	add_child(_board)
 
 
-## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale"}]. Every frame.
+## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale",
+## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody}]. Every frame.
 ## `words`: [{"at": Vector3, "text"}], names on the ground.
 func put(list: Array, words := []) -> void:
 	_large = look.big
@@ -135,6 +138,20 @@ func _draw() -> void:
 		_board.draw_set_transform(box.get_center(), 0.0, Vector2(_large, _large))
 		symbols.group(_board, x.entry, Vector2.ZERO, TIGHT, alpha)
 		_board.draw_set_transform(Vector2.ZERO)
+		var left: float = x.get("left", 1.0)
+		if left < 0.995:
+			var bar := Rect2(box.position.x, box.end.y + 1.0, box.size.x, 4.0 * _large)
+			_board.draw_rect(bar.grow(1.0), Color(symbols.INK, 0.85))
+			_board.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), LOW if left < 0.4 else FULL)
+		if x.get("hit", false):
+			# A burst at the corner, so that it doesn't hang on a colour alone.
+			var corner := box.position + Vector2(1.0, 1.0)
+			var points := PackedVector2Array()
+			for k in 16:
+				points.append(corner + Vector2.from_angle(TAU * k / 16.0) * (9.0 if k % 2 == 0 else 4.0) * _large)
+			_board.draw_colored_polygon(points, LOW)
+			points.append(points[0])
+			_board.draw_polyline(points, Color.WHITE, 1.5, true)
 		if str(x.get("below", "")) != "":
 			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), SMALL, 1.0)
 		if _is_named(x):

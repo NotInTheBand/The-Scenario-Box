@@ -180,7 +180,7 @@ They can also be read and written as a script, see [script.md](script.md).
 
 A text that begins with `=` is a sum, wherever a number, a time (then in seconds) or true/false is expected: `{ "wait": "=30 + 10 * wave" }`, `{ "is": "=men(\"platoon\") > waves + 1" }`. In texts for players, `=` is an ordinary letter.
 
-- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
+- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `men_lost("group")`, `vehicles_lost("group")`, `players("side")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
@@ -190,6 +190,13 @@ A text that begins with `=` is a sum, wherever a number, a time (then in seconds
 - Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.
 - A group with only vehicles is counted in vehicles, also for `gone`, `half` and `share`.
 - Nothing is true of a group before it was sent, not even `gone` or `half`.
+- `gone`, `half`, `alive`, `men`, `vehicles`, the same in sums, and the goal `destroy` also take a side. Then all of its groups that are on the field count together.
+- `{ "send": "wave", "anew": true }` brings a group once more when nobody of it is left. `men` and `men_at_start` then count the new ones, `men_lost` everybody who has fallen so far. A group with `people` can't come again.
+- A goal to `destroy` a side or a list stays open while an event may still send one of its groups. With an event that sends them again without an end, it is never done.
+
+## Who plays
+
+`{ "played": "medic" }` asks whether a player has a seat or role now, and `{ "players": "west", "at_most": 1 }` how many a side has. In sums it is `players("west")`. Players can come and go during a battle, so ask when it matters, such as just before a wave is sent.
 
 ## Posts
 
@@ -211,7 +218,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 - In an event whose `when` has `notices` (not inside of a `not`), the steps know `$seen`, the group that was noticed, and `$seen_at`, where. That spot stays where it is, and stands wherever a step wants a place. If the event came about in another way, a step with `$seen` is left out, and the log says so.
 - `$it` is the group that noticed. `warn` tells the others what `$it` knows, so it needs an event that a group set off.
 - `resume` gives a group the order back that it had before the last one, once.
-- `nearest` gives nothing if no group fits. Ask with `if` before using the result.
+- `nearest` and `pick` give nothing if no group fits. Ask with `if` before using the result.
 - At most 60 groups and people are watched for what they notice. A side counts with all its groups.
 
 ## Goals

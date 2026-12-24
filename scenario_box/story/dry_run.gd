@@ -312,8 +312,8 @@ func _middle(place: String):
 	return p.at if p.has("at") else p.path[-1]
 
 
-func _place(n: String) -> void:
-	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", ""), "at": _spot(s.groups[n].get("at", ""), true)}
+func _place(n: String, there = null) -> void:
+	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", "") if there == null else "", "at": there if there != null else _spot(s.groups[n].get("at", ""), true)}
 	for u in s.groups[n].units:
 		var unit: Dictionary = units.get(u.get_slice(":", 0), {})
 		if unit.get("vehicle", false):
@@ -477,8 +477,12 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_due.append(d)
 			return
 		"send":
-			_place(n)
-			_tell("%s comes onto the field" % n)
+			var there = message.get("at", _middle(message.place) if message.has("place") else null)
+			captured.erase(n)
+			_shot.erase(n)
+			_follows.erase(n)
+			_place(n, there)
+			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""])
 		"remove":
 			groups.erase(n)
 			_tell("%s leaves the field" % n)

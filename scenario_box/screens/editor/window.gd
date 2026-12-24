@@ -852,7 +852,7 @@ func stop_picking() -> bool:
 
 
 func _picked(at: Vector2) -> void:
-	var rows: Array = {"place": ["areas"], "path": ["routes"], "group": ["groups"], "groups": ["groups"], "who": ["groups"], "person": ["groups"]}.get(_pick.kind, [])
+	var rows: Array = {"place": ["areas"], "path": ["routes"], "group": ["groups"], "group_or_side": ["groups"], "who": ["groups"], "person": ["groups"]}.get(_pick.kind, [])
 	var p: Vector2 = view.to_map(at)
 	var before: String = desk.layer
 	desk.layer = rows[0]
@@ -1395,10 +1395,10 @@ func blanks_for(kind: String) -> Array:
 	var out := []
 	if mission.part_of(desk.chosen[0]) == "own_steps":
 		for n in e.blanks if e.get("blanks") is Dictionary else {}:
-			if str(e.blanks[n]) == kind or kind in ["who", "groups"] and str(e.blanks[n]) == "group" or kind == "anything":
+			if str(e.blanks[n]) == kind or kind in ["who", "groups", "group_or_side"] and str(e.blanks[n]) == "group" or kind == "anything":
 				out.append(["$" + str(n), str(n).replace("_", " "), _say("blank.of_step")])
 	elif mission.part_of(desk.chosen[0]) == "events" and _asks(e.get("when"), "notices", 0):
-		if kind in ["who", "group"]:
+		if kind in ["who", "group", "group_or_side"]:
 			out.append(["$seen", tell.value_text("group", "$seen"), ""])
 		elif kind == "place":
 			out.append(["$seen_at", tell.value_text("place", "$seen_at"), ""])

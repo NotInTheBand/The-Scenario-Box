@@ -854,7 +854,7 @@ func _groups() -> void:
 			_yes_no(at + ".waits", g.waits)
 			if g.waits is bool and g.waits and not _seen.has("send:" + n):
 				_say("warning", at, "This group waits, but no event ever sends it.")
-		if _seen.has("send:" + n) and not _is(g.get("waits"), true):
+		if _seen.has("first:" + n) and not _is(g.get("waits"), true):
 			_say("error", at, "An event sends this group, but it is there from the start. Add \"waits\": true.")
 		if g.has("with"):
 			men = before + _add_choice(by_choice, g, men - before)
@@ -1366,6 +1366,10 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 									_seen["order:" + n] = at
 									if inside.use is String and _own_step_does(inside.use, "send", key):
 										_seen["send:" + n] = at
+									if inside.use is String:
+										_sent_inside(inside.use, key, n, at)
+								elif key == "send":
+									_sent(n, inside, at)
 			_inner(at + ".do", step.get("do", []), name, "group", true)
 		"let":
 			var name := _new_name(at + ".let", step["let"])
@@ -1413,6 +1417,7 @@ func _step(at: String, step) -> void:
 					_seen["send:" + step[b]] = at if _own_step_does(value, "send", b) else _seen.get("send:" + step[b])
 					if _seen["send:" + step[b]] == null:
 						_seen.erase("send:" + step[b])
+					_sent_inside(value, b, step[b], at)
 		return
 	# Orders look at theirs themselves. What is usual anyway does no harm.
 	for key in about.get("soon_fields", []) if word != "order" else []:
@@ -1445,18 +1450,33 @@ func _step(at: String, step) -> void:
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so nothing can be added." % value)
-	if word == "nearest" and not step.has("as"):
+	if word == "pick_place" and not step.has("as"):
+		_say("error", at, "This step only picks a place. Say with \"as\" how the steps after it call the place.")
+	if word in ["nearest", "pick"] and not step.has("as"):
 		_say("error", at, "This step only finds a group. Say with \"as\" how the steps after it call the group.")
 	if word == "warn" and not _caused:
 		_say("warning", at, "Nobody set this event off, so nobody can tell the others. It needs a \"when\" about a group.")
 	if word == "send" and value is String and _part("groups").has(value):
 		_seen["on_field:" + value] = at
+		_sent(value, step, at)
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
 	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not _entry(_part("groups"), value).has("seat") and not value.begins_with("$"):
 		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
+
+
+## Whether this group may come onto the field this way. One that only comes again may be there from the start.
+func _sent(group: String, step: Dictionary, at: String) -> void:
+	if not _may_be_again(step):
+		_seen["first:" + group] = at
+	elif not _list(_entry(_part("groups"), group).get("people", []), "").is_empty():
+		_say("error", at, "\"%s\" has people with a name, and they come only once. Take \"anew\" away, or send a group without people." % group)
+
+
+func _may_be_again(step: Dictionary) -> bool:
+	return step.has("anew") and not _is(step.anew, false)
 
 
 func _result(at: String, step: Dictionary, about: Dictionary) -> void:
@@ -1467,6 +1487,13 @@ func _result(at: String, step: Dictionary, about: Dictionary) -> void:
 	var name := _new_name(at + ".as", step["as"])
 	if name != "":
 		_blanks[name] = str(about.gives)
+
+
+## The same for a group that fills a blank of an own step.
+func _sent_inside(own: String, blank: String, group: String, at: String) -> void:
+	for x in _all_steps(_entry(_own, own).get("do")):
+		if _is(x.get("send"), "$" + blank):
+			_sent(group, x, at)
 
 
 func _own_step_does(own: String, word: String, blank: String) -> bool:
@@ -1714,13 +1741,16 @@ func _sum_kind(at: String, e: Dictionary) -> String:
 				return ""
 			return "yes_no" if kind != "" else ""
 		"call":
-			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start"]:
+			if e.f in ["men", "vehicles", "men_at_start", "vehicles_at_start", "men_lost", "vehicles_lost", "players"]:
+				var kind := "side" if e.f == "players" else "group_or_side"
 				var what: Dictionary = e.args[0]
 				if what.k == "text":
-					if not _part("lists").has(what.v):
-						_kind(at, "group", what.v)
-				elif _sum_kind(at, what) != "group":
-					_say("error", at, "%s(...) needs a group." % e.f)
+					if kind == "side" or not _part("lists").has(what.v):
+						_kind(at, kind, what.v)
+				else:
+					var got := _sum_kind(at, what)
+					if got != "" and not _blank_fits(got, kind):
+						_say("error", at, "%s(...) needs a %s." % [e.f, "side" if kind == "side" else "group or a side"])
 				return "number"
 			if e.f == "notices":
 				var ask := {}
@@ -1807,14 +1837,14 @@ func _kind(at: String, kind: String, value) -> void:
 	if value is String and value.begins_with("$"):
 		var blank: String = value.substr(1)
 		if blank == "it" and _it:
-			if not kind in ["group", "who", "anything"]:
+			if not kind in ["group", "group_or_side", "who", "anything"]:
 				_say("error", at, "\"$it\" is a group, and this has to be a %s." % kind.replace("_", " "))
 		elif not _blanks.has(blank):
 			_say("error", at, "There is no blank called \"%s\" here." % value, _near(value, _blanks.keys().map(func(b): return "$" + b)))
 		elif not _blank_fits(str(_blanks[blank]), kind):
 			_say("error", at, "The blank \"%s\" is a %s, and this has to be a %s." % [value, _blanks[blank], kind.replace("_", " ")])
 		return
-	if kind in ["group", "groups", "who"] and value is String and _part("lists").has(value):
+	if kind in ["group", "groups", "group_or_side", "who"] and value is String and _part("lists").has(value):
 		_say("error", at, "\"%s\" is a list of groups, and this doesn't take one. Go through it: { \"each\": { \"list\": \"%s\" }, \"as\": \"g\", \"do\": [ ... \"$g\" ... ] }." % [value, value])
 		return
 	match kind:
@@ -1840,6 +1870,14 @@ func _kind(at: String, kind: String, value) -> void:
 				_kind("%s[%d]" % [at, i], "group", list[i])
 				if list[i] is String and not list[i].begins_with("$"):
 					_seen["order:" + list[i]] = at       # whoever is picked from the list may get an order
+		"group_or_side":
+			_known(at, value, _both_of(_part("groups"), _part("sides")), "group or side")
+		"places":
+			var list := _list(value, at)
+			if value is Array and (list.is_empty() or list.size() > r.limit("groups_in_list", 40)):
+				_say("error", at, "This is a list of 1 to %d places." % r.limit("groups_in_list", 40))
+			for i in list.size():
+				_kind("%s[%d]" % [at, i], "place", list[i])
 		"place", "path":
 			if _known(at, value, _part("places"), "place"):
 				var is_path := _entry(_part("places"), value).has("path")
@@ -1880,7 +1918,7 @@ func _kind(at: String, kind: String, value) -> void:
 
 
 func _blank_fits(blank: String, kind: String) -> bool:
-	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side", "person"]) or (kind == "hearer" and blank in ["side", "seat"]) or (kind in NUMBERS and blank in NUMBERS)
+	return blank == kind or kind == "anything" or (kind == "who" and blank in ["group", "side", "person"]) or (kind == "group_or_side" and blank in ["group", "side"]) or (kind == "hearer" and blank in ["side", "seat"]) or (kind in NUMBERS and blank in NUMBERS)
 
 
 ## The one word of a step or condition, or "" after saying what is wrong.

@@ -1611,6 +1611,119 @@ func test_expectations() -> void:
 # --- Sleeping
 
 ## Random events in random battles, once with every event asked in each lap, once with those asleep that nothing has changed for.
+func test_groups_that_come_again() -> void:
+	var p := play({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "order": {"do": "attack", "place": "farm"}}}, "events": {
+		"first": {"when": {"after": "0:01"}, "do": [{"send": "late"}, {"send": "late"}, {"send": "late", "anew": true}]},
+		"wave": {"when": {"gone": "late"}, "repeat": {"rest": "0:01", "most": 2}, "do": [{"add": "n", "by": 1}, {"send": "late", "anew": true, "at": "farm"}]},
+		"lost": {"when": {"is": "=men_lost(\"east\") >= 25"}, "do": []}, "warned": {"when": {"warned": "late"}, "do": []}}}, {}, true)
+	p.run(2)
+	same([p.orders("send").size(), p.ran("wave")], [1, 0], "sent once, because somebody is there")
+	for i in 2:
+		p.f.men("late", 0)
+		p.f.tell()
+		p.e.tick(0.05)
+		for k in 6: p.e.tick(0.05)
+		p.f.men("late", 10)
+		p.take()
+		p.f.tell()
+		p.run(2)
+	same(p.orders("send").map(func(m): return m.get("place", "")), ["", "farm", "farm"], "two more times, elsewhere")
+	same([p.ran("wave"), p.e.report()["values"].n, p.ran("lost")], [2, 2, 0], "twice, as asked")
+	same(p.orders("order").size(), 3, "each time with its first order")
+	same(p.e._losses().east.men, 20, "those of both times are lost")
+	p.f.men("late", 5)
+	p.f.tell()
+	same(p.run(1).ran("lost"), 1, "25 of all three")
+	p.f.men("late", 0)
+	p.f.tell()
+	same(p.run(3).orders("send").size(), 3, "a third time isn't asked for")
+	p = play({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "people": ["cat"]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"send": "late"}, {"remove": "late"}, {"send": "late", "anew": true}]}}})
+	same(p.run(2).orders("send").size(), 1, "whoever has a name comes once")
+	p = play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"remove": "them"}, {"send": "them", "anew": true}, {"order": "them", "do": "stop"}]}}})
+	same(p.run(2).game.filter(func(m): return m.get("group") == "them").map(func(m): return m.m), ["owner", "remove", "send", "owner", "order"], "taken away and back again")
+
+
+func test_answers_to_the_time_before_dont_count() -> void:
+	var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"meanwhile": true, "send": "late"}, {"remove": "late"}, {"send": "late", "anew": true}]}, "there": {"when": {"alive": "late"}, "do": []}}})
+	p.answer_orders = false
+	p.run(2)
+	var ids: Array = p.orders("send").map(func(m): return m.id)
+	same(ids.size(), 2, "sent, taken away, sent again")
+	p.e.hear({"m": "failed", "id": ids[0], "why": "group_gone"})
+	same(p.run(1).ran("there"), 0, "the first answer says nothing about the second")
+	p.e.hear({"m": "done", "id": ids[1]})
+	same(p.run(1).ran("there"), 1, "now they are there")
+
+
+func test_nobody_loses_while_help_can_come_again() -> void:
+	for again in [true, false]:
+		var p := play({"events": {"e": {"when": {"all": [{"gone": "us"}, {"gone": "more"}]}, "stays_true": "0:30", "do": [{"send": "us", "anew": true} if again else {"send": "us"}]}}})
+		p.f.men("us", 0)
+		p.f.men("more", 0)
+		p.run(20)
+		same(p.e.ended(), not again, "again: %s" % again)
+		p.run(15)
+		same(p.orders("send").size(), int(again), "they come: %s" % again)
+
+
+func test_a_whole_side() -> void:
+	var p := play({"ends_by": "goals", "goals": {"all": {"do": "destroy", "group": "east", "count": true, "text": "g"}, "both": {"do": "destroy", "group": "enemies", "text": "h", "optional": true}}, "lists": {"enemies": ["them", "late"]}, "events": {
+		"few": {"when": {"men": "east", "at_most": 4}, "do": []}, "gone": {"when": {"gone": "east"}, "do": [{"mark": "$it", "place": "hill"}]}, "half": {"when": {"half": "east"}, "do": []},
+		"sum": {"when": {"is": "=men(\"east\") + men_lost(\"west\") == 3"}, "do": []},
+		"help": {"when": {"all": [{"gone": "them"}, {"value": "alarm"}]}, "do": [{"send": "late"}]}, "alarm": {"when": {"after": "0:20"}, "do": [{"set": "alarm", "to": true}]}}}, {}, true)
+	p.run(2)
+	same(p.shown("goal").filter(func(m): return m.goal == "all")[0].get("need"), 10, "ten to fight")
+	p.f.men("them", 3)
+	p.f.tell()
+	p.run(2)
+	same([p.ran("few"), p.ran("half"), p.ran("sum"), p.ran("gone")], [1, 1, 1, 0], "few are left")
+	var last: Dictionary = p.shown("goal").filter(func(m): return m.goal == "all").back()
+	same([last.have, last.need, last.unit], [7, 10, "count"], "counted")
+	p.f.men("them", 0)
+	p.f.tell()
+	p.run(5)
+	same([p.ran("gone"), p.e.report().goals.all, p.e.report().goals.both], [1, "open", "open"], "others may still come")
+	p.run(14)
+	last = p.shown("goal").filter(func(m): return m.goal == "all").back()
+	same([p.orders("send").size(), last.have, last.need], [1, 10, 20], "they came, so there are more to fight")
+	p.f.men("late", 0)
+	p.f.tell()
+	p.run(3)
+	same([p.e.report().goals.all, p.e.report().goals.both, p.e.report().result], ["done", "done", "won"], "nobody is left or can come")
+
+
+func test_picking_by_chance() -> void:
+	var got := {}
+	for seed_ in 40:
+		var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"remove": "more"}, {"pick": ["us", "them", "more", "late"], "as": "a"}, {"order": "$a", "do": "stop"},
+			{"pick": ["us", "late"], "only": "waiting", "as": "b"}, {"send": "$b"}, {"pick": ["us", "late"], "only": "waiting", "as": "c"}, {"send": "$c"},
+			{"pick": ["us", "more"], "only": "away", "as": "d"}, {"pick_place": ["hill", "farm"], "as": "where"}, {"send": "$d", "anew": true, "at": "$where"}]}}}, {"seed": seed_}).run(2)
+		same(p.orders("send").map(func(m): return m.group), ["late", "more"], "only one waits, and only one is away")
+		got[p.orders("order")[0].group] = true
+		got[p.orders("send")[1].place] = true
+	var names := got.keys()
+	names.sort()
+	same(names, ["farm", "hill", "them", "us"], "each of those who are there, and each place")
+
+
+func test_an_event_is_stopped() -> void:
+	var p := play({"events": {
+		"count": {"when": {"value": "alarm"}, "repeat": {"rest": "0:01"}, "do": [{"set": "alarm", "to": false}, {"meanwhile": true, "wait_until": {"gone": "us"}}, {"wait": "0:05"}, {"card": "late"}]},
+		"on": {"when": {"after": "0:01"}, "do": [{"set": "alarm", "to": true}, {"wait": "0:02"}, {"cancel": "count"}, {"set": "alarm", "to": true}, {"wait": "0:08"}, {"cancel": "on"}, {"card": "still here"}]}}}).run(14)
+	same([p.ran("count"), p.shown("card").map(func(m): return m.text)], [2, ["late", "still here"]], "the first one was stopped, the second one wasn't, and nobody stops themselves")
+
+
+func test_who_plays() -> void:
+	var p := play({"events": {"two": {"when": {"played": "two"}, "do": []}, "alone": {"when": {"players": "west", "at_most": 1}, "repeat": {"rest": "0:01", "most": 9}, "do": [{"wait_until": {"players": "west", "at_least": 2}}]},
+		"left": {"when": {"all": [{"not": {"played": "two"}}, {"after": "0:01", "since": "two"}]}, "do": []}, "sum": {"when": {"is": "=2 * players(\"west\") > 3"}, "do": []}}}, {"seats": {"one": "player"}}).run(3)
+	same([p.ran("two"), p.ran("alone"), p.ran("sum")], [0, 1, 0], "one player")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(3)
+	same([p.ran("two"), p.ran("alone"), p.ran("sum"), p.ran("left")], [1, 1, 1, 0], "two players")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	same([p.run(3).ran("alone"), p.ran("left")], [2, 1], "one has left")
+
+
 func test_lists_of_groups() -> void:
 	var p := play({"lists": {"ours": ["us", "more"], "rest": ["them", "late"]}, "events": {
 		"gone": {"when": {"gone": "rest"}, "do": [{"mark": "$it", "place": "hill"}]}, "half": {"when": {"half": "ours"}, "do": []}, "few": {"when": {"men": "ours", "at_most": 7}, "do": []},
@@ -1698,7 +1811,7 @@ func test_sleeping_changes_nothing() -> void:
 			dice.seed = seed_
 			var events := {}
 			for i in 14: events["e%d" % i] = random_event(dice)
-			var goals := {"g1": {"do": "take", "place": "hill", "text": "1", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}}
+			var goals := {"g1": {"do": "take", "place": "hill", "text": "1", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}, "g4": {"do": "destroy", "group": pick_side(seed_), "count": true, "text": "4"}}
 			var talks := {"t1": {"lines": [line("ann", 1.0)]}, "t2": {"lines": [line("ann", 0.5)], "question": {"to": "west", "text": "?", "seconds": "0:04", "if_nobody": "a", "choices": {"a": {"text": "a", "set": {"alarm": true}}, "b": {"text": "b"}}}}}
 			var watching: bool = seed_ % 4 != 0
 			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
@@ -1715,6 +1828,7 @@ func test_sleeping_changes_nothing() -> void:
 					p.f.known["notices %s %s" % [who, ["them seen any", "more seen any", "- heard any", "- seen any"][dice.randi() % 4]]] = [{"count": 0}, {"count": 1 + dice.randi() % 4, "by": "us", "seen": "them", "at": [dice.randi() % 90, 5]}][dice.randi() % 2]
 				if dice.randi() % 30 == 0 and watching: p.f.known[["shot_at ", "captured "][dice.randi() % 2] + ["us", "more", "them", "ben"][dice.randi() % 4]] = dice.randi() % 2 == 0
 				if dice.randi() % 300 == 0: p.f.people[["ben", "cat"][dice.randi() % 2]] = ["well", "wounded", "dead"][dice.randi() % 3]
+				if dice.randi() % 200 == 0: p.e.hear({"m": "seat", "seat": ["one", "two"][dice.randi() % 2], "state": ["player", "empty"][dice.randi() % 2]})
 				if watching: p.f.tell()
 				if seed_ % 5 == 0 and i == 500:
 					var saved: String = JSON.stringify(p.e.save())
@@ -1738,32 +1852,37 @@ func test_sleeping_changes_nothing() -> void:
 	check(happened.runs > 2000, "enough happened")
 
 
+func pick_side(i: int) -> String:
+	return ["east", "west", "all", "them"][i % 4]
+
+
 func random_condition(dice: RandomNumberGenerator, deep := 0) -> Dictionary:
 	var pick := func(list: Array): return list[dice.randi() % list.size()]
 	var groups := ["us", "more", "them", "late"]
 	var some := groups + ["ours", "all"]        # two of them are lists
-	match dice.randi() % (24 if deep < 2 else 21):
+	match dice.randi() % (25 if deep < 2 else 22):
 		0: return {"after": "0:%02d" % (dice.randi() % 40)}
 		1: return {"after": "0:%02d" % (dice.randi() % 9), "since": "e%d" % (dice.randi() % 14)}
 		2: return {"enters": pick.call(["hill", "farm"]), "who": pick.call(some + ["west", "east", "ben"])}
 		3: return {"enters": pick.call(["hill", "farm"]), "who": pick.call(some), "share": pick.call(["any", "half", "all"])}
 		4: return {"holds": pick.call(["hill", "farm"]), "side": pick.call(["west", "east"])}
-		5: return {pick.call(["gone", "half", "alive"]): pick.call(some)}
-		6: return {pick.call(["men", "vehicles"]): pick.call(some), "at_most": dice.randi() % 8}
+		5: return {pick.call(["gone", "half", "alive"]): pick.call(some + ["west", "east"])}
+		6: return {pick.call(["men", "vehicles"]): pick.call(some + ["west", "east"]), "at_most": dice.randi() % 8}
 		7: return {"dead": pick.call(["ben", "cat"])}
 		8: return {pick.call(["arrived", "gave_up"]): pick.call(groups)}
 		9: return {pick.call(["started", "done", "failed"]): pick.call(["g1", "g2", "g3"])}
 		10: return {"said": pick.call(["t1", "t2"])}
 		11: return {"value": "alarm"}
 		12: return {"value": "n", pick.call(["equals", "at_least", "at_most"]): dice.randi() % 5}
-		13: return {"is": pick.call(["=n > 2 or alarm", "=men(\"them\") > men(\"us\") + n", "=n % 2 == 1", "=men(\"them\") < men_at_start(\"them\") / 2", "=not alarm and vehicles(\"us\") == 0", "=r % 3 == 1", "=men(\"ours\") < men_at_start(\"ours\") / 2", "=vehicles(\"all\") + men(\"all\") > 20"])}
+		13: return {"is": pick.call(["=n > 2 or alarm", "=men(\"them\") > men(\"us\") + n", "=n % 2 == 1", "=men(\"them\") < men_at_start(\"them\") / 2", "=not alarm and vehicles(\"us\") == 0", "=r % 3 == 1", "=men(\"ours\") < men_at_start(\"ours\") / 2", "=vehicles(\"all\") + men(\"all\") > 20", "=men_lost(\"east\") > men(\"west\") + vehicles_lost(\"us\")", "=men_lost(\"late\") > 9"])}
 		14: return {"after": pick.call(["=5 * n", "=20 - 2 * n"])}
 		15: return {"chance": dice.randi() % 100}
 		16, 17: return [{"notices": pick.call(["us", "east", "ben", "ours"]), "what": pick.call(["them", "all"]), "at_least": 1 + dice.randi() % 3}, {"notices": pick.call(["us", "east", "ben"]), "how": "heard"}, {"is": "=notices(\"us\") + notices(\"ours\", \"them\") > n"}][dice.randi() % 3]
 		18: return {pick.call(["shot_at", "captured"]): pick.call(["us", "more", "them", "ben", "ours", "all", "west", "east"])}
 		19: return pick.call([{"wounded": "ben"}, {"warned": "them"}, {"warned": "us"}])
 		20: return pick.call([{"vacant": "p"}, {"held": "p"}, {"held": "p", "by": "cat"}])
-		21: return {"not": random_condition(dice, deep + 1)}
+		21: return pick.call([{"played": "two"}, {"not": {"played": "one"}}, {"players": "west", "at_least": 2}, {"is": "=players(\"west\") > n"}])
+		22: return {"not": random_condition(dice, deep + 1)}
 	var list := []
 	for i in 2 + dice.randi() % 2: list.append(random_condition(dice, deep + 1))
 	return {pick.call(["all", "any"]): list}
@@ -1779,7 +1898,8 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 	if dice.randi() % 6 == 0: e["off"] = true
 	for i in 1 + dice.randi() % 3:
 		e.do.append(pick.call([{"card": "x"}, {"set": "alarm", "to": dice.randi() % 2 == 0}, {"add": "r", "by": 1}, {"add": "n", "by": dice.randi() % 5 - 2}, {"event": "e%d" % (dice.randi() % 14), "on": dice.randi() % 3 > 0},
-			{"stage": pick.call(["first", "second"])}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"},
+			{"stage": pick.call(["first", "second"])}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"}, {"send": pick.call(["late", "them", "more"]), "anew": true, "at": "farm"}, {"cancel": "e%d" % (dice.randi() % 14)},
+			{"if": {"value": "n", "at_most": 9}, "then": [{"pick": ["us", "them", "late", "more"], "only": pick.call(["there", "waiting", "away"]), "as": "g"}, {"pick_place": ["hill", "farm"], "as": "p"}, pick.call([{"order": "$g", "do": "move", "place": "$p"}, {"send": "$g", "at": "$p", "anew": true}]), {"wait_until": {"any": [{"gone": "$g"}, {"is": "=men_lost(g) > 4"}]}, "give_up": "0:06"}, {"add": "r", "by": 1}]},
 			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
 			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"warn": ["them", "us"], "about": "late"}, {"resume": pick.call(["us", "them"])}, {"owner": pick.call(["them", "late"]), "to": pick.call(["ai", "ai", "story"])}, {"aside": [{"nearest": ["us", "them", "more"], "to": "hill", "calm": true, "at_least": 3, "as": "g"}, {"order": "$g", "do": "patrol", "along": "way"}]},
 			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}]))
@@ -1798,12 +1918,29 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["briefing", [{"draw": "circle", "at": "hill", "if": "later"}], "a question about one value"],
 	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it"}}], "nothing_like_it"],
 	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it", "at_most": "2"}}], "is a number"],
-	["events.taken.when", {"men": "west", "at_most": 3}, "no group called \"west\""],
+	["events.taken.when", {"men": "riker", "at_most": 3}, "no group or side called \"riker\""],
+	["events.taken.when", {"arrived": "west"}, "no group called \"west\""],
+	["events.taken.when", {"played": "nobody"}, "no seat called"],
+	["events.taken.when", {"players": "guard", "at_least": 1}, "no side called"],
+	["events.taken.when", {"players": "west"}, "\"at_least\" or \"at_most\""],
+	["events.taken.when", {"is": "=players(\"guard\") > 1"}, "no side called"],
+	["events.taken.when", {"is": "=men_lost(\"riker\") > 1"}, "no group or side called"],
+	["events.taken.do", [{"cancel": "nothing"}], "no event called"],
+	["events.taken.do", [{"pick": ["squad"]}], "only finds a group"],
+	["events.taken.do", [{"pick_place": ["camp"]}], "only picks a place"],
+	["events.taken.do", [{"pick_place": ["round"], "as": "p"}], "is a path"],
+	["events.taken.do", [{"pick_place": [], "as": "p"}], "1 to 40 places"],
+	["events.taken.do", [{"pick": ["squad"], "only": "dead", "as": "g"}], "dead"],
+	["events.taken.do", [{"pick_place": ["camp"], "as": "p"}, {"order": "$p", "do": "stop"}], "is a place, and this has to be a group"],
+	["events.taken.do", [{"send": "staff", "anew": true}], "come only once"],
+	["events.taken.do", [{"send": "guard"}], "Add \"waits\""],
+	["events.taken.do", [{"each": ["staff"], "as": "g", "do": [{"send": "$g", "anew": true}]}], "come only once"],
+	["goals.won_by", {"do": "destroy", "group": "wst", "text": "x"}, "no group or side called \"wst\""],
 	["events.taken.when", {"arrived": "all"}, "is a list of groups"],
 	["events.taken.do", [{"order": "all", "do": "stop"}], "Go through it"],
 	["events.taken.do", [{"each": {"list": "al"}, "as": "g", "do": [{"order": "$g", "do": "stop"}]}], "no list called \"al\""],
 	["events.taken.do", [{"each": ["all"], "as": "g", "do": [{"order": "$g", "do": "stop"}]}], "is a list of groups"],
-	["events.taken.when", {"is": "=men(\"al\") > 3"}, "no group called \"al\""],
+	["events.taken.when", {"is": "=men(\"al\") > 3"}, "no group or side called \"al\""],
 	["events.taken.when", {"notices": "all", "what": "east"}, "Only enemies are noticed"],
 	["lists", {"guard": ["squad"]}, "a group called \"guard\" too"],
 	["lists", {"west": ["squad"]}, "a side called"],
@@ -2256,7 +2393,7 @@ func test_every_condition_is_noticed() -> void:
 		same(p.e.report().expected.map(func(x): return x.result), ["passed"], what + " is what the test expected")
 	var others: Array = words.conditions.keys().filter(func(w): return not asked.has(w) and not words.conditions[w].get("soon", false))
 	others.sort()
-	same(others, ["after", "all", "any", "chance"], "the rest have tests of their own")
+	same(others, ["after", "all", "any", "chance", "played", "players"], "the rest have tests of their own")
 
 
 # What is only asked with a blank or a result has to be told to the game layer before the battle, too.

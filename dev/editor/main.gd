@@ -186,7 +186,17 @@ func button(text: String) -> Button:
 	return null
 
 
+## The check runs a moment after a change, and the lines with what it found move the rest of a page. A person sees that and
+## aims anew. A try that aimed just before would press beside the button.
+func still() -> void:
+	for i in 40:
+		if editor.window._wait_check < 0.0:
+			break
+		await _wait(0.05)
+
+
 func push(text: String) -> bool:
+	await still()
 	var found := button(text)
 	# A page that was just filled moves for a moment, on a busy computer longer. Nobody would press before it stands still.
 	for i in 10:

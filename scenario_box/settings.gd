@@ -18,6 +18,7 @@ const KNOWN := {
 	"subtitles": {"first": true},
 	"eye_first_steps": {"first": true},                               # Gods Eye View still shows what to try first
 	"eye_favourites": {"first": [], "words": 24},                     # units that stand first there: at most this many short names
+	"eye_window": {"first": [], "numbers": 5},                         # where its second window was: x, y, width, height, and 1 if it was maximized
 	"eye_key": {"first": "auto", "of": ["auto", "F5", "F6", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
 }
 
@@ -67,6 +68,8 @@ static func is_good(key: String, to) -> bool:
 	var known: Dictionary = KNOWN[key]
 	if known.first is bool:
 		return to is bool
+	if known.has("numbers"):
+		return to is Array and to.size() in [0, known.numbers] and to.all(func(n) -> bool: return (n is int or n is float) and absf(n) <= 100000.0 and n == floorf(n))
 	if known.first is Array:
 		return to is Array and to.size() <= known.words and to.all(func(w) -> bool: return w is String and w.length() <= 60)
 	if known.first is String:
@@ -78,4 +81,6 @@ static func is_good(key: String, to) -> bool:
 
 # Numbers come back from the file as float.
 static func _made(key: String, to):
+	if KNOWN[key].has("numbers"):
+		return to.map(func(n) -> int: return int(n))
 	return int(to) if KNOWN[key].first is int else to

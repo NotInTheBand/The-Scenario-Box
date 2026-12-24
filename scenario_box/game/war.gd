@@ -42,11 +42,18 @@ func can_put_back() -> bool:
 
 
 ## Puts the war back as it was before the scenario. The one that is there now is kept beside the copies.
+## If it can't be kept, nothing is put back, because it may be the one the player wants.
 func put_back() -> bool:
 	if _copy == "" or _print_of(_copy) != _before:
 		return false
+	if unchanged():
+		return true
 	if FileAccess.file_exists(file):
-		DirAccess.copy_absolute(file, copies.path_join("replaced.json"))
+		var now := _print_of(file)
+		var kept := copies.path_join("replaced.json")
+		DirAccess.copy_absolute(file, kept)
+		if now == "" or _print_of(kept) != now:
+			return false
 	DirAccess.make_dir_recursive_absolute(file.get_base_dir())
 	var part := file + ".part"
 	if DirAccess.copy_absolute(_copy, part) != OK or _print_of(part) != _before:

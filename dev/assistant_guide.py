@@ -19,6 +19,7 @@ MAPS = HOME / "scenario_box/assistant-guide-maps.md"
 MOST = 84 * 1024       # so that it fits into one message to an assistant
 TOLD = {"name", "side", "soldier", "class", "if_dead", "voice", "picture"}        # the guide explains these in its own words
 ON_THE_MAP = {"works", "buildings", "changes", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "pieces", "desk_positions", "watched_groups"}
+OF_THE_PACK = {"pack_kb", "languages", "campaigns", "scenarios"}      # nobody who writes one scenario comes near these
 
 
 def word_list(everything):
@@ -87,7 +88,7 @@ def short_list(words):
         rest = re.sub(r"### Unit types\n.*?(?=\n### )", lambda m: unit_types(words), rest, flags=re.S)
     out.append(rest.rstrip())
     limits = words["limits"]
-    out += ["", "### Limits", "", "At most: " + ", ".join(f"{n.replace('_', ' ')} {v}" for n, v in limits.items() if n not in ON_THE_MAP) + ".", "", "### Often written wrongly", ""]
+    out += ["", "### Limits", "", "At most: " + ", ".join(f"{n.replace('_', ' ')} {v}" for n, v in limits.items() if n not in ON_THE_MAP | OF_THE_PACK) + ".", "", "### Often written wrongly", ""]
     for part in ("conditions", "steps"):
         for w in words[part].values():
             out += [f"- Not: {m['wrong']}. But: {m['right']}." for m in w.get("mistakes", [])[:1]]       # the first is the commonest; all are in docs/words.md

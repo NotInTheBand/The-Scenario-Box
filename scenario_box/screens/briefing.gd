@@ -28,21 +28,14 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.86)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade()
 	root.add_child(dim)
-	var all: VBoxContainer = look.column()
-	all.set_anchors_preset(Control.PRESET_FULL_RECT)
-	all.offset_left = look.EDGE
-	all.offset_right = -look.EDGE
-	all.offset_top = 56
-	all.offset_bottom = -34
+	var all: VBoxContainer = look.page_column()
 	root.add_child(all)
+	var over: String = look.say("briefing.title")
 	if briefing.get("facts", "") != "":
-		all.add_child(look.heading(briefing.facts, look.GOLD))
-		all.add_child(look.gap(4))
-	all.add_child(look.paragraph(briefing.get("scenario", ""), 1, 36, look.INK, 700))
+		over += "   ·   " + briefing.facts
+	all.add_child(look.head(briefing.get("scenario", ""), over))
 	all.add_child(look.gap(22))
 
 	var middle: HBoxContainer = look.row(48)
@@ -56,8 +49,7 @@ func _ready() -> void:
 	var pane: PanelContainer = look.pane(28)
 	pane.custom_minimum_size.x = 520
 	middle.add_child(pane)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = look.scroll()
 	pane.add_child(_scroll)
 	var told: VBoxContainer = look.column(10)
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -90,10 +82,7 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(_end.bind(left))
 	foot.add_child(back)
-	var keys: Label = look.label(look.say("briefing.keys"), 13, look.FAINT, 500)
-	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(keys)
+	foot.add_child(look.keys(look.say("briefing.keys")))
 	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
 		_listen = look.button("")
 		_listen.pressed.connect(func() -> void:

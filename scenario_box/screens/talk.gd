@@ -62,7 +62,7 @@ func _add_goals_box() -> void:
 	_goals_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_goals_box.offset_top = GOALS_TOP
 	_goals_box.offset_right = -12
-	_goals_box.custom_minimum_size.x = GOALS_WIDE
+	_goals_box.custom_minimum_size.x = GOALS_WIDE * (1.0 + (look.big - 1.0) * 0.6)
 	_goals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goals_box.hide()
 	_root.add_child(_goals_box)
@@ -174,13 +174,13 @@ func end_line() -> void:
 func show_ask(ask: Dictionary) -> void:
 	close_ask()
 	_ask_at = {ask = int(ask.ask), until = float(ask.until), whole = maxf(float(ask.until) - now, 0.1), sent = false}
-	var sheet: PanelContainer = look.pane(20, look.GOLD)
+	var sheet: PanelContainer = look.pane(20, look.ACCENT)
 	var all: VBoxContainer = look.column(8)
 	sheet.add_child(all)
 	var head: HBoxContainer = look.row(14)
 	all.add_child(head)
 	head.add_child(look.paragraph(ask.text, 3, 18, look.INK, 600))
-	_ask_left = look.label("", 18, look.GOLD, 600)
+	_ask_left = look.label("", 18, look.ACCENT, 600)
 	head.add_child(_ask_left)
 	all.add_child(look.gap(2))
 	var buttons: Array[Button] = []
@@ -201,7 +201,7 @@ func show_ask(ask: Dictionary) -> void:
 		all.add_child(look.label(look.say("ask.keys"), 13, look.FAINT))
 	else:
 		all.add_child(look.label(look.say("ask.others"), 13, look.FAINT))
-	sheet.left_colour = look.GOLD
+	sheet.left_colour = look.ACCENT
 	_on = -1
 	_ask = sheet
 	_bottom.add_child(_ask)
@@ -265,7 +265,7 @@ func _choice(text: Variant, by_default: bool, lines: int) -> Button:
 	for state in shine:
 		var fill: StyleBoxFlat = look.box(Color(1, 1, 1, shine[state]))
 		fill.set_border_width_all(1)
-		fill.border_color = look.GOLD if state in ["hover", "pressed"] else Color(1, 1, 1, 0.12)
+		fill.border_color = look.ACCENT if state in ["hover", "pressed"] else Color(1, 1, 1, 0.12)
 		made.add_theme_stylebox_override(state, fill)
 	made.set_meta("usual", made.get_theme_stylebox("normal"))
 	made.set_meta("lit", made.get_theme_stylebox("pressed"))
@@ -324,7 +324,7 @@ func show_card(text: String, under: String, seconds: float) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	all.add_child(title)
 	var mark := ColorRect.new()
-	mark.color = look.GOLD
+	mark.color = look.ACCENT
 	mark.custom_minimum_size = Vector2(72, 2)
 	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

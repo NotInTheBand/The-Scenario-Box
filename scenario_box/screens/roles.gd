@@ -5,7 +5,7 @@ extends RefCounted
 ## go into labels.
 
 const FACE := 48.0
-const PARTS := [["troops", "GOLD"], ["wins", "GOLD"], ["strong", "GOOD"], ["weak", "WARN"]]
+const PARTS := [["troops", "ACCENT"], ["wins", "GOLD"], ["strong", "GOOD"], ["weak", "WARN"]]
 
 var look: RefCounted
 var portrait_script: GDScript
@@ -60,7 +60,7 @@ func take(s: Dictionary) -> void:
 # --- The list -----------------------------------------------------------------------------------------------
 
 func row(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
-	var made := _frame(66, s.seat == shown(v).get("seat", ""), look.GOLD if s.mine else Color.TRANSPARENT)
+	var made := _frame(66, s.seat == shown(v).get("seat", ""), look.ACCENT if s.mine else Color.TRANSPARENT)
 	win._name(made, "role_" + s.seat)
 	made.pressed.connect(func() -> void:
 		chosen = s.seat
@@ -89,7 +89,7 @@ func without(v: Dictionary, who: Dictionary) -> Control:
 	var back := PanelContainer.new()
 	back.add_theme_stylebox_override("panel", look.box(Color(1, 1, 1, 0.03), 16, 8))
 	var line: HBoxContainer = look.row(16)
-	line.custom_minimum_size.y = 46
+	line.custom_minimum_size.y = look.px(46)
 	back.add_child(line)
 	line.add_child(person(v, {}, who))
 	_change(line, v, who)
@@ -109,7 +109,7 @@ func person(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 		facts.append(look.say("together.would_like", {"role": who.wish}))
 	elif s.get("kept", false) and v.role == "host":
 		facts.append(look.say("together.kept"))
-	var colour: Color = {"host": look.GOLD, "no_box": look.WARN, "refused": look.WARN, "missing": look.WARN}.get(who.get("state", ""), look.GOOD if who.get("ready", false) else look.SOFT)
+	var colour: Color = {"host": look.ACCENT, "no_box": look.WARN, "refused": look.WARN, "missing": look.WARN}.get(who.get("state", ""), look.GOOD if who.get("ready", false) else look.SOFT)
 	return _two(who.get("name", s.get("who", "")), 18, look.INK, "  ·  ".join(facts), colour)
 
 
@@ -128,7 +128,7 @@ func _change(line: Control, v: Dictionary, who: Dictionary) -> void:
 func brief(box: Control, v: Dictionary, s: Dictionary) -> void:
 	var head: HBoxContainer = look.row(18)
 	head.add_child(face(s, v, 84))
-	head.add_child(_two(s.name, 23, look.INK, _kind_and_side(s), look.GOLD))
+	head.add_child(_two(s.name, 23, look.INK, _kind_and_side(s), look.ACCENT))
 	box.add_child(head)
 	if not s.about.is_empty():
 		box.add_child(look.gap(12))
@@ -171,14 +171,26 @@ func told(box: Control, v: Dictionary) -> void:
 		text = look.say("together.host_gave", {"host": host})
 	if text == "":
 		return
-	var back := PanelContainer.new()
-	var frame: StyleBoxFlat = look.box(Color(1, 1, 1, 0.05), 16, 12)
-	frame.border_width_left = 3
-	frame.border_color = look.GOLD
-	back.add_theme_stylebox_override("panel", frame)
+	var back: PanelContainer = look.told()
 	back.add_child(look.paragraph(text, 4, 15, look.INK))
 	box.add_child(back)
 	box.add_child(look.gap(16))
+
+
+## How difficult it will be. The host picks, the others read it.
+func level(box: Control, v: Dictionary) -> void:
+	box.add_child(look.gap(18))
+	box.add_child(look.heading(look.say("level.title"), look.FAINT))
+	box.add_child(look.gap(6))
+	if v.role == "host" and not v.running:
+		var made: HFlowContainer = look.levels(v.levels, v.level, func(to: String) -> void: win.said.emit({"m": "level", "level": to}))
+		for b in made.get_children():
+			win._name(b, "level_" + b.get_meta("level"))
+		box.add_child(made)
+	else:
+		box.add_child(look.label(look.say("level." + v.level), 17, look.INK))
+	box.add_child(look.gap(4))
+	box.add_child(look.paragraph(look.say("level.%s_help" % v.level), 3, 14, look.SOFT))
 
 
 func who_picks(box: Control, v: Dictionary) -> void:
@@ -249,7 +261,9 @@ func page_left(box: Control, v: Dictionary, s: Dictionary) -> void:
 
 
 func page(box: Control, v: Dictionary, s: Dictionary) -> void:
-	box.add_child(look.label(_kind_and_side(s), 17, look.GOLD, 520))
+	var kind: Label = look.label(_kind_and_side(s), 17, look.ACCENT, 520)
+	kind.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(kind)
 	for a in s.about:
 		box.add_child(look.gap(12))
 		box.add_child(look.paragraph(a, 12, 17, look.SOFT))
@@ -271,7 +285,7 @@ func page(box: Control, v: Dictionary, s: Dictionary) -> void:
 
 func page_foot(box: Control, v: Dictionary, s: Dictionary) -> void:
 	if s.mine:
-		box.add_child(_middle(look.label(look.say("together.is_yours"), 16, look.GOLD)))
+		box.add_child(_middle(look.label(look.say("together.is_yours"), 16, look.ACCENT)))
 	elif can_have(v, s):
 		_take_button(box, s, "together.take_role" if v.may_pick else "together.wish", true)
 	elif s.free:
@@ -286,7 +300,7 @@ func change(box: Control, v: Dictionary, who: Dictionary, sure: bool) -> void:
 	box.add_child(look.label(who.name, 26, look.INK, 660))
 	var s := named(v, who.seat)
 	if who.wish != "":
-		box.add_child(look.label(look.say("together.would_like", {"role": who.wish}), 15, look.GOLD))
+		box.add_child(look.label(look.say("together.would_like", {"role": who.wish}), 15, look.ACCENT))
 	box.add_child(look.gap(16))
 	var both: HBoxContainer = look.row(36)
 	box.add_child(both)
@@ -299,7 +313,7 @@ func change(box: Control, v: Dictionary, who: Dictionary, sure: bool) -> void:
 		left.add_child(look.gap(4))
 		for o in v.seats:
 			_give_row(left, v, o, who)
-		var none := _frame(46, who.seat == "", look.GOLD if who.seat == "" else Color.TRANSPARENT)
+		var none := _frame(46, who.seat == "", look.ACCENT if who.seat == "" else Color.TRANSPARENT)
 		win._name(none, "give_none")
 		none.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "give", "number": who.number, "seat": ""}))
 		_inside(none, 10).add_child(_two(look.say("together.no_role"), 15, look.INK, "", look.FAINT))
@@ -331,7 +345,7 @@ func change(box: Control, v: Dictionary, who: Dictionary, sure: bool) -> void:
 
 func _give_row(into: Control, v: Dictionary, o: Dictionary, who: Dictionary) -> void:
 	var has: bool = o.seat == who.seat
-	var made := _frame(46, has, look.GOLD if has else Color.TRANSPARENT)
+	var made := _frame(46, has, look.ACCENT if has else Color.TRANSPARENT)
 	win._name(made, "give_" + o.seat)
 	var side: String = named(v, who.seat).get("side", "")
 	var full: bool = o.free and o.full and side != o.side
@@ -404,20 +418,8 @@ func _middle(what: Control) -> Control:
 
 
 func _frame(high: float, on: bool, edge: Color) -> Button:
-	var made := Button.new()
-	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.custom_minimum_size.y = high
-	made.clip_contents = true
-	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for x in [["normal", 0.09 if on else 0.03], ["hover", 0.11 if on else 0.06], ["pressed", 0.12], ["disabled", 0.02]]:
-		var b: StyleBoxFlat = look.box(Color(1, 1, 1, x[1]))
-		b.border_width_left = 3 if edge.a > 0.0 else 0
-		b.border_color = edge
-		made.add_theme_stylebox_override(x[0], b)
-	var focus: StyleBoxFlat = look.box(Color.TRANSPARENT)
-	focus.set_border_width_all(1)
-	focus.border_color = look.GOLD
-	made.add_theme_stylebox_override("focus", focus)
+	var made: Button = look.list_row(high)
+	look.choose_row(made, on, edge)
 	return made
 
 
@@ -435,9 +437,9 @@ func _answer(title: String, about: String, on: bool, lines: int) -> Button:
 	var made := _frame(58 if lines == 1 else 82, on, Color.TRANSPARENT)
 	for x in ["normal", "hover", "pressed", "disabled"]:
 		var b: StyleBoxFlat = made.get_theme_stylebox(x)
-		b.bg_color = Color(look.GOLD, 0.1) if on else b.bg_color
+		b.bg_color = Color(look.ACCENT, 0.1) if on else b.bg_color
 		b.set_border_width_all(1)
-		b.border_color = look.GOLD if on else look.LINE
+		b.border_color = look.ACCENT if on else look.LINE
 	var line := _inside(made)
 	var both: VBoxContainer = look.column(1)
 	both.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -1,0 +1,501 @@
+extends RefCounted
+## Gods Eye View: what the host adds to the story of a running mission, such as triggers, places, goals and messages.
+## Everybody who changes the mission goes through here. It is written in a scenario's own words and checked like a
+## scenario before anything happens, so a mistake changes nothing and never reaches the story engine.
+##
+## A place may be a point here: [x, z], or [x, z, radius]. In a trigger it becomes a place with a name.
+
+const NOW := "eye_now"           # the name under which steps for the moment are checked. Nothing keeps it
+const RADIUS := 30               # metres around a point that names none
+## The limits of a scenario file count everything there ever was. During a battle only what lives costs time,
+## so these are higher, and how many may live at once is asked where units are placed.
+const LIMITS := {"groups": 1000, "men": 100000, "places": 2000, "talks": 1000}
+const MOST_LETTERS := 300
+
+var load_part: Callable
+var battle                       # battle.gd, or what stands in for it: engine, live_source, live_lacks, live_parts, nudge
+var new_name := _next_name       # gives a name that nothing has had in this battle: "eye_place_7"
+var words := {}                  # words.json
+
+var _engine = null               # the battle that `_raw` belongs to
+var _raw := {}                   # the scenario as a file, with everything that was added
+var _source                      # the reader of the pack
+var _name := ""
+var _spots := {}                 # event -> names of the places that were made for it
+var _count := 0
+var _tell
+var _mentions
+var _told := {}                  # event -> its sentence, as long as it is the same
+
+
+func setup(mode) -> void:
+	start(mode.load_part, mode.battle, mode.words_list, mode.new_name)
+
+
+func start(load_part_: Callable, battle_, words_: Dictionary, new_name_ := Callable()) -> void:
+	load_part = load_part_
+	battle = battle_
+	words = words_
+	if new_name_.is_valid():
+		new_name = new_name_
+	_tell = load_part.call("story/tell.gd").new()
+	_tell.setup(words)
+	_tell.names = _called
+	var data = load_part.call("format/map_data.gd").new()
+	data.setup(words)
+	_mentions = load_part.call("edit/mentions.gd").new()
+	_mentions.setup(words, data)
+
+
+## A new battle, or the same one anew.
+func begin() -> void:
+	_engine = null
+
+
+func missing() -> Array:
+	return []
+
+
+# --- For the other parts ------------------------------------------------------------------------
+
+## Puts an entry into the running mission. "" or why not, in words for the host.
+func add(part: String, n: String, entry: Dictionary) -> String:
+	return add_all({part: {n: entry}})
+
+
+## Takes an entry out. Refused while something else names it. Units leave the field with the step `remove` instead.
+func take_out(part: String, n: String) -> String:
+	return add_all({part: {n: null}})
+
+
+## Several at once, or none: {"groups": {"eye_1": {...}}, "events": {"eye_2": null}}.
+func add_all(parts: Dictionary) -> String:
+	return _change(parts, [])
+
+
+## Runs steps once, now. `with` has entries that they need, as for `add_all`.
+func do(steps: Array, with := {}) -> String:
+	return _change(with, steps)
+
+
+## The scenario as a file, with everything the host has added.
+func scenario() -> Dictionary:
+	return _raw.duplicate(true) if _is_ready() else {}
+
+
+## What names this entry, in words: ["When they see somebody"].
+func used_by(part: String, n: String) -> Array:
+	var out := {}
+	if _is_ready():
+		for m in _mentions.of(_raw):
+			if m.to == "%s.%s" % [part, n] and m.id != m.to:
+				out[_title(m.id)] = true
+	return out.keys()
+
+
+# --- Actions ------------------------------------------------------------------------------------
+
+func act_run(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+func act_stop(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+func act_listen(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+## `with`: entries that the steps need, such as a talk.
+func act_do(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	return _answer(do(action.steps, action.get("with", {})), [], null, _in_words(action.steps))
+
+
+## `event` as in a scenario, or null to take it away. `with`: entries it needs, such as a talk.
+func act_trigger(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var n: String = action.get("name", "")
+	var had = _raw.get("events", {}).get(n)
+	if action.get("event") == null:
+		if had == null:
+			return {"ok": false, "why": "This trigger isn't there any more."}
+		var said := _title("events." + n)
+		var parts := {"events": {n: null}}
+		var with := {}
+		for place in _spots.get(n, []):
+			if used_by("places", place) == [said] and _raw.get("places", {}).has(place):
+				parts.get_or_add("places", {})[place] = null
+				with.get_or_add("places", {})[place] = _raw.places[place]
+		var why := add_all(parts)
+		return _answer(why, [], [{"a": "trigger", "name": n, "event": had, "with": with}], "\"%s\" taken away" % said)
+	if n == "":
+		n = new_name.call("event")
+	var made := _with_places(action.event)
+	var parts: Dictionary = action.get("with", {}).duplicate()
+	if not made[1].is_empty():
+		parts["places"] = parts.get("places", {}).merged(made[1])
+	parts["events"] = parts.get("events", {}).merged({n: made[0]}, true)
+	var why := add_all(parts)
+	if why == "":
+		var spots: Array = made[1].keys() + action.get("with", {}).get("places", {}).keys()
+		_spots[n] = _spots.get(n, []) + spots.filter(func(p): return not p in _spots.get(n, []))
+	return _answer(why, [n], [{"a": "trigger", "name": n, "event": had}], "\"%s\" added" % _title("events." + n) if had == null else "\"%s\" changed" % _title("events." + n))
+
+
+func act_place_mark(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var n: String = action.get("name", "")
+	var had = _raw.get("places", {}).get(n)
+	if n == "":
+		n = new_name.call("place")
+	return _answer(add_all({"places": {n: action.get("place")}}), [n], [{"a": "place_mark", "name": n, "place": had}],
+		"Place taken away" if action.get("place") == null else "Place marked" if had == null else "Place changed")
+
+
+## A goal as in a scenario, or null to take it away. Its state is told by the steps `finish` and `fail`.
+func act_goal(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var n: String = action.get("name", "")
+	var had = _raw.get("goals", {}).get(n)
+	if action.goal == null and had == null:
+		return {"ok": false, "why": "This goal isn't there any more."}
+	if n == "":
+		n = new_name.call("goal")
+	var said := _title("goals." + n)
+	var entry = null
+	var with := {}
+	if action.goal != null:
+		var made := _with_places(action.goal)
+		entry = made[0]
+		if not made[1].is_empty():
+			with["places"] = made[1]
+	with["goals"] = {n: entry}
+	var why := add_all(with)
+	return _answer(why, [n], [{"a": "goal", "name": n, "goal": had}],
+		"Goal \"%s\" taken away" % said if entry == null else "New goal: %s" % _title("goals." + n) if had == null else "Goal changed: %s" % _title("goals." + n))
+
+
+func _steer(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var n: String = action.event
+	var said := _title("events." + n)
+	var on := _is_on(n)
+	match action.a:
+		"run":
+			var why: String = _engine.live_run(n)
+			battle.nudge()
+			return _answer(why, [], null, "\"%s\" set off" % said)
+		"stop":
+			var why: String = _engine.live_stop(n)
+			battle.nudge()
+			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "\"%s\" stopped" % said)
+	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "\"%s\" turned %s" % [said, "on" if action.on else "off"])
+
+
+func _is_on(n: String) -> bool:
+	return _engine.live_events().any(func(e): return e.event == n and e.on)
+
+
+## "card": a title across the screen. "line": somebody on the radio, by the name `from`.
+func act_say(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	var text: String = str(action.get("text", "")).strip_edges()
+	if text == "":
+		return {"ok": false, "why": "There is nothing to say yet."}
+	if text.length() > MOST_LETTERS:
+		return {"ok": false, "why": "That is too long: %d letters, and %d fit." % [text.length(), MOST_LETTERS]}
+	var to: String = action.get("to", "everyone")
+	var made := saying(text, to, action.get("how", "line"), str(action.get("from", "")), new_name, _raw)
+	if action.has("seconds") and made.steps[0].has("card"):
+		made.steps[0]["for"] = "0:%02d" % clampi(roundi(action.seconds), 1, 59)
+	return _answer(do(made.steps, made.with), [], null, "Told: %s" % text.left(60))
+
+
+## The steps that say something, and the entries they need. Also for triggers. A line stays as long as it takes to read.
+static func saying(text: String, to: String, how: String, from: String, name_: Callable, raw: Dictionary) -> Dictionary:
+	text = _plain(text)
+	if how == "card":
+		return {"steps": [{"card": text, "to": to}], "with": {}}
+	from = _plain(from) if from.strip_edges() != "" else "Command"
+	var who := ""
+	for n in raw.get("people", {}):
+		if n.begins_with("eye_") and raw.people[n].get("name") == from:
+			who = n
+	var with := {}
+	if who == "":
+		who = name_.call("person")
+		with["people"] = {who: {"name": from}}
+	var talk: String = name_.call("talk")
+	with["talks"] = {talk: {"kind": "story", "heard_by": to, "lines": [{"who": who, "say": text, "by": "radio"}]}}
+	return {"steps": [{"talk": talk}], "with": with}
+
+
+# A text that begins with @ would be the name of another text.
+static func _plain(text: String) -> String:
+	text = text.strip_edges()
+	return " " + text if text.begins_with("@") else text
+
+
+func _answer(why: String, made: Array, undo, text: String) -> Dictionary:
+	return {"ok": true, "made": made, "undo": undo, "text": text} if why == "" else {"ok": false, "why": why}
+
+
+static func _no_battle() -> Dictionary:
+	return {"ok": false, "why": "No battle is running."}
+
+
+# --- What the host sees -------------------------------------------------------------------------
+
+## Every trigger: {name: {"name", "when", "then", "on", "runs", "running", "by_host", "state", "why"}}. `state`: "waiting",
+## "running", "resting", "done" or "off".
+func events() -> Dictionary:
+	if not _is_ready():
+		return {}
+	var out := {}
+	for one in _engine.live_events():
+		var n: String = one.event
+		var entry: Dictionary = _raw.get("events", {}).get(n, {})
+		if entry.is_empty():
+			continue
+		if not _told.has(n) or not is_same(_told[n][0], entry):
+			_tell.own_steps = _raw.get("own_steps", {})
+			var said: Dictionary = _tell.event(entry)
+			_told[n] = [entry, said.when, said.then, _title("events." + n)]
+		var state := "waiting"
+		if one.running:
+			state = "running"
+		elif not one.on:
+			state = "off"
+		elif one.used:
+			state = "done"
+		elif one.why != "" and one.runs > 0:
+			state = "resting"
+		out[n] = {"name": _told[n][3], "when": _told[n][1], "then": _told[n][2], "on": one.on, "runs": one.runs, "running": one.running, "by_host": one.live, "state": state, "why": one.why, "left": one.get("left", 0.0)}
+	return out
+
+
+## The goals as they stand: {name: {"text", "state", "side", "by_host"}}. Those that nobody has seen yet are "waits".
+func goals() -> Dictionary:
+	if not _is_ready():
+		return {}
+	var out := {}
+	var states: Dictionary = _engine.goal_states()
+	for n in states:
+		var entry: Dictionary = _raw.get("goals", {}).get(n, {})
+		if not entry.is_empty():
+			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("side", ""), "by_host": n.begins_with("eye_")}
+	return out
+
+
+## Why a trigger hasn't come true: [{"text", "met", "have", "need"}].
+func why_not(n: String) -> Array:
+	if not _is_ready() or not _raw.get("events", {}).has(n):
+		return []
+	return _engine.why_not(n).conditions.map(func(c):
+		var one := {"text": _tell.plain(_tell.condition({"not": c.condition} if c["not"] else c.condition, "when")), "met": c.met}
+		one.merge({"have": c.get("have"), "need": c.get("need")})
+		return one)
+
+
+# --- Checking -----------------------------------------------------------------------------------
+
+func _is_ready() -> bool:
+	var now = battle.engine() if battle != null else null
+	if now == null:
+		return false
+	if not is_same(now, _engine):
+		_engine = now
+		var from: Array = battle.live_source()
+		_source = from[0]
+		_name = from[1]
+		_raw = _source.scenarios[_name].duplicate(true)
+		_spots = {}
+		_told = {}
+	if battle.is_adopted():
+		_take_in()
+	return true
+
+
+# In a skirmish that we didn't start, units come without us. A scenario can't have a group without units, so these stand for them.
+func _take_in() -> void:
+	var there: Dictionary = _engine.scenario().get("groups", {})
+	for n in there:
+		if not _raw.groups.has(n):
+			_raw.groups[n] = there[n].duplicate()
+			if there[n].units.is_empty():
+				_raw.groups[n].units = ["tank" if there[n].get("counted_in") == "vehicles" else "rifles"]
+
+
+## Everything in one go: check, hand it to the battle and the engine, and do what follows at once.
+func _change(parts: Dictionary, steps: Array) -> String:
+	if not _is_ready():
+		return "No battle is running."
+	var next := _raw.duplicate()
+	for part in parts:
+		if not next.get(part, {}) is Dictionary:
+			return "Something in the mission is damaged: %s" % part
+		next[part] = next.get(part, {}).duplicate()
+		for n in parts[part]:
+			if parts[part][n] == null:
+				var by := used_by(part, n).filter(func(x): return not _goes_too(x, parts))
+				if not by.is_empty():
+					return "This is still used by: %s." % ", ".join(by.slice(0, 3))
+				next[part].erase(n)
+			else:
+				next[part][n] = parts[part][n].duplicate(true)
+	var checked := next
+	if not steps.is_empty():
+		var made := _with_places(steps)
+		checked = next.duplicate()
+		checked["places"] = next.get("places", {}).merged(made[1])
+		for step in steps:                     # one that was there from the start and is gone may come once more
+			if step is Dictionary and step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
+				checked["groups"] = checked["groups"].merged({step.send: next.groups[step.send].merged({"waits": true})}, true)
+		checked["events"] = next.get("events", {}).merged({NOW: {"when": {"after": "0:00"}, "do": made[0]}})
+	var reader = _reader_for(checked)
+	var why := _mistake(reader)
+	if why == "":
+		why = battle.live_lacks([parts, steps])
+	if why != "":
+		return why
+	# As the engine takes it: with own steps of the Box, the length of lines, and what groups are counted in.
+	var ready: Dictionary = reader.for_play(_name)
+	var ready_parts := {}
+	for part in parts:
+		ready_parts[part] = {}
+		for n in parts[part]:
+			ready_parts[part][n] = ready[part][n] if parts[part][n] != null else null
+	for n in ready.get("own_steps", {}):
+		if not _engine.s.get("own_steps", {}).has(n):
+			ready_parts.get_or_add("own_steps", {})[n] = ready.own_steps[n]
+	var sums := {}
+	for text in reader.sums:
+		if not _engine.s.get("sums", {}).has(text):
+			sums[text] = reader.sums[text]
+	if not ready_parts.is_empty():
+		why = _engine.live_why_not()
+		if why != "":
+			return why
+		battle.live_parts(ready_parts)
+		why = _engine.live_change(ready_parts, sums)
+	if why == "" and not steps.is_empty():
+		why = _engine.live_do(steps, "host", sums)
+	if why == "":
+		_raw = next
+		battle.nudge()
+	return why
+
+
+# A name of what uses something counts only if it stays.
+func _goes_too(title: String, parts: Dictionary) -> bool:
+	for part in parts:
+		for n in parts[part]:
+			if parts[part][n] == null and _title("%s.%s" % [part, n]) == title:
+				return true
+	return false
+
+
+## The pack as the checker takes it, with this scenario alone.
+func _reader_for(s: Dictionary) -> RefCounted:
+	var reader = load_part.call("format/reader.gd").new()
+	for key in ["folder", "language", "pack", "campaigns", "texts", "absent", "files"]:
+		reader.set(key, _source.get(key))
+	reader.words_list = words.duplicate()
+	reader.words_list["limits"] = words.get("limits", {}).merged(LIMITS, true)
+	reader.scenarios = {_name: s}
+	return reader
+
+
+## What is wrong with it that wasn't wrong before, in words for the host, or "".
+func _mistake(reader) -> String:
+	var checker = load_part.call("format/checker.gd").new()
+	checker.setup(reader, load_part)
+	checker.check()
+	for f in checker.stops(_name):
+		if f.file == "scenarios/%s.json" % _name:
+			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+	return ""
+
+
+# Points become places with a name. [the same entry with these names, the places]
+func _with_places(x) -> Array:
+	var made := {}
+	return [_named(x, made), made]
+
+
+func _named(x, made: Dictionary):
+	if x is Array and x.size() in [2, 3] and x.all(func(v): return v is float or v is int):
+		var place := {"at": [x[0], x[1]], "radius": x[2] if x.size() > 2 else RADIUS}
+		for n in made:
+			if made[n] == place:
+				return n
+		var n: String = new_name.call("place")
+		made[n] = place
+		return n
+	if x is Array:
+		return x.map(func(v): return _named(v, made))
+	if x is Dictionary:
+		var out := {}
+		for key in x:
+			out[key] = _named(x[key], made)
+		return out
+	return x
+
+
+# --- Words --------------------------------------------------------------------------------------
+
+func _title(id: String) -> String:
+	var part := id.get_slice(".", 0)
+	var n := id.get_slice(".", 1)
+	var entry = _raw.get(part, {}).get(n) if _raw.get(part) is Dictionary else null
+	if entry is Dictionary:
+		for key in ["name", "text", "title"]:
+			if entry.get(key) is String and entry[key] != "":
+				return _source.words(entry[key]).left(60)
+		if part == "events":
+			return _tell.event(entry).when.left(60)
+	return n.replace("_", " ") if n != "" else part
+
+
+# What people read for a name in a sentence.
+func _called(kind: String, value) -> String:
+	if kind in ["text"]:
+		return "\"%s\"" % _source.words(value).left(60)
+	if value is String:
+		for part in ["groups", "sides", "people", "places", "goals", "talks", "events", "seats"]:
+			var entry = _raw.get(part, {}).get(value) if _raw.get(part) is Dictionary else null
+			if entry is Dictionary:
+				if part == "places" and not entry.has("name") and value.begins_with("eye_"):
+					return "the marked place"
+				if part == "talks" and value.begins_with("eye_") and not entry.get("lines", []).is_empty():
+					return "\"%s\"" % _source.words(entry.lines[0].say).left(60)
+				if part == "groups" and not entry.has("name") and value.begins_with("eye_"):
+					return _units_of(entry)
+				return _title("%s.%s" % [part, value])
+	return str(value).replace("_", " ")
+
+
+func _units_of(group: Dictionary) -> String:
+	var units: Array = group.get("units", [])
+	if units.is_empty():
+		return "a group"
+	var first := str(units[0]).get_slice(":", 0)
+	var says: String = str(_source.unit_types(_raw).get(first, words.get("units", {}).get(first, {})).get("says", first.replace("_", " ")))
+	return _source.words(says) + (" and %d more" % (units.size() - 1) if units.size() > 1 else "")
+
+
+func _in_words(steps: Array) -> String:
+	return _tell.event({"do": steps}).then.left(100)
+
+
+func _next_name(kind := "group") -> String:
+	_count += 1
+	return "eye_%s_%d" % [kind, _count]

@@ -41,6 +41,27 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
 - `many` is several as one step.
 
+## Changing the running story
+
+`mode.story` is `live_story.gd`. Each function answers `""` or why not, in words for the host. A mistake changes nothing.
+
+```
+story.add("groups", "eye_group_1", {...})     # an entry as in a scenario. A group needs "waits": true, and the step "send" brings it
+story.take_out("events", "eye_event_2")       # refused while something else names it
+story.add_all({"groups": {"eye_group_1": {...}}, "events": {"eye_event_2": null}})     # all or none
+story.do([{"send": "eye_group_1"}], {"places": {...}})     # steps, once and now. The second is what they need besides
+story.scenario()                              # the whole scenario as a file, with everything the host added
+story.used_by("groups", "eye_group_1")        # who names it, in words
+story.why_not("eye_event_2")                  # each condition of a trigger, and how far it is
+```
+
+- Parts that can change: `groups`, `places`, `events`, `goals`, `talks`, `people`, `values`. `sides`, `seats`, the map and the endings stay.
+- Wherever a place is asked for, a point `[x, z]` or `[x, z, radius]` will do. In a trigger it becomes a place with a name, which goes when the trigger goes.
+- What is on its way isn't disturbed. An event that comes back exactly as it was keeps what it has done, so taking back and doing again changes nothing.
+- A trigger of the host that asks too much is turned off by itself. It never stops the mission.
+- Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
+- A change among 200 triggers took 3 to 18 ms on a slow computer.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.

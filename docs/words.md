@@ -83,7 +83,7 @@ The group was on the field and has nobody left who can fight. Not true for a gro
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `gone` | group or list | The group. |
+| `gone` | group or side or list | The group. With a side: all of its groups that have come so far. |
 
 ```json
 {"gone": "guards"}
@@ -102,7 +102,7 @@ Half of the group or less is left, compared with what it had at the start. Stays
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `half` | group or list | The group. |
+| `half` | group or side or list | The group, or a side. |
 
 ```json
 {"half": "column"}
@@ -119,7 +119,7 @@ The group is on the field and has somebody left.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `alive` | group or list | The group. A person's death is asked with `dead`. |
+| `alive` | group or side or list | The group, or a side. A person's death is asked with `dead`. |
 
 ```json
 {"alive": "column"}
@@ -138,7 +138,7 @@ The group is on the field and has this many men who can fight.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `men` | group or list | The group. |
+| `men` | group or side or list | The group, or a side: all of its men together. |
 | `at_least`? | number (0 to 600) | This many or more. |
 | `at_most`? | number (0 to 600) | This many or fewer. |
 
@@ -159,7 +159,7 @@ The group is on the field and has this many vehicles that work.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `vehicles` | group or list | The group. |
+| `vehicles` | group or side or list | The group, or a side: all of its vehicles together. |
 | `at_least`? | number (0 to 600) | This many or more. |
 | `at_most`? | number (0 to 600) | This many or fewer. |
 
@@ -271,11 +271,11 @@ Noticed: at once.
 
 #### `low_ammo`
 
-**Not built yet.** The group has less than a quarter of its ammunition left.
+Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `low_ammo` | group | The group. |
+| `low_ammo` | who or list | A group, a side or a person. Of a side or list, one group is enough. |
 
 ```json
 {"low_ammo": "platoon"}
@@ -284,7 +284,7 @@ Noticed: at once.
 low_ammo("platoon")
 ```
 
-Noticed: at most 2 seconds late.
+Noticed: usually within a quarter of a second.
 
 ### People
 
@@ -375,6 +375,66 @@ Somebody holds this post, or this person does.
 ```
 ```lua
 held("east_command", "voss")
+```
+
+Noticed: at once.
+
+### Players
+
+#### `played`
+
+A player has this seat or role now. Not true if nobody took it, or if its player has left.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `played` | seat | The seat. |
+
+```json
+{"played": "medic"}
+```
+```lua
+played("medic")
+```
+
+Noticed: at once.
+
+- **Not:** `played` to ask who leads the groups of an empty seat. **But:** That is said by `if_empty` of the seat.
+
+#### `called`
+
+Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `called` | text | What stands on the button, such as `"@well.smoke"`. |
+| `to`? | hearer | Who can press it. Left out: the players' side, and if people lead two sides, both. |
+
+```json
+{"called": "@well.smoke"}
+```
+```lua
+called("@well.smoke")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** `called` in `wait_until` or `if`. **But:** An event of its own that begins with the call.
+
+#### `players`
+
+How many players a side has now.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `players` | side | The side. |
+| `at_least`? | number (0 to 12) | This many or more. |
+| `at_most`? | number (0 to 12) | This many or fewer. |
+
+```json
+{"players": "west", "at_least": 2}
+```
+```lua
+players("west") >= 2
 ```
 
 Noticed: at once.
@@ -478,6 +538,23 @@ waves >= 2
 Noticed: at once.
 
 - **Not:** An event on a switch being off, when it is off from the start. **But:** It would run at once. Use a second switch, or join it with something that happens later.
+
+#### `ran_out`
+
+The countdown of this number has reached 0. Not true before a countdown has begun, and not any more once it begins anew.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `ran_out` | value | The number that counts down. |
+
+```json
+{"ran_out": "time_left"}
+```
+```lua
+ran_out("time_left")
+```
+
+Noticed: within a quarter of a second.
 
 #### `is`
 
@@ -631,6 +708,23 @@ switch_event("pressure", false)
 ```
 
 - **Not:** `event` to start another event. **But:** It only lets it listen. For steps you need in two places, make an own step and `use` it.
+
+#### `cancel`
+
+Ends the steps that an event has under way, wherever they are. The event can run again if it has a `repeat`. A talk that has begun is still said, and orders that were given go on.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `cancel` | event | The event. In its own steps, only the others that it has under way end. |
+
+```json
+{"cancel": "countdown"}
+```
+```lua
+cancel("countdown")
+```
+
+- **Not:** `cancel` to keep an event from running at all. **But:** `event` with `"on": false`. To end it for good, use both.
 
 #### `stage`
 
@@ -938,16 +1032,52 @@ Smoke on the place. Soldiers don't see through it.
 smoke("ridge")
 ```
 
+#### `show`
+
+Shows a number beside the goals until `hide`, and keeps it up to date.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `show` | value | The number, from `values`. |
+| `text` | text | What stands beside it, such as `"@well.time_left"`. |
+| `like`? | `number` or `time` (usually `"number"`) | `number` (the usual) or `time`, for seconds as minutes and seconds. |
+| `of`? | number (1 to 1000000) | How much it can be at most, for "3 of 12". |
+| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
+
+```json
+{"show": "time_left", "text": "@well.time_left", "like": "time"}
+```
+```lua
+show("time_left", "@well.time_left", "time")
+```
+
+#### `hide`
+
+Takes a number off the screen that `show` put there. It goes on counting.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `hide` | value | The number. |
+
+```json
+{"hide": "time_left"}
+```
+```lua
+hide("time_left")
+```
+
 ### Groups
 
 #### `send`
 
-A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing.
+A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `send` | group | The group. It needs `"waits": true`. |
+| `send` | group | The group. It needs `"waits": true`, unless it is only sent `anew`. |
 | `by`? | `appear` or `walk` (usually `"appear"`) | Not built yet. `appear` (the usual) or `walk`. |
+| `at`? | place | Another place than its own `at`. A group that rides comes on foot then. |
+| `anew`? | yes no (usually `false`) | Also when it was there before, once nobody of it is left. While somebody is, nothing happens. Not for groups with `people`: whoever has a name comes only once. |
 
 ```json
 {"send": "column"}
@@ -958,6 +1088,7 @@ send("column")
 
 - **Not:** `send` to move a group that is on the field. **But:** `order` with `move`.
 - **Not:** The first order as a step after `send`. **But:** The `order` of the group itself. A step would replace it.
+- **Not:** Ten copies of one group for ten waves. **But:** One group and an event with `gone`, `repeat` and `send` with `"anew": true`.
 
 #### `order`
 
@@ -1081,6 +1212,43 @@ Gives a result: group. `as` names it.
 
 - **Not:** Using the result without asking whether there is one. **But:** `if` with `{"is": "=helper"}`, in the script `if helper then`.
 
+#### `pick`
+
+Takes one of these groups by chance. Gives an empty result if none fits. `as` names the result: with `"as": "wave"` the steps after it write `$wave`.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `pick` | groups or list | The groups to choose from. |
+| `only`? | `there` or `waiting` or `away` (usually `"there"`) | `there` (the usual): on the field with somebody left. `waiting`: not sent yet. `away`: not sent yet, or nobody of it is left, for `send` with `anew`. |
+
+```json
+{"pick": ["wave_north", "wave_south"], "only": "waiting", "as": "wave"}
+```
+```lua
+local wave = pick({ "wave_north", "wave_south" }, "waiting")
+```
+
+Gives a result: group. `as` names it.
+
+- **Not:** Picking a group to `send` without `only`. **But:** `"only": "waiting"`. Otherwise only groups that are there already are looked at.
+
+#### `pick_place`
+
+Takes one of these places by chance. `as` names the result: with `"as": "where"` the steps after it write `$where`.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `pick_place` | places | The places to choose from. A place that stands there twice is taken twice as often. |
+
+```json
+{"pick_place": ["north_road", "south_road"], "as": "where"}
+```
+```lua
+local where = pick_place({ "north_road", "south_road" }, {})
+```
+
+Gives a result: place. `as` names it.
+
 #### `protect`
 
 Changes how well this person is protected.
@@ -1095,6 +1263,36 @@ Changes how well this person is protected.
 ```
 ```lua
 protect("riker", "no")
+```
+
+#### `resupply`
+
+Their men get all their ammunition, grenades and smoke back, wherever they are. Not for vehicles.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `resupply` | who | A group, a side or a person. |
+
+```json
+{"resupply": "platoon"}
+```
+```lua
+resupply("platoon")
+```
+
+#### `revive`
+
+Whoever of them lies badly wounded gets up again, as if a medic had helped. The dead stay dead.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `revive` | who | A group, a side or a person. |
+
+```json
+{"revive": "platoon"}
+```
+```lua
+revive("platoon")
 ```
 
 #### `surrender`
@@ -1178,6 +1376,25 @@ fail("warn_hale")
 
 ### Switches
 
+#### `countdown`
+
+A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `countdown` | value | The number, from `values`. |
+| `for`? | time | Where it starts. Left out: at the number it has now. |
+| `on`? | yes no (usually `true`) | `false` stops it where it is, `true` lets it go on. |
+
+```json
+{"countdown": "time_left", "for": "5:00"}
+```
+```lua
+countdown("time_left", 300)
+```
+
+- **Not:** Waiting for the number with `value` and `"at_most": 0`. **But:** `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
+
 #### `set`
 
 Set a switch, number or word.
@@ -1255,6 +1472,7 @@ What goes into a field.
 | --- | --- |
 | group | The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group. |
 | groups | A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side, and `{"list": "trucks"}` for one of `lists`. |
+| group or side | A group. Or a side, for all of its groups together. |
 | list | The name of one of `lists`: several groups under one name. |
 | who | A group, a side or a person. |
 | person | The short name of a person, from `people`. |
@@ -1262,9 +1480,10 @@ What goes into a field.
 | side | `west` or `east`, or what the scenario calls its sides. |
 | hearer | `everyone`, a side or a seat. |
 | place | The name of a place with a middle, from `places`. Also `$seen_at`. |
+| places | A list of names of places: `["north", "south"]`. |
 | path | The name of a place that is a path. |
 | time | Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`. |
-| text | What players read. `"@bridge.title"` is looked up in `text/en.json`. |
+| text | What players read. `"@bridge.title"` is looked up in `text/en.json`. During the battle, `{waves}` in it becomes the number of that value, and `{time_left:time}` minutes and seconds. |
 | number | A number, or a sum such as `"=waves + 1"`. |
 | percent | A number from 0 to 100. |
 | yes no | `true` or `false`, without quotes. |
@@ -1275,6 +1494,7 @@ What goes into a field.
 | event | The name of an event. |
 | goal | The name of a goal. |
 | talk | The name of a talk. |
+| seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
 | ending | `won`, `lost` or the name of one of `endings`. |
 | own step | The name of one of `own_steps`. |
@@ -1302,10 +1522,13 @@ A text that begins with `=` can stand wherever a number, a time or true/false is
 | `+ - * / %` | Dividing by zero gives 0. |
 | `== ~= < <= > >=` | Comparing. `~=` is "not the same". |
 | `and or not` | Joining. |
-| `men("platoon")` | How many men the group has. 0 if it isn't on the field. |
+| `men("platoon")` | How many men the group has. 0 if it isn't on the field. This and the next five also take a side or a list, for all of its groups together. |
 | `vehicles("trucks")` | How many vehicles. |
 | `men_at_start("platoon")` | How many men it had when it came onto the field. 0 before that. More than half are lost: `men("platoon") < men_at_start("platoon") / 2`. |
 | `vehicles_at_start("trucks")` | How many vehicles it had then. |
+| `men_lost("east")` | How many men it has lost so far, also before it was sent `anew`. |
+| `vehicles_lost("trucks")` | How many vehicles it has lost. |
+| `players("west")` | How many players a side has. |
 | `notices("lookout", "west")` | How many enemies they have in sight. |
 | `math.min(a, b)` | The smaller one. |
 | `math.max(a, b)` | The bigger one. |
@@ -1416,7 +1639,7 @@ The `do` of a goal.
 | `take` | Its side holds the place. | `place` |
 | `hold` | Its side holds the place for this long. The time stops while an enemy is in it. It fails if, once held, only enemies are there for 30 seconds. | `place`, `for` |
 | `reach` | The group, or anyone of its side, is in the place. | `place`, `group`?, `share`? |
-| `destroy` | The group is gone. | `group` |
+| `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
 | `story` | Only `finish` and `fail` decide. |  |
@@ -1562,6 +1785,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | talks | 500 |
 | lines in talk | 100 |
 | choices | 4 |
+| calls | 6 |
 | own step depth | 8 |
 | condition depth | 12 |
 | values | 300 |

@@ -1825,6 +1825,18 @@ func _parts_of_a_trigger() -> void:
 	mission.take_out("events.parts", ["do.0.if.all.0", "do.0.if.all.1"])
 	ok("an if keeps its blank", mission.entry("events.parts").do == [{"if": {}, "then": [{"wait": "0:01"}]}])
 
+	edits.set_part(["values"], {"flag": {"type": "switch", "start": false}, "waves": {"type": "number", "start": 0}})
+	var offered := func(field: String) -> Array:
+		w.blank.ask(Rect2(300, 300, 20, 20), "value", null, func(_v: Variant) -> void: pass, false, [], field)
+		await t._wait(0.05)
+		return w.blank._all.map(func(one: Array) -> Variant: return one[0])
+	ok("only numbers are offered for a countdown", await offered.call("countdown") == ["waves"] and await offered.call("set") == ["flag", "waves"])
+	await offered.call("show")
+	w.blank._find.text = "Time left"
+	w.blank._make_new("value")
+	ok("and a new one is a number", edits.scenario["values"].values().filter(func(v: Dictionary) -> bool: return v.type == "number").size() == 2)
+	w.blank.close()
+
 	put.call({"any": [a, b]})
 	desk.choose([])
 	sheet.show_as("nodes")
@@ -1855,6 +1867,15 @@ func _parts_of_a_trigger() -> void:
 	await t.key(KEY_ENTER)
 	ok("looked at and left, a text keeps its place in the file of texts", mission.entry("events.parts").do == [{"card": "@bridge.fell"}])
 	mission.words_of = words_of
+
+	# Where a side can stand as well as a group, and where one of several places is picked.
+	put.call({"gone": "west"}, [{"pick_place": ["camp", "crossing"], "as": "where"}, {"send": "guard", "anew": true, "at": "$where"}, {"cancel": "riker_dead"}])
+	desk.choose(["events.parts"])
+	await t._wait(0.3)
+	ok("the blank for a group offers the sides, too", await _chip("when.gone") and ["west", "east", "guard"].all(func(n: String) -> bool: return w.blank._all.any(func(one: Array) -> bool: return str(one[0]) == n)))
+	w.blank.close()
+	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))
+	w.blank.close()
 
 
 ## The maker and an assistant at the same trigger.

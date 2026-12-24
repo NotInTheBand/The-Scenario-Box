@@ -72,6 +72,9 @@ class Story:
 	var battle
 	var asked := 0
 	var refuses := ""          # a group that can't do anything
+	func add(part: String, n: String, entry: Dictionary) -> String:
+		battle.s[part][n] = entry
+		return ""
 	func do(steps: Array) -> String:
 		asked += 1
 		if refuses != "" and steps.any(func(x): return x.get("order") == refuses): return "Not this one."
@@ -422,6 +425,16 @@ func test_losses() -> void:
 	same(notes[-1], "\"c\" is lost", "but in the end")
 	pass_time(60)
 	same(notes.size(), 3, "once")
+
+
+func test_near_another_unit() -> void:
+	var got := act({"a": "order", "who": ["c"], "do": "attack", "near": "foe"})
+	same([got.text.contains("goes after"), b.orders.c.place, b.s.places.eye_near_foe.around], [true, "eye_near_foe", "foe"], "hunts it")
+	act({"a": "order", "who": ["told"], "do": "hold", "near": "c"})
+	same(b.orders.told.place, "eye_near_c", "stays with it")
+	undo(got)
+	for a in [{"do": "hold", "near": "c"}, {"do": "patrol", "near": "a"}, {"do": "attack", "near": "nobody"}]:
+		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
 
 
 func test_what_makes_no_sense() -> void:

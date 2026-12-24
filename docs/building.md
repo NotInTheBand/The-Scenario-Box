@@ -77,6 +77,10 @@ A talk can end with a **question** to the players, with up to four answers. What
 
 **Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
 
+**Sounds and faces** has the music, the recordings and the pictures of a mission. Files come in with **Add files**, or by dropping `.ogg`, `.png` and `.jpg` files onto the window. The mission is saved first, because the files go into its folder. A recording finds its line by its name: `bridge_taken_2.ogg` is the second line of the talk "Bridge taken". **Copy the lines to record** puts every line that has no recording yet into the clipboard, with the name its file should get, for whoever speaks them. The loudspeaker beside a line in **Talks** and in the **Briefing**, or in the panel of an ending, chooses a recording by hand, and a person or a role gets a face in its panel. Music starts at a moment of the mission or from a trigger. A file that something uses can't be deleted, and a copy of a mission takes its files along.
+
+**Still open:** other kinds of sound files have to be turned into `.ogg` elsewhere, for example with Audacity.
+
 ## 6. With Claude
 
 **Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in violet on the map and in a list, where it can be taken back alone or together with the rest of the wish. **Wait** holds Claude back for a moment.

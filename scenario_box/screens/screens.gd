@@ -969,8 +969,8 @@ func _waiting(key: String) -> void:
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = 108
-	pane.custom_minimum_size.x = 420
-	pane.add_child(look.paragraph(look.say(key), 2, 15, look.INK, 500))
+	pane.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
+	pane.add_child(look.paragraph(look.say(key), 3, 15, look.INK, 500))
 	_wait.add_child(pane)
 	add_child(_wait)
 

@@ -46,6 +46,7 @@ var _goals_title: Label
 var _counters_list: VBoxContainer
 var _counters := {}
 var _calls_box: VBoxContainer
+var _rules: Array[Control] = []   # between numbers, goals and calls, where both sides are there
 var _calls := {}              # name -> the message
 var _call_buttons := {}
 var _pressed_at := {}         # name -> when it was pressed, until the engine has answered
@@ -113,12 +114,20 @@ func _add_goals_box() -> void:
 	_counters_list = look.column(6)
 	_counters_list.hide()
 	all.add_child(_counters_list)
+	_rules = [look.rule(), look.rule()]
+	all.add_child(_rules[0])
 	_goals_title = look.heading(look.say("goals.title"))
 	all.add_child(_goals_title)
 	_goals_list = look.column(10)
 	all.add_child(_goals_list)
+	all.add_child(_rules[1])
 	_calls_box = look.column(6)
-	_calls_box.add_child(look.heading(look.say("calls.title")))
+	var calls_head: HBoxContainer = look.row(10)
+	_calls_box.add_child(calls_head)
+	var calls_title: Label = look.heading(look.say("calls.title"))
+	calls_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	calls_head.add_child(calls_title)
+	calls_head.add_child(look.heading(OS.get_keycode_string(KEY)))
 	_calls_box.hide()
 	all.add_child(_calls_box)
 	# Grows by itself, but shrinks only when told to.
@@ -190,7 +199,8 @@ func show_line(line: Dictionary) -> void:
 	var face: Control = portrait_script.new()
 	face.look = look
 	face.person = {picture = line.get("picture"), colour = colour, soldier = line.get("soldier", false), radio = by == "radio"}
-	face.custom_minimum_size = Vector2(88, 104)
+	var silent: bool = line.get("silent", false)
+	face.custom_minimum_size = Vector2(56, 66) if silent else Vector2(88, 104)
 	across.add_child(face)
 	var frame := MarginContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -200,6 +210,7 @@ func show_line(line: Dictionary) -> void:
 	frame.add_theme_constant_override("margin_right", 22)
 	across.add_child(frame)
 	var both: VBoxContainer = look.column(5)
+	both.alignment = BoxContainer.ALIGNMENT_CENTER
 	frame.add_child(both)
 	var head: HBoxContainer = look.row(8)
 	both.add_child(head)
@@ -218,7 +229,10 @@ func show_line(line: Dictionary) -> void:
 	_line_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 and not look.calm else 1.0
 	both.add_child(_line_words)
-	_line_words.visible = not line.get("silent", false)
+	_line_words.visible = not silent
+	# Without words only who is speaking stands there, and takes no more room than that.
+	if silent:
+		sheet.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sheet.left_colour = Color(colour, 0.7)
 	_line = sheet
 	_bottom.add_child(_line)
@@ -228,6 +242,7 @@ func show_line(line: Dictionary) -> void:
 ## The text after all, when the recording is over before the line is.
 func show_words() -> void:
 	if _line != null and now < _line_at.from + _line_at.seconds - 0.6:
+		_line.size_flags_horizontal = Control.SIZE_FILL
 		_line_words.show()
 
 
@@ -428,7 +443,7 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.custom_minimum_size.x = 420 * look.big
+	_notice.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
 	_notice.add_child(look.paragraph(text, 4, 15, look.INK, 500))
 	_root.add_child(_notice)
 	_put_notice()
@@ -532,7 +547,9 @@ func _say_state(name: String) -> void:
 	if status.text != words:
 		status.text = words
 	button.disabled = offer.state != "ready" or _pressed_at.has(name)
-	button.modulate.a = 0.6 if button.disabled else 1.0
+	# Darker, but it can still be read: how long it takes matters most while it can't be pressed.
+	button.get_child(0).get_child(0).add_theme_color_override("font_color", look.FAINT if button.disabled else look.INK)
+	status.add_theme_color_override("font_color", look.SOFT if button.disabled else look.FAINT)
 
 
 func _ready_calls() -> Array:
@@ -544,6 +561,8 @@ func _show_boxes() -> void:
 	_goals_title.visible = not _goals.is_empty()
 	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = not _calls.is_empty()
+	_rules[0].visible = _counters_list.visible and _goals_list.visible
+	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
 	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
 	_goals_box.reset_size.call_deferred()
 

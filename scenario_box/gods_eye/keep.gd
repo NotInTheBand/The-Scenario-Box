@@ -53,7 +53,7 @@ func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
 	_log = _log.filter(func(e): return not e.undone)
 	if _log.size() >= MOST:
 		_log.pop_front()
-	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
+	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 
@@ -257,7 +257,7 @@ static func from_the_start(raw: Dictionary, live: Dictionary, diary_: Array, lef
 
 # Groups, places and triggers that the maker's file doesn't have.
 static func _take_new(made: Dictionary, raw: Dictionary, live: Dictionary) -> void:
-	for part in ["places", "groups", "events", "goals"]:
+	for part in ["places", "groups", "events", "goals", "people"]:
 		for n in live.get(part, {}):
 			if not raw.get(part, {}).has(n):
 				if not made.get(part) is Dictionary:
@@ -290,6 +290,15 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 					else:
 						made.groups[n]["waits"] = true
 						_moment(moments, e.t).append({"send": n})
+		"arrive":
+			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
+				for n in [e.made[1], e.made[0]]:
+					brought[n] = true
+					made.groups[n]["waits"] = true
+					_moment(moments, e.t).append({"send": n})
+				for step in e.get("steps", []).duplicate(true):
+					_name_points(made, step)
+					_moment(moments, e.t).append(step)
 		"order":
 			for n in who:
 				var step := {"order": n}

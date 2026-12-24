@@ -138,7 +138,7 @@ func _menu_and_page() -> void:
 	_check("a tip about the mod manager on an empty page", _shows(words["tip.empty"]))
 	said.clear()
 	await _key(KEY_ENTER)
-	_check("an empty page has something to do, and Enter does it", said == [{m = "build"}])
+	_check("an empty page has something to do, and Enter does it", said == [{m = "add_ask"}])
 	screens.show_page(_entries())
 	await _wait(0.1)
 	_check("a scenario that turns up takes its place", screens._page._chosen >= 0 and not screens._page._nothing.visible and screens._page._rows[screens._page._at].has_focus())

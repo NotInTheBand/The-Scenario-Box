@@ -134,6 +134,8 @@ func _ready() -> void:
 	_list = look.column(2)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
+	# A line above or below the list comes and goes, and the chosen row stays in sight.
+	scroll.resized.connect(func() -> void: _keep_in_sight.call_deferred())
 	_detail = look.column()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_middle.add_child(_detail)
@@ -418,6 +420,11 @@ func _choose_row(row: int) -> void:
 	tips.rest(_tip, not notice.is_empty() or not (entries[i].get("lacks", []) as Array).is_empty())
 
 
+func _keep_in_sight() -> void:
+	if _at >= 0 and _at < _rows.size() and is_instance_valid(_rows[_at]) and _rows[_at].is_inside_tree():
+		(_list.get_parent() as ScrollContainer).ensure_control_visible(_rows[_at])
+
+
 func _empty_detail() -> void:
 	for child in _detail.get_children():
 		_detail.remove_child(child)
@@ -688,14 +695,15 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 func _no_scenarios() -> Control:
 	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0)
 	made.add_child(look.gap(12))
-	var own: Button = look.button(look.say("page.build"), true)
-	own.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	own.pressed.connect(func() -> void: build.emit())
-	made.add_child(own)
-	var more: Button = look.button(look.say("page.add"))
-	more.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var ways: HFlowContainer = look.flow(14)
+	ways.alignment = FlowContainer.ALIGNMENT_CENTER
+	made.add_child(ways)
+	var more: Button = look.button(look.say("page.add"), true)
 	more.pressed.connect(func() -> void: add.emit())
-	made.add_child(more)
+	ways.add_child(more)
+	var own: Button = look.button(look.say("page.build"))
+	own.pressed.connect(func() -> void: build.emit())
+	ways.add_child(own)
 	made.add_child(look.gap(18))
 	var tip: Control = tips.line("empty", true)
 	tip.custom_minimum_size.x = 460
@@ -704,7 +712,7 @@ func _no_scenarios() -> Control:
 	var scroll: ScrollContainer = look.scroll()
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(made)
-	scroll.set_meta("first", own)
+	scroll.set_meta("first", more)
 	return scroll
 
 

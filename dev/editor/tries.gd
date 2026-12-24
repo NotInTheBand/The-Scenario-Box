@@ -11,10 +11,16 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side.
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half" and "second_half" are all of
+## them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
-	if part != "":
+	if part == "second_half":
+		_put_works()
+		await look(0, 0, 1.6)
+		await _second_half()
+		return
+	if not part in ["", "first_half"]:
 		if part != "draw_works":
 			_put_works()
 			await look(0, 0, 1.6)
@@ -38,6 +44,11 @@ func run(part := "") -> void:
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
+	if part == "":
+		await _second_half()
+
+
+func _second_half() -> void:
 	await _mission()
 	await _first_steps()
 	await _next_and_play()

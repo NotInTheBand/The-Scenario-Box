@@ -36,6 +36,8 @@ var _ground: RefCounted                # and what is on it
 var _low: VBoxContainer                 # above the lower edge
 var _did_label: Label
 var _did_undo: Button
+var _did_go: Button                  # leads to what a note is about
+var _go := {}
 var _did_left := 0.0
 var _did_good := false
 var _help: Control
@@ -194,6 +196,11 @@ func _make_bottom() -> void:
 	_did_undo = kit.button(look.say("eye.undo"), look.say("eye.undo.tip"))
 	_did_undo.pressed.connect(func() -> void: _say_on({"m": "undo"}))
 	row.add_child(_did_undo)
+	_did_go = kit.button(look.say("eye.chosen.go"), "")
+	_did_go.set_meta("id", "did.go")
+	_did_go.pressed.connect(func() -> void: _say_on(_go))
+	row.add_child(_did_go)
+	_did_go.hide()
 	low.add_child(bar.make_low())
 
 
@@ -215,7 +222,7 @@ func _place_did() -> void:
 
 # One line where it fits, or else several.
 func _fit_did() -> void:
-	var most: float = size.x + _low.offset_right - _low.offset_left - 28.0 - (_did_undo.get_combined_minimum_size().x + 12.0 if _did_undo.visible else 0.0)
+	var most: float = size.x + _low.offset_right - _low.offset_left - 28.0 - (_did_undo.get_combined_minimum_size().x + 12.0 if _did_undo.visible else 0.0) - (_did_go.get_combined_minimum_size().x + 12.0 if _did_go.visible else 0.0)
 	var need := _did_label.get_theme_font("font").get_string_size(_did_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _did_label.get_theme_font_size("font_size")).x + 4.0
 	_did_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if need > most else TextServer.AUTOWRAP_OFF
 	_did_label.custom_minimum_size.x = maxf(most, 80.0) if need > most else 0.0
@@ -284,7 +291,9 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	if text == "":
 		return
 	_did_label.text = kit.told(text)
-	_did.mark = look.GOOD if good else look.WARN
+	_did.mark = look.GOOD if good or message.get("good", false) else look.WARN
+	_go = message.get("go", {})
+	_did_go.visible = not _go.is_empty()
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
 	_did_left = DID * look.pace * (1.0 if good else 1.8)

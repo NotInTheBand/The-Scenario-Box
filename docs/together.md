@@ -80,11 +80,11 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 | `story` | host | `show`: a message for the screens from [messages.md](messages.md) |
 | `answer` | player | `do`: `"here"`, or `"choice"` with `ask` and `choice`. The host fills in the seat |
 
-`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along.
+`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The host takes at most 4 answers a second from one player.
 
 ### Notes
 
-A note holds every message that the other side hasn't confirmed yet, so nothing is lost when Steam skips a version. First line: the guest's name for this visit (`<sbx_run>.<random>`), the number of the last part that came from the other side, and the number of the first part below. Then one part a line: `.` and the last or only part of a message, or `+` and one that goes on. At most 7,000 letters, which the host's notes for several guests share, because Steam takes 8,192 bytes and it isn't clear whether that is for one mark or for all of a player's. One version every half second. What doesn't fit waits.
+A note holds every message that the other side hasn't confirmed yet, so nothing is lost when Steam skips a version. First line: the guest's name for this visit (`<sbx_run>.<random>`), the number of the last part that came from the other side, and the number of the first part below. Then one part a line: `.` and the last or only part of a message, or `+` and one that goes on. At most 7,000 letters, which the host's notes for several guests share, because Steam takes 8,192 bytes and it isn't clear whether that is for one mark or for all of a player's. One version every half second. What doesn't fit waits. Whoever reads a note takes 4 messages from it in a frame, so that a full one doesn't make the game stand still.
 
 The host writes its battle time only when the others' clocks would be more than half a second wrong, or after 10 seconds.
 

@@ -101,6 +101,7 @@ var _marks = null         # what its tools draw on the ground. It doesn't lie in
 var _no_saving = null     # see no_saving
 var _saves := false       # our own save is being written
 var _falling := []        # artillery under way: {from, gap, left, next, place, radius, size}. Each shell is thrown when it is due
+var _clock_from := 0.0    # where the game's own clock stood when ours was at zero
 
 
 func game() -> Node:
@@ -445,9 +446,14 @@ func begin() -> bool:
 	return g.sandbox.fighting()
 
 
-## Battle time. It stands still in a pause, and begins again when the field is cleared.
+## Battle time. It stands still in a pause. The game's own clock never goes back: not on the same ground, not in the next battle.
+## The story and the screens count from the beginning of a scenario, so `set_clock` says where they are.
 func clock() -> float:
-	return float(game().sim_time)
+	return float(game().sim_time) - _clock_from
+
+
+func set_clock(at: float) -> void:
+	_clock_from = float(game().sim_time) - at
 
 
 # --- Looking -----------------------------------------------------------------------------------

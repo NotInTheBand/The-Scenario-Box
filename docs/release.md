@@ -2,16 +2,22 @@
 
 One list for everybody who works on The Scenario Box. It says what stands between today and version 0.1.0 for players. A point is ticked only when it was seen to work, not when it is built. The first release goes out when all of "Has to be done" is ticked and the user has said yes.
 
-State: December 24, 2026. **Not ready. The mod has never run in the real game.**
+State: December 24, 2026. **Not ready.** The first long run in the real game was on December 24: of 34 steps 19 passed, 14 had something to look at, and one failed.
 
 ## Has to be done
 
 ### In the real game
 
-- [ ] **The run in the real game has passed.** One long try of everything (34 steps) is prepared and waits for its turn on a PC. Its faults come before anything else on this page.
-- [ ] Every fault from that run is mended and its step repeated.
+- [ ] **The run in the real game has passed.** The first one found faults, below. A second one repeats the steps with faults. Both come before anything else on this page.
+- [ ] Every fault from that run is mended and its step repeated:
+  - [ ] Countdowns of questions and calls ran out too early from the second battle on, and going on from a save would have pushed the story ahead. Mended, not repeated yet.
+  - [ ] W, A, S, D, Q and E moved the camera behind the briefing. Mended, not repeated yet.
+  - [ ] After a match from our menu, no battle alone started. Mended (pull request 114), not repeated yet.
+  - [ ] "Play it" in the editor didn't get as far as a battle.
+  - [ ] Riflemen didn't storm, and nobody manned a machine gun.
+  - [ ] "Start over" keeps the ground as the battle left it: craters stay, and what was destroyed stays destroyed.
 - [ ] A normal battle, the player's saves and their saved war are the same after a scenario as before it.
-- [ ] The speed is measured in a battle of 400 men. The aim is 0.1 ms a tick for the story engine on a player's PC. On a slow cloud server it takes 0.3 ms, and it has crept up by 40% since its test was written.
+- [x] The speed is measured in a battle of 400 men: on December 24 the whole mod took 0.07 to 0.12 ms a tick on average on one player's PC, in two battles of 90 seconds. 99 of 100 ticks took less than 0.72 ms, the slowest one 53 ms, and nobody knows yet why. The aim is 0.1 ms.
 - [ ] The mark of that version of Defilade is in `TRIED` in `care/health.gd` ([after an update](after-an-update.md)).
 
 ### Something to play

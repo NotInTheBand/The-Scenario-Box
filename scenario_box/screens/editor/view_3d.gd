@@ -182,6 +182,9 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		points[i] += by
 	if layer == "groups":
 		var at := to_screen(points[0])
+		# Beside the camera a spot comes out millions of pixels away, where nothing can be drawn any more.
+		if not _is_ahead(points[0]) or not Rect2(Vector2.ZERO, size).grow(300.0).has_point(at):
+			return
 		symbols.group(on, entry, at - Vector2(0, UP), 0.5, alpha)
 		on.draw_line(at - Vector2(0, UP - 11.0), at, Color(symbols.INK, 0.6 * alpha), 1.4, true)
 		if map_data._is_number(entry.get("facing")):

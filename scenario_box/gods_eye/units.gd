@@ -34,12 +34,12 @@ var field
 var hand                          # game/hand_of_host.gd
 
 var _mentions                     # edit/mentions.gd
+var _joined := {}                 # group that went into another -> its "units" until then
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
 var _numbers := {}                # group -> [side and title, its number among those of the same name]
 var _follows := {}                # person -> true: a leader in a group that another one leads
 var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
-var _joined := {}                 # group that went into another -> its "units" until then
 var _split_off := {}              # group that was made out of a part of another -> that one
 
 
@@ -79,6 +79,33 @@ func begin() -> void:
 	_numbers = {}
 	_split_off = {}
 	hand.begin()
+
+
+## What a save of this battle has to remember. What only undo needs isn't in it, because steps back aren't kept.
+func save() -> Dictionary:
+	return {"guessed": _guessed, "follows": _follows, "rides": _rides, "split_off": _split_off}.duplicate(true)
+
+
+# From a file, so only what has the right shape counts.
+func load_state(saved: Dictionary) -> void:
+	begin()
+	var groups: Dictionary = battle.scenario().get("groups", {})
+	var of := func(part: String) -> Dictionary: return saved[part] if saved.get(part) is Dictionary else {}
+	var titles: Dictionary = of.call("guessed")
+	for n in titles:
+		if groups.has(n) and titles[n] is String:
+			_guessed[n] = titles[n].left(80)
+	for p in of.call("follows"):
+		if battle.scenario().get("people", {}).has(p):
+			_follows[p] = true
+	var parts: Dictionary = of.call("split_off")
+	for n in parts:
+		if groups.has(n) and parts[n] is String and groups.has(parts[n]):
+			_split_off[n] = parts[n]
+	var rides: Dictionary = of.call("rides")
+	for n in rides:
+		if groups.has(n) and rides[n] is Array and rides[n].size() == 2 and rides[n][0] is String and groups.has(rides[n][0]) and rides[n][1] in ["player", "ai", "story"]:
+			_rides[n] = rides[n].duplicate()
 
 
 # Why nothing can be done with the chosen.

@@ -96,6 +96,7 @@ var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
 var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
+var _keys                        # aside.gd: the game's own keys rest while the briefing is read
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
 
 
@@ -113,8 +114,10 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var supplies_script = load_part.call("game/supplies.gd")
 	var reins_script = load_part.call("game/reins.gd")
 	var saves_script = load_part.call("format/saves.gd")
-	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
+	var keys_script = load_part.call("game/aside.gd")
+	if not [keys_script, field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
 		return false
+	_keys = keys_script.new()
 	saves = saves_script.new()
 	saves.load_part = load_part
 	field = field_script.new()
@@ -392,6 +395,9 @@ func _set_up(run: int) -> void:
 	_seats = []
 	if not short.is_empty():
 		log_line.emit("Not everyone found room: " + ", ".join(short))
+	# The game hears a key before our screens do, and asks for some in every frame. Its camera would move behind the briefing.
+	if not _start.has("others"):
+		_keys.begin_hands(field)
 	is_ = Is.READY
 	told.emit({"m": "ready"})
 
@@ -459,11 +465,13 @@ func picture() -> Array:
 
 
 func _begin() -> void:
+	_keys.end()
 	if not field.begin():
 		await _give_up("The battle couldn't be started.")
 		return
 	_begun = true
-	_clock = field.clock()
+	_clock = 0.0
+	field.set_clock(_clock)
 	is_ = Is.RUNNING
 	if _level_lost:
 		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
@@ -765,7 +773,8 @@ func adopt() -> String:
 	_engine.setup(_s, self, {"seed": randi() % 1000000, "seats": {"host": "player"}, "host": "host"})
 	_adopted = true
 	field.wipe(&"scenario_group")          # of a scenario in which this battle was saved, if its story didn't come along
-	_clock = field.clock()
+	_clock = 0.0
+	field.set_clock(_clock)
 	is_ = Is.RUNNING
 	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
 	_engine.tick(0.0)
@@ -1128,7 +1137,8 @@ func _take_over(story: Dictionary) -> String:
 	for n in story.groups:
 		_groups[n].merge(story.groups[n], true)
 		_groups[n].general = field.general_of(n)
-	_clock = minf(story.clock, field.clock())
+	_clock = story.clock
+	field.set_clock(_clock)
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
@@ -1237,9 +1247,6 @@ func _process(seconds: float) -> void:
 		if _paused and _note_in == 0.0 and is_ == Is.RUNNING:
 			_note_story()
 	var now: float = field.clock()
-	if now < _clock:           # somebody began this battle anew through the game's own menu
-		_gone()
-		return
 	var passed := now - _clock
 	_clock = now
 	if passed <= 0.0 or is_ == Is.OVER:
@@ -2155,6 +2162,7 @@ func _all_left(then: String) -> void:
 
 
 func _let_go_of_engine() -> void:
+	_keys.end()
 	if _engine != null:
 		report = _engine.report()
 		_engine.let_go()

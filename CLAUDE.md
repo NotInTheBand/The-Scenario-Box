@@ -2,7 +2,7 @@
 
 A framework mod for the Steam game Defilade: build, test, play and share scenarios and campaigns. Its button in the main menu is called **Scenarios**. The user's models are the StarCraft 2 and Warcraft 3 editors, Arma 3 and Arma Reforger.
 
-**State (December 2026): just starting.** Nothing here has been tried in the game. The scenario format, its checker and the story engine run outside it. First comes one finished mission that runs from a text file, then campaigns, the editor, playing together, and changing maps.
+**State (December 2026): being built, not published.** One long run in the real game took place on December 24, with a version one day old at the time: scenarios started, played and ended there, and the player's saved war stayed as it was. What it showed and what is still open is in `docs/release.md`. Whatever isn't ticked there hasn't been seen in the game.
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
@@ -122,6 +122,8 @@ What to know before changing them:
 - Frozen men are stopped in the middle of a step, and `watch.gd` lets them notice nobody.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
+- The game's battle clock never goes back, not on the same ground and not in the next battle. So `set_clock` in `field.gd` sets ours at every beginning and after loading. Whatever compares times with the story asks `clock()`, never the game's own number.
+- The game hears a key before our nodes do, and asks for some in every frame. So `set_input_as_handled` doesn't keep keys from it: `begin_hands` in `game/aside.gd` does, for the briefing and for the second window of Gods Eye View.
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.
 - Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.

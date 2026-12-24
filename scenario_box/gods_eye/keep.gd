@@ -27,14 +27,17 @@ func missing() -> Array:
 
 # --- The diary -----------------------------------------------------------------------------------
 
-## After every action that worked.
+## After every step that worked: what the host asked for, as a whole. For "undo" and "redo" `answer` is what came of it.
 func did(action: Dictionary, answer: Dictionary, time: float) -> void:
 	var what := str(action.get("a", ""))
 	match what:
 		"undo", "redo":
 			var turned := _log.filter(func(e): return e.back and e.undone == (what == "redo"))
 			if not turned.is_empty():
-				(turned.back() if what == "undo" else turned.front()).undone = what == "undo"
+				var one: Dictionary = turned.back() if what == "undo" else turned.front()
+				one.undone = what == "undo"
+				if what == "redo" and not answer.get("made", []).is_empty():
+					one.made = answer.made.duplicate()       # they may have come back under another name
 		"many":
 			# One step of undo, so one entry. Its parts are read when it is kept.
 			_add(action, answer, time)
@@ -71,6 +74,10 @@ func has_work() -> bool:
 	return _log.any(func(e): return not e.undone)
 
 
+func begin() -> void:
+	_log = []
+
+
 func save() -> Dictionary:
 	return {"log": _log.duplicate(true)}
 
@@ -79,14 +86,10 @@ func load_state(saved: Dictionary) -> void:
 	_log = saved.get("log", []).duplicate(true)
 
 
-func forget() -> void:
-	_log = []
-
-
 # --- Keeping ---------------------------------------------------------------------------------------
 
 ## {"a": "keep", "how": "start", "title": "..."}
-func act(action: Dictionary) -> Dictionary:
+func act_keep(action: Dictionary) -> Dictionary:
 	var how := str(action.get("how", "now"))
 	if not how in HOWS:
 		return {"ok": false, "why": "There is no such way to keep it."}

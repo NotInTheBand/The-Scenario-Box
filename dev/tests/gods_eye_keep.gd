@@ -196,7 +196,7 @@ func test_every_pack_can_be_kept() -> void:
 			if not checker.stops(n).is_empty():
 				continue
 			live = reader.for_play(n)
-			keep.forget()
+			keep.begin()
 			_place("eye_1", 50.0, {"side": live.sides.keys()[-1]})
 			for how in ["start", "now"]:
 				var state := _state({"values": {}, "goals": {}, "events": {}, "stage": ""})

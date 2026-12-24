@@ -91,6 +91,14 @@ func make_copy() -> void:
 	_become_new()
 
 
+## The same for a scenario that nobody opened here, from a pack that somebody else has read.
+func copy_of(from: RefCounted) -> void:
+	_reader = from
+	name = ""
+	_title_before = ""
+	_become_new()
+
+
 func _become_new(kept_as := "") -> void:
 	folder = ""
 	_date = 0

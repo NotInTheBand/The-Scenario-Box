@@ -47,6 +47,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 - **Use who is already there** before you bring in more.
 - **Don't let troops appear in sight.** The pointer warns you when players are close by. Put them behind a hill or in a wood and let them walk.
 - **Decide beforehand how much you'll add**, and stop there. A fight that can't be won is no fun.
+- **Taking away everybody the players have** doesn't end the battle while you're above. Place somebody for them before you go back, or they lose after ten seconds.
 - **Leave what players have won.** Don't send new enemies into a village they have just cleared.
 - **Let them rest** after a hard fight.
 - **Don't aim at one player**, above all not at the one who plays best.

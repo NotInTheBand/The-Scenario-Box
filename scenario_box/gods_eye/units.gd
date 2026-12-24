@@ -43,6 +43,7 @@ var _guessed := {}                # titles of groups that were there before us
 var _numbers := {}                # group -> [side and title, its number among those of the same name]
 var _follows := {}                # person -> true: a leader in a group that another one leads
 var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
+var _took_from := {}              # sides from which the host took somebody away -> when it was last asked whether they still get others
 var _split_off := {}              # group that was made out of a part of another -> that one
 
 
@@ -55,6 +56,20 @@ func setup(mode_) -> void:
 	battle.before_going = func(units: Array) -> void:
 		if hand.missing().is_empty():
 			hand.let_strangers_out(units)
+	battle.brings = _may_yet_come
+
+
+# A side with nobody left has lost after ten seconds. If the host took them away, that waits until the host goes down again:
+# often others are to come in their place. The engine asks only while nobody is left.
+func _may_yet_come(side: String) -> bool:
+	if not mode.is_open():
+		_took_from.clear()
+	if not _took_from.has(side):
+		return false
+	if battle.time() - _took_from[side] > 5.0:
+		mode.told.emit({"m": "note", "text": "The players have nobody left. Place somebody for them before you go back, or they lose"})
+	_took_from[side] = battle.time()
+	return true
 
 
 ## Whether something in the mission names this group: a goal, a trigger, a talk. Then its loss may change the story.
@@ -81,6 +96,7 @@ func missing() -> Array:
 
 ## A new battle has begun.
 func begin() -> void:
+	_took_from = {}
 	_named_in = null
 	_rides = {}
 	_afterwards = {}
@@ -1263,6 +1279,8 @@ func act_remove(a: Dictionary) -> Dictionary:
 			_split_off[some.name] = n
 			hand.remove(by[n])
 			_leave(g, by[n])
+	for n in by:
+		_took_from.get_or_add(str(battle._groups[n].side), -INF)
 	_take_away(whole)
 	return _yes(text, undo + seats + led if not undo.is_empty() else [])
 

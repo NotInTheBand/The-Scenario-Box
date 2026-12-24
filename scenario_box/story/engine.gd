@@ -3597,6 +3597,8 @@ func live_events() -> Array:
 	for n in _order_of_events:
 		var one := {"event": n, "live": _is_live("events", n), "on": _m.events[n].on, "runs": _m.events[n].runs, "running": under_way.has(n),
 			"used": _m.events[n].runs >= _events_[n].most, "why": _why_deaf(n)}
+		if under_way.has(n):
+			one["at_step"] = int(under_way[n].stack[0].pc) if not under_way[n].stack.is_empty() else 0
 		if under_way.has(n) and under_way[n].wait != null:
 			one["waits"] = under_way[n].wait["for"]
 			if under_way[n].wait.has("until"):

@@ -346,3 +346,34 @@ func test_every_ready_made_one() -> void:
 	var many: Dictionary = quick.action({"when": quick.when_of("half", about.merged({"who": ["guards", "platoon"]}, true)), "do": [{"card": "x"}], "again": null, "who": ["guards", "platoon"]}, {})
 	same(many.actions.map(func(a): return a.event.when), [{"half": "guards"}, {"half": "platoon"}], "one each")
 	check(part("gods_eye/actions.gd").wrong(many) == "", "the mode takes it")
+
+
+# The host reads names and never numbers for a place, or a name that the game layer made up.
+func test_no_numbers_for_places() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var p: Dictionary = o[0].scenario().places.bridge
+	var inside := [p.at[0] + 1.0, p.at[1], 10]
+	var beside := [p.at[0] + p.get("radius", 0) + 40.0, p.at[1], 10]
+	var bridge: String = o[0]._title("places.bridge")
+	var said: Dictionary = act(o, {"a": "do", "steps": [{"fire": beside, "size": "medium"}]})
+	check(said.ok and said.text.contains("a place near " + bridge), str(said))
+	said = act(o, {"a": "do", "steps": [{"fire": inside, "size": "medium"}]})
+	check(said.ok and said.text.contains("on " + bridge), str(said))
+	said = act(o, {"a": "do", "steps": [{"fire": [9000.5, 9000, 10], "size": "medium"}]})
+	check(not said.ok or said.text.contains("the marked place"), str(said))
+	var about := {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": beside}
+	for id in quick.READY:
+		var draft: Dictionary = quick.ready_one(id, about)
+		for spot in quick.missing(draft):
+			var at: PackedStringArray = spot.split(".")
+			(draft.when if at[0] == "when" else draft.do[int(at[1])])[at[-1]] = {"called": "Flare", "say": "Hi"}.get(at[-1], beside)
+		var did := act(o, quick.action(draft, {}))
+		check(did.ok, id + ": " + str(did))
+		if not did.ok:
+			continue
+		var e: Dictionary = o[0].events()[did.made[0]]
+		var all := "%s: %s" % [e.when, e.then]
+		if OS.get_cmdline_user_args().has("show"):
+			print("%s  |  %s" % [all, did.text])
+		check(not all.contains("eye_") and not all.contains("eye ") and not all.contains("$") and RegEx.create_from_string("-?[0-9]+\\.?[0-9]*, -?[0-9]").search(all) == null, all)

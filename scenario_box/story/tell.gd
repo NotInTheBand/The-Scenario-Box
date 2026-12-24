@@ -56,6 +56,16 @@ func own_step(name: Variant) -> Dictionary:
 	return {}
 
 
+# The sentence of a step that comes with the Box. A mission may have one of its own by the same name.
+func _own_words(name: Variant) -> Variant:
+	var ready: Dictionary = own_step(name) if not own_steps.get(name) is Dictionary else {}
+	if ready.is_empty() and name is String:
+		var came: Variant = words.get("ready", {}).get("own_steps", {}).get(name)
+		if came is Dictionary and came.get("blanks") == own_steps[name].get("blanks"):
+			ready = came
+	return ready.get("sentence")
+
+
 ## Every field a word may have, with its kind: {"order": "group", "do": "order", "place": "place"}. The needed ones come first.
 ## What isn't built yet (`soon_fields`) is only there if this entry has it, so that it can be seen and taken out.
 func fields(word: String, part: String, entry := {}) -> Dictionary:
@@ -149,6 +159,9 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 		patterns = [_fitting(known.sentence_not, entry)] if known.has("sentence_not") else ["it isn't true that ", patterns[0]]
 	if part == "steps" and word == "order" and entry.get("do") is String and about(entry.do, "orders").has("sentence"):
 		patterns = [_fitting(about(entry.do, "orders").sentence, entry)]
+	var own_words: Variant = _own_words(entry.use) if part == "steps" and word == "use" else null
+	if own_words is String:
+		patterns = [own_words]
 	var kinds := fields(word, part, entry)
 	var bits := _bits(patterns, entry, spot, kinds, known, deep)
 	if part == "steps" and word == "order":
@@ -157,7 +170,7 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 		bits.append({"text": ", and wait until it's done"})
 		if entry.has("give_up"):
 			bits.append_array([{"text": ", at most "}, _blank("give_up", entry, spot, kinds, known)])
-	if part == "steps" and word == "use":
+	if part == "steps" and word == "use" and not own_words is String:
 		for key in kinds:
 			if key != "use":
 				bits.append_array([{"text": ", %s " % key.replace("_", " ")}, _blank(key, entry, spot, kinds, known)])
@@ -241,6 +254,9 @@ func shown(bit: Dictionary) -> String:
 
 
 func value_text(kind: String, value: Variant) -> String:
+	# A point on the ground, which only a change in a running battle has. Nobody wants to read numbers for it.
+	if kind == "place" and value is Array and value.size() > 1 and (value[0] is float or value[0] is int) and names.is_valid():
+		return str(names.call("point", value))
 	if value is Array:
 		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place"}.get(kind, kind), one)))
 	if value is Dictionary:

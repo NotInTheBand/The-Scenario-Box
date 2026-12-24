@@ -104,7 +104,7 @@ func _run() -> void:
 	for i in 100:
 		land.see_from(Vector3(i * 10, 30, 0), 0.9)
 	usec = Time.get_ticks_usec() - usec
-	_check("a frame costs little: %.2f ms" % (usec / 100000.0), usec / 100000.0 < 2.0)
+	_check("a frame costs little: %.2f ms" % (usec / 100000.0), usec / 100000.0 < 2.0 * maxf(load("res://dev/tests/pace.gd").slowness(), 1.0))
 	land.see_as_before()
 	_check("then everything is as the game had it", simple.call() == 0 and ground.water._stone_nodes.all(func(n): return n.lod_bias == 0.0))
 	_models(land, ground)

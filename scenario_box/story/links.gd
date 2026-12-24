@@ -66,7 +66,7 @@ func _what_steps_do(list: Variant, scenario: Dictionary, into: Dictionary, blank
 			value = blanks.get(value.substr(1), value)
 		if value is String:
 			match word:
-				"set", "add": into["value:" + value] = true
+				"set", "add", "countdown": into["value:" + value] = true
 				"start", "finish", "fail": into["goal:" + value] = true
 				"talk": into["talk:" + value] = true
 				"stage": into["stage:" + value] = true
@@ -100,7 +100,7 @@ func _what_is_asked(c: Variant, into: Dictionary, deep: int) -> void:
 			_what_is_asked(value, into, deep + 1)
 		elif value is String:
 			match key:
-				"value": into["value:" + value] = true
+				"value", "ran_out": into["value:" + value] = true
 				"started", "done", "failed": into["goal:" + value] = true
 				"said": into["talk:" + value] = true
 				"arrived", "gave_up": into["group:" + value] = true

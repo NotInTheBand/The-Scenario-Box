@@ -24,6 +24,7 @@ const PAUSE := 5.0               # seconds at each of them
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
+const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
@@ -32,6 +33,7 @@ var field
 var war
 var maps                         # maps.gd: new maps, what a map looks like, and loading one
 var land                         # land.gd: what the scenario changes on its map
+var supplies                      # supplies.gd: ammunition, and helping up the wounded
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var types                        # types.gd: the scenario's own unit types
@@ -69,7 +71,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var maps_script = load_part.call("game/maps.gd")
 	var watch_script = load_part.call("game/watch.gd")
 	var people_script = load_part.call("game/people.gd")
-	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script].all(func(x): return x is GDScript):
+	var supplies_script = load_part.call("game/supplies.gd")
+	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, supplies_script].all(func(x): return x is GDScript):
 		return false
 	field = field_script.new()
 	field.get_game = get_game
@@ -81,6 +84,9 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	noticing.counts = func(what, n): return group(n) if what == "group" else person(n)
 	noticing.by_vehicles = func(n): return _s.groups[n].get("counted_in") == "vehicles"
 	noticing.changed = func(i): _engine.hear({"m": "changed", "watch": i})
+	supplies = supplies_script.new()
+	supplies.setup(field)
+	noticing.is_low = func(men): return supplies.works and supplies.is_low(men)
 	people = people_script.new()
 	people.setup(field)
 	people.told = told.emit
@@ -130,7 +136,7 @@ func hear(message: Dictionary) -> void:
 			_start["pace"] = message.times
 			if _engine != null:
 				_engine.hear(message)
-		"answer", "skip", "seat":
+		"answer", "skip", "seat", "call":
 			if _engine != null and is_ == Is.RUNNING:
 				_engine.hear(message)
 
@@ -213,7 +219,8 @@ func _check() -> bool:
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 			_problem("This scenario changes its map, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
 			return false
-	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"]]:
+	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"],
+			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"]]:
 		lost = part[0].missing()
 		part[0].works = lost.is_empty()
 		if not lost.is_empty():
@@ -688,6 +695,12 @@ func _carry_out(message: Dictionary) -> void:
 			_done(id)
 		"protect", "kill", "surrender":
 			_change_person(id, message)
+		"resupply", "revive":
+			var men := _men_called(str(message.get("who", "")))
+			if supplies.works and (supplies.fill(men) if message.m == "resupply" else supplies.help_up(men)) > 0:
+				_done(id)
+			else:
+				_failed(id, "unknown", "Nobody of \"%s\" is there for that now." % str(message.get("who", "")))
 		"end":
 			_done(id)
 			_over(message)

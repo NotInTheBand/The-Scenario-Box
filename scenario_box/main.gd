@@ -619,6 +619,8 @@ func _said_online(message: Dictionary) -> bool:
 		match message.m:
 			"answer":
 				online.choose(int(message.ask), int(message.choice))
+			"call":
+				online.call_for(str(message.call))
 			"leave":
 				online.leave_match()
 			"put_back":

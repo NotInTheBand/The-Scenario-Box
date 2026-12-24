@@ -271,11 +271,11 @@ Noticed: at once.
 
 #### `low_ammo`
 
-**Not built yet.** The group has less than a quarter of its ammunition left.
+Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `low_ammo` | group | The group. |
+| `low_ammo` | who or list | A group, a side or a person. Of a side or list, one group is enough. |
 
 ```json
 {"low_ammo": "platoon"}
@@ -284,7 +284,7 @@ Noticed: at once.
 low_ammo("platoon")
 ```
 
-Noticed: at most 2 seconds late.
+Noticed: usually within a quarter of a second.
 
 ### People
 
@@ -399,6 +399,26 @@ played("medic")
 Noticed: at once.
 
 - **Not:** `played` to ask who leads the groups of an empty seat. **But:** That is said by `if_empty` of the seat.
+
+#### `called`
+
+Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `called` | text | What stands on the button, such as `"@well.smoke"`. |
+| `to`? | hearer | Who can press it. Left out: the players' side, and if people lead two sides, both. |
+
+```json
+{"called": "@well.smoke"}
+```
+```lua
+called("@well.smoke")
+```
+
+Noticed: within a quarter of a second.
+
+- **Not:** `called` in `wait_until` or `if`. **But:** An event of its own that begins with the call.
 
 #### `players`
 
@@ -518,6 +538,23 @@ waves >= 2
 Noticed: at once.
 
 - **Not:** An event on a switch being off, when it is off from the start. **But:** It would run at once. Use a second switch, or join it with something that happens later.
+
+#### `ran_out`
+
+The countdown of this number has reached 0. Not true before a countdown has begun, and not any more once it begins anew.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `ran_out` | value | The number that counts down. |
+
+```json
+{"ran_out": "time_left"}
+```
+```lua
+ran_out("time_left")
+```
+
+Noticed: within a quarter of a second.
 
 #### `is`
 
@@ -995,6 +1032,40 @@ Smoke on the place. Soldiers don't see through it.
 smoke("ridge")
 ```
 
+#### `show`
+
+Shows a number beside the goals until `hide`, and keeps it up to date.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `show` | value | The number, from `values`. |
+| `text` | text | What stands beside it, such as `"@well.time_left"`. |
+| `like`? | `number` or `time` (usually `"number"`) | `number` (the usual) or `time`, for seconds as minutes and seconds. |
+| `of`? | number (1 to 1000000) | How much it can be at most, for "3 of 12". |
+| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
+
+```json
+{"show": "time_left", "text": "@well.time_left", "like": "time"}
+```
+```lua
+show("time_left", "@well.time_left", "time")
+```
+
+#### `hide`
+
+Takes a number off the screen that `show` put there. It goes on counting.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `hide` | value | The number. |
+
+```json
+{"hide": "time_left"}
+```
+```lua
+hide("time_left")
+```
+
 ### Groups
 
 #### `send`
@@ -1194,6 +1265,36 @@ Changes how well this person is protected.
 protect("riker", "no")
 ```
 
+#### `resupply`
+
+Their men get all their ammunition, grenades and smoke back, wherever they are. Not for vehicles.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `resupply` | who | A group, a side or a person. |
+
+```json
+{"resupply": "platoon"}
+```
+```lua
+resupply("platoon")
+```
+
+#### `revive`
+
+Whoever of them lies badly wounded gets up again, as if a medic had helped. The dead stay dead.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `revive` | who | A group, a side or a person. |
+
+```json
+{"revive": "platoon"}
+```
+```lua
+revive("platoon")
+```
+
 #### `surrender`
 
 They give up. Does nothing for vehicles, and for a person who lies badly wounded.
@@ -1274,6 +1375,25 @@ fail("warn_hale")
 ```
 
 ### Switches
+
+#### `countdown`
+
+A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `countdown` | value | The number, from `values`. |
+| `for`? | time | Where it starts. Left out: at the number it has now. |
+| `on`? | yes no (usually `true`) | `false` stops it where it is, `true` lets it go on. |
+
+```json
+{"countdown": "time_left", "for": "5:00"}
+```
+```lua
+countdown("time_left", 300)
+```
+
+- **Not:** Waiting for the number with `value` and `"at_most": 0`. **But:** `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 
 #### `set`
 
@@ -1363,7 +1483,7 @@ What goes into a field.
 | places | A list of names of places: `["north", "south"]`. |
 | path | The name of a place that is a path. |
 | time | Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`. |
-| text | What players read. `"@bridge.title"` is looked up in `text/en.json`. |
+| text | What players read. `"@bridge.title"` is looked up in `text/en.json`. During the battle, `{waves}` in it becomes the number of that value, and `{time_left:time}` minutes and seconds. |
 | number | A number, or a sum such as `"=waves + 1"`. |
 | percent | A number from 0 to 100. |
 | yes no | `true` or `false`, without quotes. |
@@ -1665,6 +1785,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | talks | 500 |
 | lines in talk | 100 |
 | choices | 4 |
+| calls | 6 |
 | own step depth | 8 |
 | condition depth | 12 |
 | values | 300 |

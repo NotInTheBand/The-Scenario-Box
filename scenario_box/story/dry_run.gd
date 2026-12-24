@@ -5,7 +5,7 @@ extends RefCounted
 const STEP := 0.1
 const HEARD := 9.0         # seconds until they forget what a warning told them
 const UNDER_FIRE := 3.0
-const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at"]
+const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low"]
 
 var s := {}
 var units := {}
@@ -23,6 +23,7 @@ var _follows := {}          # group -> the moving place it holds
 var _watch := []            # what the engine wants to be told about
 var _watched_last := []
 var told := []              # {t, text}
+var _low := {}              # who is short of ammunition
 var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
@@ -78,7 +79,10 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		if words[0] in ["die", "wound"]:
 			if not people.has(x[words[0]]):
 				wrong.append(at + "There is no person called \"%s\" in this scenario." % str(x[words[0]]))
-		elif words[0] in ["capture", "shoot_at"]:
+		elif words[0] == "call":
+			if not JSON.stringify(s_.get("events", {}).get(x.call, {}).get("when")).contains("\"called\""):
+				wrong.append(at + "There is no event called \"%s\" that waits for a call." % str(x.call))
+		elif words[0] in ["capture", "shoot_at", "run_low"]:
 			if not people.has(x[words[0]]) and not s_.get("groups", {}).has(x[words[0]]):
 				wrong.append(at + "There is no group or person called \"%s\"." % str(x[words[0]]))
 			if x.has("for") and not is_time.call(x["for"]):
@@ -191,6 +195,8 @@ func watched(i: int):
 			return side_inside(q.who, q.place) if s.sides.has(q.who) and not s.groups.has(q.who) else inside(q.who, q.place)
 		"shot_at":
 			return [q.who, _group_of(q.who)].any(func(n): return _shot.get(n, -1.0) > t)
+		"low_ammo":
+			return [q.who, _group_of(q.who)].any(func(n): return _low.has(n))
 		"captured":
 			return captured.has(q.who)
 		"notices":
@@ -325,6 +331,11 @@ func _where(n: String) -> Array:
 
 
 func _happens(x: Dictionary) -> void:
+	if x.has("call"):
+		_tell("(the player calls: %s)" % x.call)
+		for seat in s.get("seats", {}):
+			engine.hear({"m": "call", "call": x.call, "seat": seat})
+		return
 	_fought = _fought or not x.has("put")
 	if x.has("die"):
 		if protected.has(x.die):
@@ -340,6 +351,10 @@ func _happens(x: Dictionary) -> void:
 		return
 	if x.has("capture"):
 		_gives_up(x.capture)
+		return
+	if x.has("run_low"):
+		_low[x.run_low] = true
+		_tell("(%s is running out of ammunition)" % x.run_low)
 		return
 	if x.has("shoot_at"):
 		_shot[x.shoot_at] = t + _seconds(x.get("for", "0:00")) + UNDER_FIRE
@@ -486,6 +501,18 @@ func _ordered(message: Dictionary, travel: float) -> void:
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't on the field." % message.who})
 				return
 			_falls(message.who, dead, "dies")
+		"resupply":
+			_tell("%s gets new ammunition" % message.who)
+			for one in _low.keys():
+				if message.who in [one, _group_of(one), s.groups.get(one, s.groups.get(_group_of(one), {})).get("side")]:
+					_low.erase(one)
+		"revive":
+			var up := wounded.keys().filter(func(p): return message.who in [p, _group_of(p), s.groups.get(_group_of(p), {}).get("side")])
+			_tell("%s: the wounded get up%s" % [message.who, " (%s)" % ", ".join(up) if not up.is_empty() else ""])
+			for p in up:
+				wounded.erase(p)
+				if groups.has(_group_of(p)):
+					groups[_group_of(p)].men += 1
 		"surrender":
 			if not _gives_up(message.who):
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" can't do that now." % message.who})
@@ -582,7 +609,8 @@ func _enemies_at(n: String, place: String) -> bool:
 
 # --- What a player would see
 
-func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
+func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
+	var words := func(text) -> String: return engine.filled(look_up.call(text), m.get("with", {}))
 	match m.m:
 		"stage":
 			_tell("Stage: %s" % m.stage)
@@ -602,6 +630,17 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 			if not now in _shown:
 				_shown.append(now)
 				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)])
+		"counter":
+			var now := [m.counter, m.state]
+			_shown = _shown.filter(func(x): return x[0] != m.counter or x[1] == m.state)
+			if not now in _shown:
+				_shown.append(now)
+				_tell("NUMBER%s %s" % [_for_whom(m), "%s: %s" % [words.call(m.text), str(m.have)] if m.state == "open" else m.counter + " isn't shown any more"])
+		"call":
+			var now := ["call " + m.call, m.state]
+			if m.state in ["ready", "gone"] and not now in _shown:
+				_shown.append(now)
+				_tell("CALL%s  %s" % [_for_whom(m), words.call(m.text) if m.state == "ready" else m.call + " is gone"])
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
 		"look":

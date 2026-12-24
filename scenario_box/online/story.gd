@@ -14,6 +14,8 @@ const KINDS := {
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
+	"call": {"call": "text", "state": "text", "text": "text", "until": "number", "left": "number"},
+	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
@@ -151,6 +153,9 @@ func hear(from: int, d: Dictionary) -> void:
 		"choice":
 			if _here.has(from) and _here[from].seat != "" and _is_number(d.get("ask")) and _is_number(d.get("choice")):
 				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
+		"call":
+			if _here.has(from) and _here[from].seat != "" and d.get("call") is String:
+				answer.emit({"m": "call", "call": d.call, "seat": _here[from].seat})
 
 
 ## The guest: in the battle now, or not sure whether everything came.
@@ -163,6 +168,11 @@ func choose(ask: int, choice: int) -> void:
 		post.call(host, {"m": "answer", "do": "choice", "ask": ask, "choice": choice})
 
 
+func call_for(what: String) -> void:
+	if host != 0:
+		post.call(host, {"m": "answer", "do": "call", "call": what})
+
+
 ## A message for the screens with only what they know, or {}.
 static func clean(x) -> Dictionary:
 	if not x is Dictionary or not x.get("m") is String or not KINDS.has(x.m):
@@ -172,6 +182,8 @@ static func clean(x) -> Dictionary:
 	for key in kinds:
 		if x.has(key) and _fits(x[key], kinds[key]):
 			out[key] = x[key].left(TEXT) if x[key] is String else x[key]
+	if x.has("with") and _fits(x["with"], "values"):         # for the names between { and } in any text
+		out["with"] = x["with"]
 	return out
 
 
@@ -189,6 +201,9 @@ static func _fits(v, kind: String) -> bool:
 			return v is Array and v.size() <= MOST_IN_A_LIST and v.all(func(t): return t is String and t.length() <= TEXT)
 		"names":
 			return v is Dictionary and v.size() <= MOST_IN_A_LIST and (v.keys() + v.values()).all(func(t): return t is String and t.length() <= TEXT)
+		"values":
+			return v is Dictionary and v.size() <= MOST_IN_A_LIST and v.keys().all(func(k): return k is String and k.length() <= 48) \
+				and v.values().all(func(n): return _is_number(n) or n is bool or n is String and n.length() <= 48)
 		"losses":
 			return v is Dictionary and v.size() <= 8 and v.keys().all(func(k): return k is String) \
 				and v.values().all(func(side): return side is Dictionary and side.size() <= 4 and side.values().all(func(n): return _is_number(n)))

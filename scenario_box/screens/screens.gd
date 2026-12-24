@@ -270,6 +270,9 @@ func begin_scenario(play: Dictionary) -> void:
 	_eye.look = look
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
+	_eye.grown.connect(func(high: float) -> void:
+		if _talk != null:
+			_talk.below = high)
 	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
@@ -431,7 +434,6 @@ func show(message: Dictionary) -> bool:
 		"look":
 			_look_there(message)
 		"trouble":
-			_talk.below = _eye.high
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
 			_eye.show_sign(message.get("on") == true)

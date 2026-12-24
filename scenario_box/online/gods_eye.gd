@@ -19,8 +19,9 @@ var name_of := Callable()            # (id) -> name
 
 var _on := false                     # the host is in there now
 var _used := false
+var _ever := false                   # the others have heard of it in this battle
 var _written := {}                   # places and people as everybody has them in their file
-var _next := 0.0
+var _due := {}                       # id -> seconds until the next look at whom they can't lead
 var _told := {}                      # id -> the last list of units they can't lead
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
@@ -36,8 +37,9 @@ func begin(scenario: Dictionary) -> void:
 func end() -> void:
 	_on = false
 	_used = false
+	_ever = false
 	_written = {}
-	_next = 0.0
+	_due = {}
 	_told = {}
 	_full = {}
 	_said = 0.0
@@ -52,6 +54,7 @@ func showed(on: bool, used: bool) -> void:
 		return
 	_on = on
 	_used = used
+	_ever = true
 	if story.tells():
 		story.pass_on(_sign())
 
@@ -62,8 +65,9 @@ func _sign() -> Dictionary:
 
 ## What belongs to the whole picture for somebody who has just come in.
 func whole(id: int) -> Array:
-	_told.erase(id)                      # they get their list anew with the next tick
-	return [_sign()] if _on or _used else []
+	_told.erase(id)                      # they get their list anew, with the next tick
+	_due.erase(id)
+	return [_sign()] if _ever else []
 
 
 ## `here`: id -> seat of everybody in the battle.
@@ -73,25 +77,33 @@ func tick_host(seconds: float, here: Dictionary) -> void:
 			_full.erase(id)
 	for id in here:
 		_full[id] = _full.get(id, 0.0) + seconds if story.waiting(id) > 0 else 0.0
-	_next -= seconds
-	if _next > 0.0 or not battle.has_method("not_theirs"):
+	if not battle.has_method("not_theirs"):
 		return
-	_next = REINS_EVERY
-	for id in _told.keys():
+	for id in _due.keys():
 		if not here.has(id):
+			_due.erase(id)
 			_told.erase(id)
+	# Going through 500 men and vehicles takes half a millisecond, so only one player gets their turn in a frame.
+	var turn := 0
 	for id in here:
-		var list: Dictionary = battle.not_theirs(here[id])
-		var message := {"m": "reins", "men": in_short(list.get("men", [])), "vehicles": in_short(list.get("vehicles", []))}
-		# Nobody has to hear of an empty list who never had another.
-		if message != _told.get(id, {"m": "reins", "men": "", "vehicles": ""}):
-			story.tell(id, message)
-			_told[id] = message
+		_due[id] = _due.get(id, 0.0) - seconds
+		if _due[id] <= 0.0 and (turn == 0 or _due[id] < _due[turn]):
+			turn = id
+	if turn == 0:
+		return
+	_due[turn] = REINS_EVERY
+	var list: Dictionary = battle.not_theirs(here[turn])
+	var message := {"m": "reins", "men": in_short(list.get("men", [])), "vehicles": in_short(list.get("vehicles", []))}
+	# Nobody has to hear of an empty list who never had another.
+	if message != _told.get(turn, {"m": "reins", "men": "", "vehicles": ""}):
+		story.tell(turn, message)
+		_told[turn] = message
 
 
 ## Who may lead what isn't what it was. Several changes at once make one list.
 func look_soon() -> void:
-	_next = minf(_next, 0.1)
+	for id in _due:
+		_due[id] = minf(_due[id], 0.1)
 
 
 ## What the others don't have in their file is put into the message itself: where a place is, and who speaks.

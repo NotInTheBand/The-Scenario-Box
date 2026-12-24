@@ -1,0 +1,311 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@house_call.title",
+  "about": "@house_call.about",
+  "minutes": 13,
+  "tried_with": [],
+  "needs": [],
+  "note": "Comes after The Last Truck if the doctor was left behind. The land is drawn, so the map code only gives its season and size.",
+  "map": {
+    "code": "W1-0C2T-R0H0W1-F-BH",
+    "buildings": {
+      "school": { "kind": "block", "at": [150, -110], "sections": 2, "facing": 180, "floors": 2, "seed": 4 },
+      "coach_house": { "kind": "barn", "at": [190, -86], "size": [12, 7.5], "facing": 180 }
+    },
+    "country": {
+      "towns": { "orsa": { "kind": "town", "at": [0, 0], "radius": 64, "name": "Orsa", "seed": 21 } },
+      "roads": {
+        "main_road": { "points": [[-620, 0], [-300, 10], [0, 0], [300, 0], [620, -10]] },
+        "north_road": { "points": [[0, 0], [-10, -150], [-10, -300], [10, -620]] },
+        "school_road": { "points": [[165, 0], [158, -62], [90, -75], [-10, -150]] }
+      },
+      "rivers": {},
+      "woods": {
+        "west_wood": { "outline": [[-410, 96], [-258, 90], [-250, 200], [-398, 210]], "density": 70 },
+        "north_wood": { "outline": [[-255, -319], [-93, -325], [-85, -205], [-243, -195]], "density": 70 },
+        "east_wood": { "outline": [[335, -259], [497, -265], [505, -125], [347, -115]], "density": 70 },
+        "south_wood": { "outline": [[75, 201], [257, 195], [265, 315], [87, 325]], "density": 70 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-430, 10], "side": "west" }, "east_start": { "at": [480, 0], "side": "east" } }
+    },
+    "game": "0.1.261"
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
+  "people": {
+    "brandt": {
+      "name": "@house_call.person.brandt",
+      "side": "west",
+      "soldier": true,
+      "class": "doctor",
+      "protected": "full",
+      "if_dead": "protected",
+      "sign": "own_side"
+    },
+    "hauke": { "name": "@house_call.person.hauke", "side": "east" }
+  },
+  "unit_types": { "doctor": { "from": "rifles", "name": "@house_call.unit.doctor", "men": ["medic"], "uniform": 5 } },
+  "places": {
+    "start": { "at": [-400, 50], "radius": 35 },
+    "road_west": { "at": [-430, 6], "radius": 35 },
+    "orsa": { "at": [0, 0], "radius": 64 },
+    "school": { "at": [150, -78], "radius": 35 },
+    "school_yard": { "at": [120, -70], "radius": 18 },
+    "crossing": { "at": [-150, 5], "radius": 35 },
+    "round": { "path": [[60, 30], [110, -50], [90, -150], [0, -140], [-60, -90]] },
+    "east_road": { "at": [490, -4], "radius": 30 },
+    "north_road": { "at": [5, -480], "radius": 30 },
+    "truck_in": { "path": [[-430, 6], [-300, 10], [-150, 5]] },
+    "truck_to_school": { "path": [[-150, 5], [0, 0], [163, 0], [157, -58], [122, -70]] },
+    "truck_out": { "path": [[122, -70], [157, -58], [163, 0], [0, 0], [-150, 5], [-300, 10], [-430, 6]] }
+  },
+  "lists": { "lantern": ["rifles_1", "rifles_2", "gunners", "sappers"] },
+  "groups": {
+    "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["reyk"], "seat": "platoon" },
+    "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start", "people": ["lind"], "seat": "platoon" },
+    "sappers": { "side": "west", "units": ["engineers:6"], "at": "start", "people": ["sima"], "seat": "platoon", "waits": true },
+    "ambulance": { "side": "west", "units": ["truck"], "at": "road_west", "owner": "story" },
+    "doctor": { "side": "west", "units": [], "at": "school_yard", "people": ["brandt"], "owner": "frozen", "seat": "platoon" },
+    "village_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "orsa", "order": { "do": "hold", "place": "orsa" } },
+    "patrol": { "side": "east", "units": ["rifles:4"], "at": "round", "order": { "do": "patrol", "along": "round" } },
+    "school_guard": { "side": "east", "units": ["rifles:5"], "at": "school", "order": { "do": "hold", "place": "school" } },
+    "pursuit": {
+      "side": "east",
+      "units": ["apc", "rifles"],
+      "at": "east_road",
+      "waits": true,
+      "order": { "do": "move", "place": "school" }
+    },
+    "pursuit_2": {
+      "side": "east",
+      "units": ["rifles", "rifles:5"],
+      "at": "north_road",
+      "waits": true,
+      "order": { "do": "move", "place": "crossing" }
+    }
+  },
+  "values": {
+    "stay": { "type": "switch", "start": false },
+    "rush": { "type": "switch", "start": false },
+    "rolling": { "type": "switch", "start": false },
+    "open_road": { "type": "switch", "start": false }
+  },
+  "goals": {
+    "clear_way": { "do": "story", "text": "@house_call.goal.clear_way" },
+    "find_doctor": { "do": "story", "text": "@house_call.goal.find_doctor" },
+    "give_time": { "do": "story", "waits": true, "optional": true, "text": "@house_call.goal.give_time" },
+    "bring_out": { "do": "story", "waits": true, "text": "@house_call.goal.bring_out" },
+    "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@house_call.goal.keep_reyk" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "as_agreed": { "result": "won", "title": "@house_call.end.as_agreed.title", "text": "@house_call.end.as_agreed" },
+    "in_a_hurry": { "result": "won", "title": "@house_call.end.in_a_hurry.title", "text": "@house_call.end.in_a_hurry" }
+  },
+  "briefing": [
+    { "say": "@house_call.brief.1", "who": "voss", "look": "school", "if": { "value": "voice", "equals": "free" } },
+    { "say": "@house_call.brief.2", "who": "voss", "look": "school", "if": { "value": "voice", "equals": "taken" } },
+    { "say": "@house_call.brief.3", "who": "voss", "look": "orsa" },
+    { "say": "@house_call.brief.4", "who": "reyk" },
+    { "draw": "arrow", "from": "start", "to": "orsa", "ink": "blue" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@house_call.opening.1", "by": "radio" },
+        { "who": "reyk", "say": "@house_call.opening.2", "by": "radio" },
+        { "who": "lind", "say": "@house_call.opening.3", "by": "radio" }
+      ]
+    },
+    "contact": { "kind": "battle", "lines": [{ "who": "lind", "say": "@house_call.contact.1", "by": "radio" }] },
+    "village_clear": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@house_call.village_clear.1", "by": "radio" },
+        { "who": "voss", "say": "@house_call.village_clear.2", "by": "radio" }
+      ]
+    },
+    "found": {
+      "kind": "story",
+      "lines": [
+        { "who": "brandt", "say": "@house_call.found.1", "by": "near" },
+        { "who": "reyk", "say": "@house_call.found.2", "by": "near" },
+        { "who": "brandt", "say": "@house_call.found.3", "by": "near" },
+        { "who": "voss", "say": "@house_call.found.4", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "@house_call.found.ask",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          { "say": "@house_call.found.answer_1", "set": { "stay": true } },
+          { "say": "@house_call.found.answer_2", "set": { "rush": true }, "otherwise": true }
+        ]
+      }
+    },
+    "stay": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@house_call.stay.1", "by": "near" },
+        { "who": "brandt", "say": "@house_call.stay.2", "by": "near" }
+      ]
+    },
+    "rush": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@house_call.rush.1", "by": "near" },
+        { "who": "brandt", "say": "@house_call.rush.2", "by": "near" }
+      ]
+    },
+    "they_come": { "kind": "battle", "lines": [{ "who": "lind", "say": "@house_call.they_come.1", "by": "radio" }] },
+    "hauke": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@house_call.hauke.1", "by": "radio" },
+        { "who": "brandt", "say": "@house_call.hauke.2", "by": "near" },
+        { "who": "hauke", "say": "@house_call.hauke.3", "by": "radio" },
+        { "who": "voss", "say": "@house_call.hauke.4", "by": "radio" },
+        { "who": "reyk", "say": "@house_call.hauke.5", "by": "radio" }
+      ]
+    },
+    "loaded": { "kind": "story", "lines": [{ "who": "lind", "say": "@house_call.loaded.1", "by": "radio" }] },
+    "no_ambush": {
+      "kind": "story",
+      "lines": [
+        { "who": "lind", "say": "@house_call.no_ambush.1", "by": "radio" },
+        { "who": "reyk", "say": "@house_call.no_ambush.2", "by": "radio" }
+      ]
+    },
+    "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@house_call.reyk_down.1", "by": "radio" }] }
+  },
+  "events": {
+    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "opening": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "card": "@house_call.title", "sub": "@house_call.opening.sub" },
+        { "order": "ambulance", "do": "move", "along": "truck_in" },
+        { "talk": "opening" }
+      ]
+    },
+    "contact": {
+      "when": { "any": [{ "notices": "east", "what": "west", "at_least": 2 }, { "shot_at": "lantern" }] },
+      "do": [{ "talk": "contact" }]
+    },
+    "village_clear": {
+      "when": { "all": [{ "half": "village_guard" }, { "men": "village_guard", "at_most": 4 }] },
+      "stays_true": "0:05",
+      "do": [
+        { "set": "open_road", "to": true },
+        { "finish": "clear_way" },
+        { "talk": "village_clear", "meanwhile": true },
+        { "order": "ambulance", "do": "move", "along": "truck_to_school" }
+      ]
+    },
+    "doctor_found": {
+      "when": { "all": [{ "enters": "school", "who": "lantern" }, { "half": "school_guard" }] },
+      "stays_true": "0:04",
+      "do": [{ "finish": "find_doctor" }, { "talk": "found" }]
+    },
+    "they_stay": {
+      "when": { "value": "stay" },
+      "do": [
+        { "start": "give_time" },
+        { "talk": "stay" },
+        { "wait": "0:20" },
+        { "send": "pursuit" },
+        { "send": "pursuit_2" },
+        { "talk": "they_come" },
+        { "owner": "pursuit", "to": "ai", "place": "school" },
+        { "owner": "pursuit_2", "to": "ai", "place": "school" },
+        { "wait": "2:30" },
+        { "finish": "give_time" },
+        {
+          "each": ["pursuit", "pursuit_2"],
+          "as": "g",
+          "do": [{ "owner": "$g", "to": "story" }, { "order": "$g", "do": "withdraw", "place": "east_road" }],
+          "note": "Captain Hauke keeps his word: his men stop where they are"
+        },
+        { "talk": "hauke" },
+        { "set": "truce", "to": true },
+        { "set": "maren_awake", "to": true },
+        { "set": "rolling", "to": true }
+      ]
+    },
+    "they_rush": {
+      "when": { "value": "rush" },
+      "do": [
+        { "set": "truce", "to": false },
+        { "set": "maren_awake", "to": false },
+        { "talk": "rush" },
+        { "set": "rolling", "to": true },
+        { "wait": "0:15" },
+        { "send": "pursuit" },
+        { "send": "pursuit_2" },
+        { "talk": "they_come" },
+        { "owner": "pursuit", "to": "ai", "place": "school" },
+        { "owner": "pursuit_2", "to": "ai", "place": "crossing" }
+      ]
+    },
+    "load_up": {
+      "when": { "value": "rolling" },
+      "do": [
+        {
+          "if": { "not": { "value": "open_road" } },
+          "then": [
+            { "set": "open_road", "to": true },
+            { "finish": "clear_way" },
+            { "order": "ambulance", "do": "move", "along": "truck_to_school" }
+          ]
+        },
+        { "start": "bring_out" },
+        { "wait_until": { "enters": "school_yard", "who": "ambulance" }, "give_up": "2:00" },
+        { "owner": "doctor", "to": "story" },
+        { "order": "doctor", "do": "ride", "vehicle": "ambulance", "and_wait": true, "give_up": "0:40" },
+        { "talk": "loaded", "meanwhile": true },
+        { "order": "ambulance", "do": "move", "along": "truck_out" },
+        { "if": { "value": "truce" }, "then": [{ "wait": "0:20" }, { "talk": "no_ambush" }] }
+      ]
+    },
+    "home": {
+      "when": {
+        "all": [
+          { "started": "bring_out" },
+          { "after": "0:40", "since": "load_up" },
+          { "enters": "road_west", "who": "ambulance" }
+        ]
+      },
+      "do": [
+        { "finish": "bring_out" },
+        { "set": "doctor", "to": "rescued" },
+        { "if": { "value": "truce" }, "then": [{ "end": "as_agreed" }], "else": [{ "end": "in_a_hurry" }] }
+      ]
+    },
+    "truck_lost": { "when": { "gone": "ambulance" }, "do": [{ "end": "lost", "why": "@house_call.truck_lost" }] },
+    "platoon_lost": {
+      "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "rolling" } }] },
+      "stays_true": "0:05",
+      "do": [{ "end": "lost", "why": "@house_call.platoon_lost" }]
+    },
+    "school_lost": {
+      "when": {
+        "all": [
+          { "value": "stay" },
+          { "not": { "value": "rolling" } },
+          { "enters": "school", "who": "east", "at_least": 4 },
+          { "not": { "enters": "school", "who": "lantern" } }
+        ]
+      },
+      "stays_true": "0:30",
+      "do": [{ "end": "lost", "why": "@house_call.school_lost" }],
+      "note": "Dr. Brandt is in there as well, so \"holds\" would never come true"
+    },
+    "too_late": { "when": { "after": "25:00" }, "do": [{ "end": "lost", "why": "@house_call.too_late" }] },
+    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+  }
+}

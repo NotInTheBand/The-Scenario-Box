@@ -94,7 +94,7 @@ func _fill_words() -> void:
 	if led.size() > 1:
 		for side in led:
 			who.append([side, kit.side_name(str(side))])
-	if seats.size() > 1:
+	if seats.values().filter(func(s: Dictionary) -> bool: return s.get("here", true)).size() > 1:
 		for s in seats:
 			if seats[s].get("here", true):
 				who.append([s, look.plain(seats[s].get("title", s), 24)])
@@ -161,6 +161,8 @@ func _fill_goals(goals: Dictionary) -> void:
 	_goals.add_child(look.group(look.say("eye.goals")))
 	for g in goals:
 		var state := str(goals[g][1])
+		if state == "gone":
+			continue
 		_goals.add_child(look.paragraph(goals[g][0], 3, 14, look.INK if state == "open" else look.SOFT, 520))
 		var row: HFlowContainer = look.flow(5)
 		_goals.add_child(row)
@@ -205,7 +207,7 @@ func _add_goal_line(written: String, writing: bool) -> void:
 	var add := func(_text := "") -> void:
 		var words: String = _new_goal.text.strip_edges()
 		if words != "":
-			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "kind": "story"}})
+			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "do": "story"}})
 			_new_goal.clear()
 			b.disabled = true
 	_new_goal.text_changed.connect(func(t: String) -> void: b.disabled = t.strip_edges() == "")
@@ -243,7 +245,7 @@ func _fill_log(all) -> void:
 	_log.add_child(look.group(look.say("eye.log")))
 	now.reverse()
 	for x in now:
-		_log.add_child(look.paragraph("%s  %s" % [look.clock(float(x.get("t", 0.0))), look.plain(x.get("text", ""), 120)], 2, 13, look.SOFT))
+		_log.add_child(look.paragraph("%s  %s" % [look.clock(float(x.get("t", 0.0))), kit.told(str(x.get("text", "")))], 2, 13, look.SOFT))
 
 
 # What was built here can become a scenario of the host's own.

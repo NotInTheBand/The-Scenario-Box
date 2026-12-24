@@ -19,6 +19,7 @@ var eye: Node              # Gods Eye View: the host changes the running battle
 var eye_screen: Node       # its screen
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var manager: RefCounted    # the line to our mod manager, which may not be there
+var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
 
 var _parts := {}
@@ -62,6 +63,7 @@ func _mod_init(the_api) -> void:
 	editor.closed.connect(_open_page)
 	walk.told.connect(_walk_told)
 	battle.maps.told.connect(editor.hear)
+	battle.maps.seen.connect(_keep_copy)
 	add_child(editor)
 	_add_eye()
 	_add_eye_card()
@@ -92,7 +94,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd"]:
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -105,6 +107,7 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	atlas = _part("format/atlas.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
 	settings.open()
@@ -206,6 +209,8 @@ func _add_eye() -> void:
 		eye.rights.online = online
 	eye.log_line.connect(api.log_info)
 	online.watch(eye)
+	online.eye.not_yours.connect(func() -> void: screens.tell(screens.look.say("eye.not_yours")))
+	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return
@@ -213,6 +218,8 @@ func _add_eye() -> void:
 	add_child(eye_screen)
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
+	eye_screen.covers_goals.connect(screens.cover_goals)
+	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(eye_screen.show_message)
 
 
@@ -234,7 +241,7 @@ func _show_eye_card() -> void:
 	eye_card.show_state(eye.skirmish.look())
 
 
-# The key the player chose, or else the first one that no other mod has asked DefiladeSE for.
+# The key the player chose, or else the first one that no other mod has asked DefiladeSE for. Never F6, which answers questions.
 func _eye_key() -> String:
 	var chosen: String = settings.value("eye_key")
 	if chosen != "auto":
@@ -244,7 +251,7 @@ func _eye_key() -> String:
 	for x in all if all is Array else []:
 		if x is Dictionary and x.get("mod_id") != api.mod_id:
 			taken.append(OS.get_keycode_string(int(x.get("keycode", 0))))
-	for n in ["F7", "F6", "Home", "Insert", "F10", "F5"]:
+	for n in ["F7", "Home", "Insert", "F10", "F5"]:
 		if not n in taken:
 			return n
 	return "F7"
@@ -476,10 +483,18 @@ func _edit_said(message: Dictionary) -> void:
 		"play":
 			_play_from_editor(message)
 		"walk":
-			walk.use(editor.edits())
+			walk.use(editor.edits(), editor.stage())
 			walk.hear(message)
 		_:
 			walk.hear(message)
+
+
+# The World Editor opens the same map without the game (docs/world-editor.md). A copy that can't be written costs nothing here.
+func _keep_copy(map: Dictionary, survey: Dictionary) -> void:
+	if atlas.map_data == null:
+		atlas.setup(editor.map_data())
+		atlas.sign(str(api.load_json("mod.json", {}).get("version", "")), battle.maps.version())
+	atlas.keep(map, survey)
 
 
 # The maker tries what they have open, saved or not. The editor waits behind the battle, so that everything in it is as they

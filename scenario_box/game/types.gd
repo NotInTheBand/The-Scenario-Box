@@ -169,6 +169,12 @@ func _then(man, with: Dictionary) -> void:
 	if with.has("rockets") and cls.rockets > 0:
 		cls.rockets = int(with.rockets)
 		man.rockets = cls.rockets
+	_senses(man, with)
+
+
+# What the game works out anew after a promotion, so it's set again now and then.
+func _senses(man, with: Dictionary) -> void:
+	var cls = man.cls
 	var values := {}
 	if with.has("sight"):
 		values["sight_range"] = cls.sight_range * _times(with.sight)
@@ -182,6 +188,30 @@ func _then(man, with: Dictionary) -> void:
 	if not values.is_empty():
 		_kept.append({"man": man, "cls": cls, "values": values})
 		_set_again(_kept.back())
+
+
+## How experienced a man or the crew of a vehicle is, as in SKILLS. "" if that can't be told or changed, as with special forces.
+func skill_of(u) -> String:
+	var record = _record_of(u)
+	return SKILLS[clampi(int(record.grade), 0, SKILLS.size() - 1)] if record != null and record.get("sf") != true else ""
+
+
+func _record_of(u):
+	if field.is_man(u):
+		return u.record
+	var crew: Array = Array(u.crew.records).filter(func(r): return r != null) if is_instance_valid(u.crew) else []
+	return crew[0] if not crew.is_empty() else null
+
+
+## Another skill for somebody who is in the battle already. What their type says about their senses counts from there.
+func set_skill(u, skill: String) -> void:
+	if not field.is_man(u):
+		return _vehicle(u, {"skill": skill})
+	_skill(u, skill, false)
+	_kept = _kept.filter(func(k): return k.man != u)
+	var type = of(u)
+	if type != null:
+		_senses(u, type.with)
 
 
 static func _times(percent) -> float:

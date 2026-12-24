@@ -322,6 +322,7 @@ func _scenario(n: String) -> void:
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
+	_town_names(map)
 	_remember = {}
 	var campaigns := 0
 	for c in r.campaigns.values():
@@ -1628,8 +1629,13 @@ func _step(at: String, step) -> void:
 		_sent(value, step, at)
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
-	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
+	if word == "owner" and step.get("to") is String and step.to == "player" and not step.has("seat") and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
 		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
+	if word == "owner" and step.has("seat"):
+		if not _is(step.get("to"), "player"):
+			_say("error", at + ".seat", "Only \"player\" goes with \"seat\".")
+		elif value is String and step.seat is String and _part("groups").has(value) and _part("seats").has(step.seat) and not _is(_entry(_part("seats"), step.seat).get("side"), _entry(_part("groups"), value).get("side")):
+			_say("error", at + ".seat", "This seat is on another side.")
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
 
@@ -2435,6 +2441,18 @@ func _say(level: String, at: String, text: String, near := "") -> void:
 	r.say(level, _file, at, text, near)
 	if r.found.size() > before and at.contains("["):       # the same way of naming a spot as in script.gd
 		r.found.back()["spot"] = at.replace("[", ".").replace("]", "")
+
+
+# Town names are the only texts on a map, and map_check.gd doesn't know the pack's texts.
+func _town_names(map: Dictionary) -> void:
+	var country = map.get("country")
+	var towns = country.get("towns") if country is Dictionary else null
+	if not towns is Dictionary or towns.size() > r.limit("towns", 25):
+		return
+	for id in towns:
+		var town = towns[id]
+		if town is Dictionary and town.get("name") is String and town.name.begins_with("@"):
+			_text("map.country.towns.%s.name" % str(id).left(60), town.name)
 
 
 # What map_check.gd found. It keeps the id and the spot, so that the editor can show it on the map.

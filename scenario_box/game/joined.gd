@@ -1,13 +1,14 @@
 extends Node
 ## A battle on somebody else's computer, seen from here: into the host's match by the game's own way, and out again.
 ## The game brings the map, the units and what they do. Of ours there are only a drawn map, which has to be the same on
-## both sides, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
+## both sides, the fog of war, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
 
 signal told(message: Dictionary)     # as from battle.gd: loading, in, left, problem
 signal log_line(text: String)
 
 const MOST := 1000                   # people with a sign. The host is another computer, so there is an end to it
 const NEEDS := {"units/veterancy.gd": ["book"]}    # for the names above people. Without it there are none
+const FOG_NEEDS := {"ui/fog_of_war.gd": ["setup", "reveal_all", "show_markers"], "ui/fog_shroud.gd": ["setup", "reveal_all"]}
 
 enum Is { IDLE, GOING, IN }
 const PATIENCE := 240.0              # seconds until going in counts as failed. The other computers build the map, too
@@ -21,6 +22,7 @@ var is_ := Is.IDLE
 var _wait := 0.0
 var _soldiers := {}                   # person -> the number the game gave this man on every computer
 var _finds := false
+var _fog := false                     # the scenario has fog of war. Each computer draws its own, for the side of its player
 
 
 func _ready() -> void:
@@ -35,6 +37,10 @@ func go(scenario: Dictionary, say: Callable) -> void:
 		return _no("A match can only be joined from the main menu.")
 	if not war.remember():
 		return _no("Your saved war couldn't be copied first, so nothing was started.")
+	_fog = scenario.get("needs") is Array and "fog" in scenario.needs
+	if _fog and not field.missing(FOG_NEEDS, {}, []).is_empty():
+		# Without it this player would see everything, and the others wouldn't.
+		return _no("This scenario needs fog of war, and this version of Defilade has changed, so The Scenario Box can't draw it. An update of the mod is needed.")
 	var why: String = maps.begin(scenario, say)
 	if why != "":
 		return _no(why)
@@ -51,6 +57,8 @@ func go(scenario: Dictionary, say: Callable) -> void:
 
 func leave() -> void:
 	if is_ != Is.IDLE:
+		if _fog and is_ == Is.IN:
+			field.fog_off()
 		field.leave()
 		_over()
 
@@ -79,6 +87,8 @@ func _process(seconds: float) -> void:
 		if lobby.is_in():
 			is_ = Is.IN
 			field.hide_tools()
+			if _fog:
+				field.fog_on()
 			# On other land than the host's, the game itself says so and doesn't let anybody in.
 			if not maps.end():
 				log_line.emit("The drawn land of this map wasn't built here.")

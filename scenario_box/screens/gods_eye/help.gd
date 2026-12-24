@@ -3,7 +3,7 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "search", "hide", "pause", "enter", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "hide", "pause", "enter", "back"]
 
 var kit: RefCounted
 
@@ -67,7 +67,7 @@ class First extends PanelContainer:
 		sheet.add_child(all)
 		var head: HBoxContainer = look.row(24)
 		all.add_child(head)
-		var title: Label = look.label(look.say("eye.first.title"), 16, look.INK, 660)
+		var title: Label = look.paragraph(look.say("eye.first.title"), 2, 16, look.INK, 660)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(title)
@@ -92,6 +92,10 @@ class First extends PanelContainer:
 			elif _from.distance_to(Vector2(at[0], at[1])) > 40.0:
 				_tick("look")
 
+	# Everything but the way back, which takes this screen with it.
+	func nearly() -> bool:
+		return _did.size() == STEPS.size() - 1
+
 	func _tick(step: String) -> void:
 		if not _did.has(step):
 			_did[step] = true
@@ -105,5 +109,7 @@ class First extends PanelContainer:
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-			row.add_child(look.label(look.say("eye.first." + step, {"key": kit.key}), 14, look.SOFT if _did.has(step) else look.INK))
+			var words: Label = look.paragraph(look.say("eye.first." + step, {"key": kit.key}), 3, 14, look.SOFT if _did.has(step) else look.INK)
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(words)
 			_rows.add_child(row)

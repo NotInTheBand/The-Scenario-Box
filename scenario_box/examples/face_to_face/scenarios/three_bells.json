@@ -1,0 +1,463 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@bells.title",
+  "about": "@bells.about",
+  "minutes": 15,
+  "tried_with": [],
+  "needs": ["fog"],
+  "note": "Even sides, up to three against three. Roads and woods are the same for both sides, turned by half a circle. Only the houses may stand differently. New men come after 3:30 and 7:00. A role without a player goes to another player of the same side.",
+  "map": {
+    "code": "W1-0C3T-R1H1W1-F-C89",
+    "game": "0.1.261",
+    "works": {},
+    "country": {
+      "towns": {
+        "church_town": { "kind": "town", "at": [0, 0], "radius": 64, "name": "@place.trinity", "seed": 51 },
+        "mill_town": { "kind": "town", "at": [0, -320], "radius": 45, "name": "@place.trinity_mill", "seed": 52 },
+        "quarry_town": { "kind": "town", "at": [0, 320], "radius": 45, "name": "@place.trinity_quarry", "seed": 52 }
+      },
+      "roads": {
+        "west_road": { "points": [[-640, 0], [-430, 0], [-200, 8], [0, 0]] },
+        "east_road": { "points": [[640, 0], [430, 0], [200, -8], [0, 0]] },
+        "mill_road": { "points": [[0, 0], [14, -160], [0, -320]] },
+        "quarry_road": { "points": [[0, 0], [-14, 160], [0, 320]] },
+        "west_mill_road": { "points": [[-430, 0], [-300, -190], [0, -320]] },
+        "east_quarry_road": { "points": [[430, 0], [300, 190], [0, 320]] },
+        "west_quarry_road": { "points": [[-430, 0], [-290, 200], [0, 320]] },
+        "east_mill_road": { "points": [[430, 0], [290, -200], [0, -320]] }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "wood_1": {
+          "outline": [[-231.2, -129.2], [-190.5, -140], [-141, -134.6], [-130, -95], [-143.2, -57.2], [-185, -50], [-240, -68]],
+          "density": 70
+        },
+        "wood_2": {
+          "outline": [[138.8, 60.8], [179.5, 50], [229, 55.4], [240, 95], [226.8, 132.8], [185, 140], [130, 122]],
+          "density": 70
+        },
+        "wood_3": {
+          "outline": [[-231.2, 70.8], [-190.5, 60], [-141, 65.4], [-130, 105], [-143.2, 142.8], [-185, 150], [-240, 132]],
+          "density": 60
+        },
+        "wood_4": {
+          "outline": [[138.8, -139.2], [179.5, -150], [229, -144.6], [240, -105], [226.8, -67.2], [185, -60], [130, -78]],
+          "density": 60
+        },
+        "wood_5": {
+          "outline": [[-182.8, -429.2], [-149.5, -440], [-109, -434.6], [-100, -395], [-110.8, -357.2], [-145, -350], [-190, -368]],
+          "density": 60
+        },
+        "wood_6": {
+          "outline": [[107.2, 360.8], [140.5, 350], [181, 355.4], [190, 395], [179.2, 432.8], [145, 440], [100, 422]],
+          "density": 60
+        },
+        "wood_7": {
+          "outline": [[-182.8, 360.8], [-149.5, 350], [-109, 355.4], [-100, 395], [-110.8, 432.8], [-145, 440], [-190, 422]],
+          "density": 60
+        },
+        "wood_8": {
+          "outline": [[107.2, -429.2], [140.5, -440], [181, -434.6], [190, -395], [179.2, -357.2], [145, -350], [100, -368]],
+          "density": 60
+        }
+      },
+      "starts": { "west_start": { "at": [-460, 0], "side": "west" }, "east_start": { "at": [460, 0], "side": "east" } }
+    }
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "players" } },
+  "seats": {
+    "west_line": {
+      "side": "west",
+      "name": "@bells.line",
+      "kind": "@kind.troops",
+      "about": "@bells.line.about",
+      "troops": "@bells.line.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.line.strong",
+      "weak": "@bells.line.weak",
+      "choices": {
+        "with": {
+          "name": "@bells.with",
+          "value": "west_line_with",
+          "of": { "gun": { "name": "@bells.with.gun" }, "helpers": { "name": "@bells.with.helpers" } }
+        }
+      }
+    },
+    "west_hammer": {
+      "side": "west",
+      "name": "@bells.hammer",
+      "kind": "@kind.troops",
+      "about": "@bells.hammer.about",
+      "troops": "@bells.hammer.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.hammer.strong",
+      "weak": "@bells.hammer.weak",
+      "choices": {
+        "steel": {
+          "name": "@bells.steel",
+          "value": "west_steel",
+          "of": { "tank": { "name": "@bells.steel.tank" }, "carriers": { "name": "@bells.steel.carriers" } }
+        }
+      }
+    },
+    "west_long_arm": {
+      "side": "west",
+      "name": "@bells.arm",
+      "kind": "@kind.troops",
+      "about": "@bells.arm.about",
+      "troops": "@bells.arm.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.arm.strong",
+      "weak": "@bells.arm.weak",
+      "choices": {
+        "far": {
+          "name": "@bells.far",
+          "value": "west_far",
+          "of": { "snipers": { "name": "@bells.far.snipers" }, "rockets": { "name": "@bells.far.rockets" } }
+        }
+      }
+    },
+    "east_line": {
+      "side": "east",
+      "name": "@bells.line",
+      "kind": "@kind.troops",
+      "about": "@bells.line.about",
+      "troops": "@bells.line.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.line.strong",
+      "weak": "@bells.line.weak",
+      "choices": {
+        "with": {
+          "name": "@bells.with",
+          "value": "east_line_with",
+          "of": { "gun": { "name": "@bells.with.gun" }, "helpers": { "name": "@bells.with.helpers" } }
+        }
+      }
+    },
+    "east_hammer": {
+      "side": "east",
+      "name": "@bells.hammer",
+      "kind": "@kind.troops",
+      "about": "@bells.hammer.about",
+      "troops": "@bells.hammer.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.hammer.strong",
+      "weak": "@bells.hammer.weak",
+      "choices": {
+        "steel": {
+          "name": "@bells.steel",
+          "value": "east_steel",
+          "of": { "tank": { "name": "@bells.steel.tank" }, "carriers": { "name": "@bells.steel.carriers" } }
+        }
+      }
+    },
+    "east_long_arm": {
+      "side": "east",
+      "name": "@bells.arm",
+      "kind": "@kind.troops",
+      "about": "@bells.arm.about",
+      "troops": "@bells.arm.troops",
+      "wins": "@bells.wins",
+      "strong": "@bells.arm.strong",
+      "weak": "@bells.arm.weak",
+      "choices": {
+        "far": {
+          "name": "@bells.far",
+          "value": "east_far",
+          "of": { "snipers": { "name": "@bells.far.snipers" }, "rockets": { "name": "@bells.far.rockets" } }
+        }
+      }
+    }
+  },
+  "values": {
+    "west_points": { "type": "number", "start": 0, "least": 0, "most": 200 },
+    "east_points": { "type": "number", "start": 0, "least": 0, "most": 200 },
+    "west_line_with": { "type": "word", "start": "gun", "of": ["gun", "helpers"] },
+    "west_steel": { "type": "word", "start": "tank", "of": ["tank", "carriers"] },
+    "west_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] },
+    "east_line_with": { "type": "word", "start": "gun", "of": ["gun", "helpers"] },
+    "east_steel": { "type": "word", "start": "tank", "of": ["tank", "carriers"] },
+    "east_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] }
+  },
+  "groups": {
+    "west_squad_1": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line" },
+    "west_squad_2": { "side": "west", "units": ["rifles"], "at": "west_left", "seat": "west_line" },
+    "west_squad_3": { "side": "west", "units": ["rifles"], "at": "west_right", "seat": "west_line" },
+    "west_gun": { "side": "west", "units": ["mg"], "at": "west_camp", "seat": "west_line", "with": { "west_line_with": "gun" } },
+    "west_helpers": {
+      "side": "west",
+      "units": ["medic", "engineers"],
+      "at": "west_camp",
+      "seat": "west_line",
+      "with": { "west_line_with": "helpers" }
+    },
+    "west_vehicle": { "side": "west", "units": ["ifv"], "at": "west_camp", "seat": "west_hammer" },
+    "west_riders": { "side": "west", "units": ["rifles:6"], "at": "west_camp", "seat": "west_hammer" },
+    "west_tank": { "side": "west", "units": ["tank"], "at": "west_left", "seat": "west_hammer", "with": { "west_steel": "tank" } },
+    "west_carriers": {
+      "side": "west",
+      "units": ["apc", "apc"],
+      "at": "west_left",
+      "seat": "west_hammer",
+      "with": { "west_steel": "carriers" }
+    },
+    "west_scouts": { "side": "west", "units": ["recon"], "at": "west_right", "seat": "west_long_arm" },
+    "west_mortar": { "side": "west", "units": ["mortar"], "at": "west_camp", "seat": "west_long_arm" },
+    "west_snipers": {
+      "side": "west",
+      "units": ["snipers"],
+      "at": "west_right",
+      "seat": "west_long_arm",
+      "with": { "west_far": "snipers" }
+    },
+    "west_rockets": { "side": "west", "units": ["at"], "at": "west_right", "seat": "west_long_arm", "with": { "west_far": "rockets" } },
+    "west_squad_4": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line", "waits": true },
+    "west_squad_5": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line", "waits": true },
+    "west_vehicle_2": { "side": "west", "units": ["ifv"], "at": "west_camp", "seat": "west_hammer", "waits": true },
+    "west_team_2": { "side": "west", "units": ["at", "recon"], "at": "west_right", "seat": "west_long_arm", "waits": true },
+    "west_vehicle_3": { "side": "west", "units": ["apc"], "at": "west_camp", "seat": "west_hammer", "waits": true },
+    "west_team_3": { "side": "west", "units": ["mg", "recon"], "at": "west_right", "seat": "west_long_arm", "waits": true },
+    "east_squad_1": { "side": "east", "units": ["rifles"], "at": "east_camp", "seat": "east_line" },
+    "east_squad_2": { "side": "east", "units": ["rifles"], "at": "east_left", "seat": "east_line" },
+    "east_squad_3": { "side": "east", "units": ["rifles"], "at": "east_right", "seat": "east_line" },
+    "east_gun": { "side": "east", "units": ["mg"], "at": "east_camp", "seat": "east_line", "with": { "east_line_with": "gun" } },
+    "east_helpers": {
+      "side": "east",
+      "units": ["medic", "engineers"],
+      "at": "east_camp",
+      "seat": "east_line",
+      "with": { "east_line_with": "helpers" }
+    },
+    "east_vehicle": { "side": "east", "units": ["ifv"], "at": "east_camp", "seat": "east_hammer" },
+    "east_riders": { "side": "east", "units": ["rifles:6"], "at": "east_camp", "seat": "east_hammer" },
+    "east_tank": { "side": "east", "units": ["tank"], "at": "east_left", "seat": "east_hammer", "with": { "east_steel": "tank" } },
+    "east_carriers": {
+      "side": "east",
+      "units": ["apc", "apc"],
+      "at": "east_left",
+      "seat": "east_hammer",
+      "with": { "east_steel": "carriers" }
+    },
+    "east_scouts": { "side": "east", "units": ["recon"], "at": "east_right", "seat": "east_long_arm" },
+    "east_mortar": { "side": "east", "units": ["mortar"], "at": "east_camp", "seat": "east_long_arm" },
+    "east_snipers": {
+      "side": "east",
+      "units": ["snipers"],
+      "at": "east_right",
+      "seat": "east_long_arm",
+      "with": { "east_far": "snipers" }
+    },
+    "east_rockets": { "side": "east", "units": ["at"], "at": "east_right", "seat": "east_long_arm", "with": { "east_far": "rockets" } },
+    "east_squad_4": { "side": "east", "units": ["rifles"], "at": "east_camp", "seat": "east_line", "waits": true },
+    "east_squad_5": { "side": "east", "units": ["rifles"], "at": "east_camp", "seat": "east_line", "waits": true },
+    "east_vehicle_2": { "side": "east", "units": ["ifv"], "at": "east_camp", "seat": "east_hammer", "waits": true },
+    "east_team_2": { "side": "east", "units": ["at", "recon"], "at": "east_right", "seat": "east_long_arm", "waits": true },
+    "east_vehicle_3": { "side": "east", "units": ["apc"], "at": "east_camp", "seat": "east_hammer", "waits": true },
+    "east_team_3": { "side": "east", "units": ["mg", "recon"], "at": "east_right", "seat": "east_long_arm", "waits": true }
+  },
+  "places": {
+    "church": { "at": [0, 0], "radius": 45 },
+    "mill": { "at": [0, -320], "radius": 45 },
+    "quarry": { "at": [0, 320], "radius": 45 },
+    "west_camp": { "at": [-440, 30], "radius": 35 },
+    "west_left": { "at": [-440, -60], "radius": 30 },
+    "west_right": { "at": [-440, 110], "radius": 30 },
+    "east_camp": { "at": [440, -30], "radius": 35 },
+    "east_left": { "at": [440, 60], "radius": 30 },
+    "east_right": { "at": [440, -110], "radius": 30 }
+  },
+  "goals": {
+    "west_points": { "do": "story", "side": "west", "text": "@bells.goal" },
+    "east_points": { "do": "story", "side": "east", "text": "@bells.goal" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "west_opening": {
+      "kind": "story",
+      "heard_by": "west",
+      "lines": [
+        { "who": "ringer_west", "say": "@bells.west.o1", "by": "radio" },
+        { "who": "ringer_west", "say": "@bells.west.o2", "by": "radio" }
+      ]
+    },
+    "west_more_men": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.west.more", "by": "radio" }]
+    },
+    "west_all_three": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "ringer_west", "say": "@bells.west.all", "by": "radio" }] },
+    "west_none": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.west.none", "by": "radio" }]
+    },
+    "east_opening": {
+      "kind": "story",
+      "heard_by": "east",
+      "lines": [
+        { "who": "ringer_east", "say": "@bells.east.o1", "by": "radio" },
+        { "who": "ringer_east", "say": "@bells.east.o2", "by": "radio" }
+      ]
+    },
+    "east_more_men": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.east.more", "by": "radio" }]
+    },
+    "east_all_three": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "ringer_east", "say": "@bells.east.all", "by": "radio" }] },
+    "east_none": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.east.none", "by": "radio" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@bells.title", "sub": "@bells.time", "to": "everyone" },
+        { "mark": "@bells.m.church", "place": "church", "ink": "black", "to": "everyone" },
+        { "mark": "@bells.m.mill", "place": "mill", "ink": "black", "to": "everyone" },
+        { "mark": "@bells.m.quarry", "place": "quarry", "ink": "black", "to": "everyone" },
+        { "talk": "west_opening" },
+        { "talk": "east_opening" }
+      ]
+    },
+    "points": {
+      "when": { "after": "1:00" },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "if": { "holds": "church", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
+        { "if": { "holds": "church", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] },
+        { "if": { "holds": "mill", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
+        { "if": { "holds": "mill", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] },
+        { "if": { "holds": "quarry", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
+        { "if": { "holds": "quarry", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] }
+      ]
+    },
+    "more_men": {
+      "when": { "after": "3:30" },
+      "do": [
+        { "send": "west_squad_4" },
+        { "send": "west_vehicle_2" },
+        { "send": "west_team_2" },
+        { "send": "east_squad_4" },
+        { "send": "east_vehicle_2" },
+        { "send": "east_team_2" },
+        { "talk": "west_more_men" },
+        { "talk": "east_more_men" }
+      ]
+    },
+    "last_men": {
+      "when": { "after": "7:00" },
+      "do": [
+        { "send": "west_squad_5" },
+        { "send": "west_vehicle_3" },
+        { "send": "west_team_3" },
+        { "send": "east_squad_5" },
+        { "send": "east_vehicle_3" },
+        { "send": "east_team_3" },
+        { "card": "@bells.last", "to": "everyone" }
+      ]
+    },
+    "west_30": {
+      "when": { "value": "west_points", "at_least": 30 },
+      "do": [{ "card": "@bells.west.30", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "west_60": {
+      "when": { "value": "west_points", "at_least": 60 },
+      "do": [{ "card": "@bells.west.60", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "west_90": {
+      "when": { "value": "west_points", "at_least": 90 },
+      "do": [{ "card": "@bells.west.90", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "west_120": {
+      "when": { "value": "west_points", "at_least": 120 },
+      "do": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
+    },
+    "west_has_all": {
+      "when": {
+        "all": [
+          { "after": "1:00" },
+          { "holds": "church", "side": "west" },
+          { "holds": "mill", "side": "west" },
+          { "holds": "quarry", "side": "west" }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "most": 3, "rest": "1:30" },
+      "do": [{ "talk": "west_all_three", "meanwhile": true }, { "talk": "east_none", "meanwhile": true }]
+    },
+    "west_kept_all": {
+      "when": {
+        "all": [
+          { "after": "1:00" },
+          { "holds": "church", "side": "west" },
+          { "holds": "mill", "side": "west" },
+          { "holds": "quarry", "side": "west" }
+        ]
+      },
+      "stays_true": "1:30",
+      "do": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.swept" }]
+    },
+    "east_30": {
+      "when": { "value": "east_points", "at_least": 30 },
+      "do": [{ "card": "@bells.east.30", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "east_60": {
+      "when": { "value": "east_points", "at_least": 60 },
+      "do": [{ "card": "@bells.east.60", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "east_90": {
+      "when": { "value": "east_points", "at_least": 90 },
+      "do": [{ "card": "@bells.east.90", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "east_120": {
+      "when": { "value": "east_points", "at_least": 120 },
+      "do": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
+    },
+    "east_has_all": {
+      "when": {
+        "all": [
+          { "after": "1:00" },
+          { "holds": "church", "side": "east" },
+          { "holds": "mill", "side": "east" },
+          { "holds": "quarry", "side": "east" }
+        ]
+      },
+      "stays_true": "0:10",
+      "repeat": { "most": 3, "rest": "1:30" },
+      "do": [{ "talk": "east_all_three", "meanwhile": true }, { "talk": "west_none", "meanwhile": true }]
+    },
+    "east_kept_all": {
+      "when": {
+        "all": [
+          { "after": "1:00" },
+          { "holds": "church", "side": "east" },
+          { "holds": "mill", "side": "east" },
+          { "holds": "quarry", "side": "east" }
+        ]
+      },
+      "stays_true": "1:30",
+      "do": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.swept" }]
+    },
+    "time_is_up": {
+      "when": { "after": "15:00" },
+      "do": [
+        {
+          "if": { "is": "=west_points > east_points" },
+          "then": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.time_up" }]
+        },
+        {
+          "if": { "is": "=east_points > west_points" },
+          "then": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.time_up" }]
+        },
+        { "end": "even" }
+      ]
+    }
+  },
+  "endings": { "even": { "result": "lost", "title": "@bells.even.title", "text": "@bells.even" } }
+}

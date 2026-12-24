@@ -1,0 +1,14 @@
+{
+  "scenario": "sallow_bridge",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "19:00", "put": "rifles_north", "place": "road_home" },
+    { "at": "19:00", "put": "rifles_south", "place": "road_home" },
+    { "at": "19:00", "put": "gunners", "place": "road_home" },
+    { "at": "19:00", "put": "rockets", "place": "road_home" }
+  ],
+  "answers": { "sima": 2 },
+  "expect": { "ending": "open_bridge", "ran": ["nobody_comes"], "remember": { "engineers": false, "bridge_blown": false } }
+}

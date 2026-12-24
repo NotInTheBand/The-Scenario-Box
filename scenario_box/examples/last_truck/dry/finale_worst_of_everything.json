@@ -1,0 +1,20 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "bridge_blown": false, "trucks": 1, "maren_awake": false },
+  "gone": ["reyk", "lind", "sima"],
+  "then": [
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "14:00", "kill": "last_wave" }
+  ],
+  "answers": { "who_both": 2 },
+  "expect": {
+    "ending": "wrong_voice",
+    "ran": ["guns_fire", "the_wrong_ones_come"],
+    "never": ["column_four_comes", "okell_comes", "reyk_dies"],
+    "failed": ["let_in"]
+  }
+}

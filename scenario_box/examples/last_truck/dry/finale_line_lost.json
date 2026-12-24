@@ -1,0 +1,16 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "8:00", "kill": "rifles_1" },
+    { "at": "8:00", "kill": "rifles_2" },
+    { "at": "8:00", "kill": "gunners" },
+    { "at": "8:00", "kill": "rockets" },
+    { "at": "8:00", "put": "reserve_1", "place": "west_end" },
+    { "at": "8:00", "put": "reserve_2", "place": "west_end" },
+    { "at": "8:10", "put": "first_wave", "place": "post" }
+  ],
+  "expect": { "ending": "lost", "ran": ["line_lost"] }
+}

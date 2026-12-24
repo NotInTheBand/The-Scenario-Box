@@ -14,7 +14,7 @@ const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
-const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance"]
+const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance", "spots"]
 
 var battle: Node                          # game/battle.gd
 var field: RefCounted
@@ -52,6 +52,8 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _next_look := 0.0
+var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _touched := {}                        # groups the host changed by hand meanwhile
@@ -96,6 +98,11 @@ func unit_types() -> Dictionary:
 	return battle.scenario().get("unit_types", {})
 
 
+## The land of this battle for a flat map: {"survey", "map"}, the second as in the scenario's file. Takes a moment.
+func land() -> Dictionary:
+	return {"survey": battle.maps.survey_now(), "map": battle.scenario().get("map", {})}
+
+
 ## The story engine of this battle, or null.
 func engine():
 	return battle.engine()
@@ -111,6 +118,20 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		_look_for_a_no(passed)
+
+
+# Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
+# somebody who comes into the battle may only be counted as agreed after a look or two.
+func _look_for_a_no(passed: float) -> void:
+	_next_look -= passed
+	if _next_look > 0.0 or not control.holds_something():
+		return
+	_next_look = 1.0
+	_without = _without + 1 if not _rights().on else 0
+	if _without >= 3:
+		_without = 0
+		control.give_all_back()
 
 
 # --- In and out --------------------------------------------------------------------------------
@@ -482,7 +503,7 @@ func new_name(kind := "group") -> String:
 	while true:
 		_count += 1
 		var n := "eye_%s_%d" % [kind, _count]
-		if ["groups", "events", "places", "goals", "talks"].all(func(part): return not battle.scenario().get(part, {}).has(n)):
+		if ["groups", "events", "places", "goals", "talks", "people"].all(func(part): return not battle.scenario().get(part, {}).has(n)):
 			return n
 	return ""
 
@@ -579,6 +600,9 @@ func picture() -> Dictionary:
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
 		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
+	for p in out.places.values():
+		if p.has("name"):
+			p.name = battle.words(p.name)          # a text of the scenario may stand for it
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):
@@ -603,6 +627,10 @@ func picture() -> Dictionary:
 			out.sides[side].merge(control.side(side), true)
 	if story != null and not off.has("story"):
 		out.events = story.events()
+		var spots: Dictionary = story.spots()
+		for n in spots:
+			if out.places.has(n):
+				out.places[n]["says"] = spots[n]
 		out.goals = story.goals()
 	for n in s.get("seats", {}):
 		out.seats[n] = {"side": s.seats[n].get("side", ""), "title": battle.words(s.seats[n].get("name", n)), "here": battle.seat_is_taken(n)}

@@ -46,6 +46,7 @@ var _marks: MeshInstance3D
 var _tags: CanvasLayer
 var _open := false
 var _kept := {}                  # where the view was when it was closed
+var _left_at := Vector2.INF      # where the player's own picture was when they went back
 var _kept_for                    # the ground that this was on
 
 var _picture := {}
@@ -161,7 +162,8 @@ func open() -> String:
 		_look.follow(mode.settings)
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
 	var was: Dictionary = _aside.looked()
-	if not _kept.is_empty() and is_same(_kept_for, g.arena):
+	# Back to where the host was up here, unless they have gone to another place with their team since.
+	if not _kept.is_empty() and is_same(_kept_for, g.arena) and was.at.distance_to(_left_at) < maxf(was.wide * 0.5, 30.0):
 		_eye.take(_kept)
 	else:
 		# It begins with the picture the player had, so that nobody has to find their way first, and then
@@ -211,6 +213,7 @@ func close(at_once := false) -> void:
 		_kept = {}
 		_kept_for = null
 	_aside.end()
+	_left_at = _scripts.aside.looks_now(g).get("at", Vector2.INF)
 	if not at_once and not _look.calm and mode.field.is_open() and is_instance_valid(_eye):
 		_leaving = _eye
 		_leaving.leave(func() -> Dictionary: return _scripts.aside.looks_now(mode.field.game()) if mode.field.is_open() else {}, BACK, _arrived_back)
@@ -855,7 +858,7 @@ func _draw() -> void:
 	if _signs_now.is_empty() or _signs_for != now:
 		_signs_now = _signs()
 		_signs_for = now
-	_tags.quiet = _hold.is_empty()
+	_tags.quiet = _hold.is_empty() and not _eye.is_on_the_way()
 	_tags.put(_signs_now, words)
 
 
@@ -987,6 +990,13 @@ func _draw_places() -> Array:
 		var at := Vector2(s.at[0], s.at[1])
 		_marks.ring(at, s.radius, NEW, 2.0)
 		words.append({"at": _marks.on_ground(at), "text": s.says})
+	# Where a player who calls the host was looking. It comes from their computer, so its shape is looked at once more.
+	var calls = _picture.get("others", {}).get("calls") if _picture.get("others") is Dictionary else null
+	for c in calls if calls is Array else []:
+		if c is Dictionary and _land.map_data.is_point(c.get("at")):
+			var at: Vector2 = _land.map_data.point(c.at)
+			_marks.ring(at, _pixels(at, 26.0), NEW, 3.0)
+			words.append({"at": _marks.on_ground(at), "text": _look.plain(c.get("name", ""), 32)})
 	return words
 
 

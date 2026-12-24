@@ -63,6 +63,9 @@ func show_message(message: Dictionary) -> void:
 			_open(message.get("inside", true), message.get("window", false))
 		"inside":
 			_show_desk(message.get("on", false))
+			# The key works in both windows. Afterwards the hands belong to the battle, up here or down there.
+			if second != null:
+				second.hands_back()
 		"window":
 			_show_second(message.get("on", false))
 		"closed", "refused":

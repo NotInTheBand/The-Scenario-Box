@@ -49,6 +49,7 @@ var report := {}                 # what the story engine says about the last bat
 var _reader
 var _engine
 var _s := {}
+var _written := {}               # the scenario as its maker wrote it. In Gods Eye View the host changes only this battle's own copy
 var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
@@ -63,6 +64,8 @@ var _clock := 0.0
 var _look := 0.0
 var _begun := false
 var _paused := false
+var _adopted := false            # a skirmish that we didn't start
+var _next_look := 0.0            # for whoever came into it since
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
 
 
@@ -212,6 +215,7 @@ func _check() -> bool:
 			_problem("This scenario has mistakes, so it can't be played.", wrong)
 			return false
 	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
+	_written = _s
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
 		return false
@@ -291,6 +295,7 @@ func _faction(team: int) -> int:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
+	_s = _written.duplicate(true)
 	told.emit({"m": "loading", "part": "works", "share": 0.6})
 	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
 	if run != _run:
@@ -303,18 +308,7 @@ func _set_up(run: int) -> void:
 		if x.why != "":
 			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
-	types.forget()
-	_groups = {}
-	_orders = {}
-	_shells = []
-	_people = {}
-	_were = {}
-	_around = []
-	_told = {}
-	_heard_last = -1
-	_begun = false
-	_paused = false
-	_look = 0.0
+	_forget_all()
 	for n in _s.get("groups", {}):
 		_groups[n] = _new_group(n)
 	noticing.begin(_groups, _people)
@@ -346,6 +340,21 @@ func _set_up(run: int) -> void:
 		log_line.emit("Not everyone found room: " + ", ".join(short))
 	is_ = Is.READY
 	told.emit({"m": "ready"})
+
+
+func _forget_all() -> void:
+	types.forget()
+	_groups = {}
+	_orders = {}
+	_shells = []
+	_people = {}
+	_were = {}
+	_around = []
+	_told = {}
+	_heard_last = -1
+	_begun = false
+	_paused = false
+	_look = 0.0
 
 
 # What was picked inside of the roles. The engine looks whether the scenario offers it.
@@ -610,6 +619,148 @@ func where(what: String, n := ""):
 	return [at.x, at.y, at.z] if at != null else null
 
 
+# --- Gods Eye View -----------------------------------------------------------------------------
+
+## The scenario of this battle, with what the host added. Whoever changes it goes through the engine.
+func scenario() -> Dictionary:
+	return _s
+
+
+## The story engine, or null while there is no battle.
+func engine():
+	return _engine
+
+
+func words(text) -> String:
+	return _reader.words(text)
+
+
+func seat_is_taken(seat: String) -> bool:
+	return _engine != null and _engine.seat_is_taken(seat)
+
+
+## A skirmish that runs already becomes a battle we can change: a scenario with nothing in it but two sides and who is there.
+## Its ending, its map and the saved war stay as they are. "" or why not.
+func adopt() -> String:
+	if is_ != Is.IDLE:
+		return "Another battle is on its way."
+	var lost: Array = field.missing()
+	if not lost.is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
+		return "This version of Defilade has changed, and The Scenario Box can't change battles in it yet. An update of the mod is needed."
+	if not field.adopt():
+		return "There is no battle here."
+	_run += 1
+	_start = {"seat": "host"}
+	_reader = load_part.call("format/reader.gd").new()
+	_reader.words_list = words_list
+	var own: String = "west" if field.own_team() == 0 else "east"
+	_reader.pack = {"format": 1}
+	_reader.scenarios = {"skirmish": {"format": 1, "title": "Skirmish", "map": {"code": ""}, "places": {}, "groups": {}, "events": {}, "ends_by": "events", "wiped_out": "goes_on",
+		"sides": {"west": {"led_by": "players" if own == "west" else "ai"}, "east": {"led_by": "players" if own == "east" else "ai"}},
+		"seats": {"host": {"side": own, "name": "You"}}}}
+	_s = _reader.for_play("skirmish")
+	_written = _s
+	_teams = {"west": 0, "east": 1}
+	_forget_all()
+	for part in [noticing, people]:
+		part.works = part.missing().is_empty()
+	noticing.begin(_groups, _people)
+	people.begin({}, _people, _s.sides.keys(), _reader.words)
+	_engine = load_part.call("story/engine.gd").new()
+	_engine.setup(_s, self, {"seed": randi() % 1000000, "seats": {"host": "player"}, "host": "host"})
+	_adopted = true
+	_clock = field.clock()
+	is_ = Is.RUNNING
+	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
+	_engine.tick(0.0)
+	_take_in()
+	told.emit({"m": "adopted"})
+	return ""
+
+
+func is_adopted() -> bool:
+	return _adopted
+
+
+## Lets go of a skirmish. It goes on without us.
+func release() -> void:
+	if not _adopted:
+		return
+	_adopted = false
+	_run += 1
+	for n in _groups:
+		for u in field.there(_units(n)):
+			u.remove_meta(&"scenario_group")
+	_let_go_of_engine()
+	field.release()
+	types.forget()
+	_groups = {}
+	_orders = {}
+	_people = {}
+	_shells = []
+	is_ = Is.IDLE
+	told.emit({"m": "released"})
+
+
+# Whoever is on the field without a group gets one: a squad or a vehicle each. Its commander goes on leading it: the player, or
+# the game's own AI, which doesn't hear of us before the host gives the group an order.
+func _take_in() -> void:
+	for x in field.everybody(func(u): return u.has_meta(&"scenario_group")):
+		var side: String = _teams.find_key(int(x[0]))
+		var n := "was_%d" % (_groups.size() + 1)
+		var at: Vector3 = field.middle(x[1])
+		var is_vehicle: bool = not field.is_man(x[1][0])
+		_s.groups[n] = {"side": side, "units": [], "at": [snappedf(at.x, 0.1), snappedf(at.z, 0.1)], "counted_in": "vehicles" if is_vehicle else "men"}
+		var g := _new_group(n)
+		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
+		g["vehicles" if is_vehicle else "men"] = x[1]
+		g.sent = true
+		_groups[n] = g
+		g.men_at_start = _men(n)
+		g.vehicles_at_start = g.vehicles.size()
+		for u in x[1]:
+			u.set_meta(&"scenario_group", n)
+		_engine.live_here(n, g.owner)
+
+
+## Makes room for a group that has just come into the scenario, so that the engine can send it.
+func live_group(n: String) -> void:
+	if not _groups.has(n):
+		_groups[n] = _new_group(n)
+
+
+## Carries out what the engine has to say, without letting time pass. So a change is there at once, also in a pause.
+func nudge() -> void:
+	if is_ != Is.RUNNING or not field.is_open():
+		return
+	_engine.tick(0.0)
+	_hand_on()
+
+
+## The units of a group, for the parts of Gods Eye View: {"men", "vehicles", "team", "side", "owner", ...}. {} for none.
+func group_of(n: String) -> Dictionary:
+	return _groups.get(n, {})
+
+
+## The man who is this person, or null.
+func man_of(who: String):
+	return _people.get(who)
+
+
+## A group as the screen shows it. {} for one that isn't on the field.
+func about(n: String) -> Dictionary:
+	var g: Dictionary = _groups.get(n, {})
+	if g.is_empty() or not g.sent:
+		return {}
+	var at := _middle_of(n)
+	var e: Dictionary = _s.groups[n]
+	return {"side": g.side, "title": words(e.get("name", "")), "units": e.get("units", []), "men": _men(n), "men_at_start": g.men_at_start,
+		"vehicles": field.able(g.vehicles).size(), "vehicles_at_start": g.vehicles_at_start, "at": [at.x, at.z] if at != Vector3.INF else null,
+		"owner": g.owner, "order": {"do": _orders[n]["do"], "place": _orders[n].place} if _orders.has(n) else {},
+		"seat": e.get("seat", ""), "people": e.get("people", []).filter(func(p): return _people.has(p))}
+
+
 # --- The clock ---------------------------------------------------------------------------------
 
 func _process(_seconds: float) -> void:
@@ -634,17 +785,25 @@ func _process(_seconds: float) -> void:
 	_listen_to_players()        # before the AI has another thought
 	field.step()
 	field.only_select(_may_lead)
+	if _adopted and now >= _next_look:
+		_next_look = now + 1.0
+		_take_in()
 	_follow_orders(passed)
 	noticing.tick(passed)
 	people.tick(passed)
 	while passed > 0.0 and is_ == Is.RUNNING:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
-		for message in _engine.for_game():
-			_carry_out(message)
-		for message in _engine.for_screens():
-			_pass_on(message)
+		_hand_on()
 	ticked.emit(now)
+
+
+# What the engine said since the last time, to the game and to the screens.
+func _hand_on() -> void:
+	for message in _engine.for_game():
+		_carry_out(message)
+	for message in _engine.for_screens():
+		_pass_on(message)
 
 
 func _pass_on(message: Dictionary) -> void:
@@ -674,13 +833,15 @@ static func _open_to_players(g: Dictionary) -> bool:
 
 
 ## For somebody who joined: the numbers of the men and vehicles on their side that aren't theirs to lead, for `keep_off` in reins.gd.
-func not_theirs(seat: String) -> String:
+func not_theirs(seat: String) -> Dictionary:
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
 	var units := []
 	for n in _groups:
 		if (side == "" or _groups[n].side == side) and not may_lead(n, seat):
 			units.append_array(_units(n))
-	return reins.numbers(units) if reins.works else ""
+	if not reins.works:
+		return {"men": "", "vehicles": ""}
+	return {"men": reins.numbers(units.filter(field.is_man)), "vehicles": reins.numbers(units.filter(func(u): return not field.is_man(u)))}
 
 
 # --- What players tell their units -------------------------------------------------------------
@@ -691,20 +852,28 @@ func _listen_to_players() -> void:
 	if not reins.works:
 		return
 	var stop := Time.get_ticks_usec() + LISTENING
+	# Only who is chosen here can have got an order here. The others hear the players who joined.
+	for n in field.chosen(&"scenario_group"):
+		if _groups.has(n):
+			_listen_to(n)
 	var all := _groups.keys()
 	for i in all.size():
-		_heard_last = (_heard_last + 1) % all.size()      # whoever is left out for lack of time comes first in the next frame
-		var n: String = all[_heard_last]
-		if _clock < _told.get(n, {"at": 0.0}).at or not _groups[n].sent or _led_by(_groups[n].side) != "players":
-			continue
-		var now: Dictionary = reins.note(_units(n))
-		var was = _told.get(n, {}).get("was")
-		# The AI would soon tell its men something else, so the player's word has to be heard at once.
-		_told[n] = {"at": _clock + (0.0 if _groups[n].owner == "ai" else LISTEN), "was": now}
-		if was != null and reins.told_since(was, now):
-			_player_spoke(n)
 		if Time.get_ticks_usec() > stop:
 			return
+		_heard_last = (_heard_last + 1) % all.size()      # whoever is left out for lack of time comes first in the next frame
+		if _clock >= _told.get(all[_heard_last], {"at": 0.0}).at:
+			_listen_to(all[_heard_last])
+
+
+func _listen_to(n: String) -> void:
+	if not _groups[n].sent or _led_by(_groups[n].side) != "players":
+		return
+	var now: Dictionary = reins.note(_units(n))
+	var was = _told.get(n, {}).get("was")
+	# The AI would soon tell its men something else, so a player's word has to be heard at once.
+	_told[n] = {"at": _clock + (0.0 if _groups[n].owner == "ai" else LISTEN), "was": now}
+	if was != null and reins.told_since(was, now):
+		_player_spoke(n)
 
 
 func _led_by(side: String) -> String:
@@ -1265,6 +1434,8 @@ func _enemy_near(n: String) -> bool:
 # --- End ---------------------------------------------------------------------------------------
 
 func _over(message: Dictionary) -> void:
+	if _adopted:            # a skirmish ends by its own rules
+		return
 	is_ = Is.OVER
 	field.stop(winner_of(message, _teams), "The scenario is over")
 
@@ -1311,6 +1482,8 @@ func _leave(then: String) -> void:
 ## The mod is being taken out while the game runs on. Without us a battle has no story and no ending, so it ends here.
 ## We are freed right afterwards: whatever waits for a later frame doesn't come back.
 func let_go() -> void:
+	if _adopted:
+		return release()
 	if is_ == Is.IDLE:
 		return
 	is_ = Is.LEAVING
@@ -1327,6 +1500,8 @@ func let_go() -> void:
 
 # The player left through the game's own menu, or the game ended the battle.
 func _gone() -> void:
+	if _adopted:
+		return release()
 	if is_ in [Is.IDLE, Is.LEAVING]:
 		return
 	is_ = Is.LEAVING

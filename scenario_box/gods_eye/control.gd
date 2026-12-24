@@ -14,11 +14,9 @@ const BESIDE := 12.0                 # metres between groups that would otherwis
 const FURTHEST := 60.0               # metres from the point, at most, for groups that keep their places beside each other
 const LONGEST := 3600.0              # seconds of waiting in a queue
 
-signal said(text: String)            # a line for the host: something happened that no action asked for
-
 var mode
 var _of := {}        # group -> {now, id, before, queue, wait}: what the host told it. `now` is {} while it only waits
-var _ai := {}        # group -> {by: "side"|"cover", how: "ai"|"hold", kind, at, next, was}: led by the AI because its side is
+var _ai := {}        # group -> {kind, at, next, was}: led by the AI because its side is, and what was before
 var _side := {}      # side -> kind of aim, while the AI leads it: "goals", "enemies" or "here"
 var _by_hand := {}   # group -> true: the host has told it something himself, so the AI of the side leaves it alone
 var _clock := 0.0
@@ -192,13 +190,13 @@ func _go_on(n: String, passed: float) -> void:
 	if now.id != mine.id:
 		# Somebody else had a word since: a trigger, or a player who took them over.
 		if not mine.queue.is_empty():
-			said.emit("A trigger gave \"%s\" another order, so what you had planned for it is off." % _title(n))
+			_note("A trigger gave \"%s\" another order, so what you had planned for it is off." % _title(n))
 		_drop(n)
 		return
 	if now.went == "":
 		return
 	if now.went == "failed":
-		said.emit("\"%s\" couldn't finish its order: %s.%s" % [_title(n), _in_words(mine.now, false), " It goes on with the next one." if not mine.queue.is_empty() else ""])
+		_note("\"%s\" couldn't finish its order: %s.%s" % [_title(n), _in_words(mine.now, false), " It goes on with the next one." if not mine.queue.is_empty() else ""])
 	_next(n)
 
 
@@ -219,7 +217,7 @@ func _next(n: String) -> void:
 		return
 	var why := _begin(n, step)
 	if why != "":
-		said.emit("\"%s\" can't do what came next: %s" % [_title(n), why])
+		_note("\"%s\" can't do what came next: %s" % [_title(n), why])
 		mine.now = {}
 		_next(n)
 
@@ -232,7 +230,7 @@ func _drop(n: String) -> void:
 
 func _player_ordered(n: String) -> void:
 	if _of.has(n) and not _of[n].queue.is_empty():
-		said.emit("A player leads \"%s\" now, so what you had planned for it is off." % _title(n))
+		_note("A player leads \"%s\" now, so what you had planned for it is off." % _title(n))
 	_drop(n)
 	if _ai.has(n) or _side.has(_side_of(n)):
 		_by_hand[n] = true
@@ -240,7 +238,7 @@ func _player_ordered(n: String) -> void:
 
 
 func _player_refused(n: String) -> void:
-	said.emit("Somebody tried to give \"%s\" an order. Players can't control it, so it goes on as before." % _title(n))
+	_note("Somebody tried to give \"%s\" an order. Players can't control it, so it goes on as before." % _title(n))
 
 
 func act_players(action: Dictionary) -> Dictionary:
@@ -300,7 +298,7 @@ func _hand_to(n: String, to: String, order := {}) -> String:
 	if to == "player":
 		if not _is_led_by_people(_side_of(n)):
 			return "Nobody plays on the side of \"%s\"." % _title(n)
-		if not now.players is bool and mode.engine().s.groups[n].get("seat", "") == "" or now.players is bool and not now.players:
+		if not now.players is bool and mode.battle.scenario().groups[n].get("seat", "") == "" or now.players is bool and not now.players:
 			steps.append({"may_lead": n, "on": true})
 	if now.owner != to:
 		steps.append({"owner": n, "to": to})
@@ -318,7 +316,7 @@ func _hand_to(n: String, to: String, order := {}) -> String:
 
 func act_side_ai(action: Dictionary) -> Dictionary:
 	var side = action.get("side")
-	if not side is String or not mode.engine().s.sides.has(side):
+	if not side is String or not mode.battle.scenario().sides.has(side):
 		return _no("There is no such side.")
 	if not action.get("on") is bool:
 		return _no("Say whether the AI leads this side.")
@@ -327,7 +325,7 @@ func act_side_ai(action: Dictionary) -> Dictionary:
 		return _no("The AI can go for the goals or the nearest enemies, or stay here.")
 	var undo := [{"a": "side_ai", "side": side, "on": _side.has(side), "aim": _side.get(side, "goals")}]
 	if not action.on:
-		var back := _give_back(func(n): return _ai[n].by == "side" and _side_of(n) == side)
+		var back := _give_back(side)
 		_side.erase(side)
 		_forget_hands(side)
 		return {"ok": true, "made": [], "undo": undo, "text": "The AI no longer leads %s: %s" % [_side_title(side), _count(back) + " back"]}
@@ -335,16 +333,16 @@ func act_side_ai(action: Dictionary) -> Dictionary:
 	_forget_hands(side)
 	var kept := 0
 	var taken := 0
-	for n in mode.engine().s.groups:
+	for n in mode.battle.scenario().groups:
 		if _side_of(n) != side or mode.engine().about_group(n).get("is") != "here":
 			continue
 		if _of.has(n):
 			_by_hand[n] = true
 			kept += 1
-		elif _ai.has(n) and _ai[n].how == "ai":
-			_ai[n].merge({"by": "side", "kind": kind, "next": 0.0}, true)
+		elif _ai.has(n):
+			_ai[n].merge({"kind": kind, "next": 0.0}, true)
 			taken += 1
-		elif _take(n, "side", "ai", kind):
+		elif _take(n, kind):
 			taken += 1
 	if taken == 0 and kept == 0:
 		return {"ok": true, "made": [], "undo": undo, "text": "The AI leads %s. Nobody is there for it yet" % _side_title(side)}
@@ -358,29 +356,8 @@ func _forget_hands(side: String) -> void:
 			_by_hand.erase(n)
 
 
-## While the host looks down from above, nobody leads his own team. `how`: "go_on", "ai" or "hold".
-func cover(how: String) -> void:
-	uncover()
-	if not how in ["ai", "hold"]:
-		return
-	for n in mode.engine().s.groups:
-		var now: Dictionary = mode.engine().about_group(n)
-		if now.get("is") == "here" and now.owner == "player" and not _of.has(n) and not _ai.has(n) and _is_the_hosts(n):
-			_take(n, "cover", how, "goals")
-
-
-## The host is back, and so are his groups, with the order they had.
-func uncover() -> void:
-	_give_back(func(n): return _ai[n].by == "cover")
-
-
-# Those he leads himself, not another player's.
-func _is_the_hosts(n: String) -> bool:
-	return mode.battle.may_lead(n, mode.battle.own_seat())
-
-
 func _is_led_by_people(side: String) -> bool:
-	return mode.engine().s.sides.get(side, {}).get("led_by") == "players"
+	return mode.battle.scenario().sides.get(side, {}).get("led_by") == "players"
 
 
 # Whether the AI of a side may have this group. On a side that people lead, it takes what they could lead or what the host
@@ -392,42 +369,39 @@ func _is_for_ai(n: String, now: Dictionary) -> bool:
 		return true
 	if now.owner == "player":
 		return not mode.battle.is_anothers(n)
-	return now.players == true or mode.is_mine(n)
+	return now.players == true or n.begins_with("eye_")
 
 
-func _take(n: String, by: String, how: String, kind: String) -> bool:
+func _take(n: String, kind: String) -> bool:
 	var now: Dictionary = mode.engine().about_group(n)
-	if by == "side" and not _is_for_ai(n, now):
+	if not _is_for_ai(n, now):
 		return false
 	var was := {"owner": now.owner, "order": now.order}
 	if now.owner == "player":
 		was.order = mode.battle.last_word(n)
-	var steps := [{"owner": n, "to": "ai" if how == "ai" else "story"}]
-	if how == "hold":
-		steps.append({"order": n, "do": "stop"})
-	if mode.story.do(steps) != "":
+	if mode.story.do([{"owner": n, "to": "ai"}]) != "":
 		return false
 	if now.owner == "player":
 		mode.battle.lend(n, true)
-	_ai[n] = {"by": by, "how": how, "kind": kind, "at": [], "next": 0.0, "was": was}
+	_ai[n] = {"kind": kind, "at": [], "next": 0.0, "was": was}
 	return true
 
 
 # Back to whoever had them, with the order from before. Whoever got another word meanwhile stays as they are.
-func _give_back(which: Callable) -> int:
+func _give_back(side_: String) -> int:
 	var back := 0
 	for n in _ai.keys():
-		if not which.call(n):
+		if _side_of(n) != side_:
 			continue
 		var had: Dictionary = _ai[n]
 		_ai.erase(n)
 		var now: Dictionary = mode.engine().about_group(n)
-		if now.get("is") != "here" or now.owner != ("ai" if had.how == "ai" else "story"):
+		if now.get("is") != "here" or now.owner != "ai":
 			continue
 		var steps := [{"owner": n, "to": had.was.owner}]
 		if not had.was.order.is_empty():
 			steps.append({"order": n}.merged(had.was.order))
-		elif had.how == "ai" and had.was.owner == "story":
+		elif had.was.owner == "story":
 			steps.append({"order": n, "do": "stop"})
 		if mode.story.do(steps) == "":
 			back += 1
@@ -437,15 +411,15 @@ func _give_back(which: Callable) -> int:
 # Groups that came since, and other aims. One aim at a time, so that a big side costs little.
 func _lead_sides() -> void:
 	for side in _side:
-		for n in mode.engine().s.groups:
+		for n in mode.battle.scenario().groups:
 			if not _ai.has(n) and not _of.has(n) and not _by_hand.has(n) and _side_of(n) == side and mode.engine().about_group(n).get("is") == "here":
-				_take(n, "side", "ai", _side[side])
+				_take(n, _side[side])
 	var led := _ai.keys()
 	for i in led.size():
 		_turn = (_turn + 1) % led.size()
 		var n: String = led[_turn]
 		var mine: Dictionary = _ai[n]
-		if mine.how != "ai" or _clock < mine.next:
+		if _clock < mine.next:
 			continue
 		var now: Dictionary = mode.engine().about_group(n)
 		if now.get("is") != "here" or now.owner != "ai":
@@ -498,7 +472,7 @@ func about(n: String) -> Dictionary:
 	if mine.get("wait", 0.0) > 0.0:
 		order = {"do": "wait", "seconds": ceilf(mine.wait)}
 	var may: bool = now.players if now.players is bool else now.owner == "player" or mine.get("lent", false) or _ai.has(n) and _ai[n].was.owner == "player"
-	var ai_by: String = "" if now.owner != "ai" else _ai[n].by if _ai.has(n) else "host" if _by_hand.has(n) else ""
+	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": may and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
 		"queue": mine.get("queue", []).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by)}
 
@@ -517,14 +491,10 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "Frozen. Give it an order to wake it up"
 	if ai_by == "side":
 		return "The AI leads it, because it leads the whole side"
-	if ai_by == "cover":
-		return "The AI leads it until you come back"
 	if ai_by == "host":
 		return "You gave it to the AI"
 	if now.owner == "ai":
 		return "The AI leads it, as the scenario says"
-	if _ai.has(n):
-		return "Waits here until you come back"
 	if not mine.is_empty():
 		return "Does what you told it" + (", and then goes back to its player" if mine.lent else "")
 	if now.owner == "player":
@@ -577,6 +547,11 @@ func load_state(saved: Dictionary) -> void:
 
 # --- Small things ------------------------------------------------------------------------------
 
+# A line for the host about something that no action asked for.
+func _note(text: String) -> void:
+	mode.told.emit({"m": "note", "text": text})
+
+
 func _no(why: String) -> Dictionary:
 	return {"ok": false, "why": why}
 
@@ -588,7 +563,7 @@ func _groups_in(action: Dictionary) -> Dictionary:
 	for x in action.who if action.get("who") is Array else []:
 		if x is String and x.begins_with("#"):
 			single.append(x)
-		elif x is String and mode.engine().s.groups.has(x):
+		elif x is String and mode.battle.scenario().groups.has(x):
 			if not x in who:
 				who.append(x)
 		else:
@@ -685,13 +660,16 @@ func _as_before(n: String) -> Array:
 
 func _as_action(n: String, step: Dictionary, queue: bool) -> Dictionary:
 	var out := {"a": "order", "who": [n]}.merged(step)
+	if step.get("place") is Array:
+		out.erase("place")
+		out["at"] = step.place
 	if queue:
 		out["queue"] = true
 	return out
 
 
 func _side_of(n: String) -> String:
-	return str(mode.engine().s.groups.get(n, {}).get("side", ""))
+	return str(mode.battle.scenario().groups.get(n, {}).get("side", ""))
 
 
 func _flat(at: Vector3) -> Vector2:
@@ -707,7 +685,7 @@ func _place(n: String) -> Vector2:
 
 
 func _title(n: String) -> String:
-	return _text(mode.engine().s.groups.get(n, {}).get("name", n))
+	return _text(mode.battle.scenario().groups.get(n, {}).get("name", n))
 
 
 func _text(what) -> String:
@@ -715,7 +693,7 @@ func _text(what) -> String:
 
 
 func _side_title(n: String) -> String:
-	var title = mode.engine().s.sides[n].get("name", "")
+	var title = mode.battle.scenario().sides[n].get("name", "")
 	return _text(title) if title is String and title != "" else n.capitalize()
 
 

@@ -31,28 +31,39 @@ func missing() -> Array:
 	return field.missing(NEEDS, {}, [])
 
 
-## What players have told these units so far. Hand it to `told_since` later.
+## What players have told these units so far. Hand it to `told_since` later. Asked in every frame, so it has to be quick.
 func note(units: Array) -> Dictionary:
-	var out := {"ms": 0, "aims": {}}
+	var ms := 0
+	var aims := {}
+	var squads := {}
 	for u in units:
-		var x = _mind(u)
-		if x == null:
+		if not is_instance_valid(u):
 			continue
-		out.ms = maxi(out.ms, int(x.get_meta(NOTE, 0)))
-		for part in ["attack_man", "attack_hull"]:
-			_aim(out.aims, x, part)
-	for sq in field.squads_of(units):
-		_aim(out.aims, sq, "field_order")
+		var x = u                                       # the game keeps such things with a man's mind, and with a vehicle itself
+		if field.is_man(u):
+			x = u.brain
+			if not is_instance_valid(x):
+				continue
+			if x.squad != null and not squads.has(x.squad):
+				squads[x.squad] = true
+		ms = maxi(ms, int(x.get_meta(NOTE, 0)))
+		# An attack or a plan leaves no time, only what it is about.
+		if x.attack_man != null:
+			aims[[x.get_instance_id(), 0]] = _id(x.attack_man)
+		if x.attack_hull != null:
+			aims[[x.get_instance_id(), 1]] = _id(x.attack_hull)
+	for sq in squads:
+		if not is_instance_valid(sq):
+			continue
+		if sq.field_order != null:
+			aims[[sq.get_instance_id(), 2]] = _id(sq.field_order)
 		if sq.struck_at != Vector3.INF:
-			out.aims[[sq.get_instance_id(), "struck_at"]] = sq.struck_at
-	return out
+			aims[[sq.get_instance_id(), 3]] = sq.struck_at
+	return {"ms": ms, "aims": aims}
 
 
-# An attack or a plan leaves no time, only what it is about.
-static func _aim(into: Dictionary, x: Object, part: String) -> void:
-	var what = x.get(part)
-	if what is Object and is_instance_valid(what):
-		into[[x.get_instance_id(), part]] = what.get_instance_id()
+static func _id(what) -> int:
+	return what.get_instance_id() if is_instance_valid(what) else 0
 
 
 ## Whether a player has given one of them an order between two of these notes.
@@ -63,15 +74,6 @@ static func told_since(before: Dictionary, now: Dictionary) -> bool:
 		if before.aims.get(key) != now.aims[key]:
 			return true
 	return false
-
-
-# The game keeps such things with a man's mind, and with a vehicle itself.
-func _mind(u):
-	if not is_instance_valid(u) or u.is_queued_for_deletion():
-		return null
-	if not field.is_man(u):
-		return u
-	return u.brain if is_instance_valid(u.brain) else null
 
 
 ## What a squad or vehicle was last told, as an order of the story. Empty if they stand where they were sent.
@@ -166,9 +168,9 @@ static func spell_out(text: String) -> Dictionary:
 	return out
 
 
-## For somebody who joined: the units that aren't theirs, from the host. An empty text lets go of all.
-func keep_off(list: String) -> void:
-	_off = spell_out(list)
+## For somebody who joined: the units that aren't theirs, as the host's `not_theirs` gave it. Empty texts let go of all.
+func keep_off(list: Dictionary) -> void:
+	_off = spell_out(str(list.get("men", ""))).merged(spell_out(str(list.get("vehicles", ""))))
 
 
 ## Every frame on a joined computer.

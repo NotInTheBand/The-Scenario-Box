@@ -290,6 +290,17 @@ func ended() -> bool:
 	return _m.get("end") != null
 
 
+## A group that is on the field already without having been sent, in a skirmish that Gods Eye View took over. Nobody is told
+## anything: whoever leads it goes on.
+func live_here(n: String, owner: String) -> void:
+	_m.groups[n] = {"is": "here", "owner": owner, "place": "", "order": 0, "went": ""}
+	_forget(n)
+
+
+func seat_is_taken(seat: String) -> bool:
+	return _m.get("seats", {}).get(seat) == "player"
+
+
 ## Everything an empty screen needs to show the present state.
 func picture() -> Array:
 	var list := []

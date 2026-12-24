@@ -806,9 +806,21 @@ func man_guns(men: Array, at: Vector3, radius: float) -> void:
 		if not is_instance_valid(gun) or gun.team != free[0].team or gun.manned() or is_instance_valid(gun.walker) or \
 				flat(gun.global_position).distance_to(flat(at)) > radius:
 			continue
-		free.sort_custom(func(a, b): return a.global_position.distance_squared_to(gun.global_position) < b.global_position.distance_squared_to(gun.global_position))
-		if gun.order_to_man(free[0], free[0].brain, true):
-			free.pop_front()
+		# Whoever leads a squad goes only if nobody else is left.
+		var best = null
+		var least := INF
+		for m in free:
+			var far: float = m.global_position.distance_to(gun.global_position) + (10000.0 if _leads(m) else 0.0)
+			if far < least:
+				least = far
+				best = m
+		if gun.order_to_man(best, best.brain, true):
+			free.erase(best)
+
+
+static func _leads(man) -> bool:
+	var sq = man.brain.squad if is_instance_valid(man.brain) else null
+	return is_instance_valid(sq) and sq.get("leader") == man.brain
 
 
 ## Whoever of these men stands at a gun lets go of it, or they would stay behind.

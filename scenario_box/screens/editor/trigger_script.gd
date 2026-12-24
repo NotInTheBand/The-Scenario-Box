@@ -157,6 +157,27 @@ func forget() -> void:
 	_tell_helper()
 
 
+## The texts that aren't in the mission, because they have a mistake or somebody else changed the same: id -> draft.
+func unfinished() -> Dictionary:
+	var out := _drafts.duplicate()
+	if _open != "-" and _code.text != _base:
+		out[_open] = {"text": _code.text, "base": _base, "had": _had, "was": _was}
+	return out
+
+
+## From a safety copy. Gives the ids of those that can be gone on with.
+func take_unfinished(all: Dictionary) -> Array:
+	for id in all:
+		var one: Variant = all[id]
+		if one is Dictionary and one.get("text") is String and one.get("base") is String and one.get("had") is Array and one.get("was") is Dictionary \
+				and one.had.all(func(n: Variant) -> bool: return n is String) and _still_there(str(id)):
+			_drafts[str(id)] = {"text": one.text, "base": one.base, "had": one.had, "was": one.was}
+	if _drafts.has(_open):
+		_show_draft(_drafts[_open])
+	_tell_helper()
+	return _drafts.keys()
+
+
 ## What was typed a moment ago counts now, as when the maker saves.
 func settle() -> void:
 	if _late > 0.0:

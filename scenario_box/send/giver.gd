@@ -39,13 +39,18 @@ func leave(id: int) -> void:
 
 
 func hear(from: int, bytes: PackedByteArray) -> void:
+	if guests.has(from):
+		take(from, letters.read(bytes))
+
+
+## The same for a message that was read already.
+func take(from: int, d: Dictionary) -> void:
 	if not guests.has(from):
 		return
 	var g: Dictionary = guests[from]
-	var d: Dictionary = letters.read(bytes)
 	if not d.get("print") is String or d.print != parcel.print:           # about a parcel that isn't offered any more, or nonsense
 		return
-	match d.m:
+	match d.get("m"):
 		"want":
 			_want(g, d)
 		"got":

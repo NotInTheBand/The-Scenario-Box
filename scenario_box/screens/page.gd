@@ -7,6 +7,7 @@ extends CanvasLayer
 ##   minutes, players   numbers of minutes and of the players it was tried with, may be missing
 ##   picture            Texture2D, or missing: then a sketch is drawn from `plan` (see plan.gd)
 ##   mods               names of other mods it needs
+##   levels             ["easy", "normal", "hard"], or empty if there is only one
 ##   problems           why it can't be played; empty when it can
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
@@ -17,6 +18,8 @@ extends CanvasLayer
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
 signal play(pack: String, scenario: String)
+## "easy", "normal" or "hard"
+signal level_picked(to: String)
 signal closed
 ## The player wants to make a scenario of their own.
 signal build
@@ -27,8 +30,9 @@ signal keep(pack: String, yes: bool)
 signal delete(pack: String)
 ## What our mod manager adds.
 signal manager
+signal options
 
-const LIST_WIDE := 400.0
+const LIST_WIDE := 420.0
 const FILTERS := ["all", "new", "several", "mine"]
 
 var look: RefCounted
@@ -38,12 +42,19 @@ var entries := []
 ## Shown instead of Play when nothing can be started at all, for example after an update of the game.
 var blocked := ""
 
+var level := "normal"        # the difficulty picked last
+
 var _root: Control
 var _list: VBoxContainer
+var _middle: HBoxContainer
+var _nothing: Control         # in the place of list and details when there is no scenario at all
+var _blocked: Control
+var _blocked_words: Label
+var _keys: Label
 var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
 var _search: LineEdit
-var _chips: HBoxContainer
+var _chips: HFlowContainer
 var _filter := "all"
 var _rows: Array[Button] = []
 var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
@@ -58,43 +69,49 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
-
-	var all: VBoxContainer = look.column()
-	all.set_anchors_preset(Control.PRESET_FULL_RECT)
-	all.offset_left = look.EDGE
-	all.offset_right = -look.EDGE
-	all.offset_top = 56
-	all.offset_bottom = -34
+	_root.add_child(look.shade())
+	var all: VBoxContainer = look.page_column()
 	_root.add_child(all)
-	all.add_child(look.label(look.say("page.title"), 36, look.INK, 700, 1))
-	all.add_child(look.gap(26))
-	var middle: HBoxContainer = look.row(48)
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	all.add_child(middle)
+	# Other ways to go from here stand at the top, what belongs to this page at the bottom.
+	var head: HBoxContainer = look.head(look.say("page.title"))
+	all.add_child(head)
+	var others: Button = look.button(look.say("page.together"))
+	others.pressed.connect(func() -> void: together.emit())
+	var own: Button = look.button(look.say("page.build"))
+	own.pressed.connect(func() -> void: build.emit())
+	for b in [others, own]:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(b)
+	all.add_child(look.gap(24))
+	_blocked = look.column(16)
+	all.add_child(_blocked)
+	var why: PanelContainer = look.told(look.WARN)
+	_blocked.add_child(why)
+	_blocked_words = look.paragraph("", 3, 15, look.INK)
+	why.add_child(_blocked_words)
+	_blocked.add_child(look.gap())
+	_middle = look.row(40)
+	_middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	all.add_child(_middle)
+	_nothing = _no_scenarios()
+	all.add_child(_nothing)
 	var left: VBoxContainer = look.column(10)
-	middle.add_child(left)
+	_middle.add_child(left)
 	_search = look.field("", 60)
 	_search.text_changed.connect(func(_text: String) -> void: fill())
 	left.add_child(_search)
-	_chips = look.row(6)
+	_chips = look.flow()
 	left.add_child(_chips)
 	left.add_child(look.gap(4))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll: ScrollContainer = look.scroll()
 	scroll.custom_minimum_size.x = LIST_WIDE
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
 	left.add_child(scroll)
 	_list = look.column(2)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	_detail = look.column()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.add_child(_detail)
+	_middle.add_child(_detail)
 	all.add_child(look.gap(14))
 	_tip = tips.line("blocked" if blocked != "" else "page")
 	all.add_child(_tip)
@@ -104,19 +121,14 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(close)
 	foot.add_child(back)
-	var keys: Label = look.label(look.say("page.keys"), 13, look.FAINT, 500)
-	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(keys)
+	_keys = look.keys("")
+	foot.add_child(_keys)
+	var how: Button = look.button(look.say("page.options"))
+	how.pressed.connect(func() -> void: options.emit())
+	foot.add_child(how)
 	var ours: Button = look.button(look.say("page.manager"))
 	ours.pressed.connect(func() -> void: manager.emit())
 	foot.add_child(ours)
-	var others: Button = look.button(look.say("page.together"))
-	others.pressed.connect(func() -> void: together.emit())
-	foot.add_child(others)
-	var own: Button = look.button(look.say("page.build"))
-	own.pressed.connect(func() -> void: build.emit())
-	foot.add_child(own)
 	fill()
 
 
@@ -133,15 +145,21 @@ func fill() -> void:
 	_shown.clear()
 	_chosen = -1
 	_at = -1
-	_search.visible = not entries.is_empty()
+	_middle.visible = not entries.is_empty()
+	_nothing.visible = entries.is_empty()
+	_keys.text = look.say("page.keys_empty" if entries.is_empty() else "page.keys")
+	_blocked.visible = blocked != ""
+	_blocked_words.text = look.plain(blocked)
 	_search.placeholder_text = look.say("page.search_one") if entries.size() == 1 else look.say("page.search", {count = entries.size()})
 	_fill_chips()
 	if entries.is_empty():
-		_show_empty()
+		_empty_detail()
+		tips.rest(_tip, true)
+		_nothing.get_meta("first").grab_focus.call_deferred()
 		return
 	var last := _played_last()
 	if last >= 0 and entries.size() > 1 and _filter == "all" and _words().is_empty():
-		_list.add_child(look.heading(look.say("page.campaign" if _goes_on(entries[last]) else "page.last"), look.GOLD.lerp(look.FAINT, 0.35)))
+		_list.add_child(look.group(look.say("page.campaign" if _goes_on(entries[last]) else "page.last")))
 		_list.add_child(look.gap(6))
 		_add_row(last)
 		_list.add_child(look.gap(20))
@@ -154,9 +172,7 @@ func fill() -> void:
 			if group != null:
 				_list.add_child(look.gap(20))
 			group = entry.get("group", "")
-			var name: Label = look.heading(group, look.GOLD.lerp(look.FAINT, 0.35))
-			name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			_list.add_child(name)
+			_list.add_child(look.group(group))
 			_list.add_child(look.gap(6))
 		_add_row(i)
 	if _rows.is_empty():
@@ -235,12 +251,7 @@ func _fill_chips() -> void:
 		_filter = "all"
 	_chips.visible = good.size() > 1
 	for f in good:
-		var made: Button = look.button(("✓  " if f == _filter else "") + look.say("filter." + f))
-		made.add_theme_font_size_override("font_size", 12)
-		var plain: StyleBox = look.box(Color(1, 1, 1, 0.16 if f == _filter else 0.06), 12, 7)
-		for state in ["normal", "pressed"]:
-			made.add_theme_stylebox_override(state, plain)
-		made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.2), 12, 7))
+		var made: Button = look.chip(look.say("filter." + f), f == _filter)
 		made.set_meta("filter", f)
 		made.pressed.connect(func() -> void:
 			_filter = f
@@ -256,8 +267,7 @@ func _show_all() -> void:
 
 func _show_nothing_found() -> void:
 	_empty_detail()
-	_list.add_child(look.label(look.say("page.nothing_found"), 19, look.INK, 560))
-	_list.add_child(look.gap(12))
+	_detail.add_child(look.empty(look.say("page.nothing_found"), look.say("page.nothing_found_help")))
 	var all: Button = look.button(look.say("page.show_all"))
 	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.pressed.connect(_show_all)
@@ -265,33 +275,14 @@ func _show_nothing_found() -> void:
 
 
 func _row(entry: Dictionary, i: int, row: int) -> Button:
-	var made := Button.new()
-	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.custom_minimum_size.y = 62
-	made.clip_contents = true
-	made.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT))
-	made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("pressed", look.box(Color(1, 1, 1, 0.08)))
-	var focus: StyleBoxFlat = look.box(Color(1, 1, 1, 0.08))
-	focus.border_width_left = 2
-	focus.border_color = look.GOLD
-	made.add_theme_stylebox_override("focus", focus)
+	var made: Button = look.list_row()
 	var inside: HBoxContainer = look.row(12)
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inside.offset_left = 16
 	inside.offset_right = -14
 	made.add_child(inside)
-	var both: VBoxContainer = look.column(1)
-	both.alignment = BoxContainer.ALIGNMENT_CENTER
-	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inside.add_child(both)
-	var title: Label = look.label(entry.title, 19, look.INK, 560)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	both.add_child(title)
 	var bad := not (entry.get("problems", []) as Array).is_empty()
-	var state: Label = look.label(_state(entry), 13, look.WARN if bad or entry.has("stopped") else look.FAINT, 480)
-	state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	both.add_child(state)
+	inside.add_child(look.two_lines(entry.title, _state(entry), look.WARN if bad or entry.has("stopped") else look.FAINT))
 	if not bad and _progress(entry).get("won", false):
 		var tick: Control = look.mark("done", look.GOOD, 20)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -349,6 +340,9 @@ func choose(i: int) -> void:
 func _choose_row(row: int) -> void:
 	if row == _at or row < 0 or row >= _rows.size():
 		return
+	if _at >= 0 and _at < _rows.size():
+		look.choose_row(_rows[_at], false)
+	look.choose_row(_rows[row], true)
 	_at = row
 	# Whoever is writing in the search goes on writing.
 	if not _rows[row].has_focus() and not _search.has_focus():
@@ -371,9 +365,8 @@ func _empty_detail() -> void:
 
 
 func _sheet(entry: Dictionary) -> Control:
-	var sheet: PanelContainer = look.pane(1)
+	var sheet: PanelContainer = look.pane(14)
 	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sheet.cut = 0.0
 	var all: VBoxContainer = look.column()
 	sheet.add_child(all)
 	var picture: Control
@@ -390,13 +383,12 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	picture.custom_minimum_size.y = 150
 	all.add_child(picture)
-	all.add_child(look.rule())
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
-		frame.add_theme_constant_override("margin_" + side, 30)
+		frame.add_theme_constant_override("margin_" + side, 16)
 	for side in ["top", "bottom"]:
-		frame.add_theme_constant_override("margin_" + side, 24)
+		frame.add_theme_constant_override("margin_" + side, 22 if side == "top" else 12)
 	all.add_child(frame)
 	var under: VBoxContainer = look.column(22)
 	frame.add_child(under)
@@ -409,7 +401,7 @@ func _sheet(entry: Dictionary) -> Control:
 	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(story)
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
-	story.add_child(look.label(look.facts(entry), 14, look.GOLD, 520))
+	story.add_child(look.label(look.facts(entry), 14, look.ACCENT, 520))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
 
@@ -423,7 +415,7 @@ func _sheet(entry: Dictionary) -> Control:
 		side.add_child(look.paragraph(entry.stopped, 6, 14, look.INK))
 	elif problems.is_empty():
 		if entry.has("campaign"):
-			side.add_child(look.heading(look.say("page.campaign"), look.GOLD))
+			side.add_child(look.heading(look.say("page.campaign"), look.ACCENT))
 			side.add_child(look.paragraph(look.say("page.goes_on", {title = entry.campaign.title}), 3, 15, look.INK))
 			side.add_child(look.gap(6))
 		_add_progress(side, _progress(entry))
@@ -446,12 +438,10 @@ func _sheet(entry: Dictionary) -> Control:
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
 	var words: String = look.say("page.data_only") if needs.is_empty() else look.say("page.needs_mods", {mods = ", ".join(needs)})
-	if blocked != "":
-		words = blocked
-	elif needs.is_empty() and not problems.is_empty():
+	if needs.is_empty() and not problems.is_empty():
 		# It may have been refused because it does hold code, so nothing good is said about it.
 		words = ""
-	var about_mods: Label = look.paragraph(words, 2, 14, look.WARN if blocked != "" else look.FAINT)
+	var about_mods: Label = look.paragraph(words, 2, 14, look.FAINT)
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
@@ -460,8 +450,28 @@ func _sheet(entry: Dictionary) -> Control:
 	go.disabled = blocked != "" or not problems.is_empty()
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go.pressed.connect(_play)
+	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
+		foot.add_child(_levels(entry.levels))
 	foot.add_child(go)
 	return sheet
+
+
+# How difficult it will be, beside Play. What it means stands below.
+func _levels(levels: Array) -> Control:
+	var both: VBoxContainer = look.column(6)
+	both.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var help: Label = look.paragraph("", 2, 13, look.FAINT)
+	var tell := func() -> void:
+		help.text = look.say("level.%s_help" % level)
+	var chips: HFlowContainer = look.levels(levels, level, func(to: String) -> void:
+		level = to
+		tell.call()
+		level_picked.emit(to))
+	chips.custom_minimum_size.x = look.px(330)
+	tell.call()
+	both.add_child(chips)
+	both.add_child(help)
+	return both
 
 
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
@@ -471,6 +481,8 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 		return
 	if progress.has("best"):
 		into.add_child(look.label(look.say("page.best", {time = look.clock(progress.best)}), 15, look.INK))
+	if progress.get("level", "") in ["easy", "normal", "hard"]:
+		into.add_child(look.label(look.say("page.won_on", {level = look.say("level." + progress.level)}), 15, look.INK))
 	into.add_child(look.label(look.say("page.played_once" if int(progress.times) == 1 else "page.played", {count = int(progress.times)}), 15, look.INK))
 	var endings: Array = progress.get("endings", [])
 	if endings.size() > 1:
@@ -519,14 +531,20 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 	return second
 
 
-func _show_empty() -> void:
-	_empty_detail()
-	_list.add_child(look.label(look.say("page.empty"), 19, look.INK, 560))
-	_list.add_child(look.gap(6))
-	_list.add_child(look.paragraph(look.say("page.empty_help"), 6, 15, look.SOFT))
-	_list.add_child(look.gap(14))
-	_list.add_child(tips.line("empty", true))
-	tips.rest(_tip, true)
+func _no_scenarios() -> Control:
+	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0)
+	made.add_child(look.gap(12))
+	var own: Button = look.button(look.say("page.build"), true)
+	own.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	own.pressed.connect(func() -> void: build.emit())
+	made.add_child(own)
+	made.add_child(look.gap(18))
+	var tip: Control = tips.line("empty", true)
+	tip.custom_minimum_size.x = 460
+	tip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	made.add_child(tip)
+	made.set_meta("first", own)
+	return made
 
 
 func _play() -> void:
@@ -543,8 +561,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The sheet about the manager lies over the page and has the keys.
-	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
+	# A sheet that lies over the page has the keys.
+	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null or get_parent().get("_options") != null:
 		return
 	var used := true
 	if _search.has_focus():

@@ -31,11 +31,13 @@ func run(part := "") -> void:
 	await _problems()
 	await _files()
 	await _nothing_lost()
+	await _kept_safe()
 	await _walk()
 	await _large()
 	await _strangers()
 	await _hostile()
 	await _assistant()
+	await _letterbox_troubles()
 	await _mission()
 	await _first_steps()
 	await _next_and_play()
@@ -920,6 +922,153 @@ func _lost_land() -> void:
 	ok("afterwards it is, with all that was there", many > 0 and edits.ids("country.woods").size() == many + 1)
 
 
+# --- Work that is never thrown away without a word ------------------------------------------------
+
+func _kept_safe() -> void:
+	print("--- what isn't saved is kept safe")
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await _kept_scripts()
+	await _kept_when_disk_is_full()
+	await _kept_behind_a_battle()
+	await _kept_from_others()
+	w._drop_sheet()
+	w.files.fresh("")
+	w.work_on(before, true)
+	w.set_work("map")
+	desk.take_layer("works")
+	await t._wait(0.3)
+
+
+# A script with a mistake in it isn't in the mission yet, but somebody wrote it.
+func _kept_scripts() -> void:
+	w.work_on(w.files.fresh("Scripts"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	edits.set_part(["events"], {"alarm": {"name": "Alarm", "when": {"time": 5}, "do": [{"wait": 3}]}})
+	w.save()
+	w._drop_sheet()
+	await t._wait(0.2)
+	w.set_work("mission")
+	desk.choose(["events.alarm"])
+	w._mission_sheet.show_as("script")
+	await t._wait(0.2)
+	var view: Control = w._mission_sheet.now()
+	view._code.text += "\nevent(\"half_written\", { when = "
+	view._typed()
+	var mine: String = view._code.text
+	await t._wait(1.0)
+	ok("with an unfinished script not everything counts as saved", not w.is_saved())
+	w._ask_leave(w.show_start)
+	ok("so leaving asks first", w._sheet != null and w._empty == null)
+	w._close_over()
+	w.put_away()
+	var folder: String = w.files.folder
+	var name: String = w.files.name
+	w.work_on(w.files.fresh("Between"), false)
+	w._close_over()
+	w.open_file(folder, name)
+	ok("the safety copy is offered", w._sheet != null)
+	await _answer(say("kept.take"))
+	w._close_over()
+	w.set_work("mission")
+	desk.choose(["events.alarm"])
+	w._mission_sheet.show_as("script")
+	await t._wait(0.2)
+	ok("and has the unfinished script", w._mission_sheet.now()._code.text == mine)
+	w._mission_sheet.now().throw_away()
+	w.save()
+	w._drop_sheet()
+	ok("thrown away and saved, nothing is left of it", w.is_saved() and w.files.kept_scenario().is_empty())
+	w._mission_sheet.show_as("lines")
+	w.set_work("map")
+
+
+func _kept_when_disk_is_full() -> void:
+	# A file where the folder should be: nothing can be written there.
+	var good: String = w.files.kept
+	var block: String = t.at.path_join("block")
+	FileAccess.open(block, FileAccess.WRITE).store_string("x")
+	w.files.kept = block
+	edits.set_part(["title"], "Disk full")
+	w.keep()
+	ok("no copy is claimed that couldn't be written", w._saved.text == say("saved.no"))
+	w.files.kept = good
+	w._since_kept = w.KEEP_EVERY
+	await t._wait(0.1)
+	ok("and it is tried again without another change", w.files.kept_scenario().get("title") == "Disk full")
+	w.save()
+	w._drop_sheet()
+
+	# The pack could be made, but not the scenario in it.
+	w.work_on(w.files.fresh("Half a pack"), false)
+	w._close_over()
+	w.keep()
+	var mine: String = w.files.mine
+	var writer: RefCounted = w.files.writer
+	w.files.writer = Refusing.new(writer)
+	w.save()
+	w._drop_sheet()
+	w.files.writer = writer
+	edits.set_part(["title"], "Half a pack, and more")
+	w.put_away()
+	ok("after a first save that failed the work is still offered", w.files.kept_new().any(func(one: Dictionary) -> bool: return one.title == "Half a pack, and more"))
+	w.save()
+	ok("and can be saved later", w.is_saved() and w.files.own().any(func(one: Dictionary) -> bool: return one.title == "Half a pack, and more") and w.files.mine == mine)
+	w._drop_sheet()
+	DirAccess.remove_absolute(block)
+
+
+## A disk that is full when it comes to the scenario itself.
+class Refusing extends RefCounted:
+	var writer: RefCounted
+	var why := "full"
+	func _init(real: RefCounted) -> void:
+		writer = real
+	func save(path: String, data: Dictionary) -> bool:
+		return false if path.contains("/scenarios/") else writer.save(path, data)
+	func to_text(data: Dictionary) -> String:
+		return writer.to_text(data)
+
+
+# While a battle is tried, the window stands still. An assistant may go on working.
+func _kept_behind_a_battle() -> void:
+	w.link.turn_on()
+	w.keep()
+	t.editor.step_aside()
+	var done: Dictionary = await ask("change", {"what": "a place", "do": [{"put": "places.behind", "as": {"at": [10, 10], "radius": 20}}]})
+	await t._wait(0.2)
+	ok("what an assistant changes during a try is kept at once", done.get("ok") != true or w.files.kept_scenario().get("places", {}).has("behind"))
+	t.editor.come_back()
+	w.link.turn_off()
+
+
+func _kept_from_others() -> void:
+	w.save()
+	w._drop_sheet()
+	# Another program writes a file that can't be read, and the maker saves.
+	var file: String = w.files._file(w.files.folder, w.files.name)
+	await t._wait(1.1)
+	FileAccess.open(file, FileAccess.WRITE).store_string("{ \"title\": \"Theirs\", ")
+	w._wait_look = 3.0
+	await t._wait(0.1)
+	edits.set_part(["title"], "Mine")
+	w.save()
+	ok("Save asks also when the other program's file couldn't be read", w._sheet != null and FileAccess.get_file_as_string(file).contains("Theirs"))
+	await _answer(say("outside.over"))
+	w._drop_sheet()
+
+	# The pack was moved away, and the last changes were never saved.
+	edits.set_part(["title"], "Moved away")
+	w.keep()
+	var folder: String = w.files.folder
+	DirAccess.rename_absolute(folder, t.at.path_join("elsewhere"))
+	w.work_on(w.files.fresh("Between"), false)
+	w._close_over()
+	ok("a safety copy is offered when its pack is gone", w.files.kept_new().any(func(one: Dictionary) -> bool: return one.title == "Moved away"))
+	DirAccess.rename_absolute(t.at.path_join("elsewhere"), folder)
+	ok("but not twice when it is there", not w.files.kept_new().any(func(one: Dictionary) -> bool: return one.title == "Moved away"))
+
+
 # --- An assistant --------------------------------------------------------------------------------
 
 ## Asks as a program beside the game would: a file goes in, a file comes out.
@@ -1230,6 +1379,39 @@ func _four_wishes(at: Vector2) -> void:
 		had[i] = had[i] and JSON.stringify(edits.scenario) == was
 		await ask("look")
 	ok("each of the four can be taken back alone", had.values() == [true, true, true, true])
+
+
+# Things on the PC that get in the way of the letterbox.
+func _letterbox_troubles() -> void:
+	print("--- troubles with the letterbox")
+	var box: String = t.editor.folders.assistant
+	w.link.turn_off()
+	var own: String = t.at.path_join("mine/own")
+	DirAccess.make_dir_recursive_absolute(own)
+	FileAccess.open(own.path_join("letter.txt"), FileAccess.WRITE).store_string("mine")
+	DirAccess.make_dir_recursive_absolute(box)
+	DirAccess.remove_absolute(box.path_join("answers"))
+	var dir := DirAccess.open(box)
+	if dir.create_link(own, box.path_join("answers")) == OK:
+		ok("a folder that leads elsewhere isn't used", not w.link.turn_on() and not w.link.on and w.link.why != "")
+		ok("and nothing in it is deleted", FileAccess.file_exists(own.path_join("letter.txt")))
+		DirAccess.remove_absolute(box.path_join("answers"))
+	DirAccess.remove_absolute(own.path_join("letter.txt"))
+	DirAccess.remove_absolute(own)
+	ok("without it, it is turned on", w.link.turn_on())
+
+	# Somebody writes to Claude, and the game is minimised. Without a window manager it can't be, so then this tries less.
+	if DisplayServer.get_name() != "headless":
+		var mode := DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		await t._wait(0.5)
+		var how := "minimised" if not DisplayServer.window_can_draw() else "not minimised"
+		var got: Dictionary = await ask("picture")
+		ok("a picture is made (%s)" % how, got.get("ok") == true and FileAccess.file_exists(str(got.get("picture"))))
+		ok("and the next ask is answered (%s)" % how, (await ask("look")).get("ok") == true)
+		DisplayServer.window_set_mode(mode)
+		await t._wait(0.5)
+	w.link.turn_off()
 
 
 func _bad_asks() -> void:
@@ -1857,6 +2039,15 @@ func _parts_of_a_trigger() -> void:
 	await t.key(KEY_ENTER)
 	ok("looked at and left, a text keeps its place in the file of texts", mission.entry("events.parts").do == [{"card": "@bridge.fell"}])
 	mission.words_of = words_of
+
+	# Where a side can stand as well as a group, and where one of several places is picked.
+	put.call({"gone": "west"}, [{"pick_place": ["camp", "crossing"], "as": "where"}, {"send": "guard", "anew": true, "at": "$where"}, {"cancel": "riker_dead"}])
+	desk.choose(["events.parts"])
+	await t._wait(0.3)
+	ok("the blank for a group offers the sides, too", await _chip("when.gone") and ["west", "east", "guard"].all(func(n: String) -> bool: return w.blank._all.any(func(one: Array) -> bool: return str(one[0]) == n)))
+	w.blank.close()
+	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))
+	w.blank.close()
 
 
 ## The maker and an assistant at the same trigger.

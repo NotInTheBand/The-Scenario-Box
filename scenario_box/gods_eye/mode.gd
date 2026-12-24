@@ -14,12 +14,13 @@ const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
-const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys"]
+const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys", "hands", "glance"]
 
 var battle: Node                          # game/battle.gd
 var field: RefCounted
 var load_part: Callable
 var words_list := {}
+var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy"}, from online/gods_eye.gd
 var alone := func() -> bool: return true  # nobody else is in this battle
 var units
 var control
@@ -38,6 +39,8 @@ var off := {}                             # part -> why it doesn't work
 
 var _actions: GDScript
 var _open := false
+var _inside := false                      # the main screen shows the battle from above
+var _window := false                      # the map is open in a window of its own
 var _back := []                           # {"text", "actions"}: what takes each step back, the last one at the end
 var _forth := []
 var _log := []
@@ -117,8 +120,14 @@ func _battle_ticked(time: float) -> void:
 
 # --- In and out --------------------------------------------------------------------------------
 
+## Whether changes can be made: from inside, or only through the map in its own window while the host plays on.
 func is_open() -> bool:
 	return _open
+
+
+## Whether the battle on the main screen is seen from above. Otherwise the host leads their team as always.
+func is_inside() -> bool:
+	return _inside
 
 
 ## Whether there is a battle in which the key means something.
@@ -135,9 +144,10 @@ func why_not() -> String:
 	return "" if _allowed.on else str(_allowed.get("why", "Gods Eye View isn't allowed in this battle."))
 
 
-func open() -> String:
+## With `only_window` the main screen stays as it is: the host plays on, and the map in its own window is there for changes.
+func open(only_window := false) -> String:
 	if _open:
-		return ""
+		return "" if only_window or _inside else _go_in()
 	var why := why_not()
 	if why == "" and battle.is_ == battle.Is.IDLE:
 		why = battle.adopt()          # a skirmish. From now on it's a battle like ours, only without a story
@@ -147,41 +157,83 @@ func open() -> String:
 	_open = true
 	_next_ask = ASK_EVERY
 	_next_picture = 0.0
-	if view != null and not off.has("view"):
-		why = str(view.open())
+	_touched = {}
+	if not only_window:
+		why = _go_in()
 		if why != "":
 			_open = false
 			return why
-	_touched = {}
-	_cover(meanwhile)
+	else:
+		_window = true
 	set_process(true)
 	showed.emit(true)
-	told.emit({"m": "opened"})
+	told.emit({"m": "opened", "inside": _inside, "window": _window})
 	_tell_picture()
 	return ""
 
 
-## Back to leading the team. `why` is said to the player when it wasn't their own wish. Nothing here waits for a frame.
-func close(why := "") -> void:
-	if not _open:
-		return
-	_open = false
-	set_process(false)
+func _go_in() -> String:
+	if view != null and not off.has("view"):
+		var why := str(view.open())
+		if why != "":
+			return why
+	_inside = true
+	_cover(meanwhile)
+	if is_processing():                    # from the window. Otherwise "opened" says it
+		told.emit({"m": "inside", "on": true})
+		_next_picture = 0.0
+	return ""
+
+
+# Back to leading the team, at once.
+func _go_out() -> void:
+	_inside = false
 	_pause(false)
 	if view != null and not off.has("view"):
 		view.close()
 	if field.is_open():
 		_cover("")
+
+
+## Back to leading the team. With the map in its own window the mode stays on, unless `all`.
+func leave(all := false) -> void:
+	if all or not _window or not _inside:
+		return close()
+	_go_out()
+	told.emit({"m": "inside", "on": false})
+	_next_picture = 0.0
+
+
+## The map in its own window: opens or closes it, whatever the main screen shows. "" or why it can't be opened.
+func beside(on: bool) -> String:
+	if on and not _open:
+		return open(true)
+	if _open and on != _window:
+		_set_window(on)
+	return ""
+
+
+## The end of the mode. `why` is said to the player when it wasn't their own wish. Nothing here waits for a frame.
+func close(why := "") -> void:
+	if not _open:
+		return
+	_open = false
+	set_process(false)
+	if _inside:
+		_go_out()
+	_window = false
 	_chosen = []
 	showed.emit(false)
 	told.emit({"m": "closed", "why": why})
 
 
-## The key was pressed.
-func toggle() -> void:
-	if _open:
-		return close()
-	var why := open()
+## The key was pressed. With Shift it opens the map in its own window, or closes it.
+func toggle(with_window := false) -> void:
+	if with_window and _open:
+		return _set_window(not _window)
+	if _inside:
+		return leave()
+	var why := open(with_window)
 	if why != "":
 		told.emit({"m": "refused", "why": why})
 
@@ -189,6 +241,8 @@ func toggle() -> void:
 ## The mod is being taken out while the game runs on.
 func let_go() -> void:
 	close()
+	if view != null and view.has_method("let_go"):
+		view.let_go()
 
 
 # A battle that is over, or begins anew, leaves nothing to take back.
@@ -338,7 +392,9 @@ func _keep(done: Dictionary, where: Array) -> void:
 	if not done.ok and not done.get("partly", false):
 		return
 	if done.get("text", "") != "":
-		used = true
+		if not used:
+			used = true
+			showed.emit(_open)
 		_log.append({"t": battle.time(), "text": done.text})
 		_log = _log.slice(-MOST_LOG)
 	if done.get("undo") is Array and not done.undo.is_empty():
@@ -346,6 +402,11 @@ func _keep(done: Dictionary, where: Array) -> void:
 		if where.size() > MOST_BACK:
 			where.pop_front()
 	_next_picture = 0.0
+
+
+## Whether a change is under way. What the battle says meanwhile comes before the change is written down.
+func is_busy() -> bool:
+	return _busy
 
 
 func undo() -> Dictionary:
@@ -434,11 +495,17 @@ func hear(message: Dictionary) -> void:
 		"meanwhile":
 			if message.get("how") in ["go_on", "ai", "hold"]:
 				meanwhile = message.how
-				_cover("")
-				_cover(meanwhile)
+				if _inside:
+					_cover("")
+					_cover(meanwhile)
 				_next_picture = 0.0
 		"close":
-			close()
+			leave(message.get("all", false) == true)
+		"inside":
+			if not _inside:
+				_go_in()
+		"window":
+			_set_window(message.get("on", false) == true)
 		"chosen":
 			_chosen = message.get("who", [])
 			_tell_view(message)
@@ -447,15 +514,23 @@ func hear(message: Dictionary) -> void:
 				_tell_view(message)
 
 
+# The map in its own window. The screen draws it, and closing it while the host plays ends the mode.
+func _set_window(on: bool) -> void:
+	_window = on
+	if not on and not _inside:
+		return close()
+	told.emit({"m": "window", "on": on})
+
+
 func _tell_view(message: Dictionary) -> void:
-	if view != null and not off.has("view"):
+	if (_inside or message.get("m") in ["go", "hands"]) and view != null and not off.has("view"):
 		view.hear(message)
 
 
 func _view_said(message: Dictionary) -> void:
 	if message.get("m") == "close":
-		close()
-	elif _open and message.get("m") in FROM_VIEW:
+		leave()
+	elif _inside and message.get("m") in FROM_VIEW:
 		told.emit(message)
 
 
@@ -494,7 +569,7 @@ func picture() -> Dictionary:
 	var s: Dictionary = battle.scenario()
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
-		"paused": _paused, "alone": _allowed.get("alone", false), "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
+		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):
@@ -510,6 +585,7 @@ func picture() -> Dictionary:
 		if out.sides.has(g.side):
 			out.sides[g.side].men += g.men
 			out.sides[g.side].vehicles += g.vehicles
+	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
 	if units != null and not off.has("units"):
 		out.kinds = units.kinds()
 		out.limits = units.limits()

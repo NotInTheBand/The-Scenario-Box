@@ -179,6 +179,20 @@ func ok_damaged(e) -> void:
 	e.undo()
 
 
+func test_a_value_in_texts_is_renamed() -> void:
+	var m := mission()
+	m.values = {"n": {"type": "number", "start": 0}}
+	m.events = {"x": {"when": {"ran_out": "n"}, "do": [{"card": "{n} of {n:time}, {m} n"}, {"show": "n", "text": "@a.{n}"}]}}
+	m.goals = {"g": {"do": "story", "text": "Wave {n}"}}
+	m.talks = {"t": {"lines": [{"who": "x", "say": "{n}!"}], "then_ask": {"text": "{n}?", "choices": [{"say": "to {n}"}]}}}
+	var e = opened(m)
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	same(e.rename("values.n", "waves"), "values.waves", "a value")
+	same(e.entry("events.x").do[0].card, "{waves} of {waves:time}, {m} n", "in a card")
+	same([e.entry("events.x").when, e.entry("events.x").do[1].show, e.entry("goals.g").text, e.entry("talks.t").lines[0].say, e.entry("talks.t").then_ask], [{"ran_out": "waves"}, "waves", "Wave {waves}", "{waves}!", {"text": "{waves}?", "choices": [{"say": "to {waves}"}]}], "everywhere else")
+
+
 func test_new_names_stay_clear() -> void:
 	var m := mission()
 	m.values = {"way": {"type": "word", "start": "guard"}}
@@ -209,6 +223,7 @@ func test_dry_runs_follow_new_names() -> void:
 	same(m.renamed_in_dry_run(plan, "places", "guard", "p").then[3].place, "p", "a place")
 	same(m.renamed_in_dry_run(plan, "events", "guard", "e").expect, {"ending": "guard", "ran": ["e", "dies"], "never": ["later"], "done": ["guard"]}, "an event")
 	same(m.renamed_in_dry_run(plan, "goals", "guard", "g").expect.done, ["g"], "a goal")
+	same(m.renamed_in_dry_run({"gone": ["guard", "x"]}, "people", "guard", "z").gone, ["z", "x"], "who died before")
 	same(m.renamed_in_dry_run(plan, "endings", "guard", "z").expect.ending, "z", "an ending")
 	same(m.renamed_in_dry_run(plan, "talks", "guard", "t").answers, {"t": 1, "call": 2}, "a talk, in its place")
 	for bad_plan in [{}, {"then": 3, "expect": [], "answers": "x"}, {"then": [null, []], "expect": {"ran": 4, "ending": []}}]:

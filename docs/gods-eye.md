@@ -22,8 +22,10 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
+| `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
+| `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
 
@@ -54,6 +56,53 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 
 Try it with `dev/screens/gods_eye.tscn`.
 
+## Changing the running story
+
+`mode.story` is `live_story.gd`. Each function answers `""` or why not, in words for the host. A mistake changes nothing.
+
+```
+story.add("groups", "eye_group_1", {...})     # an entry as in a scenario. A group needs "waits": true, and the step "send" brings it
+story.take_out("events", "eye_event_2")       # refused while something else names it
+story.add_all({"groups": {"eye_group_1": {...}}, "events": {"eye_event_2": null}})     # all or none
+story.do([{"send": "eye_group_1"}], {"places": {...}})     # steps, once and now. The second is what they need besides
+story.scenario()                              # the whole scenario as a file, with everything the host added
+story.used_by("groups", "eye_group_1")        # who names it, in words
+story.why_not("eye_event_2")                  # each condition of a trigger, and how far it is
+```
+
+- Parts that can change: `groups`, `places`, `events`, `goals`, `talks`, `people`, `values`. `sides`, `seats`, the map and the endings stay.
+- Wherever a place is asked for, a point `[x, z]` or `[x, z, radius]` will do. In a trigger it becomes a place with a name, which goes when the trigger goes.
+- What is on its way isn't disturbed. An event that comes back exactly as it was keeps what it has done, so taking back and doing again changes nothing.
+- A trigger of the host that asks too much is turned off by itself. It never stops the mission.
+- Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
+- A change among 200 triggers took 3 to 18 ms on a slow computer.
+
+## The 3D view
+
+`game/live_view.gd` shows the real battle through a camera of its own. It says what the hand did, and the screen decides what that means, so it never changes the battle.
+
+| Says | |
+| --- | --- |
+| `pointed` (`at`, `who`, `man`, `house`, `spot`, `seen`) | When something else is under the pointer, at most 10 times a second. `at` is null where there is no ground. `seen`: with something in hand, a player of another side is near enough to notice it appear there |
+| `clicked` (`at`, `who`, `man`, `button`, `shift`, `ctrl`, `alt`, `double`, `facing`) | `facing` only if the hand pulled before letting go, with something in hand |
+| `boxed` (`who`, `shift`, `ctrl`, `alt`) | Groups inside of a frame. With `alt` single men |
+| `dragged` (`who`, `at` or `facing`, `done`, `cancel`) | Only what is chosen can be dragged. Until `done` nothing has happened |
+
+| Hears | |
+| --- | --- |
+| `picture`, `chosen` (`who`) | |
+| `hold` (`action`, `text`, `radius`, `good`, `why`) | What the pointer carries. Without `action` nothing |
+| `go` (`at` or `who`, `stay`) | `stay` goes along with them. While the player leads their team, it moves the game's own camera |
+| `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
+| `drop`, `glance` | Lets go of what is being dragged; from above and back |
+
+- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
+- `open` and `close` may come many times in one battle.
+- The game's camera follows ours, because the game draws grass, snow and shadows around it.
+- Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).
+
+`dev/tests/gods_eye_view.gd` tries it with a made-up battle.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.
@@ -62,4 +111,17 @@ Try it with `dev/screens/gods_eye.tscn`.
 - A win with it counts, but never beats an earlier best time.
 - `begin()` of a part is called when a battle is ready, `control.tick(seconds)` for every step of the battle, also while the mode is closed.
 
-`dev/tests/gods_eye.gd` tries the door with a made-up battle.
+## With others
+
+Only the host's computer runs the mode. As far as we know from reading, the game itself brings placed, moved, healed and removed units, orders and explosions to everybody, so none of that is sent a second time. `online/gods_eye.gd` sends the rest, through `online/story.gd` like the story:
+
+- **That it is in use** (`eye`): when the host goes in or out, and from the first change on that the battle was changed. Whoever comes in later hears it too.
+- **Whose groups a player can't lead now** (`reins`), as the numbers the game gave the men and vehicles. It goes to one player, only when it has changed, and the newest list replaces one that still waits. The host's computer decides; the list only keeps a guest from giving orders that wouldn't count.
+- **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
+- **The closing screen** says for everyone that the host changed the battle.
+
+Nothing goes the other way: a guest can only say `here` and answer a question, and no message leads to `act`. A guest who presses the key reads that only the host can use it.
+
+`mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
+
+`dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).

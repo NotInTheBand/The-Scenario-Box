@@ -1,0 +1,287 @@
+extends SceneTree
+# Gods Eye View: what the host adds to a running mission is checked, named, undone and told. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/gods_eye_story.gd [-- a part of a test's name]
+
+const HOME := "res://scenario_box/"
+const PACK := "res://dev/tests/night_bridge"
+
+var words: Dictionary
+var bad := 0
+var ran := 0
+var catcher := Catcher.new()
+
+
+class Catcher extends Logger:
+	var errors := []
+	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+## Stands in for battle.gd and the game: everybody is there, orders are done at once.
+class Battle:
+	var reader
+	var story
+	var men := {}
+	var parts := []
+	var orders := []
+	var shown := []
+	var lacks := ""
+	func engine(): return story
+	func live_source() -> Array: return [reader, "bridge"]
+	func is_adopted() -> bool: return false
+	func live_lacks(_data) -> String: return lacks
+	func live_parts(more: Dictionary) -> void: parts.append(more)
+	var slow := false
+	var _later := []
+	func nudge() -> void:
+		for m in story.for_game():
+			orders.append(m)
+			if slow: _later.append(m)
+			elif m.m != "end": story.hear({"m": "done", "id": m.id})
+		shown.append_array(story.for_screens())
+	func late() -> void:
+		for m in _later: story.hear({"m": "done", "id": m.id})
+		_later.clear()
+	func group(n): return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
+	func inside(_n, _p): return 0
+	func side_inside(_n, _p): return 0
+	func person(_n): return "well"
+	func run(seconds: float) -> void:
+		for i in roundi(seconds * 20):
+			story.tick(0.05)
+			nudge()
+	func of(kind: String) -> Array: return orders.filter(func(m): return m.m == kind) + shown.filter(func(m): return m.m == kind)
+
+
+func _init() -> void:
+	OS.add_logger(catcher)
+	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	var only := OS.get_cmdline_user_args()
+	for m in get_method_list():
+		if m.name.begins_with("test_") and (only.is_empty() or m.name.contains(only[0])):
+			catcher.errors.clear()
+			var before := bad
+			call(m.name)
+			for text in catcher.errors.slice(0, 5):
+				check(false, "script error: " + text)
+			print("%-5s %s" % ["ok" if bad == before else "FAIL", m.name.trim_prefix("test_").replace("_", " ")])
+	OS.remove_logger(catcher)
+	print("%d checks, %d failed" % [ran, bad])
+	quit(1 if bad > 0 else 0)
+
+
+func check(good: bool, what: String) -> void:
+	ran += 1
+	if not good:
+		bad += 1
+		print("  FAIL: " + what)
+
+
+func same(a, b, what: String) -> void:
+	check(a == b, "%s: %s, and should be %s" % [what, str(a), str(b)])
+
+
+func part(path: String): return load(HOME + path)
+
+
+## [the story, the battle], a second after the start
+func begun() -> Array:
+	var b := Battle.new()
+	b.reader = part("format/reader.gd").new()
+	b.reader.words_list = words
+	b.reader.open(PACK)
+	var checker = part("format/checker.gd").new()
+	checker.setup(b.reader, part)
+	checker.check()
+	b.story = part("story/engine.gd").new()
+	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	b.story.hear({"m": "placed", "missing": []})
+	b.run(1)
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, b, words)
+	return [story, b]
+
+
+## What the mode does with an action.
+func act(o: Array, action: Dictionary) -> Dictionary:
+	var actions: GDScript = part("gods_eye/actions.gd")
+	return {"ok": false, "why": actions.wrong(action)} if actions.wrong(action) != "" else o[0].call("act_" + action.a, action)
+
+
+func group(more := {}) -> Dictionary:
+	return {"side": "east", "units": ["rifles"], "at": [10, 20], "waits": true}.merged(more, true)
+
+
+func test_a_trigger_at_a_point() -> void:
+	var o := begun()
+	var event := {"name": "Ambush", "when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"order": "guards", "do": "attack", "place": [40, 50, 25]}]}
+	var did: Dictionary = act(o, {"a": "trigger", "event": event})
+	check(did.ok, str(did))
+	var n: String = did.made[0]
+	same(o[0].scenario().places.values().filter(func(p): return p == {"at": [40, 50], "radius": 25}).size(), 1, "one place for both")
+	same(o[0].events()[n].name, "Ambush", "its name")
+	check(o[0].events()[n].when.contains("Platoon") or o[0].events()[n].when.contains("platoon"), "a sentence: " + o[0].events()[n].when)
+	same(o[0].events()[n].state, "waiting", "its state")
+	check(o[1].parts.back().places.size() == 1, "the battle hears of the place")
+	var back: Dictionary = act(o, did.undo[0])
+	check(back.ok, str(back))
+	check(not o[0].events().has(n) and o[0].scenario().places.size() == 4, "undo takes the place along")
+	check(act(o, back.undo[0]).ok and o[0].events().has(n) and o[0].scenario().places.size() == 5, "redo brings both back")
+
+
+func test_mistakes_change_nothing() -> void:
+	var o := begun()
+	var before := JSON.stringify(o[0].scenario())
+	var saved := JSON.stringify(o[1].story.save())
+	for event in [{"when": {"gone": "gards"}, "do": []}, {"when": {"gone": "guards"}, "do": [{"order": "nobody", "do": "stop"}]}, {"do": []}, {"when": {"gone": "guards"}, "do": [{"boom": "bridge"}]},
+			{"when": 5, "do": 5}, {"when": {"after": 5}, "do": [{"wait": "x"}]}, {"when": {"gone": "guards"}, "do": [{"send": "guards"}]}]:
+		var did: Dictionary = act(o, {"a": "trigger", "event": event})
+		check(not did.ok and did.why != "", str(event))
+	for steps in [[{"explode": "nowhere"}], [{"order": "guards", "do": "move"}], [{"set": "x", "to": 1}], [5], [{"card": "a", "wait": "0:05"}]]:
+		check(o[0].do(steps) != "", str(steps))
+	check(o[0].add("groups", "eye_1", {"side": "north", "units": ["rifles"], "at": [0, 0]}) != "", "a side that isn't there")
+	check(o[0].add("groups", "Eye 1", group()) != "", "a bad name")
+	check(act(o, {"a": "trigger", "name": "x", "event": null}).ok == false, "nothing to take away")
+	same(JSON.stringify(o[0].scenario()), before, "the scenario")
+	same(JSON.stringify(o[1].story.save()), saved, "the engine")
+	same(o[1].parts, [], "the battle")
+
+
+func test_a_group_and_its_orders() -> void:
+	var o := begun()
+	same(o[0].add("groups", "eye_1", group()), "", "added")
+	same(o[0].do([{"send": "eye_1"}]), "", "sent")
+	same(o[1].of("send").size(), 1, "at once")
+	same(o[0].do([{"order": "eye_1", "do": "move", "place": [70, 80]}, {"fire": [1, 2, 60], "for": "0:10"}]), "", "ordered")
+	same(o[1].of("order").back().at, [70, 80], "to a point")
+	same([o[1].of("fire")[0].at, o[1].of("fire")[0].radius], [[1, 2], 60], "with its radius")
+	same(o[0].scenario().places.size(), 4, "points of the moment leave no places")
+	same(o[0].do([{"remove": "eye_1"}]), "", "removed")
+	same(o[0].add("groups", "eye_1", group()), "", "back")
+	same(o[0].do([{"send": "eye_1"}]), "", "sent once more")
+	same(o[1].of("send").size(), 2, "twice in all")
+
+
+func test_what_is_used_stays() -> void:
+	var o := begun()
+	o[0].add("groups", "eye_1", group())
+	var did: Dictionary = act(o, {"a": "trigger", "event": {"name": "Help", "when": {"gone": "guards"}, "do": [{"send": "eye_1"}]}})
+	check(did.ok, str(did))
+	same(o[0].take_out("groups", "eye_1"), "This is still used by: Help.", "who uses it")
+	same(o[0].add_all({"groups": {"eye_1": null}, "events": {did.made[0]: null}}), "", "both together")
+
+
+func test_ready_made_steps_of_the_box() -> void:
+	var o := begun()
+	var did: Dictionary = act(o, {"a": "trigger", "event": {"when": {"half": "guards"}, "do": [{"use": "guard_person", "who": "guards", "near": [5, 5]}]}})
+	check(did.ok, str(did))
+	o[1].men["guards"] = 2
+	o[1].run(1)
+	same(o[1].of("order").back().group, "guards", "it runs")
+
+
+func test_messages() -> void:
+	var o := begun()
+	check(act(o, {"a": "say", "text": "Hold on", "to": "west", "from": "Colonel"}).ok, "a line")
+	o[1].run(4)
+	same(o[1].of("line").map(func(m): return [m.who, m.say, m.to]), [["Colonel", "Hold on", "west"]], "with a name that everybody can read")
+	check(act(o, {"a": "say", "text": "Again", "from": "Colonel"}).ok, "once more")
+	same(o[0].scenario().people.size(), 1, "the same person")
+	check(act(o, {"a": "say", "text": "@bridge.title", "how": "card", "seconds": 4.0}).ok, "a title")
+	same(o[1].of("card").back().seconds, 4.0, "for as long as asked")
+	same(o[1].of("card").back().text, " @bridge.title", "isn't looked up")
+	for text in ["", "  ", "x".repeat(500), "a\u202eb"]:
+		check(not act(o, {"a": "say", "text": text}).ok, "refused: %d letters" % text.length())
+	check(not act(o, {"a": "say", "text": "x", "to": "north"}).ok, "to nobody")
+
+
+func test_goals() -> void:
+	var o := begun()
+	var did := act(o, {"a": "goal", "goal": {"text": "Hold the mill", "side": "west", "kind": "story"}})
+	check(not did.ok, "a wrong word is refused")
+	did = act(o, {"a": "goal", "goal": {"text": "Hold the mill", "side": "west", "do": "hold", "place": [5, 5, 40], "for": "2:00"}})
+	check(did.ok, str(did))
+	o[1].run(1)
+	same(o[1].of("goal").back().text, "Hold the mill", "they see it")
+	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true}, "the host too")
+	same(o[0].do([{"finish": did.made[0]}]), "", "done")
+	same(o[0].goals()[did.made[0]].state, "done", "is done")
+	check(act(o, did.undo[0]).ok, "taken away")
+	same(o[1].of("goal").back().state, "gone", "it goes")
+
+
+func test_undo_right_away() -> void:
+	var o := begun()
+	o[1].slow = true                       # the answers come later
+	o[0].add("groups", "eye_1", group())
+	o[0].do([{"send": "eye_1"}])
+	same(o[0].take_out("groups", "eye_1"), "", "taken out while they come")
+	o[1].late()
+	o[1].run(1)
+	same(o[0].add("groups", "eye_1", group()), "", "back")
+	o[0].do([{"send": "eye_1"}])
+	o[1].late()
+	o[1].run(1)
+	same(o[1].story.why_not("pressure").is_empty(), false, "the story goes on")
+	# One of the scenario's own, too.
+	var own: Dictionary = o[0].scenario().groups.guards
+	same(o[0].do([{"remove": "guards"}]), "", "removed")
+	same(o[0].take_out("groups", "eye_1"), "", "and the other")
+	o[1].late()
+	o[1].run(1)
+	same(o[0].add("groups", "guards", own), "", "the same entry again")
+	var before: int = o[1].of("send").size()
+	same(o[0].do([{"send": "guards"}]), "", "sent")
+	same(o[1].of("send").size(), before + 1, "it comes")
+
+
+func test_steering() -> void:
+	var o := begun()
+	var act := func(a: Dictionary) -> Dictionary: return act(o, a)
+	var did: Dictionary = act.call({"a": "listen", "event": "opening", "on": false})
+	same([did.ok, did.undo], [true, [{"a": "listen", "event": "opening", "on": true}]], "off")
+	same(o[0].events().opening.state, "off", "state")
+	o[1].run(4)
+	same(o[1].of("card"), [], "it doesn't come")
+	check(act.call({"a": "run", "event": "opening"}).ok, "by hand")
+	same(o[1].of("card").size(), 1, "now")
+	check(not act.call({"a": "run", "event": "nothing"}).ok, "one that isn't there")
+	var why: Array = o[0].why_not("pressure")
+	check(why.size() == 1 and not why[0].met, str(why))
+
+
+func test_a_new_battle_starts_clean() -> void:
+	var o := begun()
+	o[0].add("groups", "eye_1", group())
+	var again := begun()
+	o[1].story = again[1].story
+	check(not o[0].scenario().groups.has("eye_1"), "nothing is left")
+	o[1].story = null
+	same(o[0].do([{"card": "x"}]), "No battle is running.", "none")
+
+
+func test_a_version_that_lacks_something() -> void:
+	var o := begun()
+	o[1].lacks = "Not in this version."
+	same(o[0].do([{"card": "x"}]), "Not in this version.", "said")
+	same(o[1].of("card"), [], "and not done")
+
+
+func test_the_example_is_a_scenario() -> void:
+	var o := begun()
+	o[0].add("groups", "eye_1", group())
+	act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"send": "eye_1"}]}})
+	act(o, {"a": "say", "text": "Hold on"})
+	var reader = o[0]._reader_for(o[0].scenario())
+	reader.words_list = words
+	var checker = part("format/checker.gd").new()
+	checker.setup(reader, part)
+	checker.check()
+	check(not checker.as_text().contains("error   scenarios/"), checker.as_text())
+
+
+func test_cost() -> void:
+	var o := begun()
+	var from := Time.get_ticks_usec()
+	for i in 10: o[0].do([{"order": "guards", "do": "move", "place": [i, 5]}])
+	print("      %.1f ms for one order" % ((Time.get_ticks_usec() - from) / 10000.0))

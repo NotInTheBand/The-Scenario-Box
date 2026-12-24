@@ -657,7 +657,7 @@ func _try(with: Dictionary) -> Dictionary:
 		return _no("The dry run can't be played:\n- " + "\n- ".join(wrong))
 	if not plan.has("minutes"):
 		plan["minutes"] = minf(90.0, _number(edits.scenario.get("minutes"), 15.0) * 2.0)
-	var report: Dictionary = script.new().play(load_part.call("story/engine.gd").new(), pack.reader.for_play(plan.scenario), plan, words_list, pack.reader.words)
+	var report: Dictionary = script.new().play(load_part.call("story/engine.gd").new(), pack.reader.for_play(plan.scenario, "", script.before(plan)), plan, words_list, pack.reader.words)
 	var out := ["%s after %d:%02d." % ["Ended with \"%s\"" % report.ending if report.ended else "NO END: it still ran", int(report.seconds) / 60, int(report.seconds) % 60]]
 	for text in report.wrong:
 		out.append("Not as expected: " + text)

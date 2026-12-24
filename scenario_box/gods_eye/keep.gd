@@ -209,7 +209,7 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 	if state.has("skirmish") and state.skirmish.code == "":
 		left.append("the map, because it is one of the game's own. Choose one in the editor")
 	if _without_media(made):
-		left.append("voices and pictures")
+		left.append("voices, music and pictures")
 	made = _mended(files, made, left)
 	var wrong: Array = files.to_play(made).wrong
 	if not wrong.is_empty():
@@ -235,13 +235,37 @@ static func _own_scenario(raw: Dictionary, about: Dictionary) -> Dictionary:
 # A copy has no sound and no picture files.
 static func _without_media(made: Dictionary) -> bool:
 	var had := false
-	for t in made.get("talks", {}).values():
-		for line in t.get("lines", []):
-			had = line.erase("voice") or had
-	for part in ["people", "seats"]:
-		for x in made.get(part, {}).values():
-			had = x.erase("picture") or had
+	for part in ["talks", "people", "seats", "briefing", "endings"]:
+		had = _mute(made.get(part)) or had
+	if made.erase("music"):
+		had = true
+		for part in ["events", "own_steps"]:
+			_silence(made.get(part))
 	return had
+
+
+static func _mute(x) -> bool:
+	var had := false
+	if x is Dictionary:
+		for key in ["voice", "picture"]:
+			if x.get(key) is String and x[key].get_extension() in ["ogg", "png"]:      # a person's "voice" is a word
+				x.erase(key)
+				had = true
+	if x is Array or x is Dictionary:
+		for one in x if x is Array else x.values():
+			had = _mute(one) or had
+	return had
+
+
+# Takes out the steps that play music, wherever they stand.
+static func _silence(x) -> void:
+	if x is Array:
+		for i in range(x.size() - 1, -1, -1):
+			if x[i] is Dictionary and x[i].has("music"):
+				x.remove_at(i)
+	if x is Array or x is Dictionary:
+		for one in x if x is Array else x.values():
+			_silence(one)
 
 
 # What the checker refuses goes, one entry after the other: an event about somebody who is dead, for example.

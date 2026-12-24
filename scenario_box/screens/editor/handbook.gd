@@ -129,7 +129,7 @@ func _fill_list() -> void:
 		var row: Button = parts.button(chapters[i].title, show_chapter.bind(i))
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.clip_text = true
-		row.add_theme_stylebox_override("normal", look.box(Color(look.GOLD, 0.16) if i == at else Color.TRANSPARENT, 10, 4))
+		row.add_theme_stylebox_override("normal", look.box(Color(look.ACCENT, 0.16) if i == at else Color.TRANSPARENT, 10, 4))
 		_list.add_child(row)
 	if some.is_empty():
 		_list.add_child(look.paragraph(say("nothing"), 3, 13, look.FAINT))

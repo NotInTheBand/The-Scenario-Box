@@ -389,10 +389,8 @@ func test_saving() -> void:
 	var saved = JSON.parse_string(JSON.stringify(c.save()))
 	c = load(HOME + "gods_eye/control.gd").new()
 	c.setup(mode)
-	b.lent = {}
 	c.load_state(saved)
 	same(str([c.about("a"), c.about("foe"), c.side("east")]), before, "the same as before")
-	same(b.lent.get("a"), true, "still on loan")
 	pass_time(1)
 	b.arrive("a")
 	pass_time(1)

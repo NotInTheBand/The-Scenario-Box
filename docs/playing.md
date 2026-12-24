@@ -20,11 +20,12 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
-4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
+4. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
 5. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
 6. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
 
@@ -34,6 +35,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+   - If it has recordings, they start with it, one after the other, and the line being read is marked. A button stops them and reads them again. **Begin** never waits for them.
 5. The line goes with the first message of the story, or once the battle has run for a second.
 6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
@@ -49,10 +51,11 @@ Without a briefing of its own a scenario starts straight away. With others the b
 6. After **Continue** the battle stands still under the pause menu, with goals and talks as they were, at the difficulty it was begun with. **Start over** begins the whole mission anew. The save stays until it is replaced or deleted, also after a victory.
 7. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
 8. The game's own menu still leads to the main menu.
+9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
 
 ## 4. The end
 
-1. Won or lost, the text of the ending, goals, time and losses.
+1. Won or lost, the text of the ending, goals, time and losses. The ending can be read aloud and have music, both until this screen is left.
 2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
@@ -94,6 +97,8 @@ Still rough: the Scenarios page has no place for a campaign as a whole. Who died
 - The game's own text and the editor stay as they are.
 
 **Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. If nobody speaks and nothing is asked, F6 goes to what the player can call for in the same way. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
+
+**Language** stands on top as soon as there is more than one. It counts for the windows of the Box, and for every scenario that has it too. A running battle changes with the next line. How a translation is made is in [translating.md](translating.md).
 
 ## Trying it
 

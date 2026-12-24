@@ -49,6 +49,7 @@ var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
 var _level_lost := false         # it should, but this version of the game doesn't allow it
+var speak: Callable              # lets a reader speak the player's language
 var reins                        # reins.gd: whether a player gave an order, and who may
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
@@ -58,6 +59,7 @@ var pack_of := Callable()        # for a save that the player loads on the game'
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
+var before_going := Callable()   # men and vehicles that are about to be taken away. Whoever only rides along gets out
 var brought := {}                # group -> what puts its men and vehicles into its entry when it is sent, instead of "units"
 var report := {}                 # what the story engine says about the last battle: how it ended, what never ran
 
@@ -248,6 +250,8 @@ func _check(from_menu := true) -> bool:
 		_reader.absent = _start.get("absent", [])
 		var checker = load_part.call("format/checker.gd").new()
 		var good: bool = _reader.open(str(_start.get("pack", "")))
+		if good and speak.is_valid():
+			speak.call(_reader)
 		if good:
 			checker.setup(_reader, load_part)
 			checker.check()
@@ -806,6 +810,8 @@ func _take_in() -> void:
 		var g := _new_group(n)
 		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
 		g["vehicles" if is_vehicle else "men"] = x[1]
+		if not is_vehicle:
+			g["kinds"] = x[1].map(func(m): return int(m.cls.kind))       # whom Gods Eye View brings back for the fallen
 		g.sent = true
 		_groups[n] = g
 		g.men_at_start = _men(n)
@@ -963,7 +969,7 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "lent", "aim", "seated", "sent", "quiet"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
@@ -1175,8 +1181,9 @@ func _is_ours(story: Dictionary) -> bool:
 	var none := _new_group(_groups.keys()[0]) if not _groups.is_empty() else {}
 	for n in story.groups:
 		var g = story.groups[n]
-		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return none.has(x) and typeof(none[x]) == typeof(g[x])) \
-				or not g.get("seat", "") in _s.get("seats", {}).keys() + [""]:
+		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return none.has(x) and (typeof(none[x]) == typeof(g[x]) or x == "players")):
+			return false
+		if not (g.get("players") == null or g.players is bool) or g.get("seat", "") != "" and not _s.get("seats", {}).has(g.seat):
 			return false
 	for n in story.orders:
 		var o = story.orders[n]
@@ -1492,6 +1499,8 @@ func _carry_out(message: Dictionary) -> void:
 		"remove":
 			_drop_order(n, "group_gone")
 			_take_from_ai(n)
+			if before_going.is_valid():
+				before_going.call(_units(n))
 			field.remove(_units(n))
 			for p in _s.groups[n].get("people", []):
 				people.go(p)
@@ -2089,6 +2098,12 @@ func _let_go_of_engine() -> void:
 
 
 # Something went wrong after the map was on its way: back to the menu first, then say why.
+## Loading made no step for minutes, so something the game or we wait for never comes.
+func give_up_waiting() -> void:
+	if is_ == Is.LOADING:
+		_give_up("Loading stood still for minutes, so it was given up. Try it again. If it happens again, press Options and copy the report for us.")
+
+
 func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1

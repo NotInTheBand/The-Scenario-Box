@@ -13,7 +13,7 @@ const NEEDS := {
 	"modes/sandbox_test.gd": ["heal", "repair", "guarded"],
 	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "heli", "pit", "_clear_pit"],
 	"vehicles/helicopter.gd": ["_yaw", "_want_yaw", "_vel"],
-	"vehicles/troop_bay.gd": ["inside", "on_top", "release_now"],
+	"vehicles/troop_bay.gd": ["inside", "on_top", "release_now", "release_claims"],
 }
 const NUMBER := &"scenario_vehicle"     # the number we give a vehicle, for "#v7"
 const AT_ONCE := 25.0                   # metres. A group set down stands within this, however far it had spread
@@ -35,8 +35,11 @@ func setup(field_, types_, height_: Callable) -> void:
 
 
 func begin() -> void:
-	_next = 0
 	_again = {}
+	_next = 0
+	for v in field.on_field():             # after loading they still have the numbers from before
+		if not field.is_man(v) and v.has_meta(NUMBER) and v.get_meta(NUMBER) is int:
+			_next = maxi(_next, v.get_meta(NUMBER))
 
 
 func missing() -> Array:
@@ -144,6 +147,7 @@ func let_strangers_out(units: Array) -> void:
 	let_out(field.there(units).filter(func(u): return field.is_man(u) and is_instance_valid(u.carrier) and not u.carrier in units))
 	for v in field.there(units):
 		if not field.is_man(v) and is_instance_valid(v.bay):
+			v.bay.release_claims()         # nobody climbs into what is about to go
 			var stay: Array = field.riders(v).filter(func(m): return not m in units and m.has_meta(&"scenario_group"))
 			var places := {}
 			for m in let_out(stay):

@@ -59,7 +59,7 @@ var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
-var _look_at_triggers := 0.0
+var _triggers_at := -1.0            # the next look at the host's triggers; negative while the host isn't there
 var _ticked := 0.0
 var _next_look := 0.0
 var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
@@ -134,18 +134,21 @@ func _battle_ticked(time: float) -> void:
 		if units != null and not off.has("units"):
 			units.tick()
 		_look_for_a_no(passed)
-	if story != null and passed > 0.0 and _time_for_triggers(time):
-		var went: Dictionary = story.went_off(not is_inside())
-		if not went.is_empty():
-			told.emit({"m": "note", "who": went.who, "text": went.text, "good": true})
+	_look_at_triggers(time)
 
 
-# Twice a second is soon enough to say that something went off.
-func _time_for_triggers(time: float) -> bool:
-	if time < _look_at_triggers and time > _look_at_triggers - 1.0:
-		return false
-	_look_at_triggers = time + 0.5
-	return not off.has("story")
+# Twice a second is soon enough to say that one of the host's triggers went off, and only while they look from above. What
+# happened meanwhile isn't news any more, so the first look only counts.
+func _look_at_triggers(time: float) -> void:
+	if story == null or off.has("story") or not is_inside():
+		_triggers_at = -1.0
+		return
+	if time < _triggers_at and time > _triggers_at - 1.0:
+		return
+	var went: Dictionary = story.went_off(_triggers_at < 0.0)
+	_triggers_at = time + 0.5
+	if not went.is_empty():
+		told.emit({"m": "note", "who": went.who, "text": went.text, "good": true})
 
 
 # Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because

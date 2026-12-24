@@ -163,6 +163,7 @@ var _waiting_survey := false
 var _built := {}
 var _things_dirty := false
 var _copied := ""
+var _held := []                # names of what was copied in the mission
 var _alt := false
 var _helper: Button
 var _helper_panel: RefCounted
@@ -521,6 +522,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	link.tools.begin()
 	_fill_helper()
 	played = false
+	_held = []
 	first_steps.begin()
 	_never_saved = not saved
 	_unkept = not saved
@@ -2079,7 +2081,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			KEY_Y: redo()
 			KEY_C: copy()
 			KEY_X:
-				if copy():
+				if copy(true):
 					remove_chosen()
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
@@ -2219,12 +2221,16 @@ func _escape_over() -> void:
 # --- Copies --------------------------------------------------------------------------------------
 
 ## The clipboard holds a piece as text, so that it can go to another map, to a friend or to an assistant and back.
-func copy() -> bool:
+func copy(cut := false) -> bool:
 	if desk.chosen.is_empty():
 		return false
 	if desk.work == "mission":
-		toast(_say("copy.not_mission"))
-		return false
+		if cut:
+			toast(_say("copy.not_mission"))
+			return false
+		_held = desk.chosen.duplicate()
+		toast(_say("copy.held", {"count": _held.size()}), 3.0)
+		return true
 	var piece: Dictionary = desk.copy()
 	var count := 0
 	for which in desk.map_data.layers():
@@ -2241,6 +2247,12 @@ func copy() -> bool:
 
 func paste() -> void:
 	if desk.work == "mission":
+		_held = _held.filter(func(id: String) -> bool: return desk.entry(id) != null)
+		if _held.is_empty():
+			toast(_say("copy.held_nothing"))
+			return
+		desk.choose(_held)
+		duplicate_chosen(hand.view.to_map(hand.pointer) if desk.pointer_inside and not _mission_sheet.visible else Vector2.INF)
 		return
 	if mode != "map":
 		toast(_say("copy.not_here"))
@@ -2254,10 +2266,18 @@ func paste() -> void:
 	_show_hint()
 
 
-func duplicate_chosen() -> void:
+## With `to`, the middle of the copies comes to lie there, or else a little beside the first ones.
+func duplicate_chosen(to := Vector2.INF) -> void:
 	if desk.work == "mission":
 		if desk.chosen.is_empty():
 			return
+		var on_map: Array = desk.chosen.filter(func(id: String) -> bool: return mission.part_of(id) in ["groups", "places"])
+		var by := Vector2(20, 20)
+		if to != Vector2.INF and not on_map.is_empty():
+			var all: Rect2 = desk.map_data.bounds_of(desk.layer_of(on_map[0]), desk.drawn(on_map[0]))
+			for id in on_map:
+				all = all.merge(desk.map_data.bounds_of(desk.layer_of(id), desk.drawn(id)))
+			by = to - all.get_center()
 		desk.edits.begin(_say("menu.duplicate"))
 		var made := []
 		for id in desk.chosen:
@@ -2266,9 +2286,12 @@ func duplicate_chosen() -> void:
 				toast(desk.edits.why)
 				break
 			made.append(one)
-			var at: Variant = desk.entry(one).get("at")
-			if desk.map_data.is_point(at):
-				mission.put_in(one, "at", desk.map_data.to_data(desk.map_data.point(at) + Vector2(20, 20)))
+			if not id in on_map:
+				continue
+			# Whoever stands in an area by its name gets a spot of their own, or the copy would stay behind.
+			if desk.entry(one).get("at") is String and to != Vector2.INF:
+				mission.put_in(one, "at", desk.map_data.to_data(desk.map_data.bounds_of(desk.layer_of(id), desk.drawn(id)).get_center()))
+			desk.edits.move([one], by)
 		desk.edits.finish()
 		if not made.is_empty():
 			desk.choose(made)

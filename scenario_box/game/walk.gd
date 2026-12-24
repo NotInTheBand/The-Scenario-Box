@@ -346,7 +346,7 @@ func _process(seconds: float) -> void:
 	if not _field.is_open():
 		return _gone()
 	if not _types():
-		_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed), Input.is_key_pressed(KEY_SHIFT))
+		_eye.hold_keys(seconds)
 	land.follow(_eye.aim(), clampf(_eye.position.distance_to(_marks.on_ground(_eye.aim())), 20.0, 120.0))
 	# Over a part of the window, the map has nothing to show under the mouse.
 	_inside = _inside and get_viewport().gui_get_hovered_control() == null
@@ -528,7 +528,7 @@ func _button(event: InputEventMouseButton) -> void:
 
 # Gives whether the key was one of ours.
 func _key(event: InputEventKey) -> bool:
-	if event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed:
+	if _eye.is_mine(event):
 		return true
 	if _is_stage():
 		return false

@@ -50,7 +50,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" wo
 | W A S D or arrows, Shift | Fly, faster |
 | Q, E | Down, up |
 | Right button held | Look around |
-| Alt and right button held | Go around what is in the middle |
+| Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
 | Wheel | Closer, further |
 | Click | Choose, or place |

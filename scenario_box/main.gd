@@ -531,6 +531,10 @@ func _told(message: Dictionary) -> void:
 	# A try from the editor is no progress.
 	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
+	# The host may have ended it from above. The closing screen waits until that is written down, too.
+	if message.m == "end" and eye != null and eye.is_busy():
+		_told.call_deferred(message)
+		return
 	var own := {}
 	match message.m:
 		"loading":

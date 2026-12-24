@@ -636,8 +636,12 @@ func _title(id: String) -> String:
 				return _source.words(entry[key]).left(60)
 		if part == "events":
 			var said := _event_in_words(entry, n.begins_with("eye_"))
-			return (said.then if said.when.ends_with(" it was added") else said.when).left(60)
+			return _short(said.then if said.when.ends_with(" it was added") else said.when)
 	return n.replace("_", " ") if n != "" else part
+
+
+static func _short(text: String) -> String:
+	return text if text.length() <= 60 else text.left(58).rsplit(" ", true, 1)[0] + " …"
 
 
 # `ours`: made by the host. Then it is told the way it was made, without the steps that the panel adds by itself.

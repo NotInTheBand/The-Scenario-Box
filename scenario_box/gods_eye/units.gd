@@ -31,6 +31,7 @@ var hand                          # game/hand_of_host.gd
 
 var _mentions                     # edit/mentions.gd
 var _units_then := {}             # the same for one that had been set apart from that group before
+var _guessed := {}                # titles of groups that were there before us
 var _joined := {}                 # group that went into another -> its "units" until then
 var _split_off := {}              # group that was made out of a part of another -> that one
 
@@ -62,6 +63,7 @@ func missing() -> Array:
 func begin() -> void:
 	_joined = {}
 	_units_then = {}
+	_guessed = {}
 	_split_off = {}
 	hand.begin()
 
@@ -278,7 +280,14 @@ func about(n: String) -> Dictionary:
 
 func _title_of_group(n: String) -> String:
 	var e: Dictionary = battle.scenario().groups[n]
-	return battle.words(e.name) if e.has("name") else title(e.get("units", []))
+	if e.has("name"):
+		return battle.words(e.name)
+	if not e.get("units", []).is_empty():
+		return title(e.units)
+	# They were there before us, so it's worked out from who is there, once.
+	if not _guessed.has(n) and not _of(n).is_empty():
+		_guessed[n] = title(words_for(hand.what_is_left(_of(n), {}, _type_name)))
+	return _guessed.get(n, title([]))
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -885,6 +894,7 @@ func act_split(a: Dictionary) -> Dictionary:
 	for x in ["players", "seat"]:
 		if battle.scenario().groups[old].has(x):
 			entry[x] = battle.scenario().groups[old][x]
+	_seat(entry, str(entry.get("seat", "")))
 	var why := _send(n, entry, func(new: Dictionary) -> void: _move_over(some, g, new))
 	if why != "":
 		return _no(why)

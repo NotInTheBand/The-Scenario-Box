@@ -3,7 +3,7 @@ extends RefCounted
 ## Every action goes through `wrong` first. It looks at the shape only. Whether a group or an event is there, the part knows.
 ## docs/gods-eye.md explains them.
 
-const MOST_WHO := 200
+const MOST_WHO := 700            # more than can be on the field, because undo names every man
 const MOST_IN_MANY := 60
 const MOST_DEEP := 24
 const MOST_SIZE := 5000          # values in one action, so that a pasted trigger can't hold up the battle
@@ -18,6 +18,7 @@ const LIST := {
 	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name"}},
+	"change": {"part": "units", "may": "units", "with": {"who": "who", "skill": "name?", "safe": "bool?", "ammo": "bool?", "name": "text?"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
@@ -143,7 +144,7 @@ static func _fits(v, kind: String) -> bool:
 		"who":
 			return v is Array and not v.is_empty() and v.size() <= MOST_WHO and v.all(func(x): return _fits(x, "name"))
 		"units":
-			return v is Array and v.size() <= 20 and v.all(func(x): return _fits(x, "name"))
+			return v is Array and v.size() <= 40 and v.all(func(x): return _fits(x, "name"))
 		"data":
 			return v is Dictionary or v is Array
 		"entries":

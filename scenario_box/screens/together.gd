@@ -364,7 +364,7 @@ func _show_room() -> void:
 	left.add_child(look.rule())
 	left.add_child(look.gap(10))
 	var lines: VBoxContainer = look.column(3)
-	lines.custom_minimum_size.y = 22 * LINES
+	lines.custom_minimum_size.y = (look.px(15) + 7) * LINES
 	lines.alignment = BoxContainer.ALIGNMENT_END
 	left.add_child(lines)
 	_box("lines", lines)
@@ -834,7 +834,8 @@ func _switch(key: String, on: bool, changed_: Callable, small := false) -> Butto
 
 # A button that goes through a few choices.
 func _turn(key: String, choices: Array, at: int, changed_: Callable) -> Button:
-	var made: Button = look.chip(look.say(key + choices[at]) + "  ›", at != 0)
+	var made: Button = look.chip(look.say(key + choices[at]) + "  ›")
+	look.light_chip(made, at != 0)
 	_name(made, key)
 	var now := [at]
 	made.pressed.connect(func() -> void:

@@ -1,6 +1,7 @@
 extends Node
 ## Shows and tries the window for playing together, with made-up lobbies. See README.md:
 ##   godot --path dev/screens together.tscn -- --shots=/some/folder
+## --text=150, --contrast and --calm work here as well.
 
 const BOX := "../../scenario_box"
 
@@ -13,14 +14,24 @@ var box := ""
 
 
 func _ready() -> void:
+	var options := {}
 	for part in OS.get_cmdline_user_args():
-		if part.begins_with("--shots="):
-			shots = part.trim_prefix("--shots=")
+		var halves := part.trim_prefix("--").split("=", true, 1)
+		options[halves[0]] = halves[1] if halves.size() > 1 else ""
+	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
+	var settings: RefCounted = _script("settings.gd").new()
+	settings.file = "user://together_settings.json"
+	settings.writer = _script("format/writer.gd")
+	DirAccess.remove_absolute(settings.file)
+	settings.put("text_size", int(options.get("text", "100")))
+	settings.put("contrast", options.has("contrast"))
+	settings.put("calm", options.has("calm"))
+	screens.use_settings(settings)
 	add_child(screens)
 	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	get_tree().create_timer(60.0).timeout.connect(func() -> void:

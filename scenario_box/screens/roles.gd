@@ -89,7 +89,7 @@ func without(v: Dictionary, who: Dictionary) -> Control:
 	var back := PanelContainer.new()
 	back.add_theme_stylebox_override("panel", look.box(Color(1, 1, 1, 0.03), 16, 8))
 	var line: HBoxContainer = look.row(16)
-	line.custom_minimum_size.y = 46
+	line.custom_minimum_size.y = look.px(46)
 	back.add_child(line)
 	line.add_child(person(v, {}, who))
 	_change(line, v, who)

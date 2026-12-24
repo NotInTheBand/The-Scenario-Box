@@ -27,6 +27,7 @@ signal keep(pack: String, yes: bool)
 signal delete(pack: String)
 ## What our mod manager adds.
 signal manager
+signal options
 
 const LIST_WIDE := 420.0
 const FILTERS := ["all", "new", "several", "mine"]
@@ -48,7 +49,7 @@ var _keys: Label
 var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
 var _search: LineEdit
-var _chips: HBoxContainer
+var _chips: HFlowContainer
 var _filter := "all"
 var _rows: Array[Button] = []
 var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
@@ -94,7 +95,7 @@ func _ready() -> void:
 	_search = look.field("", 60)
 	_search.text_changed.connect(func(_text: String) -> void: fill())
 	left.add_child(_search)
-	_chips = look.row(6)
+	_chips = look.flow()
 	left.add_child(_chips)
 	left.add_child(look.gap(4))
 	var scroll: ScrollContainer = look.scroll()
@@ -117,6 +118,9 @@ func _ready() -> void:
 	foot.add_child(back)
 	_keys = look.keys("")
 	foot.add_child(_keys)
+	var how: Button = look.button(look.say("page.options"))
+	how.pressed.connect(func() -> void: options.emit())
+	foot.add_child(how)
 	var ours: Button = look.button(look.say("page.manager"))
 	ours.pressed.connect(func() -> void: manager.emit())
 	foot.add_child(ours)
@@ -242,7 +246,7 @@ func _fill_chips() -> void:
 		_filter = "all"
 	_chips.visible = good.size() > 1
 	for f in good:
-		var made: Button = look.chip(("✓  " if f == _filter else "") + look.say("filter." + f), f == _filter)
+		var made: Button = look.chip(look.say("filter." + f), f == _filter)
 		made.set_meta("filter", f)
 		made.pressed.connect(func() -> void:
 			_filter = f
@@ -530,8 +534,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The sheet about the manager lies over the page and has the keys.
-	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
+	# A sheet that lies over the page has the keys.
+	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null or get_parent().get("_options") != null:
 		return
 	var used := true
 	if _search.has_focus():

@@ -12,6 +12,8 @@ const LIFT := 138.0
 const WIDE := 640.0
 const GOALS_WIDE := 300.0
 const GOALS_TOP := 292.0
+## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
+const KEY := KEY_F6
 
 var look: RefCounted
 var portrait_script: GDScript
@@ -25,6 +27,8 @@ var _line_at := {}
 var _ask: PanelContainer
 var _ask_left: Label
 var _ask_at := {}
+var _choices: Array[Button] = []
+var _on := -1               # which choice the keys stand at, -1 while the keys belong to the battle
 var _card: Control
 var _notice: PanelContainer
 var _goals_box: PanelContainer
@@ -49,12 +53,16 @@ func _ready() -> void:
 	_bottom.offset_bottom = -LIFT
 	_bottom.custom_minimum_size.x = WIDE
 	_root.add_child(_bottom)
+	_add_goals_box()
+
+
+func _add_goals_box() -> void:
 	_goals_box = look.pane(16, look.GOLD, Color(look.GLASS, 0.8))
 	_goals_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_goals_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_goals_box.offset_top = GOALS_TOP
 	_goals_box.offset_right = -12
-	_goals_box.custom_minimum_size.x = GOALS_WIDE
+	_goals_box.custom_minimum_size.x = GOALS_WIDE * (1.0 + (look.big - 1.0) * 0.6)
 	_goals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goals_box.hide()
 	_root.add_child(_goals_box)
@@ -65,6 +73,13 @@ func _ready() -> void:
 	all.add_child(_goals_list)
 	# Grows by itself, but shrinks only when told to.
 	_goals_list.minimum_size_changed.connect(_goals_box.reset_size, CONNECT_DEFERRED)
+
+
+## After the player has changed how text looks. What was already said stays as it is until the next line.
+func restyle() -> void:
+	_drop(_goals_box)
+	_add_goals_box()
+	_show_goals()
 
 
 func clear() -> void:
@@ -83,7 +98,7 @@ func tick(battle_time: float) -> void:
 	if _line != null and _line_at.seconds > 0.0:
 		var gone := clampf((now - _line_at.from) / _line_at.seconds, 0.0, 1.0)
 		_line.left = 1.0 - gone
-		_line_words.visible_ratio = clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
+		_line_words.visible_ratio = 1.0 if look.calm else clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
 	if _ask != null:
 		var left := maxf(_ask_at.until - now, 0.0)
 		_ask_left.text = look.clock(left)
@@ -134,7 +149,7 @@ func show_line(line: Dictionary) -> void:
 	_line_words = look.paragraph(line.text, 10, 15 if long else 21 if shout else 18, look.SOFT if by == "thought" else look.INK, 680 if shout else 480)
 	# The whole text takes its room at once, so nothing moves while it appears.
 	_line_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 else 1.0
+	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 and not look.calm else 1.0
 	both.add_child(_line_words)
 	sheet.left_colour = Color(colour, 0.7)
 	_line = sheet
@@ -173,9 +188,13 @@ func show_ask(ask: Dictionary) -> void:
 				b.disabled = b != choice
 			answered.emit(_ask_at.ask, i + 1))
 		all.add_child(choice)
-	if not ask.get("may", true):
+	_choices = buttons
+	if ask.get("may", true):
+		all.add_child(look.label(look.say("ask.keys"), 13, look.FAINT))
+	else:
 		all.add_child(look.label(look.say("ask.others"), 13, look.FAINT))
 	sheet.left_colour = look.ACCENT
+	_on = -1
 	_ask = sheet
 	_bottom.add_child(_ask)
 	_bottom.move_child(_ask, 0)
@@ -186,6 +205,47 @@ func show_ask(ask: Dictionary) -> void:
 func close_ask() -> void:
 	_drop(_ask)
 	_ask = null
+	_choices = []
+	_on = -1
+
+
+func _stand_at(choice: int) -> void:
+	_on = choice
+	for i in _choices.size():
+		_choices[i].add_theme_stylebox_override("normal", _choices[i].get_meta("lit" if i == _on else "usual"))
+
+
+# Nothing here has the focus, because the keys belong to the battle. Only after F6 the arrows, Enter and Escape are ours, until
+# the question is answered or Escape gives them back.
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or get_parent().get("_pause") != null or get_parent().get("_options") != null:
+		return
+	var open: bool = _ask != null and not _ask_at.sent and not _choices.is_empty() and not _choices[0].disabled
+	if event.keycode == KEY:
+		if event.echo:
+			return
+		if open:
+			_stand_at((_on + 1) % _choices.size())
+		elif _line != null:
+			skipped.emit(_line_at.talk, _line_at.line)
+		else:
+			return
+	elif open and _on >= 0:
+		match event.keycode:
+			KEY_UP:
+				_stand_at(wrapi(_on - 1, 0, _choices.size()))
+			KEY_DOWN:
+				_stand_at(wrapi(_on + 1, 0, _choices.size()))
+			KEY_ENTER, KEY_KP_ENTER:
+				if not event.echo:
+					_choices[_on].pressed.emit()
+			KEY_ESCAPE:
+				_stand_at(-1)
+			_:
+				return
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _choice(text: Variant, by_default: bool, lines: int) -> Button:
@@ -199,6 +259,8 @@ func _choice(text: Variant, by_default: bool, lines: int) -> Button:
 		fill.set_border_width_all(1)
 		fill.border_color = look.ACCENT if state in ["hover", "pressed"] else Color(1, 1, 1, 0.12)
 		made.add_theme_stylebox_override(state, fill)
+	made.set_meta("usual", made.get_theme_stylebox("normal"))
+	made.set_meta("lit", made.get_theme_stylebox("pressed"))
 	var inside: HBoxContainer = look.row(12)
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inside.offset_left = 16
@@ -263,13 +325,8 @@ func show_card(text: String, under: String, seconds: float) -> void:
 		var below: Label = look.paragraph(under, 2, 20, look.SOFT, 500)
 		below.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		all.add_child(below)
-	var mine := _card
-	mine.modulate.a = 0.0
-	var fade := mine.create_tween()
-	fade.tween_property(mine, "modulate:a", 1.0, 0.7)
-	fade.tween_interval(maxf(seconds - 1.7, 0.5))
-	fade.tween_property(mine, "modulate:a", 0.0, 1.0)
-	fade.tween_callback(mine.hide)
+	look.appear(_card, 0.7)
+	look.leave(_card, maxf(seconds, 2.2) - (0.0 if look.calm else 1.0), 1.0)
 
 
 ## A short message at the top, for notes and for trouble.
@@ -284,11 +341,7 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.add_child(look.paragraph(text, 3, 15, look.INK, 500))
 	_root.add_child(_notice)
 	_appear(_notice)
-	var mine := _notice
-	var away := mine.create_tween()
-	away.tween_interval(seconds)
-	away.tween_property(mine, "modulate:a", 0.0, 0.6)
-	away.tween_callback(mine.hide)
+	look.leave(_notice, seconds * look.pace)
 
 
 ## `goal`: goal, order (its place in the list), state, text, optional, have, need, unit.
@@ -296,7 +349,7 @@ func show_goal(goal: Dictionary) -> void:
 	var before = _goals.get(goal.goal)
 	_goals[goal.goal] = goal
 	_show_goals()
-	if before == null or before.state != goal.state:
+	if not look.calm and (before == null or before.state != goal.state):
 		# A short glow, so a change is noticed.
 		var row: Control = _goal_rows[goal.goal]
 		row.modulate = Color(1.7, 1.6, 1.3)
@@ -333,8 +386,7 @@ func _show_goals() -> void:
 
 
 func _appear(what: Control) -> void:
-	what.modulate.a = 0.0
-	what.create_tween().tween_property(what, "modulate:a", 1.0, 0.18)
+	look.appear(what)
 
 
 func _drop(what: Control) -> void:

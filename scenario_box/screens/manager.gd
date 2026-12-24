@@ -58,7 +58,7 @@ func _ready() -> void:
 	want.text = look.say("manager.tips")
 	want.button_pressed = tips.on
 	want.add_theme_font_override("font", look.font())
-	want.add_theme_font_size_override("font_size", 15)
+	want.add_theme_font_size_override("font_size", look.px(15))
 	want.add_theme_color_override("font_color", look.SOFT)
 	want.toggled.connect(tips.want)
 	foot.add_child(want)

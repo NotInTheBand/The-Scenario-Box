@@ -21,7 +21,7 @@ var _engine = null               # the battle that `_raw` belongs to
 var _raw := {}                   # the scenario as a file, with everything that was added
 var _source                      # the reader of the pack
 var _name := ""
-var _spots := {}                 # event -> names of the places that were made for it
+var _brought := {}               # event -> {part: names} of what came with it and goes with it
 var _count := 0
 var _tell
 var _mentions
@@ -86,10 +86,17 @@ func scenario() -> Dictionary:
 ## What names this entry, in words: ["When they see somebody"].
 func used_by(part: String, n: String) -> Array:
 	var out := {}
+	for id in _users(part, n):
+		out[_title(id)] = true
+	return out.keys()
+
+
+func _users(part: String, n: String) -> Array:
+	var out := {}
 	if _is_ready():
-		for m in _mentions.of(_raw):
-			if m.to == "%s.%s" % [part, n] and m.id != m.to:
-				out[_title(m.id)] = true
+		for m in _mentions.used_by(_raw, "%s.%s" % [part, n]):
+			if m.id != m.to:
+				out[m.id] = true
 	return out.keys()
 
 
@@ -111,10 +118,11 @@ func act_listen(action: Dictionary) -> Dictionary:
 func act_do(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
+	action = _with_names(action)
 	return _answer(do(action.steps, action.get("with", {})), [], null, _in_words(action.steps))
 
 
-## `event` as in a scenario, or null to take it away. `with`: entries it needs, such as a talk.
+## `event` as in a scenario, or null to take it away. `with`: entries it needs, such as a talk. They go when it goes.
 func act_trigger(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
@@ -124,26 +132,69 @@ func act_trigger(action: Dictionary) -> Dictionary:
 		if had == null:
 			return {"ok": false, "why": "This trigger isn't there any more."}
 		var said := _title("events." + n)
+		var with := _goes_along(n)
 		var parts := {"events": {n: null}}
-		var with := {}
-		for place in _spots.get(n, []):
-			if used_by("places", place) == [said] and _raw.get("places", {}).has(place):
-				parts.get_or_add("places", {})[place] = null
-				with.get_or_add("places", {})[place] = _raw.places[place]
-		var why := add_all(parts)
-		return _answer(why, [], [{"a": "trigger", "name": n, "event": had, "with": with}], "\"%s\" taken away" % said)
+		for part in with:
+			parts[part] = with[part].duplicate()
+			for x in parts[part]:
+				parts[part][x] = null
+		var undo := {"a": "trigger", "name": n, "event": had}
+		if not with.is_empty():
+			undo["with"] = with
+		return _answer(add_all(parts), [], [undo], "\"%s\" taken away" % said)
+	action = _with_names(action)
 	if n == "":
 		n = new_name.call("event")
 	var made := _with_places(action.event)
 	var parts: Dictionary = action.get("with", {}).duplicate()
 	if not made[1].is_empty():
 		parts["places"] = parts.get("places", {}).merged(made[1])
-	parts["events"] = parts.get("events", {}).merged({n: made[0]}, true)
+	var brought := {}
+	for part in parts:
+		brought[part] = parts[part].keys()
+	parts["events"] = {n: made[0]}
 	var why := add_all(parts)
 	if why == "":
-		var spots: Array = made[1].keys() + action.get("with", {}).get("places", {}).keys()
-		_spots[n] = _spots.get(n, []) + spots.filter(func(p): return not p in _spots.get(n, []))
+		var all: Dictionary = _brought.get_or_add(n, {})
+		for part in brought:
+			for x in brought[part]:
+				if not x in all.get_or_add(part, []):
+					all[part].append(x)
 	return _answer(why, [n], [{"a": "trigger", "name": n, "event": had}], "\"%s\" added" % _title("events." + n) if had == null else "\"%s\" changed" % _title("events." + n))
+
+
+# What came with this trigger and is there for nothing else: its places, words, and groups that haven't come yet.
+func _goes_along(n: String) -> Dictionary:
+	var out := {}
+	var users := ["events." + n]
+	for x in _brought.get(n, {}).get("talks", []):
+		users.append("talks." + x)
+	for part in _brought.get(n, {}):
+		for x in _brought[n][part]:
+			if part != "values" and _raw.get(part, {}).has(x) and _users(part, x).all(func(u): return u in users) and _engine.is_waiting(part, x):
+				out.get_or_add(part, {})[x] = _raw[part][x]
+	return out
+
+
+## Entries in `with` may be called "new_...". They get real names here, wherever they stand in the action.
+func _with_names(action: Dictionary) -> Dictionary:
+	var names := {}
+	for part in action.get("with", {}):
+		for n in action["with"][part]:
+			if n.begins_with("new_"):
+				names[n] = new_name.call({"people": "person"}.get(part, part.trim_suffix("s")))
+	return _renamed(action, names) if not names.is_empty() else action
+
+
+static func _renamed(x, names: Dictionary):
+	if x is Dictionary:
+		var out := {}
+		for key in x:
+			out[names.get(key, key)] = _renamed(x[key], names)
+		return out
+	if x is Array:
+		return x.map(func(v): return _renamed(v, names))
+	return names.get(x, x) if x is String else x
 
 
 func act_place_mark(action: Dictionary) -> Dictionary:
@@ -279,6 +330,8 @@ func events() -> Dictionary:
 		elif one.why != "" and one.runs > 0:
 			state = "resting"
 		out[n] = {"name": _told[n][3], "when": _told[n][1], "then": _told[n][2], "on": one.on, "runs": one.runs, "running": one.running, "by_host": one.live, "state": state, "why": one.why, "left": one.get("left", 0.0)}
+		if one.live:
+			out[n]["event"] = entry          # so that it can be changed
 	return out
 
 
@@ -317,7 +370,7 @@ func _is_ready() -> bool:
 		_source = from[0]
 		_name = from[1]
 		_raw = _source.scenarios[_name].duplicate(true)
-		_spots = {}
+		_brought = {}
 		_told = {}
 	if battle.is_adopted():
 		_take_in()
@@ -345,9 +398,9 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		next[part] = next.get(part, {}).duplicate()
 		for n in parts[part]:
 			if parts[part][n] == null:
-				var by := used_by(part, n).filter(func(x): return not _goes_too(x, parts))
+				var by := _users(part, n).filter(func(id): return not _goes_too(id, parts))
 				if not by.is_empty():
-					return "This is still used by: %s." % ", ".join(by.slice(0, 3))
+					return "This is still used by: %s." % ", ".join(by.slice(0, 3).map(_title))
 				next[part].erase(n)
 			else:
 				next[part][n] = parts[part][n].duplicate(true)
@@ -394,13 +447,9 @@ func _change(parts: Dictionary, steps: Array) -> String:
 	return why
 
 
-# A name of what uses something counts only if it stays.
-func _goes_too(title: String, parts: Dictionary) -> bool:
-	for part in parts:
-		for n in parts[part]:
-			if parts[part][n] == null and _title("%s.%s" % [part, n]) == title:
-				return true
-	return false
+# What is taken out or replaced in the same go doesn't count as using something. The checker looks at the new one.
+static func _goes_too(id: String, parts: Dictionary) -> bool:
+	return parts.get(id.get_slice(".", 0), {}).has(id.get_slice(".", 1))
 
 
 ## The pack as the checker takes it, with this scenario alone.
@@ -420,7 +469,8 @@ func _mistake(reader) -> String:
 	checker.setup(reader, load_part)
 	checker.check()
 	for f in checker.stops(_name):
-		if f.file == "scenarios/%s.json" % _name:
+		# A skirmish that we took over ends by the game's own rules, so nothing in it has to.
+		if f.file == "scenarios/%s.json" % _name and not (f.where == "goals" and battle.is_adopted()):
 			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
 	return ""
 
@@ -493,7 +543,8 @@ func _units_of(group: Dictionary) -> String:
 
 
 func _in_words(steps: Array) -> String:
-	return _tell.event({"do": steps}).then.left(100)
+	var said: String = _tell.event({"do": steps}).then.left(100)
+	return said.left(1).to_upper() + said.substr(1)
 
 
 func _next_name(kind := "group") -> String:

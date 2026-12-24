@@ -3445,6 +3445,11 @@ func goal_states() -> Dictionary:
 	return out
 
 
+## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.
+func is_waiting(part: String, n: String) -> bool:
+	return not part in ["groups", "goals"] or not _m[part].has(n) or _m[part][n].get("is", _m[part][n].get("state")) == "waits"
+
+
 func _is_live(part: String, n: String) -> bool:
 	return _m.live["in"].get(part, {}).has(n)
 

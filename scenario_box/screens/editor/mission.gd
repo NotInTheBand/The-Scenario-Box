@@ -455,6 +455,23 @@ func change(id: String, fields: Dictionary, text := "") -> bool:
 	return put(id, now, text)
 
 
+## Gives groups to another side. A role belongs to one side, so the old one goes, and whoever leads new groups there leads these.
+## What the maker chose, such as "frozen", stays.
+func to_side(some: Array, side: String) -> void:
+	_as_one(say("do.change"), func() -> void:
+		for id in some:
+			var e: Variant = entry(id)
+			if not e is Dictionary or e.get("side") is String and e.side == side:
+				continue
+			var fields := {"side": side}
+			if not e.has("owner") or (e.owner is String and e.owner == "player"):
+				var seat := first_seat(side)
+				fields.merge({"owner": null, "seat": seat if seat != "" else null})
+			elif e.has("seat"):
+				fields["seat"] = null
+			change(id, fields))
+
+
 func put(id: String, whole: Variant, text := "") -> bool:
 	if entry(id) == null:
 		return false

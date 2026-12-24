@@ -448,6 +448,9 @@ func _take(message: Dictionary) -> void:
 					_count_votes(false)
 		"taken":
 			_taken(str(message.get("group", "")))
+		"lent":
+			if _m.groups.has(message.get("group")):
+				_m.groups[message.group]["lent"] = true
 		"pace":
 			_set_pace(message.get("times"))
 		"answer":
@@ -492,6 +495,7 @@ func _taken(n: String) -> void:
 	var state: Dictionary = _m.groups[n]
 	_note("", "", "A player leads \"%s\" now." % n)
 	state.owner = "player"
+	state.erase("lent")
 	state["aim"] = ""
 	state.order = 0
 	state.went = ""
@@ -561,16 +565,20 @@ func _settle(n: String) -> void:
 		_command(n, g.order)
 
 
-func _own(n: String, who: String, place = "", seat := "") -> void:
+func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
 	_m.groups[n].owner = who
 	_m.groups[n]["aim"] = place
 	if who == "player":
+		_m.groups[n].erase("lent")
 		_m.left[_own_side(s.groups[n].side)].led = true
 	var message := {"m": "owner", "group": n, "who": who}
 	if place is Array or place != "":
 		_put_place(message, place)
 	if seat != "":
 		message["seat"] = seat
+	if lend:                               # its player may take it back with an order
+		_m.groups[n]["lent"] = true
+		message["lent"] = true
 	_order(message)
 
 
@@ -1237,7 +1245,8 @@ func _step_owner(run, step) -> void:
 			_m.groups[step.owner]["seat"] = step.seat
 		_give_to_player(step.owner)
 	else:
-		_own(step.owner, step.to, step.get("place", ""))
+		var lend: bool = step.get("lend", false) and _m.groups[step.owner].owner == "player"
+		_own(step.owner, step.to, step.get("place", ""), "", lend)
 
 
 func _step_may_lead(run, step) -> void:
@@ -2772,7 +2781,8 @@ func _is_wiped_out(side: String) -> bool:
 			doubtful.append(n)
 		elif state["is"] == "here" and (_group(n) == null or _strength(n) > 0):
 			# Men whom the story or the AI leads don't keep a player in the battle, unless they can still become theirs.
-			if by_side or not left.led or state.owner == "player":
+			# Whom they can take over at any time, or have only lent to the host of Gods Eye View, does.
+			if by_side or not left.led or state.owner == "player" or state.get("lent", false) or _players_may(n):
 				gone = false
 			else:
 				doubtful.append(n)
@@ -3386,6 +3396,11 @@ func scenario() -> Dictionary:
 	return s if _there.is_empty() else _there
 
 
+## What was changed since the start: {"in": {part: {name: entry}}, "out": {part: {name: true}}}.
+func live_changes() -> Dictionary:
+	return {"in": _m.live["in"], "out": _m.live.out}
+
+
 ## Several at once: {"groups": {"eye_1": {...}}, "events": {"eye_2": null}}. All of them, or none.
 func live_change(parts: Dictionary, sums := {}) -> String:
 	var why := live_why_not()
@@ -3457,6 +3472,13 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	return ""
 
 
+## Ends the steps that the host has under way with this group.
+func live_forget(group: String) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _m.live.now[n].any(func(step): return step.get("order") == group):
+			_end_runs(n)
+
+
 ## The steps of an event, now, whether it has come true or not. It counts as a run.
 func live_run(n: String) -> String:
 	var why := live_why_not(n)
@@ -3464,11 +3486,21 @@ func live_run(n: String) -> String:
 		return why
 	_hear_now()
 	_steps = 0
+	_note(n, "", "is set off by the host")
+	# "In five minutes" is a wait at the start. Whoever sets it off now doesn't want to wait for it, nor see it happen twice.
+	var is_timer: bool = s.events[n].when is Dictionary and s.events[n].when.keys() == ["after"] and _time(s.events[n].when.after) == 0.0 \
+		and _events_[n].do.size() > 1 and _events_[n].do[0].has("wait")
+	if is_timer:
+		for run in _m.runs:
+			if run.event == n and run.stack.size() == 1 and run.stack[0].pc == 1 and run.stack[0].own == "" and run.stack[0]["in"].is_empty() \
+					and run.wait != null and run.wait["for"] == "time":
+				run.wait.until = _m.t
+				_sleeps.erase(run.n)
+				return ""
 	_m.events[n].runs += 1
 	_m.events[n].last = _m.t
 	_wake("event " + n)
-	_note(n, "", "is set off by the host")
-	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
+	_begin_run(n, [{"own": "", "in": [], "pc": 1 if is_timer else 0, "fill": {}}])
 	return ""
 
 

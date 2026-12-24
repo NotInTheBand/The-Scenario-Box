@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## A place may be a point here: [x, z], or [x, z, radius]. In a trigger it becomes a place with a name.
 
+const MOST_NOW := 200             # things at once that a save may have under way
 const NEAR := 120.0               # metres from the edge of a named place, up to which a point is told as near it
 const NOW := "eye_now"           # the name under which steps for the moment are checked. Nothing keeps it
 const RADIUS := 30               # metres around a point that names none
@@ -26,6 +27,7 @@ var _before = null               # mistakes that the scenario had by itself, wor
 var _brought := {}               # event -> {part: names} of what came with it and goes with it
 var _count := 0
 var _tell
+var _tell_ours                          # the same with the words of quick.gd, for what the host made
 var _mentions
 var _told := {}                  # event -> its sentence, as long as it is the same
 
@@ -43,6 +45,9 @@ func start(load_part_: Callable, battle_, words_: Dictionary, new_name_ := Calla
 	_tell = load_part.call("story/tell.gd").new()
 	_tell.setup(load_part.call("gods_eye/quick.gd").with_sentences(words))
 	_tell.names = _called
+	_tell_ours = load_part.call("story/tell.gd").new()
+	_tell_ours.setup(load_part.call("gods_eye/quick.gd").with_our_words(words))
+	_tell_ours.names = _called
 	var data = load_part.call("format/map_data.gd").new()
 	data.setup(words)
 	_mentions = load_part.call("edit/mentions.gd").new()
@@ -83,6 +88,11 @@ func do(steps: Array, with := {}) -> String:
 ## The scenario as a file, with everything the host has added.
 func scenario() -> Dictionary:
 	return _raw.duplicate(true) if _is_ready() else {}
+
+
+## Only to read: {name: event}, without a copy of everything.
+func events_of_the_scenario() -> Dictionary:
+	return _raw.get("events", {}) if _is_ready() else {}
 
 
 ## Everybody in the story, also those who belong to the whole pack: {name: {"name", "here"}}. `here`: a man on the field.
@@ -154,7 +164,7 @@ func act_trigger(action: Dictionary) -> Dictionary:
 		var undo := {"a": "trigger", "name": n, "event": had}
 		if not with.is_empty():
 			undo["with"] = with
-		return _answer(add_all(parts), [], [undo], "\"%s\" taken away" % said)
+		return _answer(add_all(parts), [], [undo], "Taken away: %s" % _begun(said))
 	action = _with_names(action)
 	if n == "":
 		n = new_name.call("event")
@@ -173,15 +183,28 @@ func act_trigger(action: Dictionary) -> Dictionary:
 			for x in brought[part]:
 				if not x in all.get_or_add(part, []):
 					all[part].append(x)
-	return _answer(why, [n], [{"a": "trigger", "name": n, "event": had}], "\"%s\" added" % _title("events." + n) if had == null else "\"%s\" changed" % _title("events." + n))
+	var undo := {"a": "trigger", "name": n, "event": had}
+	if why == "" and had != null:
+		# What only the trigger before the change needed, such as the words of a message that were written anew.
+		var left := _goes_along(n, false)
+		var away := {}
+		for part in left:
+			away[part] = {}
+			for x in left[part]:
+				away[part][x] = null
+		if not left.is_empty() and add_all(away) == "":
+			undo["with"] = left
+	return _answer(why, [n], [undo], "Added: %s" % _begun(_title("events." + n)) if had == null else "Changed: %s" % _begun(_title("events." + n)))
 
 
 # What came with this trigger and is there for nothing else: its places, words, and groups that haven't come yet.
-func _goes_along(n: String) -> Dictionary:
+# With `also_event` false: what not even the trigger needs any more.
+func _goes_along(n: String, also_event := true) -> Dictionary:
 	var out := {}
-	var users := ["events." + n]
+	var users := ["events." + n] if also_event else []
 	for x in _brought.get(n, {}).get("talks", []):
-		users.append("talks." + x)
+		if also_event or _users("talks", x).is_empty():
+			users.append("talks." + x)
 	for part in _brought.get(n, {}):
 		for x in _brought[n][part]:
 			if part != "values" and _raw.get(part, {}).has(x) and _users(part, x).all(func(u): return u in users) and _engine.is_waiting(part, x):
@@ -255,12 +278,12 @@ func _steer(action: Dictionary) -> Dictionary:
 		"run":
 			var why: String = _engine.live_run(n)
 			battle.nudge()
-			return _answer(why, [], null, "\"%s\" set off" % said)
+			return _answer(why, [], null, "Set off: %s" % _begun(said))
 		"stop":
 			var why: String = _engine.live_stop(n)
 			battle.nudge()
-			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "\"%s\" stopped" % said)
-	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "\"%s\" turned %s" % [said, "on" if action.on else "off"])
+			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "Stopped: %s" % _begun(said))
+	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "Turned %s: %s" % ["on" if action.on else "off", _begun(said)])
 
 
 func _is_on(n: String) -> bool:
@@ -429,13 +452,68 @@ func _is_ready() -> bool:
 		var from: Array = battle.live_source()
 		_source = from[0]
 		_name = from[1]
-		_raw = _source.scenarios[_name].duplicate(true)
+		# In a battle that was saved and loaded, the host's changes are there already.
+		_raw = _with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes())
 		_brought = {}
 		_before = null
 		_told = {}
 	if battle.is_adopted():
 		_take_in()
 	return true
+
+
+static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:
+	for part in changes["in"]:
+		s[part] = s.get(part, {}).merged(changes["in"][part].duplicate(true), true)
+	for part in changes.out:
+		for n in changes.out[part]:
+			s.get(part, {}).erase(n)
+	return s
+
+
+## What a saved battle says about changes from above, made safe. A file can hold anything, and the engine trusts what it gets.
+## `live` is that part of the engine's own save. [the same for `load_state`, why not]: with a reason the battle can't be loaded.
+## `from` is `live_source()` of the battle.
+func check_saved(live, from: Array) -> Array:
+	const DAMAGED := [{}, "The changes from Gods Eye View in this save are damaged."]
+	if not live is Dictionary or not live.get("in") is Dictionary or not live.get("out") is Dictionary or not live.get("now") is Dictionary \
+			or not (live.get("count") is float or live.get("count") is int) or live.now.size() > MOST_NOW:
+		return DAMAGED
+	for part in live["in"].keys() + live.out.keys():
+		if not part in _engine_parts() or not live["in"].get(part, {}) is Dictionary or not live.out.get(part, {}) is Dictionary \
+				or live["in"].get(part, {}).values().any(func(entry): return not entry is Dictionary):
+			return DAMAGED
+	_source = from[0]
+	_name = from[1]
+	var s: Dictionary = _with_changes(_source.scenarios[_name].duplicate(true), live)
+	# What was under way is looked at like triggers of its own.
+	var under_way := {}
+	var places := {}
+	for n in live.now:
+		if not live.now[n] is Array:
+			return DAMAGED
+		var made := _with_places(live.now[n])         # points are allowed there
+		places.merge(made[1])
+		under_way["eye_now_%d" % under_way.size()] = {"when": {"after": "0:00"}, "do": made[0]}
+	var with_all: Dictionary = s.duplicate()
+	with_all["places"] = s.get("places", {}).merged(places)
+	with_all["events"] = s.get("events", {}).merged(under_way, true)
+	var reader = _reader_for(with_all)
+	var found := _mistakes(reader)
+	if not found.is_empty():
+		return [{}, "The changes from Gods Eye View in this save can't be used: " + found[0].text]
+	var ready: Dictionary = reader.for_play(_name)
+	var out := {"in": {}, "out": live.out.duplicate(true), "now": live.now.duplicate(true), "sums": reader.sums.duplicate(true), "count": int(live["count"])}
+	for part in live["in"]:
+		out["in"][part] = {}
+		for n in live["in"][part]:
+			if ready.get(part, {}).has(n):
+				out["in"][part][n] = ready[part][n]
+	return [out, ""]
+
+
+func _engine_parts() -> Array:
+	return load_part.call("story/engine.gd").LIVE
 
 
 # In a skirmish that we didn't start, units come without us. A scenario can't have a group without units, so these stand for them.
@@ -479,9 +557,13 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		for step in steps:                     # one that was there from the start and is gone may come once more
 			if step is Dictionary and step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
 				checked["groups"] = checked["groups"].merged({step.send: next.groups[step.send].merged({"waits": true})}, true)
-		checked["events"] = next.get("events", {}).merged({NOW: {"when": {"after": "0:00"}, "do": made[0]}})
+		var now := {NOW: {"when": {"after": "0:00"}, "do": made[0]}}
+		if parts.is_empty():
+			checked = _only_for(checked, now)
+		else:
+			checked["events"] = next.get("events", {}).merged(now)
 	var reader = _reader_for(checked)
-	var why := _mistake(reader)
+	var why := _mistake(reader) if not parts.is_empty() else _mistake_now(reader)
 	if why == "":
 		why = battle.live_lacks([parts, steps])
 	if why != "":
@@ -536,6 +618,42 @@ func _mistake(reader) -> String:
 	return ""
 
 
+# As much of the scenario as these steps speak of. The hosts of big battles give orders to dozens of groups at once, and each
+# order looks at all of it again.
+func _only_for(all: Dictionary, now: Dictionary) -> Dictionary:
+	var out := all.duplicate()
+	for part in ["desk", "briefing"]:
+		out.erase(part)
+	out["map"] = {"code": all.get("map", {}).get("code", "")}
+	var few := {"events": now.duplicate(), "talks": {}, "groups": {}, "lists": {}}
+	var look := [{"events": now}]
+	while not look.is_empty():
+		for m in _mentions.of(look.pop_back()):
+			var part: String = m.to.get_slice(".", 0)
+			var n: String = m.to.get_slice(".", 1)
+			if few.has(part) and not few[part].has(n) and all.get(part, {}).has(n):
+				few[part][n] = all[part][n]
+				if part == "lists":
+					look.append({"lists": {n: all.lists[n]}})
+	var sides := {}
+	for n in all.get("groups", {}):            # somebody of each side, and whoever has a name
+		var g: Dictionary = all.groups[n]
+		if not sides.has(g.get("side")) or g.has("people"):
+			sides[g.get("side")] = true
+			few.groups[n] = g
+	out.merge(few, true)
+	return out
+
+
+# The same for steps alone. All the rest was looked at when it came, so it needs no second look with every order.
+func _mistake_now(reader) -> String:
+	reader.campaigns = {}
+	for f in _mistakes(reader):
+		if f.where.begins_with("events.%s." % NOW):
+			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+	return ""
+
+
 func _mistakes(reader) -> Array:
 	var checker = load_part.call("format/checker.gd").new()
 	checker.setup(reader, load_part)
@@ -580,19 +698,26 @@ func _title(id: String) -> String:
 				return _source.words(entry[key]).left(60)
 		if part == "events":
 			var said := _event_in_words(entry, n.begins_with("eye_"))
-			return (said.then if said.when.ends_with(" it was added") else said.when).left(60)
+			return _short(said.then if said.when.ends_with(" it was added") else said.when)
 	return n.replace("_", " ") if n != "" else part
+
+
+static func _begun(title: String) -> String:
+	return title.left(1).to_upper() + title.substr(1)
+
+
+static func _short(text: String) -> String:
+	return text if text.length() <= 60 else text.left(58).rsplit(" ", true, 1)[0] + " …"
 
 
 # `ours`: made by the host. Then it is told the way it was made, without the steps that the panel adds by itself.
 func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 	if not ours or not entry.get("do") is Array or not entry["do"].all(func(step): return step is Dictionary):
 		return _tell.event(entry)
-	var draft: Dictionary = load_part.call("gods_eye/quick.gd").draft_of(entry)
-	var said: Dictionary = _tell.event(entry.merged({"do": draft.do}, true))
+	var draft: Dictionary = load_part.call("gods_eye/quick.gd").draft_of(entry, _raw)
+	var said: Dictionary = _tell_ours.event(entry.merged({"do": draft.do}, true))
 	if draft.when.has("in"):
 		said.when = "%s after it was added" % draft.when["in"]
-	said.then = said.then.replace("play the talk \"", "radio message \"")      # only the host's own are told with quotes
 	return said
 
 
@@ -602,6 +727,8 @@ func _called(kind: String, value) -> String:
 		return "\"%s\"" % _source.words(value).left(60)
 	if kind == "point":
 		return _point_in_words(value)
+	if kind == "units":
+		return _units_of({"units": [value]})
 	if value is String:
 		if kind in ["person", "who"] and not _raw.get("people", {}).has(value) and _engine.scenario().get("people", {}).has(value):
 			return people()[value].name

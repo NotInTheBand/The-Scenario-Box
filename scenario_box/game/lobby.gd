@@ -110,7 +110,7 @@ func _row(raw) -> Dictionary:
 	var door: GDScript = field.script("core/lobby_door.gd")
 	var out := {"lobby": id, "host": _link.lobby_data(id, "host"), "people": _link.member_count(id), "state": _link.lobby_data(id, "state"),
 		"same_game": _link.lobby_data(id, "build") == _build(), "locked": door.listed_lock(_link, id) == true, "removed": door.listed_out(_link, id) == true, "marks": {}}
-	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open", "sbx_about", "sbx_minutes", "sbx_needs", "sbx_roles"]:
+	for key in ["sbx", "sbx_id", "sbx_title", "sbx_print", "sbx_seats", "sbx_kind", "sbx_open", "sbx_about", "sbx_minutes", "sbx_needs", "sbx_roles", "sbx_eye"]:
 		out.marks[key] = _link.lobby_data(id, key)
 	return out
 

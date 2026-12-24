@@ -685,7 +685,8 @@ A group is one or more units that you name and order together. Every group has o
 | `ai` | The game's AI leads it towards the `place` you name |
 | `frozen` | Stands in the open, notices nobody and doesn't shoot back |
 
-- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued and ambushes are sprung. A group without a seat can't be handed to a player.
+- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued.
+- **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
 - **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
@@ -858,6 +859,7 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
 | `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
+| `gods_eye` | `"no"` keeps the host from changing the running battle from above, a list such as `["units", "messages"]` allows only that. Leave it out unless the mission needs it |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -868,7 +870,7 @@ These hold named entries, each with:
 | `sides` | `led_by`, `name` |
 | `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
-| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with` |
+| `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with`, `players` |
 | `lists` | Not entries, but names of groups: `"trucks": ["truck_1", "truck_2"]` |
 | `values` | `type` (`switch`, `number` or `word`), `start`, `least`, `most`, `of` (the words a `word` can be) |
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
@@ -1006,7 +1008,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
-- **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat), `lend`? (yes no)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
 - **`fire`** (place, `size`? (size), `for`? (time)) Artillery on the place, for 20 seconds unless you say otherwise. `fire("bridge", { seconds = 30 })`
@@ -1118,7 +1121,7 @@ The `do` of an order.
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `patrol` | Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it. | `along` or `place` |
 | `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ### Units
@@ -1139,6 +1142,10 @@ The `do` of an order.
 | `apc` | Armoured carrier |
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
+| `artillery` | Artillery |
+| `air_defence` | Air defence |
+| `gunship` | Attack helicopter |
+| `helicopter` | Transport helicopter |
 
 ### Unit types
 
@@ -1170,6 +1177,20 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
+
+### Gods Eye View
+
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+
+| Part | What the host can do with it |
+| --- | --- |
+| `units` | Bring in soldiers and vehicles, move them, heal them, take them away |
+| `control` | Give orders to every unit, decide who leads it, and let the AI lead a side |
+| `triggers` | Add events to the running mission, and start or stop them |
+| `effects` | Shells, smoke, fire and explosions |
+| `messages` | Messages, goals and marks for the players |
+
+An example: `"gods_eye": ["units", "messages"]`
 
 ### Difficulty
 
@@ -1223,7 +1244,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
 - Not: `send` to move a group that is on the field. But: `order` with `move`.
 - Not: An order to a group with the owner `ai` or `player`. But: First `owner` with `story`, then the order.
-- Not: `player` for a group without a seat. But: Give the group a `seat` first, and start it with `"owner": "story"`.
+- Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
 - Not: Waiting for the number with `value` and `"at_most": 0`. But: `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.

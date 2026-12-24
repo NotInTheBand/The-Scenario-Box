@@ -45,8 +45,10 @@ func _ready() -> void:
 	await _host()
 	await _roles_of_mine()
 	await _guest()
+	await _eye()
 	await _manager()
 	await _hostile()
+	await _eye_in_battle()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
 	get_tree().quit(mini(failed, 1))
 
@@ -149,7 +151,7 @@ func _pick() -> void:
 	await _shot("4-pick")
 	said.clear()
 	_press_on("together.open_now")
-	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone"}])
+	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone", "eye": false}])
 	screens.tell_together({"m": "note", "text": "Steam doesn't answer. Try again in a moment."})
 
 
@@ -335,6 +337,191 @@ func _guest() -> void:
 	screens.tell_together({"m": "out", "text": "The host has left, so the lobby is closed."})
 	await _wait(0.1)
 	_check("back in the list, with the reason", _shows("The host has left, so the lobby is closed.") and _button("together.open") != null)
+	screens.tell_together({"m": "note", "text": "This battle can't begin."})
+	screens.tell_together({"m": "room", "view": _view("host")})
+	await _wait(0.1)
+	_check("a reason stays when the lobby comes back by itself", _shows("This battle can't begin.") and _button("start") != null)
+	screens.tell_together({"m": "out", "text": ""})
+
+
+# Gods Eye View: the host switches it on, the others agree.
+func _eye() -> void:
+	screens.close_together()
+	screens.show_together(_entries())
+	screens.tell_together({"m": "lobbies", "list": [_lobby(1, "The last truck", "Mira", 2, 3, {"eye": true}), _lobby(2, "Night Bridge", "Oskar", 1, 2)]})
+	await _shot("20-eye-list")
+	_check("the list says it before anybody joins", _shows(words["together.eye.in_list"]))
+	_button("together.only.no_eye").button_pressed = true
+	await _wait(0.1)
+	_check("and can leave such lobbies out", _button("row1") == null and _button("row2") != null)
+	_button("together.only.no_eye").button_pressed = false
+	_press_on("together.open")
+	await _wait(0.1)
+	_button("together.eye.open_with").button_pressed = true
+	await _shot("21-eye-open")
+	_check("one role is enough then", _shows(words["together.one_role_above"]) and not _shows(words["together.one_role"]))
+	screens._together.entries[1]["no_eye"] = true
+	_press_on("row1")
+	await _wait(0.1)
+	_check("a scenario whose maker doesn't want it says so here", _shows(words["together.eye.not_with_this"]))
+	_press_on("row0")
+	said.clear()
+	_press_on("together.open_now")
+	_check("a lobby with it from the start", said.size() == 1 and said[0].eye)
+	var v := _view("host")
+	v.advice = []
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	said.clear()
+	_press_on("eye_on")
+	_check("the host switches it on", said == [{"m": "eye_parts", "parts": v.eye.may}])
+	v = v.duplicate(true)
+	v.eye.on = v.eye.may.duplicate()
+	v.eye.missing = [{"name": "Oskar", "why": "open"}, {"name": "Tariq", "why": "no"}, {"name": "Ines", "why": "no_box"}]
+	v.people[2].eye = "no"
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_scroll_to("eye_messages")
+	await _shot("22-eye-host")
+	_check("the start says what it means", _shows_button(words["together.eye.start_without"]) and _shows("Tariq") and _shows(words["together.eye.person_no"]))
+	said.clear()
+	_press_on("eye_play")
+	_press_on("eye_only")
+	_check("a host who leads only from above", said == [{"m": "cast", "do": "give", "number": 0, "seat": ""}])
+	said.clear()
+	_press_on("eye_effects")
+	_press_on("eye_off")
+	_check("less, or nothing", said == [{"m": "eye_parts", "parts": ["units", "control", "triggers", "messages"]}, {"m": "eye_parts", "parts": []}])
+	v = v.duplicate(true)
+	v.eye.on = ["units"]
+	v.eye.missing = []
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	said.clear()
+	_press_on("eye_units")
+	_check("the last part stays", said == [{"m": "eye_parts", "parts": ["units"]}] and _shows(words["together.eye.all_agree"]) and _shows_button(words["together.start"]))
+	v = v.duplicate(true)
+	v.eye.on = []
+	v.eye.may = []
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("a scenario that forbids it", _shows(words["together.eye.not_here"]) and _button("eye_on") == null)
+	v = _view("guest")
+	v.eye.on = ["units", "control", "triggers", "effects", "messages"]
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("23-eye-guest")
+	_nothing_cut()
+	_check("a guest reads all of it", _shows(words["together.eye.does.effects"]) and _shows("Mira also plays for West"))
+	said.clear()
+	_press_on("ready")
+	_press_on("ready_without")
+	_check("ready with it or without it", said == [{"m": "ready_mark", "on": true, "eye": true}, {"m": "ready_mark", "on": true, "eye": false}])
+	v = v.duplicate(true)
+	v.eye.again = true
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("asked once more, and why", _shows(words["together.eye.again"]))
+	v = v.duplicate(true)
+	v.ready = true
+	v.eye.mine = "yes"
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("24-eye-agreed")
+	_check("short once they have answered", _shows("You have agreed that Mira may use it.") and not _shows(words["together.eye.does.effects"]) and _shows_button(words["together.not_ready"]))
+	v = v.duplicate(true)
+	v.ready = false
+	v.eye.merge({"mine": "", "in_match": "on", "holds": true}, true)
+	v.state = "playing"
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("25-eye-late")
+	said.clear()
+	_press_on("eye_agree")
+	_check("whoever comes later is asked first", said == [{"m": "eye_answer", "yes": true}] and _button("go_in") == null)
+	screens.tell_together({"m": "out", "text": ""})
+
+
+# The sign and the question over a battle.
+func _eye_in_battle() -> void:
+	screens.close_together()
+	screens.begin_scenario({"data": {"title": "The last truck"}, "people": {}, "seat": "truck", "alone": false, "host": false, "host_name": "Mira"})
+	var none := {"on": [], "may": [], "mine": "", "in_match": "", "holds": false, "missing": []}
+	screens.tell_eye(none, false)
+	await _wait(0.4)
+	_check("nothing over the battle at first", _all("Label").all(func(l): return not l.is_visible_in_tree()))
+	screens.show({"m": "eye", "on": true, "used": false})
+	await _shot("26-eye-sign")
+	_check("a sign while the host uses it", _shows("Mira is using Gods Eye View"))
+	var apart := func() -> bool: return not screens._talk._notice.get_global_rect().intersects(screens._eye._box.get_global_rect())
+	screens.tell(words["eye.not_yours"])
+	await _wait(0.1)
+	_check("what is said meanwhile stands below the sign", apart.call())
+	screens.show({"m": "eye", "on": false, "used": true})
+	screens.tell(words["eye.not_yours"])
+	await _wait(0.1)
+	screens.show({"m": "eye", "on": true, "used": true})
+	await _wait(0.1)
+	_check("and makes way when the sign comes later", apart.call())
+	await _shot("26b-eye-sign-and-words")
+	screens.show({"m": "eye", "on": false, "used": true})
+	await _wait(0.1)
+	_check("and gone afterwards", not _shows("Mira is using Gods Eye View"))
+	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
+	screens.tell_eye(asked, false)
+	await _shot("27-eye-asked")
+	_nothing_cut()
+	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and _shows("Mira also plays for East") and get_viewport().gui_get_focus_owner() == null)
+	said.clear()
+	await _key(KEY_F7)
+	_check("the key says yes, once", said == [{"m": "eye_answer", "yes": true}] and _button("eye_yes") == null)
+	screens.tell_eye(asked.merged({"mine": "yes"}, true), false)
+	await _key(KEY_F7)
+	_check("and is free again afterwards", said.size() == 1)
+	said.clear()
+	var on := asked.merged({"in_match": "on", "mine": "yes"}, true)
+	screens.tell_eye(on, false)
+	await _key(KEY_F7)
+	await _shot("30-eye-take-back")
+	_check("whoever agreed can look at that again", _button("eye_no") != null and said.is_empty())
+	await _key(KEY_F7)
+	_check("and leave it so", _button("eye_no") == null and said.is_empty())
+	await _key(KEY_F7)
+	_press_on("eye_no")
+	_check("or take it back", said == [{"m": "eye_answer", "yes": false}] and _shows("Taken back."))
+	screens.tell_eye(asked, false)
+	said.clear()
+	_press_on("eye_no")
+	_check("or no", said == [{"m": "eye_answer", "yes": false}])
+	screens.end_scenario()
+	screens.begin_scenario({"data": {"title": "The last truck"}, "people": {}, "seat": "escort", "alone": false, "host": true, "host_name": "Mira"})
+	screens.offer_eye("Gods Eye View wasn't switched on in the lobby.")
+	await _shot("28-eye-offer")
+	said.clear()
+	await _key(KEY_F7)
+	_check("the host can ask then and there", said == [{"m": "eye_ask"}])
+	screens.eye_asked("")
+	screens.tell_eye(asked, true)
+	await _wait(0.1)
+	_check("waiting for the others", _shows(words["eye_sign.waiting"]))
+	screens.tell_eye(asked.merged({"in_match": "on"}, true), true)
+	await _shot("29-eye-agreed")
+	_check("everybody agreed", _shows("Everybody has agreed."))
+	screens.end_scenario()
+
+
+# Whoever is asked has to be able to read all of it.
+func _nothing_cut() -> void:
+	for l in _all("Label"):
+		if l.is_visible_in_tree() and l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.max_lines_visible == 6:
+			_check("can be read to the end: " + l.text.left(30), l.get_line_count() <= 6)
+
+
+func _scroll_to(id: String) -> void:
+	var b := _button(id)
+	var up: Node = b
+	while up != null and not up is ScrollContainer:
+		up = up.get_parent()
+	if up != null:
+		up.ensure_control_visible(b)
+		up.scroll_vertical = 100000
 
 
 # The sheet about our mod manager, over this window.
@@ -421,12 +608,12 @@ func _roles(role: String) -> Array:
 
 func _view(role: String) -> Dictionary:
 	var person := func(i, name_, state, seat, more := {}) -> Dictionary:
-		var p := {"number": i, "name": name_, "me": i == (0 if role == "host" else 1), "state": state, "share": 0.0, "ready": false, "seat": seat, "wish": ""}
+		var p := {"number": i, "name": name_, "me": i == (0 if role == "host" else 1), "state": state, "share": 0.0, "ready": false, "seat": seat, "wish": "", "eye": ""}
 		p.merge(more, true)
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

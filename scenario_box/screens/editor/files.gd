@@ -104,6 +104,14 @@ func make_copy(scenario: Dictionary) -> void:
 	_become_new()
 
 
+## The same for a scenario that nobody opened here, from a pack that somebody else has read.
+func copy_of(from: RefCounted) -> void:
+	_reader = from
+	name = ""
+	_title_before = ""
+	_become_new()
+
+
 func _scenarios_in(campaign: Dictionary) -> Array:
 	var missions: Variant = campaign.get("missions")
 	return missions.values().map(func(m: Variant) -> String: return str(m.get("scenario", "")) if m is Dictionary else "") if missions is Dictionary else []

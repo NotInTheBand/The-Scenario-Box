@@ -20,6 +20,7 @@ var _waiting := []
 var _reader: RefCounted
 var _run: RefCounted
 var _now := ""
+var _untold := false         # were some played since `go_on` last said that all are done?
 
 
 ## Another mission is open.
@@ -38,6 +39,7 @@ func stop() -> void:
 	_run = null
 	_reader = null
 	_waiting = []
+	_untold = false
 
 
 ## The mission changed. They are played again once it has no mistakes.
@@ -50,35 +52,42 @@ func start_again() -> void:
 	if made.wrong.is_empty():
 		_reader = made.reader
 		_waiting = plans.keys()
+		_untold = true
 
 
 func is_busy() -> bool:
 	return _run != null or not _waiting.is_empty()
 
 
-## True when the last of them has just been played.
+## True once, when the last of them has been played. That can be found out a picture later: the time for one may be over
+## just as the last run ends.
 func go_on() -> bool:
-	if not is_busy():
-		return false
 	var until := Time.get_ticks_msec() + budget
-	while Time.get_ticks_msec() < until:
-		if _run == null:
-			if _waiting.is_empty():
-				_reader = null
-				return true
-			_now = _waiting.pop_front()
-			var wrong := mistakes(plans[_now], _reader)
-			if not wrong.is_empty():
-				results[_now] = wrong
-				continue
-			_run = begin_run(_reader, plans[_now])
-		for i in 20:
-			if not _run.is_running():
-				results[_now] = _run.finish().wrong
-				_run = null
-				break
-			_run.step()
-	return false
+	while is_busy():
+		_a_little()
+		if Time.get_ticks_msec() >= until:
+			break
+	if is_busy() or not _untold:
+		return false
+	_untold = false
+	_reader = null
+	return true
+
+
+func _a_little() -> void:
+	if _run == null:
+		_now = _waiting.pop_front()
+		var wrong := mistakes(plans[_now], _reader)
+		if not wrong.is_empty():
+			results[_now] = wrong
+			return
+		_run = begin_run(_reader, plans[_now])
+	for i in 20:
+		if not _run.is_running():
+			results[_now] = _run.finish().wrong
+			_run = null
+			return
+		_run.step()
 
 
 func mistakes(plan: Dictionary, reader: RefCounted) -> Array:

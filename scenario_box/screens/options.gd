@@ -3,6 +3,7 @@ extends CanvasLayer
 ## change holds at once, also for this sheet itself. Up and Down choose a row, Left and Right change it, Escape closes.
 
 signal closed
+signal report
 
 ## One row for each setting: its key in settings.gd, and the values in order. The words are in text/en.json:
 ## "options.<key>", "options.<key>.about", and for each value "options.<key>.<value>", or else "options.percent",
@@ -13,6 +14,7 @@ const ROWS := [
 	{"key": "contrast", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
+	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},
 	{"key": "subtitles", "of": [true, false]},
 	{"key": "voices", "of": [0, 25, 50, 75, 100]},
 	{"key": "music", "of": [0, 25, 50, 70, 100]},
@@ -79,6 +81,13 @@ func fill(at := "") -> void:
 	var keys: Label = look.paragraph(look.say("options.keys"), 2, 13, look.FAINT, 500)
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(keys)
+	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var copy: Button = look.button(look.say("care.copy"))
+	copy.tooltip_text = look.say("care.copy.about")
+	copy.pressed.connect(func() -> void:
+		report.emit()
+		copy.text = look.say("care.copied").to_upper())
+	foot.add_child(copy)
 	_rows.append([_close])
 	var first := 0
 	for i in _rows.size() - 1:

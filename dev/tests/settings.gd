@@ -15,13 +15,13 @@ func _initialize() -> void:
 		check(a.is_good(key, a.value(key)), "%s begins with something it may be" % key)
 	var heard := []
 	a.changed.connect(func(key): heard.append(key))
-	check(a.put("text_size", 130) and a.put("contrast", true) and a.put("music", 0), "good values are taken")
-	check(heard == ["text_size", "contrast", "music"], "and told")
-	check(a.put("contrast", true) and heard.size() == 3, "the same value again tells nobody")
-	for wrong in [["text_size", 1000], ["text_size", "130"], ["text_size", 130.5], ["contrast", 1], ["music", -1], ["music", 101], ["music", NAN], ["nothing", 1], ["reading", null], ["reading", []]]:
+	check(a.put("text_size", 130) and a.put("contrast", true) and a.put("music", 0) and a.put("eye_favourites", ["tank"]), "good values are taken")
+	check(heard == ["text_size", "contrast", "music", "eye_favourites"], "and told")
+	check(a.put("contrast", true) and heard.size() == 4, "the same value again tells nobody")
+	for wrong in [["text_size", 1000], ["text_size", "130"], ["text_size", 130.5], ["contrast", 1], ["music", -1], ["music", 101], ["music", NAN], ["nothing", 1], ["reading", null], ["reading", []], ["eye_favourites", "tank"], ["eye_favourites", [1]], ["eye_favourites", ["x".repeat(61)]]]:
 		check(not a.put(wrong[0], wrong[1]), "%s = %s is refused" % wrong)
 	var b := fresh()
-	check(b.open() and b.value("text_size") == 130 and b.value("text_size") is int and b.value("contrast") and b.value("music") == 0, "all of it is there next time")
+	check(b.open() and b.value("text_size") == 130 and b.value("text_size") is int and b.value("contrast") and b.value("music") == 0 and b.value("eye_favourites") == ["tank"], "all of it is there next time")
 	write('{"text_size": 9999, "contrast": "yes", "calm": true, "music": 1e999, "voices": {"a": 1}, "strange": 1}')
 	check(b.open() and b.value("calm") and b.value("text_size") == 100 and not b.value("contrast") and b.value("voices") == 100, "from a damaged file only what is right counts")
 	for text in ["", "[1]", "{", "null", "x".repeat(b.MOST + 1)]:

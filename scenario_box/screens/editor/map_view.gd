@@ -84,6 +84,19 @@ func to_screen(p: Vector2) -> Vector2:
 	return put() * p
 
 
+## A line, a whole area, or a thing as it would lie there. view_3d.gd has the same for the walk view.
+func on_screen(line: PackedVector2Array) -> PackedVector2Array:
+	return put() * line
+
+
+func area_on_screen(area: Rect2) -> Rect2:
+	return put() * area
+
+
+func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, how := "", by := Vector2.ZERO) -> void:
+	symbols.draw(on, layer, entry, put() * Transform2D(0.0, by), how)
+
+
 func seen(spare := 0.0) -> Rect2:
 	return Rect2(to_map(-Vector2(spare, spare)), (size + Vector2(spare, spare) * 2.0) / zoom)
 
@@ -136,6 +149,14 @@ func refresh_mission() -> void:
 	if _mission != null and _mission.position == Vector2.ZERO:
 		_mission.queue_redraw()
 		_over.queue_redraw()
+	else:
+		refresh()
+
+
+## Only what stands on the land, for a map on which much of it moves all the time.
+func refresh_units() -> void:
+	if _mission != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
+		_mission.queue_redraw()
 	else:
 		refresh()
 

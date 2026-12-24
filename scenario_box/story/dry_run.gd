@@ -539,13 +539,16 @@ func _ordered(message: Dictionary, travel: float) -> void:
 				return
 			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
 			if groups.has(n) and not message["do"] in ["ride", "unload"]:
-				d["way"] = [_where(n)] + ((s.places[message.along].path if message["do"] == "patrol" else _rest_of(s.places[message.along].path, _where(n))) if message.has("along") else [_spot(message.get("place", message.get("at")))])
+				var path: Array = s.places[message.along].path if message.has("along") else [_spot(message.get("place", message.get("at")))]
+				if message["do"] == "patrol" and not message.has("along"):
+					path = [_where(n)] + path
+				d["way"] = [_where(n)] + (_rest_of(path, _where(n)) if message.has("along") and message["do"] != "patrol" else path)
 				if message["do"] == "patrol":
-					var back: Array = s.places[message.along].path.duplicate()
+					var back: Array = path.duplicate()
 					back.reverse()
 					var rounds := int(message.get("rounds", 0))
 					for i in maxi(1, rounds):
-						d.way += back.slice(1) + (s.places[message.along].path.slice(1) if i < rounds - 1 else [])
+						d.way += back.slice(1) + (path.slice(1) if i < rounds - 1 else [])
 					d["again"] = rounds == 0
 					d.at = t + travel * 2.0 * maxi(1, rounds)
 				elif message["do"] == "search":
@@ -567,6 +570,8 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_tell("%s leaves the field" % n, {"does": {"remove": n}})
 		"owner":
 			_tell("%s is led by: %s" % [n, message.who], {"does": {"owner": n, "to": message.who}})
+		"may_lead":
+			_tell("Players may give %s orders: %s" % [n, "yes" if message.on else "no"])
 		"warn":
 			var knows := _noticed.filter(func(x): return x.who == message.from and x.until > t and message.about in [x.what, s.groups[x.what].side] + s.groups[x.what].get("people", []))
 			for x in knows:
@@ -663,7 +668,7 @@ func _carry_out() -> void:
 				continue
 			if d.get("again", false):        # the patrol goes on. The way back ends where the path begins
 				var length: float = d.at - d.from
-				if not d.has("begun"):
+				if not d.has("begun") and d.has("way"):          # without one if a dry run put them somewhere
 					d.way = d.way.slice(1)
 					d["begun"] = true
 				d.from = d.at

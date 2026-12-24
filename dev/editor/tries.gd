@@ -916,6 +916,21 @@ func _lost_by_keys() -> void:
 	ok("Ctrl+D makes a second one of each", edits.scenario.groups.size() == 4 and desk.chosen.size() == 2 and edits.entry(desk.chosen[0]).at == [20, 20])
 	edits.undo()
 	ok("in one step", edits.scenario.groups.size() == 2)
+	desk.choose([a, b])
+	await t.key(KEY_C, true)
+	await t.move_to(on(100, 60), 1)
+	await t.key(KEY_V, true)
+	var pasted: Array = desk.chosen.map(func(id: String) -> Vector2: return desk.map_data.point(edits.entry(id).at))
+	ok("Ctrl+C and Ctrl+V put copies where the mouse is, as they stood to each other: %s" % [pasted],
+		pasted.size() == 2 and ((pasted[0] + pasted[1]) * 0.5).distance_to(Vector2(100, 60)) < 3.0 and (pasted[1] - pasted[0]).distance_to(Vector2(50, 0)) < 0.5)
+	edits.undo()
+	ok("that is one step as well", edits.scenario.groups.size() == 2)
+	var line: String = w.mission.add("places", {"path": [[0, 0], [40, 0]]}, "road")
+	desk.choose([line])
+	await t.key(KEY_D, true)
+	ok("a second route lies beside the first", edits.entry(desk.chosen[0]).path == [[20, 20], [60, 20]])
+	edits.undo()
+	edits.undo()
 	w.set_work("map")
 
 
@@ -1560,6 +1575,10 @@ func _chip(spot: String) -> bool:
 		return false
 	await t.click(chip.get_global_rect().get_center())
 	await t._wait(0.05)
+	# The check that runs a moment after each change can draw the sentence anew between press and release.
+	if not is_instance_valid(chip) and not is_instance_valid(w.blank._find):
+		await t.click(sheet._find_chip(sheet.now(), spot).get_global_rect().get_center())
+		await t._wait(0.05)
 	return true
 
 
@@ -1792,6 +1811,22 @@ func _next_and_play() -> void:
 	w._close_picker()
 	await t.key(KEY_F5)
 	await t._wait(0.2)
+	var may := func() -> Variant: return edits.scenario.get("gods_eye")
+	await _answer(say("walk.stay"))
+	desk.set_work("mission")
+	desk.choose([])
+	await t._wait(0.2)
+	await t.push(say("mission.gods_eye.some"))
+	ok("the maker can pick what a host may do from above", may.call() == mission.words.gods_eye.parts.keys())
+	await t.push(mission.words.gods_eye.parts.effects.menu)
+	ok("one part less", may.call() == ["units", "control", "triggers", "messages"])
+	await t.shot("69-gods-eye")
+	await t.push(say("mission.gods_eye.no"))
+	ok("or nothing", may.call() == "no")
+	await t.push(say("mission.gods_eye.yes"))
+	ok("all of it needs no word in the file", not edits.scenario.has("gods_eye"))
+	await t.key(KEY_F5)
+	await t._wait(0.2)
 	ok("what can't be played yet says so, and nothing starts", asked.is_empty() and w._sheet != null and desk.work == "mission" and w._problem_box.visible)
 	await _answer(say("walk.stay"))
 	edits.set_part(["map", "code"], "W2-MADE-UP-1")
@@ -1845,6 +1880,17 @@ func _next_and_play() -> void:
 	t.editor.hear({"m": "played", "text": "Leave the lobby or match first."})
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
+	w._start_walk()
+	await t._wait(0.6)
+	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
+	await t.push(say("top.play"))
+	await t._wait(0.3)
+	ok("from the walk view it is played as well, after the way back", w.mode == "map" and asked.size() == 2)
+	w._start_walk()
+	await t._wait(0.6)
+	await t.push(say("top.back"))
+	await t._wait(0.3)
+	ok("and only when it was asked for", w.mode == "map" and asked.size() == 2)
 	# A pack may have campaigns, and those name scenarios that aren't open.
 	w.files._reader = w.files.load_part.call("format/reader.gd").new()
 	w.files._reader.words_list = w.files.words_list
@@ -2025,6 +2071,14 @@ func _views() -> void:
 	desk.choose(["groups.patrol"])
 	await t._wait(0.2)
 	await t.shot("54-group")
+	var ours: Array = mission.all_of("groups").keys().filter(func(n: String) -> bool: return mission.entry("groups." + n).get("side") in mission.led_by_players())
+	desk.choose(["groups." + ours[0]])
+	await t._wait(0.2)
+	await t.push(say("group.players.never"))
+	ok("nobody can command it", mission.entry("groups." + ours[0]).get("players") == false)
+	await t._wait(0.1)
+	await t.push(say("group.players.usual"))
+	ok("as usual again", not mission.entry("groups." + ours[0]).has("players"))
 	desk.choose(["groups.patrol", "groups.lookout"])
 	await t._wait(0.1)
 	await t.push(say("group.waits"))
@@ -2387,7 +2441,7 @@ func _named(name: String) -> Control:
 func _answer_with(text: String) -> void:
 	for i in 20:
 		await t._wait(0.05)
-		if t.get_viewport().gui_get_focus_owner() is LineEdit:
+		if w._sheet != null and t.get_viewport().gui_get_focus_owner() is LineEdit:
 			break
 	await t.key(KEY_A, true)
 	await t.write(text)
@@ -2530,7 +2584,7 @@ func _sounds_and_faces() -> void:
 	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
 	t.editor.come_back()
 	media.copy_lines()
-	var copied := DisplayServer.clipboard_get()
+	var copied := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
 		or copied.contains("radio_check_2.ogg\tRiker\tGood.") and copied.contains("briefing_1.ogg\tRiker\tListen.") and not copied.contains("radio_check_1.ogg"))
 	desk.choose([])
@@ -3003,13 +3057,22 @@ func _dry_run() -> void:
 	edits.rename("groups.patrol", "scouts")
 	w._changed(["groups.scouts"])
 	ok("a new name is followed", w.tests.plans.riker_falls.then[0].notice == "scouts")
-	ok("and the test still holds", await _until(func() -> bool: return w.tests.results.get("riker_falls") == []))
+	ok("and the test still holds", await _until(func() -> bool: return not w._tests_late and not w.tests.is_busy()) and w.tests.results.get("riker_falls") == [])
 	w.undo()
 	ok("undoing it as well", w.tests.plans.riker_falls.then[0].notice == "patrol")
 	mission.change("events.dead", {"when": {"wounded": "riker"}})
 	ok("a change that breaks it turns up among the problems", await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("test") == "riker_falls")))
 	await t._wait(0.2)
 	await t.shot("68-dry-test-fails")
+	# With no time to spare every call plays one bit, so the last run ends together with the time for that picture.
+	var usual: int = w.tests.budget
+	w.tests.budget = 0
+	w.tests.start_again()
+	var told := 0
+	for i in 5000:
+		told += int(w.tests.go_on())
+	w.tests.budget = usual
+	ok("that all are played is told once, also when time runs out with the last one", told == 1 and not w.tests.results.riker_falls.is_empty())
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return f.has("test"))[0])
 	ok("which opens it and plays it to its end", w.mode == "dry" and await _until(func() -> bool: return dry._ended))
 	await t._wait(0.1)

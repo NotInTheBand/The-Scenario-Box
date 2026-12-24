@@ -1206,7 +1206,7 @@
   "eye.trigger.do.card": "Title",
   "eye.trigger.do.say": "Radio message",
   "eye.trigger.do.goal": "New goal",
-  "eye.trigger.do.finish": "A goal is done",
+  "eye.trigger.do.finish": "Settle a goal",
   "eye.trigger.do.resupply": "New ammunition",
   "eye.trigger.do.wait": "Wait",
   "eye.trigger.do.end": "End the battle",

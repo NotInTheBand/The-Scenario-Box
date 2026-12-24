@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## A place may be a point here: [x, z], or [x, z, radius]. In a trigger it becomes a place with a name.
 
+const NEAR := 120.0               # metres from the edge of a named place, up to which a point is told as near it
 const NOW := "eye_now"           # the name under which steps for the moment are checked. Nothing keeps it
 const RADIUS := 30               # metres around a point that names none
 ## The limits of a scenario file count everything there ever was. During a battle only what lives costs time,
@@ -40,7 +41,7 @@ func start(load_part_: Callable, battle_, words_: Dictionary, new_name_ := Calla
 	if new_name_.is_valid():
 		new_name = new_name_
 	_tell = load_part.call("story/tell.gd").new()
-	_tell.setup(words)
+	_tell.setup(load_part.call("gods_eye/quick.gd").with_sentences(words))
 	_tell.names = _called
 	var data = load_part.call("format/map_data.gd").new()
 	data.setup(words)
@@ -319,7 +320,7 @@ func events() -> Dictionary:
 			continue
 		if not _told.has(n) or not is_same(_told[n][0], entry):
 			_tell.own_steps = _raw.get("own_steps", {})
-			var said: Dictionary = _tell.event(entry)
+			var said := _event_in_words(entry)
 			_told[n] = [entry, said.when, said.then, _title("events." + n)]
 		var state := "waiting"
 		if one.running:
@@ -519,26 +520,56 @@ func _title(id: String) -> String:
 			if entry.get(key) is String and entry[key] != "":
 				return _source.words(entry[key]).left(60)
 		if part == "events":
-			return _tell.event(entry).when.left(60)
+			return _event_in_words(entry).when.left(60)
 	return n.replace("_", " ") if n != "" else part
+
+
+func _event_in_words(entry: Dictionary) -> Dictionary:
+	var do = entry.get("do")
+	# What the host made for some time from now waits in its first step.
+	if entry.get("when") == {"after": "0:00"} and do is Array and do.size() > 1 and do[0] is Dictionary and do[0].keys() == ["wait"]:
+		return {"when": "%s after it was added" % do[0].wait, "then": _tell.event({"do": do.slice(1)}).then}
+	return _tell.event(entry)
 
 
 # What people read for a name in a sentence.
 func _called(kind: String, value) -> String:
 	if kind in ["text"]:
 		return "\"%s\"" % _source.words(value).left(60)
+	if kind == "point":
+		return _point_in_words(value)
 	if value is String:
 		for part in ["groups", "sides", "people", "places", "goals", "talks", "events", "seats"]:
 			var entry = _raw.get(part, {}).get(value) if _raw.get(part) is Dictionary else null
 			if entry is Dictionary:
 				if part == "places" and not entry.has("name") and value.begins_with("eye_"):
-					return "the marked place"
+					if entry.get("around") is String:
+						return "where %s are" % _called("group", entry.around)
+					return _point_in_words(entry.get("at"))
 				if part == "talks" and value.begins_with("eye_") and not entry.get("lines", []).is_empty():
 					return "\"%s\"" % _source.words(entry.lines[0].say).left(60)
 				if part == "groups" and not entry.has("name") and value.begins_with("eye_"):
 					return _units_of(entry)
 				return _title("%s.%s" % [part, value])
 	return str(value).replace("_", " ")
+
+
+# "Bridge", "a place near Bridge" or "the marked place", never numbers.
+func _point_in_words(at) -> String:
+	var best := "the marked place"
+	if not at is Array or at.size() < 2:
+		return best
+	var nearest := NEAR
+	var places = _raw.get("places")
+	for n in places if places is Dictionary else {}:
+		var p = places[n]
+		if n.begins_with("eye_") or not p is Dictionary or not p.get("at") is Array or p.at.size() < 2:
+			continue
+		var far := maxf(0.0, Vector2(at[0], at[1]).distance_to(Vector2(p.at[0], p.at[1])) - float(p.get("radius", 0.0)))
+		if far < nearest:
+			nearest = far
+			best = _title("places." + n) if far == 0.0 else "a place near " + _title("places." + n)
+	return best
 
 
 func _units_of(group: Dictionary) -> String:

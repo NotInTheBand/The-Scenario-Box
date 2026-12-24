@@ -2280,7 +2280,7 @@ func _named(name: String) -> Control:
 func _answer_with(text: String) -> void:
 	for i in 20:
 		await t._wait(0.05)
-		if t.get_viewport().gui_get_focus_owner() is LineEdit:
+		if w._sheet != null and t.get_viewport().gui_get_focus_owner() is LineEdit:
 			break
 	await t.key(KEY_A, true)
 	await t.write(text)

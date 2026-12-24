@@ -215,7 +215,8 @@ func _put_down(m: Dictionary) -> void:
 	if held.get("a") == "order" and held.get("do") == "ride":
 		var who := names(m.get("who"))
 		if who.is_empty() or int(picture.get("groups", {}).get(who[0], {}).get("vehicles", 0)) == 0:
-			return note.emit(kit.look.say("eye.need_vehicle"))
+			note.emit(kit.look.say("eye.need_vehicle"))
+			return
 		action = {"a": "board", "who": held.who.duplicate(), "vehicle": who[0]} if held.get("now", false) else _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
 	elif not at is Array:
 		return                         # past the edge of the map

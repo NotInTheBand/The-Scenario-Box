@@ -58,6 +58,27 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 
 Try it with `dev/screens/gods_eye.tscn`.
 
+## Units
+
+`gods_eye/units.gd` decides and says it in words, `game/hand_of_host.gd` does it.
+
+| Action | |
+| --- | --- |
+| `place` | A group of the scenario that waits, sent at once. Looks at the nearest enemy unless `facing` says otherwise |
+| `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
+| `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
+| `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
+| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay` |
+| `board` | Seats men in a vehicle at once |
+| `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
+| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
+
+- `who` holds groups, `"#412"` for a man and `"#v7"` for a vehicle. Who comes back has a new number, and the old one still finds them.
+- **Read which vehicle came, never what was asked for.** A side may get its own of the kind. `field.asked_as` and `field.word_for` translate.
+- Every change of a group's entry goes through `mode.story`, which checks the whole mission each time. So do many at once.
+- What more than one part needs to know about a unit goes into `about`, which the picture asks four times a second.
+- After a change run `dev/tests/gods_eye_units.gd`. Placing itself is tried outside the repository, also with thousands of random actions, each taken back and compared.
+
 ## Changing the running story
 
 `mode.story` is `live_story.gd`. Each function answers `""` or why not, in words for the host. A mistake changes nothing.

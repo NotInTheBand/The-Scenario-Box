@@ -3404,7 +3404,9 @@ func live_change(parts: Dictionary, sums := {}) -> String:
 			elif part == "values" and parts[part][n] == null:
 				why = "A value can't be taken away during a battle."
 			elif part == "people" and parts[part][n] != null and parts[part][n].get("soldier", false) == true:
-				why = "Nobody new can be a soldier with a name during a battle."
+				# Only somebody who is on the field already, whom the game layer knows by this name.
+				if facts == null or facts.person(n) in [null, "away"]:
+					why = "Nobody new can be a soldier with a name during a battle, unless they are on the field already."
 	if why != "":
 		return why
 	_hear_now()
@@ -3459,6 +3461,13 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	_steps = 0
 	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
 	return ""
+
+
+## Ends the steps that the host has under way with this group.
+func live_forget(group: String) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _m.live.now[n].any(func(step): return step.get("order") == group):
+			_end_runs(n)
 
 
 ## The steps of an event, now, whether it has come true or not. It counts as a run.

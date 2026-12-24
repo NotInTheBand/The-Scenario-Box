@@ -500,7 +500,7 @@ func new_name(kind := "group") -> String:
 	while true:
 		_count += 1
 		var n := "eye_%s_%d" % [kind, _count]
-		if ["groups", "events", "places", "goals", "talks"].all(func(part): return not battle.scenario().get(part, {}).has(n)):
+		if ["groups", "events", "places", "goals", "talks", "people"].all(func(part): return not battle.scenario().get(part, {}).has(n)):
 			return n
 	return ""
 

@@ -187,7 +187,7 @@ The screens turn `loading` with `players`, `works` or `placing` into a line at t
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
-To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well.
+To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 

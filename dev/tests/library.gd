@@ -295,6 +295,62 @@ func test_next_mission() -> void:
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
 
 
+## Somebody who died doesn't come along, and the briefing knows what happened before.
+func test_who_died_stays_dead() -> void:
+	var pack := copied(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge", "gone")
+	var file := pack + "/scenarios/long_way.json"
+	var s = read(file)
+	s.groups["scout"] = {"side": "west", "units": [], "at": "start", "people": ["ilse"], "seat": "assault"}
+	s["briefing"] = [{"say": "@long.tanks", "who": "hale", "if": {"value": "bridge_blown"}}, {"say": "@long.tanks", "who": "hale", "if": {"value": "trucks_saved", "at_most": 2}},
+		{"draw": "circle", "at": "farm"}]
+	s.goals["keep"] = {"do": "keep_alive", "person": "orlov", "optional": true, "text": "@long.take"}
+	s.talks.tanks.lines[0].who = "orlov"
+	s.events["mourn"] = {"when": {"failed": "keep"}, "do": []}
+	put(file, JSON.stringify(s))
+	var p = read(pack + "/pack.json")
+	p.people["ilse"] = {"name": "Ilse", "side": "west", "soldier": true, "class": "medic"}
+	put(pack + "/pack.json", JSON.stringify(p))
+	var c = read(pack + "/campaigns/night_bridge.json")
+	c.carry.people = ["orlov", "ilse"]
+	put(pack + "/campaigns/night_bridge.json", JSON.stringify(c))
+	var lib := library()
+	var reader = lib.reader_for(pack)
+	var here := {"pack": pack, "scenario": "bridge"}
+	var people := {"orlov": "dead", "ilse": "dead", "hale": "dead", "somebody": "dead"}
+	var to: Dictionary = lib.next_mission(here, reader, "won", true, {"bridge_blown": true, "trucks_saved": 3.0}, [], people)
+	same(to.gone, {"orlov": "gone", "ilse": "gone"}, "who doesn't come along")
+	check(not lib.next_mission(here, reader, "won", true, {}, [], {"orlov": "wounded"}).has("gone"), "the wounded come back")
+	same(lib.next_mission(to.merged({"scenario": "bridge", "mission": "bridge"}, true), reader, "won", true, {}, []).gone, to.gone, "gone for good")
+	var campaign = lib.campaign()
+	campaign.ended("gone", reader, campaign.leads(here, reader, "won", true, {}, people), {})
+	same(library().campaign().start_of("gone", reader, "long_way").get("gone"), to.gone, "also after the game was closed")
+
+	var plays: Dictionary = reader.for_play("long_way", "night_bridge", to)
+	same([plays.groups.platoon.people, plays.groups.scout.get("left_out", false)], [[], true], "a nameless man stands in, and a group of nobody isn't there")
+	same(plays.briefing.size(), 2, "one line for what happened")
+	same(reader.for_play("long_way").briefing.size(), 2, "and another one without a campaign")
+	check(not reader.for_play("long_way").groups.scout.has("left_out"), "played by itself everybody is there")
+	for n in reader.campaigns:
+		reader.campaigns[n].carry.if_dead = "replaced"
+	to = lib.next_mission(here, reader, "won", true, {}, [], people)
+	same(reader.for_play("long_way", "night_bridge", to).groups.scout.units, ["medic:1"], "somebody else in their place")
+	for n in reader.campaigns:
+		reader.campaigns[n].carry.if_dead = "wounded"
+	check(not lib.next_mission(here, reader, "won", true, {}, [], people).has("gone"), "or only wounded")
+
+	var dry = load(HOME + "story/dry_run.gd").new()
+	var plan := {"scenario": "long_way", "minutes": 4, "gone": ["orlov", "ilse"], "remember": {"trucks_saved": 2}, "expect": {"remember": {"trucks_saved": 2.0}, "never": ["mourn"]}}
+	same(dry.mistakes(plan, reader.scenarios, reader.pack.people), [], "a dry run says so as well")
+	var report: Dictionary = dry.play(load(HOME + "story/engine.gd").new(), reader.for_play("long_way", "", dry.before(plan)), plan, words, reader.words)
+	same(report.wrong, [], "nobody mourns them twice")
+	check(report.told.any(func(x): return x.text.begins_with("Capt. Hale")), "his lines are said by whoever stands in")
+	check(not report.told.any(func(x): return x.text.contains("scout")), "she isn't there")
+	plan.remember = {"truks": 1}
+	plan.expect = {"remember": {"trucks_saved": 5}}
+	report = load(HOME + "story/dry_run.gd").new().play(load(HOME + "story/engine.gd").new(), reader.for_play("long_way", "", dry.before(plan)), plan, words, reader.words)
+	same(report.wrong.size(), 2, "two mistakes: " + str(report.wrong))
+
+
 func test_campaign_is_kept() -> void:
 	var lib := library()
 	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"

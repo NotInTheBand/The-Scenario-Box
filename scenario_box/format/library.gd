@@ -70,16 +70,17 @@ func record(id: String, scenario: String, reader, ending: String, won: bool, sec
 	return out
 
 
-## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, remember}. Empty if there is none.
+## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, mission, remember} and perhaps "gone". Empty if there is none.
 ## In a campaign the maker says where each ending leads. Otherwise it is the next one in the list that isn't won, from the
 ## same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
-func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array) -> Dictionary:
-	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember)
+func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array, people := {}) -> Dictionary:
+	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember, people)
 	if not step.is_empty():
 		if step.to in ["end", "retry"]:
 			return {}
 		var scenario: String = campaign().scenario_of(reader, step.campaign, step.to)
-		return {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
+		var out := {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
+		return out.merged({"gone": step.gone}) if step.has("gone") else out
 	if not won:
 		return {}
 	var at := -1

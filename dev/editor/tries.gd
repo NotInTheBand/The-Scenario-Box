@@ -2059,7 +2059,7 @@ func _parts_of_a_trigger() -> void:
 	put.call({"gone": "west"}, [{"pick_place": ["camp", "crossing"], "as": "where"}, {"send": "guard", "anew": true, "at": "$where"}, {"cancel": "riker_dead"}])
 	desk.choose(["events.parts"])
 	await t._wait(0.3)
-	ok("the blank for a group offers the sides, too", await _chip("when.gone") and ["west", "east", "guard"].all(func(n: String) -> bool: return w.blank._all.any(func(one: Array) -> bool: return str(one[0]) == n)))
+	ok("the blank for a group offers the sides, too", await _chip("when.gone") and (mission.all_of("sides").keys() + ["guard"]).all(func(n: String) -> bool: return w.blank._all.any(func(one: Array) -> bool: return str(one[0]) == n)))
 	w.blank.close()
 	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))
 	w.blank.close()
@@ -2198,7 +2198,10 @@ func _named(name: String) -> Control:
 
 
 func _answer_with(text: String) -> void:
-	await t._wait(0.05)
+	for i in 20:
+		await t._wait(0.05)
+		if t.get_viewport().gui_get_focus_owner() is LineEdit:
+			break
 	await t.key(KEY_A, true)
 	await t.write(text)
 	await t.key(KEY_ENTER)

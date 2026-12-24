@@ -60,6 +60,21 @@ func picture(name: String) -> void:
 	main.get_viewport().get_texture().get_image().save_png(out.path_join(name + ".png"))
 
 
+func pull(from: Vector2, to: Vector2) -> void:
+	for i in 8:
+		var e: InputEventMouse = InputEventMouseMotion.new() if i in range(2, 7) or i == 0 else InputEventMouseButton.new()
+		e.position = from.lerp(to, clampf((i - 1) / 5.0, 0.0, 1.0))
+		e.global_position = e.position
+		if e is InputEventMouseButton:
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = i == 1
+		elif i > 0:
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	await wait(0.2)
+
+
 func press(text: String) -> bool:
 	for b in w.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and b.text == text:
@@ -128,6 +143,19 @@ func _view() -> void:
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))
 	edits.undo()
+	# With the same hand as on the map.
+	w.set_work("mission")
+	eye.look(Vector2(edits.entry("groups.patrol").at[0], edits.entry("groups.patrol").at[1]), 0, 90.0)
+	await wait(0.4)
+	var sign_: Rect2 = w.field_view._signs.get("groups.patrol", Rect2())
+	ok("a group has its sign in 3D", sign_.has_area())
+	var was: Array = edits.entry("groups.patrol").at.duplicate()
+	var from: Vector2 = w.field_view.get_global_transform() * sign_.get_center()
+	await pull(from, from + Vector2(80, 30))
+	ok("and is moved by it", edits.entry("groups.patrol").at != was and w.desk.chosen == ["groups.patrol"])
+	await picture("9-by-hand")
+	edits.undo()
+	w.set_work("map")
 	main.editor.said.emit({"m": "back"})
 	ok("and back to the map", await until(func() -> bool: return w.mode == "map" and not main.walk.is_open()))
 	ok("with nothing left behind", not is_instance_valid(land.scenery))

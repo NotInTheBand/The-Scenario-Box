@@ -42,7 +42,7 @@ func _init() -> void:
 
 
 ## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale",
-## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody}]. Every frame.
+## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody, "gone": nobody is left, so it can't be clicked}]. Every frame.
 ## `words`: [{"at": Vector3, "text"}], names on the ground.
 func put(list: Array, words := []) -> void:
 	_large = look.big
@@ -110,14 +110,14 @@ func hint(at: Vector2, text: String, bad := false) -> void:
 ## The id of the sign under the mouse, or "".
 func at(mouse: Vector2) -> String:
 	for x in _all:
-		if x.box.grow(2.0).has_point(mouse):
+		if x.box.grow(2.0).has_point(mouse) and not x.get("gone", false):
 			return x.id
 	return ""
 
 
 ## The ids of all signs in a frame.
 func inside(box: Rect2) -> Array:
-	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center())).map(func(x: Dictionary) -> String: return x.id)
+	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center()) and not x.get("gone", false)).map(func(x: Dictionary) -> String: return x.id)
 
 
 func _is_named(x: Dictionary) -> bool:

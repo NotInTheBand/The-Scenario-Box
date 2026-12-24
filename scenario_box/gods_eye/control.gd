@@ -4,7 +4,7 @@ extends RefCounted
 ## through the story engine (`mode.story.do`), so that triggers, saving and the picture on the screen know of it.
 ## Player orders go first: the first one takes a group over, and what the host had planned for it is dropped.
 
-const FIELDS := ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for"]      # of an order, as in a scenario
+const FIELDS := ["do", "place", "along", "vehicle", "forced", "spread", "rounds", "for", "quiet"]      # of an order, as in a scenario
 const MOST_IN_QUEUE := 20
 const MOST_AT_ONCE := 200            # groups in one action
 const STEPS := 120                   # handed to the story at once. A list may have 200
@@ -107,6 +107,8 @@ func _do(steps: Array) -> String:
 # How it is once the steps that wait are done.
 func _about(n: String) -> Dictionary:
 	var now: Dictionary = mode.engine().about_group(n)
+	if not now.get("holds", {}).is_empty():
+		now.order = now.holds
 	if _waiting != null and not now.is_empty():
 		now.merge(_changed.get(n, {}), true)
 	return now
@@ -135,7 +137,9 @@ func act_order(action: Dictionary) -> Dictionary:
 
 func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 	var who: Array = got.who
-	var order := _order_in(action)
+	if action.get("near") in who and who.size() > 1:        # the others go with the one that was clicked
+		who = who.filter(func(n): return n != action.near)
+	var order := _order_in(action.merged({"who": who}, true))
 	if order.has("why"):
 		return _no(order.why)
 	var queue: bool = action.get("queue") is bool and action.queue
@@ -149,6 +153,8 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		var step: Dictionary = order.duplicate(true)
 		if aims.has(n):
 			step["place"] = aims[n]
+		elif step["do"] == "hold" and not step.has("place"):
+			step["place"] = _where_it_stays(n)
 		var before := _as_before(n)
 		var why := _add(n, step) if queue or order["do"] == "wait" else _tell(n, step)
 		if why == "":
@@ -160,6 +166,15 @@ func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		return _no(whys[0] if not whys.is_empty() else "Nobody of them can do that now.")
 	var text := "%s: %s" % [_named(who) if whys.is_empty() else "%d of %d groups" % [given, who.size()], _in_words(order, queue)]
 	return {"ok": true, "made": got.made, "undo": _back_from(got, undo), "text": text + ("" if whys.is_empty() else ". " + str(whys[0]))}
+
+
+# Where a group holds, or else where it is.
+func _where_it_stays(n: String):
+	var now: Dictionary = _about(n).get("order", {})
+	if now.get("do") == "hold" and now.has("place"):
+		return now.place
+	var at := _spot(n)
+	return [snappedf(at.x, 0.1), snappedf(at.y, 0.1)] if at.is_finite() else []
 
 
 func act_clear_queue(action: Dictionary) -> Dictionary:
@@ -175,6 +190,30 @@ func act_clear_queue(action: Dictionary) -> Dictionary:
 	if undo.is_empty():
 		return _no("Nothing was waiting behind their orders.")
 	return {"ok": true, "made": [], "undo": undo, "text": "%s: nothing more after this order" % _named(got.who)}
+
+
+## Takes one order out of what waits, or with `back` puts it there again. It is the one with `behind` orders behind it: counted
+## from the end, because the next one may begin while the host is still pointing at it.
+func act_unqueue(action: Dictionary) -> Dictionary:
+	var got := _groups_in(action)
+	if got.has("why"):
+		return _no(got.why)
+	var behind := maxi(int(action.behind), 0)
+	var undo := []
+	var last := {}
+	for n in got.who:
+		var queue: Array = _of[n].queue if _of.has(n) else []
+		if action.has("back"):
+			if action.back.get("do") is String and _of.has(n) and queue.size() < MOST_IN_QUEUE:
+				last = action.back
+				queue.insert(maxi(queue.size() - behind, 0), last.duplicate(true))
+				undo.append({"a": "unqueue", "who": [n], "behind": behind})
+		elif behind < queue.size():
+			last = queue.pop_at(queue.size() - 1 - behind)
+			undo.append({"a": "unqueue", "who": [n], "behind": behind, "back": last})
+	if undo.is_empty():
+		return _no("It has nothing left to wait behind." if action.has("back") else "That order isn't waiting any more.")
+	return {"ok": true, "made": [], "undo": undo, "text": "%s: %s" % [_named(got.who), _in_words(last, true) if action.has("back") else "won't do that any more"]}
 
 
 # Instead of whatever they are doing.
@@ -430,7 +469,7 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		var before := _as_before(n)
 		var may := _may_players(n, _about(n))
 		everybodys = everybodys or seat != "" and _about(n).get("seat", "") == ""
-		var why := _hand_to(n, to, order, seat)
+		var why := _hand_to(n, to, order, seat, action.get("lend") == true)
 		if why == "":
 			undo.append_array(before)
 			if may != _may_players(n, _about(n)):
@@ -446,7 +485,7 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		"story": "does only what you say", "frozen": "frozen"}[to]] + ("" if whys.is_empty() else ". " + whys[0])}
 
 
-func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
+func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> String:
 	var now: Dictionary = _about(n)
 	if now.get("is") != "here":
 		return "\"%s\" isn't on the field." % _title(n)
@@ -471,6 +510,8 @@ func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
 	var why: String = "" if steps.is_empty() else _do(steps)
 	if why != "":
 		return why
+	if to != "player":
+		mode.battle.lend(n, lend)                # without `lend` for good
 	if to == "player":
 		_remember(n, "owner", false)
 		_remember(n, "players", false)
@@ -717,7 +758,7 @@ func about(n: String) -> Dictionary:
 		order = {"do": "wait", "seconds": ceilf(mine.wait)}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": mine.get("queue", []).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by),
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by),
 		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
 
 
@@ -725,7 +766,7 @@ func about(n: String) -> Dictionary:
 func _may_players(n: String, now: Dictionary) -> bool:
 	if now.players is bool:
 		return now.players
-	return now.owner == "player" or _of.has(n) and _of[n].back == "player" or _ai.has(n) and _ai[n].was.owner == "player"
+	return now.owner == "player" or now.owner != "frozen" and mode.battle.is_lent(n) or _of.has(n) and _of[n].back == "player" or _ai.has(n) and _ai[n].was.owner == "player"
 
 
 func side(n: String) -> Dictionary:
@@ -758,6 +799,8 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "Does what you told it" + {"player": ", and then goes back to its player", "ai": ", and then the AI leads it again"}.get(mine.back, "")
 	if now.owner == "player":
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
+	if now.get("holds", {}).get("do") == "hold":
+		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"
@@ -778,7 +821,7 @@ func _with_spot(order: Dictionary) -> Dictionary:
 func after_put(who: Array) -> void:
 	for n in who:
 		if _about(str(n)).get("is") == "here":
-			mode.battle.go_on(n)
+			mode.battle.order_again(n)
 			if _ai.has(n) and _ai[n].kind == "here":
 				_ai[n].at = []
 
@@ -787,21 +830,37 @@ func save() -> Dictionary:
 	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock}.duplicate(true)
 
 
+## It may come from a file, which can hold anything. What doesn't have the right shape, or is about a group that isn't there,
+## is left out. The orders themselves are looked at by the checker, like any others, when their turn comes.
 func load_state(saved: Dictionary) -> void:
 	begin()
-	for part in [["_of", "of"], ["_ai", "ai"], ["_side", "side"], ["_by_hand", "by_hand"], ["_taken", "taken"]]:
-		if saved.get(part[1]) is Dictionary:
-			set(part[0], saved[part[1]].duplicate(true))
-	_clock = float(saved.get("clock", 0.0))
+	var s: Dictionary = mode.battle.scenario()
+	var groups: Dictionary = s.get("groups", {})
+	for part in [["_of", "of", groups, _is_plan], ["_ai", "ai", groups, _is_led], ["_side", "side", s.get("sides", {}), func(x): return x in ["goals", "enemies", "here"]],
+			["_by_hand", "by_hand", groups, func(x): return x is bool], ["_taken", "taken", groups, func(x): return x is Dictionary]]:
+		var had = saved.get(part[1])
+		for n in had if had is Dictionary else {}:
+			if part[2].has(n) and part[3].call(had[n]):
+				get(part[0])[n] = had[n].duplicate(true) if had[n] is Dictionary else had[n]
+	_clock = float(saved.clock) if saved.get("clock") is float else 0.0
 	for n in _of:
 		_of[n].id = int(_of[n].id)               # JSON has no whole numbers
 		_of[n].before = int(_of[n].before)
-		if _of[n].back == "player":
-			mode.battle.lend(n, true)
 	for n in _ai:
-		if _ai[n].was.owner == "player":
-			mode.battle.lend(n, true)
 		_ai[n].at = []                           # so that the AI hears its aim again
+
+
+static func _is_plan(x) -> bool:
+	return _has(x, {"now": [TYPE_DICTIONARY], "id": [TYPE_INT, TYPE_FLOAT], "before": [TYPE_INT, TYPE_FLOAT], "queue": [TYPE_ARRAY], "wait": [TYPE_FLOAT], "back": [TYPE_STRING]}) \
+		and x.queue.size() <= MOST_IN_QUEUE and x.queue.all(func(step): return _has(step, {"do": [TYPE_STRING]}) and (step["do"] != "wait" or _has(step, {"seconds": [TYPE_INT, TYPE_FLOAT]})))
+
+
+static func _is_led(x) -> bool:
+	return _has(x, {"kind": [TYPE_STRING], "at": [TYPE_ARRAY], "next": [TYPE_FLOAT], "was": [TYPE_DICTIONARY]}) and _has(x.was, {"owner": [TYPE_STRING], "order": [TYPE_DICTIONARY]})
+
+
+static func _has(x, kinds: Dictionary) -> bool:
+	return x is Dictionary and kinds.keys().all(func(key): return typeof(x.get(key)) in kinds[key])
 
 
 # --- Small things ------------------------------------------------------------------------------
@@ -943,6 +1002,8 @@ func _as_before(n: String) -> Array:
 	if now.order.is_empty() and queue.is_empty() and mine.get("now", {}).get("do") == "hold":
 		lent = ""             # holds its place, and goes on doing so
 	out.append({"a": "own", "who": [n], "owner": lent if lent != "" else now.owner})
+	if lent == "" and now.owner != "player" and mode.battle.is_lent(n):
+		out[-1]["lend"] = true
 	if now.owner == "ai" and lent == "player":
 		out.append({"a": "own", "who": [n], "owner": "ai"})       # by the AI of its side, which knows whose it is
 	if now.owner == "frozen":
@@ -987,10 +1048,10 @@ func _place(n: String) -> Vector2:
 
 func _title(n: String) -> String:
 	var e: Dictionary = mode.battle.scenario().groups.get(n, {})
-	if e.has("name"):
-		return _text(e.name)
 	if mode.units != null and mode.units.has_method("called"):
 		return mode.units.called(n)
+	if e.has("name"):
+		return _text(e.name)
 	if e.get("units", []).is_empty():        # was there before us, in a skirmish
 		return "Vehicle" if e.get("counted_in") == "vehicles" else "Squad"
 	return mode.units.title(e.units) if mode.units != null and mode.units.has_method("title") else n
@@ -1015,8 +1076,8 @@ func _count(i: int) -> String:
 
 func _in_words(order: Dictionary, queue: bool) -> String:
 	if order.get("place") is String and order.place.begins_with(NEAR):
-		return {"attack": "goes after \"%s\"", "hold": "stays with \"%s\"", "move": "goes to \"%s\"", "search": "looks for \"%s\""}[order["do"]] % _title(order.place.trim_prefix(NEAR)) + (
+		return {"attack": "goes after \"%s\"", "hold": "lies in wait around \"%s\"" if order.get("quiet") == true else "stays with \"%s\"", "move": "goes to \"%s\"", "search": "looks for \"%s\""}[order["do"]] % _title(order.place.trim_prefix(NEAR)) + (
 			", after what it is doing" if queue else "")
-	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
+	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "lies in wait there" if order.get("quiet") == true else "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
 		"resume": "goes on", "search": "searches there", "ride": "gets in", "unload": "gets out", "wait": "waits"}.get(order["do"], str(order["do"]))
 	return what + (", after what it is doing" if queue else "")

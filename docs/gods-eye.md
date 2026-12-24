@@ -148,10 +148,11 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - **The queue** is ours, not the engine's. The next order goes out when the engine says that the last one has arrived. One that fails is passed over and the host is told. A trigger's new order ends the queue. `patrol` without an end lets nothing follow it. `wait` works only in a queue.
 - **Another unit instead of a point:** `order` with `near` (a group) and `attack`, `search`, `hold` or `move`. It makes the place `eye_near_<group>` around that group, and the game layer follows places that move. `hold` is following somebody for good.
 - **Patrol** with a point or a place goes there and back to where they stand now, without end unless `rounds` says so.
+- **Lying in wait** is `hold` with `quiet`: once there, men hold their fire until an enemy is about 20 m away or shoots at them. Then their whole squad fires. `hold` without a place means where each group holds or stands, which is what the panel's button uses. `lie_in_wait` in `field.gd` sets it on the men, and `_rise` in `battle.gd` takes it back with every new order, so nobody goes on holding their fire by accident.
 - **A trigger of the host borrows** a player's group: `{"owner": n, "to": "story", "lend": true}`. The player's next order takes it back, unless the box says no at that moment. So never open the box in a trigger for this.
 - **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
 - **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host is giving orders by hand or has given to somebody, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
-- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
+- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`. Whoever has got to where they hold still has that order here (`holds` in `about_group`), because they stay there.
 - `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
 - What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
 
@@ -224,12 +225,19 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - A win with it counts, but never beats an earlier best time.
 - `begin()` of a part is called when a battle is ready, `control.tick(seconds)` for every step of the battle, also while the mode is closed.
 
+## In a save
+
+A battle that was changed from above can be saved and goes on with all of it: units, triggers, goals, orders in a queue, sides led by the AI, and the list of what the host did. Steps back are the one thing that isn't kept. "Again" starts what the maker wrote. How it is stored is in `messages.md`, "A save".
+
+Whoever adds something that `battle.gd` or `control.gd` remembers of a group puts it into `_story` or `save`, too. After loading, the engine gives every order under way once more, and `_given` in `battle.gd` keeps those from being carried out twice: the engine would take the second for a new one that pushed out the first.
+
 ## With others
 
 Only the host's computer runs the mode. As far as we know from reading, the game itself brings placed, moved, healed and removed units, orders and explosions to everybody, so none of that is sent a second time. `online/gods_eye.gd` sends the rest, through `online/story.gd` like the story:
 
 - **That it is in use** (`eye`): when the host goes in or out, and from the first change on that the battle was changed. Whoever comes in later hears it too.
 - **Whose groups a player can't lead now** (`reins`), as the numbers the game gave the men and vehicles. It goes to one player, only when it has changed, and the newest list replaces one that still waits. The host's computer decides; the list only keeps a guest from giving orders that wouldn't count.
+- **That the host leads units of theirs for now** (`eye_led`), because otherwise men seem to walk off by themselves or not to shoot any more. It goes to the player whose units they are, at most every 20 seconds, and says that an order of theirs takes them back.
 - **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
 - **The closing screen** says for everyone that the host changed the battle.
 

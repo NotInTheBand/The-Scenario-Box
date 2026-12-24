@@ -259,8 +259,8 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 			hand.choose(message.who, message.get("more", false))
 		"act":
 			_number += 1
-			if message.action.get("a") in ["place", "copy"]:
-				_brings[_number] = true
+			if message.action.get("a") in ["place", "copy", "arrive"]:
+				_brings[_number] = message.action.a
 			if message.action.get("a") in FOR_GOOD or message.action.get("ammo", false):
 				_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
@@ -309,19 +309,19 @@ func hear(message: Dictionary) -> void:
 				if d.tabs.has("triggers"):
 					d.tabs.triggers.answered(message)
 			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
-			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
-				_made = message.made
+			var how: String = _brings.get(int(message.get("n", 0)), "")
+			_brings.erase(int(message.get("n", 0)))
+			if how != "" and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
+				_made = message.made if how != "arrive" else message.made.slice(0, 1)      # the men, not what they ride in
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
 			_tell({"ok": false, "text": message.get("text", "")})
 
 
 func _show_all() -> void:
-	# Whoever took something in hand with the keys wants to fly with them next, and put it down. A trigger that waits
-	# for a place keeps them, because "Where I look" is a button.
-	var holds: bool = not hand.held.is_empty() and hand.held.get("a") != "pick"
-	if holds != _holds:
-		_holds = holds
+	# Whoever took something in hand with the keys wants to fly with them next, and put it down.
+	if hand.held.is_empty() == _holds:
+		_holds = not _holds
 		if _holds:
 			for d in _desks():
 				d.hand_is_full()

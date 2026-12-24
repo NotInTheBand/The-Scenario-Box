@@ -192,6 +192,9 @@ func _act(a: Dictionary, n: int) -> void:
 		"players":
 			for who in a.who:
 				picture.groups[who].players = a.on
+		"unqueue":
+			for who in a.who:
+				picture.groups[who].queue.remove_at(picture.groups[who].queue.size() - 1 - a.behind)
 		"clear_queue":
 			for who in a.who:
 				picture.groups[who].queue = []

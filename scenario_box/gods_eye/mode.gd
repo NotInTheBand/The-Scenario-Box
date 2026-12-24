@@ -130,6 +130,8 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		if units != null and not off.has("units"):
+			units.tick()
 		_look_for_a_no(passed)
 
 
@@ -322,7 +324,7 @@ func _battle_told(message: Dictionary) -> void:
 	match message.get("m"):
 		"end", "left", "problem", "released":
 			close("The battle is over." if message.m == "end" else "")
-		"ready", "adopted":
+		"ready", "adopted", "continued":
 			close()
 			_back = []
 			_forth = []
@@ -335,6 +337,32 @@ func _battle_told(message: Dictionary) -> void:
 			for part in [units, control, story, keep, commander]:
 				if part != null and part.has_method("begin"):
 					part.begin()
+			if message.m == "continued":
+				_ticked = battle.time()
+				_load(message.get("above", {}))
+
+
+## What a save of this battle has to remember of us. {} if nothing was changed. Steps back aren't kept.
+func save() -> Dictionary:
+	if not used:
+		return {}
+	var out := {"count": _count}
+	for n in ["control", "keep", "story", "units"]:
+		if get(n) != null:
+			out[n] = get(n).save()
+	return out
+
+
+# The battle goes on from a save. The host's changes to the mission are there already. This comes from a file, so each part
+# takes only what has the right shape.
+func _load(saved: Dictionary) -> void:
+	if saved.is_empty():
+		return
+	used = true
+	_count = maxi(0, int(saved.count)) if saved.get("count") is int else 0
+	for n in ["control", "keep", "story", "units"]:
+		if get(n) != null and saved.get(n) is Dictionary:
+			get(n).load_state(saved[n])
 
 
 func _look_for_missing() -> void:
@@ -391,6 +419,11 @@ func _covered_do(action: Dictionary) -> Array:
 
 
 # --- Changes: the one door ---------------------------------------------------------------------
+
+## Whether an action from a file has the right shape.
+func is_action(action: Dictionary) -> bool:
+	return _actions.wrong(action) == ""
+
 
 ## Does one thing. {"ok": true, "made", "text"} or {"ok": false, "why"}.
 ## `by` is who does it, if it isn't the host. It stands in the log, and Undo of the host leaves it alone: the answer holds in
@@ -451,6 +484,10 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
+	if action.a in ["order", "clear_queue"] and units != null and not off.has("units") and not off.has("control"):
+		var later = units.after_the_ride(action)
+		if later != null:
+			return later
 	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null and not off.has("units") else []
 	var done = get(n).call("act_" + action.a, action) if get(n).has_method("act_" + action.a) else null
 	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):

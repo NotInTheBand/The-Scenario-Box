@@ -569,6 +569,9 @@ func _key(event: InputEventKey) -> bool:
 		return true
 	if _is_writing():
 		return false
+	# "Where I look" has the keys while a trigger waits for its place. Whoever wants to look somewhere else first just flies there.
+	if not flat and not ctrl and not event.alt_pressed and hand.held.get("a") == "pick" and code in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		let_go_of_keys()
 	var in_panels := get_viewport().gui_get_focus_owner() != null
 	var who: Array = hand.chosen
 	if ctrl:
@@ -608,7 +611,11 @@ func _key(event: InputEventKey) -> bool:
 			return true
 		return false
 	if code in [KEY_ENTER, KEY_KP_ENTER] and not in_panels and not hand.held.is_empty() and not event.echo:
-		panel.hear(hand.pointed.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
+		var there: Dictionary = hand.pointed
+		# Whoever plays without a mouse, and hasn't flown anywhere yet, points at nothing. They mean the middle.
+		if not flat and not there.get("at") is Array and there.get("who", "") == "":
+			there = there.merged({"at": panel.where().get("at")}, true)
+		panel.hear(there.merged({"m": "clicked", "button": "left", "shift": event.shift_pressed}, true))
 		return true
 	if in_panels and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false

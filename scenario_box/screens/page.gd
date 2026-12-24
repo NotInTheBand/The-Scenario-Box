@@ -12,6 +12,7 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   saved              {time, changed}: a battle saved in the middle, at `time`. `changed`: the scenario is another one since. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   mine               the player made it, may be missing
@@ -24,6 +25,9 @@ signal play(pack: String, scenario: String)
 ## "easy", "normal" or "hard"
 signal level_picked(to: String)
 signal closed
+## To the battle that was saved in the middle, and away with it.
+signal go_on(pack: String, scenario: String)
+signal forget(pack: String, scenario: String)
 ## The player wants to make a scenario of their own.
 signal build
 ## Lobbies of our own, with others.
@@ -358,12 +362,19 @@ func _state(entry: Dictionary) -> String:
 		return look.say("state.problem" if (entry.get("lacks", []) as Array).is_empty() else "state.lacks")
 	if entry.has("stopped"):
 		return look.say("state.stopped")
+	if _is_saved(entry):
+		return look.say("state.saved", {time = look.clock(entry.saved.time)})
 	if entry.has("campaign"):
 		return look.say("state.campaign")
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
 	return look.say("state.new") if progress.is_empty() else look.say("state.tried")
+
+
+# Whether there is a saved battle that can go on.
+static func _is_saved(entry: Dictionary) -> bool:
+	return entry.get("saved") is Dictionary and not entry.saved.get("changed", false)
 
 
 static func _progress(entry: Dictionary) -> Dictionary:
@@ -433,6 +444,8 @@ func _sheet(entry: Dictionary) -> Control:
 	# Large text needs the room more than the picture does.
 	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
 	all.add_child(picture)
+	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
+	picture.visible = not (entry.get("saved") is Dictionary and look.big > 1.2)
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -496,11 +509,26 @@ func _sheet(entry: Dictionary) -> Control:
 		if child is Label:
 			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+	var stopped := blocked != "" or not problems.is_empty()
 	if entry.get("received") is Dictionary:
 		var received: HBoxContainer = look.row(12)
 		under.add_child(received)
 		_add_received(received, entry)
 
+	if entry.get("saved") is Dictionary:
+		var saved: HBoxContainer = look.row(12)
+		under.add_child(saved)
+		# Continue stays where it is while the player is asked about deleting, so that no button takes the place of another.
+		var about_it: HBoxContainer = look.row(12)
+		about_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		saved.add_child(about_it)
+		_add_saved(about_it, entry)
+		if _is_saved(entry):
+			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), true)
+			on.disabled = stopped
+			on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			on.pressed.connect(_play)
+			saved.add_child(on)
 	if entry.get("added") is Dictionary:
 		var own: HBoxContainer = look.row(12)
 		under.add_child(own)
@@ -519,11 +547,11 @@ func _sheet(entry: Dictionary) -> Control:
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
-	var go: Button = look.button(look.say("page.again" if won else "page.play"), true)
+	var go: Button = look.button(look.say("page.from_start" if _is_saved(entry) else "page.again" if won else "page.play"), not _is_saved(entry))
 	go.custom_minimum_size.x = 170
-	go.disabled = blocked != "" or not problems.is_empty()
+	go.disabled = stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	go.pressed.connect(_play)
+	go.pressed.connect(_play.bind(true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
 		foot.add_child(_levels(entry.levels))
 	foot.add_child(go)
@@ -571,6 +599,16 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+func _add_saved(into: HBoxContainer, entry: Dictionary) -> void:
+	var words: String = look.say("saved.changed" if entry.saved.get("changed", false) else "saved.is", {time = look.clock(entry.saved.time)})
+	_fill_received(into, words, "", Callable(), "saved.delete", func() -> void: _ask_forget(into, entry))
+
+
+func _ask_forget(into: HBoxContainer, entry: Dictionary) -> void:
+	_fill_received(into, look.say("saved.sure"), "received.yes", func() -> void: forget.emit(entry.pack, entry.scenario),
+		"received.no", func() -> void: _add_saved(into, entry)).grab_focus()
 
 
 func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
@@ -663,13 +701,17 @@ func _no_scenarios() -> Control:
 	return scroll
 
 
-func _play() -> void:
+# On with the saved battle if there is one, unless it is to be from the start.
+func _play(from_start := false) -> void:
 	if _chosen < 0:
 		return
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
 		entry.erase("stopped")
-		play.emit(entry.pack, entry.scenario)
+		if _is_saved(entry) and not from_start:
+			go_on.emit(entry.pack, entry.scenario)
+		else:
+			play.emit(entry.pack, entry.scenario)
 
 
 func close() -> void:

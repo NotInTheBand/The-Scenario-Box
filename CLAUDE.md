@@ -51,7 +51,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war, and the texts and notes of saves. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run `python3 dev/check.py` with Godot 4.7.1: every test, the check and dry runs of every pack, the screens, the editor and the download, several at a time (about 5 minutes on 4 cores). `--quick` leaves out the slow ones (about a minute), `--only story` runs one, `--list` names them. GitHub runs the same for every pull request, the quick part on Windows, too (`.github/workflows/check.yml`).
 
@@ -134,10 +134,11 @@ What to know before changing them:
 
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
+- The game draws shots and hits, keeps small details and hears only from its own camera. So `follow` in `land.gd` takes that camera along with ours, also its direction. A new view of ours has to do the same.
 - `ghosts.gd` shows men and vehicles that aren't there yet, for the walk view (through `troops.gd`) and Gods Eye View. They are pictures from the game's own models and never take part in anything. What a game update took away is left out without a word, because rings and signs say the same.
 - `screens/editor/view_3d.gd` is the flat map's twin in the walk view, for groups, areas and routes. What `hand.gd` or `_draw_arrows` needs from a view has to be in `map_view.gd` and `view_3d.gd` alike.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
-- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
+- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest. The same place lifts the fog, opens roofs over everybody's men, stops the blur at the edges, and leaves a scope or a drone.
 - Not tried in the real game yet (December 2026): everything here.
 
 ## Screens
@@ -152,12 +153,20 @@ What to know before changing them:
 - `settings.gd` holds everything a player can set, for all parts: a line in `KNOWN`, a row in `ROWS` in `options.gd`, and its words. `look.follow` takes over what concerns the look.
 - **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`. With `--long` as well, and `dev/screens` names whatever sticks out of the window.
 - **Languages:** every word of ours stands in `text/en.json`. `format/language.gd` puts a translation over it key by key, and whatever is wrong in one is shown in English. Parts without a window go on speaking and logging English: their sentences stand in `en.json` as `why.*`, letter by letter, and `look.again` turns them round on the screen. After changing such a sentence run `dev/tests/language.gd`. `docs/translating.md` is for translators, keep it true. `dev/screens` with `--long` shows whether longer words fit.
+- `editor.gd` loads the editor's other scripts in `load_all`, when it is first opened, because they are a third of the mod. So a new file of the editor goes into `FILES` or `OTHERS` there, never into `_load_parts` in `main.gd`.
 - The editor has a `look` of its own (`twin`), which doesn't follow the settings.
 - `signs.gd` puts names above people, and signs at places: open goals, words on the map (`mark`) and `look`, which points there from the edge of the window. Where a place is comes along as `spot` from `battle.gd`, because joined players don't know the places. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
 - "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. It also says who has died and doesn't come along (`gone`). Only `for_play` in the reader acts on that: it takes them out of their groups and leaves out lines of the briefing, so everybody who starts a battle hands it `start`.
 - `format/campaign.gd` keeps how far a campaign has come, in `user://scenario_box/campaigns.json`. Nothing in that file is trusted. Only the mission at which the campaign stands takes it further, so that playing an old one again costs nobody their place.
+- **Saving in the middle** (`docs/messages.md`, "A save"): the story lies as a text on the battle and is written anew in every pause (`_note_story` in `battle.gd`), because the game's own page can save at any time then. `format/saves.gd` makes and reads the text and has the notes for the page.
+- Whatever `battle.gd`, `watch.gd`, `people.gd` or `types.gd` newly remembers about a running battle has to go into `_story` and come back in `_take_over`, or it is lost with a save. Same for a new field in `start` (`START` in `saves.gd`) and in an order (`ORDER` in `battle.gd`). If an old story can't go on with the new code, raise `VERSION`.
+- What Gods Eye View changed is saved, too (`_with_live` in `battle.gd`, `save` and `_load` in `gods_eye/mode.gd`). `_written` is the maker's scenario and `_s` the one of this battle, so the engine gets `_written` and then the changes. A part of the mode that newly remembers something needs `save` and `load_state`, and trusts nothing that comes in there. A change in a pause has the story noted anew (`_note_in`).
+- The game's save functions are called only in `field.gd`, from `SAVE_NEEDS`. If one is missing, only saving is off. `_in_folder` turns the game to our folder and back at once, so the player's own saves are never touched.
+- Loads that the player starts on the game's own page arrive in `_hear_loading`. A battle without our story is left alone.
+- After loading, `again` goes by way of the menu, because nobody can tell what the battle did to the ground.
+- Saving was only tried in a stand-in, never in the real game (December 2026).
 - Files with the player's progress are read with `own` and written with `save_own` in `format/writer.gd`: one that can't be read now is never written over, and a damaged one is kept as `.damaged`.
 - What runs out does so by battle time from `tick`, so it stands still in a pause. Only fading uses real time.
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.

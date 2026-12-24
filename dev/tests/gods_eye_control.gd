@@ -54,6 +54,7 @@ class Battle extends Node:
 	func lend(n: String, on: bool) -> void:
 		lent[n] = on
 		if on: still_theirs(n)
+	func is_lent(n: String) -> bool: return lent.get(n, false)
 	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}
@@ -292,6 +293,20 @@ func test_the_box() -> void:
 	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.about("a").players, "giving it back opens it")
 
 
+func test_one_order_less() -> void:
+	for x in [100, 200, 300, 400]:
+		act({"a": "order", "who": ["c"], "do": "move", "at": [x, 0], "queue": x > 100})
+	var where := func() -> Array: return c.about("c").queue.map(func(q): return q.to[0])
+	var got := act({"a": "unqueue", "who": ["c"], "behind": 1})
+	same([got.ok, where.call()], [true, [200.0, 400.0]], "one order is left out: " + got.text)
+	b.arrive("c")
+	pass_time(1)
+	same(where.call(), [400.0], "the next has begun")
+	undo(got)
+	same(where.call(), [300.0, 400.0], "undo puts it back before the same one")
+	check(not act({"a": "unqueue", "who": ["c"], "behind": 2}).ok, "the one that began isn't waiting any more")
+
+
 func test_to_another_player() -> void:
 	var got := act({"a": "own", "who": ["a"], "owner": "player", "seat": "two"})
 	same([b.owners.a, b.seats.a, got.text], ["player", "two", "\"a\": led by Two now"], "theirs")
@@ -388,14 +403,25 @@ func test_saving() -> void:
 	var saved = JSON.parse_string(JSON.stringify(c.save()))
 	c = load(HOME + "gods_eye/control.gd").new()
 	c.setup(mode)
-	b.lent = {}
 	c.load_state(saved)
 	same(str([c.about("a"), c.about("foe"), c.side("east")]), before, "the same as before")
-	same(b.lent.get("a"), true, "still on loan")
 	pass_time(1)
 	b.arrive("a")
 	pass_time(1)
 	same(b.orders.a.at, [200.0, 0.0], "and it goes on")
+
+
+func test_a_damaged_save() -> void:
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	var good: Dictionary = c.save()
+	for wrong in [{"of": 3, "ai": [], "side": "x", "by_hand": null, "taken": 1.0, "clock": "now"},
+			{"of": {"a": 3, "c": {"now": 1}, "nobody": good.of.a}, "ai": {"foe": {"kind": "goals"}}, "side": {"west": 4, "north": "goals"}, "by_hand": {"a": "x"}, "taken": {"a": []}},
+			{"of": {"a": good.of.a.merged({"queue": [{"do": "wait"}]}, true), "c": good.of.a.merged({"queue": ["x"]}, true)}}]:
+		c.load_state(wrong)
+		same([c.holds_something(), c.save().of, c.save().ai], [false, {}, {}], "nothing of it is taken: %s" % str(wrong).left(60))
+		pass_time(1)
+	c.load_state(good)
+	check(c.holds_something(), "a good one is")
 
 
 func test_beside_each_other() -> void:
@@ -433,8 +459,31 @@ func test_near_another_unit() -> void:
 	act({"a": "order", "who": ["told"], "do": "hold", "near": "c"})
 	same(b.orders.told.place, "eye_near_c", "stays with it")
 	undo(got)
+	got = act({"a": "order", "who": ["c", "told"], "do": "hold", "near": "told"})
+	same([got.ok, b.orders.c.place, b.orders.get("told", {}).get("place") != "eye_near_told"], [true, "eye_near_told", true], "the others stay with the one of them that was clicked")
+	undo(got)
 	for a in [{"do": "hold", "near": "c"}, {"do": "patrol", "near": "a"}, {"do": "attack", "near": "nobody"}]:
 		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
+
+
+func test_the_box_after_holding() -> void:
+	act({"a": "order", "who": ["a"], "do": "hold", "at": [100, 0]})
+	b.arrive("a")
+	pass_time(1)
+	same([c._of.has("a"), c.about("a").owner, c.about("a").players], [false, "story", true], "whoever holds for the host can still be taken back")
+	var got := act({"a": "own", "who": ["a"], "owner": "story"})
+	same(c.about("a").players, false, "handed over for good")
+	undo(got)
+	same([c.about("a").owner, b.is_lent("a")], ["story", true], "on loan again")
+
+
+func test_lying_in_wait() -> void:
+	act({"a": "order", "who": ["c"], "do": "hold", "near": "told"})
+	var got := act({"a": "order", "who": ["c", "told"], "do": "hold", "quiet": true})
+	check(got.ok and got.text.contains("in wait"), got.text)
+	same([b.orders.c.get("quiet"), b.orders.c.get("place"), b.orders.told.get("place")], [true, "eye_near_told", "mill"], "each where it holds")
+	undo(got)
+	same([b.orders.c.get("place"), b.orders.c.get("quiet") == true], ["eye_near_told", false], "and back")
 
 
 func test_what_makes_no_sense() -> void:

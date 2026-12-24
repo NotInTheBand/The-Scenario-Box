@@ -26,7 +26,8 @@ Every way through the player's half of the Box, step by step, for people who cha
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
-5. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
+5. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
+6. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
 
 ## 2. Start
 
@@ -46,14 +47,16 @@ Without a briefing of its own a scenario starts straight away. With others the b
 2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
 3. A choice shows its answers, how long there is, and what counts if nobody answers.
 4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
-5. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
-6. The game's own menu still leads to the main menu.
-7. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
+5. Alone, the bar also has **Save**. Each scenario has one save, so it asks before it replaces one. Whoever leaves without having saved in this pause is asked whether they want that. A battle that was saved on the game's own page brings its story back, too, when it is loaded there.
+6. After **Continue** the battle stands still under the pause menu, with goals and talks as they were, at the difficulty it was begun with. **Start over** begins the whole mission anew. The save stays until it is replaced or deleted, also after a victory.
+7. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
+8. The game's own menu still leads to the main menu.
+9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
 
 ## 4. The end
 
 1. Won or lost, the text of the ending, goals, time and losses. The ending can be read aloud and have music, both until this screen is left.
-2. Alone: Scenarios, Play again, Main menu. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
+2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.

@@ -212,7 +212,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		if points.size() > 1 and wide * size.y < away * 6.0 and map_data.shape_of(layer, entry) == "line":
 			_line(on, points, colour, false, step)
 			return
-	if points.size() > 2 and map_data.shape_of(layer, entry) == "area":
+	if points.size() > 2 and map_data.shape_of(layer, entry) in ["area", "box"]:
 		points.append(points[0])
 		_line(on, points, colour, false, step)
 	elif points.size() > 1 and layer != "places":

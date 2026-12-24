@@ -484,6 +484,18 @@ func test_campaign_is_kept() -> void:
 	same(page.filter(func(e): return e.has("campaign")).map(func(e): return e.scenario), ["long_way"], "where the page shows it")
 	var step: Dictionary = c.leads({"pack": pack, "scenario": "bridge"}, reader, "won", true, {})
 	same(c.anew(id, reader, step), "long_way", "what the first mission again would leave")
+	# Any older mission says so, not only the first.
+	var longer: Dictionary = reader.campaigns.night_bridge.missions.duplicate(true)
+	reader.campaigns.night_bridge.missions["last"] = {"scenario": "bridge", "next": [{"ended": "won", "to": "end"}]}
+	reader.campaigns.night_bridge.missions.long_way.next = [{"ended": "won", "to": "last"}]
+	step = c.leads({"pack": pack, "scenario": "long_way"}, reader, "won", true, {})
+	same(c.anew(id, reader, step), "", "the mission where it stands warns of nothing")
+	c.begin_anew(id, "night_bridge", "last", {"trucks_saved": 5.0})
+	same(c.anew(id, reader, step), "last", "a mission in the middle warns, too")
+	check(c.ended(id, reader, step, {"trucks_saved": 0.0}), "it ends")
+	same(c.where(id, reader)["night_bridge"].remember, {"trucks_saved": 5.0}, "without Next nothing is replaced")
+	reader.campaigns.night_bridge.missions = longer
+	c.begin_anew(id, "night_bridge", "long_way", {"bridge_blown": true, "trucks_saved": 3.0})
 	ends.call("bridge", true, {"bridge_blown": false})
 	same(c.where(id, reader)["night_bridge"].remember.bridge_blown, true, "after the first mission again")
 	ends.call("long_way", false, {"bridge_blown": false})

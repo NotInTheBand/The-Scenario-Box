@@ -123,7 +123,7 @@
   "end.vehicles_theirs": "Vehicles they lost",
   "end.next": "Next: {title}",
   "end.endings": "Endings  ·  {found} of {all} found",
-  "end.anew": "Your campaign stands at \"{title}\". Next begins it anew from here.",
+  "end.anew": "Your campaign stands at \"{title}\". Next takes it back to here, and what it remembers is replaced.",
   "end.new": "new",
   "end.best": "Your best",
   "end.new_best": "{time}, a new best time",

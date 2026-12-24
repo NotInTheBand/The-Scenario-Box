@@ -56,7 +56,7 @@ Without a briefing of its own a scenario starts straight away. With others the b
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
 5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
 
-6. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after the first mission begins the campaign anew, and the closing screen says so before.
+6. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
 
 Still rough: the Scenarios page has no place for a campaign as a whole. Who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 

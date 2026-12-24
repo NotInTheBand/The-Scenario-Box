@@ -141,13 +141,13 @@ func _models(land, ground: Ground) -> void:
 	growth._near = true             # the game takes our look for a near one
 	for x in patches:
 		x.node.cast_shadow = only
-	land.see_from(Vector3(0, 30, 0), 0.9)
-	_check("then only the near ones stay, at once: %d of 79" % seen.call(), seen.call() == 16)
+	land.see_from(Vector3(0, 10, 0), 0.9)
+	_check("then only the near ones stay, at once: %d of 79" % seen.call(), seen.call() == 8)
 	_check("each far one is its picture instead", patches[39].node.cast_shadow == both and patches[0].node.cast_shadow == only)
 	_check("a fallen tree stays hidden", not models[1].visible)
 	for i in 40:
 		land.see_from(Vector3(200, 150, 0), 0.9, 85.0)
-	_check("straight down, more of them are models: %d" % seen.call(), seen.call() > 16 and seen.call() < 79)
+	_check("straight down, more of them are models: %d" % seen.call(), seen.call() > 8 and seen.call() < 79)
 	land.see_as_before()
 	_check("back in the game's own picture all are as it had them", seen.call() == 79 and patches.all(func(x): return x.node.cast_shadow == only))
 	land.see_from(Vector3(0, 30, 0), 0.9)

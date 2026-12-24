@@ -864,9 +864,10 @@ func follow_anew() -> void:
 const SIMPLE_PLANTS := [54.0, 48.0]
 const SIMPLE_STONES := [110.0, 96.0]
 ## In winter it even shows a full model of each tree instead of its picture, which is meant for a look from ten metres: 78 million
-## triangles over a town instead of 3 (real game, December 2026). So only those this near stay models. The pictures stand upright
-## like cards, so whoever looks straight down gets more models.
-const MODELS := 70.0
+## triangles over a town instead of 3 (real game, December 2026). So only those this near stay models. They are whiter than the
+## pictures, so a line between the two would be seen if it lay further away. The pictures stand upright like cards, so whoever looks
+## straight down gets more models.
+const MODELS := 25.0
 const MODELS_FROM_ABOVE := 170.0
 const AT_ONCE := 100             # so many patches of plants are looked at in a frame
 
@@ -893,7 +894,7 @@ func see_from(camera: Vector3, tall: float, down := 0.0) -> void:
 		_with_models = models
 		_patch = Vector2i.ZERO
 		many = 1000000
-	var near := lerpf(MODELS, MODELS_FROM_ABOVE, smoothstep(50.0, 80.0, down))
+	var near := lerpf(MODELS, MODELS_FROM_ABOVE, smoothstep(55.0, 80.0, down))
 	while many > 0 and _patch.x < _plants.size():
 		var row: Dictionary = _plants[_patch.x]
 		if not is_instance_valid(row.of) or _patch.y >= row.all.size() or row.has("models") and not models:

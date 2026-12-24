@@ -403,6 +403,9 @@ func _key(event: InputEventKey) -> bool:
 	# A question of the story comes first, once the player answers it with the keys. It stands over the battle.
 	if not flat and panel.keys_elsewhere.is_valid() and code in [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER] and panel.keys_elsewhere.call():
 		return false
+	# In a match the game's own chat opens over us with Enter. While somebody writes there, every key is theirs.
+	if not flat and _is_writing() and not panel.is_ancestor_of(get_viewport().gui_get_focus_owner()):
+		return false
 	if code == KEY_ESCAPE:
 		if not event.echo:
 			step_back()

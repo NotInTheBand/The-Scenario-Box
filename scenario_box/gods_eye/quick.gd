@@ -215,10 +215,8 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		# A group that a player or the AI leads takes no orders from a trigger before it is handed over.
 		var n = step.get("order", step.get("who") if step.has("use") else null)
 		if n is String and groups.get(n, {}).get("owner", "story") != "story" and not do.any(func(x): return x.get("owner") == n):
-			do.append({"owner": n, "to": "story"})
-			# Players may still overrule what a trigger tells their men, unless the host has said they can't lead them.
-			if groups[n].owner == "player" and groups[n].get("players", true) != false:
-				do.append({"may_lead": n, "on": true})
+			# On loan: players may still overrule what a trigger tells their men, unless the host has said they can't lead them by then.
+			do.append({"owner": n, "to": "story"}.merged({"lend": true} if groups[n].owner == "player" else {}))
 		do.append(step)
 
 
@@ -232,7 +230,7 @@ static func draft_of(event: Dictionary) -> Dictionary:
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]
-		var whose = one.get("owner") if one.get("to") == "story" else one.get("may_lead") if one.get("on") == true else null
+		var whose = one.get("owner") if one.get("to") == "story" else null
 		if whose is String and draft.do[i + 1].get("order", draft.do[i + 1].get("who")) == whose:
 			draft.do.remove_at(i)
 	return draft

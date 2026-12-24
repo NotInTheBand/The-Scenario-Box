@@ -271,6 +271,30 @@ func test_ai_for_a_side() -> void:
 	same([b.owners.foe, b.aims.foe], ["ai", [5000.0, 0.0]], "goes for the enemies")
 
 
+# Somebody took back their yes, so the host can't give anything back any more.
+func test_giving_all_back() -> void:
+	var before := [b.owners.a, b.owners.theirs, b.owners.told, b.owners.foe]
+	check(not c.holds_something(), "nothing yet")
+	act({"a": "players", "who": ["a", "c"], "on": false})
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	act({"a": "own", "who": ["foe"], "owner": "frozen"})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [200, 0], "queue": true})
+	act({"a": "side_ai", "side": "west", "on": true})
+	pass_time(1)
+	c.load_state(JSON.parse_string(JSON.stringify(c.save())))
+	check(c.holds_something(), "it is kept, also in a saved battle")
+	c.give_all_back()
+	pass_time(1)
+	same([b.owners.a, b.owners.theirs, b.owners.told], before.slice(0, 3), "led as before")
+	same([c.about("a").players, c.about("c").players, c.side("west").ai], [true, true, false], "players may lead them, and the AI has let go")
+	same(b.owners.foe, "frozen", "what no player led stays")
+	check(not c.holds_something(), "nothing is left")
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	undo(act({"a": "own", "who": ["a"], "owner": "ai"}))
+	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and not c.holds_something(), "what the host gave back by hand isn't kept in mind")
+
+
 func test_saving() -> void:
 	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
 	act({"a": "order", "who": ["a"], "do": "move", "at": [200, 0], "queue": true})

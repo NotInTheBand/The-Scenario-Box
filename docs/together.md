@@ -88,7 +88,7 @@ With it the host changes the running battle from above ([gods-eye.md](gods-eye.m
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
 - **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off.
-- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
+- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. Three seconds later everybody leads again what the host had taken from them, the AI lets go of the sides, and orders still waiting are off (`give_all_back` in `gods_eye/control.gd`). What already stands on the field stays, and so do triggers. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
 - While the host is in it, everybody else sees a sign at the top, on both sides.
 - `rights.gd` answers from what is so at that moment, before each action, and never remembers a yes.
 

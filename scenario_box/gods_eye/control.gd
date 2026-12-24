@@ -19,6 +19,7 @@ var _of := {}        # group -> {now, id, before, queue, wait}: what the host to
 var _ai := {}        # group -> {kind, at, next, was}: led by the AI because its side is, and what was before
 var _side := {}      # side -> kind of aim, while the AI leads it: "goals", "enemies" or "here"
 var _by_hand := {}   # group -> true: the host has told it something himself, so the AI of the side leaves it alone
+var _taken := {}     # group -> {"owner", "players"}: which of the two the host took from the players
 var _clock := 0.0
 var _look := 0.0
 var _turn := 0       # which group of the AI gets its aim looked at next
@@ -36,6 +37,7 @@ func begin() -> void:
 	_ai = {}
 	_side = {}
 	_by_hand = {}
+	_taken = {}
 	_clock = 0.0
 	_look = 0.0
 
@@ -259,6 +261,8 @@ func act_players(action: Dictionary) -> Dictionary:
 		var why: String = mode.story.do(steps)
 		if why != "":
 			return _no(why)
+		for x in undo:
+			_remember(x.who[0], "players", x.on and not action.on)
 	return {"ok": true, "made": got.made, "undo": got.undo + undo, "text": "%s: players can%s control %s" % [_named(got.who), "" if action.on else "'t", "it" if got.who.size() == 1 else "them"]}
 
 
@@ -306,10 +310,57 @@ func _hand_to(n: String, to: String, order := {}) -> String:
 		steps.append({"order": n}.merged(order))
 	var why: String = "" if steps.is_empty() else mode.story.do(steps)
 	if why == "":
+		var had: bool = now.owner == "player" or _of.has(n) and _of[n].lent or _ai.has(n) and _ai[n].was.owner == "player"
+		if to == "player" or had:
+			_remember(n, "owner", to != "player")
+		if to == "player":
+			_remember(n, "players", false)
 		_of.erase(n)
 		_ai.erase(n)
 		_by_hand[n] = true
 	return why
+
+
+func _remember(n: String, what: String, taken: bool) -> void:
+	var one: Dictionary = _taken.get(n, {})
+	if taken:
+		one[what] = true
+	else:
+		one.erase(what)
+	if one.is_empty():
+		_taken.erase(n)
+	else:
+		_taken[n] = one
+
+
+## Whether something that players led is still in the host's hands, or in those of the AI because the host said so.
+func holds_something() -> bool:
+	return not (_taken.is_empty() and _side.is_empty() and _of.is_empty())
+
+
+## The others no longer agree, and the host can't take anything back any more. So everybody leads again what they led before,
+## the AI lets go of the sides, and what was still planned is off.
+func give_all_back() -> void:
+	for n in _of.keys():
+		if _of[n].lent and not _taken.has(n):
+			_remember(n, "owner", true)
+	for side in _side.keys():
+		_give_back(side)
+	_side = {}
+	_ai = {}
+	_of = {}
+	for n in _taken:
+		var now: Dictionary = mode.engine().about_group(n)
+		if now.get("is") != "here":
+			continue
+		var steps := []
+		if _taken[n].has("players"):
+			steps.append({"may_lead": n, "on": true})
+		if _taken[n].has("owner") and now.owner != "player":
+			steps.append({"owner": n, "to": "player"})
+		if not steps.is_empty():
+			mode.story.do(steps)
+	_taken = {}
 
 
 # --- The AI for a side -------------------------------------------------------------------------
@@ -531,12 +582,12 @@ func after_put(who: Array) -> void:
 
 
 func save() -> Dictionary:
-	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "clock": _clock}.duplicate(true)
+	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock}.duplicate(true)
 
 
 func load_state(saved: Dictionary) -> void:
 	begin()
-	for part in [["_of", "of"], ["_ai", "ai"], ["_side", "side"], ["_by_hand", "by_hand"]]:
+	for part in [["_of", "of"], ["_ai", "ai"], ["_side", "side"], ["_by_hand", "by_hand"], ["_taken", "taken"]]:
 		if saved.get(part[1]) is Dictionary:
 			set(part[0], saved[part[1]].duplicate(true))
 	_clock = float(saved.get("clock", 0.0))

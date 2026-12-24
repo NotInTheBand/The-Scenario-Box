@@ -76,6 +76,9 @@ func _quiet(g: Node) -> void:
 	# The game also asks for some keys by itself in every frame. It has a switch of its own against that.
 	if g.get("_noinput") is bool:
 		_hold(g, func(on: bool) -> void: g.set("_noinput", on), g.get("_noinput"), true)
+	# It remembers where the mouse was last. At the edge of the screen that would go on moving its camera.
+	if g.get("_mouse_seen") is bool:
+		_hold(g, func(on: bool) -> void: g.set("_mouse_seen", on), g.get("_mouse_seen"), false)
 
 
 func is_on() -> bool:

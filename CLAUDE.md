@@ -85,6 +85,7 @@ What to know before changing them:
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
 - `game/field.gd` calls the game during a battle, apart from `types.gd`, `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
 - `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.
+- **Difficulty:** `levels` in `reader.gd` works out what each level changes, `chosen_in` in the engine which one it is (value `difficulty`), and `harder` in `types.gd` changes the men and vehicles of a group as it is placed, after everything else. Normal must change nothing. What easy and hard do by themselves is in `words.json` under `difficulty`, guessed and not tried in the real game (December 2026).
 - A person with a `class` is one man more than the group's `units`. `_place_men` puts them first in a squad, because the game keeps that order. `give_person` sets the type's skill, then makes the man the person, then sets the percentages. Keep this order: each step counts from the one before.
 - A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
@@ -118,11 +119,11 @@ What to know before changing them:
 - `docs/playing.md` has every way a player goes through these screens, and what holds everywhere. Keep it true.
 - The page remembers what was chosen in `_last` in `screens.gd`, also for "Open a lobby". `main.gd` looks for new packs when the window gets the focus back, but only while the page is in front.
 - In `page.gd` a row isn't an entry: the scenario played last has two rows, and search and filters leave some out. `_at` is the row, `_chosen` the place in `entries`, `_shown` leads from one to the other. `choose(i)` takes an entry and makes it visible.
-- `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- `look.gd` holds colours, type and shapes, and what all pages are made of: `head`, `page_column`, `shade`, `empty`, `list_row`, `chip`, `told`, `scroll`, `keys`. Build a new screen from these, never from a stylebox of its own. `ACCENT` is for what can be pressed or is chosen, `GOLD` only for goals and victory, `WARN` for what is wrong. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
 - `settings.gd` holds everything a player can set, for all parts: a line in `KNOWN`, a row in `ROWS` in `options.gd`, and its words. `look.follow` takes over what concerns the look.
 - **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`.
 - The editor has a `look` of its own (`twin`), which doesn't follow the settings.
-- `signs.gd` puts names above people. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
+- `signs.gd` puts names above people, and signs at places: open goals, words on the map (`mark`) and `look`, which points there from the edge of the window. Where a place is comes along as `spot` from `battle.gd`, because joined players don't know the places. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.
 - "Next" on the closing screen comes from `next_mission` in `format/library.gd`: a campaign's own way first, or else the next scenario in the list. `record` there is asked before `remember` writes the new result down. What `carry` in a campaign says about people isn't followed yet.
@@ -153,7 +154,8 @@ What to know before changing them:
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
 - `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
 - While the mode is closed it takes no key but its own and costs nothing.
-- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+- With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
+- After a change run `dev/tests/gods_eye.gd`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

@@ -326,7 +326,10 @@ func options(kind: String) -> Array:
 					out.append([str(n), title("people." + str(n)), say("mission.shared")])
 		"goal": add.call("goals", " ")
 		"talk": add.call("talks", " ")
-		"value": add.call("values")
+		"value":
+			add.call("values")
+			if words.has("difficulty"):
+				out.append(["difficulty", say("mission.difficulty"), " "])
 		"event": add.call("events")
 		"own_step": add.call("own_steps", " ")
 		"stage":

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
 
+const LEVELS := ["easy", "normal", "hard"]
 const PROGRESS := "user://scenario_box/progress.json"
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -39,13 +40,16 @@ func began(id: String, scenario: String) -> bool:
 
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
+## `level`: the difficulty, or "" if the scenario has only one.
 ## `helped`: Gods Eye View was used. Such a win counts, but never beats an earlier time.
-func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, helped := false) -> bool:
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "", helped := false) -> bool:
 	return _change(id, scenario, func(p: Dictionary) -> void:
 		p.times = int(p.times) + 1
 		if not ending in p.endings:
 			p.endings.append(ending)
 		if won:
+			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
+				p["level"] = level
 			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
 			p.won = true)
 
@@ -181,8 +185,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	e["seats"] = s.get("seats", {}).size()
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	e["levels"] = reader.levels(s).keys()
 	if not p.is_empty():
-		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 	return e
 
 

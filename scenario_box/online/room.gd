@@ -8,6 +8,7 @@ signal changed
 signal said(message: Dictionary)      # to main.gd: "play_host", "play_guest", "heard", "gone"
 
 const RULES := "1"                    # version of the marks and messages in docs/sending.md
+const SETTLING := 6.0                 # seconds for the marks of somebody new to arrive
 const LOOK := 0.5                     # seconds between two looks at the lobby
 const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
@@ -24,6 +25,8 @@ var parcels                           # send/parcel.gd
 var letters                           # send/letters.gd
 var same                              # online/same.gd
 var cast                              # online/cast.gd: who has which role
+var eye                               # gods_eye/agreement.gd: who agrees to Gods Eye View
+var eye_of: Callable                  # (scenario) -> what it lets the host do with that
 var manager                           # manager/link.gd, only for how a lobby names the mods it needs
 var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods, or 0
 var open_pack: Callable               # (folder) -> reader, or null
@@ -34,6 +37,7 @@ var box_version := ""
 var role := ""                        # "", host, guest
 var pack := ""                        # folder of the scenario on this computer, "" until it is here
 var scenario := ""
+var level := "normal"                 # the difficulty, which the host picks
 var running := false                  # this computer is in the match, or on its way
 
 var _reader
@@ -52,19 +56,24 @@ var _age := 0.0                       # seconds in this lobby
 var _cast_is := []                    # the scenario that `cast` is about
 var _roles := []                      # its roles in words, for the window
 var _my_wish := ""                    # the last one, for the host and until Steam has it
+var _since := {}                      # Steam number -> _age when they came into the lobby
+var _eye_first := false               # the lobby was opened with Gods Eye View
+var _asked := ""                      # what the lobby asked about Gods Eye View at the last look
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
 var _was := []                       # my role at the last look, and whether the host gave it
-var _looked_for := ""                 # what my own packs were searched for last
+var _looked_for := []                 # what my own packs were searched for last, and the one that was found
 var _match_open := false
 var _mods_seen := ""
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
+var _version_of := {}                 # folder -> its version in words
 var _mods_sent := {}
 
 
 # --- In and out -----------------------------------------------------------------------------------------
 
-## The host: opens a lobby for a scenario. `kind`: "everyone" or "invited".
-func open(folder: String, name_: String, kind := "everyone") -> void:
+## The host: opens a lobby for a scenario. `kind`: "everyone" or "invited". `with_eye`: with Gods Eye View from the start.
+func open(folder: String, name_: String, kind := "everyone", with_eye := false) -> void:
+	_eye_first = with_eye
 	var why := _choose(folder, name_)
 	if why != "":
 		said.emit({"m": "problem", "text": why})
@@ -111,7 +120,7 @@ func _marks() -> Dictionary:
 		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": level, "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
 
 ## lobby.entered leads here.
@@ -127,6 +136,7 @@ func enter() -> void:
 	if role == "host":
 		pack = was_pack
 		scenario = was_name
+		eye.wish(eye.known if _eye_first else [])
 		_reader = open_pack.call(pack)
 		giver.bytes_of_file = func(path: String) -> PackedByteArray: return _reader.bytes(path)
 		giver.post = line.post
@@ -162,6 +172,7 @@ func _forget() -> void:
 	running = false
 	_reader = null
 	_people = {}
+	_since = {}
 	_numbers = {}
 	_greeted = {}
 	_their_mods = {}
@@ -176,7 +187,9 @@ func _forget() -> void:
 	_was = []
 	cast.begin({}, {}, "")
 	cast.by_host = false
-	_looked_for = ""
+	eye.begin([], "")
+	_asked = ""
+	_looked_for = []
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -203,6 +216,7 @@ func tick(seconds: float, in_battle := false) -> void:
 		same.step()
 	_rest -= seconds
 	_age += seconds
+	eye.tick(seconds)
 	if _line_open:
 		line.tick(seconds)
 		if role == "guest":
@@ -227,14 +241,16 @@ func _look() -> void:
 	var now := {}
 	for p in lobby.people():
 		var id: int = p.id
+		_since.get_or_add(id, _age)
 		now[id] = {"name": parcels.shown(str(p.name), 40), "seat": p.seat, "box": _has_box(id), "version": parcels.shown(lobby.mark_of(id, "sbx").get_slice(":", 1), 20),
-			"state": _state_of(id), "ready": lobby.mark_of(id, "sbx_ready") == "1", "mods": lobby.mark_of(id, "sbx_mods")}
+			"state": _state_of(id), "ready": lobby.mark_of(id, "sbx_ready") == "1" and (eye.on().is_empty() or eye.answer_of(id) != ""), "mods": lobby.mark_of(id, "sbx_mods")}
 		if role == "host" and id != lobby.me():
 			_look_after(id, now[id])
 	for id in _people:
 		if not now.has(id):
 			line.leave(id)
 			giver.leave(id)
+			_since.erase(id)
 			_greeted.erase(id)
 			_their_mods.erase(id)
 			_mods_sent.erase(id)
@@ -244,6 +260,7 @@ func _look() -> void:
 	if _share_mods:
 		_send_mods()
 	_look_at_roles()
+	_look_at_eye()
 	_sit()
 	changed.emit()
 
@@ -311,10 +328,10 @@ func _look_at_mine() -> void:
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
-		if own != pack or wanted != _looked_for:
-			_looked_for = wanted
-			pack = own
-			scenario = _own_scenario() if pack != "" else ""
+		if [wanted, own] != _looked_for:
+			_looked_for = [wanted, own]
+			scenario = _own_scenario(own) if own != "" else ""
+			pack = own if scenario != "" else ""
 		state = "ready" if scenario != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
@@ -332,7 +349,7 @@ func _look_at_mine() -> void:
 	if lobby.state() == "open":           # that match is over
 		_match_open = false
 	# The game has the last word on who gets in: somebody may still have to give the password.
-	if state == "ready" and _match_open and not running and lobby.can_go_in():
+	if state == "ready" and _match_open and not running and lobby.can_go_in() and not eye.holds(lobby.me()):
 		_go_in()
 
 
@@ -360,13 +377,16 @@ func _own(id := "") -> Dictionary:
 			var r = open_pack.call(folder)
 			if r != null and not r.scenarios.is_empty():
 				_print_of[id][folder] = parcels.list_of(r, r.scenarios.keys()[0]).print
+				var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8()) if r.files.has("mod.json") else null
+				_version_of[folder] = parcels.shown(str(mod.get("version", "?")), 24) if mod is Dictionary else "?"
 	return _print_of[id]
 
 
-func _own_scenario() -> String:
-	var r = open_pack.call(pack)
+# "" also if it has mistakes in it: a stranger's lobby may not start what the Scenarios page wouldn't.
+func _own_scenario(folder: String) -> String:
+	var r = open_pack.call(folder)
 	var name_: String = lobby.mark("sbx_scenario")
-	return name_ if r != null and r.scenarios.has(name_) else ""
+	return name_ if r != null and r.scenarios.has(name_) and taker.check.call(folder, name_, parcels.media_named(r, name_)) == "" else ""
 
 
 # --- Messages over our own line --------------------------------------------------------------------------
@@ -376,11 +396,11 @@ func _hear(from: int, bytes: PackedByteArray) -> void:
 	match str(d.get("m", "")):
 		"offer", "piece":
 			if role == "guest":
-				taker.hear(from, bytes, _have)
+				taker.take(from, d, _have)
 				_next = 0.0
 		"want", "got", "state":
 			if role == "host":
-				giver.hear(from, bytes)
+				giver.take(from, d)
 		"mods":
 			var list: Array = same.read(d.get("list"))
 			if not list.is_empty():
@@ -440,6 +460,8 @@ func _look_at_roles() -> void:
 		var s: Dictionary = _reader.scenarios[scenario] if not is_.is_empty() else {}
 		cast.begin(s, sides_of.call(s.get("sides", {})), is_[2] if not is_.is_empty() else "")
 		_roles = _in_words(s)
+		if role == "host":
+			eye.begin(eye_of.call(s) if not is_.is_empty() else [], is_[2] if not is_.is_empty() else "")
 	if role == "host":
 		if running:
 			return
@@ -544,6 +566,19 @@ func cast_do(d: Dictionary) -> String:
 
 
 ## The host: whether only they give out roles.
+## The host: how difficult the match will be.
+func set_level(to: String) -> void:
+	if role == "host" and not running and to in _levels():
+		level = to
+		lobby.set_mark("sbx_level", level)
+		_next = 0.0
+
+
+## The levels of the scenario in this lobby. Empty if it has only one, or isn't here yet.
+func _levels() -> Array:
+	return _reader.levels(_reader.scenarios[scenario]).keys() if _reader != null and _reader.scenarios.has(scenario) else []
+
+
 func pick_by_host(yes: bool) -> void:
 	if role == "host" and not running:
 		cast.by_host = yes
@@ -572,10 +607,86 @@ static func _team(game_seat: String) -> int:
 	return 0 if game_seat.begins_with("w") else 1 if game_seat.begins_with("e") else -1
 
 
-func set_ready(yes: bool) -> void:
+## `with_eye`: whether they agree to Gods Eye View, if the host has switched it on.
+func set_ready(yes: bool, with_eye := false) -> void:
 	_ready = yes
+	if yes:
+		eye.answer(with_eye)
 	lobby.set_my_mark("sbx_ready", "1" if yes else "0")
 	_next = 0.0
+
+
+# --- Gods Eye View -------------------------------------------------------------------------------------------
+
+## The host: what they would like to have in the battle.
+func want_eye(parts: Array) -> void:
+	if role == "host" and not running:
+		eye.want(parts)
+		_next = 0.0
+
+
+## A player answers in the lobby or in the battle. Before the match, "ready" goes with it (`set_ready`).
+func answer_eye(yes: bool) -> void:
+	if role == "guest":
+		eye.answer(yes)
+		_next = 0.0
+
+
+func _look_at_eye() -> void:
+	if role == "host":
+		if running:
+			eye.look(_in_it())
+		return
+	# Whoever was ready was so for something else. Switched off, it takes nothing from anybody, so then they stay ready.
+	var question: String = lobby.mark("sbx_eye")
+	if question != _asked and not eye.on().is_empty() and eye.answer_of(lobby.me()) == "" and _ready:
+		set_ready(false)
+	_asked = question
+
+
+# Everybody whom the game takes along when the host starts now: those who have the scenario, and those without the Box,
+# who can't be asked.
+func _going_in() -> Dictionary:
+	var out := {}
+	for id in _people:
+		if id != lobby.me() and lobby.lets_in(id) and (_people[id].state == "ready" or not _people[id].box):
+			out[id] = _people[id].name
+	return out
+
+
+# Everybody who is in the battle. Whether somebody without the Box is in it isn't known, so they count. Whoever has only just
+# come into the lobby may have it: their marks take a moment, and nobody is through the loading that fast.
+func _in_it() -> Dictionary:
+	var out := {}
+	var here := in_battle()
+	for id in _people:
+		if id in here or id != lobby.me() and not _people[id].box and lobby.lets_in(id) and _age - _since[id] > SETTLING:
+			out[id] = _people[id].name
+	return out
+
+
+## For gods_eye/rights.gd, during a match.
+func eye_rights() -> Dictionary:
+	if role != "host":
+		return {"why": "Only the host can use Gods Eye View.", "may": [], "can_ask": false}
+	return {"why": eye.why_not(_in_it()), "may": eye.on(), "can_ask": eye.in_match() in ["", "off"]}
+
+
+## The host asks everybody in the battle. "" or why not.
+func ask_eye(parts: Array) -> String:
+	if role != "host" or not running:
+		return "Only the host can use Gods Eye View."
+	var why: String = eye.ask_now(parts)
+	_next = 0.0
+	return why
+
+
+func _eye_view() -> Dictionary:
+	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": []}
+	if role == "host" and not running and not out.on.is_empty():
+		var going := _going_in()
+		out.missing = going.keys().filter(func(id): return eye.answer_of(id) != "yes").map(func(id): return {"name": going[id], "why": "no_box" if not _people[id].box else "no" if eye.answer_of(id) == "no" else "open"})
+	return out
 
 
 # --- Into the match -----------------------------------------------------------------------------------------
@@ -593,13 +704,15 @@ func start() -> String:
 		return "The scenario has changed since the lobby was opened. The others get the new one now. Start again in a moment."
 	# Nobody waits for those who don't have the scenario yet. They get it after the match.
 	var others_ := others().filter(func(id): return _people[id].state == "ready" and _is_in_place(id))
+	eye.settle(_going_in())
 	_close_line()                      # before the game begins with its own connections. If it doesn't, _look opens it again
 	var why: String = lobby.start_match(others_.size())
 	if why != "":
+		eye.end_match()
 		return why
 	running = true
 	notes.begin_host()
-	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen()})
+	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level})})
 	return ""
 
 
@@ -642,6 +755,7 @@ func match_over() -> void:
 	running = false
 	_match_open = false
 	if role == "host":
+		eye.end_match()
 		lobby.reopen()
 	_next = 0.0
 
@@ -657,7 +771,7 @@ func listed(rows: Array) -> Array:
 			continue
 		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "roles": cast.read_list(m.get("sbx_roles", ""), parcels.shown), "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
 			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
-			"needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
+			"eye": not eye.read(m.get("sbx_eye", "")).is_empty(), "needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
 			"versus": m.sbx_kind == "versus", "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
 			"locked": r.locked, "removed": r.removed, "box": m.sbx == RULES,
 			"have": parcels.is_name(m.sbx_id) and _own(m.sbx_id).values().any(func(p): return p.left(16) == m.sbx_print)})
@@ -692,6 +806,10 @@ func view() -> Dictionary:
 		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": _number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
 			"full": full[r.side], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}))
 	out.by_host = cast.by_host
+	out.eye = _eye_view()
+	out.levels = _levels()
+	var now: String = level if role == "host" else lobby.mark("sbx_level")
+	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())
 	out.given = _given.map(_role_name)
 	if role == "guest":
@@ -729,6 +847,10 @@ func _role_name(seat: String) -> String:
 	return ""
 
 
+func host_name() -> String:
+	return _people.get(lobby.host(), {}).get("name", "") if role != "" else ""
+
+
 ## A picture of the scenario in this lobby, for the window.
 func reader():
 	return _reader
@@ -748,7 +870,7 @@ func _person(id: int) -> Dictionary:
 		share = taker.share()
 	if not state in ["host", "no_box", "asked", "getting", "ready", "no", "refused", "missing"]:
 		state = "coming"
-	return {"number": _number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "seat": seat_of(id), "wish": _wish_of(id)}
+	return {"number": _number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
 
 
 # The name of a role they would like and don't have.
@@ -776,9 +898,7 @@ func _question() -> Dictionary:
 # The version of the same pack on this computer, for "You have version 1.3".
 func _my_version() -> String:
 	for folder in _own():
-		var r = open_pack.call(folder)
-		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8()) if r != null and r.files.has("mod.json") else null
-		return parcels.shown(str(mod.get("version", "?")), 24) if mod is Dictionary else "?"
+		return _version_of[folder]
 	return ""
 
 

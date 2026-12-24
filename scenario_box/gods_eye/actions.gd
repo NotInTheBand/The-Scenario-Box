@@ -1,0 +1,162 @@
+extends RefCounted
+## What a host can do in Gods Eye View, as data: which part does it, which right it needs, and what has to be in it.
+## Every action goes through `wrong` first. It looks at the shape only. Whether a group or an event is there, the part knows.
+## docs/gods-eye.md explains them.
+
+const MOST_WHO := 200
+const MOST_IN_MANY := 60
+const MOST_DEEP := 24
+const MOST_SIZE := 5000          # values in one action, so that a pasted trigger can't hold up the battle
+
+## "?" at the end of a kind: may be left out.
+const LIST := {
+	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?", "was": "data?"}},
+	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?", "back": "data?"}},
+	"turn": {"part": "units", "may": "units", "with": {"who": "who", "facing": "number"}},
+	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
+	"heal": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
+	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
+	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
+	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
+	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?"}},
+	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},
+	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
+	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null"}},
+	"place_mark": {"part": "story", "may": "triggers", "with": {"name": "name?", "place": "data_or_null"}},
+	"run": {"part": "story", "may": "triggers", "with": {"event": "name"}},
+	"stop": {"part": "story", "may": "triggers", "with": {"event": "name"}},
+	"listen": {"part": "story", "may": "triggers", "with": {"event": "name", "on": "bool"}},
+	"do": {"part": "story", "may": "", "with": {"steps": "steps"}},
+	"say": {"part": "story", "may": "messages", "with": {"text": "text", "to": "text?", "how": "name?", "seconds": "number?"}},
+	"keep": {"part": "keep", "may": "", "with": {"how": "name", "title": "text?"}},
+	"time": {"part": "", "may": "", "with": {"paused": "bool"}},
+	"many": {"part": "", "may": "", "with": {"actions": "actions", "text": "text?"}},
+}
+const RIGHTS := ["units", "control", "triggers", "effects", "messages"]
+const OWNERS := ["player", "ai", "story", "frozen"]
+## The right that a step needs, by its word. Every other step needs "triggers".
+const STEPS := {
+	"explode": "effects", "fire": "effects", "smoke": "effects",
+	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages",
+	"order": "control", "owner": "control", "resume": "control", "warn": "control",
+	"send": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
+}
+
+
+## Why this isn't an action, in words for whoever wrote the call. "" if it is one.
+static func wrong(action, inside := false) -> String:
+	if not action is Dictionary or not action.get("a") is String or not LIST.has(action.a):
+		return "There is no such action."
+	if _size(action, 0) > MOST_SIZE:
+		return "That is too much at once."
+	if inside and action.a == "many":
+		return "Several at once can't be inside of several at once."
+	var with: Dictionary = LIST[action.a]["with"]
+	for key in with:
+		var kind: String = with[key]
+		if not action.has(key):
+			if not kind.ends_with("?"):
+				return "\"%s\" needs \"%s\"." % [action.a, key]
+			continue
+		if not _fits(action[key], kind.trim_suffix("?")):
+			return "\"%s\" in \"%s\" isn't right." % [key, action.a]
+	for key in action:
+		if key != "a" and not with.has(key):
+			return "\"%s\" doesn't know \"%s\"." % [action.a, str(key).left(40)]
+	return ""
+
+
+## The rights this action needs, each once.
+static func rights_for(action: Dictionary) -> Array:
+	var out := {}
+	match action.a:
+		"many":
+			for x in action.actions:
+				for right in rights_for(x):
+					out[right] = true
+		"do":
+			for right in _rights_of(action.steps):
+				out[right] = true
+		_:
+			if LIST[action.a].may != "":
+				out[LIST[action.a].may] = true
+	return out.keys()
+
+
+# Steps can have steps inside of them.
+static func _rights_of(steps: Array) -> Array:
+	var out := {}
+	for step in steps:
+		var found := false
+		for word in STEPS:
+			if step.has(word):
+				out[STEPS[word]] = true
+				found = true
+				break
+		if found:
+			continue
+		var inner := false
+		for value in step.values():
+			if value is Array and value.any(func(x): return x is Dictionary):
+				inner = true
+				for right in _rights_of(value.filter(func(x): return x is Dictionary)):
+					out[right] = true
+		if not inner:
+			out["triggers"] = true
+	return out.keys()
+
+
+static func is_point(v) -> bool:
+	return v is Array and v.size() == 2 and v.all(func(x): return _is_number(x) and absf(x) <= 100000.0)
+
+
+static func _is_number(v) -> bool:
+	return (v is int or v is float) and is_finite(v)
+
+
+static func _fits(v, kind: String) -> bool:
+	match kind:
+		"name":
+			return v is String and v != "" and v.length() <= 80
+		"text":
+			return v is String and v.length() <= 600
+		"number":
+			return _is_number(v)
+		"bool":
+			return v is bool
+		"point":
+			return is_point(v)
+		"owner":
+			return v in OWNERS
+		"who":
+			return v is Array and not v.is_empty() and v.size() <= MOST_WHO and v.all(func(x): return _fits(x, "name"))
+		"units":
+			return v is Array and v.size() <= 20 and v.all(func(x): return _fits(x, "name"))
+		"data":
+			return v is Dictionary or v is Array
+		"data_or_null":
+			return v == null or v is Dictionary
+		"steps":
+			return v is Array and not v.is_empty() and v.all(func(x): return x is Dictionary)
+		"actions":
+			return v is Array and not v.is_empty() and v.size() <= MOST_IN_MANY and v.all(func(x): return wrong(x, true) == "")
+	return false
+
+
+# Only what survives JSON, and not too deep. Anything else is too much.
+static func _size(v, deep: int) -> int:
+	if deep > MOST_DEEP:
+		return MOST_SIZE + 1
+	if v is Dictionary or v is Array:
+		var sum := 1
+		for x in (v.values() if v is Dictionary else v):
+			sum += _size(x, deep + 1)
+			if sum > MOST_SIZE:
+				return sum
+		if v is Dictionary and not v.keys().all(func(k): return k is String):
+			return MOST_SIZE + 1
+		return sum
+	return 1 if v == null or v is bool or v is String or _is_number(v) else MOST_SIZE + 1

@@ -16,14 +16,11 @@ const WIDE := 300.0
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
-const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "undo"]
+const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
 
 var look: RefCounted
-var words_list := {}
-var unit_types := {}
 var settings: RefCounted               # settings.gd, or null
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
-var units: RefCounted                  # gods_eye/units.gd, for what can be placed. Or null
 var picture := {}
 
 var kit: RefCounted
@@ -32,7 +29,10 @@ var tabs := {}                         # name of a tab -> what is in it
 var chosen: Control
 var bar: Control
 
+var _mode                              # gods_eye/mode.gd
 var _scripts := {}
+var _why: Control                      # one line after it closed, or didn't open
+var _memory := {}                      # what the host used last, for the next time in this game
 var _root: Control
 var _left: PanelContainer
 var _tab := "bring"
@@ -51,23 +51,54 @@ var _for_good := {}                     # the numbers of such actions that are u
 var _keys_on := true
 
 
-## "" or what is missing.
-func setup(mode) -> String:
-	look = mode.look
-	words_list = mode.words_list
-	unit_types = mode.unit_types() if mode.has_method("unit_types") else {}
-	settings = mode.get("settings")
-	units = mode.get("units")
+## False if a part of it is missing. Until `opened` nothing of it is there.
+func setup(mode, the_look: RefCounted) -> bool:
+	layer = 14                             # above what the story shows in a battle, below the game's pause menu
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	set_process_input(false)
+	look = the_look
+	_mode = mode
+	settings = mode.settings
 	load_part = mode.load_part
 	for file in FILES:
 		_scripts[file] = load_part.call("screens/gods_eye/%s.gd" % file)
 		if not _scripts[file] is GDScript:
-			return file
+			_scripts = {}
+			return false
+	_scripts["triggers"] = load_part.call("screens/gods_eye/triggers.gd")
+	return true
+
+
+## Everything that the mode tells. It is there from `opened` to `closed`.
+func show_message(message: Dictionary) -> void:
+	match message.get("m", ""):
+		"opened":
+			_open()
+		"closed", "refused":
+			_close()
+			if str(message.get("why", "")) != "":
+				_say_why(str(message.why))
+		_:
+			if _root != null:
+				hear(message)
+
+
+# Built anew each time, because the player may have changed how text looks, and another scenario has other units.
+func _open() -> void:
+	_close()
+	if _scripts.is_empty():
+		return
+	picture = {}
+	_hidden = false
+	_keys_on = true
 	kit = _scripts.kit.new()
 	kit.look = look
-	kit.words_list = words_list
-	kit.unit_types = unit_types
-	kit.units = units
+	kit.words_list = _mode.words_list
+	kit.unit_types = _mode.unit_types()
+	kit.units = _mode.units
+	kit.key = str(settings.value("eye_key")) if settings != null else "F7"
+	kit.has_triggers = _scripts.triggers is GDScript
 	kit.signs = load_part.call("screens/editor/symbols.gd").new()
 	hand = _scripts.hand.new()
 	hand.kit = kit
@@ -77,15 +108,6 @@ func setup(mode) -> String:
 	hand.picked.connect(func(at: Array, who: Array) -> void:
 		if tabs.has("triggers"):
 			tabs.triggers.picked(at, who))
-	_scripts["triggers"] = load_part.call("screens/gods_eye/triggers.gd")
-	kit.has_triggers = _scripts.triggers is GDScript
-	return ""
-
-
-func _ready() -> void:
-	# Above what the story shows in a battle, below the game's pause menu.
-	layer = 14
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,8 +127,51 @@ func _ready() -> void:
 	_make_bottom()
 	if settings == null or settings.value("eye_first_steps"):
 		_show_first()
-	if not picture.is_empty():
-		show_picture(picture)
+	set_process(true)
+	set_process_input(true)
+
+
+func _close() -> void:
+	set_process(false)
+	set_process_input(false)
+	for what in [_root, _why]:
+		if what != null:
+			remove_child(what)
+			what.queue_free()
+	_root = null
+	_why = null
+	_help = null
+	_first = null
+	chosen = null
+	bar = null
+	tabs = {}
+	_tab_buttons = {}
+	_for_good = {}
+	_did_left = 0.0
+	# These two hold each other.
+	if hand != null:
+		hand.kit = null
+		for s in [hand.said, hand.changed, hand.note, hand.picked]:
+			for c in s.get_connections():
+				s.disconnect(c.callable)
+	hand = null
+	kit = null
+
+
+# Why it doesn't open, or closed by itself. One line that goes again.
+func _say_why(text: String) -> void:
+	var pane: PanelContainer = look.pane(14, look.WARN, Color(look.GLASS, 0.96))
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pane.offset_top = TOP + GAP
+	var words: Label = look.paragraph(text, 3, 16, look.INK, 520)
+	words.custom_minimum_size.x = 460
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pane.add_child(words)
+	add_child(pane)
+	_why = pane
+	look.leave(pane, 6.0 * look.pace)
 
 
 func _dress(what: Control) -> void:
@@ -128,6 +193,10 @@ func _say_on(message: Dictionary) -> void:
 			_number += 1
 			if message.action.get("a") in FOR_GOOD:
 				_for_good[_number] = true
+			said.emit(message.merged({"n": _number}))
+		"undo", "redo":
+			_number += 1
+			_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
 		_:
 			said.emit(message)
@@ -183,10 +252,11 @@ func _make_left() -> void:
 			_dress(made)
 		if name_ == "bring":
 			made.settings = settings
+			made.memory = _memory
 		made.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		all.add_child(made)
 		tabs[name_] = made
-	open_tab("bring")
+	open_tab(_memory.get("tab", "bring"))
 
 
 func _make_bottom() -> void:
@@ -211,7 +281,7 @@ func _make_bottom() -> void:
 	_did_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_did_label)
 	_did_undo = kit.button(look.say("eye.undo"), look.say("eye.undo.tip"))
-	_did_undo.pressed.connect(func() -> void: act({"a": "undo"}))
+	_did_undo.pressed.connect(func() -> void: _say_on({"m": "undo"}))
 	row.add_child(_did_undo)
 	low.add_child(bar.make_low())
 	_root.resized.connect(_fit)
@@ -219,6 +289,9 @@ func _make_bottom() -> void:
 
 
 func _fit() -> void:
+	# Asked for at the end of a frame, in which everything may have been closed again.
+	if _root == null or bar == null:
+		return
 	bar.fit(_root.size.x, _root.size.x - (_wide() + GAP * 2) * 2)
 
 
@@ -230,6 +303,7 @@ func hear(message: Dictionary) -> void:
 			show_picture(message.get("picture", message))
 		"pointed":
 			hand.hear(message)
+			_look_whether_it_fits()
 			bar.show_pointed()
 		"clicked", "boxed", "dragged":
 			_let_go_of_keys()
@@ -238,12 +312,25 @@ func hear(message: Dictionary) -> void:
 			_tell_did(message)
 
 
+# What is held gets the word of the part that places things: whether there is room, and why not. The view colours it.
+func _look_whether_it_fits() -> void:
+	var fits := {}
+	if hand.held.get("a") == "place" and hand.pointed.get("at") is Array and kit.units != null and kit.units.has_method("fits"):
+		fits = kit.units.fits(hand.held.units, hand.held.side, hand.pointed.at)
+	var why := "" if fits.get("ok", true) else str(fits.get("why", ""))
+	var good: bool = fits.get("ok", true)
+	hand.note_here = str(fits.get("note", "")) if good else why
+	if good != hand.good:
+		hand.good = good
+		hand.hold_again(why)
+
+
 func show_picture(now: Dictionary) -> void:
+	if bar == null or now.is_empty():
+		return
 	picture = now
 	kit.picture = now
 	hand.see(now)
-	if _root == null:
-		return
 	bar.fill(now)
 	chosen.fill(now)
 	_did_undo.visible = _can_undo()
@@ -288,7 +375,9 @@ func act(action: Dictionary) -> void:
 
 
 func open_tab(name_: String) -> void:
-	_tab = name_
+	_tab = name_ if tabs.has(name_) else "bring"
+	_memory["tab"] = _tab
+	name_ = _tab
 	for n in _tab_buttons:
 		look.light_chip(_tab_buttons[n], n == name_)
 	_open_tab_now()
@@ -365,7 +454,7 @@ func _input(event: InputEvent) -> void:
 	# A click gives the keys back to the camera, unless it is into a line to write in.
 	if event is InputEventMouseButton and not event.pressed:
 		_after_click.call_deferred()
-	if not event is InputEventKey or not event.pressed:
+	if not event is InputEventKey or not event.pressed or hand == null:
 		return
 	if _key(event):
 		get_viewport().set_input_as_handled()
@@ -398,9 +487,9 @@ func _key(event: InputEventKey) -> bool:
 	if ctrl:
 		match code:
 			KEY_Z:
-				act({"a": "redo" if event.shift_pressed else "undo"})
+				_say_on({"m": "redo" if event.shift_pressed else "undo"})
 			KEY_Y:
-				act({"a": "redo"})
+				_say_on({"m": "redo"})
 			KEY_A:
 				hand.choose(kit.groups_of(kit.own_side()))
 			KEY_D:
@@ -464,6 +553,9 @@ func find() -> void:
 
 ## Escape: always only the last thing. Whoever keeps pressing it ends up with their team again.
 func step_back() -> void:
+	# Whoever is just pulling something wants only that to stop.
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return said.emit({"m": "drop"})
 	if _help != null:
 		show_help()
 	elif _is_writing() or get_viewport().gui_get_focus_owner() != null:

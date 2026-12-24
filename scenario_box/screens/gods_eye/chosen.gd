@@ -177,7 +177,7 @@ func _refresh(groups: Array) -> void:
 		facts.append(look.say("eye.hurt", {"count": hurt}))
 	_strength.text = " · ".join(facts)
 	_seen.visible = groups.any(func(g: Dictionary) -> bool: return g.get("seen", false))
-	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner")])
+	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner"), g.get("why")])
 	if now == _was:
 		return
 	_was = now.duplicate(true)
@@ -189,6 +189,8 @@ func _refresh(groups: Array) -> void:
 		for text in what:
 			_doing.add_child(look.paragraph("%d × %s" % [what[text], text], 2, 14, look.INK))
 	else:
+		if str(groups[0].get("why", "")) != "":
+			_doing.add_child(look.paragraph(groups[0].why, 3, 13, look.SOFT))
 		_doing.add_child(look.paragraph(look.say("eye.chosen.now", {"what": kit.doing(groups[0].merged({"queue": []}, true))}), 2, 14, look.INK, 560))
 		var queue = groups[0].get("queue", [])
 		for i in mini(queue.size(), 6) if queue is Array else 0:

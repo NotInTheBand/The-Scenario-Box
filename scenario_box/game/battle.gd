@@ -43,6 +43,7 @@ var report := {}                 # what the story engine says about the last bat
 var _reader
 var _engine
 var _s := {}
+var _written := {}               # the scenario as its maker wrote it. In Gods Eye View the host changes only this battle's own copy
 var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
@@ -201,6 +202,7 @@ func _check() -> bool:
 			_problem("This scenario has mistakes, so it can't be played.", wrong)
 			return false
 	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
+	_written = _s
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
 		return false
@@ -273,6 +275,7 @@ func _faction(team: int) -> int:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
+	_s = _written.duplicate(true)
 	told.emit({"m": "loading", "part": "works", "share": 0.6})
 	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
 	if run != _run:
@@ -590,6 +593,63 @@ func where(what: String, n := ""):
 	return [at.x, at.y, at.z] if at != null else null
 
 
+# --- Gods Eye View -----------------------------------------------------------------------------
+
+## The scenario of this battle, with what the host added. Whoever changes it goes through the engine.
+func scenario() -> Dictionary:
+	return _s
+
+
+## The story engine, or null while there is no battle.
+func engine():
+	return _engine
+
+
+func words(text) -> String:
+	return _reader.words(text)
+
+
+func seat_is_taken(seat: String) -> bool:
+	return _engine != null and _engine.seat_is_taken(seat)
+
+
+## Makes room for a group that has just come into the scenario, so that the engine can send it.
+func live_group(n: String) -> void:
+	if not _groups.has(n):
+		_groups[n] = _new_group(n)
+
+
+## Carries out what the engine has to say, without letting time pass. So a change is there at once, also in a pause.
+func nudge() -> void:
+	if is_ != Is.RUNNING or not field.is_open():
+		return
+	_engine.tick(0.0)
+	_hand_on()
+
+
+## The units of a group, for the parts of Gods Eye View: {"men", "vehicles", "team", "side", "owner", ...}. {} for none.
+func group_of(n: String) -> Dictionary:
+	return _groups.get(n, {})
+
+
+## The man who is this person, or null.
+func man_of(who: String):
+	return _people.get(who)
+
+
+## A group as the screen shows it. {} for one that isn't on the field.
+func about(n: String) -> Dictionary:
+	var g: Dictionary = _groups.get(n, {})
+	if g.is_empty() or not g.sent:
+		return {}
+	var at := _middle_of(n)
+	var e: Dictionary = _s.groups[n]
+	return {"side": g.side, "title": words(e.get("name", "")), "units": e.get("units", []), "men": _men(n), "men_at_start": g.men_at_start,
+		"vehicles": field.able(g.vehicles).size(), "vehicles_at_start": g.vehicles_at_start, "at": [at.x, at.z] if at != Vector3.INF else null,
+		"owner": g.owner, "order": {"do": _orders[n]["do"], "place": _orders[n].place} if _orders.has(n) else {},
+		"seat": e.get("seat", ""), "people": e.get("people", []).filter(func(p): return _people.has(p))}
+
+
 # --- The clock ---------------------------------------------------------------------------------
 
 func _process(_seconds: float) -> void:
@@ -619,11 +679,16 @@ func _process(_seconds: float) -> void:
 	while passed > 0.0 and is_ == Is.RUNNING:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
-		for message in _engine.for_game():
-			_carry_out(message)
-		for message in _engine.for_screens():
-			_pass_on(message)
+		_hand_on()
 	ticked.emit(now)
+
+
+# What the engine said since the last time, to the game and to the screens.
+func _hand_on() -> void:
+	for message in _engine.for_game():
+		_carry_out(message)
+	for message in _engine.for_screens():
+		_pass_on(message)
 
 
 func _pass_on(message: Dictionary) -> void:

@@ -16,6 +16,8 @@ var text: LineEdit
 var _words: VBoxContainer
 var _effects: VBoxContainer
 var _goals: VBoxContainer
+var _keep: VBoxContainer
+var _title: LineEdit
 var _send: Button
 var _built := []
 
@@ -48,6 +50,8 @@ func _ready() -> void:
 	all.add_child(_effects)
 	_goals = look.column(7)
 	all.add_child(_goals)
+	_keep = look.column(7)
+	all.add_child(_keep)
 
 
 func fill(picture: Dictionary) -> void:
@@ -56,13 +60,14 @@ func fill(picture: Dictionary) -> void:
 	for g in goals:
 		plain[g] = [goals[g].get("text", g), goals[g].get("state", "")]
 	var held: Array = hand.held.get("steps", []) if hand.held.get("a") == "do" else []
-	var now := [picture.get("sides", {}).keys(), picture.get("seats", {}), plain, held, picture.get("rights", {})]
+	var now := [picture.get("sides", {}).keys(), picture.get("seats", {}), plain, held, picture.get("rights", {}), picture.get("off", {})]
 	if now == _built:
 		return
 	_built = now.duplicate(true)
 	_fill_words()
 	_fill_effects(held)
 	_fill_goals(plain)
+	_fill_keep()
 
 
 func _fill_words() -> void:
@@ -157,3 +162,24 @@ func _fill_goals(goals: Dictionary) -> void:
 				else:
 					kit.sure(b, look.say("eye.sure"), go))
 			row.add_child(b)
+
+
+# What was built here can become a scenario of the host's own.
+func _fill_keep() -> void:
+	var look: RefCounted = kit.look
+	if kit.picture.get("off", {}).has("keep"):
+		return kit.clear(_keep)
+	if _keep.get_child_count() > 0:
+		return                         # a name may be half written
+	_keep.add_child(look.group(look.say("eye.keep")))
+	_title = look.field(look.say("eye.keep.hint"), 60)
+	_title.add_theme_font_size_override("font_size", look.px(14))
+	_keep.add_child(_title)
+	var row: HFlowContainer = look.flow(5)
+	_keep.add_child(row)
+	for how_ in ["start", "now"]:
+		var b: Button = kit.button(look.say("eye.keep." + how_), look.say("eye.keep.%s.tip" % how_))
+		b.set_meta("id", "keep." + how_)
+		b.pressed.connect(func() -> void: hand.act({"a": "keep", "how": how_, "title": _title.text.strip_edges()}))
+		row.add_child(b)
+	_keep.add_child(look.paragraph(look.say("eye.keep.about"), 3, 13, look.FAINT))

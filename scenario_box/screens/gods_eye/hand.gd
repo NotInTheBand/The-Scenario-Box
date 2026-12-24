@@ -15,6 +15,8 @@ var picture := {}
 var chosen := []
 var held := {}                         # an action without its place, {} for an empty hand
 var pointed := {}
+var good := true                       # what is held can stand where the pointer is
+var note_here := ""                    # what there is to say about that
 
 
 func see(now: Dictionary) -> void:
@@ -65,15 +67,25 @@ func take(action: Dictionary) -> void:
 	if action == held:
 		return
 	held = action
-	var message := {"m": "hold", "action": held}
-	if held.get("a") in ["order", "do"]:
-		message["radius"] = REACH
-	said.emit(message)
+	good = true
+	note_here = ""
+	hold_again()
 	changed.emit()
 
 
+## Tells the view what is held, and whether it can stand where the pointer is.
+func hold_again(why := "") -> void:
+	var message := {"m": "hold", "action": held}
+	if held.get("a") in ["order", "do"]:
+		message["radius"] = REACH
+	if not good:
+		message["good"] = false
+		message["why"] = why
+	said.emit(message)
+
+
 func turn(degrees: float) -> void:
-	if held.get("a") in ["place", "copy"]:
+	if held.get("a") == "place":
 		var now := held.duplicate(true)
 		now["facing"] = fposmod(float(held.get("facing", 0.0)) + degrees, 360.0)
 		take(now)
@@ -198,9 +210,14 @@ func _put_down(m: Dictionary) -> void:
 			order["radius"] = REACH
 		_give(order, held.who, shift)
 	elif held.get("a") == "do":
-		act(_with_point(held, at))
+		var action: Dictionary = _with_point(held, at)
+		action.erase("title")          # only for the line below
+		act(action)
 	else:
-		act(held.merged({"at": at}, true))
+		var action := held.merged({"at": at}, true)
+		if held.get("a") == "place" and m.has("facing"):
+			action["facing"] = m.facing       # the mouse was pulled that way before it was let go
+		act(action)
 	if not shift:
 		take({})
 

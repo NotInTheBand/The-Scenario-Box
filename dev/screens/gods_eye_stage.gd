@@ -16,6 +16,7 @@ var signs: RefCounted
 
 var picture := {}
 var heard := []                        # every message of the screen
+var refused := []                      # what the mode would say to actions that aren't right
 var chosen := []
 var hold := {}
 var middle := Vector2.ZERO             # what the camera looks at
@@ -86,7 +87,13 @@ func hear(message: Dictionary) -> void:
 			picture.meanwhile = message.how
 			tell()
 		"act":
+			# The same check that the mode does.
+			var wrong: String = load_part.call("gods_eye/actions.gd").wrong(message.action)
+			if wrong != "":
+				refused.append(wrong)
 			_act(message.action, message.n)
+		"undo":
+			_act({"a": "undo"}, message.n)
 
 
 func _act(a: Dictionary, n: int) -> void:

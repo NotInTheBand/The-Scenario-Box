@@ -38,11 +38,12 @@ func _ready() -> void:
 	stage.load_part = _script
 	add_child(stage)
 	panel = _script("screens/gods_eye/panel.gd").new()
-	_check("all scripts load", panel.setup(stage) == "")
-	stage.told.connect(panel.hear)
+	_check("all scripts load", panel.setup(stage, look))
+	stage.told.connect(panel.show_message)
 	panel.said.connect(stage.hear)
 	panel.said.connect(func(m: Dictionary) -> void: closed += int(m.m == "close"))
 	add_child(panel)
+	stage.told.emit({"m": "opened"})
 	stage.tell()
 	if not options.has("try"):
 		return
@@ -57,6 +58,9 @@ func _ready() -> void:
 	await _keys()
 	await _rights()
 	await _hostile()
+	await _in_and_out()
+	print(stage.refused)
+	_check("every action has the shape that the mode wants", stage.refused.is_empty())
 	_check("every word is there", _missing_words().is_empty())
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
 	get_tree().quit(mini(failed, 1))
@@ -243,6 +247,18 @@ func _hostile() -> void:
 	var window: Rect2 = get_viewport().get_visible_rect()
 	_check("the way back and all orders are in the window", window.encloses(_button("back").get_global_rect()) and panel.bar._order_buttons.all(func(b) -> bool: return window.encloses(b.get_global_rect())))
 	_check("nothing pushes a panel out of the window", panel.chosen.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and panel._left.size.x < 420 * look.big)
+
+
+func _in_and_out() -> void:
+	stage.told.emit({"m": "closed", "why": "The battle is over."})
+	await _wait(0.1)
+	_check("closed, nothing is left but the reason", panel._root == null and panel.get_child_count() == 1 and _shows("The battle is over.") and not panel.is_processing_input())
+	stage.tell()
+	stage.told.emit({"m": "opened"})
+	stage.tell()
+	await _wait(0.1)
+	_check("and it comes back as it was left", panel._tab == "here" and panel._why == null and panel.tabs.bring._recent[0] == "snipers")
+	stage.told.emit({"m": "refused", "why": "Not in this lobby."})
 
 
 func _missing_words() -> Array:

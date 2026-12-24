@@ -60,8 +60,8 @@ func _ready() -> void:
 	_strengths.alignment = BoxContainer.ALIGNMENT_CENTER
 	_strengths.clip_contents = true
 	row.add_child(_strengths)
-	_undo = _button(look.say("eye.undo"), "eye.undo.tip", func() -> void: hand.act({"a": "undo"}), "undo")
-	_redo = _button(look.say("eye.redo"), "eye.redo.tip", func() -> void: hand.act({"a": "redo"}), "redo")
+	_undo = _button(look.say("eye.undo"), "eye.undo.tip", func() -> void: said.emit({"m": "undo"}), "undo")
+	_redo = _button(look.say("eye.redo"), "eye.redo.tip", func() -> void: said.emit({"m": "redo"}), "redo")
 	_hide = _button(look.say("eye.hide"), "eye.hide.tip", func() -> void: hide_panels.emit(), "hide")
 	var keys: Button = _button(look.say("eye.keys"), "eye.keys.tip", func() -> void: help.emit(), "keys")
 	for b in [_undo, _redo, _hide, keys]:
@@ -75,7 +75,7 @@ func _ready() -> void:
 		box.content_margin_top = 7
 		box.content_margin_bottom = 7
 		out.add_theme_stylebox_override(state, box)
-	out.tooltip_text = look.say("eye.back.tip")
+	out.tooltip_text = "%s: %s" % [kit.key, look.say("eye.back.tip")]
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	out.set_meta("id", "back")
 	out.pressed.connect(func() -> void: said.emit({"m": "close"}))
@@ -213,8 +213,9 @@ func _build(picture: Dictionary) -> void:
 		one.mouse_filter = Control.MOUSE_FILTER_PASS
 		one.tooltip_text = look.say("eye.room.tip")
 		one.set_meta("room", true)
-		one.add_child(kit.room(men_room[0], men_room[-1]))
-		one.add_child(look.label("%d / %d" % [men_room[0], men_room[-1]], 13, look.WARN if men_room[0] >= men_room[-1] * 0.9 else look.FAINT))
+		var warn: float = men_room[1] if men_room.size() > 2 else men_room[-1] * 0.9
+		one.add_child(kit.room(men_room[0], men_room[-1], warn))
+		one.add_child(look.label("%d / %d" % [men_room[0], men_room[-1]], 13, look.WARN if men_room[0] >= warn else look.FAINT))
 		_strengths.add_child(one)
 	if kit.why_not("control") == "":
 		var one: HBoxContainer = look.row(6)
@@ -244,12 +245,14 @@ func show_pointed() -> void:
 		return
 	var seen: bool = hand.pointed.get("seen", false) and hand.held.get("a") in ["place", "copy"]
 	var text := hint()
+	if hand.note_here != "" and hand.held.get("a") == "place":
+		text = kit.look.plain(hand.note_here, 160) + "   " + text
 	if seen:
 		text = kit.look.say("eye.hint.seen") + "  " + text
 	if text != _hint.text:
 		_hint.text = text
 		_fit_hint()
-	_hint.add_theme_color_override("font_color", kit.look.WARN if seen else kit.look.SOFT)
+	_hint.add_theme_color_override("font_color", kit.look.WARN if seen or not hand.good else kit.look.SOFT)
 
 
 func hint() -> String:

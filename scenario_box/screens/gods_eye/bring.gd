@@ -15,6 +15,7 @@ var search: LineEdit
 var side := ""
 var times := 1
 var leads := "player"                  # who leads what comes
+var memory := {}                       # outlives this screen: recent, times, leads
 var _recent := []
 var _sides: Container
 var _more: Container
@@ -24,6 +25,9 @@ var _tiles := []                       # [button, units]
 
 
 func _ready() -> void:
+	_recent = memory.get("recent", [])
+	times = memory.get("times", 1)
+	leads = memory.get("leads", "player")
 	add_theme_constant_override("separation", 10)
 	var look: RefCounted = kit.look
 	search = kit.search(look.say("eye.bring.search"), func(_t: String) -> void: _build())
@@ -68,9 +72,11 @@ func _choices() -> void:
 	_more.add_child(look.rule())
 	_more.add_child(_named(look.say("eye.bring.times"), kit.choice(TIMES.map(func(n: int) -> Array: return [n, "×%d" % n]), times, func(to: int) -> void:
 		times = to
+		memory["times"] = to
 		_again())))
 	_more.add_child(_named(look.say("eye.bring.leads"), kit.choice(_leaders(), _leader(), func(to: String) -> void:
 		leads = to
+		memory["leads"] = to
 		_again())))
 
 
@@ -239,6 +245,7 @@ func _take(units: Array) -> void:
 		_recent.erase(units[0])
 		_recent.push_front(units[0])
 		_recent.resize(mini(_recent.size(), RECENT))
+		memory["recent"] = _recent
 
 
 # What is held, once and not as often as it comes.

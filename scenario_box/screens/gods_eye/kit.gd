@@ -7,6 +7,7 @@ var unit_types := {}
 var units                              # gods_eye/units.gd, or null
 var signs: RefCounted                  # symbols.gd of the editor, which draws the units
 var picture := {}
+var key := "F7"                        # leads in and out
 var has_triggers := false              # that part is there
 
 
@@ -167,7 +168,8 @@ func order_name(order) -> String:
 func why_not(right: String) -> String:
 	if right == "":
 		return ""
-	var off = picture.get("off", {}).get(right)
+	# What can't be done in this version, by the part that would do it.
+	var off = picture.get("off", {}).get("story" if right in ["triggers", "effects", "messages"] else right)
 	if off != null and str(off) != "":
 		return look.plain(off, 200)
 	var may = picture.get("rights", {}).get("may")
@@ -199,10 +201,10 @@ class UnitSign extends Control:
 
 
 ## A thin bar for how much of something is used. It says so in words beside it, so the colour isn't needed.
-func room(now: float, most: float) -> Control:
+func room(now: float, most: float, warn: float) -> Control:
 	var made := Room.new()
 	made.share = clampf(now / maxf(most, 1.0), 0.0, 1.0)
-	made.colour = look.WARN if made.share >= 0.9 else look.ACCENT
+	made.colour = look.WARN if now >= warn else look.ACCENT
 	made.custom_minimum_size = Vector2(56, 5)
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -32,7 +32,7 @@ func _ready() -> void:
 		var n: String = KEYS[i / 2 + (half if i % 2 == 1 else 0)]
 		if n == "pause" and not kit.picture.get("alone", false):
 			n = ""
-		var key: Label = look.label(look.say("eye.key." + n) if n != "" else "", 14, look.ACCENT, 620)
+		var key: Label = look.label(look.say("eye.key." + n, {"key": kit.key}) if n != "" else "", 14, look.ACCENT, 620)
 		key.custom_minimum_size.x = look.px(150)
 		grid.add_child(key)
 		var does: Label = look.paragraph(look.say("eye.key.%s.does" % n) if n != "" else "", 2, 14, look.INK)
@@ -105,5 +105,5 @@ class First extends PanelContainer:
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-			row.add_child(look.label(look.say("eye.first." + step), 14, look.SOFT if _did.has(step) else look.INK))
+			row.add_child(look.label(look.say("eye.first." + step, {"key": kit.key}), 14, look.SOFT if _did.has(step) else look.INK))
 			_rows.add_child(row)

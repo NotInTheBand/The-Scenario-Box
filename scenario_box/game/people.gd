@@ -73,17 +73,36 @@ func _grades() -> Array:
 # --- A person comes and goes -------------------------------------------------------------------
 
 func enter(n: String) -> void:
-	var man = _men[n]
 	var p: Dictionary = _data.get(n, {})
 	_now_[n] = {"how": "no", "down": false, "sign": {}}
 	protect(n, str(p.get("protected", "full" if p.get("if_dead") == "protected" else "no")))
 	if not works:
 		return
+	var man = _men[n]
 	if man.record != null:
 		_now_[n]["was"] = [man.record.first, man.record.last, man.record.nick]
 	fill_in(man, p)
-	man.went_down.connect(_went_down.bind(n))
+	_watch_over(n)
 	lead(n)
+
+
+## After loading. The game has kept the man with his name and skill, but not that somebody looks after him.
+func come_back(n: String, how: String) -> void:
+	_now_[n] = {"how": "no", "down": _men[n].downed, "sign": {}}
+	protect(n, how)
+	if works:
+		_watch_over(n)
+		lead(n)
+
+
+## How somebody is protected now, for saving.
+func how(n: String) -> String:
+	return _now_.get(n, {}).get("how", "no")
+
+
+func _watch_over(n: String) -> void:
+	var p: Dictionary = _data.get(n, {})
+	_men[n].went_down.connect(_went_down.bind(n))
 	match str(p.get("sign", "own_side")):
 		"always":
 			_sign(n, true, "everyone")

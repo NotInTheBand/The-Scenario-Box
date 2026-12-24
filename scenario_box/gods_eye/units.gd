@@ -388,13 +388,13 @@ func about(n: String) -> Dictionary:
 
 ## What the host reads for a group, everywhere.
 func called(n: String) -> String:
-	return _title_of_group(n)
+	return _title_of_group(n) if battle.scenario().groups.has(n) else n
 
 
 func _title_of_group(n: String) -> String:
 	var e: Dictionary = battle.scenario().groups[n]
 	if e.has("name"):
-		return battle.words(e.name)
+		return _numbered(n, e, battle.words(e.name))
 	if not e.get("units", []).is_empty():
 		return _numbered(n, e, title(e.units))
 	# They were there before us, so it's worked out from who is there, once.

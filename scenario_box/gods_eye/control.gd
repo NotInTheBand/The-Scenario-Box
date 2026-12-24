@@ -192,6 +192,30 @@ func act_clear_queue(action: Dictionary) -> Dictionary:
 	return {"ok": true, "made": [], "undo": undo, "text": "%s: nothing more after this order" % _named(got.who)}
 
 
+## Takes one order out of what waits, or with `back` puts it there again. It is the one with `behind` orders behind it: counted
+## from the end, because the next one may begin while the host is still pointing at it.
+func act_unqueue(action: Dictionary) -> Dictionary:
+	var got := _groups_in(action)
+	if got.has("why"):
+		return _no(got.why)
+	var behind := maxi(int(action.behind), 0)
+	var undo := []
+	var last := {}
+	for n in got.who:
+		var queue: Array = _of[n].queue if _of.has(n) else []
+		if action.has("back"):
+			if action.back.get("do") is String and _of.has(n) and queue.size() < MOST_IN_QUEUE:
+				last = action.back
+				queue.insert(maxi(queue.size() - behind, 0), last.duplicate(true))
+				undo.append({"a": "unqueue", "who": [n], "behind": behind})
+		elif behind < queue.size():
+			last = queue.pop_at(queue.size() - 1 - behind)
+			undo.append({"a": "unqueue", "who": [n], "behind": behind, "back": last})
+	if undo.is_empty():
+		return _no("It has nothing left to wait behind." if action.has("back") else "That order isn't waiting any more.")
+	return {"ok": true, "made": [], "undo": undo, "text": "%s: %s" % [_named(got.who), _in_words(last, true) if action.has("back") else "won't do that any more"]}
+
+
 # Instead of whatever they are doing.
 func _tell(n: String, step: Dictionary) -> String:
 	var why := _begin(n, step)
@@ -795,7 +819,7 @@ func _with_spot(order: Dictionary) -> Dictionary:
 func after_put(who: Array) -> void:
 	for n in who:
 		if _about(str(n)).get("is") == "here":
-			mode.battle.go_on(n)
+			mode.battle.order_again(n)
 			if _ai.has(n) and _ai[n].kind == "here":
 				_ai[n].at = []
 
@@ -804,21 +828,37 @@ func save() -> Dictionary:
 	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock}.duplicate(true)
 
 
+## It may come from a file, which can hold anything. What doesn't have the right shape, or is about a group that isn't there,
+## is left out. The orders themselves are looked at by the checker, like any others, when their turn comes.
 func load_state(saved: Dictionary) -> void:
 	begin()
-	for part in [["_of", "of"], ["_ai", "ai"], ["_side", "side"], ["_by_hand", "by_hand"], ["_taken", "taken"]]:
-		if saved.get(part[1]) is Dictionary:
-			set(part[0], saved[part[1]].duplicate(true))
-	_clock = float(saved.get("clock", 0.0))
+	var s: Dictionary = mode.battle.scenario()
+	var groups: Dictionary = s.get("groups", {})
+	for part in [["_of", "of", groups, _is_plan], ["_ai", "ai", groups, _is_led], ["_side", "side", s.get("sides", {}), func(x): return x in ["goals", "enemies", "here"]],
+			["_by_hand", "by_hand", groups, func(x): return x is bool], ["_taken", "taken", groups, func(x): return x is Dictionary]]:
+		var had = saved.get(part[1])
+		for n in had if had is Dictionary else {}:
+			if part[2].has(n) and part[3].call(had[n]):
+				get(part[0])[n] = had[n].duplicate(true) if had[n] is Dictionary else had[n]
+	_clock = float(saved.clock) if saved.get("clock") is float else 0.0
 	for n in _of:
 		_of[n].id = int(_of[n].id)               # JSON has no whole numbers
 		_of[n].before = int(_of[n].before)
-		if _of[n].back == "player":
-			mode.battle.lend(n, true)
 	for n in _ai:
-		if _ai[n].was.owner == "player":
-			mode.battle.lend(n, true)
 		_ai[n].at = []                           # so that the AI hears its aim again
+
+
+static func _is_plan(x) -> bool:
+	return _has(x, {"now": [TYPE_DICTIONARY], "id": [TYPE_INT, TYPE_FLOAT], "before": [TYPE_INT, TYPE_FLOAT], "queue": [TYPE_ARRAY], "wait": [TYPE_FLOAT], "back": [TYPE_STRING]}) \
+		and x.queue.size() <= MOST_IN_QUEUE and x.queue.all(func(step): return _has(step, {"do": [TYPE_STRING]}) and (step["do"] != "wait" or _has(step, {"seconds": [TYPE_INT, TYPE_FLOAT]})))
+
+
+static func _is_led(x) -> bool:
+	return _has(x, {"kind": [TYPE_STRING], "at": [TYPE_ARRAY], "next": [TYPE_FLOAT], "was": [TYPE_DICTIONARY]}) and _has(x.was, {"owner": [TYPE_STRING], "order": [TYPE_DICTIONARY]})
+
+
+static func _has(x, kinds: Dictionary) -> bool:
+	return x is Dictionary and kinds.keys().all(func(key): return typeof(x.get(key)) in kinds[key])
 
 
 # --- Small things ------------------------------------------------------------------------------
@@ -1006,10 +1046,10 @@ func _place(n: String) -> Vector2:
 
 func _title(n: String) -> String:
 	var e: Dictionary = mode.battle.scenario().groups.get(n, {})
-	if e.has("name"):
-		return _text(e.name)
 	if mode.units != null and mode.units.has_method("called"):
 		return mode.units.called(n)
+	if e.has("name"):
+		return _text(e.name)
 	if e.get("units", []).is_empty():        # was there before us, in a skirmish
 		return "Vehicle" if e.get("counted_in") == "vehicles" else "Squad"
 	return mode.units.title(e.units) if mode.units != null and mode.units.has_method("title") else n

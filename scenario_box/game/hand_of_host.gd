@@ -35,8 +35,11 @@ func setup(field_, types_, height_: Callable) -> void:
 
 
 func begin() -> void:
-	_next = 0
 	_again = {}
+	_next = 0
+	for v in field.on_field():             # after loading they still have the numbers from before
+		if not field.is_man(v) and v.has_meta(NUMBER) and v.get_meta(NUMBER) is int:
+			_next = maxi(_next, v.get_meta(NUMBER))
 
 
 func missing() -> Array:

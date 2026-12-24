@@ -293,6 +293,20 @@ func test_the_box() -> void:
 	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.about("a").players, "giving it back opens it")
 
 
+func test_one_order_less() -> void:
+	for x in [100, 200, 300, 400]:
+		act({"a": "order", "who": ["c"], "do": "move", "at": [x, 0], "queue": x > 100})
+	var where := func() -> Array: return c.about("c").queue.map(func(q): return q.to[0])
+	var got := act({"a": "unqueue", "who": ["c"], "behind": 1})
+	same([got.ok, where.call()], [true, [200.0, 400.0]], "one order is left out: " + got.text)
+	b.arrive("c")
+	pass_time(1)
+	same(where.call(), [400.0], "the next has begun")
+	undo(got)
+	same(where.call(), [300.0, 400.0], "undo puts it back before the same one")
+	check(not act({"a": "unqueue", "who": ["c"], "behind": 2}).ok, "the one that began isn't waiting any more")
+
+
 func test_to_another_player() -> void:
 	var got := act({"a": "own", "who": ["a"], "owner": "player", "seat": "two"})
 	same([b.owners.a, b.seats.a, got.text], ["player", "two", "\"a\": led by Two now"], "theirs")
@@ -389,14 +403,25 @@ func test_saving() -> void:
 	var saved = JSON.parse_string(JSON.stringify(c.save()))
 	c = load(HOME + "gods_eye/control.gd").new()
 	c.setup(mode)
-	b.lent = {}
 	c.load_state(saved)
 	same(str([c.about("a"), c.about("foe"), c.side("east")]), before, "the same as before")
-	same(b.lent.get("a"), true, "still on loan")
 	pass_time(1)
 	b.arrive("a")
 	pass_time(1)
 	same(b.orders.a.at, [200.0, 0.0], "and it goes on")
+
+
+func test_a_damaged_save() -> void:
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	var good: Dictionary = c.save()
+	for wrong in [{"of": 3, "ai": [], "side": "x", "by_hand": null, "taken": 1.0, "clock": "now"},
+			{"of": {"a": 3, "c": {"now": 1}, "nobody": good.of.a}, "ai": {"foe": {"kind": "goals"}}, "side": {"west": 4, "north": "goals"}, "by_hand": {"a": "x"}, "taken": {"a": []}},
+			{"of": {"a": good.of.a.merged({"queue": [{"do": "wait"}]}, true), "c": good.of.a.merged({"queue": ["x"]}, true)}}]:
+		c.load_state(wrong)
+		same([c.holds_something(), c.save().of, c.save().ai], [false, {}, {}], "nothing of it is taken: %s" % str(wrong).left(60))
+		pass_time(1)
+	c.load_state(good)
+	check(c.holds_something(), "a good one is")
 
 
 func test_beside_each_other() -> void:

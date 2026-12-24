@@ -1991,7 +1991,7 @@ func _show_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map" and (not in_field() or desk.tool.layer == "" and desk.chosen.is_empty() and hand.placing.is_empty()):
+	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
 		key = "hint.walking_land" if in_field() else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"

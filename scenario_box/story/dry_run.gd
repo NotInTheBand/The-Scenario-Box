@@ -468,6 +468,8 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_tell("%s leaves the field" % n)
 		"owner":
 			_tell("%s is led by: %s" % [n, message.who])
+		"may_lead":
+			_tell("Players may give %s orders: %s" % [n, "yes" if message.on else "no"])
 		"warn":
 			var knows := _noticed.filter(func(x): return x.who == message.from and x.until > t and message.about in [x.what, s.groups[x.what].side] + s.groups[x.what].get("people", []))
 			for x in knows:

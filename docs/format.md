@@ -80,7 +80,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
-| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)) |
+| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)), `players` (see [Who may give orders](#who-may-give-orders)) |
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
@@ -119,6 +119,18 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 - `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
 - It is about fairness, not a lock: whoever has the file can change it.
 - In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
+
+## Who may give orders
+
+`players` in a group says whether people can choose it in battle and give it orders. It is about their orders only; `owner` still says who leads it at the start.
+
+| `players` | Meaning |
+| --- | --- |
+| Left out | Only while its `owner` is `player` |
+| `true` | Every player of its side, whoever leads it. The first order of a player takes it over: what the story or the AI had told it counts no longer, and it belongs to the players until a step gives it something else to do. With a `seat`, only the player in that seat, once it is handed to them |
+| `false` | Nobody, even if its `owner` is `player`. An order that comes anyway is taken back within about half a second |
+
+The step `may_lead` changes it during the battle. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
 
 ## Roles
 

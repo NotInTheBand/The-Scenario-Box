@@ -1010,6 +1010,22 @@ owner("column", "ai", "bridge")
 
 - **Not:** `player` for a group without a seat. **But:** Give the group a `seat` first, and start it with `"owner": "story"`.
 
+#### `may_lead`
+
+Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `may_lead` | group | The group. |
+| `on` | yes no | `false`: nobody, even if it is a player's. |
+
+```json
+{"may_lead": "column", "on": false}
+```
+```lua
+may_lead("column", false)
+```
+
 #### `remove`
 
 Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`.

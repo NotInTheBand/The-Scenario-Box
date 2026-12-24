@@ -959,6 +959,8 @@ func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	if message.then == "loaded":
 		# The player's own battle comes next. What isn't saved in the editor is kept.
+		if _playing.has("others"):
+			online.battle_over()
 		_playing = {}
 		return editor.close()
 	if _playing.has("test"):

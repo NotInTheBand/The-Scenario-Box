@@ -8,13 +8,13 @@ extends RefCounted
 ## The rows on the left, and the parts of the file they show. Areas and routes are both `places`.
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
-	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "seats": ["seats"], "unit_types": ["unit_types"],
+	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
 	"briefing": [], "difficulty": [], "endings": ["endings"],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty"]
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty"]
 const ALONE := ["briefing", "difficulty"]      # sheets for one thing, without a list of entries
-const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value",
+const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
@@ -283,6 +283,8 @@ func shown(kind: String, value: Variant) -> String:
 			return unit_name(value)
 		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list":
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
+		"music":
+			return say("music.silence") if name == "none" else title("music." + name)
 		"ending":
 			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
 	var key := "word." + name
@@ -361,6 +363,9 @@ func options(kind: String) -> Array:
 		"stage":
 			for one in edits.scenario.stages if edits.scenario.get("stages") is Array else []:
 				out.append([str(one), readable(str(one)), ""])
+		"music":
+			out.append(["none", say("music.silence"), ""])
+			add.call("music", " ")
 		"ending":
 			out = [["won", say("mission.won"), ""], ["lost", say("mission.lost"), ""]]
 			for n in all_of("endings"):

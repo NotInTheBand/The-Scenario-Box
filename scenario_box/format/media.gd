@@ -68,6 +68,23 @@ func picture(reader: RefCounted, file: Variant) -> Texture2D:
 	return _pictures[key]
 
 
+## A PNG or JPG from the maker's own PC, for the editor. null if it is none, or far too large to unpack.
+static func image_from(bytes: PackedByteArray) -> Image:
+	const MOST := 12000
+	var image := Image.new()
+	if bytes.size() > 33 and bytes.slice(0, 4) == PackedByteArray([137, 80, 78, 71]):
+		var size := Vector2i(bytes[16] << 24 | bytes[17] << 16 | bytes[18] << 8 | bytes[19], bytes[20] << 24 | bytes[21] << 16 | bytes[22] << 8 | bytes[23])
+		return image if mini(size.x, size.y) > 0 and maxi(size.x, size.y) <= MOST and image.load_png_from_buffer(bytes) == OK else null
+	var at := 2
+	while at + 9 < bytes.size() and bytes[0] == 0xff and bytes[1] == 0xd8 and bytes[at] == 0xff:
+		var mark := bytes[at + 1]
+		if mark >= 0xc0 and mark <= 0xcf and not mark in [0xc4, 0xc8, 0xcc]:
+			var size := Vector2i(bytes[at + 7] << 8 | bytes[at + 8], bytes[at + 5] << 8 | bytes[at + 6])
+			return image if mini(size.x, size.y) > 0 and maxi(size.x, size.y) <= MOST and image.load_jpg_from_buffer(bytes) == OK else null
+		at += 1 if mark == 0xff else 2 + (bytes[at + 2] << 8 | bytes[at + 3])
+	return null
+
+
 static func smaller(image: Image) -> Image:
 	var most := maxi(image.get_width(), image.get_height())
 	if most > PICTURE:

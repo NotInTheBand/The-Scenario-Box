@@ -139,7 +139,8 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		line.add_child(drawn)
 		line.add_child(look.label(look.say("eye_sign.on_key" if _agreed else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
-		pane.custom_minimum_size.x = minf(look.px(560), pane.get_viewport_rect().size.x - 40.0)
+		# Wider with large text, so that what is said meanwhile still has room below it.
+		pane.custom_minimum_size.x = 560 * (1.0 + (look.big - 1.0) * 0.6)
 		var all: VBoxContainer = look.column()
 		pane.add_child(all)
 		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))
@@ -187,7 +188,7 @@ func _what_scrolls(pane: Control, into: Control) -> VBoxContainer:
 	frame.add_child(inside)
 	var fit := func() -> void:
 		var others := pane.get_combined_minimum_size().y - frame.custom_minimum_size.y
-		var most := pane.get_viewport_rect().size.y - TOP - 16.0 - others
+		var most := pane.get_viewport_rect().size.y - TOP - look.px(70) - others          # a message may come below it
 		frame.custom_minimum_size.y = minf(inside.get_combined_minimum_size().y, maxf(most, look.px(60)))
 		pane.reset_size()
 	inside.minimum_size_changed.connect(fit)

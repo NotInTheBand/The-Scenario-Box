@@ -1,0 +1,411 @@
+extends Control
+## The sheet for sounds and faces: the pieces of music, and every file in the pack's `media` folder with who uses it.
+## Files come in here, by a button or dropped onto the window. A recording that is called like its line finds it by itself.
+##
+## A file is written when it is added, a mission only when it is saved. So a mission that has no folder yet is saved first.
+
+const KINDS := ["ogg", "png", "jpg", "jpeg"]
+const MOST_AT_ONCE := 200
+const FACE := Vector2(52, 62)
+
+var sheet: Control
+var mission: RefCounted:
+	get: return sheet.mission
+var parts: RefCounted:
+	get: return sheet.parts
+var look: RefCounted:
+	get: return sheet.look
+var window: CanvasLayer:
+	get: return sheet.window
+var files: RefCounted:
+	get: return sheet.window.files
+
+var _scroll: ScrollContainer
+var _all: VBoxContainer
+var _shown := false
+var _asked: FileDialog
+
+
+func say(key: String, values := {}) -> String:
+	return sheet.say(key, values)
+
+
+func _ready() -> void:
+	_all = look.column(6)
+	_scroll = parts.scroll(parts.padded(_all, 26, 20, 26, 60))
+	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_scroll)
+	resized.connect(func() -> void:
+		if visible:
+			fill.call_deferred())
+	get_window().files_dropped.connect(_dropped)
+
+
+func _notification(what: int) -> void:
+	# The maker comes back, perhaps from the program they record with.
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready() and is_visible_in_tree() and window.desk.edits != null:
+		files.look_again()
+		fill()
+
+
+func tools() -> Array:
+	return [parts.button(say("media.add"), ask_for_files, "plus")]
+
+
+func left() -> void:
+	pass
+
+
+func hint() -> String:
+	return say("hint.music")
+
+
+func key(_event: InputEventKey) -> bool:
+	return false
+
+
+func show_problems() -> void:
+	pass
+
+
+func rect_of(_s: String) -> Rect2:
+	return get_global_rect()
+
+
+func fill() -> void:
+	var before := _scroll.scroll_vertical if _shown else 0
+	_shown = true
+	parts.clear(_all)
+	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
+	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_all.add_child(look.heading(say("layer.music_only")))
+	var music: Array = mission.ids("music")
+	if music.is_empty():
+		_all.add_child(look.paragraph(say("music.none_yet"), 4, 15, look.SOFT))
+	for id in music.slice(0, 50):
+		_music(id)
+	var used := used_files()
+	var all: Array = files.media()
+	_all.add_child(look.gap(12))
+	_all.add_child(look.heading(say("media.sounds")))
+	_all.add_child(look.paragraph(say("media.about_sounds"), 5, 14, look.SOFT))
+	var record: Button = parts.button(say("media.copy_lines"), copy_lines, "", say("media.copy_lines_tip"))
+	record.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_all.add_child(record)
+	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind == "ogg"), used)
+	_all.add_child(look.gap(12))
+	_all.add_child(look.heading(say("media.faces")))
+	_all.add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
+	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind == "png"), used)
+	_scroll.set_deferred("scroll_vertical", before)
+
+
+func _panel(on: bool) -> HBoxContainer:
+	var box := PanelContainer.new()
+	var style: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06 if on else 0.035), 12, 7)
+	style.set_corner_radius_all(5)
+	style.set_border_width_all(1)
+	style.border_color = Color(1.0, 0.5, 0.15) if on else Color(1, 1, 1, 0.1)
+	box.add_theme_stylebox_override("panel", style)
+	_all.add_child(box)
+	var row: HBoxContainer = look.row(10)
+	box.add_child(row)
+	return row
+
+
+func _music(id: String) -> void:
+	var e: Dictionary = mission.entry(id)
+	var row := _panel(id in sheet.desk.chosen)
+	row.get_parent().gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			window._let_go()
+			sheet.desk.choose.call_deferred([id]))
+	row.add_child(_play_button(e.get("file"), e.get("loudness", 100)))
+	var words: VBoxContainer = look.column(1)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	words.add_child(look.paragraph(mission.title(id), 1, 16, look.INK, 600))
+	words.add_child(look.paragraph("%s · %s" % [_called(e.get("file")), _when(id, e)], 2, 13, look.SOFT))
+	for f in window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 3):
+		words.add_child(look.paragraph(f.text, 2, 13, look.THEIRS if f.level == "error" else look.WARN))
+
+
+func _when(id: String, e: Dictionary) -> String:
+	var out := moments_of(e).map(moment_name)
+	if mission.used_by(id).any(func(one: Dictionary) -> bool: return mission.part_of(one.id) in ["events", "own_steps"]):
+		out.append(say("goal.by_trigger"))
+	return ", ".join(out) if not out.is_empty() else say("music.never")
+
+
+static func moments_of(e: Dictionary) -> Array:
+	var when: Variant = e.get("for")
+	return when.filter(func(m: Variant) -> bool: return m is String).slice(0, 20) if when is Array else ([when] if when is String else [])
+
+
+func moment_name(moment: String) -> String:
+	return say("music.at_" + moment) if moment in ["briefing", "battle"] else say("music.at_end", {"what": mission.shown("ending", moment)})
+
+
+func _called(file: Variant) -> String:
+	return look.plain(file.get_file(), 48) if file is String and file != "" else say("media.no_file")
+
+
+func _rows(all: Array, used: Dictionary) -> void:
+	if all.is_empty():
+		_all.add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
+	for f in all.slice(0, 200):
+		var row := _panel(false)
+		if f.kind == "ogg":
+			row.add_child(_play_button(f.file))
+		else:
+			row.add_child(face(f.file))
+		var words: VBoxContainer = look.column(1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(words)
+		words.add_child(look.paragraph(f.file.get_file(), 1, 15, look.INK, 560))
+		var about: String = look.clock(ceilf(f.seconds)) if f.kind == "ogg" else "%d × %d" % [f.size.x, f.size.y]
+		var by: Array = used.get(f.file, [])
+		words.add_child(look.paragraph(about + " · " + (say("value.used", {"by": ", ".join(by.slice(0, 4)) + (" …" if by.size() > 4 else "")}) if not by.is_empty() else say("value.unused")), 2, 13, look.SOFT if not by.is_empty() else look.FAINT))
+		var why: String = files.why_not_media(f.file)
+		if why == "" and f.bytes > files.most_to_send(f.kind):
+			why = say("media.too_large_to_send", {"mb": int(files.most_to_send(f.kind) / 1048576)})
+		if why != "":
+			words.add_child(look.paragraph(why, 3, 13, look.WARN))
+		if by.is_empty() and files.is_mine():
+			row.add_child(parts.button("", _ask_remove.bind(f.file), "trash", say("menu.remove")))
+	if all.size() > 200:
+		_all.add_child(look.label(say("list.more", {"count": all.size() - 200}), 14, look.FAINT))
+
+
+## A small face, as a talk shows it.
+func face(file: Variant) -> Control:
+	var made: Control = window.scripts["screens/portrait.gd"].new()
+	made.look = look
+	made.person = {"picture": files.media_reader.picture(files.pack_reader(), file), "colour": look.OURS}
+	made.custom_minimum_size = FACE
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return made
+
+
+func _play_button(file: Variant, loudness: Variant = 100) -> Button:
+	var made: Button = parts.button("", play.bind(file, loudness), "play", say("media.play"))
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return made
+
+
+## Plays a file of the pack, or stops it when it is playing.
+func play(file: Variant, loudness: Variant = 100) -> void:
+	var sound: Node = window.sound
+	if sound.is_talking() and _playing == file:
+		sound.let_go()
+		return
+	_playing = str(file)
+	sound.volumes.voices = clampf(float(loudness), 1.0, 100.0) if loudness is float or loudness is int else 100.0
+	if not sound.say_line(files.media_reader.sound(files.pack_reader(), file), "near", 0.0, false):
+		sheet.desk.tell(say("media.cant_play"))
+
+var _playing := ""
+
+
+# --- Who uses which ------------------------------------------------------------------------------
+
+## file -> names of what uses it, also in the other missions of the pack.
+func used_files() -> Dictionary:
+	var out := {}
+	var s: Dictionary = sheet.desk.edits.scenario
+	for part in ["people", "seats", "talks", "music", "endings"]:
+		for n in mission.all_of(part):
+			_files_in(mission.all_of(part)[n], mission.title("%s.%s" % [part, n]), out, 0)
+	_files_in(s.get("briefing"), say("music.at_briefing"), out, 0)
+	_files_in(files.rest_of_pack(), say("media.elsewhere"), out, 0)
+	return out
+
+
+static func _files_in(value: Variant, by: String, into: Dictionary, deep: int) -> void:
+	if value is String:
+		if value.get_extension() in ["ogg", "png"]:
+			if not into.has(value):
+				into[value] = []
+			if not by in into[value]:
+				into[value].append(by)
+	elif deep < 12 and (value is Dictionary or value is Array):
+		for one in value.values() if value is Dictionary else value:
+			_files_in(one, by, into, deep + 1)
+
+
+## Everything that somebody can record: [{called, who, by, text, voice, part, at}]. `called` is the name that a file needs
+## to find its line: bridge_taken_2, briefing_1, ending_won.
+func lines() -> Array:
+	var out := []
+	for n in mission.all_of("talks"):
+		var talk: Variant = mission.all_of("talks")[n]
+		var all: Variant = talk.get("lines") if talk is Dictionary else null
+		for i in all.size() if all is Array else 0:
+			_line_into(out, all[i], "%s_%d" % [n, i + 1], "say", ["talks", n], i)
+	var briefing: Variant = sheet.desk.edits.scenario.get("briefing")
+	var number := 0
+	for i in briefing.size() if briefing is Array else 0:
+		if briefing[i] is Dictionary and briefing[i].has("say"):
+			number += 1
+			_line_into(out, briefing[i], "briefing_%d" % number, "say", ["briefing"], i)
+	for n in mission.all_of("endings"):
+		_line_into(out, mission.all_of("endings")[n], "ending_" + str(n), "text", ["endings", n], -1)
+	return out
+
+
+func _line_into(out: Array, line: Variant, called: String, key_: String, part: Array, at: int) -> void:
+	if line is Dictionary and line.get(key_) is String and line[key_] != "" and out.size() < 2000:
+		out.append({"called": called, "who": line.get("who"), "by": line.get("by"), "text": mission.read(line[key_]), "voice": line.get("voice"), "part": part, "at": at})
+
+
+## The loudspeaker beside something that can be read aloud. `done` gets the file, or null for none.
+func voice_button(voice: Variant, done: Callable) -> Button:
+	var made: Button = sheet.parts.button("", Callable(), "sound", say("talk.voice", {"file": look.plain(voice.get_file(), 48)}) if voice is String else say("talk.no_voice"))
+	made.get_meta("sign").colour = look.ACCENT if voice is String else look.FAINT
+	made.pressed.connect(func() -> void: choose(made.get_global_rect(), "ogg", voice, done))
+	return made
+
+
+## For whoever records it: one line for each recording that is still missing, or for all if none is.
+func copy_lines() -> void:
+	var all := lines()
+	var missing := all.filter(func(l: Dictionary) -> bool: return not l.voice is String)
+	if not missing.is_empty():
+		all = missing
+	if all.is_empty():
+		sheet.desk.tell(say("media.no_lines"))
+		return
+	var text := [say("media.lines_head")]
+	for l in all:
+		var who: String = mission.shown("person", l.who) if l.who is String else ""
+		text.append("%s.ogg\t%s\t%s" % [l.called, who + (" (%s)" % say("talk." + l.by) if l.by is String and l.by in ["radio", "shout", "thought"] else ""), look.plain(l.text, 600)])
+	DisplayServer.clipboard_set("\n".join(text))
+	sheet.desk.tell(say("media.lines_copied", {"count": all.size()}))
+
+
+# --- Files come and go ---------------------------------------------------------------------------
+
+## `done` gets the names of the files in the pack, if any came.
+func ask_for_files(done := Callable(), only := "") -> void:
+	_when_saved(func() -> void:
+		if is_instance_valid(_asked):
+			_asked.queue_free()
+		_asked = FileDialog.new()
+		_asked.access = FileDialog.ACCESS_FILESYSTEM
+		_asked.file_mode = FileDialog.FILE_MODE_OPEN_FILES if not done.is_valid() else FileDialog.FILE_MODE_OPEN_FILE
+		_asked.title = say("media.add")
+		var kinds: Array = {"ogg": ["ogg"], "png": ["png", "jpg", "jpeg"]}.get(only, KINDS)
+		_asked.filters = [", ".join(kinds.map(func(k: String) -> String: return "*." + k))]
+		_asked.current_dir = _last_folder if _last_folder != "" else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+		_asked.files_selected.connect(func(some: PackedStringArray) -> void: add_files(some, done))
+		_asked.file_selected.connect(func(one: String) -> void: add_files([one], done))
+		window.add_child(_asked)
+		_asked.popup_centered_clamped(Vector2i(900, 600), 0.9))
+
+static var _last_folder := ""
+
+
+func _dropped(some: PackedStringArray) -> void:
+	if not window.visible or not window.can_process() or window.mode != "map" or window.desk.edits == null or window.desk.work != "mission" or window._sheet != null or window._empty != null:
+		return
+	_when_saved(func() -> void: add_files(some))
+
+
+func _when_saved(then: Callable) -> void:
+	if files.is_mine():
+		then.call()
+	else:
+		window.ask_people(say("media.save_first"), say("media.save_first_text"), [[say("media.save"), window.save.bind(then)], [say("close"), Callable()]])
+
+
+## Takes files from the maker's PC into the pack. What is there under the same name is replaced only if they say so.
+func add_files(some: Array, done := Callable()) -> void:
+	some = some.slice(0, MOST_AT_ONCE)
+	if not some.is_empty():
+		_last_folder = str(some[0]).get_base_dir()
+	files.look_again()
+	var there := some.filter(func(path: String) -> bool: return files.is_other_media(path))
+	if there.is_empty():
+		_add(some, false, done)
+		return
+	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(path: String) -> String: return files.media_name(path).get_file())) + (" …" if there.size() > 5 else "")}),
+		[[say("media.replace"), _add.bind(some, true, done)], [say("media.keep_both"), _add.bind(some, false, done)], [say("close"), Callable()]])
+
+
+func _add(some: Array, replace: bool, done: Callable) -> void:
+	window.sound.let_go()
+	var came := []
+	var wrong := []
+	for path in some:
+		var file: String = files.add_media(path, replace)
+		if file != "":
+			came.append(file)
+		else:
+			wrong.append("%s: %s" % [look.plain(str(path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
+	files.look_again()
+	var found := 0
+	if done.is_valid():
+		if not came.is_empty():
+			done.call(came[0])
+	else:
+		found = _give_to_lines(came)
+	window._wait_check = 0.0
+	if visible:
+		fill()
+	if not wrong.is_empty():
+		window.ask_people(say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[say("close"), Callable()]])
+	elif not came.is_empty():
+		sheet.desk.tell(say("media.came_found" if found > 0 else "media.came", {"count": came.size(), "found": found}))
+
+
+# Only to lines without a recording: what the maker has chosen themselves stays.
+func _give_to_lines(came: Array) -> int:
+	var to := lines().filter(func(l: Dictionary) -> bool: return not l.voice is String and ("media/%s.ogg" % l.called) in came)
+	if to.is_empty():
+		return 0
+	mission._as_one(say("do.voices", {"count": to.size()}), func() -> void:
+		for l in to:
+			var file := "media/%s.ogg" % l.called
+			var whole: Variant = sheet.desk.edits.scenario
+			for key_ in l.part:
+				whole = whole[key_]
+			whole = whole.duplicate(true)
+			match l.part[0]:
+				"talks": whole.lines[l.at]["voice"] = file
+				"briefing": whole[l.at]["voice"] = file
+				_: whole["voice"] = file
+			sheet.desk.edits.set_part(l.part, whole))
+	return to.size()
+
+
+func _ask_remove(file: String) -> void:
+	window.ask_people(say("media.remove", {"what": file.get_file()}), say("media.remove_text"), [[say("menu.remove"), func() -> void:
+		window.sound.let_go()
+		if files.remove_media(file):
+			fill()
+		else:
+			sheet.desk.tell(say("saved.failed"))], [say("close"), Callable()]])
+
+
+# --- Choosing one --------------------------------------------------------------------------------
+
+## The list of files of one kind. `done` gets the name in the pack, or null for none.
+func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true) -> void:
+	files.look_again()
+	var all := [["+", say("media.from_pc"), "", ""]]
+	if now is String and now != "" and kind == "ogg":
+		all.append([">", say("media.play"), "", ""])
+	if now is String and can_go:
+		all.append(["-", say("media.without"), "", ""])
+	for f in files.media():
+		if f.kind == kind:
+			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if kind == "ogg" else "", ""])
+	window.blank.choose_from(near, all, say("list.search"), func(one: String) -> void:
+		if one == "+":
+			ask_for_files.call_deferred(done, kind)
+		elif one == ">":
+			play(now)
+		else:
+			done.call(null if one == "-" else one))

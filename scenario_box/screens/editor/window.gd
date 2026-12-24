@@ -17,7 +17,7 @@ const GROUPS := {
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
-		["group.story", ["triggers", "people", "posts", "talks", "goals", "values", "seats"]],
+		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats"]],
 		["group.around", ["briefing", "endings", "difficulty"]],
 		["group.made", ["unit_types"]],
 	],
@@ -61,7 +61,7 @@ const SAID_HERE := {
 	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
 }
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups",
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
@@ -95,6 +95,7 @@ var links: RefCounted
 ## Reads and writes the mission script. Null if this version of the Box has none.
 var script_text: RefCounted
 var blank: RefCounted
+var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
@@ -1451,6 +1452,9 @@ func new_entry(row: String) -> void:
 	if row == "unit_types":
 		_ask_unit_type()
 		return
+	if row == "music":
+		_ask_music()
+		return
 	var called := _say("one." + mission.ONES[mission.PARTS[row][0]])
 	var made := {}
 	match row:
@@ -1488,6 +1492,19 @@ func _ask_unit_type() -> void:
 			toast(desk.edits.why)
 			return
 		_find_own_units()
+		desk.choose([id])
+		_details.focus_name.call_deferred())
+
+
+## Music begins with its file, and is called like it.
+func _ask_music() -> void:
+	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+		if not file is String:
+			return
+		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())
+		if id == "":
+			toast(desk.edits.why)
+			return
 		desk.choose([id])
 		_details.focus_name.call_deferred())
 

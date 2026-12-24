@@ -110,7 +110,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
 	if single == "value" and (field in NUMBERS or field == "set"):
-		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")      # only a player picks that
+		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")      # can only be asked about
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.entry("values." + str(one[0]))

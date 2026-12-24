@@ -2668,6 +2668,12 @@ func _rest_of_the_format() -> void:
 	await t._wait(0.6)
 	ok("a level can have numbers of its own %s %s" % [edits.scenario.difficulty, _wrong_with("difficulty")], JSON.parse_string(JSON.stringify(edits.scenario.difficulty)) == {"hard": {"theirs": {"accuracy": 130.0, "reaction": 130.0, "health": 150.0}}} and _wrong_with("difficulty").is_empty())
 	await t.shot("76-difficulty")
+	var asked := []
+	var hear := func(message: Dictionary) -> void: asked.append(message)
+	w.said.connect(hear)
+	await t.push(say("difficulty.play", {"level": "Hard"}))
+	w.said.disconnect(hear)
+	ok("it can be played on that level", asked.any(func(m: Dictionary) -> bool: return m.m == "play" and m.difficulty == "hard"))
 	mission.set_picked_for(some[1], "difficulty", ["normal", "hard"])
 	desk.take_layer("groups")
 	desk.choose([some[1]])

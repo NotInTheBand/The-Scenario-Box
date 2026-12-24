@@ -2720,7 +2720,8 @@ func _take_survey(survey: Dictionary) -> void:
 # --- To a battle and back ------------------------------------------------------------------------
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
-func play_it() -> void:
+## Normal, or on another `level`.
+func play_it(level := "normal") -> void:
 	if desk.edits == null or mode != "map" or _sheet != null or _picker != null or _empty != null:
 		return
 	_let_go()
@@ -2735,7 +2736,7 @@ func play_it() -> void:
 		ask_people(_say("play.not_yet"), _in_our_words(str(made.wrong[0].text)), [[_say("walk.stay"), Callable()]])
 		return
 	keep()
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name()})
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level})
 
 
 # --- The dry run ---------------------------------------------------------------------------------

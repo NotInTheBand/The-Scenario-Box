@@ -1278,6 +1278,7 @@
   "map.difficulty.own": "My own",
   "map.difficulty.ours": "The player's side",
   "map.difficulty.theirs": "The other side",
+  "map.difficulty.play": "Play it: {level}",
   "map.difficulty.nothing": "It changes nobody.",
   "map.difficulty.more": "Whole groups can be there on some levels only: choose that in the group's details. Triggers can ask for the level like for any other value.",
   "map.layer.endings": "Endings",

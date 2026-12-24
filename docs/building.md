@@ -64,7 +64,7 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
-**Before and after** has the **Briefing**, with what is said and what is drawn on the map, and the **Endings**: words of one's own for won and lost, and others that a trigger leads to.
+**Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
 
 ## 6. With Claude
 

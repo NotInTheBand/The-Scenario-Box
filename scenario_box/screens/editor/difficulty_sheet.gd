@@ -91,6 +91,7 @@ func _level(level: String) -> void:
 	title.custom_minimum_size.x = WHAT
 	head.add_child(title)
 	head.add_child(parts.choice([[false, say("difficulty.usual")], [true, say("difficulty.own")]], own, func(on: bool) -> void: mission.set_level(level, now if on else null), true))
+	head.add_child(parts.button(say("difficulty.play", {"level": mission.level_name(level)}), func() -> void: sheet.window.play_it(level)))
 	_all.add_child(head)
 	var fields: Dictionary = mission.words.get("unit_types", {}).get("fields", {})
 	if not own:

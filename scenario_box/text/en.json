@@ -156,6 +156,7 @@
   "war.close": "Close",
   "end.helped": "The host changed this battle in Gods Eye View.",
   "end.helped_alone": "You changed this battle in Gods Eye View, so its time doesn't count as a best.",
+  "eye.not_yours": "The host decides about these units right now, so you can't lead them.",
   "eye.only_host": "Only the host can use Gods Eye View.",
   "end.host_decides": "The host can start the next battle from there.",
   "map.top.files": "Scenarios",

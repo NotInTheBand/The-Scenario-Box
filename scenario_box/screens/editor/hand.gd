@@ -172,6 +172,10 @@ func _press_with_tool(event: InputEventMouseButton) -> void:
 				draft.append(at)
 			doing = "free"
 		_:
+			# Zoomed out, there is room beside the map, and nothing can stand there.
+			if desk.is_outside(at):
+				desk.tell(desk.say("hint.outside"))
+				return
 			desk.edits.begin(desk.say("do.add", {"what": desk.kind_name(layer, desk.tool.kind)}))
 			_new = desk.add_with_tool(at)
 			if _new == "":

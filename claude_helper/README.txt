@@ -9,8 +9,11 @@ work without it.
 Don't put it into Defilade's mods folder. It isn't a mod.
 
 THE CLAUDE APP
-1. In the app, open Settings, Extensions, Advanced settings, Install Extension.
+1. In the app, open Settings, Extensions, Advanced settings, Install Extension. (In newer versions of the app, Extensions
+   is under "Desktop app", "Manage".)
 2. Choose scenario-box.mcpb from this download. Once is enough.
+   If its window just closes and nothing was added: rename scenario-box.mcpb to scenario-box.zip, unpack it into a folder
+   that stays, and choose that folder with "Install Unpacked Extension" in the same place.
 
 OTHER PROGRAMS
 Install Node 18 or newer (nodejs.org), and unpack this download into a folder that stays. The program then has to start
@@ -45,5 +48,6 @@ It is a small program for Node, and server.js is all of it, readable as text. It
 Box's folders and reads the answers there. It opens no connection and starts no other program. What the AI program looks
 at goes to its maker, like anything else you tell it. From a battle it hears no names, chat or Steam accounts of players.
 
-Tried outside the game only, and with none of these programs in a battle yet (December 2026).
+In a battle it was tried in the real game with a made-up program in place of an AI, and with none of these programs yet
+(December 2026).
 Licence: GPL 3.0. Source: https://github.com/NotInTheBand/The-Scenario-Box

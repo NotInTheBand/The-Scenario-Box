@@ -75,6 +75,13 @@ func is_for(message: Dictionary, seat: String) -> bool:
 	return to == "everyone" or seat != "" and (to == seat or to == sides.get(seat))
 
 
+## The same for somebody who plays alone. They have every seat of their side, so only what is for the other side stays away.
+static func is_for_side(message: Dictionary, seats: Dictionary, seat: String) -> bool:
+	var to = message.get("to", "everyone")
+	var own = seats.get(seat, {}).get("side", "")
+	return to == "everyone" or own == "" or to == own or seats.get(to, {}).get("side", "") == own
+
+
 # --- Host ------------------------------------------------------------------------------------------------
 
 ## What the engine says to the screens.

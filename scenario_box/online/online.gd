@@ -286,9 +286,9 @@ func may_go_on() -> bool:
 
 
 ## What the engine says. False if it isn't for the player at this computer.
-func pass_on(message: Dictionary, seat: String) -> bool:
+func pass_on(message: Dictionary, seat: String, seats: Dictionary) -> bool:
 	if not story.tells():
-		return true
+		return story.is_for_side(message, seats, seat)
 	story.pass_on(message)
 	return story.is_for(message, seat)
 

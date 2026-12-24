@@ -31,6 +31,8 @@ var _to_lend := []
 var _still := []
 var _clock := 0.0
 var _look := 0.0
+var _sprung := {}   # group that lay in wait and has opened fire -> until when the host doesn't hear of it again
+var _look_at_ambushes := 0.0
 var _fell := {}     # group of the host's side -> {known, quiet}: how many had fallen when the host last heard of it
 var _watch := 0.0
 var _turn := 0       # which group of the AI gets its aim looked at next
@@ -49,6 +51,8 @@ func begin() -> void:
 	_side = {}
 	_by_hand = {}
 	_fell = {}
+	_sprung = {}
+	_look_at_ambushes = 0.0
 	_watch = 0.0
 	_taken = {}
 	_clock = 0.0
@@ -297,6 +301,7 @@ func _find_id(n: String) -> void:
 func tick(seconds: float) -> void:
 	_clock += seconds
 	_watch_over()
+	_watch_ambushes()
 	if _of.is_empty() and _ai.is_empty() and _side.is_empty():
 		return
 	_look -= seconds
@@ -307,6 +312,22 @@ func tick(seconds: float) -> void:
 	for n in _of.keys():
 		_go_on(n, passed)
 	_lead_sides()
+
+
+# Whoever lies in wait opens fire by themselves. The host reads it once, and again only if they had been quiet for a while.
+func _watch_ambushes() -> void:
+	if _clock < _look_at_ambushes or not mode.is_inside():
+		return
+	_look_at_ambushes = _clock + LOOK
+	var now: Dictionary = mode.battle.ambushes()
+	for n in now:
+		if now[n]:
+			if _clock >= _sprung.get(n, -INF):
+				mode.told.emit({"m": "note", "who": [n], "text": "\"%s\" has opened fire from where it lay in wait" % _title(n)})
+			_sprung[n] = _clock + QUIET
+	for n in _sprung.keys():
+		if not now.has(n):
+			_sprung.erase(n)
 
 
 # The host's own team fights on while they are up here. One line when a group of it loses men, so that nobody dies unnoticed.
@@ -384,7 +405,8 @@ func _next(n: String) -> void:
 			return
 		_by_hand.erase(n)
 		if back == "player":
-			_do([{"owner": n, "to": "player"}])
+			var seat := _seat_needed(n, _about(n))
+			_do([{"owner": n, "to": "player"}.merged({"seat": seat} if seat != "" else {})])
 		elif back == "ai":
 			# It stays around the place where the host wanted it.
 			_do([{"owner": n, "to": "ai"}.merged({"place": last.place} if last.has("place") and last["do"] != "withdraw" else {})])
@@ -485,6 +507,15 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		"story": "does only what you say", "frozen": "frozen"}[to]] + ("" if whys.is_empty() else ". " + whys[0])}
 
 
+# Whom to name when a group goes to the players. "" if the scenario says whose it is, or that it is everybody's. Without a name the
+# checker refuses the others, such as those brought for the story, or a part of a group that the story leads.
+func _seat_needed(n: String, now: Dictionary) -> String:
+	var entry: Dictionary = mode.battle.scenario().groups[n]
+	if entry.has("seat") or entry.get("players", false) or mode.units == null or not mode.units.has_method("seat_for"):
+		return ""
+	return str(now.get("seat", "")) if str(now.get("seat", "")) != "" else mode.units.seat_for(_side_of(n))
+
+
 func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> String:
 	var now: Dictionary = _about(n)
 	if now.get("is") != "here":
@@ -496,10 +527,9 @@ func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> 
 			return "Nobody plays on the side of \"%s\"." % _title(n)
 		if seat != "" and mode.battle.scenario().seats[seat].side != _side_of(n):
 			return "\"%s\" is on another side than this player." % _title(n)
-		# Neither somebody's nor everybody's in the scenario, such as a part of a group that the story leads. So it becomes somebody's.
+		if seat == "":
+			seat = _seat_needed(n, now)
 		var entry: Dictionary = mode.battle.scenario().groups[n]
-		if seat == "" and not entry.has("seat") and not entry.get("players", false) and mode.units != null and mode.units.has_method("seat_for"):
-			seat = str(now.get("seat", "")) if str(now.get("seat", "")) != "" else mode.units.seat_for(_side_of(n))
 		# Said again if it was switched on during the battle: the checker knows only what is written and what stands in the steps.
 		if seat == "" and entry.get("seat", "") == "" and not entry.get("players") is bool or now.players is bool and not now.players:
 			steps.append({"may_lead": n, "on": true})
@@ -570,7 +600,8 @@ func _give_all_back() -> void:
 		if _taken[n].has("players"):
 			steps.append({"may_lead": n, "on": true})
 		if _taken[n].has("owner") and now.owner != "player":
-			steps.append({"owner": n, "to": "player"})
+			var seat := _seat_needed(n, now)
+			steps.append({"owner": n, "to": "player"}.merged({"seat": seat} if seat != "" else {}))
 		if not steps.is_empty():
 			_do(steps)
 	_taken = {}
@@ -761,8 +792,8 @@ func about(n: String) -> Dictionary:
 		order = {"do": "arrive"}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else "On the way in. Hold Shift to say what they do afterwards",
-		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else mode.units.about_the_ride(n) + ". Hold Shift to order what comes afterwards",
+		"aim": _ai[n].at.duplicate() if ai_by == "side" else [], "sprung": mode.battle.has_sprung(n)}
 
 
 # Whether players may choose it: what the box says, or else whether it is theirs. A group on loan still is.
@@ -803,7 +834,10 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 	if now.owner == "player":
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
-		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
+		if now.holds.get("quiet") != true:
+			return "Is where it was told to stay"
+		return "Has opened fire from where it lay in wait. Men in cover hide again once it's quiet" if mode.battle.has_sprung(n) \
+			else "Lies in wait and holds its fire until an enemy is close"
 	var ride: String = mode.units.about_the_ride(n) if mode.units != null and mode.units.has_method("about_the_ride") else ""
 	if ride != "":
 		return ride

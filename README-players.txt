@@ -4,8 +4,9 @@ The Scenario Box 0.1.0 for Defilade
 Play, build and share scenarios and campaigns.
 An unofficial community project, not made by the developer of Defilade.
 
-THIS IS A TEST VERSION. It isn't finished and not published. If you got it from somewhere other than
-https://github.com/NotInTheBand/The-Scenario-Box, it isn't from us.
+THIS IS AN EARLY VERSION. Some of it was only tried outside the game so far, above all playing together.
+If you got it from somewhere other than https://github.com/NotInTheBand/The-Scenario-Box or a page that is linked there,
+it isn't from us.
 
 
 Install

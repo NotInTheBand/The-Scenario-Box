@@ -111,6 +111,8 @@ class Facts:
 	func inside(n, place): return places.get(n + " " + place, 0)
 	func side_inside(n, place): return places.get(n + " " + place, 0)
 	func person(n): return people.get(n, "well")
+	var brings := []
+	func may_yet_come(side: String) -> bool: return side in brings
 	func men(n: String, count: int): groups[n] = {"men": count, "vehicles": 0, "men_at_start": 10, "vehicles_at_start": 0}
 
 
@@ -513,6 +515,11 @@ func test_only_usual_sounds_are_loaded() -> void:
 	check(media.sound_from(good) != null, "and it is loaded")
 	check(media.why_no_sound(huge_tables()).contains("unusual way"), "3 KB that ask for gigabytes")
 	same(media.sound_from(huge_tables()), null, "are never handed on")
+	var long := PackedByteArray([5]) + "vorbis".to_ascii_buffer() + PackedByteArray([0, 0x42, 0x43, 0x56, 1, 0, 1, 0, 0, 1])
+	long.resize(400000)
+	var before := Time.get_ticks_msec()
+	check(media._why_no_head([PackedByteArray([3]) + "vorbis".to_ascii_buffer(), long] as Array[PackedByteArray]) != "", "tables far longer than usual")
+	check(Time.get_ticks_msec() - before < 100, "are refused without going through them")
 	check(media.why_no_sound(good.slice(0, good.size() - 9)).contains("damaged"), "a file that was cut off")
 	check(media.why_no_sound(good + good).contains("damaged"), "the same sound twice")
 	var other := good.duplicate()
@@ -1741,6 +1748,14 @@ func test_nobody_left() -> void:
 	p.run(5)
 	p.f.men("us", 1)
 	check(not p.run(30).e.ended(), "a medic helped somebody up")
+	p = play({})
+	p.f.brings = ["west"]
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(60).e.ended(), "the host above can still bring somebody")
+	p.f.brings = []
+	check(not p.run(9).e.ended(), "and then ten seconds as always")
+	same(p.run(4).shown("end").map(func(m): return m.ending), ["lost"], "nobody came")
 
 
 func test_men_the_story_leads_keep_nobody_in_the_battle() -> void:

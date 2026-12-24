@@ -294,6 +294,16 @@ func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 	return map_data.is_hit(thing[1], thing[2], p, room)
 
 
+## Beside the map. False as long as nobody knows how large it is.
+func is_outside(p: Vector2) -> bool:
+	var map: Variant = edits.scenario.get("map")
+	if not map is Dictionary:
+		return false
+	# A survey of the map that was here before says nothing about this one.
+	var half: float = map_data.half_of(map, survey if survey.get("code") == map.get("code") else {})
+	return half > 0.0 and maxf(absf(p.x), absf(p.y)) >= half
+
+
 func house_at(p: Vector2) -> Dictionary:
 	for house in survey.get("houses", []):
 		if map_data.footprint(house).grow(2.0).has_point(p):

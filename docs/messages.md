@@ -19,7 +19,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 1. A message is a Dictionary that survives JSON: text, whole and decimal numbers, true or false, lists, Dictionaries. No objects, no `Vector3`. JSON turns `2` into `2.0`, so read numbers with `int()` where they count something.
 2. `"m"` says which message it is. `"t"` is battle time in seconds, on everything the engine sends.
 3. Things are named as in the scenario file: `"group": "column"`. Everyone has the pack, so **words aren't sent**. A text is the entry from the file, such as `"@bridge.title"`, and each computer looks it up in its own language.
-4. `"to"`, on what the screens get, says who sees it: `"everyone"`, a side or a seat. The game layer sends it only there. (The checker refuses a seat and a side with the same name.)
+4. `"to"`, on what the screens get, says who sees it: `"everyone"`, a side or a seat. The game layer sends it only there. Whoever plays alone has every seat of their side, so they get everything except what is only for the other side. (The checker refuses a seat and a side with the same name.)
 5. Whoever gets a message it doesn't know leaves it out and logs that once. New messages and new entries may be added. Changing what one means raises the version.
 6. What comes from another computer is checked by the host. It fills in `"seat"` itself and never believes the sender.
 

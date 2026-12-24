@@ -466,16 +466,25 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var made := []
 	var why := ""
 	var good := 0
-	for done in _one_by_one(step.actions):
+	var rest := []                    # what may work in a moment, and what builds on it
+	var answers := _one_by_one(step.actions)
+	for i in answers.size():
+		var done: Dictionary = answers[i]
+		if not done.ok and (done.get("later", false) or not rest.is_empty()):
+			rest.append(step.actions[i])
 		if done.ok:
 			good += 1
 			made.append_array(done.get("made", []))
 			if done.get("undo") is Array:
 				turned = done.undo + turned
 		else:
-			why = done.why            # the battle went on, and some of it may be gone
+			why = done.why if why == "" else why      # the battle went on, and some of it may be gone
 	_busy = false
 	_next_picture = 0.0
+	if not rest.is_empty() and not step.get("tried", false):
+		from.append({"text": step.text, "actions": rest, "tried": true})
+		if good == 0:
+			return _no("%s Make room and try it again." % why)
 	if good == 0:
 		return _no("That can't be taken back any more. " + why if is_same(from, _back) else why)
 	if not turned.is_empty():

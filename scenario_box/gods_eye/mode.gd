@@ -12,7 +12,7 @@ const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
-const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "view": "game/live_view.gd"}
+const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
 const FOR_VIEW := ["chosen", "hold", "drop", "go", "keys"]
 
@@ -25,6 +25,9 @@ var units
 var control
 var story
 var rights
+var skirmish                              # a normal skirmish that the Box didn't start
+var api                                   # DefiladeSE's
+var key := func() -> String: return ""   # the key that leads here
 var keep                                  # writes down what the host built, and says what they did
 var own_side := func() -> String: return ""   # the side the host leads
 var settings: RefCounted
@@ -46,6 +49,7 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _touched := {}                        # groups the host changed by hand meanwhile
 
@@ -68,7 +72,10 @@ func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool
 		if part is Node:
 			add_child(part)
 		if part.has_method("setup"):
-			part.setup(self)
+			if n == "skirmish":
+				part.setup(self, api)
+			else:
+				part.setup(self)
 	if view != null and view.has_signal("said"):
 		view.said.connect(_view_said)
 	battle.told.connect(_battle_told)
@@ -95,6 +102,10 @@ func engine():
 func _battle_ticked(time: float) -> void:
 	var passed := time - _ticked
 	_ticked = time
+	if _hint and time >= 3.0:
+		_hint = false
+		if not _open and _rights().on:
+			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
 
@@ -105,9 +116,15 @@ func is_open() -> bool:
 	return _open
 
 
+## Whether there is a battle in which the key means something.
+func is_near() -> bool:
+	return _open or battle.is_ == battle.Is.RUNNING or battle.is_ == battle.Is.IDLE and skirmish != null and skirmish.is_here()
+
+
 ## Why it can't be opened now, in words for the player. "" if it can.
 func why_not() -> String:
-	if battle.is_ != battle.Is.RUNNING:
+	var foreign: bool = battle.is_ == battle.Is.IDLE and skirmish != null and skirmish.is_here()
+	if battle.is_ != battle.Is.RUNNING and not foreign:
 		return "Gods Eye View works once the battle has begun."
 	_allowed = _rights()
 	return "" if _allowed.on else str(_allowed.get("why", "Gods Eye View isn't allowed in this battle."))
@@ -117,6 +134,8 @@ func open() -> String:
 	if _open:
 		return ""
 	var why := why_not()
+	if why == "" and battle.is_ == battle.Is.IDLE:
+		why = battle.adopt()          # a skirmish. From now on it's a battle like ours, only without a story
 	if why != "":
 		return why
 	_look_for_missing()
@@ -170,9 +189,9 @@ func let_go() -> void:
 # A battle that is over, or begins anew, leaves nothing to take back.
 func _battle_told(message: Dictionary) -> void:
 	match message.get("m"):
-		"end", "left", "problem":
+		"end", "left", "problem", "released":
 			close("The battle is over." if message.m == "end" else "")
-		"ready":
+		"ready", "adopted":
 			close()
 			_back = []
 			_forth = []
@@ -180,6 +199,7 @@ func _battle_told(message: Dictionary) -> void:
 			_count = 0
 			used = false
 			_ticked = 0.0
+			_hint = message.m == "ready"
 			_look_for_missing()
 			for part in [units, control, story, keep]:
 				if part != null and part.has_method("begin"):
@@ -257,18 +277,13 @@ func act(action: Dictionary) -> Dictionary:
 	var done := _many(action) if action.a == "many" else _one(action)
 	_busy = false
 	_keep(done, _back)
-	if done.ok:
+	if done.ok or done.get("partly", false):
 		_forth = []
-		_note(action, done)
-	elif done.get("partly", false):
-		var worked := action.duplicate()
-		worked.actions = action.actions.slice(0, done.good)
-		_note(worked, done)
+		_diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done)
 	return done
 
 
-# For the diary and a scenario made of it: each step once and as a whole, and none that was taken back.
-func _note(action: Dictionary, done: Dictionary) -> void:
+func _diary(action: Dictionary, done: Dictionary) -> void:
 	if keep != null and not off.has("keep"):
 		keep.did(action, done, battle.time())
 
@@ -329,21 +344,15 @@ func _keep(done: Dictionary, where: Array) -> void:
 
 
 func undo() -> Dictionary:
-	var done := _take_back(_back, _forth, "Taken back: %s")
-	if done.ok:
-		_note({"a": "undo"}, done)
-	return done
+	return _take_back(_back, _forth, "Taken back: %s", "undo")
 
 
 func redo() -> Dictionary:
-	var done := _take_back(_forth, _back, "Done again: %s")
-	if done.ok:
-		_note({"a": "redo"}, done)
-	return done
+	return _take_back(_forth, _back, "Done again: %s", "redo")
 
 
 # What takes something back is made of the same actions, and says itself how it is taken back in turn.
-func _take_back(from: Array, to: Array, say: String) -> Dictionary:
+func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionary:
 	if not _open or _busy:
 		return _no("Gods Eye View isn't open.")
 	if from.is_empty():
@@ -374,7 +383,9 @@ func _take_back(from: Array, to: Array, say: String) -> Dictionary:
 	if not turned.is_empty():
 		to.append({"text": step.text, "actions": turned})
 	_log.append({"t": battle.time(), "text": say % step.text})
-	return {"ok": true, "why": why, "made": made, "text": say % step.text}
+	var all := {"ok": true, "why": why, "text": say % step.text, "made": made}
+	_diary({"a": which}, all)
+	return all
 
 
 func _time(paused: bool) -> Dictionary:

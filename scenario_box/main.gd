@@ -187,6 +187,8 @@ func _add_eye() -> void:
 	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not api.is_online_mp()
 	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {}).get("side", "")
 	eye.settings = settings
+	eye.api = api
+	eye.key = _eye_key
 	add_child(eye)
 	if not eye.setup(_part, battle, words_list):
 		eye.queue_free()
@@ -203,11 +205,27 @@ func _add_eye() -> void:
 	eye.told.connect(eye_screen.show_message)
 
 
+# The key the player chose, or else the first one that no other mod has asked DefiladeSE for.
+func _eye_key() -> String:
+	var chosen: String = settings.value("eye_key")
+	if chosen != "auto":
+		return chosen
+	var taken := []
+	var all = api.get_se().get("registered_hotkeys")
+	for x in all if all is Array else []:
+		if x is Dictionary and x.get("mod_id") != api.mod_id:
+			taken.append(OS.get_keycode_string(int(x.get("keycode", 0))))
+	for n in ["F7", "F6", "Home", "Insert", "F10", "F5"]:
+		if not n in taken:
+			return n
+	return "F7"
+
+
 # Before the game hears of the key, but not while somebody writes.
 func _input(event: InputEvent) -> void:
-	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or battle.is_ != battle.Is.RUNNING:
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near():
 		return
-	if OS.get_keycode_string(event.keycode) != settings.value("eye_key") or battle.field.pause_menu_is_open() or _playing.has("guest"):
+	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
 		return
 	get_viewport().set_input_as_handled()
 	eye.toggle()
@@ -482,6 +500,18 @@ func _start(message: Dictionary) -> void:
 
 
 func _told(message: Dictionary) -> void:
+	# A skirmish that Gods Eye View took over. Only the screens for messages come up: there is no story, no page and no progress.
+	if message.m == "adopted":
+		_playing = {"pack": "", "scenario": "skirmish", "seat": "host", "skirmish": true}
+		return screens.begin_scenario({"pack": "", "scenario": "skirmish", "data": battle.scenario(), "people": {}, "seat": "host", "alone": true, "host": true,
+			"testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
+	if message.m == "released":
+		_playing = {}
+		return screens.end_scenario()
+	if _playing.has("skirmish"):
+		if message.m != "paused":
+			screens.show(message)
+		return
 	# A try from the editor is no progress.
 	if message.m == "ready" and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)

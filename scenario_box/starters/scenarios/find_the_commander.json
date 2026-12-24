@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Find the commander",
+  "about": "A hunt for one man. If his guards notice you too early, he leaves.",
+  "minutes": 10,
+  "note": "Shows somebody with a name, guards who notice things, and a switch that remembers it.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" },
+    "varga": {
+      "name": "Cdr. Varga",
+      "side": "east",
+      "soldier": true,
+      "skill": "veteran",
+      "leader": true,
+      "sign": "when_noticed",
+      "if_dead": "nobody"
+    }
+  },
+  "places": {
+    "start": { "name": "Start", "at": [-340, 0], "radius": 30 },
+    "camp": { "name": "Camp", "at": [0, 0], "radius": 45 },
+    "way_out": { "name": "His way out", "at": [340, 40], "radius": 40 },
+    "reserve_side": { "name": "Reserve", "at": [160, -270], "radius": 30 },
+    "round": { "name": "The guards' round", "path": [[-110, -90], [-130, 0], [-110, 90]] }
+  },
+  "groups": {
+    "squad": {
+      "name": "Your squad",
+      "side": "west",
+      "units": ["rifles", "snipers"],
+      "at": "start",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "staff": {
+      "name": "Varga and his men",
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "camp",
+      "people": ["varga"],
+      "owner": "story",
+      "order": { "do": "hold", "place": "camp" }
+    },
+    "guards": {
+      "name": "Guards",
+      "side": "east",
+      "units": ["rifles:4"],
+      "at": [-110, -90],
+      "owner": "story",
+      "order": { "do": "patrol", "along": "round" }
+    },
+    "reserve": {
+      "name": "Reserve",
+      "side": "east",
+      "units": ["rifles"],
+      "at": "reserve_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "camp" }
+    }
+  },
+  "values": { "alarm": { "type": "switch", "start": false } },
+  "goals": { "stop_varga": { "do": "story", "text": "Stop Commander Varga" } },
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [{ "who": "base", "say": "Varga is in that camp. If he hears you coming, he'll be gone.", "by": "radio" }]
+    },
+    "alarm": {
+      "kind": "battle",
+      "lines": [{ "who": "sergeant", "say": "They've seen us! He'll run, cut him off!", "by": "shout" }]
+    },
+    "varga_dead": {
+      "kind": "story",
+      "lines": [
+        { "who": "sergeant", "say": "It's him. It's over.", "by": "radio" },
+        { "who": "base", "say": "Good work. Come home.", "by": "radio" }
+      ]
+    }
+  },
+  "events": {
+    "opening": { "name": "Opening", "when": { "after": "0:03" }, "do": [{ "talk": "opening" }] },
+    "noticed": {
+      "name": "The guards notice somebody",
+      "when": { "any": [{ "notices": "guards" }, { "shot_at": "guards" }, { "shot_at": "staff" }] },
+      "stays_true": "0:03",
+      "do": [{ "set": "alarm", "to": true }]
+    },
+    "alarm": {
+      "name": "Alarm",
+      "note": "Change the wait: that is the time the player has before he leaves.",
+      "when": { "value": "alarm" },
+      "do": [
+        { "talk": "alarm", "meanwhile": true },
+        { "send": "reserve" },
+        { "wait": "1:00" },
+        { "order": "staff", "do": "withdraw", "place": "way_out" }
+      ]
+    },
+    "escaped": {
+      "name": "He got away",
+      "when": { "enters": "way_out", "who": "varga" },
+      "do": [{ "fail": "stop_varga" }, { "end": "lost", "why": "Varga got away." }]
+    },
+    "varga_dead": { "name": "Varga is dead", "when": { "dead": "varga" }, "do": [{ "finish": "stop_varga" }, { "talk": "varga_dead" }] }
+  }
+}

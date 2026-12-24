@@ -6,8 +6,34 @@
   "minutes": 15,
   "tried_with": [],
   "needs": [],
-  "note": "The map isn't chosen yet. It needs a farm in the middle, open ground to the east, and roads to the south and the west. Positions here assume that x grows to the east and z to the south. Set them again on the real map.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Comes after The Sallow Bridge, but can be played on its own. The land is drawn, so the map code only gives its season and size. x grows to the east and z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BF",
+    "game": "0.1.261",
+    "buildings": {
+      "farmhouse": { "kind": "farm", "at": [16, -18], "size": [11, 9], "facing": 180 },
+      "big_barn": { "kind": "barn", "at": [-26, -20], "size": [12, 7.5], "facing": 180 },
+      "small_barn": { "kind": "barn", "at": [26, 14], "size": [11, 7], "facing": 270 }
+    },
+    "country": {
+      "towns": { "hamlet": { "kind": "town", "at": [-310, -270], "radius": 50, "name": "Lower Sallow", "seed": 6 } },
+      "roads": {
+        "main_road": { "points": [[-620, 0], [-310, 0], [-150, 0], [-20, 2], [5, 60], [15, 220], [30, 400], [34, 620]] },
+        "hamlet_road": { "points": [[-310, -270], [-310, 0]] },
+        "cross_road": { "points": [[-310, 0], [-326, 260], [-330, 620]] }
+      },
+      "rivers": {},
+      "woods": {
+        "north_east_wood": { "outline": [[300, -300], [420, -310], [430, -200], [310, -190]], "density": 70 },
+        "south_east_wood": { "outline": [[110, 210], [250, 200], [260, 310], [120, 320]], "density": 70 },
+        "south_west_wood": { "outline": [[-190, 90], [-80, 96], [-84, 200], [-180, 210]], "density": 70 },
+        "north_wood": { "outline": [[-140, -240], [20, -250], [30, -150], [-130, -140]], "density": 70 },
+        "west_wood": { "outline": [[-500, 110], [-390, 120], [-400, 220], [-490, 230]], "density": 60 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-420, 0], "side": "west" }, "east_start": { "at": [32, 480], "side": "east" } }
+    }
+  },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "places": {
@@ -28,8 +54,9 @@
   "groups": {
     "rifles_east": { "side": "west", "units": ["rifles"], "at": "farm_east", "people": ["reyk"], "seat": "platoon" },
     "rifles_south": { "side": "west", "units": ["rifles"], "at": "farm_south", "seat": "platoon" },
-    "gunners": { "side": "west", "units": ["mg"], "at": "farm_east", "seat": "platoon" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "farm_east", "seat": "platoon", "people": ["lind"] },
     "rockets": { "side": "west", "units": ["at"], "at": "farm", "seat": "platoon" },
+    "sappers": { "side": "west", "units": ["engineers:6"], "at": "yard", "people": ["sima"], "seat": "platoon", "waits": true },
     "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "yard", "owner": "frozen" },
     "scouts": {
       "side": "east",
@@ -59,6 +86,7 @@
       "waits": true,
       "order": { "do": "attack", "place": "farm" }
     },
+    "armour": { "side": "east", "units": ["ifv"], "at": "east_start", "waits": true, "order": { "do": "attack", "place": "farm" } },
     "cut_off": {
       "side": "east",
       "units": ["rifles", "mg"],
@@ -80,14 +108,7 @@
     "stop_south": { "do": "destroy", "group": "false_column", "waits": true, "optional": true, "text": "@goal.south_road" },
     "last_four": { "do": "story", "waits": true, "optional": true, "text": "@goal.last_four" },
     "clear_crossroads": { "do": "destroy", "group": "cut_off", "waits": true, "text": "@goal.crossroads" },
-    "trucks_out": {
-      "do": "reach",
-      "group": "trucks",
-      "place": "west_exit",
-      "share": "half",
-      "waits": true,
-      "text": "@goal.trucks_out"
-    }
+    "trucks_out": { "do": "reach", "group": "trucks", "place": "west_exit", "share": "half", "waits": true, "text": "@goal.trucks_out" }
   },
   "ends_by": "events",
   "wiped_out": "goes_on",
@@ -99,6 +120,9 @@
   "briefing": [
     { "say": "@brief.1", "who": "voss", "look": "yard" },
     { "say": "@brief.2", "who": "voss", "look": "farm_east" },
+    { "say": "@brief.name", "who": "voss" },
+    { "say": "@brief.sima", "who": "reyk", "if": { "value": "engineers" } },
+    { "say": "@brief.open", "who": "voss", "if": { "value": "bridge_blown", "equals": false } },
     { "draw": "circle", "at": "farm_east", "ink": "red", "text": "@brief.field" }
   ],
   "talks": {
@@ -197,9 +221,12 @@
         { "who": "voss", "say": "@home_without.1", "by": "radio" },
         { "who": "reyk", "say": "@home_without.2", "by": "radio" }
       ]
-    }
+    },
+    "armour": { "kind": "battle", "lines": [{ "who": "lind", "say": "@armour.1", "by": "radio" }] },
+    "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@reyk_down.1", "by": "radio" }] }
   },
   "events": {
+    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
       "when": { "after": "0:03" },
       "do": [{ "card": "@last_truck.title", "sub": "@last_truck.time" }, { "talk": "opening" }]
@@ -250,6 +277,17 @@
       "when": { "value": "leaving" },
       "do": [{ "send": "last_wave" }, { "talk": "we_go" }, { "set": "trucks_go", "to": true }]
     },
+    "armour_comes": {
+      "when": { "all": [{ "any": [{ "value": "waiting" }, { "value": "leaving" }] }, { "not": { "value": "bridge_blown" } }] },
+      "note": "Only if the bridge was left standing in the first mission",
+      "do": [
+        { "wait": "0:25" },
+        { "send": "armour" },
+        { "talk": "armour" },
+        { "wait": "1:00" },
+        { "owner": "armour", "to": "ai", "place": "farm" }
+      ]
+    },
     "trucks_roll": {
       "when": { "value": "trucks_go" },
       "do": [
@@ -294,7 +332,13 @@
           { "vehicles": "trucks", "at_least": 3 }
         ]
       },
-      "do": [{ "finish": "trucks_out" }, { "talk": "home_all" }, { "end": "everyone" }]
+      "do": [
+        { "finish": "trucks_out" },
+        { "talk": "home_all" },
+        { "set": "doctor", "to": "with_us" },
+        { "set": "trucks", "to": "=vehicles(\"trucks\")" },
+        { "end": "everyone" }
+      ]
     },
     "home_truck_lost": {
       "when": {
@@ -304,11 +348,23 @@
           { "not": { "vehicles": "trucks", "at_least": 3 } }
         ]
       },
-      "do": [{ "finish": "trucks_out" }, { "talk": "home_all_fewer" }, { "end": "not_every_truck" }]
+      "do": [
+        { "finish": "trucks_out" },
+        { "talk": "home_all_fewer" },
+        { "set": "doctor", "to": "with_us" },
+        { "set": "trucks", "to": "=vehicles(\"trucks\")" },
+        { "end": "not_every_truck" }
+      ]
     },
     "home_without_them": {
       "when": { "all": [{ "enters": "west_exit", "who": "trucks", "share": "half" }, { "value": "leaving" }] },
-      "do": [{ "finish": "trucks_out" }, { "talk": "home_without" }, { "end": "without_them" }]
+      "do": [
+        { "finish": "trucks_out" },
+        { "talk": "home_without" },
+        { "set": "doctor", "to": "left" },
+        { "set": "trucks", "to": "=vehicles(\"trucks\")" },
+        { "end": "without_them" }
+      ]
     },
     "farm_lost": {
       "when": { "all": [{ "holds": "farm", "side": "east" }, { "not": { "value": "trucks_go" } }] },
@@ -326,11 +382,13 @@
           { "gone": "rifles_south" },
           { "gone": "gunners" },
           { "gone": "rockets" },
+          { "any": [{ "not": { "value": "engineers" } }, { "gone": "sappers" }] },
           { "not": { "value": "road_open" } }
         ]
       },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@end.platoon_lost" }]
-    }
+    },
+    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

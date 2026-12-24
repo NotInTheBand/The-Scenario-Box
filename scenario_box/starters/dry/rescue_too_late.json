@@ -1,0 +1,8 @@
+{
+  "scenario": "bring_them_home",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "2:00", "kill": "stranded" }],
+  "expect": { "ending": "lost", "ran": ["all_dead"] }
+}

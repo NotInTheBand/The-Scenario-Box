@@ -1,0 +1,8 @@
+{
+  "scenario": "find_the_commander",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "3:00", "die": "varga" }],
+  "expect": { "ending": "won", "never": ["alarm", "escaped"] }
+}

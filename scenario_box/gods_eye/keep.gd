@@ -648,6 +648,8 @@ static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words
 		else:
 			made.events[n].erase("off")
 			_shift(made.events[n].get("when"), state)
+			if e.get("runs", 0) > 0:
+				_go_on_repeating(made.events[n], e, n, state)
 	for run in state.get("waiting", []):
 		var steps = made.get("events", {}).get(run.event, {}).get("do")
 		if steps is Array and int(run.next) < steps.size():
@@ -696,11 +698,36 @@ static func _shift(when, state: Dictionary) -> void:
 			return                       # it counts from something that is still to come
 		from = e.last
 		when.erase("since")
-	var parts: PackedStringArray = when.after.split(":")
+	when.after = time_text(maxf(1.0, from + _seconds(when.after) - state.get("time", 0.0)))
+
+
+# What has happened counts towards "three times", and what comes by the clock alone waits for its next time. Its run under
+# way becomes an event of its own (`waiting`), so it would come twice otherwise.
+static func _go_on_repeating(event: Dictionary, e: Dictionary, n: String, state: Dictionary) -> void:
+	event["repeat"] = event.repeat.duplicate()
+	if event.repeat.has("most"):
+		if int(event.repeat.most) <= int(e.runs):
+			event["off"] = true
+			return
+		event.repeat.most = int(event.repeat.most) - int(e.runs)
+	if not event.get("when") is Dictionary or event.when.keys() != ["after"] or not event.repeat.get("rest") is String or not e.has("last"):
+		return
+	var next: float = float(e.last) + _seconds(event.repeat.rest) - state.get("time", 0.0)
+	for run in state.get("waiting", []):
+		if run.event == n and event.get("do") is Array:
+			var through: float = run.left
+			for step in event["do"].slice(int(run.next)):
+				if step is Dictionary and step.get("wait") is String:
+					through += _seconds(step.wait)
+			next = maxf(next, through)
+	event.when = {"after": time_text(maxf(_seconds(event.when.after), next))}
+
+
+static func _seconds(time: String) -> int:
 	var seconds := 0
-	for x in parts:
+	for x in time.split(":"):
 		seconds = seconds * 60 + int(x)
-	when.after = time_text(maxf(1.0, from + seconds - state.get("time", 0.0)))
+	return seconds
 
 
 # How many men a unit has and whether it is a vehicle, also for a type of the scenario's own, which is made from another.

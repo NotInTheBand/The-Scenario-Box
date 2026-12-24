@@ -204,7 +204,7 @@ func _put_down(m: Dictionary) -> void:
 		var who := names(m.get("who"))
 		if who.is_empty() or int(picture.get("groups", {}).get(who[0], {}).get("vehicles", 0)) == 0:
 			return note.emit(kit.look.say("eye.need_vehicle"))
-		action = _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
+		action = {"a": "board", "who": held.who.duplicate(), "vehicle": who[0]} if held.get("now", false) else _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
 	elif not at is Array:
 		return                         # past the edge of the map
 	elif held.get("a") == "order":
@@ -222,6 +222,8 @@ func _put_down(m: Dictionary) -> void:
 		action = held.merged({"at": at}, true)
 		if held.get("a") == "place" and m.has("facing"):
 			action["facing"] = m.facing       # the mouse was pulled that way before it was let go
+		if action.has("rides"):
+			action = {"a": "arrive", "units": held.units, "side": held.side, "owner": held.owner, "at": at}
 	# The hand is empty before anybody answers, because whoever is brought in is chosen then.
 	if not shift:
 		take({})

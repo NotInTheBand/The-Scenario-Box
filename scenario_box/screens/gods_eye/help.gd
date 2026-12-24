@@ -3,7 +3,7 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "hide", "pause", "enter", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "hide", "pause", "enter", "back"]
 
 var kit: RefCounted
 
@@ -100,6 +100,9 @@ class First extends PanelContainer:
 		if not _did.has(step):
 			_did[step] = true
 			_build()
+			# The last step is only a word about the key. Whoever has done the others doesn't need this box any more.
+			if nearly() and not _did.has("back"):
+				get_tree().create_timer(8.0 * kit.look.pace).timeout.connect(func() -> void: done.emit())
 
 	func _build() -> void:
 		var look: RefCounted = kit.look

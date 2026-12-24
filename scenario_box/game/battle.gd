@@ -18,6 +18,8 @@ const NEAR := 30.0               # radius of a place that names none, and how ne
 const APART := 14.0              # metres between the units of a group when they are placed
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
 const FIGHT := 200.0
+const LONG_FIGHT := 240.0        # and with somebody near, it is stuck after this long. Every order has to end some time
+const HALTED := 30.0             # an attack that has gained no ground for this long goes on man by man
 const MOST_STEP := 0.25          # the engine never gets a longer step
 const AWAY := 15.0               # a place that moves is followed when it is this far from where the group was sent
 const FOLLOW := 3.0              # and at most this often
@@ -25,6 +27,7 @@ const PRESS := 12.0              # an attack that came to a halt goes on after t
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
+const GUNS := 3.0                # so often whoever holds a place looks for a gun there that nobody has
 const LISTEN := 0.25             # a group is asked this often whether a player gave it an order
 const LISTENING := 100           # microseconds for that in one tick
 const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
@@ -73,6 +76,7 @@ var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
+var _gunners := {}               # group -> {"at", "radius", "next"}: who holds a place and mans the guns there
 var _last_steps := {}            # group -> {"at", "left", "since"}: there as far as the story is concerned, and still going to the exact point
 var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
@@ -95,6 +99,7 @@ var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
 var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
+var _keys                        # aside.gd: the game's own keys rest while the briefing is read
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
 
 
@@ -112,8 +117,10 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var supplies_script = load_part.call("game/supplies.gd")
 	var reins_script = load_part.call("game/reins.gd")
 	var saves_script = load_part.call("format/saves.gd")
-	if not [field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
+	var keys_script = load_part.call("game/aside.gd")
+	if not [keys_script, field_script, war_script, land_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
 		return false
+	_keys = keys_script.new()
 	saves = saves_script.new()
 	saves.load_part = load_part
 	field = field_script.new()
@@ -391,6 +398,9 @@ func _set_up(run: int) -> void:
 	_seats = []
 	if not short.is_empty():
 		log_line.emit("Not everyone found room: " + ", ".join(short))
+	# The game hears a key before our screens do, and asks for some in every frame. Its camera would move behind the briefing.
+	if not _start.has("others"):
+		_keys.begin_hands(field)
 	is_ = Is.READY
 	told.emit({"m": "ready"})
 
@@ -400,6 +410,7 @@ func _forget_all() -> void:
 	_groups = {}
 	_orders = {}
 	_last_steps = {}
+	_gunners = {}
 	_shells = []
 	_booms = [0.0, 0]
 	_people = {}
@@ -457,11 +468,13 @@ func picture() -> Array:
 
 
 func _begin() -> void:
+	_keys.end()
 	if not field.begin():
 		await _give_up("The battle couldn't be started.")
 		return
 	_begun = true
-	_clock = field.clock()
+	_clock = 0.0
+	field.set_clock(_clock)
 	is_ = Is.RUNNING
 	if _level_lost:
 		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
@@ -763,7 +776,8 @@ func adopt() -> String:
 	_engine.setup(_s, self, {"seed": randi() % 1000000, "seats": {"host": "player"}, "host": "host"})
 	_adopted = true
 	field.wipe(&"scenario_group")          # of a scenario in which this battle was saved, if its story didn't come along
-	_clock = field.clock()
+	_clock = 0.0
+	field.set_clock(_clock)
 	is_ = Is.RUNNING
 	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
 	_engine.tick(0.0)
@@ -796,6 +810,7 @@ func release() -> void:
 	_groups = {}
 	_orders = {}
 	_last_steps = {}
+	_gunners = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE
@@ -1130,10 +1145,14 @@ func _take_over(story: Dictionary) -> String:
 	for n in story.groups:
 		_groups[n].merge(story.groups[n], true)
 		_groups[n].general = field.general_of(n)
-	_clock = minf(story.clock, field.clock())
+	_clock = story.clock
+	field.set_clock(_clock)
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
+	for n in _orders:
+		if not _orders[n].get("gained") is float:        # older saves don't have it
+			_orders[n]["gained"] = _clock
 	var last_steps = story.get("last_steps")
 	if last_steps is Dictionary:         # older saves don't have it
 		for n in last_steps:
@@ -1239,9 +1258,6 @@ func _process(seconds: float) -> void:
 		if _paused and _note_in == 0.0 and is_ == Is.RUNNING:
 			_note_story()
 	var now: float = field.clock()
-	if now < _clock:           # somebody began this battle anew through the game's own menu
-		_gone()
-		return
 	var passed := now - _clock
 	_clock = now
 	if passed <= 0.0 or is_ == Is.OVER:
@@ -1389,6 +1405,7 @@ func _player_spoke(n: String) -> void:
 func _taken(n: String) -> void:
 	var g: Dictionary = _groups[n]
 	_engine.hear({"m": "taken", "group": n})
+	_gunners.erase(n)            # who mans a gun is up to them now
 	_drop_order(n, "replaced")
 	if g.general != null:
 		field.leave_ai(g.general, _units(n))
@@ -1708,7 +1725,7 @@ func _order(n: String, message: Dictionary) -> void:
 	_drop_order(n, "replaced")
 	var what := str(message.get("do", ""))
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
-		"left": INF, "since": _clock, "again": false, "out_first": false, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
+		"left": INF, "since": _clock, "again": false, "out_first": false, "gained": _clock, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
 		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
 		"quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
@@ -1787,10 +1804,14 @@ func _give(n: String, o: Dictionary) -> void:
 
 func _drop_order(n: String, why: String) -> void:
 	_last_steps.erase(n)
+	if _gunners.erase(n):
+		field.leave_guns(_units(n))
 	_rise(n)
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
+		if o["do"] == "attack":
+			field.stop_pushing(_groups[n].men)
 		if not o.answered:
 			_failed(o.id, why, "")
 
@@ -1802,6 +1823,7 @@ func _follow_orders(passed: float) -> void:
 		types.keep()
 		_hand_over_late()
 		_let_them_finish()
+		_man_guns()
 		if _adopted:
 			for n in _groups:
 				field.keep_from_general(_units(n), _groups[n].owner != "ai")
@@ -1862,9 +1884,12 @@ func _follow(n: String, o: Dictionary) -> void:
 			o.way = [spot[0]]
 			o.given = _clock
 			o.since = _clock
+			o.gained = _clock
 			o.left = INF
 			o.stands = false
 			_rise(n)
+			if _gunners.erase(n):
+				field.leave_guns(_units(n))
 			_give(n, o)
 	if o.stands:
 		return
@@ -1882,18 +1907,34 @@ func _follow(n: String, o: Dictionary) -> void:
 			_begin_search(n, o)
 		elif o["do"] != "attack" or not _enemy_in(n, at, reach):
 			_arrive(n, o)
+		else:
+			_ask_if_stuck(n, o)
 		return
 	var left: float = field.flat(field.middle(on)).distance_to(field.flat(at))
-	if left < o.left - 5.0 or _enemy_near(n):
-		o.left = minf(o.left, left)
+	if left < o.left - 5.0:
+		o.left = left
 		o.since = _clock
-	elif _clock - o.since > STILL:
-		# Whoever follows somebody has long been there. They go on trying.
-		if o.again and not o.answered:
-			return _drop_order(n, "stuck")
-		o.again = true
-		o.since = _clock
-		_give(n, o)
+		o.gained = _clock
+		o.again = false
+	else:
+		_ask_if_stuck(n, o)
+
+
+# They have gained no ground. A fight may take its time, but not for ever, or the story would wait for them without end.
+# So they are told once more, and if that doesn't help either, the order has failed.
+func _ask_if_stuck(n: String, o: Dictionary) -> void:
+	if _clock - o.gained <= LONG_FIGHT:
+		if _enemy_near(n):
+			o.since = _clock
+		if _clock - o.since <= STILL:
+			return
+	# Whoever follows somebody has long been there. They go on trying.
+	if o.again and not o.answered:
+		return _drop_order(n, "stuck")
+	o.again = true
+	o.since = _clock
+	o.gained = _clock
+	_give(n, o)
 
 
 # The game drops some orders by itself, long before anybody is there.
@@ -1907,12 +1948,17 @@ func _press(n: String, o: Dictionary, at: Vector3, reach: float) -> void:
 		if owner_ != "player":
 			field.drive_on(_groups[n].vehicles, at, reach)
 	if o["do"] == "attack":
-		field.press(_groups[n].men, at, again, owner_ == "player")
+		var halted: bool = _clock - o.gained > HALTED
+		if field.press(_groups[n].men, at, again, owner_ == "player", halted, not _open_to_players(_groups[n])):
+			o.pressed = _clock       # the next one only when this storm is over
+	elif again and owner_ != "player":
+		field.walk_on(_groups[n].men, "WITHDRAW" if o["do"] == "withdraw" else "MOVE", at)
 
 
 func _next_leg(n: String, o: Dictionary, leg: int) -> void:
 	o.leg = leg
 	o.since = _clock
+	o.gained = _clock
 	o.left = INF
 	o.again = false
 	_give(n, o)
@@ -1952,9 +1998,13 @@ func _search(n: String, o: Dictionary, on: Array) -> bool:
 		return true
 	if o.until == INF:
 		return false
-	# Not everyone has to get to such a point. The ground may be in the way.
-	var near: bool = field.flat(field.middle(on)).distance_to(field.flat(o.way[o.leg])) < 10.0
-	if _clock - o.since > (PAUSE if near else PAUSE * 3.0):
+	# Not everyone has to get to such a point. The ground may be in the way. But whoever still comes nearer goes on.
+	var left: float = field.flat(field.middle(on)).distance_to(field.flat(o.way[o.leg]))
+	var near := left < 10.0
+	if left < o.left - 1.0 and (not near or o.left >= 10.0):
+		o.left = left
+		o.since = _clock
+	elif _clock - o.since > (PAUSE if near else PAUSE * 3.0):
 		_next_leg(n, o, (o.leg + 1) % o.way.size())
 	return true
 
@@ -1990,10 +2040,23 @@ func _stay(n: String, o: Dictionary) -> void:
 	if _groups[n].owner != "story":
 		return
 	field.stay(_units(n))
+	if o["do"] == "hold" and not o.quiet:
+		_gunners[n] = {"at": o.way[-1], "radius": o.radius, "next": _clock}
 	if o.quiet:
 		_groups[n].quiet = field.lie_in_wait(_units(n), true)
 		if not _groups[n].quiet:
 			log_line.emit("This version of the game can't let \"%s\" hold their fire. They hold the place all the same." % n)
+
+
+# Whoever holds a place mans the guns that stand there, also after a gunner has fallen. In a battle that was loaded, those
+# who stood at a gun still do, but nobody takes over from them.
+func _man_guns() -> void:
+	for n in _gunners.keys():
+		if not _groups.has(n) or _groups[n].owner != "story":
+			_gunners.erase(n)
+		elif _clock >= _gunners[n].next:
+			_gunners[n].next = _clock + GUNS
+			field.man_guns(_groups[n].men, _gunners[n].at, _gunners[n].radius)
 
 
 # Whoever was sent to a point counts as there from some way off. They still go all the way, and only then are told to stay.
@@ -2132,6 +2195,7 @@ func _all_left(then: String) -> void:
 	_groups = {}
 	_orders = {}
 	_last_steps = {}
+	_gunners = {}
 	_people = {}
 	_shells = []
 	is_ = Is.IDLE
@@ -2146,6 +2210,7 @@ func _all_left(then: String) -> void:
 
 
 func _let_go_of_engine() -> void:
+	_keys.end()
 	if _engine != null:
 		report = _engine.report()
 		_engine.let_go()

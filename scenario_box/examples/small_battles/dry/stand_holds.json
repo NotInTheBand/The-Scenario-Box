@@ -11,6 +11,6 @@
   "expect": {
     "ending": "won",
     "ran": ["third", "riflemen_kept"],
-    "never": ["half_the_riflemen", "hill_lost"]
+    "never": ["half_the_riflemen", "chapel_lost"]
   }
 }

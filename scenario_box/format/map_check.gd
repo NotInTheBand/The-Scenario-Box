@@ -85,6 +85,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_things_together()
 	_changes()
 	_places()
+	_groups()
 	_country()
 	_same_map()
 	if [_houses, _roads, _water, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
@@ -511,6 +512,16 @@ func _places() -> void:
 			if _outside(p):
 				_say("warning", "places." + str(n), "This place lies outside the map, which ends %d m from the middle." % _half, "places." + str(n), [p.x, p.y])
 				break
+
+
+# Where the map ends there is no ground. The checker looks at everything else about groups.
+func _groups() -> void:
+	if _half <= 0.0 or not _s.get("groups") is Dictionary:
+		return
+	for n in _s.groups:
+		var at: Variant = _s.groups[n].get("at") if _s.groups[n] is Dictionary else null
+		if _d.is_point(at) and _outside(_d.point(at)):
+			_say("warning", "groups." + str(n), "This group stands outside the map, which ends %d m from the middle." % _half, "groups." + str(n), at)
 
 
 # --- The land

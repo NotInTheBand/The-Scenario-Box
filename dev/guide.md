@@ -413,7 +413,7 @@ A group is one or more units that you name and order together. Every group has o
 - **Values in texts:** `"Wave {waves} of 5"` in `text/en.json` shows the number that `waves` has. For seconds, `{time_left:time}`.
 - **The player calls for something** (smoke, help, a pickup): an event with `{ "called": "@well.smoke" }` in `when`. It becomes a button. `repeat` with `rest` and `most` limits it. See the recipe "The player calls for help".
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
-- **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
+- **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It decides by itself how to fight. It goes for enemies it knows of first, and for the `place` only once there are none, so don't make an event wait for the AI to arrive while enemies are about. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
 - **To stop somebody on the way,** order `stop`, and `resume` when they may go on. They then take up the order from before, along a path from where they are. `hold` would count as an arrival, `stop` doesn't. See the recipe "Stop under fire".
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.

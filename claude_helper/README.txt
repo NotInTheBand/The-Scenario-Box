@@ -48,6 +48,6 @@ It is a small program for Node, and server.js is all of it, readable as text. It
 Box's folders and reads the answers there. It opens no connection and starts no other program. What the AI program looks
 at goes to its maker, like anything else you tell it. From a battle it hears no names, chat or Steam accounts of players.
 
-In a battle it was tried once in the real game, with a made-up program in place of an AI, and with none of these
-programs yet (December 2026).
+In a battle it was tried in the real game with a made-up program in place of an AI, and with none of these programs yet
+(December 2026).
 Licence: GPL 3.0. Source: https://github.com/NotInTheBand/The-Scenario-Box

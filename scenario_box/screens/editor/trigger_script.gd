@@ -342,7 +342,10 @@ func _take_over(mine_counts := false) -> bool:
 			else:
 				mission.put(id, mine[id])
 		if not gone.is_empty():
-			mission.remove(gone))
+			mission.remove(gone)
+		if _open == "":                            # the text of the whole mission also says what comes first
+			for part in ["values", "own_steps", "events"]:
+				sheet.desk.edits.sort_part(part, got[part].keys()))
 	_had = mine.keys()
 	_was = _entries()
 	_drafts.erase(_open)

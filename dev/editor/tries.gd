@@ -45,6 +45,7 @@ func run(part := "") -> void:
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
+	await _another_map()
 	if part == "":
 		await _second_half()
 
@@ -53,6 +54,7 @@ func _second_half() -> void:
 	await _mission()
 	await _first_steps()
 	await _next_and_play()
+	await _never_stuck()
 	await _views()
 	await _writing_a_script()
 	await _parts_of_a_trigger()
@@ -519,10 +521,13 @@ func _files() -> void:
 	ok("leaving asks about changes", w._sheet != null)
 	await escape()
 	ok("Esc stays", w._sheet == null and w._empty == null)
+	w.open_file(t.box.path_join("starters"), "take_the_village", true)
+	await t._wait(0.1)
+	ok("an example without a map opens as a copy, and asks for one", w._picker != null and not w.files.is_mine())
+	await escape()
 	w.open_file(t.editor.examples[1], "cold_engine", true)
 	await t._wait(0.1)
-	ok("an example opens as a copy, and asks for a map", w._picker != null and not w.files.is_mine())
-	await escape()
+	ok("one that has a map doesn't ask", w._picker == null and not w.files.is_mine())
 	w.view.fit(w._everything())
 	await t.shot("20-example")
 	ok("its places are shown", desk.ids("places").size() > 3)
@@ -1012,6 +1017,50 @@ func _lost_land() -> void:
 	var many: int = desk.ids("country.woods").size()
 	desk.add_line_with_tool(line)
 	ok("afterwards it is, with all that was there", many > 0 and edits.ids("country.woods").size() == many + 1)
+
+
+# Another map can also come from undo or an assistant.
+func _another_map() -> void:
+	print("--- another map without the picker")
+	w.work_on(w.files.fresh("Other map"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	ok("its land is asked for", w.view.survey.get("code") == "W1-MADE-UP-1" and not w.view.stale)
+	var small: float = w.view.half
+	edits.set_part(["map", "code"], "W3-MADE-UP-2")
+	ok("its size counts at once, for Claude, too", w.view.half > small + 100.0 and w.view.stale and desk.map_data.half_of(edits.scenario.map, desk.survey) == w.view.half)
+	await t._wait(1.2)
+	ok("then its land is shown", w.view.survey.get("code") == "W3-MADE-UP-2" and desk.survey.code == "W3-MADE-UP-2" and not w.view.stale)
+	edits.undo()
+	await t._wait(1.2)
+	ok("undo brings back the land, too", w.view.survey.get("code") == "W1-MADE-UP-1" and absf(w.view.half - small) < 5.0)
+	edits.undo()
+	await t._wait(0.2)
+	ok("and without a map nothing is left of it", w.view.survey.is_empty() and desk.survey.is_empty() and not w.view.stale)
+	edits.redo()
+	await t._wait(1.2)
+	ok("which can be done again", w.view.survey.get("code") == "W1-MADE-UP-1")
+	# Another program writes a different map into the file.
+	w.save()
+	await t._wait(1.1)          # dates of files count in whole seconds
+	var file: Dictionary = _file_now()
+	file.map.code = "W2-MADE-UP-3"
+	w.files.writer.save(w.files.folder.path_join("scenarios/%s.json" % w.files.name), file)
+	w._wait_look = 3.0
+	await t._wait(1.5)
+	ok("a file changed outside brings its land", edits.scenario.map.code == "W2-MADE-UP-3" and w.view.survey.get("code") == "W2-MADE-UP-3" and w.view.half > small + 100.0)
+	# DefiladeSE's button lies above the window.
+	var before: Rect2 = w._title.get_global_rect()
+	w.in_the_way = func() -> Rect2: return Rect2(260, 12, 114, 24)
+	await t._wait(0.2)
+	ok("the name makes room for a button above it", w._title.get_global_rect().position.x >= 374.0 and w._play.get_global_rect().end.x <= w.view.get_viewport_rect().size.x)
+	await t.shot("77-button-above")
+	w.in_the_way = func() -> Rect2: return Rect2(260, 300, 114, 24)
+	await t._wait(0.2)
+	ok("and goes back when it is moved away", w._title.get_global_rect().is_equal_approx(before))
+	w.in_the_way = Callable()
+	w.files.drop_kept()
 
 
 # --- Work that is never thrown away without a word ------------------------------------------------
@@ -1957,6 +2006,145 @@ func _next_and_play() -> void:
 	t.editor.said.disconnect(hear)
 
 
+## What goes wrong for somebody who builds for the first time: each time the editor says why and leads on.
+func _never_stuck() -> void:
+	await escape(3)
+	w._drop_sheet()
+	var list: RefCounted = w.first_steps
+	list.hidden = false
+	var asked := []
+	var hear := func(m: Dictionary) -> void:
+		if m.m == "play":
+			asked.append(m)
+	t.editor.said.connect(hear)
+	var begin := func() -> void:
+		w._drop_sheet()
+		w.work_on(w.files.fresh("Stuck"), false)
+		w._close_picker()
+		await t._wait(0.2)
+	await begin.call()
+	w.open_picker()
+	await t._wait(0.3)
+	await t.push(say("pick.roll"))
+	await t._wait(0.3)
+	await t.push(say("pick.use"))
+	await t._wait(0.4)
+
+	# Beside the map.
+	await t.push(say("next.do_ours"))
+	w.view.zoom = 0.4
+	w.view.refresh()
+	w.view.go_to(Vector2(w.view.half, 0))
+	await t._wait(0.1)
+	await t.click(on(w.view.half + 200, 0))
+	await t._wait(0.2)
+	ok("a click beside the map places nothing and says so", mission.ids("groups").is_empty() and w._toast_text.text == say("hint.outside"))
+	ok("and the squad is still in hand", desk.tool.layer == "groups" and list.next() == "ours")
+	await t.shot("73a-beside-the-map")
+	await look(0, 0, 1.0)
+	await t.click(on(-60, 30))
+	await t._wait(0.2)
+	ok("the next click on the land places it", list.is_done("ours"))
+	mission.change("groups.rifle_squad", {"at": [w.view.half + 50, 0]})
+	await t.still()
+	ok("a group that got out there is among the problems", w.found.any(func(f: Dictionary) -> bool: return f.get("id") == "groups.rifle_squad" and f.text.contains("outside the map")))
+	w.undo()
+	await escape(2)
+
+	# Played too early: the sheet leads through every step that is missing.
+	for step in ["theirs", "goal"]:
+		await t.key(KEY_F5)
+		await t._wait(0.2)
+		ok("played too early, it offers the next step: %s" % step, w._sheet != null and t.button(say("next.do_" + step)) != null and asked.is_empty())
+		await t.shot("73b-too-early-" + step)
+		await _press_in_sheet(say("next.do_" + step))
+		if step == "theirs":
+			await t.click(on(60, 30))
+		await t._wait(0.2)
+		ok("and its button does it", list.is_done(step))
+		await escape(2)
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	ok("then it can be played", asked.size() == 1 and w._sheet == null)
+
+	# The enemy it was about is gone.
+	desk.choose(["groups.rifle_squad_2"])
+	await t.key(KEY_DELETE)
+	await t._wait(0.1)
+	await _press_in_sheet(say("menu.remove"))
+	await escape(2)
+	ok("without its enemy the goal isn't done any more", list.next() == "theirs" and not list.is_done("goal"))
+	await t.push(say("next.do_theirs"))
+	await t.click(on(80, 60))
+	await escape(2)
+	mission.change(mission.ids("goals")[0], {"group": "nobody_there"})
+	await t._wait(0.5)
+	await t.push(say("next.do_goal"))
+	await t._wait(0.2)
+	ok("the button mends the goal that is there", mission.ids("goals").size() == 1 and mission.entry(mission.ids("goals")[0]).group == mission.name_of(list._enemies()[0]))
+
+	# A goal that nothing ever finishes.
+	mission.change(mission.ids("goals")[0], {"do": "story", "group": null})
+	ok("a goal that nothing finishes isn't one", not list.is_done("goal"))
+	edits.set_part(["events"], {"win": {"when": {"after": "0:10"}, "do": [{"if": {"after": "0:01"}, "then": [{"finish": mission.name_of(mission.ids("goals")[0])}]}]}})
+	ok("with a trigger that finishes it, it is", list.is_done("goal"))
+	edits.set_part(["events"], null)
+	mission.change(mission.ids("goals")[0], {"do": "take"})
+	await escape(2)
+	await t._wait(0.5)
+	await t.push(say("next.do_goal"))
+	await t._wait(0.2)
+	ok("what the maker chose stays, and is opened to be filled in", mission.entry(mission.ids("goals")[0]).do == "take" and desk.chosen == [mission.ids("goals")[0]] and w._toast_text.text == say("next.fill_goal"))
+	mission.change(mission.ids("goals")[0], {"do": "destroy", "group": mission.name_of(list._enemies()[0])})
+	await escape(2)
+
+	# A mistake somewhere else.
+	edits.set_part(["events"], {"odd": {"when": {"after": "0:10"}, "do": [{"talk": "nothing"}]}})
+	await t._wait(0.5)
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	await _press_in_sheet(say("play.show_me"))
+	ok("a mistake in a trigger is shown at its place", asked.size() == 1 and desk.chosen == ["events.odd"])
+	edits.set_part(["events"], null)
+	await escape(3)
+
+	# From the dry run.
+	await t._wait(0.5)
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	ok("the dry run is open", w.mode == "dry")
+	await t.key(KEY_F5)
+	await t._wait(0.2)
+	ok("it can be played from there, too", w.mode == "map" and asked.size() == 2)
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	await t.push(say("top.play"))
+	await t._wait(0.2)
+	ok("also with the button", w.mode == "map" and asked.size() == 3)
+
+	# Nobody leads a side.
+	await begin.call()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	for n in edits.scenario.sides:
+		edits.set_part(["sides", n, "led_by"], "ai")
+	await t._wait(0.5)
+	await t.push(say("next.do_ours"))
+	ok("without a side for the player it says where to choose one", w._toast_text.text == say("next.nobody_leads") and desk.tool.layer == "")
+	# What comes after this needs a mission like any other.
+	await begin.call()
+	t.editor.said.disconnect(hear)
+
+
+# The list behind a sheet can have a button with the same words.
+func _press_in_sheet(text: String) -> void:
+	for b in w._sheet.find_children("*", "Button", true, false) if w._sheet != null else []:
+		if b.text == text:
+			await t.click(b.get_global_rect().get_center())
+			await t._wait(0.05)
+			return
+	ok("the sheet has the button \"%s\"" % text, false)
+
+
 ## A mission with everything in it, put in at once, looked at and changed in all three views.
 func _views() -> void:
 	await escape(3)
@@ -2202,6 +2390,32 @@ func _writing_a_script() -> void:
 	mission.put_in("events.riker_dead", "do", [{"wait": "0:33"}])
 	await write.call("wait(8", "wait(8)")
 	ok("two changes at different triggers both stay", mission.entry("events.riker_dead").do == [{"wait": "0:33"}] and mission.entry("events.pause").do == [{"wait": "0:08"}])
+
+	# Another order in that text is another order in the mission, and nothing else.
+	var before: Dictionary = mission.all_of("events").duplicate(true)
+	var last: String = before.keys()[-1]
+	var from: int = code.text.find("event(\"%s\"" % last)
+	var first: int = code.text.find("event(\"")
+	ok("the last trigger isn't the first", first >= 0 and from > first)
+	code.text = code.text.substr(0, first) + code.text.substr(from).strip_edges() + "\n\n" + code.text.substr(first, from - first)
+	view._typed()
+	await t._wait(1.0)
+	ok("a trigger moved in the text is moved in the mission", mission.all_of("events").keys() == [last] + before.keys().slice(0, -1) and mission.all_of("events") == before)
+	edits.undo()
+	ok("and undo puts it back", mission.all_of("events").keys() == before.keys() and mission.all_of("events") == before)
+	await t._wait(0.2)
+
+	# A trigger with more steps than the nodes draw says so.
+	await alone.call("long", {"when": {"dead": "riker"}, "do": range(320).map(func(_i: int) -> Dictionary: return {"wait": "0:05"})})
+	sheet.show_as("nodes")
+	await t._wait(0.3)
+	ok("nodes that leave steps out say so", w._hint.text.contains("300"))
+	desk.choose(["events.pause"])
+	await t._wait(0.2)
+	ok("and only then", not w._hint.text.contains("300"))
+	sheet.show_as("script")
+	mission.remove(["events.long"])
+	await t._wait(0.2)
 
 	# What a campaign remembers is known here, too.
 	desk.choose(["events.pause"])

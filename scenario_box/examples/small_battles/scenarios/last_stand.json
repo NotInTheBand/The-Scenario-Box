@@ -6,12 +6,41 @@
   "minutes": 10,
   "tried_with": [],
   "needs": [],
-  "note": "Shows attacks in waves, an optional goal, and help that arrives. The map needs a building in the middle that can be defended from all sides. x grows to the east, z to the south.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Shows attacks in waves, an optional goal, and help that arrives. The land is drawn: a chapel that stands alone, with trenches to the north, east and south, and open ground around it. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BF",
+    "game": "0.1.261",
+    "works": {
+      "north_trench": { "kind": "trench", "side": "west", "points": [[-30, -46], [0, -52], [30, -46]], "facing": 0 },
+      "east_trench": { "kind": "trench", "side": "west", "points": [[48, -28], [54, 0], [48, 26]], "facing": 90 },
+      "south_trench_left": { "kind": "trench", "side": "west", "points": [[-34, 44], [-2, 52]], "facing": 180 },
+      "south_trench_right": { "kind": "trench", "side": "west", "points": [[30, 50], [44, 40]], "facing": 180 }
+    },
+    "buildings": {
+      "chapel": { "kind": "church", "at": [2, -24], "size": [16, 13], "facing": 180 },
+      "shed": { "kind": "barn", "at": [-30, 22], "size": [11, 7], "facing": 0 }
+    },
+    "country": {
+      "towns": { "hamlet": { "kind": "town", "at": [-310, -270], "radius": 50, "name": "Upper Karrow", "seed": 9 } },
+      "roads": {
+        "west_road": { "points": [[-620, 14], [-400, 20], [-310, 14], [-150, 6], [0, 2]] },
+        "south_track": { "points": [[0, 2], [22, 60], [60, 160], [120, 320], [130, 620]] },
+        "hamlet_road": { "points": [[-310, -270], [-310, 14]] }
+      },
+      "rivers": {},
+      "woods": {
+        "north_wood": { "outline": [[-130, -390], [50, -395], [60, -275], [-120, -265]], "density": 70 },
+        "east_wood": { "outline": [[345, -70], [440, -80], [450, 120], [350, 110]], "density": 70 },
+        "south_west_wood": { "outline": [[-250, 150], [-130, 140], [-120, 260], [-240, 270]], "density": 65 }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-430, 19], "side": "west" }, "east_start": { "at": [124, 440], "side": "east" } }
+    }
+  },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "places": {
-    "chapel": { "at": [0, 0], "radius": 50 },
+    "chapel": { "at": [0, 0], "radius": 60 },
     "east_field": { "at": [320, 40], "radius": 35 },
     "north_wood": { "at": [-40, -320], "radius": 35 },
     "south_track": { "at": [120, 320], "radius": 35 },
@@ -101,10 +130,10 @@
       "when": { "all": [{ "done": "hold_chapel" }, { "not": { "half": "riflemen" } }] },
       "do": [{ "finish": "keep_riflemen" }]
     },
-    "hill_lost": {
+    "chapel_lost": {
       "when": { "all": [{ "holds": "chapel", "side": "east" }, { "not": { "done": "hold_chapel" } }] },
       "stays_true": "0:30",
-      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_hill" }]
+      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_chapel" }]
     },
     "men_lost": {
       "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },

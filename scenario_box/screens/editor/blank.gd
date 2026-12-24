@@ -169,6 +169,9 @@ func _open(near: Rect2, hint: String) -> void:
 	pane.add_child(parts.padded(all, 10, 10))
 	_find = parts.field("", Callable(), hint, 600)
 	_find.text_changed.connect(func(_t: String) -> void:
+		# A letter can still arrive in the moment in which the list closes.
+		if not is_open():
+			return
 		_at = 0
 		_fill())
 	all.add_child(_find)

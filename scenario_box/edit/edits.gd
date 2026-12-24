@@ -396,6 +396,24 @@ func set_part(path: Array, value) -> bool:
 	return true
 
 
+## Puts the entries of a part in this order. Those that aren't named come last, as they were.
+func sort_part(part: String, names: Array) -> void:
+	var all = scenario.get(part)
+	if not all is Dictionary:
+		return
+	var wanted: Array = names.filter(func(n): return all.has(n))
+	wanted += all.keys().filter(func(n): return not n in wanted)
+	if wanted == all.keys():
+		return
+	var sorted := {}
+	for n in wanted:
+		sorted[n] = all[n]
+	_step("Change: %s" % part.replace("_", " "))
+	_open["sorted"] = true
+	_put_at([part], sorted)
+	_step_over([part])
+
+
 # --- Pieces
 
 ## A copy of these as a piece, measured from their middle. The side that most of them belong to becomes "own".
@@ -505,7 +523,7 @@ func finish() -> void:
 			value = _data.rounded(value)
 			_set_at(t.path, value)
 	# Either all of it is kept or nothing: what looks unchanged may stand in what was remembered of a whole layer.
-	var changes := false
+	var changes: bool = step.get("sorted", false)          # the same entries in another order are equal, but not unchanged
 	for t in step.touched:
 		t["has"] = _has_at(t.path)
 		t["now"] = _own_copy(_get_at(t.path))

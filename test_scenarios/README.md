@@ -2,7 +2,7 @@
 
 Small battles that put a mod into one known situation, so that its developer can try the same thing again after each change. For mod developers; they aren't part of what players install.
 
-**None has run in the game yet,** and the map code still has to be chosen. All five are in the pack [`test_range`](test_range/).
+**None has run in the game yet.** All five stand on the same open field, on a map of the game that was picked for them by its pictures. They are in the pack [`test_range`](test_range/).
 
 | Test battle | What happens | What it should tell you |
 | --- | --- | --- |

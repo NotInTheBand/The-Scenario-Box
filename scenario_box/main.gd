@@ -43,6 +43,8 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _pill: Variant = null  # DefiladeSE's button
+var _time_for_pill := 0
 var _was_online := false   # a lobby was already there when our page or the editor opened
 
 
@@ -144,6 +146,7 @@ func _load_parts() -> bool:
 	menu = _part("game/main_menu.gd").new()
 	editor = _part("screens/editor/editor.gd").new()
 	editor.home = api.mod_dir
+	editor.in_the_way = _mods_button
 	library = _part("format/library.gd").new()
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
@@ -998,7 +1001,7 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
-	if not online.pass_on(message, str(_playing.get("seat", ""))):
+	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
@@ -1236,6 +1239,19 @@ func _packs_with(id: String) -> Array:
 
 func _picture(file: String) -> Texture2D:
 	return media.picture(_reader, file)
+
+
+# Where DefiladeSE's "Mods" button lies. It is above our windows, and the player can move it or switch it off.
+func _mods_button() -> Rect2:
+	if not is_instance_valid(_pill):
+		if _time_for_pill > Time.get_ticks_msec():
+			return Rect2()
+		_time_for_pill = Time.get_ticks_msec() + 2000
+		var its_window = api.get_se().get("_mod_menu")
+		_pill = its_window.find_child("ModDockPill", true, false) if is_instance_valid(its_window) and its_window is Node else null
+	if not _pill is Control or not _pill.is_visible_in_tree():
+		return Rect2()
+	return _pill.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _pill.size)
 
 
 # From the scenario of the lobby we are in.

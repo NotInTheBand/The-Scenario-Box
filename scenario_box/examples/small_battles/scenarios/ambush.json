@@ -6,18 +6,18 @@
   "minutes": 5,
   "tried_with": [],
   "needs": [],
-  "note": "Shows how a group changes hands: the ambushers stand still until the trap closes, then the player leads them. The map needs a road from east to west with cover on its north side. x grows to the east, z to the south.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Shows how a group changes hands: the ambushers stand still until the trap closes, then the player leads them. The road runs from south to north through a village, and the ambushers lie east of it, behind the last houses. x grows to the east, z to the south.",
+  "map": { "code": "W2-1C2T-R0H0W0-F-Y698T", "game": "0.1.261" },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "places": {
-    "trap": { "at": [0, 0], "radius": 45 },
-    "hedge": { "at": [-10, -70], "radius": 25 },
-    "wall": { "at": [40, -65], "radius": 20 },
-    "column_start": { "at": [330, 0], "radius": 30 },
-    "road": { "path": [[330, 0], [150, 0], [0, 0], [-150, 0]] },
-    "road_out": { "path": [[-150, 0], [-330, 0]] },
-    "far_end": { "at": [-330, 0], "radius": 35 }
+    "trap": { "at": [-41, -168], "radius": 45 },
+    "hedge": { "at": [34, -206], "radius": 25 },
+    "wall": { "at": [32, -116], "radius": 20 },
+    "column_start": { "at": [44, 151], "radius": 30 },
+    "road": { "path": [[44, 150], [20, 58], [15, -40], [6, -60], [-16, -95], [-28, -119], [-80, -319]] },
+    "road_out": { "path": [[-80, -319], [-102, -401], [-125, -483]] },
+    "far_end": { "at": [-126, -487], "radius": 35 }
   },
   "groups": {
     "ambushers": {

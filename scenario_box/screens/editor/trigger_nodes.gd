@@ -33,6 +33,7 @@ var _links := []
 var _held := {}                    # what the mouse holds: {"kind": "pan"|"card"|"wire", ...}
 var _pointer := Vector2.ZERO
 var _told := ""
+var _too_many := false             # the trigger has more steps than are drawn
 var _cameras := {}                 # where the maker looked in each trigger
 
 
@@ -68,6 +69,8 @@ func left() -> void:
 
 
 func hint() -> String:
+	if _too_many:
+		return say("nodes.too_many", {"count": MOST_CARDS})
 	return say("hint.all_nodes" if sheet.id == "" else "hint.nodes")
 
 
@@ -94,6 +97,8 @@ func fill() -> void:
 	_cards = {}
 	_wires = []
 	_folders = []
+	var were_too_many := _too_many
+	_too_many = false
 	if sheet.id == "":
 		_lay_out_all()
 	else:
@@ -114,6 +119,8 @@ func fill() -> void:
 		else:
 			show_all()
 	_moved()
+	if _too_many != were_too_many:
+		sheet.window._show_hint()
 
 
 # --- Laying out one trigger ----------------------------------------------------------------------
@@ -124,6 +131,7 @@ func _steps(list: Variant, spot: String, from: Vector2, down: bool, before: Stri
 	var lowest := from.y
 	for i in list.size() if list is Array else 0:
 		if _cards.size() >= MOST_CARDS:
+			_too_many = true
 			break
 		var here := "%s.%d" % [spot, i]
 		var step: Variant = list[i]

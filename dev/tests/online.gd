@@ -427,6 +427,16 @@ func test_full_sides_and_hostile_marks() -> void:
 	is_true(changes <= 6, "too many wishes: %d" % changes)
 
 
+# Alone against the AI: what the other side says to its own men is none of the player's business.
+func test_alone_only_the_own_side_is_heard() -> void:
+	var story: GDScript = part("online/story.gd")
+	var seats := {"host": {"side": "west"}, "mate": {"side": "west"}, "foe": {"side": "east"}}
+	for x in [["everyone", true], ["west", true], ["host", true], ["mate", true], ["east", false], ["foe", false]]:
+		is_true(story.is_for_side({"m": "line", "to": x[0]}, seats, "host") == x[1], "a line for %s" % x[0])
+	is_true(story.is_for_side({"m": "end"}, seats, "host"), "what names nobody is for all")
+	is_true(story.is_for_side({"m": "line", "to": "east"}, {}, ""), "without seats everything is shown")
+
+
 func test_late_and_not_ready() -> void:
 	var h := hosted()
 	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0)

@@ -70,7 +70,7 @@ Choose the side, choose a unit above the map, click. In a small window the units
 
 | A player | Whoever plays gives the orders. |
 | The game's AI | It fights for the area you name, in its own way. Good for attacks and for enemies who should be clever. |
-| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
+| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. With the order to hold a place, they also man the machine guns you built there for their side. |
 | Nobody, frozen | They stand still and notice nothing, until a trigger hands them to somebody. |
 
 ### How many
@@ -283,7 +283,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 ## When something doesn't work
 <!-- here: problems -->
 
-| It can't be played yet | Click the counter at the top. Each line leads to the place. |
+| It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
 | A group does nothing | Look at who leads it. Orders from triggers only reach groups that triggers lead. |

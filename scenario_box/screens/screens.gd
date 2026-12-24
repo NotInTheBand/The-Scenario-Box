@@ -455,6 +455,9 @@ func pause(open: bool) -> void:
 	_options = null
 	_remove(_pause)
 	_pause = null
+	# The bar of the pause has the same buttons.
+	if _testing != null:
+		_testing.visible = not wanted
 	if not wanted:
 		return
 	var goals: Array = _talk._goals.values()

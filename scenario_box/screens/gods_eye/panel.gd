@@ -186,7 +186,9 @@ func _show_second(on: bool) -> void:
 			second.show_picture(picture)
 	else:
 		second.put_away()
-		remove_child(second)
+		# It may be a click in this very window that closes it, so it leaves only once that is over.
+		second.process_mode = Node.PROCESS_MODE_DISABLED
+		second.hide()
 		second.queue_free()
 		second = null
 

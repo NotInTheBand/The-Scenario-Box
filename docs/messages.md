@@ -19,7 +19,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 1. A message is a Dictionary that survives JSON: text, whole and decimal numbers, true or false, lists, Dictionaries. No objects, no `Vector3`. JSON turns `2` into `2.0`, so read numbers with `int()` where they count something.
 2. `"m"` says which message it is. `"t"` is battle time in seconds, on everything the engine sends.
 3. Things are named as in the scenario file: `"group": "column"`. Everyone has the pack, so **words aren't sent**. A text is the entry from the file, such as `"@bridge.title"`, and each computer looks it up in its own language.
-4. `"to"`, on what the screens get, says who sees it: `"everyone"`, a side or a seat. The game layer sends it only there. (The checker refuses a seat and a side with the same name.)
+4. `"to"`, on what the screens get, says who sees it: `"everyone"`, a side or a seat. The game layer sends it only there. Whoever plays alone has every seat of their side, so they get everything except what is only for the other side. (The checker refuses a seat and a side with the same name.)
 5. Whoever gets a message it doesn't know leaves it out and logs that once. New messages and new entries may be added. Changing what one means raises the version.
 6. What comes from another computer is checked by the host. It fills in `"seat"` itself and never believes the sender.
 
@@ -118,7 +118,7 @@ An order with `along` begins at the stretch of the path that the group is neares
 
 In place of `place`, a message may have a point: `at`: `[x, z]`, with `radius`. A place that moves is followed: when it is more than 15 m from where the group was sent, the order is given again, at most every 3 seconds. A group that holds such a place says `done` once and goes on following. Where nobody was seen yet, such a place is nowhere, and an order to it is answered with `failed`.
 
-In an `attack`, squads walk until they are 50 m from the middle of the place and then storm. A storm that comes to a halt begins again after about 12 seconds, for as long as the order runs. Vehicles that stop on the way are sent on. A group with a player keeps whatever other order its player gave.
+In an `attack`, squads advance until they are 40 m from the middle of the place and then storm. A storm that comes to a halt begins again after about 12 seconds, for as long as the order runs. An advance that gains no ground for 30 seconds goes on man by man, unless a player may take the group over. Whoever gains none for 4 minutes with an enemy near, or for one minute without, is sent once more, and after the same time again the order has `failed` with `stuck`. Vehicles that stop on the way are sent on. A group with a player keeps whatever other order its player gave.
 
 A new order for a group replaces the one before. The old one is answered with `failed` and `"why": "replaced"`.
 

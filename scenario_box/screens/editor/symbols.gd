@@ -430,6 +430,9 @@ func _star(on: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
 
 
 func head(on: CanvasItem, tip: Vector2, way: Vector2, colour: Color, long := 12.0) -> void:
+	# Two points at the same place have no way between them, and nothing can be drawn there.
+	if way.is_zero_approx():
+		return
 	var side := way.orthogonal() * long * 0.45
 	on.draw_colored_polygon(PackedVector2Array([tip, tip - way * long + side, tip - way * long - side]), colour)
 

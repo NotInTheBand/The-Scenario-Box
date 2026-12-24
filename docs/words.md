@@ -1147,7 +1147,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | --- | --- | --- |
 | `owner` | group | The group. |
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
-| `place`? | place | For the AI: what it should take. |
+| `place`? | place | For the AI: what it should take. It fights enemies it knows of first and goes there once they are dealt with. Whoever has to get there in any case needs the owner `story` and an order. |
 | `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
 | `lend`? | yes no | Not for `player`: whoever led it may take it back with an order. |
 
@@ -1703,7 +1703,7 @@ The `do` of an order.
 | --- | --- | --- |
 | `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. | `place` |
+| `hold` | Go to the place, stay there and fight from it. They man a `gun_nest` of their side in it. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
@@ -1834,7 +1834,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ## Short lists
 
-- **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.
+- **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. An explosion right beside them can still kill them. `full`: Nothing hurts them.
 - **Skill:** `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.

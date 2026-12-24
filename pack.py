@@ -16,7 +16,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 MOD = HOME / "scenario_box"
-NOT_FOR_PLAYERS = {"README.md"}
+NOT_FOR_PLAYERS = {"README.md", "examples/README.md"}      # both are for people who work on the mod
 KINDS = {".gd", ".json", ".md", ".ogg", ".png"}
 WHEN = (2026, 1, 1, 0, 0, 0)      # the same in every zip
 

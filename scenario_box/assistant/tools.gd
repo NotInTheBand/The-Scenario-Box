@@ -236,7 +236,7 @@ func _read(with: Dictionary) -> Dictionary:
 		ids = [ids]
 	if not ids is Array or ids.is_empty():
 		return _no("Say what to read: {\"ids\": [\"groups.guard\", \"events\"]}. A name alone gives the whole part. Parts: %s." % ", ".join(_all_parts()))
-	if with.get("script") == true:
+	if with.get("script") is bool and with.script:
 		return _read_script(ids)
 	var out := []
 	for id in ids.slice(0, 60):
@@ -294,7 +294,7 @@ func _ground(with: Dictionary) -> Dictionary:
 	else:
 		var reach := clampf(_number(with.get("reach"), 150.0), 5.0, g.MOST_FAR)
 		out = g.around(at, reach)
-		if with.get("view") == true:
+		if with.get("view") is bool and with.view:
 			out.append_array(g.view(at, maxf(reach, 300.0)))
 	if desk.survey.is_empty():
 		out.append("The editor doesn't know this map's own land yet, so only what was drawn is counted.")

@@ -1,37 +1,164 @@
 extends Camera3D
-## A free camera for looking around on a map: keys to move, right mouse button held to look, wheel to go nearer.
-## It takes over from the game's camera and gives it back. walk.gd hands it what the player does.
+## A free camera for looking around on a map: keys to move, right mouse button held to look, middle button to pull the ground
+## along, wheel to go nearer. It takes over from the game's camera and gives it back. walk.gd and live_view.gd hand it what the
+## player does.
 
 const LOW := 1.7
-const HIGH := 350.0
 const EDGE := 60.0               # how far past the edge of the map one can go
 const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vector3(0, 0, 1), KEY_DOWN: Vector3(0, 0, 1),
 	KEY_A: Vector3(-1, 0, 0), KEY_LEFT: Vector3(-1, 0, 0), KEY_D: Vector3(1, 0, 0), KEY_RIGHT: Vector3(1, 0, 0),
 	KEY_E: Vector3(0, 1, 0), KEY_Q: Vector3(0, -1, 0)}
+const AROUND := {KEY_LEFT: Vector2(-1, 0), KEY_RIGHT: Vector2(1, 0), KEY_UP: Vector2(0, 0.6), KEY_DOWN: Vector2(0, -0.6)}      # with Alt
+const FLATTEST := 35.0           # degrees
+const TOP := -89.0
+const WIDE := 48.0               # degrees from top to bottom. More bends what stands at the edges
+const FLAT := 15.0               # so narrow and far away that it looks like the game's own picture, which has no depth
 
 var half := 500.0
+var high := 350.0                # metres it can go up
 var ground: Callable             # Vector2 -> height of the ground there
 
 var _yaw := 0.0
 var _pitch := deg_to_rad(-40.0)
 var _to := Vector3.ZERO          # where it is going, so that it glides
+var _yaw_to := 0.0
+var _pitch_to := deg_to_rad(-40.0)
+var _with := Callable()          # who it goes along with: gives a Vector3, or INF when there is nobody any more
+var _with_was := Vector3.INF
+var _trip := {}                  # on the way between the game's picture and ours: from, to, gone, long, done
 
 
 func _init() -> void:
 	name = "ScenarioEye"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	fov = 60.0
+	fov = WIDE
 	near = 0.1
 	far = 1800.0
 
 
-## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction.
-func look(at: Vector2, facing := NAN, away := 45.0) -> void:
+## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction, and `lean`, as from `leans`.
+func look(at: Vector2, facing := NAN, away := 55.0, lean := NAN) -> void:
+	if not is_nan(lean):
+		_pitch = deg_to_rad(clampf(lean, TOP, -5.0))
+		_pitch_to = _pitch
 	if not is_nan(facing):
 		_yaw = -deg_to_rad(facing)
-	var where := Vector3(at.x, _height(at), at.y)
-	_to = _inside(where - _way() * away)
+		_yaw_to = _yaw
+	_stop_trip()
+	_with = Callable()
+	_to = _inside(_on_ground(at) - _way() * away)
+	position = _to
+	_turn()
+
+
+## The same, but it flies there. The direction stays.
+func go(at: Vector2, away := NAN, at_once := false) -> void:
+	_with = Callable()
+	_to = _inside(_on_ground(at) - _way(true) * (distance() if is_nan(away) else away))
+	if at_once:
+		_stop_trip()
+		position = _to
+
+
+## Begins with the picture that another camera shows: `wide` metres from top to bottom around a point on the ground.
+func look_like(at: Vector2, wide: float, yaw: float, pitch: float) -> void:
+	_yaw = yaw
+	_pitch = clampf(pitch, deg_to_rad(TOP), deg_to_rad(-15.0))
+	_yaw_to = _yaw
+	_pitch_to = _pitch
+	look(at, NAN, wide * 0.5 / tan(deg_to_rad(fov * 0.5)))
+
+
+## Comes over from the picture that the player had (`looked` in aside.gd) to where this camera is meant to be.
+func arrive(from: Dictionary, seconds: float) -> void:
+	_trip = {"from": _flat(from), "to": func() -> Dictionary: return _picture(_to, _yaw_to, _pitch_to), "gone": 0.0, "long": seconds, "done": Callable()}
+	_travel(0.0)
+
+
+## Goes back to the picture that `to` gives in every frame, by itself, and calls `done`. {} when there is none any more.
+func leave(to: Callable, seconds: float, done: Callable) -> void:
+	_trip = {"from": _picture(position, _yaw, _pitch) if _trip.is_empty() else _trip.now, "gone": 0.0, "long": seconds, "done": done,
+		"to": func() -> Dictionary:
+			var there: Dictionary = to.call()
+			return {} if there.is_empty() else _flat(there)}
+	set_process(true)
+
+
+func _stop_trip() -> void:
+	if not _trip.is_empty():
+		_trip.gone = 1.0
+		_travel(0.0)
+
+
+func is_on_the_way() -> bool:
+	return not _trip.is_empty()
+
+
+func _process(seconds: float) -> void:
+	if _trip.get("done", Callable()).is_valid():
+		_travel(minf(seconds / maxf(Engine.time_scale, 0.001), 0.05))
+	else:
+		set_process(false)
+
+
+func _travel(seconds: float) -> void:
+	_trip.gone += seconds / _trip.long
+	var to: Dictionary = _trip.to.call()
+	if to.is_empty() or _trip.gone >= 1.0:
+		var done: Callable = _trip.done
+		_trip = {}
+		fov = WIDE
+		near = 0.1
+		far = 1800.0
+		if done.is_valid():
+			done.call()
+		else:
+			position = _to
+			_yaw = _yaw_to
+			_pitch = _pitch_to
+			_turn()
+		return
+	var from: Dictionary = _trip.from
+	var k := smoothstep(0.0, 1.0, _trip.gone)
+	# The width goes by its ratio, or the way from far up to close by would be over at the very start.
+	var now := {"at": from.at.lerp(to.at, k), "wide": from.wide * pow(to.wide / from.wide, k), "yaw": lerp_angle(from.yaw, to.yaw, k),
+		"pitch": lerpf(from.pitch, to.pitch, k), "fov": lerpf(from.fov, to.fov, k)}
+	_trip["now"] = now
+	fov = now.fov
+	var away: float = now.wide * 0.5 / tan(deg_to_rad(now.fov * 0.5))
+	near = clampf(away * 0.01, 0.1, 5.0)
+	far = maxf(1800.0, away * 2.5)
+	_yaw = now.yaw
+	_pitch = now.pitch
+	rotation = Vector3(now.pitch, now.yaw, 0.0)
+	position = now.at - _way() * away
+
+
+# What a camera there shows, as a point in the middle and how much fits from top to bottom around it.
+func _picture(at: Vector3, yaw: float, pitch: float) -> Dictionary:
+	var way := Vector3(0, 0, -1).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
+	var away := clampf(_above(at) / maxf(-way.y, 0.1), 5.0, 400.0)
+	return {"at": at + way * away, "wide": 2.0 * away * tan(deg_to_rad(WIDE * 0.5)), "yaw": yaw, "pitch": pitch, "fov": WIDE}
+
+
+func _flat(p: Dictionary) -> Dictionary:
+	return {"at": _on_ground(p.at), "wide": clampf(p.wide, 5.0, 800.0), "yaw": p.yaw, "pitch": p.pitch, "fov": FLAT}
+
+
+## What `take` needs to show the same again.
+func keep() -> Dictionary:
+	return {"at": _to, "yaw": _yaw_to, "pitch": _pitch_to}
+
+
+func take(was: Dictionary) -> void:
+	_stop_trip()
+	_with = Callable()
+	_yaw = was.yaw
+	_yaw_to = was.yaw
+	_pitch = was.pitch
+	_pitch_to = was.pitch
+	_to = _inside(was.at)
 	position = _to
 	_turn()
 
@@ -40,30 +167,127 @@ func facing() -> int:
 	return posmod(roundi(-rad_to_deg(_yaw)), 360)
 
 
+## Straight down on what is in the middle of the picture. North stays where it was.
+func from_above() -> void:
+	var at := aim()
+	var away := clampf(distance(), 60.0, high - LOW)
+	_with = Callable()
+	_pitch_to = deg_to_rad(TOP)
+	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## How far it leans down, in degrees. For `tilt`.
+func leans() -> int:
+	return roundi(rad_to_deg(_pitch_to))
+
+
+func is_from_above() -> bool:
+	return _pitch_to < deg_to_rad(-80.0)
+
+
+## Leans up or down around what is in the middle of the picture. Degrees.
+func tilt(to: float) -> void:
+	var at := aim()
+	var away := distance()
+	_with = Callable()
+	_pitch_to = deg_to_rad(to)
+	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## Goes along with somebody until the player moves the camera. `who` gives where they are, or INF.
+func stay(who: Callable) -> void:
+	_with = who
+	_with_was = Vector3.INF
+
+
+func stays() -> bool:
+	return _with.is_valid()
+
+
 ## The point on the ground in the middle of the picture, or as far ahead as one can sensibly say.
 func aim() -> Vector2:
 	var way := _way()
-	var share := minf((position.y - _height(Vector2(position.x, position.z))) / maxf(-way.y, 0.05), 150.0)
-	var p := position + way * share
+	var p := position
+	for i in 3:              # the ground there may be higher or lower than under the camera
+		p = position + way * minf((position.y - _height(Vector2(p.x, p.z))) / maxf(-way.y, 0.05), 150.0 if way.y > -0.2 else 2000.0)
 	return Vector2(clampf(p.x, -half, half), clampf(p.z, -half, half))
+
+
+## How far away that point is.
+func distance() -> float:
+	return clampf(position.distance_to(_on_ground(aim())), 8.0, high * 2.0)
+
+
+## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
+func hold_keys(seconds: float) -> void:
+	var alt := Input.is_key_pressed(KEY_ALT)
+	if alt:
+		var way := Vector2.ZERO
+		for k in AROUND:
+			if Input.is_physical_key_pressed(k):
+				way += AROUND[k]
+		if way != Vector2.ZERO:
+			around(way * minf(seconds, 0.1) * 280.0)
+	var other := alt or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	fly(seconds, KEYS.keys().filter(Input.is_physical_key_pressed) if not other else [], Input.is_key_pressed(KEY_SHIFT))
+
+
+## Whether a key event is one of those.
+func is_mine(event: InputEventKey) -> bool:
+	return not event.ctrl_pressed and not event.meta_pressed and event.physical_keycode in (AROUND if event.alt_pressed else KEYS)
 
 
 ## Every frame, in real seconds.
 func fly(seconds: float, keys: Array, fast: bool) -> void:
+	seconds = minf(seconds, 0.1)         # after a hitch it goes on from where it was
 	var way := Vector3.ZERO
 	for k in keys:
 		way += KEYS.get(k, Vector3.ZERO)
+	if not _trip.is_empty():
+		if way == Vector3.ZERO:
+			_travel(seconds)
+			return
+		_stop_trip()                 # whoever moves already has seen enough of the way
 	if way != Vector3.ZERO:
 		# The higher, the faster: from far up, a map is crossed in seconds.
-		var above := position.y - _height(Vector2(position.x, position.z))
-		var speed := clampf(above * 0.9, 8.0, 160.0) * (3.0 if fast else 1.0)
+		var speed := clampf(_above(position) * 0.9, 8.0, 160.0) * (3.0 if fast else 1.0)
+		_with = Callable() if Vector2(way.x, way.z) != Vector2.ZERO else _with
 		_to = _inside(_to + way.normalized().rotated(Vector3.UP, _yaw) * speed * seconds)
-	position = position.lerp(_to, 1.0 - exp(-14.0 * seconds))
+	if _with.is_valid():
+		var now: Vector3 = _with.call()
+		if now == Vector3.INF:
+			_with = Callable()
+		elif _with_was != Vector3.INF:
+			_to = _inside(_to + Vector3(now.x - _with_was.x, 0.0, now.z - _with_was.z))
+		_with_was = now
+	var share := 1.0 - exp(-14.0 * seconds)
+	position = position.lerp(_to, share)
+	if _yaw != _yaw_to or _pitch != _pitch_to:
+		_yaw = lerp_angle(_yaw, _yaw_to, share)
+		_pitch = lerpf(_pitch, _pitch_to, share)
+		_turn()
 
 
 func turn(moved: Vector2) -> void:
+	_stop_trip()
 	_yaw = wrapf(_yaw - moved.x * 0.0035, -PI, PI)
-	_pitch = clampf(_pitch - moved.y * 0.0035, deg_to_rad(-89.0), deg_to_rad(35.0))
+	_pitch = clampf(_pitch - moved.y * 0.0035, deg_to_rad(TOP), deg_to_rad(FLATTEST))
+	_yaw_to = _yaw
+	_pitch_to = _pitch
+	_turn()
+
+
+## Goes around what is in the middle of the picture, instead of turning the head.
+func around(moved: Vector2) -> void:
+	_stop_trip()
+	var at := _on_ground(aim())
+	var away := position.distance_to(at)
+	_yaw = wrapf(_yaw - moved.x * 0.006, -PI, PI)
+	_pitch = clampf(_pitch - moved.y * 0.004, deg_to_rad(TOP), deg_to_rad(-8.0))
+	_yaw_to = _yaw
+	_pitch_to = _pitch
+	_to = _inside(at - _way() * away)
+	position = _to
 	_turn()
 
 
@@ -72,8 +296,26 @@ func nearer(to: Vector3, by: float) -> void:
 	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0) * -by)
 
 
-func _way() -> Vector3:
-	return Vector3(0, 0, -1).rotated(Vector3.RIGHT, _pitch).rotated(Vector3.UP, _yaw)
+## The hand pulls the ground: what was under the mouse at `from` comes to `to`. Both on the screen.
+func pull(from: Vector2, to: Vector2) -> void:
+	var level := _height(aim())
+	var a = _on_level(from, level)
+	var b = _on_level(to, level)
+	if a == null or b == null:
+		return
+	_with = Callable()
+	# Near the horizon a finger's breadth is half a map.
+	var by: Vector3 = (a - b).limit_length(maxf(distance(), 20.0) * 0.5)
+	_to = _inside(_to + by)
+	position = _inside(position + by)
+
+
+func _on_level(at: Vector2, level: float):
+	return Plane(Vector3.UP, level).intersects_ray(project_ray_origin(at), project_ray_normal(at))
+
+
+func _way(later := false) -> Vector3:
+	return Vector3(0, 0, -1).rotated(Vector3.RIGHT, _pitch_to if later else _pitch).rotated(Vector3.UP, _yaw_to if later else _yaw)
 
 
 func _turn() -> void:
@@ -84,8 +326,16 @@ func _inside(p: Vector3) -> Vector3:
 	var most := half + EDGE
 	p.x = clampf(p.x, -most, most)
 	p.z = clampf(p.z, -most, most)
-	p.y = clampf(p.y, _height(Vector2(p.x, p.z)) + LOW, HIGH)
+	p.y = clampf(p.y, _height(Vector2(p.x, p.z)) + LOW, high)
 	return p
+
+
+func _above(p: Vector3) -> float:
+	return p.y - _height(Vector2(p.x, p.z))
+
+
+func _on_ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, _height(p), p.y)
 
 
 func _height(p: Vector2) -> float:

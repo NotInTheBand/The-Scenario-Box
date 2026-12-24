@@ -68,7 +68,11 @@ func missing() -> Array:
 
 # --- Questions ---------------------------------------------------------------------------------
 
+## It can ask anew while the battle runs, when the host has changed the mission. What was noticed so far stays.
 func ask(list: Array) -> void:
+	_rows = []
+	_steps = _lookers.keys().map(func(n): return _look.bind(n))
+	_next = 0
 	_asked = list
 	_told = []
 	_told.resize(list.size())

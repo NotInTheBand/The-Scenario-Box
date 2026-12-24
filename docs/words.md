@@ -1148,6 +1148,8 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | `owner` | group | The group. |
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
 | `place`? | place | For the AI: what it should take. |
+| `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
+| `lend`? | yes no | Not for `player`: whoever led it may take it back with an order. |
 
 ```json
 {"owner": "column", "to": "ai", "place": "bridge"}
@@ -1156,7 +1158,23 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 owner("column", "ai", "bridge")
 ```
 
-- **Not:** `player` for a group without a seat. **But:** Give the group a `seat` first, and start it with `"owner": "story"`.
+- **Not:** `player` for a group without a seat. **But:** Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
+
+#### `may_lead`
+
+Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `may_lead` | group | The group. |
+| `on` | yes no | `false`: nobody, even if it is a player's. |
+
+```json
+{"may_lead": "column", "on": false}
+```
+```lua
+may_lead("column", false)
+```
 
 #### `remove`
 
@@ -1690,7 +1708,7 @@ The `do` of an order.
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `patrol` | Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it. | `along` or `place` |
 | `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ## Units
@@ -1711,6 +1729,10 @@ The `do` of an order.
 | `apc` | Armoured carrier |
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
+| `artillery` | Artillery |
+| `air_defence` | Air defence |
+| `gunship` | Attack helicopter |
+| `helicopter` | Transport helicopter |
 
 ## Unit types
 
@@ -1780,6 +1802,20 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.rivers` |  | River | `points`, `width` (12 to 26) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
+
+## Gods Eye View
+
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+
+| Part | What the host can do with it |
+| --- | --- |
+| `units` | Bring in soldiers and vehicles, move them, heal them, take them away |
+| `control` | Give orders to every unit, decide who leads it, and let the AI lead a side |
+| `triggers` | Add events to the running mission, and start or stop them |
+| `effects` | Shells, smoke, fire and explosions |
+| `messages` | Messages, goals and marks for the players |
+
+An example: `"gods_eye": ["units", "messages"]`
 
 ## Difficulty
 

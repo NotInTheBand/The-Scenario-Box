@@ -1135,7 +1135,8 @@ func _take_over(story: Dictionary) -> String:
 	_shells = story.shells
 	_orders = story.orders
 	for n in _orders:
-		_orders[n]["gained"] = _clock        # older saves don't have it
+		if not _orders[n].get("gained") is float:        # older saves don't have it
+			_orders[n]["gained"] = _clock
 	var last_steps = story.get("last_steps")
 	if last_steps is Dictionary:         # older saves don't have it
 		for n in last_steps:

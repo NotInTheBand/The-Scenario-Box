@@ -84,6 +84,7 @@ With it the host changes the running battle from above ([gods-eye.md](gods-eye.m
 
 - It is off until the host switches it on, for a new lobby or in it, whole or only some of its parts. What the scenario doesn't allow (`gods_eye` in [format.md](format.md#gods-eye-view)) can't be switched on. The list of lobbies says which have it, and can leave those out.
 - Everybody reads who asks, what they could do, and whether the host plays against somebody meanwhile. Then they are **Ready, and I agree**, or **Ready, but without it**.
+- The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too.
 - An answer belongs to one question. If the host switches on something else or takes another scenario, that is a new one, and whoever was ready isn't any more. Switching it off takes nothing from anybody.
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.

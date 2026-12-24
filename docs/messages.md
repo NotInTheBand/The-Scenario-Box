@@ -96,7 +96,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
 | `kill` | `who`: a person | They are dead |
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
-| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
+| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 
 | `do` | Done when |
@@ -126,9 +126,9 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | --- | --- | --- |
 | `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
 | `done` | `id` | See above |
-| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | `"replaced"` isn't giving up: neither `arrived` nor `gave_up` comes true with it |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
-| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 

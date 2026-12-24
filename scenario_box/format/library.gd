@@ -11,6 +11,7 @@ var progress_file := PROGRESS
 var campaign_file := "user://scenario_box/campaigns.json"
 
 var _progress := {}
+var _progress_is := "none"        # how the file was when it was read, see `own` in writer.gd
 var _campaign: RefCounted
 
 
@@ -117,7 +118,7 @@ func _change(id: String, scenario: String, how: Callable) -> bool:
 	how.call(p)
 	_progress[key] = p
 	# The writer swaps the file only when the new one is whole, so a full disk doesn't cost what was there.
-	return load_part.call("format/writer.gd").new().save(progress_file, _progress)
+	return load_part.call("format/writer.gd").new().save_own(progress_file, _progress, _progress_is)
 
 
 func _pack(place: Dictionary, installed: Array) -> Array:
@@ -260,10 +261,10 @@ func _speak(reader) -> bool:
 
 
 func _read_progress() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(progress_file)) if FileAccess.file_exists(progress_file) else null
+	var was: Dictionary = load_part.call("format/writer.gd").own(progress_file)
 	_progress = {}
-	if data is Dictionary:
-		for k in data:
-			var p = data[k]
-			if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
-				_progress[k] = p
+	_progress_is = was.state
+	for k in was.data:
+		var p = was.data[k]
+		if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
+			_progress[k] = p

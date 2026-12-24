@@ -21,6 +21,7 @@ const PRESS := 12.0              # an attack that came to a halt goes on after t
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
+const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
@@ -48,9 +49,11 @@ var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
 var _shells := []                # {id, until}
+var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
 var _around := []                # groups and people whom a place goes along with
+var _seats := []                 # who came or went before the engine was there
 var _clock := 0.0
 var _look := 0.0
 var _begun := false
@@ -126,11 +129,17 @@ func hear(message: Dictionary) -> void:
 				text = "Your saved war couldn't be put back. The copy is in %s." % ProjectSettings.globalize_path(war.copies)
 			log_line.emit(text)
 			told.emit({"m": "war_back", "good": good, "text": text})
+		"seat":
+			# Somebody may come or go while the battle is still made ready. The engine hears it once it is there.
+			if _engine != null and is_ in [Is.READY, Is.RUNNING]:
+				_engine.hear(message)
+			elif is_ == Is.LOADING:
+				_seats.append(message)
 		"pace":
 			_start["pace"] = message.times
 			if _engine != null:
 				_engine.hear(message)
-		"answer", "skip", "seat":
+		"answer", "skip":
 			if _engine != null and is_ == Is.RUNNING:
 				_engine.hear(message)
 
@@ -149,6 +158,7 @@ func start(message: Dictionary) -> void:
 	var run := _run
 	_start = message.duplicate(true)
 	report = {}
+	_seats = []
 	told.emit({"m": "loading", "part": "checking", "share": 0.0})
 	if not _check():
 		return
@@ -289,6 +299,7 @@ func _set_up(run: int) -> void:
 	_groups = {}
 	_orders = {}
 	_shells = []
+	_booms = [0.0, 0]
 	_people = {}
 	_were = {}
 	_around = []
@@ -322,6 +333,9 @@ func _set_up(run: int) -> void:
 	_engine = engine_script.new()
 	_engine.setup(_s, self, _engine_start())
 	_engine.hear({"m": "placed", "missing": short})
+	for message in _seats:
+		_engine.hear(message)
+	_seats = []
 	if not short.is_empty():
 		log_line.emit("Not everyone found room: " + ", ".join(short))
 	is_ = Is.READY
@@ -690,6 +704,8 @@ func _carry_out(message: Dictionary) -> void:
 			var aim := _aim(message)
 			if aim.is_empty():
 				return _failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+			if _too_much(message.m == "explode"):
+				return _failed(id, "unknown", "Too much artillery, smoke or explosions at once, so this one is left out.")
 			if message.m == "explode":
 				field.explode(aim[0], message.get("size", "medium"))
 				_done(id)
@@ -711,6 +727,15 @@ func _carry_out(message: Dictionary) -> void:
 		var other:
 			log_line.emit("The story engine sent something unknown: %s" % other)
 			_failed(id, "unknown", "")
+
+
+func _too_much(explosion: bool) -> bool:
+	if not explosion:
+		return _shells.size() >= MOST_FIRES
+	if absf(_clock - _booms[0]) >= 1.0:
+		_booms = [_clock, 0]
+	_booms[1] += 1
+	return _booms[1] > MOST_FIRES
 
 
 func _change_person(id: int, message: Dictionary) -> void:

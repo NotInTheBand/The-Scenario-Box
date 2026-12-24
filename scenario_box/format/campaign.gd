@@ -95,24 +95,22 @@ func begin_anew(id: String, campaign: String, mission: String, remember: Diction
 
 
 func _put(id: String, campaign: String, mission: String, remember: Dictionary, gone: Dictionary) -> bool:
-	var all := _read()
+	var writer = load_part.call("format/writer.gd").new()
+	var was: Dictionary = writer.own(file, MOST_BYTES)
+	var all: Dictionary = was.data
 	var key := "%s/%s" % [id, campaign]
 	if mission == "end":
 		if not all.erase(key):
-			return true
+			return was.state != "shut"
 	else:
 		all[key] = {"mission": mission, "remember": remember.duplicate(true), "last": Time.get_unix_time_from_system()}
 		if not gone.is_empty():
 			all[key]["gone"] = gone.duplicate()
-	return load_part.call("format/writer.gd").new().save(file, all)
+	return writer.save_own(file, all, was.state)
 
 
 func _read() -> Dictionary:
-	var f := FileAccess.open(file, FileAccess.READ)
-	if f == null or f.get_length() > MOST_BYTES:
-		return {}
-	var json := JSON.new()
-	return json.data if json.parse(f.get_as_text()) == OK and json.data is Dictionary else {}
+	return load_part.call("format/writer.gd").own(file, MOST_BYTES).data
 
 
 # Who doesn't come along any more: those who were gone before and those who have died now, if the campaign carries them.
@@ -141,8 +139,10 @@ static func _fitting(kept: Dictionary, declared) -> Dictionary:
 				if value is bool:
 					out[n] = value
 			"number":
-				if value is float and is_finite(value):
-					out[n] = clampf(value, float(about.get("least", -INF)), float(about.get("most", INF)))
+				# The page asks this about packs with mistakes, too.
+				var limits := [about.get("least", -INF), about.get("most", INF)]
+				if value is float and is_finite(value) and limits.all(func(x): return x is float or x is int):
+					out[n] = clampf(value, limits[0], limits[1])
 			"word":
 				if value is String and about.get("of") is Array and value in about.of:
 					out[n] = value

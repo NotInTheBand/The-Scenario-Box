@@ -281,6 +281,9 @@ func test_next_mission() -> void:
 	var leads := func(ending: String, remember: Dictionary) -> bool: return not lib.next_mission(here, reader, ending, true, remember, []).is_empty()
 	same([leads.call("won", {"trucks_saved": 3.0}), leads.call("won", {"trucks_saved": 2.0}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": true}), leads.call("price", {"trucks_saved": 0.0, "bridge_blown": false})],
 		[true, false, true, false], "where the ways with a condition lead")
+	# A sum in the scenario gives a whole number, the file has 3.0.
+	reader.campaigns.night_bridge.missions.bridge.next[0]["if"] = {"value": "trucks_saved", "equals": 3.0}
+	same([3, 3.0, 2, true, "3"].map(func(x): return leads.call("won", {"trucks_saved": x})), [true, true, false, false, false], "a way for exactly three")
 	for odd in [null, 3, [], {}, {"scenario": "bridge"}, {"scenario": "bridge", "next": 1}, {"scenario": "bridge", "next": [1]}, {"scenario": "bridge", "next": [{"if": 2}]}, {"scenario": "bridge", "next": [{"ended": "won", "to": "nowhere"}]},
 			{"scenario": "bridge", "next": [{"ended": "won", "if": {"value": "trucks_saved", "at_least": []}, "to": "odd"}]}]:
 		reader.campaigns.night_bridge.missions = {"odd": odd}
@@ -387,6 +390,11 @@ func test_campaign_is_kept() -> void:
 	same(c.where(id, reader).keys(), ["night_bridge"], "a damaged file is written anew")
 	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "last": "x", "remember": {"bridge_blown": 1, "trucks_saved": 99, "strange": true}}, "other/one": 5}')
 	same(c.where(id, reader)["night_bridge"], {"mission": "long_way", "scenario": "long_way", "remember": {"trucks_saved": 5.0}, "last": 0.0}, "values that don't fit")
+	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "remember": {"trucks_saved": 2}}}')
+	for odd in [[], {}, null, "x"]:
+		var broken = lib.reader_for(pack)
+		broken.campaigns.night_bridge.remember.trucks_saved.least = odd
+		same(c.where(id, broken)["night_bridge"].remember, {}, "a limit that is %s" % [odd])
 	put(c.file, '{"night_bridge/night_bridge": {"mission": "long_way", "remember": {"trucks_saved": 1e999}}}')
 	same(c.where(id, reader)["night_bridge"].remember, {}, "a number without end")
 	catcher.errors.clear()          # Godot itself complains about that number
@@ -403,6 +411,28 @@ func test_progress_on_a_full_disk() -> void:
 	DirAccess.open(HERE).create_link("/dev/full", lib.progress_file + ".part")
 	same(library().remember("p", "b", "won", true, 5.0), false, "whether it says that it was saved")
 	same(FileAccess.get_file_as_string(lib.progress_file), before, "what was there before")
+	catcher.errors.clear()
+
+
+## What can't be read is never lost without a trace.
+func test_damaged_progress_is_put_aside() -> void:
+	var lib := library()
+	lib.remember("p", "a", "won", true, 90.0)
+	var half := FileAccess.get_file_as_string(lib.progress_file).left(-20)
+	put(lib.progress_file, half)
+	check(lib.remember("p", "b", "won", true, 5.0), "the next result is written down")
+	same(FileAccess.get_file_as_string(lib.progress_file + ".damaged"), half, "what was there")
+	var c = lib.campaign()
+	put(c.file, half)
+	check(c.begin_anew("p", "c", "m", {}), "a campaign, too")
+	same(FileAccess.get_file_as_string(c.file + ".damaged"), half, "what was there")
+	# Something else holds the file. A folder can't be opened as a file either.
+	for path in [lib.progress_file, c.file]:
+		DirAccess.remove_absolute(path)
+		DirAccess.make_dir_recursive_absolute(path)
+	var writer = load(HOME + "format/writer.gd")
+	same([writer.own(c.file).state, writer.own(HERE + "/nothing.json").state, writer.own(HERE + "/no/folder.json").state], ["shut", "none", "none"], "how a file is")
+	same([lib.remember("p", "b", "won", true, 5.0), c.begin_anew("p", "c", "m", {})], [false, false], "whether it says that it was saved")
 	catcher.errors.clear()
 
 
@@ -438,6 +468,16 @@ func test_war_is_put_back() -> void:
 		put(w.file, "war %d" % i)
 		check(w.remember(), "a copy of war %d" % i)
 	check(DirAccess.get_files_at(w.copies).size() <= w.KEEP + 2, "only the newest copies are kept")
+	# The one that is there now may be the one the player wants. If it can't be kept, it stays where it is.
+	put(w.file, "a newer war")
+	remove(w.copies + "/replaced.json")
+	DirAccess.remove_absolute(w.copies + "/replaced.json")
+	DirAccess.make_dir_recursive_absolute(w.copies + "/replaced.json")
+	same([w.put_back(), FileAccess.get_file_as_string(w.file)], [false, "a newer war"], "a war that can't be kept")
+	DirAccess.remove_absolute(w.copies + "/replaced.json")
+	check(w.put_back() and w.put_back(), "pressed twice")
+	same(FileAccess.get_file_as_string(w.copies + "/replaced.json"), "a newer war", "what is kept then")
+	catcher.errors.clear()
 	# A damaged copy is never put in the war's place.
 	put(w.file, "changed")
 	put(w._copy, "damaged")

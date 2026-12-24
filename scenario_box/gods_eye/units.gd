@@ -562,8 +562,13 @@ static func _first(list: Array, what: Callable, good: Callable) -> String:
 	return ""
 
 
-## Whether this group sits in vehicles that bring it in, or is just getting out.
+## For the others: whether this group is still on its way in.
 func rides_in(n: String) -> bool:
+	return _still_rides(n)
+
+
+# Whether this group sits in vehicles that bring it in, or is just getting out.
+func _still_rides(n: String) -> bool:
 	if not _rides.values().any(func(x): return x[0] == n):
 		return false
 	return battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return step.get("owner") == n))
@@ -593,7 +598,7 @@ func told_for_later(n: String) -> Array:
 ## action is about something else.
 func after_the_ride(a: Dictionary):
 	var by := _by_group(a.who)
-	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not rides_in(n)):
+	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not _still_rides(n)):
 		return null
 	var undo := []
 	if a.a == "clear_queue":
@@ -630,7 +635,7 @@ func after_the_ride(a: Dictionary):
 
 func tick() -> void:
 	for n in _afterwards.keys():
-		if not rides_in(n):
+		if not _still_rides(n):
 			var all: Array = _afterwards[n]
 			_afterwards.erase(n)
 			# The first one at once: they are out, and whoever leads them now wouldn't wait for it.

@@ -12,6 +12,7 @@ const CLICK := 5.0               # pixels the mouse may move in a click
 const ASK := 0.1                 # seconds between two looks at what is under the pointer
 const HERE := 0.06               # seconds between two looks at where everybody is, for the signs
 const AGAIN := 6000              # pressed again within this time, it goes on to the next fight
+const TWICE := 1500
 const RECENT := 30000            # that long a loss counts as a fight that goes on
 const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
@@ -312,7 +313,8 @@ func hear(message: Dictionary) -> void:
 		"keys":
 			_keys = message.get("on", true) == true
 		"go":
-			_go(message)
+			_go(message, message.get("who") != null and message.who == _went.who and Time.get_ticks_msec() - _went.when < TWICE)
+			_went = {"who": message.get("who"), "when": Time.get_ticks_msec()}
 		"drop":
 			drop()
 		"glance":
@@ -344,14 +346,12 @@ func _where_to(message: Dictionary) -> Vector2:
 	return _land.map_data.point(message.at) if _land.map_data.is_point(message.get("at")) else Vector2.INF
 
 
-func _go(message: Dictionary) -> void:
+func _go(message: Dictionary, again := false) -> void:
 	var at := _where_to(message)
 	if at == Vector2.INF:
 		return
 	var who = [message.who] if message.get("who") is String else message.get("who")
 	_eye.go(at, clampf(_eye.distance(), 25.0, 120.0), _look.calm)
-	var again: bool = who != null and who == _went.who and Time.get_ticks_msec() - _went.when < 1500
-	_went = {"who": who, "when": Time.get_ticks_msec()}
 	if (again or message.get("stay", false) == true) and who is Array:
 		_eye.stay(func() -> Vector3:
 			var units := _things(who)

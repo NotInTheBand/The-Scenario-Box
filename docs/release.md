@@ -16,7 +16,7 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 
 ### Something to play
 
-- [ ] **At least one mission has a map.** Every mission that comes with the mod still says `NOT-CHOSEN-YET`, so none can be started.
+- [ ] **At least one mission has a map that fits.** The campaign Hold Your Fire and the six scenarios for several players have maps of their own now, but nobody has seen them in the game. The Cold Engine, Small Battles and the starters still say `NOT-CHOSEN-YET`, so they can't be started.
 - [ ] A person has played that mission from its start to each of its endings, and it is fun.
 - [ ] Its texts, times and strengths are set after playing, not guessed.
 - [ ] What isn't ready isn't in the download.
@@ -48,12 +48,13 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 ## To be decided by the user
 
 - **Playing together in the first release?** It has never run with a second person or with real Steam. Suggestion: only after an evening with a second person has gone well. Otherwise the button stays away in 0.1.0.
-- **Which missions come with it?**
+- **Which missions come with it?** Suggestion: Hold Your Fire, once it has been played from start to end, and nothing that has no map.
+- **Does the World Editor come out together with the mod?** Suggestion: later. Fewer things to go wrong at once.
 
 ## Can come later
 
 - More campaigns, maps and languages.
-- The World Editor as a program of its own.
+- The World Editor as a program of its own. It is built and has its own `pack.py`. It is a download apart, so it can come out at another time.
 - Loading the editor only when it is opened. Loading the whole mod adds about 0.8 seconds to the start of the game on a slow cloud server.
 - New kinds of steps from other mods.
 

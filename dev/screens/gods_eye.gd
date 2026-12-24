@@ -351,12 +351,12 @@ func _rights() -> void:
 	await _shot("11-two-players")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
 	# The other player leads the other side.
-	_check("nobody plays there, so nobody can be given units", not panel.kit.is_led("east"))
+	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
 	stage.picture.seats.second.side = "east"
 	stage.tell()
-	panel.hand.choose(panel.kit.groups_of("east").slice(0, 1))
+	panel.hand.choose(panel.desk.kit.groups_of("east").slice(0, 1))
 	await _wait(0.1)
-	_check("an opponent's units can be handed over and locked, too", _button("lock") != null and panel.chosen.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(words["eye.owner.player"])))
+	_check("an opponent's units can be handed over and locked, too", _button("lock") != null and panel.desk.chosen.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(words["eye.owner.player"])))
 	stage.picture.seats.second.side = "west"
 	stage.tell()
 	panel.hand.choose([])

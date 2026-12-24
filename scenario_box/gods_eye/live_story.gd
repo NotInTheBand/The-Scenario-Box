@@ -395,18 +395,24 @@ func _change(parts: Dictionary, steps: Array) -> String:
 	if not _is_ready():
 		return "No battle is running."
 	var next := _raw.duplicate()
+	var gone := []
 	for part in parts:
 		if not next.get(part, {}) is Dictionary:
 			return "Something in the mission is damaged: %s" % part
 		next[part] = next.get(part, {}).duplicate()
 		for n in parts[part]:
 			if parts[part][n] == null:
-				var by := _users(part, n).filter(func(id): return not _goes_too(id, parts))
-				if not by.is_empty():
-					return "This is still used by: %s." % ", ".join(by.slice(0, 3).map(_title))
 				next[part].erase(n)
+				gone.append("%s.%s" % [part, n])
 			else:
 				next[part][n] = parts[part][n].duplicate(true)
+	if not gone.is_empty():                    # what goes or changes in the same go doesn't count
+		var by := {}
+		for m in _mentions.of(next):
+			if m.to in gone:
+				by[_title(m.id)] = true
+		if not by.is_empty():
+			return "This is still used by: %s." % ", ".join(by.keys().slice(0, 3))
 	var checked := next
 	if not steps.is_empty():
 		var made := _with_places(steps)
@@ -448,11 +454,6 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		_raw = next
 		battle.nudge()
 	return why
-
-
-# What is taken out or replaced in the same go doesn't count as using something. The checker looks at the new one.
-static func _goes_too(id: String, parts: Dictionary) -> bool:
-	return parts.get(id.get_slice(".", 0), {}).has(id.get_slice(".", 1))
 
 
 ## The pack as the checker takes it, with this scenario alone.

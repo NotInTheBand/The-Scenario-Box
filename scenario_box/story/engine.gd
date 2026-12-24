@@ -3398,7 +3398,9 @@ func live_change(parts: Dictionary, sums := {}) -> String:
 			elif part == "values" and parts[part][n] == null:
 				why = "A value can't be taken away during a battle."
 			elif part == "people" and parts[part][n] != null and parts[part][n].get("soldier", false) == true:
-				why = "Nobody new can be a soldier with a name during a battle."
+				# Only somebody who is on the field already, whom the game layer knows by this name.
+				if facts == null or facts.person(n) in [null, "away"]:
+					why = "Nobody new can be a soldier with a name during a battle, unless they are on the field already."
 	if why != "":
 		return why
 	_hear_now()

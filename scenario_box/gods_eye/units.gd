@@ -273,6 +273,10 @@ func about(n: String) -> Dictionary:
 	out["skill"] = skills[0] if skills.count(skills[0]) == skills.size() else ""
 	var nobodies := on.filter(func(u): return battle._people.find_key(u) == null)       # what the story says about the others stays
 	out["safe"] = not nobodies.is_empty() and nobodies.all(hand.is_safe)
+	out["people"] = {}
+	for n_ in e.get("people", []):
+		if on.has(battle._people.get(n_)):
+			out.people[hand.number(battle._people[n_])] = battle.words(battle.scenario().people[n_].get("name", ""))
 	if field.has_fog() and on[0].team != field.own_team():
 		out["seen"] = on.any(field.is_shown)
 	return out
@@ -764,6 +768,64 @@ func act_change(a: Dictionary) -> Dictionary:
 	if told.is_empty():
 		return _no("Nothing to change.")
 	return _yes("%s: %s" % [_names(by), ", ".join(told)], undo)
+
+
+## Makes one man somebody of the story, with a name over his head, so that triggers and goals can be about him. Of a group it
+## is the first man who can fight. Without a name he is nobody again. `person` is only for undo: who he was in the story.
+func act_person(a: Dictionary) -> Dictionary:
+	var back: bool = a.has("person")
+	var men: Array = (things(a.who) if back else field.able(things(a.who))).filter(field.is_man)
+	if men.is_empty() and back:
+		return _yes("He has fallen, so nothing changes", [])
+	if men.is_empty():
+		return _nobody(a) if things(a.who).is_empty() else _no("Only somebody who can still fight gets a name.")
+	if a.who.size() > 1 or _by_group(a.who).size() != 1:
+		return _no("Choose one group or one man.")
+	if mode.story == null:
+		return _no(NO_STORY)
+	if not battle.people.works:
+		return _no("This version of Defilade has changed, so nobody can get a name.")
+	var known: Array = men.filter(func(m): return str(battle._people.find_key(m)).begins_with("eye_"))
+	var man = men[0] if known.is_empty() else known[0]
+	var is_ = battle._people.find_key(man)
+	if is_ != null and not is_.begins_with("eye_"):
+		return _no("The mission gave this man his name.")
+	var said: String = battle.people.clean(a.name.strip_edges())
+	if said == "" and a.name.strip_edges() != "":
+		return _no("A name needs letters or digits.")
+	if said == "" and is_ == null:
+		return _no("He has no name of the story.")
+	var g: String = _by_group(a.who).keys()[0]
+	var scenario: Dictionary = mode.story.scenario()
+	var entry: Dictionary = scenario.get("groups", {}).get(g, {}).duplicate(true)
+	var had: String = scenario.get("people", {}).get(is_, {}).get("name", "") if is_ != null else ""
+	var n: String = is_ if is_ != null else a.get("person", mode.new_name("person"))
+	var person = null
+	if said == "":
+		entry["people"] = entry.get("people", []).filter(func(p): return p != n)
+		if entry.people.is_empty():
+			entry.erase("people")
+	else:
+		person = scenario.get("people", {}).get(n, {"side": entry.side, "soldier": true}).duplicate(true)
+		person["name"] = said
+		if is_ == null:
+			if hand.is_safe(man):
+				person["protected"] = "full"
+			entry["people"] = entry.get("people", []) + [n]
+			battle._people[n] = man          # first, because the story asks whether he is there
+	var why: String = mode.story.add_all({"people": {n: person}, "groups": {g: entry}})
+	if why != "":
+		if is_ == null:
+			battle._people.erase(n)
+		return _no(why)
+	if is_ != null:
+		battle.people.leave(n)
+	if said == "":
+		battle._people.erase(n)
+	else:
+		battle.people.enter(n)
+	return _yes("%s is nobody of the story any more" % had if said == "" else "This man is %s now" % said if is_ == null else "%s is called %s now" % [had, said],
+		[{"a": "person", "who": [hand.number(man)], "name": had, "person": n}], [n] if said != "" else [])
 
 
 func act_kill(a: Dictionary) -> Dictionary:

@@ -36,10 +36,22 @@ func save(path: String, data: Dictionary) -> bool:
 	if error != OK or FileAccess.get_file_as_string(part) != text:
 		DirAccess.remove_absolute(part)
 		return _no("%s couldn't be written completely. Is the disk full? The old file is still there." % path)
-	error = DirAccess.rename_absolute(part, path)
-	if error != OK:
-		return _no("%s can't be replaced: %s. What you made is in %s." % [path, error_string(error), part])
-	return true
+	# Another program, such as a virus scanner, may hold one of the two for a moment.
+	for i in 5:
+		error = DirAccess.rename_absolute(part, path)
+		if error == OK:
+			return true
+		OS.delay_msec(30)
+	# On Windows the old file goes before the new one takes its name. If only the second half failed, there is neither.
+	if not FileAccess.file_exists(path):
+		f = FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(text)
+			f.close()
+			if FileAccess.get_file_as_string(path) == text:
+				DirAccess.remove_absolute(part)
+				return true
+	return _no("%s can't be replaced: %s. What you made is in %s." % [path, error_string(error), part])
 
 
 func _no(text: String) -> bool:

@@ -111,6 +111,15 @@ func settle() -> void:
 		_views.script.settle()
 
 
+## Scripts with a mistake in them, which the mission doesn't have.
+func unfinished() -> Dictionary:
+	return _views.script.unfinished() if _views.has("script") else {}
+
+
+func take_unfinished(all: Dictionary) -> Array:
+	return _views.script.take_unfinished(all) if _views.has("script") else []
+
+
 ## Another mission is open now.
 func forget() -> void:
 	if _views.has("script"):

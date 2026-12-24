@@ -126,7 +126,7 @@ def run(check):
         except subprocess.TimeoutExpired as late:
             said, code = (late.stdout or b"").decode("utf-8", "replace") + f"\nStopped after {LIMIT} seconds.", 1
         except OSError as why:
-            said, code = f"It couldn't start: {why}", 1
+            said, code = f"It couldn't start {command[0]}: {why}", 1
     return code == 0 and not WRONG.search(said), time.monotonic() - start, said
 
 

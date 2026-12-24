@@ -45,6 +45,7 @@ var _owner := 0
 var _wanted := false                 # leaving was the player's wish
 var _said_open := false
 var _started := false                # the match was started here
+var _match_open := false             # the game's connection for our match may be open
 var _joining := false
 var _look_again := 0.0
 var _checked := false
@@ -388,6 +389,7 @@ func start_match(others: int) -> String:
 		return "The game isn't ready to host."
 	net._check_schema()
 	s.stop("")
+	_match_open = true
 	var seat: String = _lb.seat_of(me())
 	s.my_team = _lb.side_of(seat)
 	s.my_force = _lb.force_of(seat)
@@ -403,6 +405,17 @@ func start_match(others: int) -> String:
 		_started = false
 		net._lobby_host_pending = false
 	return why
+
+
+## The host's battle is over. On the way to the menu the game closes only the connection of a player who joined, never the
+## host's. Left open, this computer would count as online, and no battle alone would start any more.
+func close_match() -> void:
+	if not _match_open:
+		return
+	_match_open = false
+	var s = field.script("core/net.gd").session
+	if s != null:
+		s.stop("The host ended the battle.")
 
 
 ## Those who joined: whether they are in the battle.

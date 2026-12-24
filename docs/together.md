@@ -133,7 +133,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
 
-If the host leaves, the lobby closes for all, so the window asks first when others are there: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.
+If the host leaves, the lobby closes for all, so the window asks first when others are there: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty. Once the host leaves the closing screen of a battle, the connection of that match is closed (`close_match` in `lobby.gd`), and the others come back to the lobby, too. The game itself leaves it open, and the host would count as online from then on: no battle alone would start.
 
 ## Between window and `online.gd`
 

@@ -86,6 +86,8 @@
   "options.voices.about": "How loud recorded voices are.",
   "options.music": "Music",
   "options.music.about": "How loud a scenario's own music is.",
+  "look.here": "Look here",
+  "look.key": "F5",
   "briefing.goals": "Your goals",
   "briefing.title": "Briefing",
   "briefing.troops": "You lead",

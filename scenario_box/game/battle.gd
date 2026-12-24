@@ -361,7 +361,7 @@ func time() -> float:
 
 
 func picture() -> Array:
-	return _engine.picture() if _engine != null else []
+	return _engine.picture().map(_with_spot) if _engine != null else []
 
 
 func _begin() -> void:
@@ -644,7 +644,24 @@ func _pass_on(message: Dictionary) -> void:
 	if message.get("m") == "end" and war.can_put_back():
 		message = message.duplicate()
 		message["warning"] = "Your saved war isn't what it was before this scenario. You can have the copy back."
-	told.emit(message)
+	told.emit(_with_spot(message))
+
+
+# The screens show goals, words on the map and places to look at where they are. The others in a match don't know the
+# places, so where it is goes along. A place that moves is where it is at this moment, and one that is nowhere has no `spot`.
+func _with_spot(message: Dictionary) -> Dictionary:
+	var aim := []
+	match message.get("m"):
+		"mark", "look":
+			aim = _aim(message)
+		"goal":
+			if message.get("state") == "open":
+				aim = _spot_of(str(_s.get("goals", {}).get(message.goal, {}).get("place", "")))
+	if aim.is_empty():
+		return message
+	var out := message.duplicate()
+	out["spot"] = [aim[0].x, field.height_at(aim[0]), aim[0].z]
+	return out
 
 
 func _may_lead(u) -> bool:

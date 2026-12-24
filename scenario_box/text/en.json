@@ -718,6 +718,7 @@
   "eye.called.muted": "No more calls from {who} in this battle",
   "eye.called.undo": "Undo",
   "eye_sign.taken_back": "Taken back. {host} can't use it any more in this battle, unless you agree again.",
+  "eye_sign.again": "Agree again  ({key})",
   "eye_sign.waiting": "The others are being asked. The battle goes on meanwhile.",
   "eye_sign.all_agree": "Everybody has agreed. {key} takes you up.",
   "eye_sign.not_all": "Not everybody agreed, so it stays off. You can ask once more in two minutes.",

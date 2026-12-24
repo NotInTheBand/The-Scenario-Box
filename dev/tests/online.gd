@@ -508,6 +508,9 @@ func test_eye_and_who_comes_later() -> void:
 	is_true(told_why(h) == "", "and back when they have gone")
 	o.room.answer_eye(false); pass_time(1.0)
 	is_true("Oskar" in told_why(h) and not "Tariq" in told_why(h) and meeting.data.sbx_eye_on == "0", "a yes can be taken back in the battle: " + told_why(h))
+	o.room.answer_eye(true); pass_time(1.0)
+	is_true(told_why(h) == "" and meeting.data.sbx_eye_on == "1", "and given again, by themselves")
+	o.room.answer_eye(false); pass_time(1.0)
 	is_true(h.room.ask_eye(["units"]) != "", "and the host doesn't ask at once whether they mean it")
 	for k in 3:
 		pass_time(125.0)

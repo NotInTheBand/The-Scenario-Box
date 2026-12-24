@@ -803,7 +803,7 @@ func view() -> Dictionary:
 		full[r.side] = _on_side(r.side) >= cast.MOST_ON_A_SIDE
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
-		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": _number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
+		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
 			"full": full[r.side], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()
@@ -825,7 +825,7 @@ func name_of(id: int) -> String:
 
 
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
-func _number_of(id: int) -> int:
+func number_of(id: int) -> int:
 	if not _numbers.has(id):
 		_numbers[id] = _numbers.size()
 	return _numbers[id]
@@ -875,7 +875,7 @@ func _person(id: int) -> Dictionary:
 		share = taker.share()
 	if not state in ["host", "no_box", "asked", "getting", "ready", "no", "refused", "missing"]:
 		state = "coming"
-	return {"number": _number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
+	return {"number": number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
 
 
 # The name of a role they would like and don't have.

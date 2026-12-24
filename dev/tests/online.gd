@@ -1319,6 +1319,42 @@ func test_eye_sign_and_reins() -> void:
 	free_eyes(e)
 
 
+# A player asks the host to look. It is a message and nothing else, not too often, and only where everybody agreed.
+func test_eye_calls_the_host() -> void:
+	var e := eyes([2, 3]); var a: Dictionary = e.guests[2]; var told := []; var agreed := [false]; var others := []
+	e.eye.number_of = func(id): return id + 100
+	e.eye.agreed = func(): return agreed[0]
+	e.story.calls.connect(e.eye.hear_call); e.eye.called.connect(func(m): told.append(m)); e.story.answer.connect(func(m): others.append(m))
+	is_true(a.eye.call_host([10.0, -20.0]) == 0, "it goes out"); run_eyes(e, 3.0)
+	is_true(told.is_empty() and e.eye.others(1).calls.is_empty(), "but nobody hears it in a match without the mode")
+	is_true(a.eye.call_host([]) > 10, "and not again at once: %d" % a.eye.call_host([]))
+	agreed[0] = true; run_eyes(e, 20.0)
+	is_true(a.eye.call_host([10.0, -20.0]) == 0, "later again"); run_eyes(e, 3.0)
+	is_true(told.size() == 1 and told[0].name == "P2" and told[0].who == 102 and told[0].at == [10.0, -20.0], "the host reads who and where: %s" % [told])
+	is_true(e.eye.others(1).calls.size() == 1 and not str(e.eye.others(1)).contains("\"id\""), "and it stays on the list")
+	is_true(e.eye.take_call(102).at == [10.0, -20.0] and e.eye.others(1).calls.is_empty(), "until the host looks"); run_eyes(e, 3.0)
+	is_true({"m": "eye_heard"} in a.seen and not {"m": "eye_heard"} in e.guests[3].seen, "which this player reads: %s" % [a.seen])
+	# Whoever changes their own Box may send it as often as they like, and whatever they like.
+	run_eyes(e, 20.0); told.clear()
+	for i in 200: a.story.call_host([i, 0.0]); run_eyes(e, 0.1)
+	is_true(told.size() in [1, 2], "once in 20 seconds counts: %d" % told.size())
+	run_eyes(e, 30.0); told.clear()
+	for at in [[1e8, 0], ["a", "b"], [1], {"x": 1}, null, [NAN, 1.0], "10,10"]:
+		e.story.hear(2, {"m": "answer", "do": "host", "at": at}); run_eyes(e, 22.0)
+	is_true(told.size() == 7 and told.all(func(m): return not m.has("at")), "a point that makes no sense is left out: %s" % [told])
+	run_eyes(e, 90.0)
+	is_true(e.eye.others(1).calls.is_empty(), "after a minute it is gone")
+	e.eye.mute(102, true); told.clear(); a.story.call_host([1.0, 1.0]); run_eyes(e, 3.0)
+	is_true(told.is_empty() and e.eye.others(1).muted == [{"who": 102, "name": "P2"}], "the host can have no more of it")
+	e.eye.mute(102, false); a.story.call_host([1.0, 1.0]); run_eyes(e, 3.0)
+	is_true(told.size() == 1, "and take that back")
+	e.story.hear(77, {"m": "answer", "do": "host"}); run_eyes(e, 1.0)
+	is_true(told.size() == 1 and others.is_empty(), "nobody from outside, and the engine hears nothing: %s" % [others])
+	a.computer.room.match_over(); run_eyes(e, 3.0)
+	is_true(e.eye.others(1).calls.is_empty(), "whoever leaves takes their call along")
+	free_eyes(e)
+
+
 # Whoever leaves and comes back knows everything again.
 func test_eye_in_again() -> void:
 	var e := eyes([2]); var g: Dictionary = e.guests[2]
@@ -1391,7 +1427,7 @@ func test_eye_slow_and_many() -> void:
 	run_eyes(e, 40.0)
 	is_true(e.guests[2].eye.not_mine() == {"men": [77], "vehicles": []}, "the newest list counts: %d" % e.guests[2].eye.not_mine().get("men", []).size())
 	is_true(e.guests[3].seen.back() == {"m": "eye", "on": false, "used": true}, "and the newest sign: %s" % [e.guests[3].seen.back()])
-	is_true(e.eye.others(100) == {"here": 2, "late": [], "heavy": false} and e.eye.others(400).heavy, "nobody is late: %s" % [e.eye.others(100)])
+	is_true(e.eye.others(100) == {"here": 2, "late": [], "heavy": false, "calls": [], "muted": []} and e.eye.others(400).heavy, "nobody is late: %s" % [e.eye.others(100)])
 	for i in 30: e.story.pass_on({"m": "card", "to": "everyone", "text": "many words ".repeat(20)})
 	run_eyes(e, 1.0)
 	is_true(e.eye.others(1).late.is_empty(), "much at once is no reason to warn")

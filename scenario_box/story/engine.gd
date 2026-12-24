@@ -3555,7 +3555,7 @@ func live_listen(n: String, on: bool) -> String:
 
 
 ## What the host sees of the events: [{event, live, on, runs, running, used, waits, left, why}]. `waits` is for the steps under way,
-## `left` how long at most, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
+## `left` how long at most, or until it can come true, `most` how often it may run, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
 func live_events() -> Array:
 	var under_way := {}
 	for run in _m.runs:
@@ -3568,6 +3568,17 @@ func live_events() -> Array:
 			one["waits"] = under_way[n].wait["for"]
 			if under_way[n].wait.has("until"):
 				one["left"] = snappedf(maxf(0.0, under_way[n].wait.until - _m.t), 0.1)
+		elif one.on and not one.used and not one.running:
+			var comes := -1.0
+			if one.runs > 0 and is_finite(_events_[n].rest):
+				comes = _m.events[n].last + _events_[n].rest
+			var when = _when_of(n)
+			if when is Dictionary and when.keys() == ["after"]:
+				comes = maxf(comes, _time(when.after))
+			if comes > _m.t:
+				one["left"] = snappedf(comes - _m.t, 0.1)
+		if s.events[n].get("repeat") is Dictionary and s.events[n].repeat.has("most"):
+			one["most"] = _events_[n].most
 		out.append(one)
 	return out
 

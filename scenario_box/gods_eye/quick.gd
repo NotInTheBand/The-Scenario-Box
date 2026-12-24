@@ -173,19 +173,23 @@ static func _find_empty(entry: Dictionary, spot: String, out: Array) -> void:
 # --- Real triggers of a draft ----------------------------------------------------------------------
 
 ## The action that makes it. `groups` is the picture's: who leads them now. `name` is for changing one that is there.
-## `led`: the sides that people lead. Their reinforcements listen to them as well.
-static func action(draft: Dictionary, groups: Dictionary, name := "", led := []) -> Dictionary:
+## `led`: the sides that people lead. Their reinforcements listen to them as well. `now`: the time of the battle.
+static func action(draft: Dictionary, groups: Dictionary, name := "", led := [], now := 0.0) -> Dictionary:
 	var who: Array = draft.get("who", []).slice(0, MOST)
 	if who.size() < 2 or not _has(draft, THEM):
-		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name, led)
-	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "", led)), "text": "%d triggers added" % who.size()}
+		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name, led, now)
+	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "", led, now)), "text": "%d triggers added" % who.size()}
 
 
-static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array) -> Dictionary:
+static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array, now: float) -> Dictionary:
 	var with := {}
 	var do := []
 	var when: Dictionary = _without_empty(draft.when)
-	if when.has("in"):                       # `after` counts from the start of the battle, so the time is a pause in the steps
+	if when.has("in") and draft.get("again") != null and _seconds(when["in"]) > _seconds(draft.again):
+		# As a pause it would come between all of them, although the host wants them closer together.
+		var at := ceili(now + _seconds(when["in"]))
+		when = {"after": "%d:%02d" % [at / 60, at % 60]}
+	elif when.has("in"):                     # `after` counts from the start of the battle, so the time is a pause in the steps
 		do.append({"wait": when["in"]})
 		when = {"after": "0:00"}
 	# What a place that goes along with others needs.
@@ -206,6 +210,8 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 	var event := {"when": _near(when, with), "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
+		if draft.get("most") != null:
+			event.repeat["most"] = draft.most
 	var out := {"a": "trigger", "event": event}
 	if not with.is_empty():
 		out["with"] = with
@@ -262,6 +268,8 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 ## So that it can be changed. With `scenario`, what was made for it (units that come, a message, a goal) can be, too.
 static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 	var draft := {"when": event.get("when", {}).duplicate(true), "do": event.get("do", []).duplicate(true), "again": event.get("repeat", {}).get("rest") if event.get("repeat") is Dictionary else null, "who": [], "lead": true}
+	if event.get("repeat") is Dictionary and event.repeat.has("most"):
+		draft["most"] = event.repeat.most
 	if draft.when == {"after": "0:00"} and not draft.do.is_empty() and draft.do[0].keys() == ["wait"]:
 		draft.when = {"in": draft.do.pop_front().wait}
 	# Without the steps that `_add` puts before an order. It does so again.
@@ -369,6 +377,10 @@ static func _without_empty(x: Dictionary) -> Dictionary:
 		if x[key] != null and not (x[key] is String and x[key] == ""):
 			out[key] = x[key]
 	return out
+
+
+static func _seconds(time: String) -> int:
+	return int(time.get_slice(":", 0)) * 60 + int(time.get_slice(":", 1))
 
 
 # A text that begins with @ would be the name of another text.

@@ -121,6 +121,8 @@
   "options.eye_key.F10": "F10",
   "options.eye_key.Insert": "Einfg",
   "options.eye_key.Home": "Pos1",
+  "options.eye_smooth": "Gods Eye View: alle Soldaten flüssig",
+  "options.eye_smooth.about": "Nein: Bei mehr als 90 Soldaten im Bild bewegen die weiter entfernten Arme und Beine seltener, damit große Gefechte schnell bleiben. Wohin sie gehen und wie sie kämpfen, bleibt gleich.",
   "options.subtitles": "Untertitel",
   "options.subtitles.about": "Zeigt die Worte auch, während eine aufgenommene Stimme sie spricht.",
   "options.voices": "Stimmen",

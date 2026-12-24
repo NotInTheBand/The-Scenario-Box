@@ -130,6 +130,8 @@
   "options.eye_key.F10": "F10",
   "options.eye_key.Insert": "Insert",
   "options.eye_key.Home": "Home",
+  "options.eye_smooth": "Gods Eye View: all men smooth",
+  "options.eye_smooth.about": "No: with more than 90 men in the picture, those further away move their arms and legs less often, so that big battles stay quick. Where they go and how they fight is the same.",
   "options.subtitles": "Subtitles",
   "options.subtitles.about": "Show the words also while a recorded voice says them.",
   "options.voices": "Voices",

@@ -37,6 +37,7 @@ var mode: Node                   # gods_eye/mode.gd
 var _aside                       # aside.gd
 var _hands                       # the same, for when only the player's hands are elsewhere
 var _hands_off := false
+var _spare                       # spare.gd: what nobody sees from up here isn't worked out
 var _land                        # land.gd, the battle's
 var _look: RefCounted
 var _symbols: RefCounted
@@ -88,7 +89,7 @@ var _singles := {}               # "#412" -> [that man]
 
 func setup(mode_: Node) -> bool:
 	mode = mode_
-	for x in ["aside", "eye", "marks", "tags", "ghosts"]:
+	for x in ["aside", "eye", "marks", "tags", "ghosts", "spare"]:
 		_scripts[x] = mode.load_part.call("game/%s.gd" % x)
 	_scripts["look"] = mode.load_part.call("screens/look.gd")
 	_scripts["symbols"] = mode.load_part.call("screens/editor/symbols.gd")
@@ -98,6 +99,7 @@ func setup(mode_: Node) -> bool:
 		return false
 	_aside = _scripts.aside.new()
 	_hands = _scripts.aside.new()
+	_spare = _scripts.spare.new()
 	_land = mode.battle.land
 	_look = _scripts.look.new()
 	_symbols = _scripts.symbols.new()
@@ -178,6 +180,10 @@ func open() -> String:
 		_eye.arrive(was, THERE)
 	_eye.make_current()
 	_land.follow_anew()
+	_spare.begin(mode.field, _eye)
+	var lost: Array = _spare.missing(mode.field)
+	if not lost.is_empty():
+		log_line.emit("Big battles may be slow from above, because this version of the game lacks: " + ", ".join(lost))
 	_open = true
 	_chosen = []
 	_hold = {}
@@ -219,6 +225,7 @@ func close(at_once := false) -> void:
 	else:
 		_kept = {}
 		_kept_for = null
+	_spare.end()
 	_aside.end()
 	_left_at = _scripts.aside.looks_now(g).get("at", Vector2.INF)
 	if not at_once and not _look.calm and mode.field.is_open() and is_instance_valid(_eye):
@@ -413,6 +420,8 @@ func _process(_seconds: float) -> void:
 	var away: float = _eye.distance()
 	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
 	_land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
+	_spare.smooth = mode.settings != null and mode.settings.value("eye_smooth") == true
+	_spare.look()
 	if _blind:
 		_mouse = get_viewport().get_visible_rect().get_center()
 	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)

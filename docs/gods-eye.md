@@ -27,6 +27,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `assistant/commander.gd` | An AI program that commands for the host ([commander.md](commander.md)). Its steps come with a name in `by`, so they don't go into the host's Undo, and `attend` keeps the mode on while it works, whatever the screens show |
 | `game/live_view.gd` | The camera and what is under the mouse |
+| `game/spare.gd` | Keeps the view from above quick |
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
@@ -198,7 +199,10 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - The game's camera follows ours, because the game draws grass, snow and shadows around it.
 - Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).
 
-`dev/tests/gods_eye_view.gd` tries it with a made-up battle.
+- `game/spare.gd` saves what nobody sees from up there. Men who look very small move their arms and legs in every second or fourth step of the battle. With more than 90 men in the picture, that also starts sooner for everybody but the nearest 90. This is the one thing a host could notice, so "Gods Eye View: all men smooth" in the options (`eye_smooth`) turns it off. Shadows reach only as far as one sees. Where men are, what they see and how they fight doesn't change, and on the way out everything is as before. `spare.gd` is on only while this view is open. If a version of the game lacks what it needs, the view works as well, only slower, and the log says so.
+- What `spare.gd` saves wasn't measured in the real game yet (December 2026). Before it, with 300 men, a picture took 14 to 36 ms from low down and from high up, against 4 to 11 from the usual height.
+
+`dev/tests/gods_eye_view.gd` tries it with a made-up battle, `dev/tests/spare.gd` what keeps it quick.
 
 ## In, out and in between
 

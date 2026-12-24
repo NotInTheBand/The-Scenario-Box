@@ -55,8 +55,8 @@ class Field extends RefCounted:
 	var g := Game.new()
 	func game(): return g
 	func is_open() -> bool: return g != null
-	# No models here, so the view has to get along without see-through men and vehicles.
-	func missing(needs, _b, _c) -> Array: return needs.keys().filter(func(n: String) -> bool: return n in ["ui/stance_ghosts.gd", "vehicles/vehicle.gd"])
+	# No models here, so the view has to get along without see-through men and vehicles, and nobody is animated.
+	func missing(needs, _b, _c) -> Array: return needs.keys().filter(func(n: String) -> bool: return n in ["ui/stance_ghosts.gd", "vehicles/vehicle.gd", "units/soldier.gd"] or "_sun" in needs[n])
 	func script(_path: String) -> GDScript: return null          # no scopes and no drones either
 	func is_man(u) -> bool: return not u.has_meta(&"hull")
 	func there(units: Array) -> Array: return units.filter(func(u): return is_instance_valid(u))

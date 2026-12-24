@@ -767,7 +767,9 @@ func lie_in_wait(units: Array, on: bool) -> bool:
 	var usual := value("ai/soldier_brain.gd", "Stance", "ATTACK_MOVE")
 	if not _can(AMBUSH_NEEDS) or hidden < 0 or usual < 0:
 		return false
-	for u in able(units).filter(is_man):
+	for u in able(units).filter(is_man) if on else there(units).filter(is_man):      # whoever is down may get up again
+		if not is_instance_valid(u.brain):
+			continue
 		if on and not is_instance_valid(u.carrier):
 			u.brain.stance = hidden
 			u.brain.hold_here()

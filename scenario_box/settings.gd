@@ -1,0 +1,76 @@
+extends RefCounted
+## What the player has set: how our screens look and how long they give. In a file of our own, so it stays when the mod
+## is updated. Nobody else keeps settings: a new one gets a line in KNOWN, and a row in screens/options.gd.
+
+signal changed(key: String)
+
+const FILE := "user://scenario_box/settings.json"
+const MOST := 64 * 1024               # bytes of the file
+
+## Every setting: what it is at first, and what it may be, as a list in `of` or from `least` to `most`.
+const KNOWN := {
+	"text_size": {"first": 100, "of": [100, 115, 130, 150]},          # percent
+	"contrast": {"first": false},
+	"calm": {"first": false},                                         # nothing fades, glides or types itself
+	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
+	"voices": {"first": 100, "least": 0, "most": 100},                # percent
+	"music": {"first": 70, "least": 0, "most": 100},
+	"subtitles": {"first": true},
+}
+
+var file := FILE
+var writer: GDScript                  # format/writer.gd
+
+var _has := {}
+
+
+## False if there was no file, or one that can't be read. Then everything is as at first.
+func open() -> bool:
+	_has = {}
+	if not FileAccess.file_exists(file):
+		return false
+	var f := FileAccess.open(file, FileAccess.READ)
+	if f == null or f.get_length() > MOST:
+		return false
+	var json := JSON.new()
+	if json.parse(f.get_as_text()) != OK or not json.data is Dictionary:
+		return false
+	for key in KNOWN:
+		if json.data.has(key) and is_good(key, json.data[key]):
+			_has[key] = _made(key, json.data[key])
+	return true
+
+
+func value(key: String):
+	return _has.get(key, KNOWN[key].first)
+
+
+## False if it isn't one of the values it may have, or couldn't be written. In the second case it holds until the game closes.
+func put(key: String, to) -> bool:
+	if not is_good(key, to):
+		return false
+	to = _made(key, to)
+	if value(key) == to:
+		return true
+	_has[key] = to
+	var good: bool = writer != null and writer.new().save(file, _has)
+	changed.emit(key)
+	return good
+
+
+static func is_good(key: String, to) -> bool:
+	if not KNOWN.has(key):
+		return false
+	var known: Dictionary = KNOWN[key]
+	if known.first is bool:
+		return to is bool
+	if known.first is String:
+		return to is String and to in known.of
+	if not (to is int or to is float) or to != floorf(to):
+		return false
+	return int(to) in known.of if known.has("of") else to >= known.least and to <= known.most
+
+
+# Numbers come back from the file as float.
+static func _made(key: String, to):
+	return int(to) if KNOWN[key].first is int else to

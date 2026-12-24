@@ -73,6 +73,18 @@ Still rough: the Scenarios page has no place for a campaign as a whole. Who died
 2. If the host leaves, the lobby closes for everybody, because only the host's computer has the story.
 3. A scenario that came from another player is on the page afterwards, with **Keep** and **Delete**. If it isn't kept, it goes by itself after some days.
 
+## 8. Options
+
+**Options** on the page and in the bar above the pause menu opens one sheet. Every change holds at once and stays for the next time (`settings.gd`, in `user://scenario_box/settings.json`).
+
+- **Text size** up to 150%, **strong contrast**, and **less motion**: nothing fades, and lines are there at once.
+- **Time to read**: lines, title cards and questions stay up to three times as long. In a lobby the host's setting counts for everybody, because the host's computer runs the story.
+- The game's own text and the editor stay as they are.
+
+**Without a mouse:** the page, briefing, closing screen and options work with the arrows, Enter and Escape. In battle **F6** skips a line. If a question is open, F6 goes to its answers, the arrows choose, Enter answers, and Escape gives the keys back to the battle. While the pause menu is open, F6 leads to the bar above it. Whether the game leaves F6 free for everybody hasn't been tried.
+
 ## Trying it
+
+`dev/screens` with `--text=150 --contrast --calm` shows every screen as somebody with these settings sees it.
 
 `dev/screens` goes through these screens without the game (`main.tscn` alone, `together.tscn` with others) and saves pictures. After a change to a step here, change its try there as well.

@@ -45,6 +45,9 @@ func setup(mode_) -> void:
 	field = battle.field
 	hand = battle.load_part.call("game/hand_of_host.gd").new()
 	hand.setup(field, battle.types, battle.land.ground_at)
+	battle.before_going = func(units: Array) -> void:
+		if hand.missing().is_empty():
+			hand.let_strangers_out(units)
 
 
 ## Whether something in the mission names this group: a goal, a trigger, a talk. Then its loss may change the story.

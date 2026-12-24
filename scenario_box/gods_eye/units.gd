@@ -1,6 +1,6 @@
 extends RefCounted
 ## Gods Eye View: what the host does to units in a running battle. Place, set down, turn, copy, heal, take away, take apart.
-## Each function gets an action and gives the answer that the contract of all parts asks for: `ok` with `made`, `undo` and
+## Each `act_` function gets an action (actions.gd) and gives the answer from docs/gods-eye.md: `ok` with `made`, `undo` and
 ## `text`, or `why` in words for the host. `undo` is a list of ordinary actions.
 ## A placed unit is a group of the running scenario like any other, and the story engine sends it onto the field.
 
@@ -9,25 +9,22 @@ const LIMITS := {"men": [300, 600], "vehicles": [30, 60]}
 const OURS := "eye_"               # how the names of everything begin that the host made
 const MOST_AT_ONCE := 60          # men in one click. More would stop the picture for a moment
 const APART := 150.0              # how far from each other several groups may stay when they are set down together
-const DOES := ["place", "put", "turn", "copy", "heal", "remove", "kill", "split", "join"]
 
 ## Ready-made ones for the palette. Everything in them is one group, so that one order moves all of it.
 const SETS := {
-	"section": ["rifles:8", "mg"],
-	"platoon": ["rifles:8", "rifles:8", "rifles:8", "mg", "medic"],
-	"weapons": ["mg", "at", "mortar"],
-	"scouts": ["recon", "snipers"],
-	"armoured": ["tank", "ifv", "ifv"],
-	"tanks": ["tank", "tank", "tank"],
-	"convoy": ["apc", "truck", "truck", "truck"],
+	"Section": ["rifles:8", "mg"],
+	"Platoon": ["rifles:8", "rifles:8", "rifles:8", "mg", "medic"],
+	"Heavy weapons": ["mg", "at", "mortar"],
+	"Scouts": ["recon", "snipers"],
+	"Armoured group": ["tank", "ifv", "ifv"],
+	"Tank platoon": ["tank", "tank", "tank"],
+	"Convoy": ["apc", "truck", "truck", "truck"],
 }
 
 var mode
 var battle
 var field
 var hand                          # game/hand_of_host.gd
-
-var _missing := []
 
 
 func setup(mode_) -> void:
@@ -36,22 +33,21 @@ func setup(mode_) -> void:
 	field = battle.field
 	hand = battle.load_part.call("game/hand_of_host.gd").new()
 	hand.setup(field, battle.types, battle.land.ground_at)
-	_missing = hand.missing()
 
 
 ## What this version of the game lacks for it. Empty is good.
 func missing() -> Array:
-	return _missing
+	return hand.missing()
 
 
-func act(action: Dictionary) -> Dictionary:
-	if not action.get("a") in DOES:
-		return _no("Units can't do that.")
-	if action.a != "place":
-		var gone: Array = action.get("who", []).filter(func(n): return things([n]).is_empty())
-		if things(action.get("who", [])).is_empty():
-			return _no("Nobody is chosen." if gone.is_empty() else "They aren't on the field any more.")
-	return call("_" + action.a, action)
+## A new battle has begun.
+func begin() -> void:
+	hand.begin()
+
+
+# Why nothing can be done with the chosen.
+func _nobody(a: Dictionary) -> Dictionary:
+	return _no("Nobody is chosen." if a.get("who", []).is_empty() else "They aren't on the field any more.")
 
 
 static func _no(why: String) -> Dictionary:
@@ -108,19 +104,23 @@ func _is_whole(n: String, some: Array) -> bool:
 
 func _type_name(u) -> String:
 	var type = battle.types.of(u)
-	var n = battle._s.get("unit_types", {}).find_key(type) if type != null else null
+	var n = battle.scenario().get("unit_types", {}).find_key(type) if type != null else null
 	return n if n != null else ""
 
 
 # --- What there is to place --------------------------------------------------------------------
 
 ## For the palette: every unit of the Box and every unit type of this scenario. `off` says why one can't be placed.
+func kinds() -> Array:
+	return cards()
+
+
 func cards(_side := "") -> Array:
 	var out := []
 	var units: Dictionary = battle.words_list.get("units", {})
 	for n in units:
 		out.append({"unit": n, "title": units[n].says, "men": int(units[n].get("men", 0)), "vehicle": units[n].get("vehicle", false), "type": false, "off": ""})
-	var types: Dictionary = battle._s.get("unit_types", {})
+	var types: Dictionary = battle.scenario().get("unit_types", {})
 	var lost: bool = not types.is_empty() and not battle.types.missing().is_empty()
 	for n in types:
 		var base: Dictionary = units.get(types[n].unit, {})
@@ -130,15 +130,15 @@ func cards(_side := "") -> Array:
 	return out
 
 
-func sets() -> Dictionary:
-	return SETS
+func sets() -> Array:
+	return SETS.keys().map(func(n): return {"title": n, "units": SETS[n]})
 
 
 ## What a unit is called, in words for people.
 func title_of(unit: String) -> String:
-	var type: Dictionary = battle._s.get("unit_types", {}).get(unit, {})
+	var type: Dictionary = battle.scenario().get("unit_types", {}).get(unit, {})
 	if not type.is_empty():
-		var said = battle._reader.words(type.get("name", unit))
+		var said = battle.words(type.get("name", unit))
 		return said if said is String and said != "" else unit
 	return battle.words_list.get("units", {}).get(unit, {}).get("says", unit)
 
@@ -159,7 +159,7 @@ func count(units) -> Dictionary:
 	for unit in units:
 		var word := str(unit).get_slice(":", 0)
 		var number := str(unit).get_slice(":", 1) if ":" in str(unit) else ""
-		var type: Dictionary = battle._s.get("unit_types", {}).get(word, {})
+		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
 		var base: Dictionary = battle.words_list.get("units", {}).get(type.get("unit", word), {})
 		if base.is_empty() or number != "" and (not number.is_valid_int() or int(number) < 1 or int(number) > 100):
 			return {"why": "There is no unit called \"%s\"." % str(unit).left(40)}
@@ -174,7 +174,7 @@ func count(units) -> Dictionary:
 ## {"men": [now, warn, most], "vehicles": [...]}. Everybody on the field counts, whoever brought them.
 func limits() -> Dictionary:
 	var now := {"men": 0, "vehicles": 0}
-	for u in field.everybody():
+	for u in field.on_field():
 		now["men" if field.is_man(u) else "vehicles"] += 1
 	return {"men": [now.men] + LIMITS.men, "vehicles": [now.vehicles] + LIMITS.vehicles}
 
@@ -215,7 +215,7 @@ func is_seen(at: Array, side: String) -> bool:
 	var men := []
 	for n in battle._groups:
 		var other: String = battle._groups[n].side
-		if other != side and battle._s.sides.get(other, {}).get("led_by") == "players":
+		if other != side and battle.scenario().sides.get(other, {}).get("led_by") == "players":
 			men.append_array(battle._groups[n].men)
 	return not men.is_empty() and hand.seen_from(men, Vector3(at[0], 0.0, at[1]))
 
@@ -226,14 +226,15 @@ func about(n: String) -> Dictionary:
 	if on.is_empty():
 		return {}
 	var hurt := on.filter(func(u): return hand.health(u) < 0.995).size()
-	return {"units": battle._s.groups[n].get("units", []), "title": title(battle._s.groups[n].get("units", [])), "hurt": hurt}
+	var e: Dictionary = battle.scenario().groups[n]
+	return {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
 
 
 # --- Place, copy -------------------------------------------------------------------------------
 
-func _place(a: Dictionary) -> Dictionary:
+func act_place(a: Dictionary) -> Dictionary:
 	var side := str(a.get("side", ""))
-	if not battle._s.sides.has(side):
+	if not battle.scenario().sides.has(side):
 		return _no("This battle has no such side.")
 	if a.has("was"):
 		return _bring_back(a)
@@ -250,7 +251,7 @@ func _place(a: Dictionary) -> Dictionary:
 	for x in ["facing", "players"]:
 		if a.has(x):
 			entry[x] = a[x]
-	if mode.control != null and battle._s.sides[side].get("led_by") == "players" and not entry.has("players"):
+	if mode.control != null and battle.scenario().sides[side].get("led_by") == "players" and not entry.has("players"):
 		entry["players"] = true
 	if a.get("order") is Dictionary:
 		entry["order"] = a.order
@@ -267,10 +268,10 @@ func _place(a: Dictionary) -> Dictionary:
 
 # Who leads a new group if the host doesn't say: whoever leads the others of its side.
 func _owner_for(side: String) -> String:
-	match battle._s.sides[side].get("led_by"):
+	match battle.scenario().sides[side].get("led_by"):
 		"ai":
 			return "ai"
-		"players" when battle._s.get("seats", {}).values().any(func(x): return x.side == side):
+		"players" when battle.scenario().get("seats", {}).values().any(func(x): return x.side == side):
 			return "player"
 	return "story"
 
@@ -278,7 +279,7 @@ func _owner_for(side: String) -> String:
 # Where a scenario has seats, the player's groups belong to one of them. Without a word from the host that is their own
 # seat, or somebody's on that side.
 func _seat(entry: Dictionary, wanted: String) -> void:
-	var seats: Dictionary = battle._s.get("seats", {})
+	var seats: Dictionary = battle.scenario().get("seats", {})
 	if entry.owner != "player" or seats.is_empty():
 		return
 	for n in [wanted, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
@@ -318,7 +319,7 @@ func _bring_back(a: Dictionary) -> Dictionary:
 		entry["players"] = a.players
 	_seat(entry, str(a.get("seat", "")))
 	why = _send(n, entry, func(g: Dictionary) -> void:
-		for x in hand.bring_back(a.was, g.team, battle._s.get("unit_types", {})):
+		for x in hand.bring_back(a.was, g.team, battle.scenario().get("unit_types", {})):
 			(g.men if field.is_man(x[0]) else g.vehicles).append(x[0])
 			if x[1].has("person"):
 				battle._people[x[1].person] = x[0]
@@ -335,17 +336,19 @@ func _return_of(n: String) -> Dictionary:
 	var was: Dictionary = hand.what_is_left(_of(n), battle._people, _type_name)
 	was["start"] = [g.men_at_start, g.vehicles_at_start]
 	var middle: Vector3 = field.average(_of(n))
-	var out := {"a": "place", "name": n, "side": g.side, "units": battle._s.groups[n].get("units", []), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)],
+	var out := {"a": "place", "name": n, "side": g.side, "units": battle.scenario().groups[n].get("units", []), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)],
 		"owner": g.owner if g.owner != "" else "story", "was": was}
-	if battle._s.groups[n].has("players"):
-		out["players"] = battle._s.groups[n].players
-	if battle._s.groups[n].has("seat"):
-		out["seat"] = battle._s.groups[n].seat
+	if battle.scenario().groups[n].has("players"):
+		out["players"] = battle.scenario().groups[n].players
+	if battle.scenario().groups[n].has("seat"):
+		out["seat"] = battle.scenario().groups[n].seat
 	return out
 
 
 ## Whole groups come again in full, as they are written. Single men and vehicles become a group of their own, in good health.
-func _copy(a: Dictionary) -> Dictionary:
+func act_copy(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var by := _by_group(a.who)
 	var to := Vector3(a.at[0], 0.0, a.at[1])
 	var middle: Vector3 = field.average(things(a.who))
@@ -354,14 +357,14 @@ func _copy(a: Dictionary) -> Dictionary:
 	var first := ""
 	for n in by:
 		var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART)
-		var entry: Dictionary = battle._s.groups[n]
+		var entry: Dictionary = battle.scenario().groups[n]
 		var at := [to.x + away.x, to.z + away.z]
 		var one := {"a": "place", "side": battle._groups[n].side, "units": entry.get("units", []), "at": at, "owner": battle._groups[n].owner, "facing": roundi(_facing(by[n]))}
 		if entry.has("players"):
 			one["players"] = entry.players
 		if not _is_whole(n, by[n]) or one.units.is_empty():
 			one = _copy_of_some(n, by[n], one)
-		var answer := _place(one)
+		var answer := act_place(one)
 		if not answer.ok:
 			if made.is_empty():
 				return answer
@@ -415,7 +418,9 @@ func words_for(was: Dictionary) -> Array:
 
 # --- Set down, turn ----------------------------------------------------------------------------
 
-func _put(a: Dictionary) -> Dictionary:
+func act_put(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var by := _by_group(a.who)
 	var places := {}
 	if a.get("back") is Dictionary:
@@ -428,14 +433,18 @@ func _put(a: Dictionary) -> Dictionary:
 		var to: Vector3 = field.open_near(Vector3(a.at[0], 0.0, a.at[1]), room)
 		if not field.is_open_ground(to, room):
 			return _no("There is no room here.")
-		var middle: Vector3 = field.average(things(a.who))
+		var all := things(a.who)
+		var middle: Vector3 = field.average(all)
+		var turned: float = float(a.facing) - _facing(all) if a.has("facing") else 0.0
 		for n in by:
-			var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART)
-			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z)))
+			var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART).rotated(Vector3.UP, -deg_to_rad(turned))
+			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z), turned))
 	return _set_down(places, by, "%s moved" % _names(by))
 
 
-func _turn(a: Dictionary) -> Dictionary:
+func act_turn(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var all := things(a.who)
 	var by := _by_group(a.who)
 	var places: Dictionary = hand.around(all, field.average(all), float(a.facing) - _facing(all), INF)
@@ -456,6 +465,7 @@ func _set_down(places: Dictionary, by: Dictionary, text: String) -> Dictionary:
 	if places.is_empty():
 		return _no("They ride in a vehicle. Move the vehicle.")
 	var back := {}
+	var middle: Vector3 = field.average(places.keys())
 	for u in places:
 		back[hand.number(u)] = [snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1), roundi(hand.facing(u)) % 360]
 	hand.put(places)
@@ -463,7 +473,7 @@ func _set_down(places: Dictionary, by: Dictionary, text: String) -> Dictionary:
 		_go_on(n, _is_whole(n, by[n]))
 	if mode.control != null:
 		mode.control.after_put(by.keys())
-	return _yes(text, [{"a": "put", "who": back.keys(), "back": back}])
+	return _yes(text, [{"a": "put", "who": back.keys(), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "back": back}])
 
 
 # What they were doing goes on from the new place. Without an order they stay there.
@@ -486,23 +496,29 @@ func _names(by: Dictionary) -> String:
 		return "%d groups" % by.size()
 	var n: String = by.keys()[0]
 	if _is_whole(n, by[n]):
-		return title(battle._s.groups[n].get("units", []))
+		return title(battle.scenario().groups[n].get("units", []))
 	return "1 of them" if by[n].size() == 1 else "%d of them" % by[n].size()
 
 
 # --- Heal, kill, take away ---------------------------------------------------------------------
 
-func _heal(a: Dictionary) -> Dictionary:
+func act_heal(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var n: int = hand.heal(things(a.who))
 	return _yes("Nobody was hurt. They have full magazines now" if n == 0 else "1 is well again" if n == 1 else "%d are well again" % n)
 
 
-func _kill(a: Dictionary) -> Dictionary:
+func act_kill(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var n: int = hand.kill(things(a.who))
 	return _yes("%d killed" % n) if n > 0 else _no("They can't be killed now.")
 
 
-func _remove(a: Dictionary) -> Dictionary:
+func act_remove(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var by := _by_group(a.who)
 	var text := "%s taken away" % _names(by)
 	var undo := []
@@ -546,7 +562,9 @@ func _leave(g: Dictionary, units: Array) -> void:
 
 # --- Take apart, put together ------------------------------------------------------------------
 
-func _split(a: Dictionary) -> Dictionary:
+func act_split(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var by := _by_group(a.who)
 	if by.size() != 1:
 		return _no("Choose some of one group.")
@@ -562,8 +580,8 @@ func _split(a: Dictionary) -> Dictionary:
 	var entry := {"side": g.side, "units": words_for(hand.what_is_left(some, {}, _type_name)), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "waits": true,
 		"owner": g.owner if g.owner != "" else "story"}
 	for x in ["players", "seat"]:
-		if battle._s.groups[old].has(x):
-			entry[x] = battle._s.groups[old][x]
+		if battle.scenario().groups[old].has(x):
+			entry[x] = battle.scenario().groups[old][x]
 	var why := _send(n, entry, func(new: Dictionary) -> void: _move_over(some, g, new))
 	if why != "":
 		return _no(why)
@@ -572,7 +590,9 @@ func _split(a: Dictionary) -> Dictionary:
 	return _yes("%s is a group of its own now" % ("1 man" if some.size() == 1 and field.is_man(some[0]) else title(entry.units)), [{"a": "join", "who": [old, n]}], [n])
 
 
-func _join(a: Dictionary) -> Dictionary:
+func act_join(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
 	var names := []
 	for n in _by_group(a.who):
 		names.append(n)
@@ -583,7 +603,7 @@ func _join(a: Dictionary) -> Dictionary:
 	for n in names.slice(1):
 		if battle._groups[n].side != first.side:
 			return _no("They are on different sides.")
-		if not battle._s.groups[n].get("people", []).is_empty():
+		if not battle.scenario().groups[n].get("people", []).is_empty():
 			return _no("Somebody with a name leads their own group. Choose that one first.")
 	var undo := []
 	for n in names.slice(1):

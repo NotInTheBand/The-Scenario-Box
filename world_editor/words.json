@@ -18,6 +18,7 @@
 	"play.needs_game": "This program builds missions, Defilade plays them.\n\nSave it, start Defilade with The Scenario Box and choose Scenarios in the main menu. Your mission is in the list.",
 	"walk.guessed": "Pale houses are a guess. Defilade fills these towns with streets and houses of its own.",
 	"land.unknown_code": "There is no copy of \"{code}\" on this PC. Look it up in the editor inside Defilade once. After that it opens here, too.",
+	"land.first_try": "This map comes from the first try of the World Editor, and Defilade can't build it. Choose another map. Everything you placed stays where it is.",
 	"land.unknown": "This mission is on a map that only Defilade can make. Open the mission in the editor inside the game once. After that you see its land here, too.",
 	"land.unknown_drawn": "Part of this land comes from Defilade. Open the mission in the editor inside the game once. After that you see all of it here, too.",
 	"land.will_change": "Defilade lays some roads, woods and high ground anew when towns, rivers or starting places are drawn. Open the mission there once to see how.",

@@ -169,4 +169,7 @@ func unseen_towns(survey: Dictionary) -> Dictionary:
 
 
 func _why_unknown(map: Dictionary) -> String:
+	# The very first try of this program had maps that nothing else knows.
+	if str(map.get("code", "")).contains("-MADE-UP-"):
+		return say.call("land.first_try")
 	return say.call("land.unknown_drawn" if map.get("country") is Dictionary else "land.unknown", {"code": str(map.get("code", "")).left(40)})

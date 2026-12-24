@@ -183,6 +183,7 @@ func test_answers() -> void:
 	is_true(s._roll({"code": "w1-none"}).m == "problem", "a code that nobody here knows")
 	is_true(not s.survey_of({"code": made.code, "country": made.survey.country}).is_empty(), "land that is all drawn needs no copy")
 	is_true(s.survey_of({"code": "W1-A"}).is_empty() and s.survey_of({}).is_empty() and s.survey_of({"country": 5}).is_empty(), "otherwise it is unknown")
+	is_true(s._why_unknown({"code": "W2-MADE-UP-5"}) == "land.first_try" and s._why_unknown({"code": "W1-A"}) == "land.unknown", "and it says why")
 	var seen := from_game("W1-A")
 	a.keep({"code": "W1-A"}, seen)
 	is_true(s.rows({})[0].choices.size() == 3 and s.rows({"land": "seen"}).size() == 2, "a copy can be chosen")

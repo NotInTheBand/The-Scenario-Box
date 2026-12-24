@@ -232,6 +232,7 @@ func _close_blank() -> void:
 func _forget_the_click() -> void:
 	if _asks and hand.held.get("a") != "pick":
 		_asks = false
+		_had_keys = false
 
 
 # Leads from blank to blank, so that a ready-made trigger is a press, a click or two, and Add.
@@ -345,7 +346,7 @@ func _build() -> void:
 
 # What had the keys may be gone, because it was pressed. Then what is likely next gets them.
 func _focus_near(id: String) -> void:
-	_had_keys = false
+	_had_keys = _asks      # whoever flies to the place first gets them back after it
 	var all := _all.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled)
 	var likely := [id, "where_i_look", "fill.", "when.", "add", ""]
 	if draft.is_empty():

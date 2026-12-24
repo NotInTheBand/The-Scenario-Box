@@ -273,6 +273,8 @@ func ridge(names: Array, more := {}) -> Array:
 	var file := folder + "/scenarios/ridge.json"
 	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	s.seats.merge(more)
+	for seat in more.values(): s.sides[seat.side]["led_by"] = "players"
+	if s.sides.east.led_by == "players": s.goals.take_ridge["side"] = "west"
 	put(file, JSON.stringify(s, "", false))
 	var h := computer(HOST, "Host")
 	h.room.open(folder, "ridge"); come_in(h, "Mira"); pass_time(0.2)
@@ -865,6 +867,55 @@ class Errors extends Logger:
 
 
 # Somebody who changed their copy of the Box may put anything anywhere. A wrong kind of value stops nothing here.
+# Another player may keep our computer busy, but never make the game stand still.
+func test_flood() -> void:
+	var h := hosted(); var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(6.0)
+	var end: int = h.room.line._lines[2].handle
+	for i in 40: g.room.line.post(HOST, h.room.letters.text({"m": "state", "state": "x".repeat(100000)}))
+	h.room.tick(STEP)
+	var left: int = h.steam.ends[end].box.size()
+	is_true(left >= 30, "long messages wait for the next frames: %d of 40 left" % left)
+	pass_time(3.0)
+	is_true(h.steam.ends[end].box.is_empty(), "and all are read in the end")
+
+
+func test_an_older_version_is_read_once() -> void:
+	var h := hosted(); var g := computer(2, "Bo"); var mine := home + "/old/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), mine)
+	put(mine + "/text/en.json", '{"a": "b"}'); put(mine + "/mod.json", '{"id": "night_bridge", "version": "0.9"}')
+	g.packs = [mine]; come_in(g, "Bo"); pass_time(6.0)
+	var opened := [0]
+	g.room.open_pack = func(folder): opened[0] += 1; return open_pack(folder)
+	is_true(g.room.view().question.have == "0.9" and h.room.view().role == "host", "the question names the version that is here: %s" % g.room.view().question)
+	for i in 10: g.room.view()
+	is_true(opened[0] == 0, "without reading the pack again each time: %d" % opened[0])
+
+
+# Somebody has a pack with a mistake in it, and a stranger opens a lobby that names it.
+func test_own_pack_with_a_mistake() -> void:
+	var mine := home + "/mine/night_bridge"; var file := mine + "/scenarios/bridge.json"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), mine)
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file)); s["seats"] = [1, 2]; put(file, JSON.stringify(s))
+	var print_: String = part("send/parcel.gd").list_of(open_pack(mine), "bridge").print
+	meeting.data = {"sbx": "1", "sbx_id": "night_bridge", "sbx_scenario": "bridge", "sbx_title": "x", "sbx_print": print_.left(16)}; meeting.owner = HOST
+	meeting.members[HOST] = {"name": "Eve", "seat": "", "marks": {"sbx": "1:0.1.0"}, "ready": true}
+	var log := Errors.new(); OS.add_logger(log)
+	var g := computer(2, "Bo"); g.packs = [mine]; g.lobby.api = null; come_in(g, "Bo"); pass_time(2.0); g.room.view()
+	OS.remove_logger(log)
+	is_true(log.texts.is_empty() and meeting.members[2].marks.sbx_state == "missing" and g.room.pack == "", "it doesn't count as here: %s %s" % [meeting.members[2].marks, log.texts.slice(0, 2)])
+
+
+# A host may write many messages into one note. Each can change the screen.
+func test_many_messages_in_a_note() -> void:
+	var both := in_a_match(); var h: Computer = both[0]; var g: Computer = both[1]
+	var name: String = h.room.notes._lines[2].name
+	meeting.members[HOST].marks["sbx_note2"] = name + " 0 1" + "\n.{\"m\":\"story\"}".repeat(100)
+	g.room.notes.tick(STEP, [HOST])
+	is_true(heard(g).size() == g.room.notes.AT_ONCE, "a few in each frame: %d" % heard(g).size())
+	for i in 40: g.room.notes.tick(STEP, [HOST])
+	is_true(heard(g).size() == 100, "and all of them once: %d" % heard(g).size())
+
+
 func test_wrong_kinds_everywhere() -> void:
 	var h := hosted(); var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
 	var print_: String = g.room.taker.parcel.print; var parcel: Dictionary = g.room.taker.parcel.duplicate(true)
@@ -906,7 +957,9 @@ func test_wrong_kinds_everywhere() -> void:
 
 func a_story(host := 0):
 	var s = part("online/story.gd").new()
-	s.begin({"seats": {"left": {"side": "west"}, "right": {"side": "west"}, "foe": {"side": "east"}}}, host)
+	var goals := {}
+	for i in 10: goals["goal_%d" % i] = {}
+	s.begin({"seats": {"left": {"side": "west"}, "right": {"side": "west"}, "foe": {"side": "east"}}, "goals": goals}, host)
 	return s
 
 
@@ -998,6 +1051,11 @@ func test_story_from_strangers() -> void:
 	is_true(seen == [{"m": "ask", "text": "x".repeat(600)}], "wrong kinds are left out")
 	g.hear(HOST, {"m": "story", "show": {"m": "end", "losses": {"west": {"men": []}}, "goals": {"a": 5}, "result": "won"}})
 	is_true(seen.back() == {"m": "end", "result": "won"}, "deep down too: %s" % [seen.back()])
+	seen.clear(); g._known = {"goal": {"hold": {}}, "sign": {"hale": {}}}
+	for n in ["hold", "hale", "x1", "x2"]:
+		g.hear(HOST, {"m": "story", "show": {"m": "goal", "goal": n, "state": "open"}}); g.hear(HOST, {"m": "story", "show": {"m": "sign", "who": n, "on": true}})
+	g.hear(HOST, {"m": "story", "show": {"m": "goal", "state": "open"}})
+	is_true(seen.map(func(m): return m.get("goal", m.get("who"))) == ["hold", "hale"], "only goals and people of the scenario: %s" % [seen])
 	seen.clear(); g.hear(3, {"m": "story", "show": {"m": "card", "text": "x"}}); g.hear(HOST, {"m": "answer", "do": "here"})
 	is_true(seen.is_empty(), "and only from the host")
 	var h = a_story(); var sent := [0]
@@ -1014,3 +1072,8 @@ func test_story_from_strangers() -> void:
 		d.merge({"m": "answer", "do": "choice"})
 		h.hear(2, d)
 	is_true(reached[0] == before, "no nonsense reaches the engine")
+	reached[0] = 0
+	for k in 5000: h.hear(2, {"m": "answer", "do": "choice", "ask": k, "choice": 1})
+	is_true(reached[0] == 4, "answer after answer doesn't crowd out what else the engine has to hear: %d" % reached[0])
+	h.tick_host(1.0, 5.0, [2]); h.hear(2, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
+	is_true(reached[0] == 5, "and later ones still count")

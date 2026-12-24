@@ -566,6 +566,8 @@ static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -
 				for step in steps:
 					if step.has("owner"):
 						step["to"] = x.later
+						step.erase("seat")
+						step.merge(_whose(x))
 				continue
 			steps.resize(clampi(steps.size() - int(x.left) + 1, arrived.made.size(), steps.size()))
 			for key in ["and_wait", "give_up"]:
@@ -573,8 +575,12 @@ static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -
 			for n in x.there:
 				if e.a != "order" or not n in e.action.get("who", []):
 					_moment(moments, e.t).append({"order": n, "do": "stop"})
-				_moment(moments, e.t).append({"owner": n, "to": x.to})
+				_moment(moments, e.t).append({"owner": n, "to": x.to}.merged(_whose(x)))
 			return
+
+
+static func _whose(x: Dictionary) -> Dictionary:
+	return {"seat": x.seat} if x.get("seat") is String else {}
 
 
 static func _name_points(made: Dictionary, step) -> void:

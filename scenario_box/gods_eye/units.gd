@@ -581,8 +581,12 @@ func take_over(who: Array) -> Array:
 			continue
 		var there: Array = ([men, cars] if ride and men != cars else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
 		battle.engine().live_forget(cars)
-		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
-		out.append([there, left, _afterwards.get(men, []), {"cars": cars, "there": there, "left": left.size(), "to": to}])
+		var whose := {}                      # which player's, if the host said it on their way
+		for step in left:
+			if step.has("owner") and step.has("seat"):
+				whose = {"seat": step.seat}
+		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}.merged(whose)))
+		out.append([there, left, _afterwards.get(men, []), {"cars": cars, "there": there, "left": left.size(), "to": to}.merged(whose)])
 		_afterwards.erase(men)
 	return out
 
@@ -695,9 +699,13 @@ func _led_later(a: Dictionary, by: Dictionary):
 		if not by.has(n) or _rides[cars][1] == to and seat == "":
 			continue
 		undo.append({"a": "own", "who": [n], "owner": _rides[cars][1]})
-		ended.append({"cars": cars, "men": n, "later": to})
+		# Neither somebody's nor everybody's in the scenario, because it was brought for the story or the AI. So it becomes somebody's.
+		var entry: Dictionary = battle.scenario().groups[n]
+		var whose := seat if seat != "" or to != "player" or entry.has("seat") or entry.get("players", false) else seat_for(entry.side)
+		var with := {"seat": whose} if whose != "" else {}
+		ended.append({"cars": cars, "men": n, "later": to}.merged(with))
 		_rides[cars][1] = to
-		battle.engine().live_change_now(cars, func(step): return step if not step.get("owner") in [n, cars] else {"owner": step.owner, "to": to}.merged({"seat": seat} if seat != "" else {}))
+		battle.engine().live_change_now(cars, func(step): return step if not step.get("owner") in [n, cars] else {"owner": step.owner, "to": to}.merged(with))
 	var answer := _yes("%s: %s, once they are out" % [_names(by), {"player": "led by a player", "ai": "led by the AI", "story": "wait for you"}[to]] if not undo.is_empty() else "", undo)
 	answer["ended"] = ended                  # for a kept scenario
 	return answer

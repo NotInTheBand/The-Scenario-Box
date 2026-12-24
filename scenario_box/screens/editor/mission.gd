@@ -8,11 +8,14 @@ extends RefCounted
 ## The rows on the left, and the parts of the file they show. Areas and routes are both `places`.
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
-	"talks": ["talks"], "goals": ["goals"], "values": ["values"],
+	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "seats": ["seats"], "unit_types": ["unit_types"],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "talks", "goals", "values"]
-const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value"}
+const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types"]
+const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value",
+	"seats": "seat", "posts": "post", "unit_types": "unit_type"}
+## These share their names in the file with each other, because orders and conditions only say "guard".
+const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 
 var look: RefCounted
 var words := {}
@@ -112,6 +115,13 @@ func about(id: String) -> String:
 			if e.get("start") is bool:
 				return say("mission.on" if e.start else "mission.off")
 			return look.plain(str(e.get("start", "")), 20)
+		"seats":
+			return look.plain(read(e.kind), 24) if e.get("kind") is String else ""
+		"posts":
+			var first: Variant = e.held_by[0] if e.get("held_by") is Array and not e.held_by.is_empty() else null
+			return title("people." + first) if first is String else ""
+		"unit_types":
+			return unit_name(e.get("from"))
 	return ""
 
 
@@ -131,7 +141,7 @@ func side_of(id: String) -> String:
 	var e: Variant = entry(id)
 	if part == "people" and e == null:
 		e = shared.get(name_of(id))
-	return e.side if e is Dictionary and part in ["groups", "people"] and e.get("side") is String else ""
+	return e.side if e is Dictionary and part in ["groups", "people", "seats", "posts"] and e.get("side") is String else ""
 
 
 ## Who leads a group: "story", "ai", "player" or "frozen".
@@ -265,7 +275,9 @@ func shown(kind: String, value: Variant) -> String:
 			return say("talk.everyone") if name == "everyone" else title(("seats." if all_of("seats").has(name) else "sides.") + name)
 		"place", "path":
 			return title("places." + name)
-		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat":
+		"unit":
+			return unit_name(value)
+		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list":
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
 		"ending":
 			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
@@ -326,6 +338,15 @@ func options(kind: String) -> Array:
 				if not all_of("people").has(n):
 					out.append([str(n), title("people." + str(n)), say("mission.shared")])
 		"goal": add.call("goals", " ")
+		"seat": add.call("seats")
+		"post": add.call("posts")
+		"list":
+			for n in all_of("lists"):
+				out.append([str(n), title("lists." + str(n)), ""])
+		"unit":
+			var units := all_units()
+			for n in units:
+				out.append([str(n), unit_name(n), say("mission.vehicle") if units[n].get("vehicle", false) else say("mission.men", {"count": men_in(n)}), say("under.box" if not own_units.has(n) else "under.made")])
 		"talk": add.call("talks", " ")
 		"value":
 			add.call("values")
@@ -380,20 +401,27 @@ func _as_one(text: String, how: Callable) -> void:
 		edits.finish()
 
 
-func free_name(part: String, called: String) -> String:
+## "Bridge is taken!" becomes bridge_is_taken.
+static func as_name(called: String, usual: String) -> String:
 	var base := ""
 	for c in called.to_lower().left(40):
 		base += c if c in "abcdefghijklmnopqrstuvwxyz0123456789" else "_"
 	while base.contains("__"):
 		base = base.replace("__", "_")
 	base = base.lstrip("_0123456789").rstrip("_")
-	if base == "":
-		base = ONES[part]
+	return base if base != "" else usual
+
+
+func free_name(part: String, called: String) -> String:
+	var base := as_name(called, ONES[part])
 	# A group, a side and a seat may not share a name.
 	var used := all_of(part).duplicate()
-	if part in ["groups", "people"]:
-		for other in ["groups", "sides", "seats", "people"]:
+	if part in ONE_NAME:
+		used["everyone"] = true
+		for other in ONE_NAME:
 			used.merge(all_of(other))
+	elif part == "unit_types":
+		used.merge(all_units())
 	var name := base
 	var i := 2
 	while used.has(name):
@@ -441,6 +469,8 @@ func duplicate_entry(id: String) -> String:
 	if copy.has("name"):
 		copy["name"] = say("mission.copy_of", {"what": called}).left(48)
 	copy.erase("people")
+	# Each choice needs a value of its own, so a second role begins without any.
+	copy.erase("choices")
 	return add(part_of(id), copy, name_of(id))
 
 
@@ -701,6 +731,155 @@ static func _find(value: Variant, at: String, what: Variant, now: Dictionary) ->
 	elif value is Array:
 		for i in value.size():
 			_find(value[i], "%s.%d" % [at, i], what, now)
+
+
+# --- Roles and what is picked inside of them -----------------------------------------------------
+
+## Everything that players can pick before the battle: [{"seat", "key", "value", "name", "of": {word: answer}}].
+func choices() -> Array:
+	var out := []
+	for id in ids("seats"):
+		var all: Variant = entry(id).get("choices")
+		for key in all if all is Dictionary else {}:
+			var one: Variant = all[key]
+			if one is Dictionary and one.get("value") is String:
+				out.append({"seat": name_of(id), "key": str(key), "value": one.value, "name": _called(one, str(key)), "of": one.of if one.get("of") is Dictionary else {}})
+	return out
+
+
+func _called(what: Variant, usual: String) -> String:
+	return look.plain(read(what.name), 60) if what is Dictionary and what.get("name") is String and what.name != "" else readable(usual)
+
+
+## The groups that are only there after this answer.
+func comes_with(value: String, word: String) -> Array:
+	return ids("groups").filter(func(id: String) -> bool: return word in picked_for(entry(id), value))
+
+
+## The answers that a group waits for, always as a list.
+static func picked_for(group: Dictionary, value: String) -> Array:
+	var with: Variant = group.get("with")
+	if not with is Dictionary or not with.has(value):
+		return []
+	return with[value] if with[value] is Array else [with[value]]
+
+
+## Only there after one of these answers. An empty list: whatever is picked.
+func set_picked_for(id: String, value: String, some: Array) -> void:
+	var with: Dictionary = entry(id)["with"].duplicate(true) if entry(id).get("with") is Dictionary else {}
+	if some.is_empty():
+		with.erase(value)
+	else:
+		with[value] = some[0] if some.size() == 1 else some
+	change(id, {"with": with if not with.is_empty() else null})
+
+
+## A choice with its first answers, and the word that keeps what was picked. Gives its name inside the role, or "".
+func add_choice(id: String, called: String, answers: Array) -> String:
+	var seat: Dictionary = entry(id)
+	var now: Dictionary = seat.choices.duplicate(true) if seat.get("choices") is Dictionary else {}
+	var of := {}
+	for text in answers:
+		of[_free_word(of, text)] = {"name": text}
+	var made := {"key": ""}
+	_as_one(say("do.add", {"what": say("one.choice")}), func() -> void:
+		var value := add("values", {"type": "word", "start": of.keys()[0], "of": of.keys()}, called)
+		if value == "":
+			return
+		made.key = name_of(value) if not now.has(name_of(value)) else _free_word(now, called)
+		now[made.key] = {"name": called, "value": name_of(value), "of": of}
+		change(id, {"choices": now}))
+	return made.key
+
+
+func add_answer(id: String, key: String, called: String) -> void:
+	var of: Dictionary = _choice(id, key).of.duplicate(true) if _choice(id, key).get("of") is Dictionary else {}
+	of[_free_word(of, called)] = {"name": called}
+	_set_answers(id, key, of)
+
+
+## Groups that came only with this answer are there from now on.
+func remove_answer(id: String, key: String, word: String) -> void:
+	var choice := _choice(id, key)
+	var of: Dictionary = choice.of.duplicate(true)
+	of.erase(word)
+	_as_one(say("do.remove_one", {"what": _called(choice.of[word], word)}), func() -> void:
+		_let_groups_go(choice, func(some: Array) -> Array: return some.filter(func(one: Variant) -> bool: return not (one is String and one == word)))
+		_set_answers(id, key, of))
+
+
+func remove_choice(id: String, key: String) -> void:
+	var choice := _choice(id, key)
+	var now: Dictionary = entry(id).choices.duplicate(true)
+	now.erase(key)
+	_as_one(say("do.remove_one", {"what": _called(choice, key)}), func() -> void:
+		_let_groups_go(choice, func(_some: Array) -> Array: return [])
+		change(id, {"choices": now if not now.is_empty() else null})
+		if choice.get("value") is String and entry("values." + choice.value) != null and used_by("values." + choice.value).is_empty():
+			edits.set_part(["values", choice.value], null))
+
+
+func _choice(id: String, key: String) -> Dictionary:
+	var all: Variant = entry(id).get("choices")
+	return all[key] if all is Dictionary and all.get(key) is Dictionary else {}
+
+
+func _let_groups_go(choice: Dictionary, what_stays: Callable) -> void:
+	if not choice.get("value") is String:
+		return
+	for one in ids("groups"):
+		var before := picked_for(entry(one), choice.value)
+		var after: Array = what_stays.call(before)
+		if after.size() != before.size():
+			set_picked_for(one, choice.value, after)
+
+
+# The value has to know the same words as the choice.
+func _set_answers(id: String, key: String, of: Dictionary) -> void:
+	var choice := _choice(id, key).duplicate(true)
+	choice["of"] = of
+	_as_one(say("do.change_one", {"what": title(id)}), func() -> void:
+		put_in(id, "choices." + key, choice)
+		var value: String = "values." + choice.value if choice.get("value") is String else ""
+		if entry(value) != null:
+			var start: Variant = entry(value).get("start")
+			change(value, {"of": of.keys(), "start": start if start is String and of.has(start) else (of.keys()[0] if not of.is_empty() else "")}))
+
+
+func _free_word(used: Dictionary, called: String) -> String:
+	var base := as_name(called, "answer")
+	var word := base
+	var i := 2
+	while used.has(word):
+		word = "%s_%d" % [base, i]
+		i += 1
+	return word
+
+
+# --- Orders for the start ------------------------------------------------------------------------
+
+## The first order for these groups, one step for undo. `where` is what it needs, such as {"place": "bridge"}.
+## The game's AI would take no notice of it, so triggers lead the group from then on. Says whether that changed.
+func first_order(some: Array, word: String, where: Dictionary) -> bool:
+	var from_ai := some.any(func(id: String) -> bool: return leader(entry(id)) == "ai")
+	_as_one(say("do.order"), func() -> void:
+		for id in some:
+			var fields := {"order": {"do": word}.merged(where)}
+			if leader(entry(id)) == "ai":
+				fields["owner"] = "story"
+			change(id, fields))
+	return from_ai
+
+
+# --- Posts ---------------------------------------------------------------------------------------
+
+## Who can hold a post, in order. They have to be soldiers, or nobody could see them fall.
+func set_holders(id: String, people: Array) -> void:
+	_as_one(say("do.change_one", {"what": title(id)}), func() -> void:
+		for person in people:
+			if person is String and entry("people." + person) != null and not _yes(entry("people." + person).get("soldier")):
+				change("people." + person, {"soldier": true})
+		change(id, {"held_by": people}))
 
 
 ## Where an entry is used: [{"id", "spot"}].

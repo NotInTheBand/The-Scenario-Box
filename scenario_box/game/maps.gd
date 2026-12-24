@@ -5,6 +5,7 @@ extends Node
 
 signal told(message: Dictionary)       # to the map window
 signal log_line(text: String)
+signal seen(map: Dictionary, survey: Dictionary)      # what a map looks like, for the copies in format/atlas.gd
 
 const NEEDS := {
 	"world/front_stage.gd": ["front", "stage"],
@@ -105,6 +106,8 @@ func _answer(kind: String, message: Dictionary) -> Dictionary:
 		out = got if got.has("m") else {"m": "surveyed", "survey": got}
 	else:
 		out = _no("The map part doesn't know the message \"%s\"." % kind)
+	if out.get("survey") is Dictionary:
+		seen.emit(message.get("map", {}) if kind == "survey" else {"code": out.code}, out.survey)
 	if message.has("ask"):
 		out["ask"] = message.ask
 	return out
@@ -190,6 +193,16 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 	else:
 		country = {}
 	return _survey_of(gen.played(s), country)
+
+
+## What the land of the running battle looks like, whoever started it. {} if that can't be told. Takes a moment, so ask once.
+func survey_now() -> Dictionary:
+	var stage: GDScript = theirs("world/front_stage.gd")
+	var gen: GDScript = theirs("world/map_gen.gd")
+	if not missing(true).is_empty() or stage.front == null or gen.active == null:
+		return {}
+	maker.problems = []
+	return maker.survey(stage.front, gen.active)
 
 
 ## Maps that are one city are made in another way, which leaves no room for ours.

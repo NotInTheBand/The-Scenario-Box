@@ -1,0 +1,9 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "chosen": { "trick": "guns" },
+  "then": [{ "at": "3:00", "wound": "fox" }],
+  "answers": { "which_way": 3 },
+  "expect": { "winner": "west", "ran": ["he_is_down"] }
+}

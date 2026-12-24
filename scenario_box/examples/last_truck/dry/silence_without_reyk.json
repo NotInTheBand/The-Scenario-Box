@@ -1,0 +1,19 @@
+{
+  "scenario": "radio_silence",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "0:40",
+  "remember": { "doctor": "left" },
+  "gone": ["reyk"],
+  "then": [
+    { "at": "3:00", "kill": "south_guard" },
+    { "at": "5:00", "put": "rifles", "place": "station" },
+    { "at": "5:00", "put": "scouts", "place": "station" },
+    { "at": "5:40", "kill": "station_guard" },
+    { "at": "5:50", "kill": "tarn_and_men", "leave": 1 },
+    { "at": "9:00", "put": "scouts", "place": "home" },
+    { "at": "9:00", "put": "rifles", "place": "home" },
+    { "at": "9:00", "put": "gunners", "place": "home" }
+  ],
+  "expect": { "ending": "got_him", "never": ["reyk_dies"] }
+}

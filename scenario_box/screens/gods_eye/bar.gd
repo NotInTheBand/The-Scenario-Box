@@ -10,6 +10,7 @@ const ORDERS := ["move", "attack", "hold", "withdraw", "search", "ride", "unload
 const AT_ONCE := ["unload", "stop"]    # these need no place
 const MEANWHILE := ["go_on", "ai", "hold"]
 
+var flat := false                      # in the second window
 var kit: RefCounted
 var hand: RefCounted
 
@@ -21,6 +22,9 @@ var _undo: Button
 var _redo: Button
 var _mean: Container
 var _hide: Button
+var _window: Button
+var _out: Button
+var _row: HBoxContainer
 var _built := []
 var _orders: PanelContainer
 var _order_row: HFlowContainer
@@ -42,11 +46,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var row: HBoxContainer = look.row(14)
 	add_child(row)
+	_row = row
 	var sign_: Control = look.box_sign(false)
 	sign_.custom_minimum_size = Vector2(32, 32)
 	sign_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(sign_)
-	var title: Label = look.label(look.say("eye.title"), 16, look.INK, 720, 1)
+	var title: Label = look.label(look.say("eye.window" if flat else "eye.title"), 16, look.INK, 720, 1)
 	title.uppercase = true
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
@@ -64,7 +69,8 @@ func _ready() -> void:
 	_redo = _button(look.say("eye.redo"), "eye.redo.tip", func() -> void: said.emit({"m": "redo"}), "redo")
 	_hide = _button(look.say("eye.hide"), "eye.hide.tip", func() -> void: hide_panels.emit(), "hide")
 	var keys: Button = _button(look.say("eye.keys"), "eye.keys.tip", func() -> void: help.emit(), "keys")
-	for b in [_undo, _redo, _hide, keys]:
+	_window = _button("", "eye.window.tip", func() -> void: said.emit({"m": "window", "on": not flat and not kit.picture.get("window", false)}), "window")
+	for b in [_undo, _redo, _hide, _window, keys]:
 		row.add_child(b)
 	var out: Button = look.button(look.say("eye.back"), true)
 	out.add_theme_font_size_override("font_size", look.px(13))
@@ -78,9 +84,10 @@ func _ready() -> void:
 	out.tooltip_text = "%s: %s" % [kit.key, look.say("eye.back.tip")]
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	out.set_meta("id", "back")
-	out.pressed.connect(func() -> void: said.emit({"m": "close"}))
+	out.pressed.connect(func() -> void: said.emit({"m": "inside"} if flat and not kit.picture.get("inside", false) else {"m": "close"}))
 	row.add_child(out)
-	_can_go = [title, keys, _redo, _hide, _undo]
+	_out = out
+	_can_go = [title, keys, _redo, _hide, _undo] + ([] if flat else [_window])
 
 
 func _button(text: String, tip: String, press: Callable, id: String) -> Button:
@@ -89,6 +96,13 @@ func _button(text: String, tip: String, press: Callable, id: String) -> Button:
 	made.set_meta("id", id)
 	made.pressed.connect(press)
 	return made
+
+
+## One more button, before the way back.
+func add_beside(b: Button) -> void:
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_row.add_child(b)
+	_row.move_child(b, _window.get_index())
 
 
 func panels_hidden(yes: bool) -> void:
@@ -177,6 +191,14 @@ func give(what: String) -> void:
 func fill(picture: Dictionary) -> void:
 	var look: RefCounted = kit.look
 	_clock.text = look.clock(floorf(float(picture.get("time", 0.0))))
+	var inside: bool = picture.get("inside", true)
+	_window.visible = _window.visible and (flat or picture.has("window"))
+	_window.text = look.say("eye.window.close" if flat or picture.get("window", false) else "eye.window")
+	var way := "eye.back" if inside else "eye.inside"
+	if _out.text != look.say(way).to_upper():
+		_out.text = look.say(way).to_upper()
+		_fit_top.call_deferred()
+	_out.tooltip_text = "%s: %s" % [kit.key, look.say(way + ".tip")]
 	_pause.visible = picture.get("alone", false)
 	_pause.text = look.say("eye.go_on" if picture.get("paused", false) else "eye.pause")
 	for one in [[_undo, "undo"], [_redo, "redo"]]:
@@ -222,8 +244,10 @@ func _build(picture: Dictionary) -> void:
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.mouse_filter = Control.MOUSE_FILTER_PASS
 		one.tooltip_text = look.say("eye.others.heavy.tip")
+		one.set_meta("room", true)
 		_strengths.add_child(one)
-	if kit.why_not("control") == "":
+	# In the second window it says nothing new, and room is scarce there.
+	if kit.why_not("control") == "" and not flat:
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
@@ -273,7 +297,12 @@ func hint() -> String:
 		"place":
 			var many: Array = held.get("units", [])
 			var what: String = kit.kind_name(kit.kind_of(many)) if many.all(func(u) -> bool: return u == many[0]) else look.say("eye.several")
-			if many.size() > 1 and what != look.say("eye.several"):
+			for one in kit.sets():
+				if many == one.units:
+					what = one.title
+				elif many.size() > one.units.size() and many.slice(0, one.units.size()) == one.units and many.size() % one.units.size() == 0:
+					return look.say("eye.hint.place", {"what": "%d × %s" % [many.size() / one.units.size(), one.title], "side": kit.side_name(str(held.get("side", "")))})
+			if many.size() > 1 and many.all(func(u) -> bool: return u == many[0]) and what != look.say("eye.several"):
 				what = "%d × %s" % [many.size(), what]
 			return look.say("eye.hint.place", {"what": what, "side": kit.side_name(str(held.get("side", "")))})
 		"copy":

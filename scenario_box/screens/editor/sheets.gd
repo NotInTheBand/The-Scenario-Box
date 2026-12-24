@@ -62,6 +62,7 @@ func fill() -> void:
 		match row:
 			"talks": _talk(id)
 			"goals": _simple(id, sheet.tell.plain(sheet.tell.goal(sheet.mission.entry(id))) if str(sheet.mission.entry(id).get("do")) != "story" else say("goal.story_decides"), _goal_words(id))
+			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"values": _simple(id, _value_words(id), _used_words(id))
 	if some.size() > 100:
 		_all.add_child(sheet.look.label(say("list.more", {"count": some.size() - 100}), 14, sheet.look.FAINT))
@@ -77,6 +78,22 @@ func _goal_words(id: String) -> String:
 		out.append(say("goal.optional"))
 	if sheet.mission._yes(e.get("waits")):
 		out.append(say("goal.by_trigger"))
+	return ", ".join(out)
+
+
+func _holder_words(id: String) -> String:
+	var held: Variant = sheet.mission.entry(id).get("held_by")
+	var names: Array = held.slice(0, 6).map(func(p: Variant) -> String: return sheet.mission.shown("person", p)) if held is Array else []
+	return say("post.nobody") if names.is_empty() else (say("post.only", {"who": names[0]}) if names.size() == 1 else say("post.first", {"who": names[0], "then": ", ".join(names.slice(1))}))
+
+
+func _post_words(id: String) -> String:
+	var e: Dictionary = sheet.mission.entry(id)
+	var out := []
+	if e.get("side") is String:
+		out.append(sheet.mission.title("sides." + e.side))
+	if e.get("leads") is Array and not e.leads.is_empty():
+		out.append(say("post.leads_words", {"what": sheet.tell.value_text("groups", e.leads)}))
 	return ", ".join(out)
 
 

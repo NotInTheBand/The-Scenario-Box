@@ -1,0 +1,8 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "1:00",
+  "then": [],
+  "expect": { "ending": "lost", "failed": ["five"] }
+}

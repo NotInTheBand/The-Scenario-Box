@@ -3398,7 +3398,9 @@ func live_change(parts: Dictionary, sums := {}) -> String:
 			elif part == "values" and parts[part][n] == null:
 				why = "A value can't be taken away during a battle."
 			elif part == "people" and parts[part][n] != null and parts[part][n].get("soldier", false) == true:
-				why = "Nobody new can be a soldier with a name during a battle."
+				# Only somebody who is on the field already, whom the game layer knows by this name.
+				if facts == null or facts.person(n) in [null, "away"]:
+					why = "Nobody new can be a soldier with a name during a battle, unless they are on the field already."
 	if why != "":
 		return why
 	_hear_now()
@@ -3520,6 +3522,11 @@ func goal_states() -> Dictionary:
 	for n in _m.get("goals", {}):
 		out[n] = _m.goals[n].state
 	return out
+
+
+## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.
+func is_waiting(part: String, n: String) -> bool:
+	return not part in ["groups", "goals"] or not _m[part].has(n) or _m[part][n].get("is", _m[part][n].get("state")) == "waits"
 
 
 func _is_live(part: String, n: String) -> bool:

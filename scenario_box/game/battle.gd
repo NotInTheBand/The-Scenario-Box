@@ -847,6 +847,8 @@ func live_parts(parts: Dictionary) -> void:
 		for n in parts[part]:
 			if parts[part][n] != null:           # what is taken out stays known, because orders under way may name it
 				_s[part][n] = parts[part][n]
+	if parts.has("people"):
+		people.know(_s.people)
 	for n in parts.get("groups", {}):
 		if not _groups.has(n):
 			_groups[n] = _new_group(n)
@@ -934,11 +936,12 @@ func _may_lead(u) -> bool:
 ## Whether the player in this seat may choose the group and give it orders. `players` in a group decides it. Left out,
 ## it is the player's as long as its owner is `player`. A frozen group is nobody's.
 ## With others, a group with a seat belongs to whoever sits there. Without a seat it belongs to the whole side.
+## So a host without a role, who only leads from above, can't take anybody's units in their own view.
 func may_lead(n: String, seat: String) -> bool:
 	var g: Dictionary = _groups[n]
 	if not _open_to_players(g):
 		return false
-	return seat == "" or g.seat in ["", seat] or not _start.has("others")
+	return g.seat in ["", seat] or not _start.has("others")
 
 
 static func _open_to_players(g: Dictionary) -> bool:

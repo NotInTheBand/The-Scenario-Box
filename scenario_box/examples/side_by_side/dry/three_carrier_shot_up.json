@@ -1,0 +1,20 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "8:00",
+  "then": [
+    { "at": "2:00", "kill": "gun_carrier" },
+    { "at": "3:00", "kill": "mast_guards" },
+    { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:05", "put": "wren_team", "place": "mast" },
+    { "at": "3:05", "put": "mole_team", "place": "fuel" },
+    { "at": "6:00", "put": "wren_team", "place": "boats" },
+    { "at": "6:00", "put": "wren_snipers", "place": "boats" },
+    { "at": "6:00", "put": "mole_team", "place": "boats" },
+    { "at": "6:00", "put": "mole_raiders", "place": "boats" },
+    { "at": "6:00", "put": "badger_team", "place": "boats" },
+    { "at": "6:00", "put": "badger_rockets", "place": "boats" }
+  ],
+  "expect": { "ending": "won", "ran": ["gun_shot_up", "the_alarm"] }
+}

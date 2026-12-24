@@ -483,6 +483,18 @@ func unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
 			hull.call()
 			cross.call()
 			on.draw_line(Vector2(a.x + 5, a.y), Vector2(a.x + 5, b.y), colour, wide, true)
+		"artillery":
+			on.draw_circle(c, h * 0.17, colour, true, -1, true)
+			hull.call()
+		"air_defence":
+			on.draw_arc(Vector2(c.x, b.y), h * 0.62, PI * 1.18, PI * 1.82, 20, colour, wide, true)
+			on.draw_line(c + Vector2(0, h * 0.3), c - Vector2(0, h * 0.12), colour, wide, true)
+		"gunship", "helicopter":
+			for way in [-1.0, 1.0]:
+				var blade := PackedVector2Array([c, c + Vector2(way * h * 0.44, -h * 0.2), c + Vector2(way * h * 0.44, h * 0.2), c])
+				if kind == "gunship":
+					on.draw_colored_polygon(blade.slice(0, 3), colour)
+				on.draw_polyline(blade, colour, wide, true)
 		_: on.draw_circle(c, h * 0.16, colour, true, -1, true)
 
 

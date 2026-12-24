@@ -120,7 +120,7 @@ func test_a_trigger_at_a_point() -> void:
 	var n: String = did.made[0]
 	same(o[0].scenario().places.values().filter(func(p): return p == {"at": [40, 50], "radius": 25}).size(), 1, "one place for both")
 	same(o[0].events()[n].name, "Ambush", "its name")
-	check(o[0].events()[n].when.contains("Platoon") or o[0].events()[n].when.contains("platoon"), "a sentence: " + o[0].events()[n].when)
+	check(o[0].events()[n].when.contains("Rifle squad"), "a sentence: " + o[0].events()[n].when)
 	same(o[0].events()[n].state, "waiting", "its state")
 	check(o[1].parts.back().places.size() == 1, "the battle hears of the place")
 	var back: Dictionary = act(o, did.undo[0])
@@ -377,3 +377,29 @@ func test_no_numbers_for_places() -> void:
 		if OS.get_cmdline_user_args().has("show"):
 			print("%s  |  %s" % [all, did.text])
 		check(not all.contains("eye_") and not all.contains("eye ") and not all.contains("$") and RegEx.create_from_string("-?[0-9]+\\.?[0-9]*, -?[0-9]").search(all) == null, all)
+
+
+func test_the_map_says_what_waits_where() -> void:
+	var o := begun()
+	act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"wait": "0:02"}, {"fire": [80, 50, 25], "size": "small"}]}})
+	same(o[0].spots().values(), ["Trigger: Artillery", "Artillery"], "both places")
+	var n: String = o[0].scenario().events.keys()[-1]
+	act(o, {"a": "listen", "event": n, "on": false})
+	same(o[0].spots().values(), ["", ""], "nothing for one that is off")
+	act(o, {"a": "listen", "event": n, "on": true})
+	act(o, {"a": "run", "event": n})
+	o[1].run(1)
+	same(o[0].spots().values().size(), 2, "still known")
+	act(o, {"a": "do", "steps": [{"smoke": [10, 10, 5]}]})
+	same(o[0].spots().values().size(), 2, "what is done at once leaves no place")
+
+
+# The panel hands a group over before it gets an order. The host didn't ask for that step, so nobody tells them about it.
+func test_told_the_way_it_was_made() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var draft: Dictionary = quick.ready_one("ambush", {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": null})
+	var did := act(o, quick.action(draft, {"guards": {"owner": "ai"}}))
+	var n: String = did.made[0]
+	check(o[0].scenario().events[n]["do"].size() == 2, "handed over first")
+	check(o[0].events()[n].then.begins_with("order") and not o[0].events()[n].then.contains("hand"), o[0].events()[n].then)

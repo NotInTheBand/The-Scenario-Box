@@ -160,6 +160,9 @@ func _make_map() -> void:
 # From far away only those have their names who have one of their own, or are chosen. Their signs say the rest.
 func _name_of(id: String) -> String:
 	if id.begins_with("places."):
+		var says = panel.picture.get("places", {}).get(id.trim_prefix("places."), {}).get("says")
+		if says is String:
+			return _look.plain(says, 40)
 		return _look.plain(id.trim_prefix("places.").capitalize(), 40)
 	var n := id.trim_prefix("groups.")
 	var named: bool = view.zoom >= 2.2 or n in panel.hand.chosen or _shown.get("groups", {}).get(n, {}).get("named", false)
@@ -229,7 +232,7 @@ func show_picture(now: Dictionary) -> void:
 	_symbols.sides = [own] + now.get("sides", {}).keys().filter(func(s: String) -> bool: return s != own)
 	_units = []
 	for n in now.get("places", {}) if now.get("places") is Dictionary else {}:
-		if now.places[n] is Dictionary and not _map_data.points_of("places", now.places[n]).is_empty():
+		if now.places[n] is Dictionary and now.places[n].get("says") != "" and not _map_data.points_of("places", now.places[n]).is_empty():
 			_units.append(["places." + n, "places", now.places[n]])
 	for n in _shown.get("groups", {}):
 		var g: Dictionary = _shown.groups[n]
@@ -310,6 +313,10 @@ func _draw_over(on: Control) -> void:
 		else:
 			on.draw_line(_from, _mouse, _symbols.CHOSEN, 2.0, true)
 			on.draw_circle(_mouse, 6.0, _symbols.CHOSEN, false, 2.0, true)
+	for s in panel.spots:
+		var at: Vector2 = to * Vector2(s.at[0], s.at[1])
+		on.draw_circle(at, maxf(s.radius * view.zoom, 6.0), _symbols.CHOSEN, false, 1.8, true)
+		on.draw_string(_look.font(), at + Vector2(8, -8), s.says, HORIZONTAL_ALIGNMENT_LEFT, -1, _look.px(13), _symbols.INK)
 	var held: Dictionary = panel.hand.held
 	if held.is_empty() or not _inside:
 		return

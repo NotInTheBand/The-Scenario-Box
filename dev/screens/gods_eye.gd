@@ -585,6 +585,7 @@ func _press(id: String) -> void:
 				over.ensure_control_visible(b)
 			over = over.get_parent()
 	await _wait(0.05)
+	b = _button(id)                     # it may have been built anew meanwhile
 	await _click(b.get_global_rect().get_center())
 
 

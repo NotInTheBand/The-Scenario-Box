@@ -27,6 +27,7 @@ var _mode                              # gods_eye/mode.gd
 var _kit: RefCounted                   # the hand's. It always knows everything
 var _scripts := {}
 var _why: Control                      # one line after it closed, or didn't open
+var spots := []                       # places of a trigger that is being made
 var _memory := {}                      # what the host used last, for the next time in this game
 var _number := 0
 var _for_good := {}                    # the numbers of such actions that are under way
@@ -125,6 +126,7 @@ func dress_triggers(made: Control) -> void:
 	made.quick = load_part.call("gods_eye/quick.gd")
 	made.tell = load_part.call("story/tell.gd").new()
 	made.story = _mode.get("story")
+	made.memory = _memory
 
 
 func _show_desk(on: bool) -> void:
@@ -219,6 +221,11 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 	match message.m:
 		"tool":
 			hand.take(message.action)
+		"spots":
+			spots = message.of
+			said.emit(message)
+			if second != null:
+				second.view.refresh_over()
 		"pick":
 			hand.take({"a": "pick", "kind": message.get("kind", "point"), "text": message.get("text", "")})
 		"choose":

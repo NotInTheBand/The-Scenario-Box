@@ -562,6 +562,19 @@ func test_handing_over_and_names_with_an_at() -> void:
 	same(back.do, [{"owner": "platoon", "to": "player"}], "changed later it is one step again")
 
 
+func test_all_usual_ones_are_on_the_screen() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var tab: Dictionary = part("screens/gods_eye/triggers.gd").get_script_constant_map()
+	for pair in [[quick.WHENS, tab.WHEN_GROUPS], [quick.THENS, tab.THEN_GROUPS]]:
+		var shown := []
+		for title in pair[1]:
+			shown.append_array(pair[1][title])
+		var all: Array = pair[0].keys()
+		shown.sort()
+		all.sort()
+		same(shown, all, "each once")
+
+
 func test_another_when_leaves_no_step_without_its_place() -> void:
 	var quick: GDScript = part("gods_eye/quick.gd")
 	var draft: Dictionary = quick.ready_one("help", {"who": ["guards"], "own": "east", "others": "west", "players": "west"})

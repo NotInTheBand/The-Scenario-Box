@@ -485,13 +485,13 @@ func act_place(a: Dictionary) -> Dictionary:
 ## groups. While they are on their way, redo lets them come once more. Later they are groups like all others.
 func act_arrive(a: Dictionary) -> Dictionary:
 	if a.has("gone"):
-		if not things(a.gone).any(func(u): return field.is_man(u) and is_instance_valid(u.carrier)) or battle._groups.get(a.gone[0], {}).get("owner") != "story":
+		if not (rides_in(a.gone[0]) if a.gone.size() == 1 else things(a.gone).any(func(u): return field.is_man(u) and is_instance_valid(u.carrier))) or battle._groups.get(a.gone[0], {}).get("owner") != "story":
 			return act_remove({"a": "remove", "who": a.gone})
 		var again := a.duplicate(true)
 		again.erase("gone")
 		again["names"] = a.gone            # what the host did with them afterwards names them
-		again["were"] = (_of(a.gone[0]) + _of(a.gone[1])).map(hand.number)
-		battle.engine().live_forget(a.gone[1])
+		again["were"] = (_of(a.gone[0]) + (_of(a.gone[1]) if a.gone.size() > 1 else [])).map(hand.number)
+		battle.engine().live_forget(a.gone[-1])
 		_take_away(a.gone.filter(func(n): return not _of(n).is_empty()))
 		return _yes("They don't come", [again])
 	var side := str(a.side)
@@ -503,14 +503,17 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var n := count(a.units)
 	if n.has("why"):
 		return _no(n.why)
-	if n.vehicles > 0 or n.men == 0:
-		return _no("Only men can ride. Vehicles come by themselves: place them at the edge and send them.")
+	if n.vehicles > 0 and n.men > 0:
+		return _no("Men and vehicles come one after the other, not as one group.")
+	var alone: bool = n.vehicles > 0         # nobody has to be brought: they drive in themselves
 	if n.men > MOST_AT_ONCE:
 		return _no("At most %d men can come at once." % MOST_AT_ONCE)
 	var cars := []
 	cars.resize(ceili(n.men / float(A_LOAD)))
 	cars.fill(by)
-	var why := _too_many({"men": n.men, "vehicles": cars.size()})
+	if alone:
+		cars = _spelled(a.units)
+	var why := _too_many({"men": n.men, "vehicles": maxi(cars.size(), n.vehicles)})
 	if why != "":
 		return _no(why)
 	var goal := fits(cars, side, a.at)
@@ -523,30 +526,36 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var from := [snappedf(start.x, 0.1), snappedf(start.z, 0.1)]
 	var looks := roundi(fposmod(rad_to_deg(atan2(aim.x - start.x, start.z - aim.z)), 360.0)) % 360
 	var owner: String = a.get("owner", _owner_for(side))
-	var names: Array = a.names if a.get("names", []).size() == 2 else [mode.new_name(), mode.new_name()]
+	var names: Array = a.names if a.get("names", []).size() == (1 if alone else 2) else [mode.new_name()] if alone else [mode.new_name(), mode.new_name()]
 	if names.any(func(x): return battle.scenario().groups.has(x) and not _of(x).is_empty()):
 		return _no("They are on the field already.")
 	var men_name: String = names[0]
-	var cars_name: String = names[1]
+	var cars_name: String = names[-1]
 	var car := {"side": side, "units": cars, "at": from, "facing": looks, "waits": true, "owner": owner}
 	var men := {"side": side, "units": _spelled(a.units), "at": from, "facing": looks, "rides": cars_name, "waits": true, "owner": owner}
-	for entry in [car, men]:
+	for entry in [car, men] if not alone else [car]:
 		_seat(entry, "")
 		entry["owner"] = "story"             # nobody else drives them until they are there
 	why = _send(cars_name, car)
-	if why == "":
+	if why == "" and not alone:
 		why = _send(men_name, men)
 		if why != "":
 			_take_away([cars_name])
 	if why != "":
 		return _no(why)
-	var here := _of(men_name) + _of(cars_name)
+	var here := _of(men_name) + (_of(cars_name) if not alone else [])
 	for i in mini(here.size(), a.get("were", []).size()):
 		hand.is_now(a.were[i], here[i])
 	var steps := arrival(cars_name, men_name, goal.at, from, owner, a.get("stay", false), 5 + 5 * cars.size())     # not 30 m from there
+	if alone:
+		steps = [steps[0], {"owner": cars_name, "to": owner}]
 	_rides[cars_name] = [men_name, owner]
 	mode.story.do(steps)
 	var far := roundi(start.distance_to(aim) / 10.0) * 10
+	if alone:
+		var there := _yes("%s on the way, %d m to go" % [title(a.units), far], [a.merged({"gone": names})], names)
+		there["steps"] = steps
+		return there
 	var on_foot: int = field.on_foot(_of(men_name)).size()
 	var answer := _yes("%s on the way by %s, %d m to go" % [title(a.units), title(cars), far] + (". %d found no seat and follow on foot" % on_foot if on_foot > 0 else ""), [a.merged({"gone": [men_name, cars_name]})], [men_name, cars_name])
 	answer["steps"] = steps            # for a kept scenario
@@ -570,7 +579,7 @@ func take_over(who: Array) -> Array:
 		var ride: bool = left.any(func(step): return step.get("owner") == men)       # afterwards they have nothing to do with it any more
 		if not (cars in names or ride and men in names):
 			continue
-		var there: Array = ([men, cars] if ride else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
+		var there: Array = ([men, cars] if ride and men != cars else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
 		battle.engine().live_forget(cars)
 		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
 		out.append([there, left, _afterwards.get(men, []), {"cars": cars, "there": there, "left": left.size(), "to": to}])
@@ -601,7 +610,7 @@ func _still_rides(n: String) -> bool:
 func about_the_ride(n: String) -> String:
 	for cars in _rides:
 		if n == _rides[cars][0] and rides_in(n):
-			return "Rides in. " + {"player": "Then a player leads it", "ai": "Then the AI leads it"}.get(_rides[cars][1], "Then it waits for you")
+			return ("Rides in. " if n != cars else "Drives in. ") + {"player": "Then a player leads it", "ai": "Then the AI leads it"}.get(_rides[cars][1], "Then it waits for you")
 		if n == cars:
 			for x in battle.engine().live_under_way():
 				var left: Array = x[0].slice(x[1])

@@ -5,9 +5,12 @@ extends RefCounted
 ## nor Steam. A guest can only listen: nothing they send leads here.
 
 const REINS_EVERY := 1.0             # seconds between two lists of who can't be led
+const SAY_AGAIN := 20.0             # seconds before a guest reads once more that somebody isn't theirs to lead
 const LATE := 5.0                    # seconds after which the host reads that somebody gets the story late
 const HEAVY := 250                   # men and vehicles together from which joined players see the battle late
 const MOST_NUMBERS := 2000
+
+signal not_yours                     # on a guest: they chose only units that they can't lead now
 
 var story                            # online/story.gd
 var battle                           # game/battle.gd
@@ -20,6 +23,7 @@ var _written := {}                   # places and people as everybody has them i
 var _next := 0.0
 var _told := {}                      # id -> the last list of units they can't lead
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
+var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
 
 
@@ -36,6 +40,7 @@ func end() -> void:
 	_next = 0.0
 	_told = {}
 	_full = {}
+	_said = 0.0
 	_reins = {}
 
 
@@ -132,12 +137,15 @@ func hear(message: Dictionary) -> bool:
 
 
 ## Every frame: whoever isn't this player's to lead leaves their selection.
-func tick_guest() -> void:
+func tick_guest(seconds: float) -> void:
+	_said -= seconds
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return
 	var reins = battle.get("reins")
 	if reins != null and reins.has_method("keep_off"):
-		reins.keep_off(_reins)
+		if reins.keep_off(_reins) == true and _said <= 0.0:
+			_said = SAY_AGAIN
+			not_yours.emit()
 
 
 ## The units that aren't this player's to lead.

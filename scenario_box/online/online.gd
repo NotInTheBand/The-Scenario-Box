@@ -328,7 +328,7 @@ func _process(seconds: float) -> void:
 		story.tick_host(seconds, battle.time(), room.in_battle() if is_playing() else [])
 		eye.tick_host(seconds, story.present())
 	if is_guest():
-		eye.tick_guest()
+		eye.tick_guest(seconds)
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())

@@ -443,11 +443,11 @@ func remove(units: Array) -> void:
 	_stage().hand.remove(there(units))
 
 
-## Leaves only what the player may lead in their selection.
-func only_select(may: Callable) -> void:
+## Leaves only what the player may lead in their selection. True if they had chosen somebody and nobody is left.
+func only_select(may: Callable) -> bool:
 	var c = game().command
 	if not is_instance_valid(c):
-		return
+		return false
 	var men: Array = c.selected_men.duplicate()
 	var sq = c.selected_squad()
 	if is_instance_valid(sq):
@@ -457,6 +457,8 @@ func only_select(may: Callable) -> void:
 	var keep_hulls := hulls.filter(func(v): return is_instance_valid(v) and may.call(v))
 	if keep_men.size() < men.size() or keep_hulls.size() < hulls.size():
 		c.select_units(keep_men, keep_hulls, false)
+		return keep_men.is_empty() and keep_hulls.is_empty()
+	return false
 
 
 # --- Orders ------------------------------------------------------------------------------------

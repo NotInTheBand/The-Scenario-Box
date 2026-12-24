@@ -1094,7 +1094,8 @@ class FakeBattle extends Node:
 
 class FakeReins extends RefCounted:
 	var kept := []
-	func keep_off(list): kept.append(list)
+	var chosen := false          # the player clicks on somebody who isn't theirs
+	func keep_off(list): kept.append(list); return chosen
 
 
 # Host and guests with their stories and the notes between them. The guests have the scenario as it is in the file.
@@ -1132,7 +1133,7 @@ func run_eyes(e: Dictionary, seconds: float) -> void:
 		pass_time(STEP)
 		e.story.tick_host(STEP, 40.0, e.host.room.in_battle())
 		e.eye.tick_host(STEP, e.story.present())
-		for g in e.guests.values(): g.eye.tick_guest()
+		for g in e.guests.values(): g.eye.tick_guest(STEP)
 
 
 func free_eyes(e: Dictionary) -> void:
@@ -1153,6 +1154,10 @@ func test_eye_sign_and_reins() -> void:
 	is_true(a.eye.not_mine() == {"men": [12, 13, 14, 40], "vehicles": [7]}, "who can't be led: %s" % [a.eye.not_mine()])
 	is_true(b.eye.not_mine().is_empty() and b.battle.reins.kept.is_empty(), "only for whom it is meant")
 	is_true(not a.battle.reins.kept.is_empty() and a.seen.size() == 1, "and it is kept, without a word on the screen")
+	var told := []
+	a.eye.not_yours.connect(func(): told.append(1))
+	a.battle.reins.chosen = true; run_eyes(e, 5.0)
+	is_true(told.size() == 1, "whoever clicks on them reads why, once: %d" % told.size())
 	e.battle.off.clear(); run_eyes(e, 3.0); a.battle.reins.kept.clear(); run_eyes(e, 1.0)
 	is_true(a.eye.not_mine() == {"men": [], "vehicles": []} and a.battle.reins.kept.is_empty(), "and given back")
 	free_eyes(e)

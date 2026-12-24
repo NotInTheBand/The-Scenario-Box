@@ -26,7 +26,7 @@ const LIST := {
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "near": "name?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?", "quiet": "bool?"}},
 	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
-	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?"}},
+	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?", "lend": "bool?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},
 	"side_ai": {"part": "control", "may": "control", "with": {"side": "name", "on": "bool", "aim": "name?"}},
 	"trigger": {"part": "story", "may": "triggers", "with": {"name": "name?", "event": "data_or_null", "with": "entries?"}},

@@ -54,6 +54,7 @@ class Battle extends Node:
 	func lend(n: String, on: bool) -> void:
 		lent[n] = on
 		if on: still_theirs(n)
+	func is_lent(n: String) -> bool: return lent.get(n, false)
 	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}
@@ -451,6 +452,17 @@ func test_near_another_unit() -> void:
 	undo(got)
 	for a in [{"do": "hold", "near": "c"}, {"do": "patrol", "near": "a"}, {"do": "attack", "near": "nobody"}]:
 		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
+
+
+func test_the_box_after_holding() -> void:
+	act({"a": "order", "who": ["a"], "do": "hold", "at": [100, 0]})
+	b.arrive("a")
+	pass_time(1)
+	same([c._of.has("a"), c.about("a").owner, c.about("a").players], [false, "story", true], "whoever holds for the host can still be taken back")
+	var got := act({"a": "own", "who": ["a"], "owner": "story"})
+	same(c.about("a").players, false, "handed over for good")
+	undo(got)
+	same([c.about("a").owner, b.is_lent("a")], ["story", true], "on loan again")
 
 
 func test_lying_in_wait() -> void:

@@ -1389,6 +1389,10 @@ func lend(n: String, on: bool) -> void:
 		still_theirs(n)
 
 
+func is_lent(n: String) -> bool:
+	return _groups.has(n) and _groups[n].lent
+
+
 ## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
 func still_theirs(n: String) -> void:
 	_engine.hear({"m": "lent", "group": n})

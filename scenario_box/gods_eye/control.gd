@@ -445,7 +445,7 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		var before := _as_before(n)
 		var may := _may_players(n, _about(n))
 		everybodys = everybodys or seat != "" and _about(n).get("seat", "") == ""
-		var why := _hand_to(n, to, order, seat)
+		var why := _hand_to(n, to, order, seat, action.get("lend") == true)
 		if why == "":
 			undo.append_array(before)
 			if may != _may_players(n, _about(n)):
@@ -461,7 +461,7 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		"story": "does only what you say", "frozen": "frozen"}[to]] + ("" if whys.is_empty() else ". " + whys[0])}
 
 
-func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
+func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> String:
 	var now: Dictionary = _about(n)
 	if now.get("is") != "here":
 		return "\"%s\" isn't on the field." % _title(n)
@@ -486,6 +486,8 @@ func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
 	var why: String = "" if steps.is_empty() else _do(steps)
 	if why != "":
 		return why
+	if to != "player":
+		mode.battle.lend(n, lend)                # without `lend` for good
 	if to == "player":
 		_remember(n, "owner", false)
 		_remember(n, "players", false)
@@ -740,7 +742,7 @@ func about(n: String) -> Dictionary:
 func _may_players(n: String, now: Dictionary) -> bool:
 	if now.players is bool:
 		return now.players
-	return now.owner == "player" or _of.has(n) and _of[n].back == "player" or _ai.has(n) and _ai[n].was.owner == "player"
+	return now.owner == "player" or now.owner != "frozen" and mode.battle.is_lent(n) or _of.has(n) and _of[n].back == "player" or _ai.has(n) and _ai[n].was.owner == "player"
 
 
 func side(n: String) -> Dictionary:
@@ -967,6 +969,8 @@ func _as_before(n: String) -> Array:
 	if now.order.is_empty() and queue.is_empty() and mine.get("now", {}).get("do") == "hold":
 		lent = ""             # holds its place, and goes on doing so
 	out.append({"a": "own", "who": [n], "owner": lent if lent != "" else now.owner})
+	if lent == "" and now.owner != "player" and mode.battle.is_lent(n):
+		out[-1]["lend"] = true
 	if now.owner == "ai" and lent == "player":
 		out.append({"a": "own", "who": [n], "owner": "ai"})       # by the AI of its side, which knows whose it is
 	if now.owner == "frozen":

@@ -133,6 +133,36 @@ func known_to(n: String, about: String) -> Array:
 	return _entries(n, about)
 
 
+## Whom this side knows about now: {group: {"men", "vehicles", "at": [x, z], "seen"}}, or {} if nobody. "" is for those of no
+## group. `look_for` has to be called before for its groups.
+func known_by(side: String) -> Dictionary:
+	var units := {}
+	for n in _lookers:
+		if groups.has(n) and groups[n].side == side:
+			var known: Dictionary = _lookers[n].known
+			for id in known:
+				if is_instance_valid(known[id][UNIT]) and (not units.has(id) or units[id][TIME] < known[id][TIME]):
+					units[id] = known[id]
+	var out := {}
+	for e in units.values():
+		if groups.has(e[GROUP]) and groups[e[GROUP]].side == side:
+			continue
+		var one: Dictionary = out.get_or_add(e[GROUP], {"men": 0, "vehicles": 0, "sum": Vector3.ZERO, "seen": false})
+		one["vehicles" if e[VEHICLE] else "men"] += 1
+		one.sum += e[PLACE]
+		one.seen = one.seen or e[LEVEL] == 2
+	for one in out.values():
+		var middle: Vector3 = one.sum / (one.men + one.vehicles)
+		one.erase("sum")
+		one["at"] = [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)]
+	return out
+
+
+## Whether this group is being shot at.
+func is_shot_at(n: String) -> bool:
+	return works and _shot_at(n)
+
+
 func _entries(n: String, about: String) -> Array:
 	var target := _who(about)
 	return _lookers[n].known.values().filter(func(e): return is_instance_valid(e[UNIT]) and _is_about(e, target)).map(func(e): return [e[UNIT], e[PLACE]])

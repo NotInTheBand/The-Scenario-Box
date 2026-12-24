@@ -30,11 +30,12 @@ func missing() -> Array:
 # --- The diary -----------------------------------------------------------------------------------
 
 ## After every step that worked: what the host asked for, as a whole. For "undo" and "redo" `answer` is what came of it.
-func did(action: Dictionary, answer: Dictionary, time: float) -> void:
+## `by`: who did it, if it wasn't the host. Undo of the host passes over that.
+func did(action: Dictionary, answer: Dictionary, time: float, by := "") -> void:
 	var what := str(action.get("a", ""))
 	match what:
 		"undo", "redo":
-			var turned := _log.filter(func(e): return e.back and e.undone == (what == "redo"))
+			var turned := _log.filter(func(e): return e.back and e.by == "" and e.undone == (what == "redo"))
 			if not turned.is_empty():
 				var one: Dictionary = turned.back() if what == "undo" else turned.front()
 				one.undone = what == "undo"
@@ -42,20 +43,29 @@ func did(action: Dictionary, answer: Dictionary, time: float) -> void:
 					one.made = answer.made.duplicate()       # they may have come back under another name
 		"many":
 			# One step of undo, so one entry. Its parts are read when it is kept.
-			_add(action, answer, time)
+			_add(action, answer, time, by)
 		"keep", "time", "":
 			pass
 		_:
-			_add(action, answer, time)
+			_add(action, answer, time, by)
 
 
-func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
+## Somebody else than the host took back what they had done.
+func took_back(action: Dictionary) -> void:
+	for i in range(_log.size() - 1, -1, -1):
+		if not _log[i].undone and _log[i].by != "" and _log[i].action == action:
+			_log[i].undone = true
+			return
+
+
+func _add(action: Dictionary, answer: Dictionary, time: float, by: String) -> void:
 	# Whoever does something new has given up on what was taken back.
-	_log = _log.filter(func(e): return not e.undone)
+	if by == "":
+		_log = _log.filter(func(e): return not e.undone)
 	if _log.size() >= MOST:
 		_log.pop_front()
 	_note_units()
-	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
+	_log.append({"t": time, "a": str(action.a), "by": by, "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 

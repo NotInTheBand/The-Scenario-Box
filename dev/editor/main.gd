@@ -208,14 +208,34 @@ func push(text: String) -> bool:
 			break
 	if found == null or found.disabled:
 		return false
-	# As a person would, scroll to what is further down.
-	var above := found.get_parent()
-	while above is Control and not above is ScrollContainer:
-		above = above.get_parent()
-	if above is ScrollContainer:
-		above.ensure_control_visible(found)
-		await _wait(0.05)
-	await click(found.get_global_rect().get_center())
+	# As a person would, scroll to what is further down. What the check finds can push it on, up to the moment of the press.
+	for i in 10:
+		var above := found.get_parent()
+		while above is Control and not above is ScrollContainer:
+			above = above.get_parent()
+		if above is ScrollContainer:
+			above.ensure_control_visible(found)
+			await _wait(0.05)
+			# And a bit more, because a bar can lie over the lower edge.
+			if is_instance_valid(found) and found.get_global_rect().end.y > above.get_global_rect().end.y - 60.0:
+				above.scroll_vertical += 60
+				await _wait(0.05)
+		if not is_instance_valid(found):
+			found = button(text)
+			if found == null:
+				return false
+			continue
+		var aim := found.get_global_rect().get_center()
+		await move_to(aim)
+		var still := button(text)
+		if still == null:
+			return false
+		if still == found and found.get_global_rect().get_center().is_equal_approx(aim) and (not above is ScrollContainer or above.get_global_rect().has_point(aim)):
+			break
+		found = still
+	var there := found.get_global_rect().get_center()
+	await press(there, true)
+	await press(there, false)
 	await _wait(0.05)
 	return true
 

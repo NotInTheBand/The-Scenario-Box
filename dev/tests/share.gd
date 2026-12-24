@@ -107,10 +107,12 @@ func opened(folder: String) -> RefCounted:
 	return made
 
 
-# A pack of a made-up maker, and its .zip.
+# A pack of a made-up maker, and its .zip. Its map isn't chosen, also once the example has one.
 func made(id: String, version: String, author := "Ann", extra := {}, from := PACK) -> String:
 	var folder := "%s/src/%s-%s-%s/%s" % [HERE, id, version, author, id]
 	copy(from, folder)
+	if from == PACK:
+		change(folder + "/scenarios/cold_engine.json", {"map": {"code": "NOT-CHOSEN-YET", "game": "0.1.261"}})
 	change(folder + "/mod.json", {"id": id, "name": "The " + id, "version": version, "author": author})
 	change(folder + "/pack.json", {"note": version + author}.merged(extra))
 	return folder

@@ -67,7 +67,7 @@ jobs:
           curl -sSfL --retry 3 -o godot.zip "$GODOT_FROM/Godot_v4.7.1-stable_win64.exe.zip"
           echo "$SUM  godot.zip" | sha512sum -c
           to="$(cygpath -u "$RUNNER_TEMP")/godot"
-          unzip -q godot.zip -d "$to" && rm godot.zip
+          python -m zipfile -e godot.zip "$to" && rm godot.zip
           "$to/Godot_v4.7.1-stable_win64_console.exe" --version
           echo "GODOT=$(cygpath -w "$to/Godot_v4.7.1-stable_win64_console.exe")" >> "$GITHUB_ENV"
       - name: Check

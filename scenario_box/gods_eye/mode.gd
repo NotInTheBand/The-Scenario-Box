@@ -20,6 +20,7 @@ var battle: Node                          # game/battle.gd
 var field: RefCounted
 var load_part: Callable
 var words_list := {}
+var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy"}, from online/gods_eye.gd
 var alone := func() -> bool: return true  # nobody else is in this battle
 var units
 var control
@@ -309,7 +310,9 @@ func _keep(done: Dictionary, where: Array) -> void:
 	if not done.ok and not done.get("partly", false):
 		return
 	if done.get("text", "") != "":
-		used = true
+		if not used:
+			used = true
+			showed.emit(_open)
 		_log.append({"t": battle.time(), "text": done.text})
 		_log = _log.slice(-MOST_LOG)
 	if done.get("undo") is Array and not done.undo.is_empty():
@@ -477,6 +480,7 @@ func picture() -> Dictionary:
 		if out.sides.has(g.side):
 			out.sides[g.side].men += g.men
 			out.sides[g.side].vehicles += g.vehicles
+	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
 	if units != null and not off.has("units"):
 		out.kinds = units.kinds()
 		out.limits = units.limits()

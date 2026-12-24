@@ -8,17 +8,20 @@ const HERE_EVERY := 2.0              # nobody gets the whole picture more often 
 const ANSWERS := 4.0                 # of one player in a second. More would push other news out of the engine's list
 const TEXT := 600
 const MOST_IN_A_LIST := 100
+const NUMBERS := 5000                # letters of a list of units
+const MOST_MADE := 40                # goals, and people, that a host may add to those of the scenario
 const KINDS := {
 	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
-	"line": {"talk": "text", "line": "number", "who": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text"},
+	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text"},
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text"},
-	"sign": {"who": "text", "on": "yes", "soldier": "number"},
-	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
+	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
+	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "helped": "yes"},
+	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"},
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens
@@ -27,6 +30,8 @@ signal answer(message: Dictionary)   # on the host: for the engine, with the sea
 var post: Callable                   # (to, Dictionary) -> bool
 var picture: Callable                # () -> Array, the engine's
 var seat_of: Callable                # (id) -> seat, "" for none
+var dress := func(message: Dictionary) -> Dictionary: return message      # fills in what the others don't have in their file
+var more := func(_id: int) -> Array: return []                             # belongs to the whole picture besides the engine's
 var sides := {}                      # seat -> side
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
@@ -35,6 +40,7 @@ var _here := {}                      # id -> {"seat", "wait", "queue", "answers"
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
+var _made := {"goal": {}, "sign": {}}    # those the host added in Gods Eye View, on a guest
 
 
 func begin(scenario: Dictionary, new_host := 0) -> void:
@@ -54,6 +60,7 @@ func end() -> void:
 	_here = {}
 	_signs = {}
 	_known = {"goal": {}, "sign": {}}
+	_made = {"goal": {}, "sign": {}}
 
 
 ## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
@@ -75,7 +82,28 @@ func pass_on(message: Dictionary) -> void:
 			_signs.erase([message.get("who"), message.get("to")])
 	for id in _here:
 		if is_for(message, _here[id].seat):
-			_send(id, {"m": "story", "show": clean(message)})
+			_send(id, {"m": "story", "show": clean(dress.call(message))})
+
+
+## Only for this one. A list of units that is still waiting is out of date, so the new one takes its place.
+func tell(id: int, message: Dictionary) -> void:
+	if not _here.has(id):
+		return
+	_here[id].queue = _here[id].queue.filter(func(x): return x.show.m != message.m)
+	_send(id, {"m": "story", "show": clean(message)})
+
+
+## Everybody in the battle: id -> seat.
+func present() -> Dictionary:
+	var out := {}
+	for id in _here:
+		out[id] = _here[id].seat
+	return out
+
+
+## How many messages for them don't fit into their note yet.
+func waiting(id: int) -> int:
+	return _here[id].queue.size() if _here.has(id) else 0
 
 
 ## `present`: everybody who may talk to us now.
@@ -117,9 +145,9 @@ func _send(id: int, message: Dictionary) -> void:
 
 
 func _whole(id: int) -> void:
-	for message in picture.call() + _signs.values():
+	for message in picture.call() + _signs.values() + more.call(id):
 		if is_for(message, _here[id].seat):
-			_here[id].queue.append({"m": "story", "show": clean(message)})
+			_here[id].queue.append({"m": "story", "show": clean(dress.call(message))})
 
 
 # --- Both ----------------------------------------------------------------------------------------------------
@@ -133,7 +161,7 @@ func hear(from: int, d: Dictionary) -> void:
 			return
 		var message := clean(d.get("show"))
 		# Each goal and sign stays on the screen. With names that a host makes up there would be no end to them, until the game runs out of memory.
-		if not message.is_empty() and (not _known.has(message.m) or _known[message.m].has(message.get("goal" if message.m == "goal" else "who"))):
+		if not message.is_empty() and (not _known.has(message.m) or _is_known(message.m, message.get("goal" if message.m == "goal" else "who"))):
 			show.emit(message)
 		return
 	if d.m != "answer":
@@ -160,6 +188,16 @@ func hear(from: int, d: Dictionary) -> void:
 				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
 
 
+# In the scenario, or one of the few that the host may add while the battle runs.
+func _is_known(what: String, n) -> bool:
+	if _known[what].has(n) or _made[what].has(n):
+		return true
+	if not n is String or not n.begins_with("eye_") or n.length() > 40 or _made[what].size() >= MOST_MADE:
+		return false
+	_made[what][n] = true
+	return true
+
+
 ## The guest: in the battle now, or not sure whether everything came.
 func here() -> bool:
 	return host != 0 and post.call(host, {"m": "answer", "do": "here"})
@@ -178,7 +216,7 @@ static func clean(x) -> Dictionary:
 	var kinds: Dictionary = KINDS[x.m]
 	for key in kinds:
 		if x.has(key) and _fits(x[key], kinds[key]):
-			out[key] = x[key].left(TEXT) if x[key] is String else x[key]
+			out[key] = x[key].left(TEXT) if x[key] is String and kinds[key] != "units" else x[key]
 	return out
 
 
@@ -186,6 +224,8 @@ static func _fits(v, kind: String) -> bool:
 	match kind:
 		"text":
 			return v is String
+		"units":
+			return v is String and v.length() <= NUMBERS
 		"number":
 			return _is_number(v)
 		"point":

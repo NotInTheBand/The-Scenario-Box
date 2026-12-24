@@ -5,7 +5,8 @@ extends CanvasLayer
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" begins it anew) or missing, warning (about the saved war) or missing, may (false: the host decides),
-##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
+##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
+##   helped (true: the host changed the battle in Gods Eye View)
 
 signal chosen(what: String)
 
@@ -49,6 +50,9 @@ func _ready() -> void:
 	if str(ending.get("why", "")) != "":
 		all.add_child(look.gap(6))
 		all.add_child(look.paragraph(ending.why, 4, 18, look.INK))
+	if ending.get("helped", false):
+		all.add_child(look.gap(8))
+		all.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
 	all.add_child(look.gap(28))
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))

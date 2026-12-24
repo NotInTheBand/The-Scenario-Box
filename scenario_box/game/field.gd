@@ -587,12 +587,16 @@ func _drop(at: Vector3, size: String) -> void:
 func smoke(at: Vector3, radius: float) -> void:
 	var g := game()
 	var clouds := clampi(int(radius / 8.0), 1, 7)
+	# The game tells joined players of grenades by itself, but not of a cloud that somebody else makes.
+	var others := script("core/net_vehicles.gd")
 	for i in clouds:
 		var away := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / (clouds - 1)) * radius * 0.6
 		var c = script("fx/smoke_cloud.gd").new()
 		g.add_child(c)
 		c.ignite(at + Vector3(away.x, 0.0, away.y), 0)
 		g.register_smoke(c)
+		if others != null and others.has_method("smoked"):
+			others.smoked(g, at + Vector3(away.x, 0.0, away.y), 0)
 
 
 # --- Fog of war --------------------------------------------------------------------------------

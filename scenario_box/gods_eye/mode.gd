@@ -489,7 +489,7 @@ func picture() -> Dictionary:
 	var s: Dictionary = battle.scenario()
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
-		"paused": _paused, "alone": _allowed.get("alone", false), "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
+		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):

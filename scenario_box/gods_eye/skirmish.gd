@@ -24,6 +24,7 @@ const WHY := {
 	"alone": "A match from a lobby counts as online, also when nobody else is in it. To use Gods Eye View by yourself, start a skirmish from the main menu.",
 	"not_all": "Not everybody in this match has said yes to Gods Eye View. Back in the lobby they can still do that.",
 	"second": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, let DefiladeSE run battles in a single process, then start again.",
+	"second_new": "This battle runs in a second program, where Gods Eye View can't reach it. In the F9 menu, set Solo Battle Mode to Always One Process, then start a new battle.",
 }
 const STATES := ["none", "wait", "yes", "no", "on", "off"]
 
@@ -103,7 +104,10 @@ func why() -> String:
 		if _said.is_empty():
 			return WHY.nobody_asks
 		return WHY.not_wanted if not _wanted else WHY.not_all
-	return WHY.second if normal.only_shown() else ""
+	if not normal.only_shown():
+		return ""
+	# DefiladeSE 1.3.0 gave the setting another name.
+	return WHY.second_new if _api != null and _api.has_method("get_battle_process_mode") else WHY.second
 
 
 ## Whether anybody else is in this skirmish.

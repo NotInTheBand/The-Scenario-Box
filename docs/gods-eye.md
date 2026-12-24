@@ -278,8 +278,38 @@ What the Box and whoever asks the others say to each other, as events of Defilad
 - **Nobody is asked before the host wants it.** A wish counts for one lobby and can't change once START was pressed.
 - No answer to `lobby_part` for a few seconds: nobody is there who could ask, and the card says so. `lobby_parts` in `mod.json` tells the manager the mode's name before the game starts.
 - **Somebody comes in who wasn't asked:** DefiladeSE says "online" again, and the mode closes within a second. What was placed stays.
-- **Alone, too, the battle has to run in the window.** Since DefiladeSE 1.3.0 a skirmish against the AI can run in a second program ("Solo Battle Mode" under F9). On "Auto" it does only if every mod says in its `mod.json` that it copes with that. The Scenario Box doesn't say so, and once it does, the mode needs another way to stay in the window. In a second program the key says which switch to change.
+- **Alone, too, the battle has to run in the window.** See the next part.
 - **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
 - The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
 
-`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. With other players it wasn't tried in the real game (December 2026).
+With other players it wasn't tried in the real game (December 2026).
+
+## Alone, in the window or in a second program
+
+Since DefiladeSE 1.3.0 a skirmish against the AI can run in a second program beside the window. Big battles look smoother that way, but no key and no mod in the window reaches the battle. Under F9 it is called "Solo Battle Mode". On "Auto", a battle goes there only if every mod says that it copes with that.
+
+**The player always knows beforehand.** On the page where a skirmish alone is started, a card at the right says whether the key is going to work, and one button changes it (`screens/gods_eye/skirmish_card.gd`, `gods_eye/solo.gd`). What the page is and what the game would do comes from `page()` in `game/normal.gd`.
+
+| `state` | |
+| --- | --- |
+| `window` | It works, the battle runs in the window. Without a choice of the player it is always this, because our `mod.json` doesn't say that the Box copes with a second program |
+| `held` | The player chose the second program, but other mods keep the battle in the window. The card names them |
+| `second`, `second_old` | It doesn't work. With a DefiladeSE that offers no choice, the card names F9 |
+| `three`, `changed` | More than two sides, or an update of the game |
+
+- **The choice is DefiladeSE's own, the one it keeps for each mod.** So its F9 menu shows the same, and it holds until the player chooses again. "Always One Process" and "Always Two Processes" go over all mods there. If one of them is in the way, our button sets it to "Auto". "Always two" comes back with the other choice (`eye_solo_two` in the settings).
+- We decide only for the Box and for scenarios that are nothing but data. Other mods are named, never changed.
+- **In a battle in the second program** the key says why it doesn't work, and offers Gods Eye View for the next one. This battle can come into the window too: saved and loaded again, it runs there.
+- Scenarios always run in the window, whatever was chosen. The choice is only about normal skirmishes.
+- With `"battle_process": "works"` in our `mod.json`, a player who never chose anything would get the second program, and the key wouldn't work. Whoever adds it changes what new players get first.
+
+**Why the mode doesn't reach the second program.** It would be possible, because its screen and its door (`act`) already speak in plain messages. But the window only gets a picture of the battle, and the mode works on the battle itself. So it would take:
+
+- the whole mode and `battle.gd` in the second program, and only the screen in the window, with a new way for every action and every answer between the two;
+- units that both sides know by the same number, for choosing, rings, signs and the view from above;
+- a way of its own for all that the game doesn't bring over: goals, words, signs, smoke, changed unit types, pausing, and that a player's order goes first;
+- a second set of tries for all of it, because each part would then run in two ways.
+
+That is more than a thousand lines through nearly every part of the mode (a guess), so that solo battles look smoother while someone looks down on them. One click before the battle gives the same for nothing. It is worth another look if DefiladeSE brings a way for mods to talk in both directions, or if many players ask for it.
+
+`dev/tests/gods_eye_skirmish.gd` tries when it may be used and what the card says beforehand, `godot --path dev/screens skirmish.tscn` the card with mouse and keys. The choice was tried with the real DefiladeSE 1.3.0 outside the game, not yet in the real one (December 2026).

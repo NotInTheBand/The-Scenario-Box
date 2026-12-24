@@ -32,7 +32,7 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	var pane: PanelContainer = look.pane(9, look.GOLD)
+	var pane: PanelContainer = look.pane(9, look.ACCENT)
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = 14
@@ -163,11 +163,9 @@ func open() -> void:
 	_sheet = Control.new()
 	_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_sheet)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.8)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade()
 	_sheet.add_child(dim)
-	var pane: PanelContainer = look.pane(32, look.GOLD)
+	var pane: PanelContainer = look.pane(32, look.ACCENT)
 	pane.set_anchors_preset(Control.PRESET_VCENTER_WIDE)
 	pane.anchor_left = 0.5
 	pane.anchor_right = 0.5
@@ -180,7 +178,7 @@ func open() -> void:
 	_sheet.add_child(pane)
 	var all: VBoxContainer = look.column()
 	pane.add_child(all)
-	var name: Label = look.heading("%s  ·  %s" % [told.title, look.clock(told.time)], look.GOLD)
+	var name: Label = look.heading("%s  ·  %s" % [told.title, look.clock(told.time)], look.ACCENT)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	all.add_child(name)
 	all.add_child(look.gap(22))
@@ -219,9 +217,7 @@ func _part(into: Control, key: String, wide: float) -> ScrollContainer:
 		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	into.add_child(both)
 	both.add_child(look.heading(look.say(key)))
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll: ScrollContainer = look.scroll()
 	both.add_child(scroll)
 	return scroll
 

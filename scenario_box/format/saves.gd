@@ -61,7 +61,7 @@ static func from_text(text: String) -> Dictionary:
 
 static func _is_start(start: Dictionary) -> bool:
 	return start.get("scenario") is String and ["seat", "campaign", "mission"].all(func(n): return start.get(n, "") is String) \
-		and ["remember", "chosen"].all(func(n): return start.get(n, {}) is Dictionary)
+		and ["remember", "chosen", "gone"].all(func(n): return start.get(n, {}) is Dictionary)
 
 
 ## Why this story can't go on with this scenario, or "". `s` comes from `for_play`.

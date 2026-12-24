@@ -36,10 +36,48 @@ func save(path: String, data: Dictionary) -> bool:
 	if error != OK or FileAccess.get_file_as_string(part) != text:
 		DirAccess.remove_absolute(part)
 		return _no("%s couldn't be written completely. Is the disk full? The old file is still there." % path)
-	error = DirAccess.rename_absolute(part, path)
-	if error != OK:
-		return _no("%s can't be replaced: %s. What you made is in %s." % [path, error_string(error), part])
-	return true
+	# Another program, such as a virus scanner, may hold one of the two for a moment.
+	for i in 5:
+		error = DirAccess.rename_absolute(part, path)
+		if error == OK:
+			return true
+		OS.delay_msec(30)
+	# On Windows the old file goes before the new one takes its name. If only the second half failed, there is neither.
+	if not FileAccess.file_exists(path):
+		f = FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(text)
+			f.close()
+			if FileAccess.get_file_as_string(path) == text:
+				DirAccess.remove_absolute(part)
+				return true
+	return _no("%s can't be replaced: %s. What you made is in %s." % [path, error_string(error), part])
+
+
+## What a file of ours holds, for changing it and writing it back: {"data", "state"}. `state` is "none" (there is no file), "good",
+## "damaged", or "shut": it is there, but can't be read now, so it must not be written over.
+static func own(path: String, most_bytes := 1 << 30) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		var gone := not FileAccess.file_exists(path) and FileAccess.get_open_error() == ERR_FILE_NOT_FOUND
+		return {"data": {}, "state": "none" if gone else "shut"}
+	if f.get_length() > most_bytes:
+		return {"data": {}, "state": "damaged"}
+	var bytes := f.get_buffer(f.get_length())
+	if bytes.size() < f.get_length():
+		return {"data": {}, "state": "shut"}
+	var json := JSON.new()
+	var good := json.parse(bytes.get_string_from_utf8()) == OK and json.data is Dictionary
+	return {"data": json.data if good else {}, "state": "good" if good else "damaged"}
+
+
+## Writes back what `own` gave. A damaged file is kept beside the new one, because somebody may still mend it.
+func save_own(path: String, data: Dictionary, state: String) -> bool:
+	if state == "shut":
+		return _no("%s can't be read now, so it isn't written over." % path)
+	if state == "damaged" and DirAccess.copy_absolute(path, path + ".damaged") != OK:
+		return _no("%s is damaged, and it can't be put aside." % path)
+	return save(path, data)
 
 
 func _no(text: String) -> bool:

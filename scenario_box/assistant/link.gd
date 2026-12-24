@@ -31,6 +31,7 @@ var _wait_look := 0.0
 var _wait_beat := 0.0
 var _working := false
 var _broken := {}                # file -> since when it can't be read
+var _held := {}                  # file -> when it was found that another program still holds it
 var _waiting_since := -1.0
 var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json$")
 var _answers := []
@@ -59,9 +60,16 @@ func has_helper() -> bool:
 
 func turn_on() -> bool:
 	why = ""
+	_working = false
+	_broken = {}
+	_held = {}
 	for n in ["asks", "answers", "pictures"]:
 		if DirAccess.make_dir_recursive_absolute(folder.path_join(n)) != OK:
 			why = "The folder %s can't be made." % path()
+			return false
+		# These folders are emptied, so none of them may lead to somebody's own files.
+		if _is_link(n):
+			why = "%s leads to another folder. Remove it, and turn this on again." % path().path_join(n)
 			return false
 		_empty(n)
 	for file in [["tools.json", "tools.json"], ["letterbox.md", "CLAUDE.md"], ["letterbox.md", "AGENTS.md"]]:
@@ -132,6 +140,8 @@ func _process(seconds: float) -> void:
 		return
 	var names := Array(dir.get_files()).filter(func(n: String) -> bool: return _name.search(n) != null and not dir.is_link(n))
 	names.sort()
+	var now := Time.get_ticks_msec() / 1000.0
+	names = names.filter(func(n: String) -> bool: return now - _held.get(n, -HALF_WRITTEN) >= HALF_WRITTEN)
 	if not names.is_empty() and not _step_down():
 		_take(names[0])
 
@@ -146,11 +156,21 @@ func _step_down() -> bool:
 	return true
 
 
+# An ask counts only once it is gone from the folder. Otherwise it would be done again at every look.
+func _clear_away(file: String) -> bool:
+	if DirAccess.remove_absolute(folder.path_join("asks").path_join(file)) == OK:
+		_held.erase(file)
+		return true
+	_held[file] = Time.get_ticks_msec() / 1000.0
+	return false
+
+
 func _take(file: String) -> void:
 	var from := folder.path_join("asks").path_join(file)
 	var size := FileAccess.get_size(from)
 	if size > MOST_KB * 1024:
-		DirAccess.remove_absolute(from)
+		if not _clear_away(file):
+			return
 		_answer(file, {"ok": false, "text": "This ask is too large: %d KB, at most %d." % [size / 1024, MOST_KB]})
 		return
 	_reader.found = []
@@ -161,15 +181,17 @@ func _take(file: String) -> void:
 		if not _broken.has(file):
 			_broken[file] = now
 		if now - _broken[file] > HALF_WRITTEN:
+			if not _clear_away(file):
+				return
 			_broken.erase(file)
-			DirAccess.remove_absolute(from)
 			var f: Dictionary = _reader.found[0] if not _reader.found.is_empty() else {"where": "", "text": "It can't be read."}
 			_answer(file, {"ok": false, "text": "This ask isn't right%s. %s" % [", " + f.where if f.where != "" else "", f.text]})
 		return
 	_broken.erase(file)
 	var tool := str(ask.get("tool", ""))
 	if tool in ["change", "take_back"] and not may_change:
-		DirAccess.remove_absolute(from)
+		if not _clear_away(file):
+			return
 		_answer(file, {"ok": false, "text": "Your person lets you only look at this mission. Nothing was changed. Tell them what you would do, or ask them to press \"Claude\" at the top and allow changes."})
 		return
 	if tool in ["change", "take_back", "show"] and window.hands_busy():
@@ -178,11 +200,13 @@ func _take(file: String) -> void:
 		if now - _waiting_since < HANDS_BUSY:
 			return
 		_waiting_since = -1.0
-		DirAccess.remove_absolute(from)
+		if not _clear_away(file):
+			return
 		_answer(file, {"ok": false, "text": "Your person is in the middle of drawing or answering something in the editor. Nothing was changed. Try again in a moment."})
 		return
 	_waiting_since = -1.0
-	DirAccess.remove_absolute(from)
+	if not _clear_away(file):
+		return
 	_working = true
 	if tool in ["change", "take_back"]:
 		window.finish_writing()
@@ -190,6 +214,9 @@ func _take(file: String) -> void:
 	var with = ask.get("with", {})
 	var answer: Dictionary = await tools.use(tool, with) if with is Dictionary else {"ok": false, "text": "\"with\" has entries with names, inside { }."}
 	_working = false
+	# Behind a battle the window stands still and keeps no copies by itself.
+	if tool in ["change", "take_back"] and not window.can_process():
+		window.keep()
 	if not on:
 		return
 	_answer(file, answer)
@@ -215,7 +242,14 @@ func _write(file: String, text: String) -> bool:
 	return DirAccess.rename_absolute(to + ".part", to) == OK
 
 
+func _is_link(part: String) -> bool:
+	var dir := DirAccess.open(folder)
+	return dir != null and dir.is_link(part)
+
+
 func _empty(part: String) -> void:
+	if _is_link(part):
+		return
 	var dir := DirAccess.open(folder.path_join(part))
 	if dir != null:
 		for n in dir.get_files():
@@ -235,15 +269,28 @@ func _take_picture(area: Rect2) -> String:
 	add_child(port)
 	view.size = Vector2(PICTURE)
 	view.fit(area, 0.0)
-	for i in 2:
-		await RenderingServer.frame_post_draw
-	var image := port.get_texture().get_image()
+	var image: Image = port.get_texture().get_image() if await _is_drawn() else null
 	port.queue_free()
 	if image == null or image.is_empty():
 		return ""
 	_pictures = _pictures % 6 + 1
 	var file := "pictures/%d.png" % _pictures
 	return path().path_join(file) if image.save_png(folder.path_join(file)) == OK else ""
+
+
+# Waits for two frames. A minimised window draws none by itself, and waiting for them would hold up every later ask.
+func _is_drawn() -> bool:
+	var drawn := [0]
+	var count := func() -> void: drawn[0] += 1
+	RenderingServer.frame_post_draw.connect(count)
+	for i in 120:
+		await get_tree().process_frame
+		if drawn[0] >= 2:
+			break
+		if not DisplayServer.window_can_draw():
+			RenderingServer.force_draw(false)
+	RenderingServer.frame_post_draw.disconnect(count)
+	return drawn[0] >= 2
 
 
 # --- What the maker points at

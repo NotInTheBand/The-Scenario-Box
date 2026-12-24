@@ -8,6 +8,7 @@ const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}  
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
+const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
 
@@ -28,6 +29,10 @@ var _tab := "bring"
 var _tab_buttons := {}
 var _off: Label
 var _did: PanelContainer
+var _high: VBoxContainer                # under the top bar
+var _corner: Control                   # overview.gd, the small map. null: not wanted
+var _ground: RefCounted                # and what is on it
+var _low: VBoxContainer                 # above the lower edge
 var _did_label: Label
 var _did_undo: Button
 var _did_left := 0.0
@@ -66,8 +71,11 @@ func _ready() -> void:
 	_calls.offset_right = -_wide() - GAP * 2
 	_calls.offset_top = TOP + GAP
 	add_child(_calls)
+	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
+	if _memory.get("corner", false):
+		show_corner.call_deferred(true)
 	resized.connect(_fit)
 	_fit.call_deferred()
 	if _memory.get("hidden_flat" if flat else "hidden", false):
@@ -81,8 +89,6 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
-	if message.m == "close" and _first != null and _first.nearly():
-		_first.done.emit()
 	panel.say_on(message, self)
 
 
@@ -142,7 +148,16 @@ func _make_left() -> void:
 
 
 func _make_bottom() -> void:
+	_high = look.column(8)
+	_high.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_high.offset_left = _wide() + GAP * 2
+	_high.offset_right = -_wide() - GAP * 2
+	_high.offset_top = TOP + GAP
+	_high.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_high)
 	var low: VBoxContainer = look.column(8)
+	_low = low
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	low.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	low.offset_left = _wide() + GAP * 2
@@ -170,6 +185,12 @@ func _make_bottom() -> void:
 
 func _fit() -> void:
 	bar.fit(size.x, size.x - (_wide() + GAP * 2) * 2)
+	# In a low window what came of something stands at the top. With the orders and the hint it would cover the middle, where
+	# the host has just clicked.
+	var to: VBoxContainer = _high if size.y < LOW * look.big else _low
+	if _did.get_parent() != to:
+		_did.reparent(to, false)
+		to.move_child(_did, 0)
 
 
 # --- What there is -----------------------------------------------------------------------------
@@ -184,6 +205,11 @@ func show_picture(now: Dictionary) -> void:
 	_open_tab_now()
 	if _first != null:
 		_first.fill()
+	if _corner != null:
+		_ground.take_units(now, hand.chosen)
+		_ground.view.refresh_over()
+		_corner.refresh()
+		_room_for_first()
 
 
 ## What came of something, or why it didn't. `for_good`: it can't be taken back.
@@ -264,6 +290,13 @@ func hide_panels(yes: bool) -> void:
 	chosen.fill(picture)
 	bar.panels_hidden(yes)
 	let_go_of_keys()
+	_room_for_first()
+
+
+## The host goes back to their team. Whoever has done all first steps doesn't need them again.
+func leave() -> void:
+	if _first != null and _first.nearly():
+		_first.done.emit()
 
 
 func show_help() -> void:
@@ -281,6 +314,7 @@ func _show_first() -> void:
 	_first = _scripts.help.First.new()
 	_first.kit = kit
 	_first.hand = hand
+	_first.where = panel.where
 	_first.done.connect(func() -> void:
 		_first.queue_free()
 		_first = null
@@ -294,13 +328,47 @@ func _show_first() -> void:
 	_first.offset_bottom = -GAP
 	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
-	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 
 
 # The first steps make way for the chosen ones, and come back when there is room.
 func _room_for_first() -> void:
 	if _first != null:
-		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
+		var room: float = size.y - GAP * 2.0 - chosen.lowest()
+		_first.small = room <= maxf(_first.high, 1.0)
+		_first.visible = room > _first.get_combined_minimum_size().y
+	if _corner != null:
+		_corner.visible = _first == null and not _hidden and chosen.lowest() < size.y - GAP * 2.0 - _corner.size.y
+
+
+## The whole battle, small, in the corner of the view from above: for hosts with a single monitor.
+func show_corner(yes: bool) -> void:
+	_memory["corner"] = yes
+	if yes == (_corner != null) or flat:
+		return
+	if not yes:
+		_corner.queue_free()
+		_corner = null
+		_ground = null
+		return
+	_ground = _scripts.ground.new()
+	_ground.setup(kit, panel.load_part)
+	_ground.small = true
+	_corner = panel.load_part.call("screens/editor/overview.gd").new()
+	_corner.setup(look, _ground.symbols, _ground.view, panel.where)
+	var camera: Callable = _ground.view.draw_over
+	var ground := _ground
+	_ground.view.draw_over = func(on: Control) -> void:
+		ground.draw_dots(on)
+		camera.call(on)
+	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
+	add_child(_corner)
+	var wide := minf(_wide(), size.y * 0.36)
+	_corner.size = Vector2(wide, wide)
+	_corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, int(GAP))
+	_ground.take_land(panel.land())
+	if _first != null:                     # whoever asks for the map has read them
+		_first.done.emit()
+	show_picture(picture)
 
 
 # --- Keys --------------------------------------------------------------------------------------
@@ -414,6 +482,8 @@ func _key(event: InputEventKey) -> bool:
 				chosen.lock()
 		KEY_H:
 			hide_panels(not _hidden)
+		KEY_M:
+			show_corner(_corner == null)
 		KEY_F1:
 			show_help()
 		_:

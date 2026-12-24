@@ -44,13 +44,17 @@ class Battle extends Node:
 					owners[m.group] = m.who
 					if m.who == "player": seats[m.group] = m.get("seat", "")
 					if m.who == "player": lent.erase(m.group)
+					if orders.has(m.group): e.hear({"m": "failed", "id": orders[m.group].id, "why": "replaced"})
 					e.hear({"m": "done", "id": m.id})
 				_: e.hear({"m": "done", "id": m.id})
 		e.for_screens()
 	func arrive(n: String) -> void:
 		if orders[n].has("at"): at[n] = orders[n].at
 		e.hear({"m": "done", "id": orders[n].id})
-	func lend(n: String, on: bool) -> void: lent[n] = on
+	func lend(n: String, on: bool) -> void:
+		lent[n] = on
+		if on: still_theirs(n)
+	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}
 	func about(n) -> Dictionary: return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
@@ -68,6 +72,9 @@ class Story:
 	var battle
 	var asked := 0
 	var refuses := ""          # a group that can't do anything
+	func add(part: String, n: String, entry: Dictionary) -> String:
+		battle.s[part][n] = entry
+		return ""
 	func do(steps: Array) -> String:
 		asked += 1
 		if refuses != "" and steps.any(func(x): return x.get("order") == refuses): return "Not this one."
@@ -78,6 +85,7 @@ class Story:
 					battle.e.call("_step_" + word, {"event": "", "stack": [{"fill": {}}]}, step)
 					break
 		battle.hand_on()
+		battle.hand_on()            # the engine reads the answers in its next step
 		return ""
 
 
@@ -244,9 +252,31 @@ func test_undo() -> void:
 	same([b.owners.c, b.orders.c.at, c.about("c").queue.size()], ["story", [100.0, 0.0], 1], "with the queue")
 	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
 	undo(act({"a": "order", "who": ["a"], "do": "move", "at": [900, 0]}))
-	same([b.orders.a.at, b.lent.get("a"), c._of.a.lent], [[100.0, 0.0], true, true], "still on loan")
+	same([b.orders.a.at, b.lent.get("a"), c._of.a.back], [[100.0, 0.0], true, "player"], "still on loan")
 	undo(act({"a": "players", "who": ["a", "c"], "on": false}))
 	same([c.about("a").players, c.about("c").players], [true, true], "the box")
+
+
+func test_ai_group_on_loan() -> void:
+	mode.story.do([{"owner": "foe", "to": "ai"}])
+	act({"a": "order", "who": ["foe"], "do": "search", "at": [100, 0]})
+	same([b.owners.foe, c.about("foe").why], ["story", "Does what you told it, and then the AI leads it again"], "it does as told")
+	b.arrive("foe")
+	pass_time(1)
+	same(b.owners.foe, "ai", "then the AI has it again")
+	undo(act({"a": "order", "who": ["foe"], "do": "move", "at": [300, 0]}))
+	same([b.owners.foe, c.about("foe").order], ["ai", {}], "undo")
+	act({"a": "side_ai", "side": "west", "on": true})
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	undo(act({"a": "order", "who": ["a"], "do": "move", "at": [300, 0]}))
+	same([b.orders.a.at, c._of.a.back], [[100.0, 0.0], "player"], "from the AI of a side, and still the player's in the end")
+	b.arrive("a")
+	pass_time(8)
+	same(c.about("a").ai_by, "side", "once it's done, the AI of its side takes it again")
+	undo(act({"a": "side_ai", "side": "west", "on": false}))
+	same(c.about("a").ai_by, "side", "off and undone")
+	act({"a": "side_ai", "side": "west", "on": false})
+	same(b.owners.a, "player", "back to the player")
 
 
 func test_the_box() -> void:
@@ -256,6 +286,9 @@ func test_the_box() -> void:
 	same(c.about("a").players, false, "not while the host leads it either")
 	b.player_refused.emit("a")
 	same(notes.size(), 1, "the host is told")
+	undo(act({"a": "own", "who": ["a"], "owner": "ai"}))
+	same(c.about("a").players, false, "undo keeps it")
+	check(not act({"a": "clear_queue", "who": ["c"]}).ok, "nothing queued, nothing to take back")
 	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.about("a").players, "giving it back opens it")
 
 
@@ -297,6 +330,17 @@ func test_ai_for_a_side() -> void:
 	check(act({"a": "side_ai", "side": "east", "on": true, "aim": "enemies"}).ok, "the other side")
 	pass_time(2)
 	same([b.owners.foe, b.aims.foe], ["ai", [5000.0, 0.0]], "goes for the enemies")
+
+
+# Whoever gives everybody to the AI still plays.
+func test_nobody_loses_by_it() -> void:
+	for i in 2:
+		for n in ["theirs", "c"]:
+			b.e._m.groups[n]["is"] = "gone"
+		act({"a": "side_ai", "side": "west", "on": true} if i == 0 else {"a": "own", "who": ["a"], "owner": "story"})
+		pass_time(40)
+		check(not b.e.ended(), "the AI has the last one" if i == 0 else "and so has the host")
+		if i == 0: act({"a": "side_ai", "side": "west", "on": false})
 
 
 func test_many_at_once() -> void:
@@ -383,6 +427,16 @@ func test_losses() -> void:
 	same(notes.size(), 3, "once")
 
 
+func test_near_another_unit() -> void:
+	var got := act({"a": "order", "who": ["c"], "do": "attack", "near": "foe"})
+	same([got.text.contains("goes after"), b.orders.c.place, b.s.places.eye_near_foe.around], [true, "eye_near_foe", "foe"], "hunts it")
+	act({"a": "order", "who": ["told"], "do": "hold", "near": "c"})
+	same(b.orders.told.place, "eye_near_c", "stays with it")
+	undo(got)
+	for a in [{"do": "hold", "near": "c"}, {"do": "patrol", "near": "a"}, {"do": "attack", "near": "nobody"}]:
+		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
+
+
 func test_what_makes_no_sense() -> void:
 	for a in [{"who": [], "do": "stop"}, {"who": ["later"], "do": "stop"}, {"who": ["x"], "do": "stop"}, {"who": ["a"], "do": "dance"}, {"who": ["a"], "do": "wait", "seconds": 5},
 			{"who": ["a"], "do": "wait", "seconds": INF, "queue": true}, {"who": ["a"], "do": "move", "at": [NAN, 0]}]:
@@ -390,6 +444,9 @@ func test_what_makes_no_sense() -> void:
 		check(not got.ok and got.why != "", "%s: %s" % [a, got])
 	act({"a": "order", "who": ["c"], "do": "patrol", "place": "hill"})
 	check(not act({"a": "order", "who": ["c"], "do": "move", "at": [0, 0], "queue": true}).ok, "nothing after a patrol without end")
+	act({"a": "order", "who": ["c", "told"], "do": "patrol", "at": [100, 100]})
+	same([b.orders.c["do"], b.orders.c.has("along"), b.orders.c.at != b.orders.told.at], ["patrol", false, true], "to a point and back, beside each other")
+	act({"a": "order", "who": ["told"], "do": "stop"})
 	for i in 30:
 		act({"a": "order", "who": ["told"], "do": "move", "at": [i, 0], "queue": true})
 	same(c.about("told").queue.size(), 20, "a queue has an end")

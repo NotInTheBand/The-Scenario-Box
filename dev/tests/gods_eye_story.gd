@@ -27,7 +27,8 @@ class Battle:
 	var shown := []
 	var lacks := ""
 	func engine(): return story
-	func live_source() -> Array: return [reader, "bridge"]
+	var called := "bridge"
+	func live_source() -> Array: return [reader, called]
 	func is_adopted() -> bool: return false
 	func live_lacks(_data) -> String: return lacks
 	func live_parts(more: Dictionary) -> void: parts.append(more)
@@ -85,18 +86,21 @@ func part(path: String): return load(HOME + path)
 
 
 ## [the story, the battle], a second after the start
-func begun() -> Array:
+func begun(pack := PACK, scenario := "bridge", seconds := 1.0) -> Array:
 	var b := Battle.new()
+	b.called = scenario
 	b.reader = part("format/reader.gd").new()
 	b.reader.words_list = words
-	b.reader.open(PACK)
+	b.reader.open(pack)
 	var checker = part("format/checker.gd").new()
 	checker.setup(b.reader, part)
 	checker.check()
 	b.story = part("story/engine.gd").new()
-	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	if not checker.stops(scenario).is_empty():
+		return []
+	b.story.setup(b.reader.for_play(scenario), b, {"seats": {"assault": "player"} if pack == PACK else {}})
 	b.story.hear({"m": "placed", "missing": []})
-	b.run(1)
+	b.run(seconds)
 	var story = part("gods_eye/live_story.gd").new()
 	story.start(part, b, words)
 	return [story, b]
@@ -410,3 +414,143 @@ func test_people_of_the_pack() -> void:
 	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))
 	var did := act(o, {"a": "trigger", "event": {"when": {"dead": "orlov"}, "do": [{"card": "x"}]}})
 	check(did.ok and o[0].events()[did.made[0]].when == "Sgt. Orlov is dead", str(o[0].events().values()[-1].when))
+
+
+# Player orders go before a trigger's, unless the host has said that players can't lead a unit.
+func test_players_may_overrule() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var about := {"who": ["platoon"], "own": "west", "others": "east", "players": "west", "at": null}
+	var draft: Dictionary = quick.ready_one("fall_back", about)
+	draft["do"][0].to = [5, 5, 20]
+	var free: Dictionary = quick.action(draft, {"platoon": {"owner": "player"}})
+	same(free.event["do"].slice(0, 1), [{"owner": "platoon", "to": "story", "lend": true}], "they may")
+	same(quick.draft_of(free.event)["do"].size(), 1, "and the host reads one step")
+	check(act(o, free).ok, "added")
+	same(quick.action(draft, {"platoon": {"owner": "player", "players": false}}).event["do"].size(), 2, "the box of the host counts when it goes off")
+	var wave: Dictionary = quick.ready_one("wave", about)
+	wave["do"][0].merge({"at": [5, 5], "place": [9, 9, 20], "side": "west"}, true)
+	var made: Dictionary = quick.action(wave, {}, "", ["west"])
+	check(made.with.groups.values()[0].players and act(o, made).ok, "reinforcements of the players listen to them")
+
+
+func test_a_save_with_changes() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"fire": [80, 50, 25], "size": "small"}, {"send": "new_group_1"}]}, "with": {"groups": {"new_group_1": group()}}})
+	check(did.ok, str(did))
+	act(o, {"a": "do", "steps": [{"wait": "1:00"}, {"smoke": [10, 10, 5]}]})
+	var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+	var fresh := begun()
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, fresh[1], words)
+	var got: Array = story.check_saved(state.live, fresh[1].live_source())
+	same(got[1], "", "a good save")
+	state.live = got[0]
+	fresh[1].story.load_state(state)
+	check(fresh[0].events().size() == o[0].events().size(), "known before the first look")
+	# As after loading in the game: a story that begins with the loaded engine.
+	check(story.events().has(did.made[0]) and story.scenario().places.size() == o[0].scenario().places.size(), "the host's changes are there")
+	var away: Dictionary = story.act_trigger({"a": "trigger", "name": did.made[0], "event": null})
+	check(away.ok and not story.events().has(did.made[0]), str(away))
+	# Damaged ones, in every place.
+	var good: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save())).live
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var refused := 0
+	for i in 150:
+		var bad_one: Dictionary = good.duplicate(true)
+		var at = bad_one
+		while true:
+			var keys: Array = at.keys() if at is Dictionary else range(at.size())
+			var key = keys[dice.randi() % keys.size()]
+			if (at[key] is Dictionary or at[key] is Array) and not at[key].is_empty() and dice.randf() < 0.85:
+				at = at[key]
+				continue
+			at[key] = [null, 5, "x", {}, [], {"do": 5}, [{}], INF][dice.randi() % 8]
+			break
+		var answer: Array = story.check_saved(bad_one, fresh[1].live_source())
+		if answer[1] != "":
+			refused += 1
+			continue
+		var again := begun()
+		var all: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+		all.live = answer[0]
+		again[1].story.load_state(all)
+		again[1].run(3)
+	check(refused > 60, "%d of 150 refused" % refused)
+
+
+## The words of a message, or the units that come, can be changed later. Nothing of before stays behind, and undo brings it back.
+func test_what_was_made_for_a_trigger_can_be_changed() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var before: Dictionary = o[0].scenario()
+	var draft := {"when": {"in": "5:00"}, "do": [{"say": "Go", "from": "Mercer", "to": "west"}, {"bring": ["rifles", "tank"], "side": "west", "at": [5, 6], "do": "attack", "place": [30, 40, 20]},
+		{"bring": "rifles", "side": "east", "at": [7, 6], "do": "stop"}, {"goal": "Hold", "side": "west"}], "again": null, "lead": false}
+	var did := act(o, quick.action(draft, {}, "", ["west"]))
+	check(did.ok, "added: %s" % did.get("why", ""))
+	var n: String = did.made[0]
+	var one: Dictionary = o[0].scenario()
+	var back: Dictionary = quick.draft_of(one.events[n], one)
+	same(back.do[0], draft.do[0], "the message reads as it was written")
+	same([back.do[1].bring, back.do[1].side, back.do[1].at, back.do[1]["do"]], [["rifles", "tank"], "west", [5, 6], "attack"], "the units")
+	same(back.do[2], draft.do[2], "those that only wait")
+	same([back.do[3], back.when, back.lead, back.do.size()], [draft.do[3], draft.when, false, 4], "goal, time, and whose word goes first")
+	same(quick.missing(back), [], "nothing is left open")
+	back.do[0].say = "Stop"
+	var changed := act(o, quick.action(back, {}, n, ["west"]))
+	check(changed.ok, "changed: %s" % changed.get("why", ""))
+	var two: Dictionary = o[0].scenario()
+	for p in ["talks", "groups", "goals", "people"]:
+		same(two[p].size(), one[p].size(), "nothing of before stays in " + p)
+	check(str(two.talks).contains("Stop") and not str(two.talks).contains("\"Go\""), "the new words")
+	check(act(o, changed.undo[0]).ok, "undone")
+	same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).do[0].say, "Go", "the old words are back")
+	same(o[0].scenario().talks.size(), one.talks.size(), "and not the new ones as well")
+	check(act(o, {"a": "trigger", "name": n, "event": null}).ok, "taken away")
+	for p in ["talks", "groups", "goals", "people", "events"]:
+		same(o[0].scenario().get(p, {}).size(), before.get(p, {}).size(), "as before: " + p)
+	# Units of a player: whose word goes first.
+	var order := {"when": {"after": "0:00"}, "do": [{"order": "platoon", "do": "hold", "place": [1, 2, 20]}, {"card": "x"}], "again": null, "lead": false}
+	var groups := {"platoon": {"owner": "player"}}
+	check(quick.leads_players(order, groups, []) and not quick.leads_players(order, {"platoon": {"owner": "ai"}}, ["west"]), "asked only where it matters")
+	did = act(o, quick.action(order, groups))
+	check(did.ok, "locked: %s" % did.get("why", ""))
+	o[1].run(0.5)
+	check(o[1].of("owner").any(func(m): return m.group == "platoon" and m.who == "story" and not m.get("lend", false)), "the battle hears that they aren't only on loan")
+	same([quick.draft_of(o[0].scenario().events[did.made[0]]).lead, quick.draft_of(o[0].scenario().events[did.made[0]]).do.size()], [false, 2], "and the draft still knows")
+
+
+## What the host presses in every mission that comes with the Box, for every kind of group in it.
+func test_ready_made_ones_everywhere() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var here := ProjectSettings.globalize_path("res://")
+	var strange := RegEx.create_from_string("eye[_ ][a-z]+[_ ][0-9]|new_|\\$|@|-?[0-9.]+, -?[0-9]")
+	for pack in ["scenario_box/examples", "scenario_box/starters", "test_scenarios", "dev/tests"].map(func(x): return here.path_join(x)).reduce(func(all, x): return all + ([x] if FileAccess.file_exists(x.path_join("pack.json")) else Array(DirAccess.get_directories_at(x)).map(func(d): return x.path_join(d))), []):
+		if not FileAccess.file_exists(pack.path_join("pack.json")):
+			continue
+		for file in DirAccess.get_files_at(pack.path_join("scenarios")):
+			var o := begun(pack, file.get_basename(), 0.05)
+			if o.is_empty():
+				continue
+			var s: Dictionary = o[0].scenario()
+			for g in s.get("groups", {}).keys().slice(0, 4):
+				var own: String = s.groups[g].side
+				var others: String = "east" if own == "west" else "west"
+				for id in quick.READY:
+					# Nobody fights here, so some missions are over at once.
+					if o[1].of("end").size() > 0:
+						o = begun(pack, file.get_basename(), 0.05)
+					var draft: Dictionary = quick.ready_one(id, {"who": [g] if quick.READY[id].needs == "who" else [], "own": own, "others": others, "players": "west", "at": null})
+					for spot in quick.missing(draft):
+						var at: PackedStringArray = spot.split(".")
+						(draft.when if at[0] == "when" else draft.do[int(at[1])])[at[-1]] = {"called": "Flare %s %s" % [g, id], "say": "Hi", "goal": "Go"}.get(at[-1], [20, 30, 15])
+					var did := act(o, quick.action(draft, {g: {"owner": "player"}}, "", ["west"]))
+					check(did.ok, "%s/%s, %s for %s: %s" % [pack.get_file(), file, id, g, did.get("why", "")])
+					if did.ok:
+						var e: Dictionary = o[0].events()[did.made[0]]
+						check(strange.search(e.when + ": " + e.then) == null, e.when + ": " + e.then)
+						check(act(o, {"a": "run", "event": did.made[0]}).ok, "set off")
+						o[1].run(0.5)
+						if o[1].of("end").is_empty():
+							check(act(o, did.undo[0]).ok, "%s/%s, %s for %s: taken back" % [pack.get_file(), file, id, g])

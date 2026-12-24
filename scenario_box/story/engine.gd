@@ -480,7 +480,7 @@ func open_aims() -> Array:
 	for n in _m.goals:
 		var g: Dictionary = s.goals[n]
 		if _m.goals[n].state == "open" and (g.has("place") or g.get("do") == "destroy" and g.has("group")):
-			out.append({"side": _side_of_goal(n), "do": g["do"]}.merged({"place": g.place} if g.has("place") else {"group": g.group}))
+			out.append({"goal": n, "side": _side_of_goal(n), "do": g["do"]}.merged({"place": g.place} if g.has("place") else {"group": g.group}))
 	return out
 
 

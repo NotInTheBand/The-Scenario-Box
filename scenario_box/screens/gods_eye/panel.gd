@@ -246,6 +246,9 @@ func hear(message: Dictionary) -> void:
 			hand.hear(message)
 		"did":
 			_tell(message)
+		"note":
+			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
+			_tell({"ok": false, "text": message.get("text", "")})
 
 
 func _show_all() -> void:

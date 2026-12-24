@@ -48,6 +48,9 @@ func run(part := "") -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _roles()
+	await _unit_types()
+	await _posts_and_orders()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -561,10 +564,8 @@ func _large() -> void:
 		await RenderingServer.frame_post_draw
 		worst = maxf(worst, (Time.get_ticks_usec() - from) / 1000.0)
 	await t.press(on(30, 30), false, MOUSE_BUTTON_RIGHT)
-	print("        slowest picture with 700 things while zooming: %d ms on this computer, without a graphics card" % worst)
 	var from := Time.get_ticks_usec()
 	w.check()
-	print("        looking for mistakes: %d ms" % ((Time.get_ticks_usec() - from) / 1000))
 	await t.key(KEY_Z, true)
 
 
@@ -1116,7 +1117,6 @@ func riker(at: Vector2) -> Array:
 
 
 func _assistant() -> void:
-	print("--- an assistant")
 	if w.link.on:
 		w.link.turn_off()
 	w.make_new()
@@ -1579,7 +1579,9 @@ func _first_steps() -> void:
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return str(f.where) == "goals")[0])
 	ok("what is wrong with no single thing leads to its list", desk.layer == "goals")
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return str(f.where).begins_with("seats"))[0])
-	ok("a player without a group leads to the groups", desk.work == "mission" and desk.layer == "groups")
+	ok("a player without a group leads to the role, where one can be given to them", desk.work == "mission" and desk.chosen == ["seats.first"])
+	desk.choose([])
+	await layer("groups")
 	await look(0, 0, 1.6)
 	for side in ["west", "east"]:
 		desk.side = side
@@ -2145,12 +2147,15 @@ func _many_triggers() -> void:
 func _strange_mission() -> void:
 	var before := JSON.stringify(edits.scenario)
 	var bad := [null, true, 7, "x", [], {}, [[]], [null, 3], {"a": null}, "[b]bold[/b]\n\u202e", {"all": [{"any": 3}]}, {"not": {"not": {"not": null}}}]
-	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values"]:
+	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "seats", "posts", "unit_types"]:
 		var made := {}
 		for i in bad.size():
 			made["bad_%d" % i] = bad[i]
 			made["one_%d" % i] = {"name": bad[i], "when": bad[i], "do": bad[i], "units": bad[i], "at": bad[i], "side": bad[i], "lines": bad[i], "folder": bad[i], "people": bad[i],
-				"repeat": bad[i], "start": bad[i], "type": bad[i], "order": bad[i], "note": bad[i], "path": bad[i] if i % 2 == 1 else null, "text": bad[i], "seat": bad[i], "stays_true": bad[i], "blanks": bad[i], "kind": bad[i], "then_ask": bad[i]}
+				"repeat": bad[i], "start": bad[i], "type": bad[i], "order": bad[i], "note": bad[i], "path": bad[i] if i % 2 == 1 else null, "text": bad[i], "seat": bad[i], "stays_true": bad[i], "blanks": bad[i], "kind": bad[i], "then_ask": bad[i],
+				"about": bad[i], "with": bad[i], "choices": {"one": bad[i], "two": {"value": "one_0", "name": bad[i], "of": bad[i]}, "three": {"value": "one_1", "of": {"a": bad[i]}}}, "if_empty": bad[i], "person": bad[i],
+				"held_by": bad[i], "leads": bad[i], "takes": bad[i], "while_vacant": bad[i], "from": "rifles" if i % 2 == 0 else bad[i], "men": bad[i], "health": bad[i], "skill": bad[i], "special": bad[i], "mark": bad[i], "model": bad[i],
+				"magazines": bad[i], "class": bad[i], "soldier": true, "picture": bad[i], "troops": bad[i]}
 			made["two_%d" % i] = {"when": {"half": bad[i]}, "do": [bad[i], {"order": bad[i], "do": bad[i]}, {"use": bad[i]}, {"if": bad[i], "then": bad[i]}, {"wait": bad[i]}], "do_": 1, "rides": bad[i]}
 		edits.set_part([part], made)
 	await t._wait(0.7)
@@ -2171,6 +2176,174 @@ func _strange_mission() -> void:
 	while JSON.stringify(edits.scenario) != before and edits.can_undo():
 		edits.undo()
 	desk.choose([])
+
+
+## A field in the window, by the name of its control.
+func _named(name: String) -> Control:
+	for one in w._root.find_children(name, "", true, false):
+		if one.is_visible_in_tree():
+			return one
+	return null
+
+
+func _answer_with(text: String) -> void:
+	await t._wait(0.05)
+	await t.key(KEY_A, true)
+	await t.write(text)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+
+
+## A second player's role, with texts, groups and something to pick.
+func _roles() -> void:
+	await _in_the_mission()
+	await layer("seats")
+	ok("the roles are listed", sheet.visible and mission.ids("seats") == ["seats.first"])
+	await t.push(say("new.seats"))
+	await t._wait(0.1)
+	await _answer_with("Scouts")
+	var id: String = desk.chosen[0]
+	ok("a second role is made for a side that people lead", mission.entry(id).get("side") == "west" and mission.title(id) == "Scouts" and edits.scenario.seats.size() == 2)
+	var field := _named("about")
+	await t.click(field.get_global_rect().get_center())
+	await t.write("They know every path.")
+	await t.key(KEY_ENTER)
+	await t.key(KEY_ENTER)
+	await t.write("They are tired.")
+	await t.click(_named("troops").get_global_rect().get_center())
+	await t._wait(0.1)
+	ok("each paragraph is a text of its own", mission.entry(id).get("about") == ["They know every path.", "They are tired."])
+	await t.push(say("seat.add_group"))
+	await _take("First platoon")
+	ok("a group is given to the role", mission.entry("groups.first_platoon").seat == mission.name_of(id))
+	await t.push(say("seat.add_choice"))
+	await _answer_with("They bring")
+	await _answer_with("A medic")
+	await _answer_with("Engineers")
+	var choice: Dictionary = mission.choices()[0]
+	ok("three questions make a choice", choice.name == "They bring" and choice.of.keys() == ["a_medic", "engineers"] and edits.scenario.values[choice.value] == {"type": "word", "start": "a_medic", "of": ["a_medic", "engineers"]})
+	await t.push(say("seat.add_answer"))
+	await _answer_with("Mortar")
+	ok("one more answer", edits.scenario.values[choice.value].of == ["a_medic", "engineers", "mortar"])
+	mission.set_picked_for("groups.reserve", choice.value, ["engineers"])
+	mission.set_picked_for("groups.patrol", choice.value, ["engineers", "mortar"])
+	await t._wait(0.6)
+	ok("groups come with an answer", mission.comes_with(choice.value, "mortar") == ["groups.patrol"] and mission.comes_with(choice.value, "engineers").size() == 2)
+	ok("nothing is wrong with the role", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).begins_with("seats")))
+	await t.shot("60-role")
+	mission.remove_answer(id, choice.key, "engineers")
+	ok("an answer goes, and its groups no longer wait for it", not mission.entry("groups.reserve").has("with") and mission.entry("groups.patrol")["with"] == {choice.value: "mortar"} and not "engineers" in edits.scenario.values[choice.value].of)
+	mission.remove_choice(id, choice.key)
+	ok("a choice goes with the word that kept it", mission.choices().is_empty() and mission.entry("values." + choice.value) == null and not mission.entry("groups.patrol").has("with"))
+	edits.undo()
+	ok("in one step", mission.choices().size() == 1 and mission.entry("groups.patrol").has("with"))
+	desk.choose([])
+	await t._wait(0.1)
+	await t.shot("61-roles")
+	desk.choose(["groups.patrol"])
+	await t._wait(0.1)
+	ok("the group says what it waits for", t.button("Mortar") != null)
+
+
+func _unit_types() -> void:
+	await _in_the_mission()
+	await layer("unit_types")
+	await t.push(say("new.unit_types"))
+	await _take("Scouts")
+	await _answer_with("Night scouts")
+	var id: String = desk.chosen[0]
+	ok("a unit type asks only from which unit", mission.entry(id) == {"from": "recon", "name": "Night scouts"})
+	var health: Control = _named("health")
+	var number: LineEdit = health.find_children("*", "LineEdit", true, false)[0]
+	await t.click(number.get_global_rect().get_center())
+	await _answer_with("150")
+	ok("a number is changed", mission.entry(id).get("health") == 150)
+	sheet.now()._scroll.ensure_control_visible(_named("grenades"))
+	await t._wait(0.1)
+	number = _named("grenades").find_children("*", "LineEdit", true, false)[0]
+	await t.click(number.get_global_rect().get_center())
+	await _answer_with("99")
+	ok("not beyond its limits", mission.entry(id).get("grenades") == 12)
+	for role in ["Marksman", "Medic"]:
+		await t.push(say("unit.add_man"))
+		await _take(role)
+	ok("men are named one by one", mission.entry(id).get("men") == ["marksman", "medic"])
+	await t._wait(0.5)
+	ok("nothing is wrong with it", not w.found.any(func(f: Dictionary) -> bool: return str(f.where).begins_with("unit_types")))
+	await t.shot("62-unit-type")
+	sheet.now().only_different = true
+	sheet.fill()
+	await t._wait(0.1)
+	ok("only what differs can be shown", _named("speed") == null and _named("health") != null)
+	await t.push(say("unit.back"))
+	ok("the arrow takes a line back", sheet.now().changed(mission.entry(id)).size() == 2)
+	sheet.now().only_different = false
+	await t.push(say("unit.place"))
+	await t._wait(0.1)
+	ok("and it can be put on the map", desk.tool == {"layer": "groups", "kind": mission.name_of(id)} and not sheet.visible)
+	await look(0, 0, 1.6)
+	await t.click(on(0, 60))
+	await escape(2)
+	var group: String = mission.ids("groups").back()
+	ok("as a group", mission.entry(group).units == [mission.name_of(id)] and mission.title(group) == "Night scouts")
+	desk.choose([])
+	await layer("unit_types")
+	await t.shot("63-unit-types")
+	edits.set_part(["unit_types", "tough"], {"from": mission.name_of(id), "name": "Tough"})
+	desk.choose(["people.riker"])
+	await t._wait(0.1)
+	mission.change("people.riker", {"class": "tough"})
+	await t._wait(0.5)
+	ok("a person can be of such a type", t.button("Tough") != null and not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).begins_with("people")))
+
+
+## A command that is handed on, and orders given with the right mouse button.
+func _posts_and_orders() -> void:
+	await _in_the_mission()
+	await layer("posts")
+	desk.side = "east"
+	await t.push(say("new.posts"))
+	await _answer_with("East command")
+	var id: String = desk.chosen[0]
+	for person in ["Commander Riker", "Dorn"]:
+		await t.push(say("post.add"))
+		await _take(person)
+	ok("two people hold a post, one after the other", mission.entry(id).held_by == ["riker", "dorn"] and mission.entry("people.dorn").get("soldier") == true)
+	await t._wait(0.6)
+	ok("nothing is wrong with the post", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).begins_with("posts")))
+	await t.shot("64-post")
+	ok("triggers can ask for it", mission.options("post").size() == 1)
+
+	await layer("groups")
+	await look(0, 0, 1.6)
+	desk.choose(["groups.lookout"])
+	await t.click(on(-20, 10), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.05)
+	ok("a right click on an area keeps the group chosen", desk.chosen == ["groups.lookout"] and w._menu != null)
+	await t.shot("65-first-order")
+	await t.push(say("menu.hold_first"))
+	ok("and gives its first order", mission.entry("groups.lookout").get("order") == {"do": "hold", "place": "bridge"})
+	desk.choose(["groups.lookout", "groups.patrol"])
+	await t.click(on(-105, 15), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.05)
+	await t.push(say("menu.walk_route"))
+	ok("a route is walked, by several groups at once", mission.entry("groups.patrol").order == {"do": "move", "along": "road"} and mission.entry("groups.lookout").order == {"do": "move", "along": "road"})
+	var places: int = mission.all_of("places").size()
+	await t.click(on(0, -120), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.05)
+	await t.push(say("menu.go_first"))
+	var order: Dictionary = mission.entry("groups.patrol").order
+	ok("on empty ground a new area is made for it", mission.all_of("places").size() == places + 1 and order.do == "move" and mission.entry("places." + order.place) != null)
+	edits.undo()
+	ok("in one step for undo", mission.all_of("places").size() == places and mission.entry("groups.patrol").order.has("along"))
+	mission.change("groups.patrol", {"owner": "ai", "order": null})
+	mission.first_order(["groups.patrol"], "move", {"place": "bridge"})
+	ok("a group of the game's AI changes over to the triggers", mission.leader(mission.entry("groups.patrol")) == "story")
+	desk.choose(["groups.first_platoon"])
+	await t.click(on(-20, 10), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.05)
+	ok("whom a player leads gets no first order", t.button(say("menu.no_order")).disabled)
+	await escape(2)
 
 
 func _example() -> Dictionary:

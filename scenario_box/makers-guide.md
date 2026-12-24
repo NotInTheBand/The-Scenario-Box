@@ -77,6 +77,10 @@ Choose the side, choose a unit above the map, click. What you place for your sid
 
 Fewer than you think. One squad and a machine gun against six men in a village is a good fight for one player. Every man also costs computing time. Under 150 in total should be comfortable, though nobody has measured that yet.
 
+### Where they go first
+
+Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
+
 ### Coming later
 
 Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
@@ -156,6 +160,29 @@ A switch remembers that something has happened, a counter how often. One trigger
 You need one when several things can lead to the same result. "The alarm" can be raised by the guards at the gate or by a shot at the camp. Both turn on the switch Alarm, and a single trigger waits for it.
 
 If you have only one trigger that asks, you don't need a switch. Put the steps into the first trigger.
+
+## Player roles
+<!-- here: seats -->
+
+A role is a place for one player: who they are, which groups they lead, and what they pick before the battle. A mission for one player needs none. Several roles make a mission for several people, and at most 3 people can play on a side.
+
+- Everybody can read the texts of all roles in the lobby, so don't put a secret there.
+- Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
+- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
+
+## Posts
+<!-- here: posts -->
+
+A post is a command with an order of people. When the one who holds it is out, the next one takes over after a while. Under it stand the groups that wait for orders in the meantime, if you want that.
+
+Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field.
+
+## Unit types of your own
+<!-- here: unit_types -->
+
+A unit type begins as a copy of a unit that is there. Then you change who is in it, how much they take, how well they shoot and more. What you changed is gold, and the arrow behind a line takes it back. It is in the list wherever you choose a unit, and it travels with the mission.
+
+Change little. Men who take twice as much feel wrong to a player who knows the game, unless you say why.
 
 ## Playing it
 <!-- here: play -->

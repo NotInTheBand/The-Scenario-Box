@@ -59,6 +59,10 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
 
+### The small map
+
+`M` shows the whole battle small in the corner of the 3D view, for hosts with one monitor. It is `overview.gd` of the editor with what `ground.gd` puts on it, which the map window uses as well. It makes way for the chosen ones.
+
 ### The map window
 
 The battle in 3D is the main thing. For a second monitor, `second.gd` shows the same battle on the editor's map, in a window of the system. It can be open beside the 3D view, and also while the host leads their team (`beside` in the mode).

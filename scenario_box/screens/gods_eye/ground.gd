@@ -8,6 +8,7 @@ var kit: RefCounted
 var map_data: RefCounted
 var symbols: RefCounted
 var view: Control                      # map_view.gd of the editor
+var small := false                     # units are dots, because their signs would cover the whole map
 var units := []                        # [[id, layer, entry], ...]
 
 var _land := []
@@ -25,7 +26,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	view.map_data = map_data
 	view.work = "mission"
 	view.half = 560.0
-	view.things = func() -> Array: return _land + units
+	view.things = func() -> Array: return _land + (units if not small else [])
 
 
 ## `there` is what the mode says about the land. False if there is nothing to draw.
@@ -48,6 +49,18 @@ func _add_land(layer: String, entries) -> void:
 	for n in entries if entries is Dictionary else {}:
 		if entries[n] is Dictionary and not map_data.points_of(layer, entries[n]).is_empty():
 			_land.append([layer + "." + n, layer, entries[n]])
+
+
+## The units as dots, the chosen ones larger and on top.
+func draw_dots(on: Control) -> void:
+	var to: Transform2D = view.put()
+	for chosen in [false, true]:
+		for u in units:
+			if u[1] != "groups" or view.chosen.has(u[0]) != chosen:
+				continue
+			var at: Vector2 = to * Vector2(u[2].at[0], u[2].at[1])
+			on.draw_circle(at, 6.0 if chosen else 4.0, symbols.CHOSEN if chosen else symbols.PAPER, true, -1, true)
+			on.draw_circle(at, 3.5 if chosen else 3.0, symbols.side_colour(u[2].side), true, -1, true)
 
 
 ## `now` is the picture, with only those groups that may be seen here.

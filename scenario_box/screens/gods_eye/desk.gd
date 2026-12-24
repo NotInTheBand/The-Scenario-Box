@@ -199,7 +199,7 @@ func show_picture(now: Dictionary) -> void:
 		_first.fill()
 	if _corner != null:
 		_ground.take_units(now, hand.chosen)
-		_ground.view.refresh()
+		_ground.view.refresh_over()
 		_corner.refresh()
 		_room_for_first()
 
@@ -335,8 +335,14 @@ func show_corner(yes: bool) -> void:
 		return
 	_ground = _scripts.ground.new()
 	_ground.setup(kit, panel.load_part)
+	_ground.small = true
 	_corner = panel.load_part.call("screens/editor/overview.gd").new()
 	_corner.setup(look, _ground.symbols, _ground.view, panel.where)
+	var camera: Callable = _ground.view.draw_over
+	var ground := _ground
+	_ground.view.draw_over = func(on: Control) -> void:
+		ground.draw_dots(on)
+		camera.call(on)
 	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
 	add_child(_corner)
 	var wide := minf(_wide(), size.y * 0.36)

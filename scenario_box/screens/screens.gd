@@ -357,7 +357,11 @@ func _saved(message: Dictionary) -> void:
 
 func _note_said(message: Dictionary, name: String, text: String, colour: Color) -> void:
 	if text != "":
-		_said_so_far.append({time = float(message.get("t", _talk.now)), name = name, text = text, colour = colour})
+		var time := float(message.get("t", _talk.now))
+		# After loading, a line that is still on the screen comes once more.
+		if not _said_so_far.is_empty() and _said_so_far[-1].text == text and _said_so_far[-1].name == name and absf(_said_so_far[-1].time - time) < 0.01:
+			return
+		_said_so_far.append({time = time, name = name, text = text, colour = colour})
 		if _said_so_far.size() > 300:
 			_said_so_far.pop_front()
 

@@ -10,7 +10,7 @@ const MOST_NOTE := 1000000     # bytes in a note
 ## What `start` said and a battle needs again.
 const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone"]
 ## What a maker may change in a scenario without making a save useless: only words, and what is worked out from them.
-const ONLY_WORDS := ["title", "about", "briefing", "minutes", "tried_with", "sums"]
+const ONLY_WORDS := ["title", "about", "briefing", "minutes", "tried_with", "sums", "told"]
 const PARTS := {"engine": TYPE_DICTIONARY, "start": TYPE_DICTIONARY, "groups": TYPE_DICTIONARY, "orders": TYPE_DICTIONARY, "shells": TYPE_ARRAY,
 	"falling": TYPE_ARRAY, "people": TYPE_DICTIONARY, "were": TYPE_DICTIONARY, "seen": TYPE_DICTIONARY, "said": TYPE_ARRAY,
 	"clock": TYPE_FLOAT, "fog": TYPE_STRING, "id": TYPE_STRING, "title": TYPE_STRING, "print": TYPE_STRING}

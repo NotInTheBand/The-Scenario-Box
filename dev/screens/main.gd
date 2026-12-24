@@ -559,6 +559,12 @@ func _saving(button_: Callable) -> void:
 	await _click(button_.call("pause.close"))
 	await _wait(0.1)
 	_check("back in the bar, the old save is still known", button_.call("pause.save").x > -1 and screens._pause.told.saved == 520.0)
+	var spoken := {m = "line", talk = "save", line = 1, who = "", say = "Still on the screen.", t = 519.0, seconds = 5}
+	screens.show(spoken)
+	var kept: Array = screens._said_so_far.duplicate(true)
+	screens.show({m = "continued", clock = 520.0, said = kept})
+	screens.show(spoken)
+	_check("a line that was on the screen while saving isn't there twice", screens._said_so_far.size() == kept.size() and kept[-1].text == "Still on the screen.")
 	screens._play.erase("may_save")
 
 

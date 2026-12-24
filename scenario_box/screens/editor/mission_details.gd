@@ -161,6 +161,24 @@ func _yes_no(text: String, on: bool, done: Callable, yes := "yes", no := "no") -
 	_tall(text, parts.choice([[false, say(no)], [true, say(yes)]], on, done, true))
 
 
+# What the host may change from above while the mission runs.
+func _gods_eye(s: Dictionary) -> void:
+	var parts_: Dictionary = mission.words.get("gods_eye", {}).get("parts", {})
+	if parts_.is_empty():
+		return
+	var now: Variant = s.get("gods_eye", "yes")
+	var some: bool = now is Array
+	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
+		if (to == "some") != some or not some and to != now:
+			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys()), true))
+	for one in parts_ if some else {}:
+		var check: Button = parts.check(parts_[one].menu, one in now, func(on: bool) -> void:
+			var next: Array = parts_.keys().filter(func(p): return p in now and p != one or on and p == one)
+			desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
+		check.tooltip_text = parts_[one].says
+		_all.add_child(check)
+
+
 # --- The mission itself --------------------------------------------------------------------------
 
 func _mission() -> void:
@@ -191,6 +209,7 @@ func _mission() -> void:
 			called.size_flags_horizontal = Control.SIZE_SHRINK_END
 			_all.add_child(parts.pair(say("mission.side_called", {"side": mission.readable(str(n))}), called))
 		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void: desk.edits.set_part(["sides", n, "led_by"], now), true))
+	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
 		_lists()
@@ -298,6 +317,8 @@ func _group(e: Dictionary) -> void:
 		_change({"owner": null, "seat": e.seat if e.get("seat") in seats else seats[0]} if now == "player" else {"owner": now, "seat": null})))
 	if mission.leader(e) == "player" and seats.size() > 1:
 		_tall(say("group.seat"), parts.choice(seats.map(func(n: String) -> Array: return [n, mission.title("seats." + n)]), e.get("seat"), func(now: String) -> void: _change({"seat": now})))
+	if e.get("side") in mission.led_by_players():
+		_tall(say("group.players"), parts.choice([[null, say("group.players.usual")], [true, say("group.players.always")], [false, say("group.players.never")]], e.get("players"), func(now: Variant) -> void: _change({"players": now})))
 	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	_only_after(e)
 	var carriers: Array = mission.can_carry(_id)

@@ -1,0 +1,315 @@
+extends CanvasLayer
+## The screen of Gods Eye View: what the host sees and presses while the battle goes on below. It only knows `mode`
+## (gods_eye/mode.gd): it draws the picture it gets from there and says what the host wants with `said`. It changes nothing itself.
+##
+## What can be seen is made of desks (desk.gd): one over the battle in 3D while the host is there (`inside`), and one over the
+## flat map in a window of its own, for a second monitor (second.gd). That window can also stay while the host leads their
+## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
+
+signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
+signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
+
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help"]
+const TOP := 70.0                      # where a single line stands
+## These can't be taken back, so the line about them offers no undo: it would take back something else.
+const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
+
+var look: RefCounted
+var settings: RefCounted               # settings.gd, or null
+var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
+var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
+var picture := {}
+var hand: RefCounted
+var desk: Control                      # over the battle in 3D, or null
+var second: Window                     # or null
+
+var _mode                              # gods_eye/mode.gd
+var _kit: RefCounted                   # the hand's. It always knows everything
+var _scripts := {}
+var _why: Control                      # one line after it closed, or didn't open
+var spots := []                       # places of a trigger that is being made
+var _memory := {}                      # what the host used last, for the next time in this game
+var _number := 0
+var _for_good := {}                    # the numbers of such actions that are under way
+var _brings := {}                      # the numbers of actions that bring somebody in
+var _made := []                        # and whom they brought, until the picture has them
+var _by: Control                       # the desk where something was done last
+
+
+## False if a part of it is missing. Until `opened` nothing of it is there.
+func setup(mode, the_look: RefCounted) -> bool:
+	layer = 14                             # above what the story shows in a battle, below the game's pause menu
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	look = the_look
+	_mode = mode
+	settings = mode.settings
+	load_part = mode.load_part
+	for file in FILES:
+		_scripts[file] = load_part.call("screens/gods_eye/%s.gd" % file)
+		if not _scripts[file] is GDScript:
+			_scripts = {}
+			return false
+	_scripts["triggers"] = load_part.call("screens/gods_eye/triggers.gd")
+	return true
+
+
+## Everything that the mode tells. It is there from `opened` to `closed`.
+func show_message(message: Dictionary) -> void:
+	match str(message.get("m", "")):
+		"opened":
+			_open(message.get("inside", true), message.get("window", false))
+		"inside":
+			_show_desk(message.get("on", false))
+		"window":
+			_show_second(message.get("on", false))
+		"closed", "refused":
+			if message.m == "closed":
+				_close()
+			if str(message.get("why", "")) != "":
+				_say_line(str(message.why), look.WARN)
+		"hint":
+			# Once in each battle, for a host who may not know that this exists.
+			if hand == null:
+				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
+		_:
+			if hand != null:
+				hear(message)
+
+
+# Built anew each time, because the player may have changed how text looks, and another scenario has other units.
+func _open(inside: bool, window: bool) -> void:
+	_close()
+	if _scripts.is_empty():
+		return
+	_kit = _make_kit()
+	hand = _scripts.hand.new()
+	hand.kit = _kit
+	hand.said.connect(say_on)
+	hand.changed.connect(_show_all)
+	hand.note.connect(func(text: String) -> void: _tell({"ok": false, "why": text}))
+	hand.picked.connect(func(at: Array, who: Array) -> void:
+		for d in _desks():
+			if d.tabs.has("triggers") and d.tabs.triggers.busy():
+				d.tabs.triggers.picked(at, who))
+	_show_desk(inside)
+	_show_second(window)
+
+
+func _make_kit() -> RefCounted:
+	var made: RefCounted = _scripts.kit.new()
+	made.look = look
+	made.words_list = _mode.words_list
+	made.unit_types = _mode.unit_types()
+	made.units = _mode.units
+	made.key = _mode.key.call()
+	made.actions = load_part.call("gods_eye/actions.gd").LIST
+	made.has_triggers = _scripts.triggers is GDScript
+	made.signs = load_part.call("screens/editor/symbols.gd").new()
+	return made
+
+
+## A desk for one of the windows. Whoever asks for it puts it in its place.
+func make_desk(flat: bool) -> Control:
+	var made: Control = _scripts.desk.new()
+	made.panel = self
+	made.flat = flat
+	made.look = look
+	made.kit = _make_kit()
+	made.hand = hand
+	made._scripts = _scripts
+	made._memory = _memory
+	return made
+
+
+## What the triggers need besides what every panel gets.
+func dress_triggers(made: Control) -> void:
+	made.quick = load_part.call("gods_eye/quick.gd")
+	made.tell = load_part.call("story/tell.gd").new()
+	made.story = _mode.get("story")
+	made.memory = _memory
+
+
+func _show_desk(on: bool) -> void:
+	if on == (desk != null) or hand == null:
+		return
+	if on:
+		_drop_line()
+		desk = make_desk(false)
+		add_child(desk)
+		if not picture.is_empty():
+			desk.show_picture(picture)
+	else:
+		# What was held for the 3D view isn't meant for a click after coming back.
+		hand.take({})
+		remove_child(desk)
+		desk.queue_free()
+		desk = null
+		covers_goals.emit(false)
+
+
+func _show_second(on: bool) -> void:
+	if on == (second != null) or hand == null:
+		return
+	if on:
+		second = _scripts.second.new()
+		second.panel = self
+		second.eye = _mode
+		second.said.connect(say_on)
+		add_child(second)
+		if not picture.is_empty():
+			second.show_picture(picture)
+	else:
+		second.put_away()
+		remove_child(second)
+		second.queue_free()
+		second = null
+
+
+func _close() -> void:
+	if hand == null:
+		return
+	_show_second(false)
+	_show_desk(false)
+	_drop_line()
+	picture = {}
+	_for_good = {}
+	_brings = {}
+	_made = []
+	_by = null
+	# These two hold each other.
+	hand.kit = null
+	for s in [hand.said, hand.changed, hand.note, hand.picked]:
+		for c in s.get_connections():
+			s.disconnect(c.callable)
+	hand = null
+	_kit = null
+
+
+# One line without the rest of the screen, such as why it doesn't open. It goes again by itself.
+func _say_line(text: String, mark: Color) -> void:
+	_drop_line()
+	var pane: PanelContainer = look.pane(14, mark, Color(look.GLASS, 0.96))
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pane.offset_top = TOP
+	var words: Label = look.paragraph(text, 3, 16, look.INK, 520)
+	words.custom_minimum_size.x = 460
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pane.add_child(words)
+	add_child(pane)
+	_why = pane
+	look.leave(pane, 6.0 * look.pace)
+
+
+func _drop_line() -> void:
+	if _why != null and is_instance_valid(_why):
+		_why.queue_free()
+		if _why.get_parent() == self:
+			remove_child(_why)
+	_why = null
+
+
+func _desks() -> Array:
+	return [desk, second.desk if second != null else null].filter(func(d) -> bool: return d != null)
+
+
+## Everything the desks and the hand say comes through here. What is chosen and held is ours, the rest is for the mode.
+func say_on(message: Dictionary, by: Control = null) -> void:
+	if by != null:
+		_by = by
+	match message.m:
+		"tool":
+			hand.take(message.action)
+		"spots":
+			spots = message.of
+			said.emit(message)
+			if second != null:
+				second.view.refresh_over()
+		"pick":
+			hand.take({"a": "pick", "kind": message.get("kind", "point"), "text": message.get("text", "")})
+		"choose":
+			hand.choose(message.who, message.get("more", false))
+		"act":
+			_number += 1
+			if message.action.get("a") in ["place", "copy"]:
+				_brings[_number] = true
+			if message.action.get("a") in FOR_GOOD or message.action.get("ammo", false):
+				_for_good[_number] = true
+			said.emit(message.merged({"n": _number}))
+		"undo", "redo":
+			_number += 1
+			_for_good[_number] = true
+			said.emit(message.merged({"n": _number}))
+		"go":
+			said.emit(message)
+			if second != null and (by == null or by == second.desk):
+				second.go(message)
+		_:
+			said.emit(message)
+
+
+# --- From the mode, and from the map in the second window ----------------------------------------
+
+func hear(message: Dictionary) -> void:
+	match str(message.get("m", "")):
+		"picture":
+			picture = message.get("picture", message)
+			_kit.picture = picture
+			if not _made.is_empty():
+				hand.see(picture)
+				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
+				_made = []
+			hand.see(picture)
+			_show_all()
+		"pointed":
+			hand.hear(message)
+			_look_whether_it_fits()
+			for d in _desks():
+				d.bar.show_pointed()
+		"clicked", "boxed", "dragged":
+			for d in _desks():
+				d.let_go_of_keys()
+			hand.hear(message)
+		"did":
+			_tell(message)
+			for d in _desks():
+				if d.tabs.has("triggers"):
+					d.tabs.triggers.answered(message)
+			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
+			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
+				_made = message.made
+		"note":
+			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
+			_tell({"ok": false, "text": message.get("text", "")})
+
+
+func _show_all() -> void:
+	if picture.is_empty():
+		return
+	if desk != null:
+		desk.show_picture(picture)
+	if second != null:
+		second.show_picture(picture)
+
+
+# The answer stands where the host is working.
+func _tell(message: Dictionary) -> void:
+	var all := _desks()
+	if all.is_empty():
+		return
+	var there: Control = _by if is_instance_valid(_by) and _by in all else all[0]
+	there.tell_did(message, _for_good.erase(int(message.get("n", 0))))
+
+
+# What is held gets the word of the part that places things: whether there is room, and why not. The view colours it.
+func _look_whether_it_fits() -> void:
+	var fits := {}
+	if hand.held.get("a") == "place" and hand.pointed.get("at") is Array and _kit.units != null and _kit.units.has_method("fits"):
+		fits = _kit.units.fits(hand.held.units, hand.held.side, hand.pointed.at)
+	var why := "" if fits.get("ok", true) else str(fits.get("why", ""))
+	var good: bool = fits.get("ok", true)
+	hand.note_here = str(fits.get("note", "")) if good else why
+	if good != hand.good:
+		hand.good = good
+		hand.hold_again(why)

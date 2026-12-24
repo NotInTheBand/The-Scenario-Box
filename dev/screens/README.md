@@ -16,4 +16,8 @@ It ends with "All tries passed." or names what failed, and the exit code says th
 
 `godot --path dev/screens together.tscn` does the same for the window for playing together, with made-up lobbies.
 
+`godot --path dev/screens skirmish.tscn` tries the switch for Gods Eye View in the lobby of a normal skirmish. `--lobby=` puts a picture of that lobby behind it.
+
+`godot --path dev/screens gods_eye.tscn` shows the screen of Gods Eye View over a made-up battle seen from above. As it is, you can play with it by mouse and keyboard. With `-- --try` it goes through everything by itself and checks what comes out; `--shots`, `--text`, `--contrast` and `--calm` work as above. Every action it sends is looked at with the same check that the mode uses.
+
 The menu here is a stand-in with only what our button looks for. **Whether the button finds its place in the real menu, and whether our panels stay clear of the game's, has to be tried in the game.**

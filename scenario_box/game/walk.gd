@@ -29,11 +29,17 @@ var _war
 var _teams_of: Callable
 var _eye_script: GDScript
 var _marks_script: GDScript
+var _troops_script: GDScript     # null where there is no game to show anybody, as in the World Editor program
+var _ghosts_script: GDScript
+var _troops: Node3D
 var _eye: Camera3D
 var _marks: MeshInstance3D
 var _run := 0
 var _teams := {}
-var _held := []                  # what of the game was switched off meanwhile
+var _stage: Control              # the editor's view_3d.gd, for the mission side. Null without
+var _press_at: InputEventMouseButton     # the right button, until it is clear whether it was a click
+var _middle_at := Vector2.INF
+var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _rest := 0.0
 var _building := false
@@ -58,11 +64,16 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_teams_of = teams_of
 	_eye_script = load_part.call("game/eye.gd")
 	_marks_script = load_part.call("game/marks.gd")
+	var aside_script = load_part.call("game/aside.gd")
+	if _field.has_method("hull_number"):
+		_troops_script = load_part.call("game/troops.gd")
+		_ghosts_script = load_part.call("game/ghosts.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
-	if not (_eye_script is GDScript and _marks_script is GDScript and war_script is GDScript and land_script is GDScript):
+	if not (_eye_script is GDScript and _marks_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
+	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data)
 	return true
@@ -79,7 +90,9 @@ func is_open() -> bool:
 
 
 ## The window shares its edits before it sends "walk".
-func use(edits_) -> void:
+## `stage` is the editor's view_3d.gd. While the maker works on the mission it gets what the mouse does, and draws.
+func use(edits_, stage = null) -> void:
+	_stage = stage
 	if edits != null and edits.changed.is_connected(_changed):
 		edits.changed.disconnect(_changed)
 	edits = edits_
@@ -151,7 +164,7 @@ func start(message: Dictionary) -> void:
 	if run != _run:
 		return
 	told.emit({"m": "loading", "part": "works", "share": 0.8})
-	_hold_game()
+	_aside.begin(_field)
 	_teams = _teams_of.call(_sides(scenario))
 	_wait.clear()
 	_building = true
@@ -210,9 +223,25 @@ func _open_eyes(message: Dictionary) -> void:
 	_marks.map_data = map_data
 	add_child(_eye)
 	add_child(_marks)
+	if _troops_script != null and _ghosts_script != null:
+		_troops = _troops_script.new()
+		_troops.camera = _eye
+		_troops.field = _field
+		_troops.map_data = map_data
+		_troops.ground = land.ground_at
+		_troops.ghosts_script = _ghosts_script
+		_troops.teams = _teams
+		add_child(_troops)
 	_eye.cull_mask = g.camera.cull_mask
 	_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO, float(message.get("facing", 0)))
 	_eye.make_current()
+	if _stage != null:
+		_stage.begin(_eye, land.ground_on_ray, land.ground_at, _eye.pull)
+
+
+# The maker works on the mission: groups, areas and routes. Then our own hand rests.
+func _is_stage() -> bool:
+	return _stage != null and _stage.is_visible_in_tree()
 
 
 func _leave() -> void:
@@ -279,15 +308,15 @@ func _put_back() -> void:
 	var g: Node = _field.game()
 	if g != null and is_instance_valid(g.camera):
 		g.camera.make_current()
-	for x in [_eye, _marks]:
+	if is_instance_valid(_stage):
+		_stage.end()
+	for x in [_eye, _marks, _troops]:
 		if is_instance_valid(x):
 			x.queue_free()
 	_eye = null
 	_marks = null
-	for x in _held:
-		if is_instance_valid(x[0]):
-			x[1].call(x[2])
-	_held.clear()
+	_troops = null
+	_aside.end()
 	land.give_back()
 
 
@@ -307,21 +336,6 @@ func _problem(text: String) -> void:
 	told.emit({"m": "problem", "text": text})
 
 
-# The game's own keys, mouse and signs rest: nobody is to be led here.
-func _hold_game() -> void:
-	var g: Node = _field.game()
-	for n in [g, g.command, g.pause_menu]:
-		if not is_instance_valid(n):
-			continue
-		for x in [[n.is_processing_input(), n.set_process_input], [n.is_processing_unhandled_input(), n.set_process_unhandled_input],
-				[n.is_processing_unhandled_key_input(), n.set_process_unhandled_key_input]]:
-			_held.append([n, x[1], x[0]])
-			x[1].call(false)
-	if is_instance_valid(g.hud) and g.hud is CanvasLayer:
-		_held.append([g.hud, g.hud.set_visible, g.hud.visible])
-		g.hud.visible = false
-
-
 # --- Every frame -------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
@@ -337,6 +351,8 @@ func _process(seconds: float) -> void:
 		_asked = 0.1
 		_see()
 	_draw()
+	if _troops != null:
+		_troops.show_groups(edits.scenario, seconds)
 	if _wait.is_empty() or _building or not _drag.is_empty():
 		return
 	_rest -= seconds
@@ -384,6 +400,9 @@ func _types() -> bool:
 # --- What is under the mouse -------------------------------------------------------------------
 
 func _see() -> void:
+	if _is_stage():
+		_over = ""
+		return
 	if not _inside or not _look.is_empty():
 		return
 	var from := _eye.project_ray_origin(_mouse)
@@ -444,10 +463,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_look.far += event.relative.length()
 			if _look.far > CLICK:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-				_eye.turn(event.relative)
+				if event.alt_pressed:
+					_eye.around(event.relative)
+				else:
+					_eye.turn(event.relative)
 		else:
 			_mouse = event.position
-			_pull()
+			if _middle_at != Vector2.INF:
+				_eye.pull(_middle_at, _mouse)
+				_middle_at = _mouse
+			elif _is_stage():
+				_stage.input(event)
+			else:
+				_pull()
 	elif event is InputEventMouseButton:
 		_mouse = event.position if _look.is_empty() else _mouse
 		_button(event)
@@ -467,15 +495,23 @@ func _button(event: InputEventMouseButton) -> void:
 				if hit == Vector3.INF:
 					hit = _eye.position + _eye.project_ray_normal(_mouse) * 60.0
 				_eye.nearer(hit, 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+		MOUSE_BUTTON_MIDDLE:
+			_middle_at = _mouse if event.pressed else Vector2.INF
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				_look = {"far": 0.0}
+				_press_at = event
 				return
 			var clicked: bool = _look.get("far", INF) <= CLICK
 			_look = {}
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			if clicked and not _line.is_empty():
+			if clicked and _is_stage():
+				_stage.input(_press_at)
+				_stage.input(event)
+			elif clicked and not _line.is_empty():
 				_finish_line()
+		MOUSE_BUTTON_LEFT when _is_stage():
+			_stage.input(event)
 		MOUSE_BUTTON_LEFT:
 			_see()
 			if not event.pressed:
@@ -490,6 +526,8 @@ func _button(event: InputEventMouseButton) -> void:
 func _key(event: InputEventKey) -> bool:
 	if event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed:
 		return true
+	if _is_stage():
+		return false
 	match event.keycode:
 		KEY_R:
 			if event.ctrl_pressed or _chosen.is_empty() or not _drag.is_empty():
@@ -575,6 +613,7 @@ func _let_go() -> void:
 func _stop_drag() -> void:
 	_let_go()
 	_look = {}
+	_middle_at = Vector2.INF
 
 
 func _middle() -> Vector2:
@@ -667,6 +706,9 @@ func _change_house() -> void:
 
 func _draw() -> void:
 	_marks.wipe()
+	if _is_stage():
+		_marks.show_all()
+		return
 	if _over != "" and not _over in _chosen and edits.entry(_over) != null:
 		_thing(_over, OVER)
 	for id in _chosen:

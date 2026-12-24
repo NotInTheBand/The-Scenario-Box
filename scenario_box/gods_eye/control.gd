@@ -456,8 +456,11 @@ func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
 			return "Nobody plays on the side of \"%s\"." % _title(n)
 		if seat != "" and mode.battle.scenario().seats[seat].side != _side_of(n):
 			return "\"%s\" is on another side than this player." % _title(n)
-		# Said again if it was switched on during the battle: the checker knows only what is written and what stands in the steps.
+		# Neither somebody's nor everybody's in the scenario, such as a part of a group that the story leads. So it becomes somebody's.
 		var entry: Dictionary = mode.battle.scenario().groups[n]
+		if seat == "" and not entry.has("seat") and not entry.get("players", false) and mode.units != null and mode.units.has_method("seat_for"):
+			seat = str(now.get("seat", "")) if str(now.get("seat", "")) != "" else mode.units.seat_for(_side_of(n))
+		# Said again if it was switched on during the battle: the checker knows only what is written and what stands in the steps.
 		if seat == "" and entry.get("seat", "") == "" and not entry.get("players") is bool or now.players is bool and not now.players:
 			steps.append({"may_lead": n, "on": true})
 	if now.owner != to or seat != "" and seat != mode.battle.seat_of(n):

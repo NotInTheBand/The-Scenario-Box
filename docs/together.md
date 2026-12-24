@@ -23,10 +23,14 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 | `online/cast.gd` | Who has which role, and what they picked inside of it. Knows no window and no Steam |
 | `online/story.gd` | The story for everybody in the battle, and their answers |
 | `online/notes.gd` | Carries both during a match, as notes in the lobby |
+| `online/gods_eye.gd` | What the others hear of Gods Eye View ([gods-eye.md](gods-eye.md), "With others") |
+| `gods_eye/agreement.gd` | Who has agreed to Gods Eye View |
 | `online/same.gd` | Which mods run, as fingerprints |
 | `online/online.gd` | Puts them together. `main.gd` talks only to this one |
 | `screens/together.gd` | The window |
 | `screens/roles.gd` | Its parts about roles: rows, a role in full, the sheet on which the host changes something |
+| `screens/eye_room.gd` | Its part about Gods Eye View |
+| `screens/eye_sign.gd` | Over the battle: the sign that the host uses it, and the question in the middle of one |
 
 ## Marks
 
@@ -43,6 +47,8 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_cast` | Who has which role, see below. Only this counts |
 | `sbx_pick` | `all`, or `host` when only the host gives out roles |
 | `sbx_level` | `easy`, `normal` or `hard`, as the host has picked. Shown only if the scenario has levels |
+| `sbx_eye` | What the host would like to do in Gods Eye View: `3.<fingerprint>.<scenario>;units,messages`. The number rises with every question. Empty: switched off |
+| `sbx_eye_on` | For this match: `1` on, `0` off, `?` while the host asks in the middle of it. Empty before and after |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -53,6 +59,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_wish` | The role they would like, see below. Only a wish |
 | `sbx_have` | Which scenario `ready` is about: fingerprint, `.` and name, as on the lobby. `ready` for another one doesn't count |
 | `sbx_ready` | `1` when they want to begin. The game's own mark is always given, because the game starts only when everybody has it |
+| `sbx_eye_ok` | `yes.` or `no.` and the whole of `sbx_eye` that it answers. An answer to anything else doesn't count |
 | `sbx_line` | `1` while their own connection waits for the host |
 | `sbx_clock` | On the host: word of the match, battle time, and how fast it runs |
 | `sbx_note`, `sbx_note` and a number | Notes during a match: a guest's for the host, and the host's for the guest with this number |
@@ -71,6 +78,23 @@ What a role is stands in [format.md](format.md#roles). Players only wish, and th
 - The game knows nothing of roles. It has three seats a side, and everybody can take one only for themselves. So each Box looks for a free one on the side of its role until it has one (`_sit`). Whoever has none yet when the host starts isn't waited for, and the host is told before.
 - `room.gd` hands what was picked to the battle as `chosen`.
 
+## Gods Eye View
+
+With it the host changes the running battle from above ([gods-eye.md](gods-eye.md)). **Nobody plays a match with it who hasn't said yes to it.** Without that yes it stays off, and the match begins all the same: nobody is kept out, and nobody has to agree in order to play.
+
+- It is off until the host switches it on, for a new lobby or in it, whole or only some of its parts. What the scenario doesn't allow (`gods_eye` in [format.md](format.md#gods-eye-view)) can't be switched on. The list of lobbies says which have it, and can leave those out.
+- Everybody reads who asks, what they could do, and whether the host plays against somebody meanwhile. Then they are **Ready, and I agree**, or **Ready, but without it**.
+- The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too.
+- An answer belongs to one question. If the host switches on something else or takes another scenario, that is a new one, and whoever was ready isn't any more. Switching it off takes nothing from anybody.
+- The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
+- **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
+- **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off.
+- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. Three seconds later everybody leads again what the host had taken from them, the AI lets go of the sides, and orders still waiting are off (`give_all_back` in `gods_eye/control.gd`). What already stands on the field stays, and so do triggers. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
+- While the host is in it, everybody else sees a sign at the top, on both sides.
+- `rights.gd` answers from what is so at that moment, before each action, and never remembers a yes.
+
+The marks can be written by whoever they belong to, so a changed Box of a host can use it without asking, just as a changed game could. The question is for honest people.
+
 ## Messages between computers
 
 As JSON, only between the host and one other player. `mods` goes over the connection of `send/steam_line.gd`, beside the messages in sending.md. `story` and `answer` go through the notes.
@@ -79,9 +103,9 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 | --- | --- | --- |
 | `mods` | both | `list`: id, name, version and code of each mod. Only once both agreed |
 | `story` | host | `show`: a message for the screens from [messages.md](messages.md) |
-| `answer` | player | `do`: `"here"`, or `"choice"` with `ask` and `choice`. The host fills in the seat |
+| `answer` | player | `do`: `"here"`, `"choice"` with `ask` and `choice`, or `"call"` with `call`, the event. The host fills in the seat |
 
-`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The host takes at most 4 answers a second from one player.
+`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The only exception are 40 of each whose names begin with `eye_`, which the host adds in Gods Eye View. The host takes at most 4 answers a second from one player.
 
 ### Notes
 
@@ -102,7 +126,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
-6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
+6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. The same happens when more than 200 messages wait for one player. `story.gd` remembers what stays on whose screen, so that things which are over by then are taken away first. Until then their seat counts as empty.
 7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
@@ -111,12 +135,12 @@ If the host leaves, the lobby closes for all, so the window asks first when othe
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`), `level` (`level`, from the host: the difficulty), `who_picks` (`by_host`), `ready_mark` (`on`), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye View), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`), `level` (`level`, from the host: the difficulty), `who_picks` (`by_host`), `ready_mark` (`on`, `eye`: whether they agree to Gods Eye View), `eye_parts` (`parts`, from the host: what it may do, `[]` switches it off), `eye_answer` (`yes`, from a guest who is asked outside of "ready"), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 
 - More than three players a side. The game has no seats for them in this kind of match.
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - Whether those who join see added buildings is unknown.
-- On a joined computer nothing stops a player from giving orders to somebody else's groups, if the game allows it.
+- A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.
 - Campaigns together, and saving in the middle.

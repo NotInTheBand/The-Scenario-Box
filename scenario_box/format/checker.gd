@@ -7,14 +7,14 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "gods_eye"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name"],
 	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
-	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with"],
+	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
@@ -304,6 +304,8 @@ func _scenario(n: String) -> void:
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
+	if _s.has("gods_eye"):
+		_gods_eye()
 	if _s.has("desk"):
 		_desk(_s.desk)
 	for need in _list(_s.get("needs", []), "needs"):
@@ -428,6 +430,21 @@ func _sides_and_seats() -> void:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
+
+
+## What the host may change from above during the battle.
+func _gods_eye() -> void:
+	if _is(_s.gods_eye, "yes") or _is(_s.gods_eye, "no"):
+		return
+	if not _s.gods_eye is Array:
+		_say("error", "gods_eye", "This is \"yes\", \"no\", or a list of what is allowed, as in %s." % JSON.stringify(w.gods_eye.example))
+		return
+	if _s.gods_eye.is_empty():
+		_say("error", "gods_eye", "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
+	for i in mini(_s.gods_eye.size(), w.gods_eye.parts.size() + 1):
+		_known("gods_eye[%d]" % i, _s.gods_eye[i], w.gods_eye.parts, "part of Gods Eye View")
+	if _s.gods_eye.size() > w.gods_eye.parts.size():
+		_say("error", "gods_eye", "There are only %d parts. Name each once." % w.gods_eye.parts.size())
 
 
 ## What each level changes, for our side and for theirs.
@@ -897,8 +914,12 @@ func _groups() -> void:
 			_say("error", at + ".seat", "This seat is on another side.")
 		if g.has("owner"):
 			_known(at + ".owner", g.owner, w.owners, "owner")
-			if g.owner is String and g.owner == "player" and not g.has("seat"):
-				_say("error", at + ".owner", "To belong to a player, the group needs a \"seat\".")
+			if g.owner is String and g.owner == "player" and not g.has("seat") and not _any_player_leads(g):
+				_say("error", at + ".owner", "To belong to a player, the group needs a \"seat\", or \"players\": true on a side that players lead.")
+		if g.has("players"):
+			_yes_no(at + ".players", g.players)
+			if not _is(_entry(_part("sides"), g.get("side")).get("led_by"), "players"):
+				_say("warning", at + ".players", "Nobody plays on this side, so this changes nothing.")
 		if g.has("order"):
 			_order(at + ".order", _entry(g, "order", at + ".order"), ["do"], n)
 		if g.has("waits"):
@@ -1238,6 +1259,7 @@ func _all_steps(steps) -> Array:
 func _events() -> void:
 	var events := _part("events")
 	var stages: Array = _s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []
+	var calls := 0
 	for n in events:
 		var at := "events.%s" % n
 		var e := _entry(events, n)
@@ -1248,8 +1270,17 @@ func _events() -> void:
 			_asked_again = true
 			_notice = false
 			_turned = false
+			_calls = []
+			_may_call = true
 			_condition(at + ".when", e.when, 0)
+			_may_call = false
 			_asked_again = false
+			if _calls.size() > 1:
+				_say("error", at + ".when", "An event can wait for only one call. Give each its own event.")
+			elif _calls.size() == 1:
+				calls += 1
+				if e.has("stays_true"):
+					_say("error", at, "A call is true only for a moment, so \"stays_true\" doesn't fit with \"called\".")
 		if e.has("stays_true"):
 			_a_time(at + ".stays_true", e.stays_true)
 		if e.has("stage"):
@@ -1276,10 +1307,15 @@ func _events() -> void:
 		_it = false
 		_caused = true
 		_blanks = {}
+	if calls > r.limit("calls", 6):
+		_say("error", "events", "%d events wait for a call. At most %d can." % [calls, r.limit("calls", 6)])
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
 
+
+var _calls := []                 # where the event that is looked at asks for a call
+var _may_call := false
 
 ## Whether these steps, or own steps they use, may wait without an end.
 func _waits_for_ever(steps) -> bool:
@@ -1576,6 +1612,12 @@ func _step(at: String, step) -> void:
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so nothing can be added." % value)
+	if word in ["countdown", "show"] and value is String and _all_values().has(value):
+		var number := _entry(_all_values(), value)
+		if not _is(number.get("type"), "number"):
+			_say("error", at, "\"%s\" isn't a number, so it can't be %s." % [value, "shown" if word == "show" else "counted down"])
+		elif word == "countdown" and (_is_number(number.get("least")) and number.least > 0 or _is_number(number.get("most")) and _is_time(step.get("for")) and number.most < _seconds(step["for"])):
+			_say("error", at, "\"%s\" can't hold this countdown. Its \"least\" and \"most\" have to leave room for everything from 0 to the start." % value)
 	if word == "pick_place" and not step.has("as"):
 		_say("error", at, "This step only picks a place. Say with \"as\" how the steps after it call the place.")
 	if word in ["nearest", "pick"] and not step.has("as"):
@@ -1587,8 +1629,13 @@ func _step(at: String, step) -> void:
 		_sent(value, step, at)
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
-	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not _entry(_part("groups"), value).has("seat") and not value.begins_with("$"):
+	if word == "owner" and step.get("to") is String and step.to == "player" and not step.has("seat") and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
 		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
+	if word == "owner" and step.has("seat"):
+		if not _is(step.get("to"), "player"):
+			_say("error", at + ".seat", "Only \"player\" goes with \"seat\".")
+		elif value is String and step.seat is String and _part("groups").has(value) and _part("seats").has(step.seat) and not _is(_entry(_part("seats"), step.seat).get("side"), _entry(_part("groups"), value).get("side")):
+			_say("error", at + ".seat", "This seat is on another side.")
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
 
@@ -1613,6 +1660,11 @@ func _result(at: String, step: Dictionary, about: Dictionary) -> void:
 	var name := _new_name(at + ".as", step["as"])
 	if name != "":
 		_blanks[name] = str(about.gives)
+
+
+# A group without a seat belongs to all players of its side, if they may lead it.
+func _any_player_leads(g: Dictionary) -> bool:
+	return _is(g.get("players"), true) and _is(_entry(_part("sides"), g.get("side")).get("led_by"), "players")
 
 
 ## The same for a group that fills a blank of an own step.
@@ -1686,7 +1738,7 @@ func _condition(at: String, c, deep: int) -> void:
 	if not _is_list_in(about, word, value):
 		_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
-	if word in ["notices", "shot_at", "captured", "wounded"] and value is String and not value.begins_with("$"):
+	if word in ["notices", "shot_at", "low_ammo", "captured", "wounded"] and value is String and not value.begins_with("$"):
 		_somebody[at] = value
 	if word == "notices":
 		_notices(at, c)
@@ -1694,6 +1746,14 @@ func _condition(at: String, c, deep: int) -> void:
 		var can = _part("posts")[value].get("held_by")
 		if can is Array and _people.has(c.by) and not c.by in can:
 			_say("error", at, "\"%s\" isn't in \"held_by\" of this post, so this never becomes true." % c.by)
+	if word == "called":
+		_calls.append(at)
+		if not _may_call:
+			_say("error", at, "\"called\" only stands in the \"when\" of an event. Write an event that begins with the call.")
+		elif _turned or at.contains(".not"):
+			_say("error", at, "\"called\" can't stand inside of \"not\", because then there is nothing to press.")
+	if word == "ran_out" and value is String:
+		_seen["ran_out?:" + value] = at
 	if word == "dead" and value is String:
 		_seen["dead?" + value] = at
 	if word in ["arrived", "gave_up"] and value is String:
@@ -1777,6 +1837,9 @@ func _can_end() -> void:
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")
+	for n in _all_values():
+		if _seen.has("ran_out?:" + n) and not _seen.has("countdown:" + n):
+			_say("warning", _seen["ran_out?:" + n], "No event ever lets \"%s\" count down, so it never runs out." % n)
 	for n in _part("talks"):
 		if not _seen.has("talk:" + n):
 			_say("note", "talks.%s" % n, "No event starts this talk.")
@@ -2112,8 +2175,29 @@ func _text(at: String, value) -> void:
 		for lang in r.texts:
 			if not r.texts[lang].has(key):
 				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang]))
+			else:
+				_filled_in(at, r.texts[lang][key])
 	else:
 		_letters(at, value)
+		_filled_in(at, value)
+
+
+var _in_braces := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
+
+## The values between { and } in a text.
+func _filled_in(at: String, text) -> void:
+	if not text is String or not text.contains("{"):
+		return
+	var part := at.get_slice(".", 0).get_slice("[", 0)
+	for found in _in_braces.search_all(text.left(r.limit("text_letters", 600))):
+		var n: String = found.get_string(1)
+		var type = _entry(_all_values(), n).get("type")
+		if not part in ["events", "own_steps", "talks", "goals", "endings"]:
+			_say("warning", at, "\"%s\" stays as it is here. Values are only filled in during the battle." % found.get_string())
+		elif not _all_values().has(n):
+			_say("warning", at, "There is no value called \"%s\", so \"%s\" stays as it is." % [n, found.get_string()], _near(n, _all_values().keys()))
+		elif type is String and type == "switch":
+			_say("warning", at, "\"%s\" is a switch, and that says nothing in a text. Use a number or a word." % n)
 
 
 func _letters(at: String, value) -> void:

@@ -30,6 +30,7 @@ var groups := {}                 # the battle's: name -> {men, vehicles, side, o
 var people := {}                 # the battle's: name -> man
 var place := Callable()          # name -> [middle, radius], or [] while it is nowhere
 var counts := Callable()         # the battle's answers for "group" and "person"
+var is_low := Callable()          # whether these men are short of ammunition
 var by_vehicles := Callable()    # whether a group is counted by its vehicles
 
 var _asked := []                 # the questions in the order of the engine
@@ -85,7 +86,11 @@ func come_back(seen_: Dictionary) -> void:
 
 # --- Questions ---------------------------------------------------------------------------------
 
+## It can ask anew while the battle runs, when the host has changed the mission. What was noticed so far stays.
 func ask(list: Array) -> void:
+	_rows = []
+	_steps = _lookers.keys().map(func(n): return _look.bind(n))
+	_next = 0
 	_asked = list
 	_told = []
 	_told.resize(list.size())
@@ -298,6 +303,8 @@ func _answer(q: Dictionary):
 			return _all_of(who).any(_shot_at)
 		"inside":
 			return inside(who, str(q.get("place", "")))
+		"low_ammo":
+			return is_low.is_valid() and _all_of(who).any(func(n): return is_low.call(_men_of(n)))
 		"captured":
 			return _captured(who)
 		"group", "person":

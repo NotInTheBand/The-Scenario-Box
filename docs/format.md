@@ -77,12 +77,13 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }`. People can lead two sides: see [Players on both sides](#players-on-both-sides) |
-| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
+| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `low_ammo`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
-| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)) |
+| `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)), `players` (see [Who may give orders](#who-may-give-orders)) |
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
+| `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
@@ -106,6 +107,30 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - The value `difficulty` tells which level it is, so events, sums and `with` can ask for it: `{ "value": "difficulty", "equals": "hard" }`, `"with": { "difficulty": ["normal", "hard"] }`. No step can change it, and no value of your own can have this name.
 - `"difficulty": "none"` means that there is only normal. The same goes for players on both sides.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
+
+## Gods Eye View
+
+Whoever plays alone, or the host of a lobby, can change the running battle from above. **Every scenario allows it without saying so.** Not tried in the real game yet (December 2026).
+
+```json
+"gods_eye": ["units", "messages"]
+```
+
+- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
+- It is about fairness, not a lock: whoever has the file can change it.
+- In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
+
+## Who may give orders
+
+`players` in a group says whether people can choose it in battle and give it orders. It is about their orders only; `owner` still says who leads it at the start.
+
+| `players` | Meaning |
+| --- | --- |
+| Left out | Only while its `owner` is `player` |
+| `true` | Every player of its side, whoever leads it. The first order of a player takes it over: what the story or the AI had told it counts no longer, and it belongs to the players until a step gives it something else to do. With a `seat`, only the player in that seat, once it is handed to them |
+| `false` | Nobody, even if its `owner` is `player`. An order that comes anyway is taken back within about half a second |
+
+The step `may_lead` changes it during the battle. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
 
 ## Roles
 
@@ -199,6 +224,34 @@ A text that begins with `=` is a sum, wherever a number, a time (then in seconds
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
+
+## Numbers and countdowns on the screen
+
+```json
+{ "countdown": "time_left", "for": "5:00" },
+{ "show": "time_left", "text": "@well.time_left", "like": "time" },
+{ "wait_until": { "ran_out": "time_left" } },
+{ "hide": "time_left" }
+```
+
+- `time_left` is a number in `values`. While it counts down, steps can change it with `add` and `set`: a minute more is `{ "add": "time_left", "by": 60 }`. After 0 it stays there until another `countdown` begins.
+- `show` keeps any number up to date on the screen, also one that nothing counts down, such as `{ "show": "saved", "text": "@well.saved", "of": 12 }`.
+- **Values in texts:** `"Wave {waves} is coming"` shows the number that `waves` has at that moment, and `{time_left:time}` writes seconds as minutes and seconds. That works in everything players read during the battle: titles, talks, questions, goals, words on the map and endings. A goal is brought up to date when the value changes, the others keep what they said. It has to be a number or a word from `values` or `remember`, not a result of a step.
+
+## What the player can call for
+
+```json
+"smoke": {
+  "when": { "all": [{ "called": "@well.smoke" }, { "alive": "mortar_team" }] },
+  "repeat": { "rest": "2:00", "most": 3 },
+  "do": [{ "smoke": "ridge", "for": "0:40" }]
+}
+```
+
+- `called` puts a button beside the goals. When a player presses it, the event runs.
+- Everything else comes from the event: `repeat` says how often and how soon again, `stage` and `off` when it is there at all. While something else in `when` isn't true, here because the mortar team is dead, the button can't be pressed.
+- With `"to"` only one seat or side has the button. In a match any of its players can press, and it counts for all of them.
+- It only stands in `when`, once in an event, not inside of `not` and not with `stays_true`. A scenario can have 6.
 
 ## Counting a group
 
@@ -330,7 +383,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 }
 ```
 
-Nobody notices, shoots or gives up by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` and `{ "at": "3:10", "capture": "guards" }`.
+Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
 A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
 

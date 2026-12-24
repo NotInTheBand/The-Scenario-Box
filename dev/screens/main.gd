@@ -347,6 +347,31 @@ func _battle() -> void:
 	await _wait(2.6)
 	await _shot("7-line-near")
 	screens.show({m = "line_end", talk = "quiet", line = 1, cut = false})
+	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 95, unit = "seconds", with = {who = "Hale"}})
+	screens.show({m = "counter", counter = "saved", state = "open", text = "Wounded brought back", have = 3, need = 12, unit = "count"})
+	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 94, unit = "seconds", with = {who = "Hale"}})
+	_check("numbers stand above the goals and are kept up to date", screens._talk._counter_rows.values().map(func(row: Control) -> Array: return [row.get_child(0).text, row.get_child(1).text]) == [["They pull out, Hale says", "1:34"], ["Wounded brought back", "3 of 12"]])
+	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the {what}", left = 2, with = {what = "bridge"}})
+	screens.show({m = "call", call = "guns", state = "rests", text = "Mortars on the ridge", until = 290.0})
+	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
+	screens._talk.restyle()
+	said.clear()
+	await _wait(0.1)
+	await _click(screens._talk._call_buttons.guns.get_global_rect().get_center())
+	_check("what rests can't be called for", said.is_empty())
+	await _click(screens._talk._call_buttons.smoke.get_global_rect().get_center())
+	await _click(screens._talk._call_buttons.smoke.get_global_rect().get_center())
+	_check("a call is sent once", said == [{m = "call", call = "smoke", seat = "first"}])
+	screens.tick(screens._talk.now + 4.0)
+	_check("and can be pressed again when nothing came back", not screens._talk._call_buttons.smoke.disabled)
+	said.clear()
+	await _key(KEY_F6)
+	await _key(KEY_ENTER)
+	_check("F6 and Enter call, too", said == [{m = "call", call = "smoke", seat = "first"}])
+	screens.show({m = "call", call = "trucks", state = "gone"})
+	_check("what is gone leaves the list", screens._talk._call_buttons.keys() == ["smoke", "guns"])
+	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the bridge", left = 1})
+	_check("also after the player changed how text looks", screens._talk._counters_list.get_child_count() == 2)
 	screens.show({m = "goal", t = 200, goal = "take", state = "done"})
 	screens.show({m = "goal", t = 200, goal = "hold", state = "open", have = 24, need = 300, unit = "seconds"})
 	screens.tick(200.0)
@@ -382,6 +407,7 @@ func _battle() -> void:
 	said.clear()
 	await _key(KEY_ENTER)
 	_check("the first button leads to the next mission", said == [{m = "leave", then = "next"}])
+	await _end_from_above()
 	screens.show({
 		m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge, and the convoy has turned back.", seconds = 412,
 		goals = {take = "done", hold = "failed"}, losses = {west = {men = 19}, east = {men = 22}},
@@ -600,6 +626,20 @@ func _briefing(data: Dictionary) -> void:
 
 
 # All ways lead back to the lobby, for the host and for those who joined.
+# A battle that the host changed in Gods Eye View.
+func _end_from_above() -> void:
+	screens.show({m = "end", t = 1102, result = "won", ending = "won", seconds = 1102, goals = {take = "done", hold = "done"}, losses = {west = {men = 11}, east = {men = 34}},
+		above = ["3:12  Rifle squad placed (2 times)", "5:40  Tank placed", "5:52  Tank: attack here", "9:05  Told everyone: The bridge must hold until dawn"], keep = true})
+	await _wait(0.8)
+	await _shot("10b-end-from-above")
+	said.clear()
+	await _click(screens._ending._keep.get_global_rect().get_center())
+	_check("it can be kept, once", said == [{m = "keep_work"}] and screens._ending._keep.disabled)
+	screens.show({m = "kept", good = true, text = "Kept as \"The Last Truck, with changes\". It's under Scenarios, with your own."})
+	await _shot("10c-kept")
+	_check("and says where it is", not screens._ending._keep.visible and screens._ending._buttons[0].has_focus())
+
+
 func _end_with_others(data: Dictionary) -> void:
 	for host in [true, false]:
 		screens.begin_scenario({data = data, people = {}, seat = "first", alone = false, host = host})
@@ -735,7 +775,7 @@ func _options() -> void:
 	await _key(KEY_RIGHT)
 	_check("strong contrast", settings.value("contrast") and screens.look.INK == Color.WHITE)
 	await _shot("21-options-large")
-	_check("the sheet stays in the window", Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(sheet._middle.get_child(0).get_global_rect()))
+	_check("the sheet stays in the window, with room around it", sheet._middle.get_child(0).size.y <= screens.get_viewport().get_visible_rect().size.y - 80.0 and Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(sheet._middle.get_child(0).get_global_rect()))
 	await _key(KEY_DOWN)
 	await _key(KEY_RIGHT)
 	_check("less motion", settings.value("calm") and screens.look.calm)
@@ -834,6 +874,16 @@ func _signs() -> void:
 	spots.erase("voss")
 	await _wait(0.1)
 	_check("one of two is enough, and nobody there means no sign", _signs_seen() == ["Capt. Hale", "Commander Riker", "Sgt. Orlov"])
+	var signs: CanvasLayer = screens._signs
+	for i in 250:
+		screens.show({"m": "mark", "mark": 1000 + i, "text": "Sign %d" % i, "spot": [0.0, 0.0, 0.0]})
+	_check("signs on the map without end: only the newest stay", not signs.has(["mark", 1100]) and signs.has(["mark", 1249]) and signs._signs.has("orlov"))
+	for i in 250:
+		signs.take(["mark", 1000 + i])
+	signs.put(["goal", "x"], "Take the mill", Color.WHITE, Vector3.ZERO)
+	signs.put(["goal", "x"], "Hold the mill", Color.WHITE, Vector3.ZERO)
+	_check("other words are shown", signs._signs[["goal", "x"]].sign.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Hold the mill"))
+	signs.take(["goal", "x"])
 	screens.show({m = "sign", who = "riker", on = false, to = "west"})
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])

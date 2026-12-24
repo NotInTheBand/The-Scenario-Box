@@ -20,6 +20,7 @@ var why_not := ""
 var lobby
 var room
 var story
+var eye                              # gods_eye.gd: Gods Eye View with others
 var match_                           # game/joined.gd
 var store
 var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
@@ -38,8 +39,8 @@ var _here := false                   # the host knows that this computer is in t
 ## `mine_with`: (id) -> folders of packs with it.
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
-	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "format/checker.gd", "manager/link.gd"]:
+	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "format/checker.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -86,6 +87,10 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.same = parts["online/same.gd"].new()
 	room.cast = parts["online/cast.gd"].new()
+	room.eye = parts["gods_eye/agreement.gd"].new()
+	room.eye.lobby = lobby
+	room.eye.known = parts["gods_eye/rights.gd"].PARTS
+	room.eye_of = parts["gods_eye/rights.gd"].allowed
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
@@ -97,7 +102,16 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	story.post = room.notes.post
 	story.picture = func() -> Array: return battle.picture()
 	story.seat_of = room.seat_of
+	eye = parts["online/gods_eye.gd"].new()
+	eye.story = story
+	eye.battle = battle
+	eye.late_of = room.notes.waits
+	eye.name_of = room.name_of
+	story.dress = eye.dress
+	story.more = eye.whole
 	story.show.connect(func(message: Dictionary) -> void:
+		if eye.hear(message):
+			return
 		match_.hear(message)
 		show.emit(message))
 	story.answer.connect(to_engine.emit)
@@ -149,8 +163,28 @@ func is_playing() -> bool:
 	return is_in() and room.running
 
 
+## In somebody else's battle now.
+func is_guest() -> bool:
+	return match_.is_ == match_.Is.IN
+
+
 func is_host() -> bool:
 	return lobby.i_am_host()
+
+
+## What the others know the host by.
+func host_name() -> String:
+	return room.host_name()
+
+
+## Whether the host may use Gods Eye View in this match: for gods_eye/rights.gd.
+func eye_rights() -> Dictionary:
+	return room.eye_rights()
+
+
+## The host asks everybody in the battle for it.
+func ask_eye(parts: Array) -> String:
+	return room.ask_eye(parts)
 
 
 ## The scenario in use, which must not be cleaned up.
@@ -166,7 +200,7 @@ func hear(message: Dictionary) -> void:
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
 		"open":
 			room.level = message.get("level", "normal")
-			room.open(message.pack, message.scenario, message.kind)
+			room.open(message.pack, message.scenario, message.kind, message.get("eye", false))
 		"choose":
 			room.choose(message.pack, message.scenario)
 		"join":
@@ -188,7 +222,11 @@ func hear(message: Dictionary) -> void:
 		"who_picks":
 			room.pick_by_host(message.by_host)
 		"ready_mark":
-			room.set_ready(message.on)
+			room.set_ready(message.on, message.get("eye", false))
+		"eye_parts":
+			room.want_eye(message.parts)
+		"eye_answer":
+			room.answer_eye(message.yes)
 		"start_together":
 			var why: String = room.start()
 			if why != "":
@@ -210,11 +248,20 @@ func hear(message: Dictionary) -> void:
 	_next = 0.0
 
 
+## Gods Eye View of this computer (gods_eye/mode.gd). The others hear when the host is in there.
+func watch(mode: Node) -> void:
+	mode.others = eye.others
+	mode.showed.connect(func(on: bool) -> void: eye.showed(on, mode.used))
+	if battle.has_signal("reins_changed"):
+		battle.connect("reins_changed", eye.look_soon)
+
+
 # --- Battle ---------------------------------------------------------------------------------------------------------
 
 ## The host's battle, before it is started. `seats`: those of the others who are expected.
 func begin_host(scenario: Dictionary, seats: Array) -> void:
 	story.begin(scenario)
+	eye.begin(scenario)
 	story.expected = seats.duplicate()
 
 
@@ -235,9 +282,14 @@ func choose(ask: int, choice: int) -> void:
 	story.choose(ask, choice)
 
 
+func call_for(what: String) -> void:
+	story.call_for(what)
+
+
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
 	story.end()
+	eye.end()
 	if is_host():
 		room.match_over()
 
@@ -259,6 +311,7 @@ func _match_told(message: Dictionary) -> void:
 		_heard = 0.0
 	if message.m in ["left", "problem"]:
 		story.end()
+		eye.end()
 		room.match_over()
 	joined.emit(message)
 
@@ -283,6 +336,7 @@ func _room_said(message: Dictionary) -> void:
 				window.emit({"m": "note", "text": "This scenario can't be read any more."})
 				return
 			story.begin(s, lobby.host())
+			eye.begin(s)
 			joined.emit({"m": "entering", "pack": message.pack, "scenario": message.scenario, "seat": message.seat})
 			match_.go(s, r.words)
 		"heard":
@@ -293,6 +347,7 @@ func _left(why: String) -> void:
 	# The host's battle goes on without the others. Then `_process` finds their seats empty.
 	if not story.tells():
 		story.end()
+		eye.end()
 	room.leave()
 	_view = {}
 	window.emit({"m": "out", "text": why})
@@ -301,12 +356,15 @@ func _left(why: String) -> void:
 func _process(seconds: float) -> void:
 	if story.tells():
 		story.tick_host(seconds, battle.time(), room.in_battle() if is_playing() else [])
+		eye.tick_host(seconds, story.present())
+	if is_guest():
+		eye.tick_guest(seconds)
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
-	elif match_.is_ == match_.Is.IN:
+	elif is_guest():
 		if not _here:
 			_here = story.here()
 		# Between two news from the host the clock goes on by itself, but not for ever: the host may have fallen silent.

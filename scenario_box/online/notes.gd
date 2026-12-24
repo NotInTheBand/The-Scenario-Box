@@ -95,6 +95,11 @@ func post(to: int, message: Dictionary) -> bool:
 	return true
 
 
+## For how many seconds something has been on its way to them, without a sign that it came.
+func waits(id: int) -> float:
+	return _lines[id].since if _lines.has(id) else 0.0
+
+
 ## Whether this player is in the battle, on the host.
 func has(id: int) -> bool:
 	return _lines.has(id)
@@ -131,6 +136,7 @@ func tick(seconds: float, people: Array) -> void:
 	for id in _lines:
 		var line: Dictionary = _lines[id]
 		line.wait -= seconds
+		line.since = 0.0 if line.out.is_empty() else line.since + seconds
 		if line.changed and line.wait <= 0.0:
 			line.changed = false
 			line.wait = EVERY
@@ -143,7 +149,7 @@ func _mine(id: int) -> String:
 
 # `name`: the guest makes it up on the way in, and both put it on their notes. So whoever comes in again begins anew.
 func _new_line(name: String) -> Dictionary:
-	return {"name": name, "out": [], "first": 1, "got": 0, "part": "", "seen": "", "changed": true, "wait": 0.0}
+	return {"name": name, "out": [], "first": 1, "got": 0, "part": "", "seen": "", "changed": true, "wait": 0.0, "since": 0.0}
 
 
 # The host's look at a guest's note.
@@ -187,6 +193,7 @@ func _read(from: int, text: String) -> void:
 		line.out.pop_front()
 		line.first += 1
 		line.changed = true
+		line.since = 0.0
 	var count := 0
 	for i in range(1, parts.size()):
 		var number := head[2].to_int() + i - 1

@@ -16,6 +16,9 @@ var online: Node           # playing together
 var saves: RefCounted      # battles saved in the middle
 var store: RefCounted      # what came from other players
 var settings: RefCounted   # what the player has set
+var eye: Node              # Gods Eye View: the host changes the running battle
+var eye_screen: Node       # its screen
+var eye_card: Node         # its switch in the lobby of a normal skirmish
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
@@ -65,6 +68,8 @@ func _mod_init(the_api) -> void:
 	battle.maps.told.connect(editor.hear)
 	battle.maps.seen.connect(_keep_copy)
 	add_child(editor)
+	_add_eye()
+	_add_eye_card()
 	set_process(true)
 
 
@@ -75,6 +80,8 @@ func _mod_unload() -> void:
 	if not is_processing() or api.get_se().get("_shutting_down") == true:
 		return
 	set_process(false)
+	if eye != null:
+		eye.let_go()
 	online.let_go()
 	battle.let_go()
 	walk.let_go()
@@ -139,8 +146,14 @@ func _pace() -> float:
 
 func _part(path: String) -> GDScript:
 	if not _parts.has(path):
-		_parts[path] = api.load_script(path)
+		_parts[path] = api.load_script(path) if FileAccess.file_exists(api.mod_dir.path_join(path)) else null
 	return _parts[path]
+
+
+# A mod manager can answer this for us with "no" once everybody agreed to Gods Eye View in a skirmish. That answer is only for
+# gods_eye/skirmish.gd. Everything else has to know how it really is.
+func _online() -> bool:
+	return api.get_se().is_online_mp()
 
 
 func _process(seconds: float) -> void:
@@ -162,7 +175,7 @@ func _process(seconds: float) -> void:
 # An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
 # Maps and battles that we started ourselves don't count. What isn't saved is kept.
 func _make_room() -> void:
-	var in_lobby: bool = api.is_online_mp()
+	var in_lobby: bool = _online()
 	var called: bool = in_lobby and not _was_online
 	_was_online = in_lobby and _was_online
 	if walk.is_open() or battle.is_ != battle.Is.IDLE or online.is_in() or not (called or api.is_in_match()):
@@ -180,13 +193,104 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		menu.open()
 
 
+# --- Gods Eye View -----------------------------------------------------------------------------
+
+# Without it everything else works as before.
+func _add_eye() -> void:
+	var script := _part("gods_eye/mode.gd")
+	if script == null:
+		return
+	eye = script.new()
+	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online() and (eye.skirmish == null or eye.skirmish.is_alone())
+	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
+	eye.settings = settings
+	eye.api = api
+	eye.key = _eye_key
+	add_child(eye)
+	if not eye.setup(_part, battle, words_list):
+		eye.queue_free()
+		eye = null
+		return
+	if eye.rights != null:
+		eye.rights.online = online
+	battle.above = eye.save
+	eye.log_line.connect(api.log_info)
+	online.watch(eye)
+	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))
+	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
+	var panel := _part("screens/gods_eye/panel.gd")
+	if panel == null:
+		return
+	eye_screen = panel.new()
+	add_child(eye_screen)
+	eye_screen.setup(eye, screens.look)
+	eye_screen.said.connect(eye.hear)
+	eye_screen.covers_goals.connect(screens.cover_goals)
+	eye_screen.keys_elsewhere = screens.answers_with_keys
+	eye.told.connect(eye_screen.show_message)
+
+
+# The switch in the lobby of a normal skirmish.
+func _add_eye_card() -> void:
+	var script := _part("screens/gods_eye/skirmish_card.gd")
+	if eye == null or eye.skirmish == null or script == null:
+		return
+	eye_card = script.new()
+	add_child(eye_card)
+	eye_card.setup(screens.look)
+	eye_card.key = _eye_key
+	eye_card.said.connect(eye.skirmish.want)
+	eye.skirmish.changed.connect(_show_eye_card)
+	settings.changed.connect(func(_key: String) -> void: eye_card.build_anew())
+
+
+func _show_eye_card() -> void:
+	eye_card.show_state(eye.skirmish.look())
+
+
+# The key the player chose, or else the first one that no other mod has asked DefiladeSE for. Never F6, which answers questions.
+func _eye_key() -> String:
+	var chosen: String = settings.value("eye_key")
+	if chosen != "auto":
+		return chosen
+	var taken := []
+	var all = api.get_se().get("registered_hotkeys")
+	for x in all if all is Array else []:
+		if x is Dictionary and x.get("mod_id") != api.mod_id:
+			taken.append(OS.get_keycode_string(int(x.get("keycode", 0))))
+	for n in ["F7", "Home", "Insert", "F10", "F5"]:
+		if not n in taken:
+			return n
+	return "F7"
+
+
+# Before the game hears of the key, but not while somebody writes.
+func _input(event: InputEvent) -> void:
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != _eye_key():
+		return
+	if eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
+		get_viewport().set_input_as_handled()
+		return eye_card.toggle()
+	if not eye.is_near() and not online.is_guest() or battle.field.pause_menu_is_open():
+		return
+	if _playing.has("guest"):
+		return screens.tell_briefly(screens.look.say("eye.only_host"))
+	get_viewport().set_input_as_handled()
+	if not eye.is_open() and eye.rights != null:
+		var may: Dictionary = eye.rights.now()
+		if not may.on and may.get("can_ask", false):
+			screens.offer_eye(may.why)
+			return
+	eye.toggle(event.shift_pressed)
+
+
 # --- Our mod manager ---------------------------------------------------------------------------
 
 # The player pressed something in the manager. It can only open our windows or search once, and only from the main menu:
 # whatever is open stays as it is.
 func _hear_manager() -> void:
 	if not manager.is_there() or not battle.field.menu_is_up() or not menu.works or not menu.menu_is_back() or battle.is_ != battle.Is.IDLE \
-			or walk.is_open() or editor.is_open() or screens.page_is_open() or screens.together_is_open() or api.is_online_mp() or online.is_in():
+			or walk.is_open() or editor.is_open() or screens.page_is_open() or screens.together_is_open() or _online() or online.is_in():
 		return
 	var wish: Dictionary = manager.wish()
 	match wish.get("what", ""):
@@ -209,6 +313,8 @@ func _online_window(message: Dictionary) -> void:
 	if message.m == "lobbies":
 		manager.tell_lobbies(message.list)
 	screens.tell_together(message)
+	if message.m == "room" and online.is_playing():
+		screens.tell_eye(message.view.eye, message.view.role == "host")
 
 
 # --- The page ----------------------------------------------------------------------------------
@@ -219,7 +325,7 @@ func _open_page() -> void:
 		return _open_together()
 	if menu.font() != null:
 		screens.look.use_font(menu.font())
-	_was_online = api.is_online_mp()
+	_was_online = _online()
 	if not api.is_in_match() and not online.is_playing():
 		for title in store.clean_up(online.busy()):
 			api.log_info("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
@@ -336,6 +442,9 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+		"keep_work":
+			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
+			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
 		"tips":
 			manager.want_tips(message.on)
 		"look_at":
@@ -349,7 +458,7 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				settings.put("difficulty", message.level)
 			online.hear(message.merged({"level": settings.value("difficulty")}))
@@ -371,7 +480,7 @@ func _said(message: Dictionary) -> void:
 func _open_editor() -> void:
 	screens.close_page()
 	screens.look.share(editor.look)
-	_was_online = api.is_online_mp()
+	_was_online = _online()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
 
@@ -383,7 +492,7 @@ func _edit_said(message: Dictionary) -> void:
 		"play":
 			_play_from_editor(message)
 		"walk":
-			walk.use(editor.edits())
+			walk.use(editor.edits(), editor.stage())
 			walk.hear(message)
 		_:
 			walk.hear(message)
@@ -432,14 +541,14 @@ func _walk_told(message: Dictionary) -> void:
 
 # The walk view loads a map of its own, so the same holds for it as for a battle.
 func _why_no_walk() -> String:
-	if api.is_online_mp() or api.is_in_match():
+	if _online() or api.is_in_match():
 		return "Leave the lobby or match first."
 	return "Leave the scenario first." if battle.is_ != battle.Is.IDLE else ""
 
 
 func _start(message: Dictionary) -> void:
 	# A lobby or a match of others is never touched.
-	if not message.has("others") and (api.is_online_mp() or api.is_in_match()):
+	if not message.has("others") and (_online() or api.is_in_match()):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})
 	var from_others := _received_as(message.pack)
 	_reader = library.reader_for(message.pack, from_others.get("absent", []))
@@ -503,9 +612,25 @@ func _saved_now() -> Dictionary:
 
 
 func _told(message: Dictionary) -> void:
+	# A skirmish that Gods Eye View took over. Only the screens for messages come up: there is no story, no page and no progress.
+	if message.m == "adopted":
+		_playing = {"pack": "", "scenario": "skirmish", "seat": "host", "skirmish": true}
+		return screens.begin_scenario({"pack": "", "scenario": "skirmish", "data": battle.scenario(), "people": {}, "seat": "host", "alone": true, "host": true,
+			"testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
+	if message.m == "released":
+		_playing = {}
+		return screens.end_scenario()
+	if _playing.has("skirmish"):
+		if message.m != "paused":
+			screens.show(message)
+		return
 	# A try from the editor is no progress.
 	if message.m in ["ready", "continued"] and not _playing.has("guest") and not _playing.has("test"):
 		library.began(library.id_of(_playing.pack), _playing.scenario)
+	# The host may have ended it from above. The closing screen waits until that is written down, too.
+	if message.m == "end" and eye != null and eye.is_busy():
+		_told.call_deferred(message)
+		return
 	var own := {}
 	match message.m:
 		"loading":
@@ -525,11 +650,18 @@ func _told(message: Dictionary) -> void:
 				var saved := _saved_now()
 				if not saved.is_empty():
 					own["saved"] = saved.time
+			# Everybody reads what the host changed from above. Only the host can keep it.
+			if eye != null and eye.keep != null and eye.keep.has_work():
+				message = message.duplicate()
+				message["above"] = eye.keep.lines()
+				own["keep"] = true
 		"left":
 			_left(message)
 		"problem":
 			_problem(message)
 			return
+	if message.m == "end" and _was_helped():
+		message = message.merged({"helped": true})
 	if not online.pass_on(message, str(_playing.get("seat", ""))):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
@@ -537,18 +669,22 @@ func _told(message: Dictionary) -> void:
 		api.log_info("The screens don't know the message \"%s\"." % message.m)
 
 
+func _was_helped() -> bool:
+	return eye != null and eye.used
+
+
 # Writes the result down. Gives what the closing screen says besides, only on this player's screen: the others have a record of their own.
 func _remember(message: Dictionary) -> Dictionary:
 	var mine: Array = screens.how_it_ended(message)
 	var id: String = library.id_of(_playing.pack)
-	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds))}
+	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds), _was_helped())}
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
-	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level):
+	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
 
@@ -570,9 +706,12 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dicti
 
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
+	screens.eye_key = _eye_key()
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
+	if not alone:
+		online.show_again()
 
 
 func _unit_names() -> Dictionary:
@@ -661,6 +800,7 @@ func _open_together() -> void:
 	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
 	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
+	screens.eye_key = _eye_key()
 	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why, _lobby_picture)
 	online.show_again()
 
@@ -701,10 +841,15 @@ func _said_online(message: Dictionary) -> bool:
 		match message.m:
 			"answer":
 				online.choose(int(message.ask), int(message.choice))
+			"call":
+				online.call_for(str(message.call))
 			"leave":
 				online.leave_match()
 			"put_back":
 				return false
+		return true
+	if message.m == "eye_ask":
+		screens.eye_asked(online.ask_eye([]))
 		return true
 	# The others would have to go through the loading once more. So "again" leads back to the lobby, where the host starts it.
 	if message.m == "again" and _playing.has("others"):

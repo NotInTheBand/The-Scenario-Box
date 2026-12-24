@@ -27,6 +27,7 @@ var told := Callable()        # gets a message for the screens
 var field
 
 var _data := {}               # people of the scenario
+var _new := {}                # those whom the screens don't know from the scenario
 var _men := {}                # the battle's: name -> man
 var _names := Callable()      # text of the scenario -> words
 var _sides := []
@@ -44,7 +45,16 @@ func begin(data: Dictionary, men: Dictionary, sides: Array, names: Callable) -> 
 	_sides = sides
 	_names = names
 	_now_ = {}
+	_new = {}
 	_wait = 0.0
+
+
+## Somebody got a name, or another one, while the battle runs.
+func know(data: Dictionary) -> void:
+	for n in data:
+		if not _data.has(n):
+			_new[n] = true
+	_data = data
 
 
 func missing() -> Array:
@@ -68,7 +78,10 @@ func enter(n: String) -> void:
 	protect(n, str(p.get("protected", "full" if p.get("if_dead") == "protected" else "no")))
 	if not works:
 		return
-	fill_in(_men[n], p)
+	var man = _men[n]
+	if man.record != null:
+		_now_[n]["was"] = [man.record.first, man.record.last, man.record.nick]
+	fill_in(man, p)
 	_watch_over(n)
 	lead(n)
 
@@ -101,6 +114,25 @@ func go(n: String) -> void:
 	for to in _now_.get(n, {}).get("sign", {}).keys():
 		_sign(n, false, to)
 	_now_.erase(n)
+
+
+## The man stays and is nobody of the story any more: he has the name back that the game gave him.
+func leave(n: String) -> void:
+	var man = _men.get(n)
+	var was: Array = _now_.get(n, {}).get("was", [])
+	protect(n, "no")
+	go(n)
+	if not works or not is_instance_valid(man) or man.dead:
+		return
+	if man.went_down.is_connected(_went_down):
+		for c in man.went_down.get_connections():
+			if c.callable.get_object() == self and c.callable.get_bound_arguments() == [n]:
+				man.went_down.disconnect(c.callable)
+	if not was.is_empty() and man.record != null:
+		man.record.first = was[0]
+		man.record.last = was[1]
+		man.record.nick = was[2]
+		field.script("units/veterancy.gd").enlist(field.game(), man, man.brain, man.record)
 
 
 ## Name, skill and temper of a person into the record of a man. What the person has no value for stays as the game dealt it.
@@ -222,4 +254,7 @@ func _sign(n: String, on: bool, to: String) -> void:
 	# The same number on every computer in the match, so that the others find the man, too.
 	if is_instance_valid(_men.get(n)) and _men[n].record != null:
 		message["soldier"] = _men[n].record.id
+	if _new.has(n):
+		message["name"] = _names.call(_data.get(n, {}).get("name", ""))
+		message["side"] = _data.get(n, {}).get("side", "")
 	told.call(message)

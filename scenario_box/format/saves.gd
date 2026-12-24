@@ -7,6 +7,7 @@ const FOLDER := "user://scenario_box/saves"
 const VERSION := 1             # raise it when the story engine can't go on with what an older one saved
 const MOST := 16000000         # letters in a story
 const MOST_NOTE := 1000000     # bytes in a note
+## Besides PARTS a story may have "above": what Gods Eye View remembers (`save` in gods_eye/mode.gd).
 ## What `start` said and a battle needs again.
 const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone"]
 ## What a maker may change in a scenario without making a save useless: only words, and what is worked out from them.
@@ -56,7 +57,7 @@ static func from_text(text: String) -> Dictionary:
 		return {}
 	if story.version != VERSION or story.get("test") == true:
 		return story
-	return story if PARTS.keys().all(func(n): return typeof(story.get(n)) == PARTS[n]) and _is_start(story.start) else {}
+	return story if PARTS.keys().all(func(n): return typeof(story.get(n)) == PARTS[n]) and story.get("above", {}) is Dictionary and _is_start(story.start) else {}
 
 
 static func _is_start(start: Dictionary) -> bool:

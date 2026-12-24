@@ -5,7 +5,7 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window",
+const FILES := ["parts", "symbols", "map_view", "view_3d", "hand", "desk", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook"]
 
 var look: RefCounted
@@ -46,6 +46,11 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 
 func is_open() -> bool:
 	return window != null
+
+
+## What the walk view needs for the mission side: view_3d.gd, which works with the window's own hand.
+func stage() -> Control:
+	return window.field_view if window != null else null
 
 
 ## The scenario being worked on, shared with the walk view. Null when nothing is open.

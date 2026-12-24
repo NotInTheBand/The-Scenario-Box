@@ -146,6 +146,9 @@ def rest(words):
     out += ["", "## Units", "", "`\"rifles\"` is a whole one, `\"rifles:6\"` is one with exactly 6 men. How many men a whole one has may differ in the game.", "",
             "| Word | Meaning |", "| --- | --- |", *(f"| `{n}` | {u['says']} |" for n, u in words["units"].items())]
     out += ["", *types_part(words), *map_part(words)]
+    e = words["gods_eye"]
+    out += ["## Gods Eye View", "", e["about"], "", "| Part | What the host can do with it |", "| --- | --- |", *(f"| `{n}` | {x['says']} |" for n, x in e["parts"].items())]
+    out += ["", "An example: `\"gods_eye\": " + json.dumps(e["example"]) + "`", ""]
     d = words["difficulty"]
     out += ["## Difficulty", "", d["about"], "", "| Level | Meaning | What it changes by itself |", "| --- | --- | --- |"]
     out += [f"| `{n}` | {x['says']} | {code(d['usual'][n]) if n in d['usual'] else 'Nothing, ever'} |" for n, x in d["levels"].items()]

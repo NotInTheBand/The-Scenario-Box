@@ -30,6 +30,8 @@ const VALUES := {"units/soldier_class.gd": {"Kind": ["RIFLEMAN", "LMG", "MARKSMA
 var field                        # field.gd: the way to the game
 var _kept := []                  # {man, cls, values}: what the game works out anew after a promotion, see `keep`
 
+var _of := {}                    # number of a man or vehicle -> the type they were made from
+
 
 func setup(field_) -> void:
 	field = field_
@@ -94,9 +96,15 @@ func dressed(type: Dictionary, team: int, place: Callable, first := []) -> Array
 	return made
 
 
+## The unit type somebody was made from, or null.
+func of(u):
+	return _of.get(u.get_instance_id())
+
+
 ## Gives units that were just placed what their type says.
 func give(units: Array, type: Dictionary) -> void:
 	for u in field.there(units):
+		_of[u.get_instance_id()] = type
 		if field.is_man(u):
 			_man(u, type.with)
 		else:
@@ -121,6 +129,7 @@ func harder(units: Array, with: Dictionary) -> void:
 ## A person who is made from a type. `enter` turns the man into the person, with a skill and a temper of their own.
 ## That has to come after the type's skill, and before everything that counts from it.
 func give_person(man, type: Dictionary, enter: Callable) -> void:
+	_of[man.get_instance_id()] = type
 	_first(man, type.with)
 	enter.call()
 	_then(man, type.with)
@@ -160,6 +169,12 @@ func _then(man, with: Dictionary) -> void:
 	if with.has("rockets") and cls.rockets > 0:
 		cls.rockets = int(with.rockets)
 		man.rockets = cls.rockets
+	_senses(man, with)
+
+
+# What the game works out anew after a promotion, so it's set again now and then.
+func _senses(man, with: Dictionary) -> void:
+	var cls = man.cls
 	var values := {}
 	if with.has("sight"):
 		values["sight_range"] = cls.sight_range * _times(with.sight)
@@ -173,6 +188,30 @@ func _then(man, with: Dictionary) -> void:
 	if not values.is_empty():
 		_kept.append({"man": man, "cls": cls, "values": values})
 		_set_again(_kept.back())
+
+
+## How experienced a man or the crew of a vehicle is, as in SKILLS. "" if that can't be told or changed, as with special forces.
+func skill_of(u) -> String:
+	var record = _record_of(u)
+	return SKILLS[clampi(int(record.grade), 0, SKILLS.size() - 1)] if record != null and record.get("sf") != true else ""
+
+
+func _record_of(u):
+	if field.is_man(u):
+		return u.record
+	var crew: Array = Array(u.crew.records).filter(func(r): return r != null) if is_instance_valid(u.crew) else []
+	return crew[0] if not crew.is_empty() else null
+
+
+## Another skill for somebody who is in the battle already. What their type says about their senses counts from there.
+func set_skill(u, skill: String) -> void:
+	if not field.is_man(u):
+		return _vehicle(u, {"skill": skill})
+	_skill(u, skill, false)
+	_kept = _kept.filter(func(k): return k.man != u)
+	var type = of(u)
+	if type != null:
+		_senses(u, type.with)
 
 
 static func _times(percent) -> float:
@@ -251,6 +290,7 @@ func _set_again(k: Dictionary) -> void:
 
 func forget() -> void:
 	_kept.clear()
+	_of.clear()
 
 
 const KEEPS := &"scenario_keeps"

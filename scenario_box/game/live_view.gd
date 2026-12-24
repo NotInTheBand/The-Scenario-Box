@@ -11,6 +11,8 @@ const BACK := 0.35
 const CLICK := 5.0               # pixels the mouse may move in a click
 const ASK := 0.1                 # seconds between two looks at what is under the pointer
 const HERE := 0.06               # seconds between two looks at where everybody is, for the signs
+const AGAIN := 6000              # pressed again within this time, it goes on to the next fight
+const RECENT := 30000            # that long a loss counts as a fight that goes on
 const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
 const CHOSEN := Color(1.0, 0.78, 0.25)
@@ -61,6 +63,7 @@ var _was_usec := 0
 var _here := {}                  # group -> [its men and vehicles, their middle], as of a moment ago
 var _here_old := 0.0
 var _fell := {}                  # group -> how many it had lost at the last look
+var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -571,7 +574,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_turn.far += event.relative.length()
 			if _turn.far > CLICK:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-				_eye.turn(event.relative)
+				if event.alt_pressed:
+					_eye.around(event.relative)
+				else:
+					_eye.turn(event.relative)
 		else:
 			_mouse = event.position
 			if _pull != Vector2.INF:
@@ -583,6 +589,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mouse = event.position
 		_inside = true
 		_button(event)
+	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
+		if not to_the_fight():
+			return
 	elif not (event is InputEventKey and _keys and event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed):
 		return
 	get_viewport().set_input_as_handled()
@@ -615,7 +624,26 @@ func _button(event: InputEventMouseButton) -> void:
 				_release(event)
 
 
+## Where somebody has just been lost. Again and again, it goes through the others.
+func to_the_fight() -> bool:
+	var there: Array = _hit.keys().filter(func(n: String) -> bool: return _here.has(n))
+	if there.is_empty():
+		return false
+	there.sort_custom(func(a: String, b: String) -> bool: return _hit[a] > _hit[b])
+	var now := Time.get_ticks_msec()
+	there = there.filter(func(n: String) -> bool: return n == there[0] or now - _hit[n] < RECENT)
+	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
+	_fight = {"who": there[next], "when": now}
+	_go({"who": there[next]})
+	return true
+
+
 func _press(event: InputEventMouseButton) -> void:
+	var far: String = _tags.away_at(_mouse)
+	if far != "":
+		_fight = {"who": far, "when": Time.get_ticks_msec()}
+		_go({"who": far})
+		return
 	_drag = {"what": "frame", "from": _mouse, "at": _at, "moved": false, "double": event.double_click, "over": _over}
 	if not _hold.is_empty():
 		_drag.what = "aim"

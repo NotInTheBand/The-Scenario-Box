@@ -248,6 +248,20 @@ func turn(moved: Vector2) -> void:
 	_turn()
 
 
+## Goes around what is in the middle of the picture, instead of turning the head.
+func around(moved: Vector2) -> void:
+	_stop_trip()
+	var at := _on_ground(aim())
+	var away := position.distance_to(at)
+	_yaw = wrapf(_yaw - moved.x * 0.006, -PI, PI)
+	_pitch = clampf(_pitch - moved.y * 0.004, deg_to_rad(TOP), deg_to_rad(-8.0))
+	_yaw_to = _yaw
+	_pitch_to = _pitch
+	_to = _inside(at - _way() * away)
+	position = _to
+	_turn()
+
+
 ## Towards a point, or away from it.
 func nearer(to: Vector3, by: float) -> void:
 	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0) * -by)

@@ -42,6 +42,7 @@ var _person := -1                    # and whose it is
 var _opening := false
 var _leaving := false               # the host's second press on Leave is awaited
 var _note: Label
+var _calm := false                   # what it says is no trouble
 var _write: LineEdit
 var _eye_seen := []                 # what the question about Gods Eye View was about
 
@@ -71,7 +72,10 @@ func room(view: Dictionary) -> void:
 	_opening = false
 	roles.begin(view)
 	if _where == "role" and roles.named(view, _role).is_empty() or not _where in ["room", "role"] and not _changing:
+		# What went wrong is still there on the new page, or a host whose battle didn't start would never read why.
+		var before := _note.text if _note != null and not _calm else ""
 		_show_room()
+		note(before)
 	fill()
 
 
@@ -96,6 +100,7 @@ func out(why: String) -> void:
 
 ## `calm`: it only says what is going on. Everything else is something that didn't work.
 func note(text: String, calm := false) -> void:
+	_calm = calm
 	if _note != null:
 		_note.text = look.plain(text)
 		_note.add_theme_color_override("font_color", look.SOFT if calm else look.WARN)

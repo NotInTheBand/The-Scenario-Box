@@ -580,6 +580,8 @@ func test_eye_when_the_host_takes_a_side() -> void:
 	var v: Dictionary = o.room.view()
 	is_true(v.eye.mine == "" and not v.ready and v.eye.plays == {"how": "against", "side": "east", "side_name": "East"}, "the host takes a side against them, so they are asked anew: %s" % [v.eye])
 	is_true(h.room.view().eye.missing.size() == 1, "and the host reads that")
+	var late := computer(5, "Late"); come_in(late, "Late"); pass_time(1.0)
+	is_true(late.room.view().seats.is_empty() and late.room.view().eye.plays.how == "against", "also somebody who hasn't got the scenario yet reads it: %s" % [late.room.view().eye])
 	o.room.set_ready(true, true); pass_time(1.0)
 	give.call("guns")
 	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "another role on the same side changes nothing")

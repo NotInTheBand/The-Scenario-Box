@@ -643,6 +643,8 @@ func _host_plays() -> Dictionary:
 	for r in _roles:
 		if r.seat == mine and sides.size() > 1:
 			return {"how": "against", "side": r.side, "side_name": r.side_name}
+	if _roles.is_empty() and eye.side_in_question() != "":       # the scenario isn't here yet
+		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	return {"how": "above" if mine == "" and not _roles.is_empty() else "with", "side": "", "side_name": ""}
 
 

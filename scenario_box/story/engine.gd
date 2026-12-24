@@ -441,7 +441,7 @@ func _take(message: Dictionary) -> void:
 				_wake("seats")
 				_note("", "", "The seat \"%s\" is now %s." % [message.seat, "taken" if message.state == "player" else "empty"])
 				for g in _m.groups:
-					if s.groups[g].has("seat") and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
+					if _seat_of_group(g) != "" and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
 						_give_to_player(g)
 				# Whoever left can't answer any more, so nobody waits for them.
 				if _m.ask != null and not _m.ask.votes.is_empty():
@@ -470,7 +470,7 @@ func about_group(n: String) -> Dictionary:
 	if state.is_empty():
 		return {}
 	var busy: bool = state["is"] == "here" and int(state.order) > 0 and state.went == ""
-	return {"is": state["is"], "owner": state.owner, "id": int(state.order), "went": state.went, "order": state.get("current", {}).duplicate(true) if busy else {},
+	return {"is": state["is"], "owner": state.owner, "seat": _seat_of_group(n), "id": int(state.order), "went": state.went, "order": state.get("current", {}).duplicate(true) if busy else {},
 		"players": state.get("players", s.groups[n].get("players"))}
 
 
@@ -576,7 +576,7 @@ func _own(n: String, who: String, place = "", seat := "") -> void:
 
 # To the player of its seat, or whoever stands in for an empty one.
 func _give_to_player(n: String) -> void:
-	var seat: String = s.groups[n].get("seat", "")
+	var seat := _seat_of_group(n)
 	var seen := {}
 	while seat != "" and _m.seats.get(seat) != "player":
 		seen[seat] = true
@@ -593,13 +593,18 @@ func _give_to_player(n: String) -> void:
 			seat = ""
 		else:
 			seat = next
-	if seat == "" and s.groups[n].get("seat", "") == "" and _players_may(n):
+	if seat == "" and _seat_of_group(n) == "" and _players_may(n):
 		_own(n, "player")                  # nobody's in particular, so everybody's on this side
 	elif seat == "":
 		_own(n, "ai")
 		_m.groups[n].owner = "player"      # goes back to the player when someone takes the seat
 	else:
 		_own(n, "player", "", seat)
+
+
+# Whose a group is: what a step said last, or else the scenario.
+func _seat_of_group(n: String) -> String:
+	return _m.groups[n].get("seat", s.groups[n].get("seat", ""))
 
 
 # Whether players may lead this group although it says nothing about whose it is.
@@ -1225,6 +1230,11 @@ func _step_owner(run, step) -> void:
 	if _m.groups[step.owner]["is"] != "here":
 		_note(run.event, "owner", "\"%s\" isn't on the field." % step.owner)
 	elif step.to == "player":
+		if step.has("seat"):
+			if s.seats[step.seat].side != s.groups[step.owner].side:
+				_note(run.event, "owner", "The seat \"%s\" is on another side than \"%s\"." % [step.seat, step.owner])
+				return
+			_m.groups[step.owner]["seat"] = step.seat
 		_give_to_player(step.owner)
 	else:
 		_own(step.owner, step.to, step.get("place", ""))

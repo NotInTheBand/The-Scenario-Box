@@ -1628,8 +1628,13 @@ func _step(at: String, step) -> void:
 		_sent(value, step, at)
 	if word == "wait" and step.has("up_to") and _is_time(value) and _is_time(step.up_to) and _seconds(step.up_to) < _seconds(value):
 		_say("error", at, "\"up_to\" is shorter than \"wait\".")
-	if word == "owner" and step.get("to") is String and step.to == "player" and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
+	if word == "owner" and step.get("to") is String and step.to == "player" and not step.has("seat") and value is String and not value.begins_with("$") and not _entry(_part("groups"), value).has("seat") and not _any_player_leads(_entry(_part("groups"), value)):
 		_say("error", at, "\"%s\" has no \"seat\", so it can't be handed to a player." % value)
+	if word == "owner" and step.has("seat"):
+		if not _is(step.get("to"), "player"):
+			_say("error", at + ".seat", "Only \"player\" goes with \"seat\".")
+		elif value is String and step.seat is String and _part("groups").has(value) and _part("seats").has(step.seat) and not _is(_entry(_part("seats"), step.seat).get("side"), _entry(_part("groups"), value).get("side")):
+			_say("error", at + ".seat", "This seat is on another side.")
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
 

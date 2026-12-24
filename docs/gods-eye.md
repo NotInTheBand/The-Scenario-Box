@@ -118,7 +118,8 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
 - **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host ordered by hand, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
 - `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
-- What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`.
+- `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
+- What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
 
 How a player's order is noticed: `game/reins.gd` reads what each unit was last told, `_listen_to_players` in `battle.gd` compares. Groups chosen on this computer and those the AI leads are looked at in every frame, the rest in turn, within 0.1 ms. This comes before the AI's next thought, or the AI would send them elsewhere first. On a joined computer `keep_off` takes out of the selection what that player may not lead; the numbers come from the host (`not_theirs`).
 

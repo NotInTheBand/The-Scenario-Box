@@ -99,7 +99,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `resupply` | `who`: a person, a group or a side | At least one of them is there |
 | `revive` | `who`: a person, a group or a side | At least one of them got up |
-| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
+| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 
 | `do` | Done when |
@@ -129,9 +129,9 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | --- | --- | --- |
 | `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
 | `done` | `id` | See above |
-| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | `"replaced"` isn't giving up: neither `arrived` nor `gave_up` comes true with it |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
-| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 
@@ -148,8 +148,8 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and `"count"` for how many. `have` and `need` only where there is something to count, at most once a second |
 | `call` | `call` (the name of the event), `text`, `state`: `"ready"`, `"rests"` with `until` (battle time), `"busy"` (not now) or `"gone"`; `left`, how often it still works, if that is limited | Something the player can call for |
 | `counter` | `counter` (the name of a value), `state`: `"open"` or `"gone"`; `text`, `have`, `need`, `unit` as with goals | A number or countdown on the screen appeared, changed or is gone. It comes once a second at most for a countdown |
-| `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words on the map |
-| `look` | `place` (or a point: `at` with `radius`), `text` | Marker, and a key to look there. The camera stays with the player |
+| `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words that stay on the map |
+| `look` | `place` (or a point: `at` with `radius`), `text` | A marker for 20 seconds, and F5 to look there. The camera stays with the player |
 | `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 
@@ -159,6 +159,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 - **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
+- **`spot`:** the game layer adds `spot`: `[x, y, z]` to an open `goal` with a place, a `mark` and a `look`, before they go to any screen, because those who joined don't know the places. A place that moves is where it was at that moment. Without `spot` it was nowhere, and the words are only said.
 
 From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. `to` is a side, a seat or `"everyone"`, and the same person can have one sign for each. Without `to` it is for the player at this computer. `soldier` is the number the game gave this man, which is the same on every computer in a match. Where they are, the screens ask in every frame with `where("person", who)`, which `begin_scenario` gets.
 
@@ -169,6 +170,7 @@ From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`
 | `answer` | `ask`, `choice`, `seat` | Only the first answer of a seat counts, and only while the question is open |
 | `pace` | `times` | From the settings of whoever runs the story: how much longer lines, title cards and questions stay than the maker thought, from 1 to 5. It counts from the next one on |
 | `call` | `call`, `seat` | The player calls for it. Only counts while it is `"ready"` for this seat. The answer is a new `call` message; without one for 3 seconds the button works again |
+| `look_at` | `spot` | Only for `main.gd`, on this player's own computer: turn the view there. The engine never hears of it |
 | `skip` | `talk`, `line`, `seat` | Alone, the talk moves on. With others, only the player's own screen hides it, and nothing is sent |
 
 ## Screens and game layer: around the battle
@@ -177,7 +179,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word), and for tests `stage`, `seed`, `test`. From the editor also `reader`: the open scenario, already checked, because it may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. From the editor also `reader`: the open scenario, already checked, because it may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
@@ -195,7 +197,7 @@ The screens turn `loading` with `players`, `works` or `placing` into a line at t
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
-To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well.
+To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 

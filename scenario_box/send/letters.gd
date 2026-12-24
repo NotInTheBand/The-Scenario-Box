@@ -43,13 +43,22 @@ static func read(b: PackedByteArray) -> Dictionary:
 		return {"m": "piece", "ask": b[1], "file": b.decode_u16(2), "at": b.decode_u32(4), "bytes": b.slice(HEAD)}
 	if b[0] != TEXT or b.size() > MOST_TEXT:
 		return {}
-	# Deep nesting is counted before the engine's own reader sees it. Brackets inside a text count too, which is fine here.
+	# Deep nesting is counted before the engine's own reader sees it. Brackets inside a text don't count: closing ones there
+	# would make room for any number of opening ones after it.
 	# Only plain letters are allowed (text() writes all others as \u....), or a stranger could fill the game's log with complaints.
 	var deep := 0
+	var in_text := false
+	var skip := true                       # the first byte, and whatever stands behind a \ in a text
 	for c in b:
 		if c >= 128 or c == 0:
 			return {}
-		if c == 0x5b or c == 0x7b:
+		if skip:
+			skip = false
+		elif c == 0x22:
+			in_text = not in_text
+		elif in_text:
+			skip = c == 0x5c
+		elif c == 0x5b or c == 0x7b:
 			deep += 1
 			if deep > 8:
 				return {}

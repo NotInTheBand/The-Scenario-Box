@@ -466,6 +466,26 @@ func test_hidden_letters_and_long_texts() -> void:
 		same(opened(to)[1].errors(), 1, "text " + text.left(10))
 
 
+## What looks right to the checker and does something else in the battle.
+func test_small_ways_past_the_checker() -> void:
+	for value in ["=1 + 1", "$it", "=nonsense("]:
+		var o := opened(PACK)
+		var talk: Dictionary = o[0].scenarios.bridge.talks.values().filter(func(t): return t.has("then_ask"))[0]
+		for c in talk.then_ask.choices:
+			c["set"] = {o[0].scenarios.bridge["values"].keys()[0]: value}
+		o[0].found = []
+		check(not o[1].check(), "an answer that sets a value to %s" % value)
+	var script = load(HOME + "format/script.gd").new()
+	script.setup(words)
+	same(script.sum("=1e999"), {}, "a number without end")
+	check(not script.read("x = 1e999").found.is_empty(), "a number without end in a script")
+	catcher.errors.clear()          # Godot warns of such numbers itself
+	check(not script.sum("=1e9").is_empty(), "a large number")
+	var r = opened(PACK)[0]
+	check(not r.is_name("camp\n") and r.is_name("camp"), "a name that ends in a new line")
+	check(not opened(PACK)[1]._is_time("1:00\n"), "a time that ends in a new line")
+
+
 ## Damages the example in many ways. Whatever the checker lets through, the engine has to be able to play.
 func test_damaged_files_break_nothing() -> void:
 	damaged(PACK, "bridge", "hold", 1500)
@@ -681,6 +701,21 @@ const ROLE_MISTAKES := [
 	["groups.medics.with", {"brings": "medics"}, "medics"],
 	["groups.medics.with", {"alarm": "medic"}, "alarm"],
 	["goals.take_ridge", {"do": "reach", "text": "@ridge.goal", "place": "ridge", "group": "medics"}, "may be missing"],
+	["difficulty", "hard", "This is \"none\""],
+	["difficulty", 3, "This is \"none\""],
+	["difficulty", {"esay": {}}, "easy"],
+	["difficulty", {"normal": {"ours": {"health": 120}}}, "nothing can be changed here"],
+	["difficulty", {"easy": 5}, "{ }"],
+	["difficulty", {"easy": {"our": {}}}, "ours"],
+	["difficulty", {"easy": {"ours": [1]}}, "{ }"],
+	["difficulty", {"easy": {"ours": {"helth": 120}}}, "health"],
+	["difficulty", {"easy": {"ours": {"skill": "elite"}}}, "A level can only change"],
+	["difficulty", {"easy": {"ours": {"health": 9000}}}, "from 25 to 250"],
+	["difficulty", {"easy": {"ours": {"health": "120"}}}, "from 25 to 250"],
+	["groups.medics.with", {"difficulty": "medium"}, "medium"],
+	["values.difficulty", {"type": "number", "start": 1}, "This name is taken"],
+	["events.level", {"when": {"value": "difficulty", "equals": "medium"}, "do": [{"card": "@ridge.goal"}]}, "medium"],
+	["events.level", {"when": {"after": "0:05"}, "do": [{"set": "difficulty", "to": "easy"}]}, "can't change afterwards"],
 ]
 
 
@@ -748,6 +783,43 @@ func test_what_a_player_picks() -> void:
 		same(told.filter(func(m): return m.get("group", "") in x[2]), [], "nobody is told about a group that isn't there, after %s" % x[0])
 		same(told.any(func(m): return m.m == "send" and m.group == "late_help"), x[1] != "medic", "the late ones come after %s" % x[0])
 		e.let_go()
+
+
+func test_difficulty() -> void:
+	var o := opened(ROLES)
+	var usual: Dictionary = words.difficulty.usual
+	same(o[0].for_play("ridge").levels, {"easy": usual.easy, "normal": {}, "hard": usual.hard}, "without a word about it, as in the list")
+	for level in usual:
+		for whose in usual[level]:
+			for f in usual[level][whose]:
+				check(words.unit_types.fields[f].type == "percent" and usual[level][whose][f] >= words.unit_types.fields[f].least and usual[level][whose][f] <= words.unit_types.fields[f].most, "%s of %s" % [f, level])
+	var s: Dictionary = o[0].scenarios.ridge
+	s["difficulty"] = {"hard": {"theirs": {"health": 120}}}
+	s.groups.quiet["with"] = {"difficulty": ["easy", "normal"]}
+	s["events"]["level"] = {"when": {"all": [{"value": "difficulty", "equals": "hard"}, {"is": "=difficulty == \"hard\""}]}, "do": [{"card": "@ridge.goal"}]}
+	_changed(o[0], "minutes", 5)
+	same(o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text), [], "a mission that asks for it has no mistake")
+	s = o[0].for_play("ridge")
+	same(s.levels, {"easy": usual.easy, "normal": {}, "hard": {"theirs": {"health": 120}}}, "what the scenario says goes first, for each level")
+	for x in [["easy", "easy", 0], ["hard", "hard", 1], ["none", "normal", 0], [7, "normal", 0], [null, "normal", 0]]:
+		var e = load(HOME + "story/engine.gd").new()
+		e.setup(s, Facts.new(), {"seats": {"commander": "player"}, "chosen": {} if x[0] == null else {"difficulty": x[0]}})
+		same(e.save()["values"].difficulty, x[1], "the value after %s" % [x[0]])
+		same(e.save().groups.quiet["is"] == "left_out", x[1] == "hard", "the quiet ones after %s" % [x[0]])
+		for i in 20:
+			e.tick(0.1)
+		same(e.save().events.level.runs, x[2], "the event after %s" % [x[0]])
+		e.let_go()
+	var dry = load(HOME + "story/dry_run.gd")
+	same(dry.mistakes({"scenario": "ridge", "chosen": {"difficulty": "hard"}}, o[0].scenarios, o[0].pack.people), [], "a dry run picks one")
+	check("".join(dry.mistakes({"scenario": "ridge", "chosen": {"difficulty": "hardest"}}, o[0].scenarios, o[0].pack.people)).contains("can be"), "but only one that there is")
+	o[0].scenarios.ridge.difficulty = "none"
+	s = o[0].for_play("ridge")
+	same([s.levels, load(HOME + "story/engine.gd").chosen_in(s, {"difficulty": "hard"}).difficulty], [{}, "normal"], "only one level")
+	check(not dry.mistakes({"scenario": "ridge", "chosen": {"difficulty": "hard"}}, o[0].scenarios, o[0].pack.people).is_empty(), "then a dry run can't pick")
+	o[0].scenarios.ridge.erase("difficulty")
+	o[0].scenarios.ridge.sides.east = {"led_by": "players"}
+	same(o[0].for_play("ridge").levels, {}, "nor with players on both sides")
 
 
 func test_the_dry_run_knows_choices() -> void:
@@ -1151,6 +1223,19 @@ func test_waiting_for_orders_and_conditions() -> void:
 	p.run(24)
 	same(p.shown("card").map(func(m): return m.text), ["a", "b", "c"], "wait_until")
 	check(absf(p.shown("card")[2].t - 30.0) < 0.6, "as soon as it is true")
+
+
+## Whoever gets another leader or is taken away in the middle of an order hasn't given up.
+func test_replaced_is_no_giving_up() -> void:
+	for step in [{"owner": "them", "to": "ai"}, {"remove": "them"}]:
+		for why in ["replaced", "group_gone", "stuck"]:
+			var p := play({"events": {"a": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "move", "place": "farm"}, {"wait": "0:02"}, step]},
+				"x": {"when": {"gave_up": "them"}, "do": []}, "y": {"when": {"arrived": "them"}, "do": []}}})
+			p.answer_orders = false
+			p.run(4)
+			p.e.hear({"m": "failed", "id": p.orders("order")[0].id, "why": why})
+			p.run(1)
+			same([p.ran("x"), p.ran("y")], [0 if why == "replaced" or step.has("remove") else 1, 0], "%s, %s" % [step, why])
 
 
 func test_orders_to_nobody() -> void:
@@ -1921,6 +2006,9 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["places.riker_spot", {"around": "west"}, "called \"west\""],
 	["groups.guard.at", "riker_spot", "nobody can start there"],
 	["briefing", [{"draw": "circle", "at": "contact"}], "isn't anywhere yet"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": "later"}], "a question about one value"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it"}}], "nothing_like_it"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it", "at_most": "2"}}], "is a number"],
 	["events.taken.when", {"men": "riker", "at_most": 3}, "no group or side called \"riker\""],
 	["events.taken.when", {"arrived": "west"}, "no group called \"west\""],
 	["events.taken.when", {"played": "nobody"}, "no seat called"],

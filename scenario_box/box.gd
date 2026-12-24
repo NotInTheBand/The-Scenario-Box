@@ -187,7 +187,7 @@ func _dry(home: String, reader, only: String, as_json: bool) -> int:
 		else:
 			var dry = load(home + "/story/dry_run.gd").new()
 			var wrong: Array = dry.mistakes(plan, reader.scenarios, reader.pack.get("people", {}))
-			report = {"wrong": wrong} if not wrong.is_empty() else dry.play(load(home + "/story/engine.gd").new(), reader.for_play(plan.scenario), plan,
+			report = {"wrong": wrong} if not wrong.is_empty() else dry.play(load(home + "/story/engine.gd").new(), reader.for_play(plan.scenario, "", dry.before(plan)), plan,
 				reader.words_list, reader.words)
 		bad += int(not report.wrong.is_empty())
 		all[path.get_file().get_basename()] = report

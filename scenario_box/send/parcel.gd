@@ -155,6 +155,14 @@ static func _media_in(x, named: Dictionary, under := "media/") -> void:
 		named[x] = true
 
 
+## Every voice and picture that this scenario names, there or not.
+static func media_named(reader, scenario: String) -> Array:
+	var named := {}
+	_media_in(reader.scenarios.get(scenario, {}), named)
+	_media_in(reader.pack.get("people", {}), named)
+	return named.keys()
+
+
 static func _is(x, n: int) -> bool:
 	return (x is float or x is int) and x == n
 

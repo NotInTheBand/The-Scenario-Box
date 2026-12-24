@@ -165,6 +165,7 @@ func hear(message: Dictionary) -> void:
 		"find":
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
 		"open":
+			room.level = message.get("level", "normal")
 			room.open(message.pack, message.scenario, message.kind)
 		"choose":
 			room.choose(message.pack, message.scenario)
@@ -182,6 +183,8 @@ func hear(message: Dictionary) -> void:
 			var full: String = room.cast_do(message)
 			if full != "":
 				window.emit({"m": "note", "text": full})
+		"level":
+			room.set_level(message.level)
 		"who_picks":
 			room.pick_by_host(message.by_host)
 		"ready_mark":

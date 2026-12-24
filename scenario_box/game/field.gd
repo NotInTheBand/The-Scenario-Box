@@ -55,15 +55,20 @@ const VALUES := {
 	"vehicles/vehicle.gd": {"Kind": ["MAXXPRO", "KOZAK", "STRYKER", "BRADLEY", "BMP", "LEOPARD", "T90"]},
 }
 
+## For showing a place. Without them a scenario is played all the same, only less conveniently.
+const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
+const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
+
 var get_game: Callable
 var tree: SceneTree
 var factions := [0, 1]
 
 var _scripts := {}
+var _has := {}            # what `_can` was asked: list of names -> whether they are all there
 var _generals := []
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
-var _falling := []        # shells still to come: {at: battle time, place, size}
+var _falling := []        # artillery under way: {from, gap, left, next, place, radius, size}. Each shell is thrown when it is due
 
 
 func game() -> Node:
@@ -231,6 +236,29 @@ func begin() -> bool:
 ## Battle time. It stands still in a pause, and begins again when the field is cleared.
 func clock() -> float:
 	return float(game().sim_time)
+
+
+# --- Looking -----------------------------------------------------------------------------------
+
+func _can(needs: Dictionary) -> bool:
+	if not _has.has(needs):
+		_has[needs] = missing(needs, {}, []).is_empty()
+	return _has[needs]
+
+
+## How high the ground is there, 0 if the game can't say.
+func height_at(at: Vector3) -> float:
+	return float(script("world/terraces.gd").y_at(Vector3(at.x, 0.0, at.z))) if _can(HEIGHT_NEEDS) else 0.0
+
+
+func can_look() -> bool:
+	return _can(LOOK_NEEDS)
+
+
+## Turns the player's view to a place. Only when the player asks for it.
+func look_at(at: Vector3) -> void:
+	if can_look() and game() != null:
+		game().look_at_ground(Vector3(at.x, 0.0, at.z))
 
 
 # --- Units -------------------------------------------------------------------------------------
@@ -559,9 +587,14 @@ func step(budget_us := 1000) -> void:
 	for general in _generals:
 		if is_instance_valid(general):
 			general.idle_step(budget_us)
-	while not _falling.is_empty() and clock() >= _falling[0].at:
-		var x: Dictionary = _falling.pop_front()
-		_drop(x.place, x.size)
+	var now := clock()
+	for x in _falling:
+		while x.left > 0 and now >= x.next:
+			var away: Vector2 = Vector2.from_angle(randf() * TAU) * x.radius * sqrt(randf())
+			_drop(x.place + Vector3(away.x, 0.0, away.y), x.size)
+			_next_shell(x)
+	if _falling.any(func(x): return x.left <= 0):
+		_falling = _falling.filter(func(x): return x.left > 0)
 
 
 # --- Fire and smoke ----------------------------------------------------------------------------
@@ -574,11 +607,18 @@ func explode(at: Vector3, size: String) -> void:
 ## Shells all over the place, for this long. Gives the battle time when the last one has landed.
 func shell(at: Vector3, radius: float, size: String, seconds: float) -> float:
 	var gap: float = {"small": 1.5, "medium": 2.5, "large": 4.0}.get(size, 2.5)
-	for i in maxi(1, int(seconds / gap)):
-		var away := Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		_falling.append({"at": clock() + i * gap + randf() * minf(gap, seconds) * 0.5, "place": at + Vector3(away.x, 0.0, away.y), "size": size})
-	_falling.sort_custom(func(a, b): return a.at < b.at)
-	return clock() + maxf(seconds, _falling.back().at - clock()) + 2.0
+	var x := {"from": clock(), "gap": gap, "left": maxi(1, int(seconds / gap)) + 1, "next": 0.0, "late": minf(gap, seconds) * 0.5,
+		"place": at, "radius": radius, "size": size}
+	_next_shell(x)
+	_falling.append(x)
+	return clock() + seconds + 2.0
+
+
+# When the one after this comes: at even times, each a little late.
+func _next_shell(x: Dictionary) -> void:
+	x.left -= 1
+	x.next = x.from + randf() * x.late
+	x.from += x.gap
 
 
 func _drop(at: Vector3, size: String) -> void:

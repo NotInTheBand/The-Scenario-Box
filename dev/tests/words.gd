@@ -5,7 +5,7 @@ extends SceneTree
 
 const HOME := "res://scenario_box/"
 const RECIPES := "res://dev/recipes/"
-const HEADINGS := ["Groups", "People", "Places", "Goals", "Talks", "Switches", "Time", "Together", "People speak", "On the map", "On the way", "Your own steps"]
+const HEADINGS := ["Groups", "People", "Places", "Goals", "Players", "Talks", "Switches", "Time", "Together", "People speak", "On the map", "On the way", "Your own steps"]
 
 var words: Dictionary
 var reader

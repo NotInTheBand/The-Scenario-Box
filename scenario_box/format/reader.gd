@@ -6,6 +6,7 @@ const DATA := ["json", "ogg", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
+const MOST_FOUND := 500
 const MOST_OGG := 20 * 1024 * 1024
 const MOST_PNG := 8 * 1024 * 1024
 const MOST_PIXELS := 4096
@@ -22,11 +23,17 @@ var texts := {}                     # language -> key -> text
 var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
 var sums := {}                      # every sum of the scenarios as a tree, once the checker has read them
-var found := []                     # what is wrong: {level, file, where, text, near}
+var found := []:                    # what is wrong: {level, file, where, text, near}
+	set(list):
+		found = list
+		_wrong_files = {}
 
+var _wrong_files := {}              # files with an error in `found`
+var _listed := 0                    # files and folders seen
+var _taken := 0                     # bytes of all .json files read
 var _seconds := {}                  # sound -> its length
-var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
-var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+$")
+var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*\\z")
+var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+\\z")
 var _token := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"|[{}\\[\\],:]")
 
 
@@ -44,6 +51,8 @@ func open(from: String) -> bool:
 	pieces = {}
 	texts = {}
 	files = {}
+	_listed = 0
+	_taken = 0
 	_seconds = {}
 	found = []
 	if not DirAccess.dir_exists_absolute(folder):
@@ -60,7 +69,9 @@ func open(from: String) -> bool:
 	language = texts.keys()[0] if not texts.is_empty() else "en"
 	for n in names_in(pack, "campaigns", "pack.json", []):
 		var c = _read("campaigns/%s.json" % n)
-		if c != null:
+		if c != null and c.get("missions") is Dictionary and c.missions.size() > limit("missions", 200):
+			say("error", "campaigns/%s.json" % n, "missions", "There are %d missions, at most %d." % [c.missions.size(), limit("missions", 200)])
+		elif c != null:
 			campaigns[n] = c
 	for n in names_in(pack, "scenarios", "pack.json", []):
 		var s = _read("scenarios/%s.json" % n)
@@ -68,17 +79,23 @@ func open(from: String) -> bool:
 			scenarios[n] = s
 	var named := names_in(pack, "pieces", "pack.json", []) if with_pieces else []
 	if named.size() > limit("pieces", 100):
-		say("warning", "pack.json", "pieces", "There are %d pieces, and only the first %d are read." % [named.size(), limit("pieces", 100)])
+		say("warning", "pack.json", "pieces", "There are more than %d pieces, and only the first %d are read." % [limit("pieces", 100), limit("pieces", 100)])
 	for n in named.slice(0, limit("pieces", 100)):
 		var p = _read("pieces/%s.json" % n)
 		if p != null:
 			pieces[n] = p
+	_taken = 0                  # dry runs are read one by one, later
 	return true
 
 
 func say(level: String, file: String, where: String, text: String, near := "") -> void:
-	if found.size() >= 500:
+	if found.is_empty():
+		_wrong_files = {}
+	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good.
+	if found.size() >= MOST_FOUND and (level != "error" or _wrong_files.has(file)):
 		return
+	if level == "error":
+		_wrong_files[file] = true
 	var f := {"level": level, "file": file, "where": where, "text": text}
 	if near != "":
 		f["near"] = near
@@ -112,8 +129,11 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	if not list is Array:
 		say("error", file, key, "This has to be a list.")
 		return []
+	var most := limit(key, 100)
+	if list.size() > most and key != "pieces":          # those are only for the editor, which says so itself
+		say("error", file, key, "There are %d %s, at most %d." % [list.size(), key, most])
 	var good := []
-	for n in list:
+	for n in list.slice(0, most + 1 if key == "pieces" else most):
 		if not is_name(n):
 			say("error", file, key, "%s isn't a name. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(n))
 		elif n in good:
@@ -159,7 +179,8 @@ static func _length_of(f: FileAccess) -> float:
 
 ## Width and height of a .png from its header, before anything is unpacked.
 func png_size(path: String) -> Vector2i:
-	var b := bytes(path) if has_file(path, "png") else PackedByteArray()
+	var f := FileAccess.open(folder.path_join(path), FileAccess.READ) if has_file(path, "png") else null
+	var b := f.get_buffer(24) if f != null else PackedByteArray()
 	if b.size() < 24 or b.slice(12, 16).get_string_from_ascii() != "IHDR":
 		return Vector2i.ZERO
 	var at := func(i: int) -> int: return b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]
@@ -185,8 +206,9 @@ func ready_steps(s: Dictionary) -> Dictionary:
 
 
 ## A scenario as the story engine takes it: with its people, remembered values and the length of every line.
-## Only for a scenario in which the checker found no errors.
-func for_play(scenario: String, campaign := "") -> Dictionary:
+## Only for a scenario in which the checker found no errors. `before` is what a campaign brings along from the missions
+## before: "remember" with its values, and "gone" with the people who died, each with "gone" or "replaced".
+func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 	if not scenarios.has(scenario):
 		return {}
 	var s: Dictionary = scenarios[scenario].duplicate(true)
@@ -197,11 +219,21 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	s["own_steps"] = ready_steps(s).duplicate(true).merged(s.get("own_steps", {}))
 	s["unit_types"] = unit_types(s)
 	s["sums"] = sums
+	s["levels"] = levels(s)
+	s["values"] = s.get("values", {}).merged({"difficulty": difficulty_value()}, true)
 	s.erase("desk")
 	s["remember"] = {}
 	for n in campaigns:
 		if n == campaign or (campaign == "" and _uses(campaigns[n], scenario)):
 			s["remember"].merge(campaigns[n].get("remember", {}).duplicate(true))
+	_without(s, before.get("gone", {}))
+	if s.has("briefing"):
+		var known := {}
+		for values in [s.get("values", {}), s["remember"]]:
+			for v in values:
+				known[v] = values[v].get("start")
+		known.merge(before.get("remember", {}), true)
+		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
 			line["seconds"] = line_seconds(line)
@@ -209,6 +241,57 @@ func for_play(scenario: String, campaign := "") -> Dictionary:
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
 	return s
+
+
+## Takes people out who died in an earlier mission. The engine counts them as dead, and a group of nobody else isn't there.
+static func _without(s: Dictionary, gone: Dictionary) -> void:
+	for p in s.people:
+		s.people[p].erase("gone")            # a file can't say so
+		if gone.has(p):
+			s.people[p]["gone"] = true
+	for g in s.get("groups", {}).values():
+		g.erase("left_out")
+		for p in g.get("people", []).filter(func(x): return gone.has(x) and s.people.has(x)):
+			g.people.erase(p)
+			if gone[p] == "replaced" and s.people[p].has("class"):
+				g["units"] = g.get("units", []) + ["%s:1" % s.people[p]["class"]]
+			elif s.people[p].has("class") and g.people.is_empty() and g.get("units", []).is_empty():
+				g["left_out"] = true
+
+
+## A question about one value, like the condition `value`, but asked outside of a battle: by the ways of a campaign and in briefings.
+static func fits(asked: Dictionary, values: Dictionary) -> bool:
+	var value = values.get(str(asked.get("value", "")))
+	if asked.has("equals"):
+		# A sum in a scenario gives 3, and the file says 3.0.
+		if [value, asked.equals].all(func(x): return x is float or x is int):
+			return is_equal_approx(value, asked.equals)
+		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
+	if asked.has("at_least") or asked.has("at_most"):
+		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):
+			return false
+		return (value is float or value is int) and value >= float(asked.get("at_least", -INF)) and value <= float(asked.get("at_most", INF))
+	return value is bool and value
+
+
+## How difficult a scenario can be, finished: level -> {"ours": {field: percent}, "theirs": {...}}. What the scenario
+## doesn't say about a level is as in words.json. Empty if there is only one level: because the scenario says so, or
+## because people lead both sides, where it would help one against the other.
+func levels(s: Dictionary) -> Dictionary:
+	var own = s.get("difficulty", {})
+	var led: int = s.sides.values().filter(func(x): return x is Dictionary and str(x.get("led_by")) == "players").size() if s.get("sides") is Dictionary else 0
+	if not own is Dictionary or led > 1:
+		return {}
+	var about: Dictionary = words_list.get("difficulty", {})
+	var out := {}
+	for level in about.get("levels", {}):
+		out[level] = own[level] if own.get(level) is Dictionary else about.usual.get(level, {})
+	return out
+
+
+## What every scenario has among its values without saying so.
+func difficulty_value() -> Dictionary:
+	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
 
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
@@ -314,6 +397,8 @@ func _list(inside: String, deep: int) -> void:
 	dir.include_hidden = true
 	for n in dir.get_directories():
 		var path := n if inside == "" else inside + "/" + n
+		if _one_too_many(path):
+			return
 		if dir.is_link(n):
 			say("error", path, "", "A pack may not hold links to other places.")
 		elif deep >= MOST_DEEP:
@@ -323,8 +408,7 @@ func _list(inside: String, deep: int) -> void:
 	for n in dir.get_files():
 		var path := n if inside == "" else inside + "/" + n
 		var kind := n.get_extension().to_lower()
-		if files.size() >= MOST_FILES:
-			say("error", path, "", "There are more than %d files." % MOST_FILES)
+		if _one_too_many(path):
 			return
 		if dir.is_link(n):
 			say("error", path, "", "A pack may not hold links to other places.")
@@ -344,10 +428,21 @@ func _list(inside: String, deep: int) -> void:
 				files[path] = size
 
 
+func _one_too_many(path: String) -> bool:
+	_listed += 1
+	if _listed == MOST_FILES + 1:
+		say("error", path, "", "There are more than %d files and folders." % MOST_FILES)
+	return _listed > MOST_FILES
+
+
 func _read(path: String):
 	if not files.has(path):
 		if not found.any(func(f): return f.file == path):
 			say("error", path, "", "This file is missing.")
+		return null
+	_taken += files[path]
+	if _taken > limit("pack_kb", 8192) * 1024:
+		say("error", path, "", "The .json files of this pack are too large together: more than %d KB." % limit("pack_kb", 8192))
 		return null
 	return parse(path, bytes(path).get_string_from_utf8())
 
@@ -358,11 +453,11 @@ func parse(path: String, text: String):
 	if text.strip_edges() == "":
 		say("error", path, "", "This file is empty, or not saved as UTF-8 text.")
 		return null
-	if not _nesting_is_fine(path, text):
-		return null
 	var json := JSON.new()
 	if json.parse(text) != OK:
 		say("error", path, "line %d" % (json.get_error_line() + 1), "This isn't valid JSON: %s" % json.get_error_message())
+		return null
+	if not _nesting_is_fine(path, text):         # only now: in a text without an end, looking for one from every quote would take hours
 		return null
 	if not json.data is Dictionary:
 		say("error", path, "", "The file has to begin with { and hold named entries.")
@@ -374,6 +469,9 @@ func parse(path: String, text: String):
 func _nesting_is_fine(path: String, text: String) -> bool:
 	var open := []          # for each level: null for a list, or its names so far
 	var before := ""
+	var line := 1
+	var counted := 0        # up to here
+	var twice := 0
 	for m in _token.search_all(text):
 		var t := m.get_string()
 		match t:
@@ -386,7 +484,12 @@ func _nesting_is_fine(path: String, text: String) -> bool:
 			":":
 				if before.begins_with("\"") and not open.is_empty() and open.back() is Dictionary:
 					if open.back().has(before):
-						say("error", path, "line %d" % (text.count("\n", 0, m.get_start()) + 1), "The entry %s is here twice, and only one of them would count." % before.left(60))
+						line += text.count("\n", counted, m.get_start()) if m.get_start() > counted else 0
+						counted = m.get_start()
+						say("error", path, "line %d" % line, "The entry %s is here twice, and only one of them would count." % before.left(60))
+						twice += 1
+						if twice == 20:
+							return true
 					open.back()[before] = true
 		if open.size() > 40:
 			say("error", path, "", "This is nested too deeply.")

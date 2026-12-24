@@ -1,0 +1,149 @@
+extends RefCounted
+## The saved dry runs of the open mission. Each says what the maker let happen and how it went then. After a change they are
+## played again behind the window, a little in every picture, and what no longer comes out the same turns up among the problems.
+## They lie in the pack's folder dry/, the same files that box.gd plays.
+
+var budget := 4               # thousandths of a second in a picture
+const MOST_MINUTES := 90.0
+
+var window: CanvasLayer
+var files: RefCounted:
+	get: return window.files
+
+## {name: plan}, as they fit the mission now: with a new name for a group they follow at once, and the files on saving.
+var plans := {}
+## {name: [what is wrong, ...]}. Without an entry it hasn't been played since the last change.
+var results := {}
+
+var _written := {}           # {name: text}, as the files are
+var _waiting := []
+var _reader: RefCounted
+var _run: RefCounted
+var _now := ""
+
+
+## Another mission is open.
+func begin() -> void:
+	stop()
+	results = {}
+	plans = files.dry_runs()
+	_written = {}
+	for n in plans if files.is_mine() else {}:
+		_written[n] = _text(plans[n])
+
+
+func stop() -> void:
+	if _run != null:
+		_run.finish()
+	_run = null
+	_reader = null
+	_waiting = []
+
+
+## The mission changed. They are played again once it has no mistakes.
+func start_again() -> void:
+	stop()
+	results = {}
+	if plans.is_empty():
+		return
+	var made: Dictionary = files.to_play(window.desk.edits.scenario)
+	if made.wrong.is_empty():
+		_reader = made.reader
+		_waiting = plans.keys()
+
+
+func is_busy() -> bool:
+	return _run != null or not _waiting.is_empty()
+
+
+## True when the last of them has just been played.
+func go_on() -> bool:
+	if not is_busy():
+		return false
+	var until := Time.get_ticks_msec() + budget
+	while Time.get_ticks_msec() < until:
+		if _run == null:
+			if _waiting.is_empty():
+				_reader = null
+				return true
+			_now = _waiting.pop_front()
+			var wrong := mistakes(plans[_now], _reader)
+			if not wrong.is_empty():
+				results[_now] = wrong
+				continue
+			_run = begin_run(_reader, plans[_now])
+		for i in 20:
+			if not _run.is_running():
+				results[_now] = _run.finish().wrong
+				_run = null
+				break
+			_run.step()
+	return false
+
+
+func mistakes(plan: Dictionary, reader: RefCounted) -> Array:
+	plan["scenario"] = files.check_name()
+	return window.scripts["story/dry_run.gd"].mistakes(plan, reader.scenarios, files.people())
+
+
+## `plan` has gone through `mistakes`. However long it says, it ends after MOST_MINUTES.
+func begin_run(reader: RefCounted, plan: Dictionary) -> RefCounted:
+	var run = window.scripts["story/dry_run.gd"].new()
+	var usual: Variant = reader.scenarios[files.check_name()].get("minutes", 30)
+	plan = plan.merged({"minutes": minf(MOST_MINUTES, float(plan.get("minutes", usual * 2)))}, true)
+	run.begin(window.scripts["story/engine.gd"].new(), reader.for_play(files.check_name()), plan, files.words_list, reader.words)
+	return run
+
+
+## The first thing that came out differently. What a trigger still waits for is told in words by the dry run itself.
+func in_words(wrong: Array) -> String:
+	return window.named(str(wrong[0]).get_slice(" Missing: ", 0))
+
+
+## For the list of problems.
+func problems() -> Array:
+	var out := []
+	for n in results:
+		if not results[n].is_empty():
+			out.append({"level": "warning", "text": in_words(results[n]), "test": n})
+	return out
+
+
+func is_free(called: String) -> bool:
+	return called != "" and not plans.has(called)
+
+
+## Keeps a plan as a test. It goes into the file at once if the mission has one, and otherwise when that is saved.
+func keep(called: String, plan: Dictionary) -> void:
+	plans[called] = plan.duplicate(true)
+	results[called] = []
+	if files.save_dry_run(called, plans[called]):
+		_written[called] = _text(plans[called])
+
+
+func drop(called: String) -> void:
+	plans.erase(called)
+	results.erase(called)
+	_waiting.erase(called)
+	if _now == called and _run != null:
+		_run.finish()
+		_run = null
+	if _written.has(called):
+		files.drop_dry_run(called)
+		_written.erase(called)
+
+
+func renamed(part: String, from: String, to: String) -> void:
+	for n in plans:
+		plans[n] = window.desk.edits.mentions.renamed_in_dry_run(plans[n], part, from, to)
+
+
+## The mission was written, so what changed in the tests is as well.
+func save() -> void:
+	for n in plans:
+		if _written.get(n) != _text(plans[n]) and files.save_dry_run(n, plans[n]):
+			_written[n] = _text(plans[n])
+
+
+static func _text(plan: Dictionary) -> String:
+	return JSON.stringify(plan, "", true)

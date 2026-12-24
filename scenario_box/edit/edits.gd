@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Ids that are new, different or gone. `entry(id)` is null for those that are gone. Other parts are named by their way: "map.code".
 signal changed(ids: Array)
+## Something goes by another name, also when that is undone or done again. For files beside the scenario that name it.
+signal renamed(part: String, from: String, to: String)
 
 const MOST_STEPS := 200
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
@@ -144,6 +146,7 @@ func rename(id: String, name: String) -> String:
 	_put(id, null)
 	_put(to, e, index)
 	_rename_on_desk(id, to)
+	_note_name(parts[0], parts[1], name)
 	others.erase(id)
 	_step_over([id, to] + others)
 	return to
@@ -179,6 +182,7 @@ func _rename_list(old: String, name: String) -> String:
 	var index: int = lists.keys().find(old)
 	_put_at(["lists", old], null)
 	_put_at(["lists", name], groups, index)
+	_note_name("lists", old, name)
 	_step_over(["lists." + old, "lists." + name] + others)
 	return "lists." + name
 
@@ -514,7 +518,7 @@ func finish() -> void:
 		return
 	_count += 1
 	_done.append({"id": _count, "text": step.text if step.text != "" else _open_text, "touched": step.touched, "orders": step.orders,
-		"by": step.get("by", "maker"), "request": step.get("request", 0)})
+		"by": step.get("by", "maker"), "request": step.get("request", 0)}.merged({"names": step.names} if step.has("names") else {}))
 	if _done.size() > MOST_STEPS:
 		_base = _done.pop_front().id
 	_undone = []
@@ -551,6 +555,8 @@ func redo() -> Array:
 		_set_at(t.path, _own_copy(t.now), t.has)
 	for o in step.orders:
 		_in_order(o.path, o.now)
+	for n in step.get("names", []):
+		renamed.emit(n[0], n[1], n[2])
 	_done.append(step)
 	changed.emit(_ids_of(step))
 	return _ids_of(step)
@@ -609,6 +615,9 @@ func take_back(id: int) -> Dictionary:
 		_put_at(t.path, _own_copy(t.was), index)
 		_set_at(t.path, _own_copy(t.was), t.had)
 	var ids := _ids_of(_open)
+	if kept.is_empty():
+		for n in _backwards(step.get("names", [])):
+			_note_name(n[0], n[2], n[1])
 	finish()
 	if ids.is_empty():
 		return _no("All of it was changed again since, so nothing was taken back.", {"ids": [], "kept": kept})
@@ -853,6 +862,21 @@ func _go_back(step: Dictionary) -> void:
 		for o in step.orders:
 			if int(o.before) == i:
 				_in_order(o.path, o.was)
+	for n in _backwards(step.get("names", [])):
+		renamed.emit(n[0], n[2], n[1])
+
+
+static func _backwards(list: Array) -> Array:
+	var out := list.duplicate()
+	out.reverse()
+	return out
+
+
+func _note_name(part: String, from: String, to: String) -> void:
+	if not _open.has("names"):
+		_open["names"] = []
+	_open.names.append([part, from, to])
+	renamed.emit(part, from, to)
 
 
 func _get_at(path: Array):

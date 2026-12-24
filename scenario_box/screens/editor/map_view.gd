@@ -20,7 +20,7 @@ var map_data: RefCounted
 var survey := {}
 ## Half the width of the map in metres. 0: not known yet.
 var half := 0.0
-## Called without anything, gives [[id, layer, entry], ...] from bottom to top, only what is to be seen.
+## Called without anything, gives [[id, layer, entry], ...] from bottom to top, only what is to be seen. "ghost" as a fourth makes it pale.
 var things: Callable
 ## id -> true
 var chosen := {}
@@ -127,6 +127,15 @@ func refresh() -> void:
 			sheet.queue_redraw()
 
 
+## Only the groups and areas have moved.
+func refresh_mission() -> void:
+	if _mission != null and _mission.position == Vector2.ZERO:
+		_mission.queue_redraw()
+		_over.queue_redraw()
+	else:
+		refresh()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()
@@ -185,7 +194,7 @@ func _draw_things(mission: bool) -> void:
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 	if chosen.has(thing[0]):
 		symbols.glow(on, thing[1], thing[2], to)
-	symbols.draw(on, thing[1], thing[2], to)
+	symbols.draw(on, thing[1], thing[2], to, thing[3] if thing.size() > 3 else "")
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:

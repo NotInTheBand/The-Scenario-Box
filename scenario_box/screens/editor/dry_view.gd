@@ -1,0 +1,1010 @@
+extends Control
+## The dry run: the mission's triggers play on the map, and the maker says who falls, who is noticed and what players answer.
+## Nobody fights. This is the part under the map, with the buttons and the line of time. `side` is what stands on the right.
+##
+## Whatever the maker lets happen goes into `plan`, the same plan that dry/<name>.json holds. So every way back is the same:
+## the run begins anew and is played up to that time, and it comes out the same each time.
+
+const BUDGET := 12           # thousandths of a second in a picture
+const SPEEDS := [1, 4, 16]
+const REACTS := 1.5          # seconds until a trigger has surely heard of something
+const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
+const MOST_ROWS := 120
+const MOST_WAITING := 8
+
+var window: CanvasLayer
+var look: RefCounted:
+	get: return window.look
+var parts: RefCounted:
+	get: return window.parts
+var mission: RefCounted:
+	get: return window.mission
+
+var side: Control
+var on := false
+var plan := {}
+var run: RefCounted
+var playing := false
+var speed := 4
+## The saved test that is being looked at.
+var test := ""
+
+var _reader: RefCounted
+var _owed := 0.0
+var _goal := -1.0            # it is played up to this time as fast as it goes
+var _next_from := -1         # until something is seen that comes after this one
+var _ended := false
+var _late := false           # the mission has changed since
+var _tracks := {}
+var _tracked := 0.0
+var _rows := []              # {t, title, id, you, lines}
+var _read_to := 0
+var _question := {}
+var _choices := []           # of the question asked last
+var _left_open := {}         # talks that nobody shall answer
+var _fell := {}              # group -> how many were lost, for the names on the map
+var _waiting_known := -9.0
+var _asked := []             # [left end of a label, ...] while the line is drawn
+
+var _start: Button
+var _play: Button
+var _next: Button
+var _speed: Control
+var _clock: Label
+var _let: Array[Button] = []
+var _time: Control
+var _foot: HBoxContainer
+var _note: Label
+var _happened: VBoxContainer
+var _scroll: ScrollContainer
+var _ask_box: VBoxContainer
+var _still: VBoxContainer
+var _drag := false
+var _moved := 0.0
+
+
+func _say(key: String, values := {}) -> String:
+	return look.say("map.dry." + key, values)
+
+
+func setup() -> void:
+	custom_minimum_size.y = 196
+	var back: PanelContainer = parts.sheet("top")
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	var all: VBoxContainer = look.column(4)
+	back.add_child(parts.padded(all, 14, 10, 14, 8))
+	var row: HBoxContainer = look.row(8)
+	all.add_child(row)
+	_start = parts.button(_say("start"), to_start, "", _say("start_tip"))
+	_play = parts.button(_say("play"), func() -> void: play(not playing), "", _say("play_tip"))
+	_play.custom_minimum_size.x = 72
+	_next = parts.button(_say("next"), next, "", _say("next_tip"))
+	for b in [_start, _play, _next]:
+		row.add_child(b)
+	_speed = parts.choice(SPEEDS.map(func(n: int) -> Array: return [n, "%d×" % n]), speed, func(n: int) -> void: speed = n, true)
+	row.add_child(_speed)
+	_clock = look.label("0:00", 20, look.INK, 640)
+	_clock.custom_minimum_size.x = 76
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(_clock)
+	var room: Control = look.gap()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(room)
+	var label: Label = look.label(_say("let"), 14, look.SOFT)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	for one in ["notice", "lose", "person", "more"]:
+		var b: Button = parts.button(_say("let_" + one), Callable())
+		b.pressed.connect(func() -> void: _offer(one, b.get_global_rect()))
+		row.add_child(b)
+		_let.append(b)
+	_time = Control.new()
+	_time.custom_minimum_size.y = 92
+	_time.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_time.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_time.draw.connect(_draw_time)
+	_time.gui_input.connect(_time_input)
+	all.add_child(_time)
+	_foot = look.row(8)
+	all.add_child(_foot)
+
+	side = look.column(0)
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.visible = false
+	_ask_box = look.column(6)
+	side.add_child(_ask_box)
+	side.add_child(parts.padded(look.heading(_say("happened"), look.SOFT), 16, 14, 16, 6))
+	_happened = look.column(2)
+	_scroll = parts.scroll(parts.padded(_happened, 8, 0, 6, 8))
+	side.add_child(_scroll)
+	side.add_child(look.rule())
+	side.add_child(parts.padded(look.heading(_say("waiting"), look.SOFT), 16, 12, 16, 6))
+	_still = look.column(8)
+	var below: ScrollContainer = parts.scroll(parts.padded(_still, 16, 0, 12, 10))
+	below.size_flags_vertical = Control.SIZE_FILL
+	below.custom_minimum_size.y = 230
+	side.add_child(below)
+
+
+# --- Beginning and ending ------------------------------------------------------------------------
+
+## False if the mission has a mistake, so that nothing can be played.
+func open(with := {}, called := "") -> bool:
+	plan = {"travel": "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(with.duplicate(true), true)
+	test = called
+	_left_open = {}
+	for talk in mission.all_of("talks"):
+		if called != "" and not plan.answers.has(talk):
+			_left_open[talk] = true
+	_reader = null
+	if not _take_mission():
+		return false
+	on = true
+	visible = true
+	side.visible = true
+	_begin(0.0)
+	return true
+
+
+func close() -> void:
+	on = false
+	visible = false
+	side.visible = false
+	play(false)
+	if run != null:
+		run.finish()
+	run = null
+	_reader = null
+	_rows = []
+	_tracks = {}
+
+
+func _take_mission() -> bool:
+	var made: Dictionary = window.files.to_play(window.desk.edits.scenario)
+	if not made.wrong.is_empty():
+		return false
+	_reader = made.reader
+	# What was planned for somebody who is gone now can't happen any more.
+	var all: Array = plan.then
+	plan.then = []
+	var expect: Variant = plan.get("expect")
+	plan.erase("expect")
+	for x in all:
+		plan.then.append(x)
+		if not window.tests.mistakes(plan, _reader).is_empty():
+			plan.then.pop_back()
+	if not window.tests.mistakes(plan, _reader).is_empty():
+		for key in ["answers", "chosen", "seats"]:
+			var had: Variant = plan.get(key)
+			plan[key] = {}
+			for n in had if had is Dictionary else {}:
+				plan[key][n] = had[n]
+				if not window.tests.mistakes(plan, _reader).is_empty():
+					plan[key].erase(n)
+	if expect != null:
+		plan["expect"] = expect
+		if not window.tests.mistakes(plan, _reader).is_empty():
+			plan.erase("expect")
+	return true
+
+
+## The mission has another name for somebody, or changed otherwise.
+func renamed(part: String, from: String, to: String) -> void:
+	if on:
+		plan = window.desk.edits.mentions.renamed_in_dry_run(plan, part, from, to)
+
+
+func changed() -> void:
+	_late = on
+
+
+func _begin(up_to: float) -> void:
+	if run != null:
+		run.finish()
+	run = window.tests.begin_run(_reader, plan)
+	_ended = false
+	_goal = up_to
+	_next_from = -1
+	_owed = 0.0
+	_tracks = {}
+	_tracked = 0.0
+	_rows = []
+	_read_to = 0
+	_question = {}
+	_waiting_known = -9.0
+	_step()
+	_fill()
+
+
+# --- Time ----------------------------------------------------------------------------------------
+
+func play(now: bool) -> void:
+	playing = now and on and not _ended
+	_play.text = _say("pause" if playing else "play")
+	if playing:
+		_next_from = -1
+
+
+func to_start() -> void:
+	play(false)
+	_begin(0.0)
+
+
+## On to the next thing that is seen.
+func next() -> void:
+	if _ended or run == null:
+		return
+	play(false)
+	_goal = -1.0
+	_next_from = run.seen.size()
+
+
+func go_to(t: float) -> void:
+	play(false)
+	_next_from = -1
+	t = maxf(0.0, t)
+	if t < run.t:
+		_begin(t)
+	else:
+		_goal = t
+
+
+func is_working() -> bool:
+	return _goal >= 0.0 or _next_from >= 0
+
+
+func go_on(seconds: float) -> void:
+	if not on:
+		return
+	if _late and not window.hands_busy():
+		_late = false
+		var t: float = run.t if _goal < 0.0 else maxf(run.t, _goal)
+		if _take_mission():
+			_begin(t)
+		else:
+			play(false)
+			window.toast(_say("broken"), 7.0)
+	if _ended or not is_working() and not playing:
+		return
+	var until := Time.get_ticks_msec() + BUDGET
+	_owed = minf(_owed + seconds * speed, 2.0 * speed) if playing else 0.0
+	while Time.get_ticks_msec() < until and not _ended:
+		if _goal >= 0.0:
+			if run.t >= _goal - 0.05:
+				_goal = -1.0
+				break
+			_step()
+		elif _next_from >= 0:
+			_step()
+			if run.seen.size() > _next_from:
+				_next_from = -1
+				break
+		elif _owed >= run.STEP and playing:
+			_owed -= run.STEP
+			_step()
+		else:
+			break
+	_fill()
+
+
+func _step() -> void:
+	if not run.is_running():
+		_ended = true
+		_goal = -1.0
+		_next_from = -1
+		play(false)
+		return
+	run.step()
+	if run.t - _tracked >= TRACK_EVERY:
+		_tracked = run.t
+		for n in run.groups:
+			_track(n)
+	while _read_to < run.seen.size():
+		_take(run.seen[_read_to])
+		_read_to += 1
+
+
+func _track(n: String) -> void:
+	if not run.groups[n].at is Array or run.groups[n].at[0] > 1e5:
+		return
+	var p := Vector2(run.groups[n].at[0], run.groups[n].at[1])
+	if not _tracks.has(n):
+		_tracks[n] = PackedVector2Array([p])
+	elif _tracks[n][-1].distance_to(p) > 2.0 and _tracks[n].size() < 2000:
+		_tracks[n].append(p)
+
+
+# --- What happened, in words ---------------------------------------------------------------------
+
+func _take(what: Dictionary) -> void:
+	if what.has("runs"):
+		_rows.append({"t": what.t, "id": "events." + what.runs, "title": mission.title("events." + what.runs), "lines": []})
+		return
+	if what.has("you"):
+		_rows.append({"t": what.t, "you": what.you, "title": _say("you", {"what": told(what.you)}), "lines": []})
+		return
+	if what.has("ask") and what.answer == null and not _left_open.has(what.talk) and _goal < 0.0:
+		_question = what
+		play(false)
+	var text := _line(what)
+	if text == "":
+		return
+	if _rows.is_empty() or what.t - _rows[-1].t > 1.0 or _rows[-1].has("end"):
+		_rows.append({"t": what.t, "title": "", "lines": []})
+	_rows[-1].lines.append(text)
+	if what.has("end"):
+		_rows[-1]["end"] = true
+
+
+func _line(what: Dictionary) -> String:
+	if what.get("dropped") == false or _is_own_accord(what):
+		return ""
+	var tell: RefCounted = window.tell
+	if what.has("line"):
+		return "%s: “%s”" % [what.by, what.line]
+	if what.has("card"):
+		return "“%s”" % what.card
+	if what.has("ask"):
+		_choices = what.choices
+		return _say("asks", {"text": what.ask})
+	if what.has("answered"):
+		return _say("answered", {"what": _choices[what.answered - 1] if what.answered <= _choices.size() else str(what.answered)})
+	if what.has("goal"):
+		var key := "goal_" + str(what.state)
+		return _say(key, {"goal": mission.title("goals." + what.goal)}) if look.words.has("map.dry." + key) else ""
+	if what.has("order"):
+		var step := {"order": what.order.group, "do": what.order["do"]}
+		for key in ["place", "along", "vehicle"]:
+			if what.order.has(key):
+				step[key] = what.order[key]
+		return _as_sentence(tell.plain(tell.step(step, "")))
+	if what.has("does"):
+		return _as_sentence(tell.plain(tell.step(what.does, "")))
+	if what.has("fell"):
+		return _say("dies" if what.dead else "is_wounded", {"who": mission.shown("who", what.fell)})
+	if what.has("learned"):
+		return _say({"seen": "sees", "heard": "hears", "no": "forgets"}[what.how], {"who": mission.shown("who", what.learned), "what": mission.shown("who", what.what)})
+	if what.has("protected"):
+		return _say("protected", {"who": mission.shown("who", what.protected)})
+	if what.has("away"):
+		return _say("away", {"who": mission.shown("who", what.away)})
+	if what.has("trouble"):
+		return window.named(what.trouble)
+	if what.has("end"):
+		var text := _say("ends", {"how": mission.shown("ending", what.end)})
+		if what.winner != null:
+			text = _say("ends_for", {"how": mission.shown("ending", what.end), "side": mission.shown("side", what.winner)})
+		return text + (" " + what.why if what.why != "" else "")
+	return window.named(str(what.get("text", "")).trim_prefix("(").trim_suffix(")"))
+
+
+# Whoever leads a group is said again whenever it comes onto the field. Only what a trigger changed is worth a line.
+func _is_own_accord(what: Dictionary) -> bool:
+	if not what.has("does") or not what.does.has("owner"):
+		return false
+	return _rows.is_empty() or not _rows[-1].has("id") or not JSON.stringify(mission.entry(_rows[-1].id)).contains("\"owner\":")
+
+
+static func _as_sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+## One line of a plan in words: "the Patrol falls".
+func told(x: Dictionary) -> String:
+	for word in ["kill", "put", "die", "wound", "capture", "notice", "shoot_at"]:
+		if x.has(word):
+			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", ""))}
+			var key: String = word
+			if word == "kill" and int(x.get("leave", 0)) > 0:
+				key = "leave"
+			elif word == "notice":
+				key = {"no": "forget", "heard": "hear"}.get(x.get("how", "seen"), "notice")
+			return _say("you_" + key, with)
+	return ""
+
+
+# --- What the maker lets happen ------------------------------------------------------------------
+
+## It happens now, and the plan has it for the next time.
+func let(x: Dictionary) -> void:
+	if run == null or _ended:
+		return
+	var at := ceili(run.t - 0.001)
+	x["at"] = "%d:%02d" % [at / 60, at % 60]
+	plan.then.append(x)
+	run.add(x)
+	var went_on := playing
+	_goal = at + REACTS
+	play(went_on)
+
+
+func forget(x: Dictionary) -> void:
+	plan.then.erase(x)
+	_begin(run.t)
+
+
+func answer(number: int) -> void:
+	var talk: String = _question.talk
+	if number > 0:
+		plan.answers[talk] = number
+	else:
+		_left_open[talk] = true
+	_question = {}
+	_begin(run.t)
+
+
+## The groups that are on the field: [[name, title, small words], ...].
+func _there(without := "") -> Array:
+	var out := []
+	for n in run.groups:
+		if n != without and run.groups[n].men + run.groups[n].vehicles > 0 and mission.entry("groups." + n) != null:
+			out.append([n, mission.title("groups." + n), "%d" % _count(n), mission.title("sides." + str(mission.side_of("groups." + n)))])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3] if a[3] != b[3] else a[1] < b[1])
+	return out
+
+
+func _count(n: String) -> int:
+	var g: Dictionary = run.groups[n]
+	return g.vehicles if run.s.groups[n].get("counted_in") == "vehicles" else g.men
+
+
+func _at_start(n: String) -> int:
+	var g: Dictionary = run.groups[n]
+	return g.vehicles_at_start if run.s.groups[n].get("counted_in") == "vehicles" else g.men_at_start
+
+
+func _choose(near: Rect2, all: Array, done: Callable) -> void:
+	play(false)
+	if all.is_empty():
+		window.toast(_say("nobody"))
+		return
+	# One list opens out of another, so the first has to be gone.
+	(func() -> void: window.blank.choose_from(near, all, look.say("map.list.search"), done)).call_deferred()
+
+
+func _offer(what: String, near: Rect2) -> void:
+	if _ended or run == null:
+		return
+	match what:
+		"notice":
+			_choose(near, _there(), func(n: String) -> void: _choose_noticed(near, n))
+		"lose":
+			_choose(near, _there(), func(n: String) -> void: _choose(near, _losses(n), let))
+		"person":
+			var all := []
+			for n in run.s.get("people", {}):
+				if run.person(n) in ["well", "wounded"]:
+					all.append([n, mission.shown("person", n), mission.about("people." + n) if mission.entry("people." + n) != null else ""])
+			_choose(near, all, func(n: String) -> void: _choose(near, _fates(n), let))
+		"more":
+			_choose(near, _there(), func(n: String) -> void: open_group(near, n))
+
+
+func _losses(n: String) -> Array:
+	var now := _count(n)
+	var out := [[{"kill": n}, _say("lose_all"), "", mission.title("groups." + n)]]
+	for leave in [ceili(now * 0.75), ceili(now * 0.5), ceili(now * 0.25), 1]:
+		if leave > 0 and leave < now and not out.any(func(one: Array) -> bool: return one[0].get("leave") == leave):
+			out.append([{"kill": n, "leave": leave}, _say("lose_to", {"count": leave, "of": now}), "", mission.title("groups." + n)])
+	return out
+
+
+func _fates(n: String) -> Array:
+	var who: String = mission.shown("person", n)
+	var out := [[{"die": n}, _say("fate_die"), "", who]]
+	if run.person(n) == "well":
+		out.append_array([[{"wound": n}, _say("fate_wound"), "", who], [{"capture": n}, _say("fate_capture"), "", who], [{"shoot_at": n, "for": "0:10"}, _say("fate_shoot_at"), "", who]])
+	return out
+
+
+func _choose_noticed(near: Rect2, n: String) -> void:
+	var mine: String = str(mission.side_of("groups." + n))
+	var others := _there(n)
+	others.sort_custom(func(a: Array, b: Array) -> bool: return _is_with(a[0], mine) < _is_with(b[0], mine))
+	_choose(near, others.map(func(one: Array) -> Array: return [one[0], _say("notices_whom", {"what": one[1]}), "", _say("notices", {"who": mission.title("groups." + n)})]),
+		func(what: String) -> void: let({"notice": n, "what": what}))
+
+
+func _is_with(n: String, a_side: String) -> int:
+	return int(str(mission.side_of("groups." + n)) == a_side)
+
+
+## Everything that can happen to one group.
+func open_group(near: Rect2, n: String) -> void:
+	if run == null or _ended or not run.groups.has(n) or _count(n) == 0:
+		return
+	var who: String = mission.title("groups." + n)
+	var all := _losses(n)
+	all.append(["notices", _say("group_notices"), "", who])
+	all.append(["noticed", _say("group_noticed"), "", who])
+	all.append(["forget", _say("group_forgets"), "", who])
+	all.append([{"shoot_at": n, "for": "0:10"}, _say("fate_shoot_at"), "", who])
+	all.append([{"capture": n}, _say("fate_capture"), "", who])
+	all.append(["put", _say("group_put"), "", who])
+	for person in run.s.groups[n].get("people", []):
+		if run.person(person) == "well":
+			all.append_array(_fates(person))
+	_choose(near, all, _choose_more.bind(near, n))
+
+
+func _choose_more(x: Variant, near: Rect2, n: String) -> void:
+	if x is Dictionary:
+		let(x)
+	elif x == "notices":
+		_choose_noticed(near, n)
+	elif x == "noticed":
+		_choose(near, _there(n), func(by: String) -> void: let({"notice": by, "what": n}))
+	elif x == "forget":
+		_choose(near, _there(n), func(what: String) -> void: let({"notice": n, "what": what, "how": "no"}))
+	elif x == "put":
+		var places: Array = mission.ids("areas").map(func(id: String) -> Array: return [mission.name_of(id), mission.title(id), ""])
+		_choose(near, places, func(place: String) -> void: let({"put": n, "place": place}))
+
+
+# --- On the map ----------------------------------------------------------------------------------
+
+## What `map_view.gd` draws instead of the plan: every group where it is now.
+func things(usual: Array) -> Array:
+	var out: Array = usual.filter(func(thing: Array) -> bool: return thing[1] != "groups")
+	var crowd := {}
+	for id in mission.ids("groups"):
+		var n: String = mission.name_of(id)
+		var e: Dictionary = mission.drawn(id)
+		var there: bool = run != null and run.groups.has(n)
+		if there:
+			var at: Array = run._where(n)
+			if at[0] > 1e5 or run.groups[n]["in"] != "":
+				continue
+			e["at"] = at.duplicate()
+			e["waits"] = false
+			e.erase("facing")
+		elif not e.has("at") or not e.waits or run != null and _tracks.has(n):
+			continue
+		var spot := Vector2i(Vector2(e.at[0], e.at[1]) / 3.0)
+		e["slot"] = crowd.get(spot, 0)
+		crowd[spot] = e.slot + 1
+		out.append([id, "groups", e, "ghost" if not there or _count(n) == 0 else ""])
+	return out
+
+
+func name_of(id: String, usual: String) -> String:
+	var n: String = mission.name_of(id)
+	if mission.part_of(id) == "groups" and run != null and run.groups.has(n) and _count(n) < _at_start(n):
+		return _say("left", {"who": usual, "count": _count(n)})
+	return usual
+
+
+func draw_ways(sheet: Control) -> void:
+	if run == null:
+		return
+	var view: Control = window.view
+	var to: Transform2D = view.put()
+	for n in _tracks:
+		var line: PackedVector2Array = to * _tracks[n]
+		var colour: Color = window.symbols.side_colour(mission.side_of("groups." + n))
+		var left := 0.0
+		for i in line.size() - 1:
+			var long := line[i].distance_to(line[i + 1])
+			while left < long:
+				sheet.draw_circle(line[i].move_toward(line[i + 1], left), 1.9, Color(colour, 0.8), true, -1, true)
+				left += 8.0
+			left -= long
+	var ways: Dictionary = run.ways()
+	for n in ways:
+		var line := PackedVector2Array()
+		for p in ways[n]:
+			line.append(to * Vector2(p[0], p[1]))
+		if line.size() < 2 or line[0].distance_to(line[-1]) < 30.0 and line.size() == 2:
+			continue
+		var colour: Color = window.symbols.side_colour(mission.side_of("groups." + n))
+		line[0] = line[0].move_toward(line[1], 24.0)
+		sheet.draw_polyline(line, colour, 2.4, true)
+		if line[-2].distance_to(line[-1]) > 1.0:
+			window.symbols.head(sheet, line[-1], line[-2].direction_to(line[-1]), colour, 13.0)
+
+
+## The mouse on the map: it is moved, made larger, and a click on a group asks what happens to it.
+func map_input(event: InputEvent) -> bool:
+	var view: Control = window.view
+	if event is InputEventMouseMotion and _drag:
+		_moved += event.relative.length()
+		if _moved > 4.0:
+			view.pan(event.relative)
+		return true
+	if not event is InputEventMouseButton:
+		return false
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if event.pressed:
+				view.zoom_by(1.18 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.18, event.position)
+			return true
+		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
+			if event.pressed:
+				_drag = true
+				_moved = 0.0
+				return true
+			var was_click := _drag and _moved <= 4.0
+			_drag = false
+			if was_click and event.button_index != MOUSE_BUTTON_MIDDLE:
+				var n := group_at(event.position)
+				if n != "":
+					open_group(Rect2(view.global_position + event.position - Vector2(10, 10), Vector2(20, 20)), n)
+			return true
+	return false
+
+
+func group_at(at: Vector2) -> String:
+	var all := things([])
+	all.reverse()
+	for thing in all:
+		var box: Rect2 = window.symbols.group_box(thing[2], window.view.zoom)
+		box.position += window.view.to_screen(Vector2(thing[2].at[0], thing[2].at[1]))
+		if box.grow(4.0).has_point(at) and thing[3] == "":
+			return mission.name_of(thing[0])
+	return ""
+
+
+func key(event: InputEventKey) -> bool:
+	match event.keycode:
+		KEY_SPACE: play(not playing)
+		KEY_RIGHT: next()
+		KEY_HOME: to_start()
+		KEY_F: window.view.fit(window.view.whole(), 24.0)
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD: window.view.zoom_by(1.3, window.view.size * 0.5)
+		KEY_MINUS, KEY_KP_SUBTRACT: window.view.zoom_by(1.0 / 1.3, window.view.size * 0.5)
+		_: return false
+	return true
+
+
+# --- The line of time ----------------------------------------------------------------------------
+
+func _span() -> float:
+	var most := maxf(300.0, run.t * 1.15) if run != null else 300.0
+	for x in plan.then:
+		most = maxf(most, _seconds(x.at) * 1.1)
+	return most
+
+
+static func _seconds(text: String) -> float:
+	return int(text.get_slice(":", 0)) * 60.0 + int(text.get_slice(":", 1))
+
+
+func _x_of(t: float) -> float:
+	return 8.0 + (_time.size.x - 16.0) * t / _span()
+
+
+func _draw_time() -> void:
+	if run == null:
+		return
+	var font: Font = look.font(480)
+	var y := 42.0
+	var now := _x_of(run.t)
+	_time.draw_line(Vector2(8, y), Vector2(_time.size.x - 8, y), Color(1, 1, 1, 0.16), 2.0)
+	_time.draw_line(Vector2(8, y), Vector2(now, y), look.GOLD, 2.0)
+	var every := 60.0
+	while _x_of(every) - _x_of(0.0) < 64.0:
+		every *= 2.0 if every < 100.0 else 2.5
+	var t := 0.0
+	while t <= _span():
+		_time.draw_line(Vector2(_x_of(t), y - 3), Vector2(_x_of(t), y + 3), Color(1, 1, 1, 0.25), 1.0)
+		if _x_of(t) < _time.size.x - 36.0:
+			_time.draw_string(font, Vector2(_x_of(t), 88), look.clock(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, look.FAINT)
+		t += every
+	var above := -99.0
+	for x in plan.then:
+		var at := _seconds(x.at)
+		var to_come: bool = at > run.t
+		_time.draw_circle(Vector2(_x_of(at), y), 5.0, Color(look.SOFT, 0.45 if to_come else 1.0), true, -1, true)
+		if _x_of(at) > above:
+			above = _write_time(font, Vector2(_x_of(at), 24), told(x), Color(look.SOFT, 0.6 if to_come else 1.0))
+	var below := -99.0
+	for row in _rows:
+		if row.has("id"):
+			_time.draw_circle(Vector2(_x_of(row.t), y), 5.0, look.GOLD, true, -1, true)
+			if _x_of(row.t) > below:
+				below = _write_time(font, Vector2(_x_of(row.t), 64), row.title, look.INK)
+	_time.draw_line(Vector2(now, 4), Vector2(now, 72), look.WARN, 2.0)
+
+
+# Gives where the next one may begin.
+func _write_time(font: Font, at: Vector2, text: String, colour: Color) -> float:
+	var wide := minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 190.0)
+	at.x = clampf(at.x - 5.0, 4.0, _time.size.x - wide - 4.0)
+	_time.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 13, colour)
+	return at.x + wide + 14.0
+
+
+func _time_input(event: InputEvent) -> void:
+	if run != null and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		go_to(floorf((event.position.x - 8.0) / maxf(1.0, _time.size.x - 16.0) * _span()))
+
+
+# --- Filling the sides ---------------------------------------------------------------------------
+
+var _drawn := []
+
+func _fill() -> void:
+	if run == null:
+		return
+	_clock.text = look.clock(run.t)
+	_next.disabled = _ended
+	for b in _let:
+		b.disabled = _ended
+	_play.disabled = _ended
+	_time.queue_redraw()
+	window.view.refresh_mission()
+	var last: int = _rows[-1].lines.size() if not _rows.is_empty() else 0
+	var now := [_rows.size(), last, _ended, _question.is_empty(), run.get_instance_id(), is_working()]
+	if now != _drawn:
+		_drawn = now
+		_fill_rows()
+		_fill_question()
+		_fill_foot()
+		_fill_waiting()
+	elif run.t - _waiting_known > 1.0 and not is_working():
+		_fill_waiting()
+
+
+func _fill_rows() -> void:
+	parts.clear(_happened)
+	if _rows.size() > MOST_ROWS:
+		_happened.add_child(parts.padded(look.label(_say("earlier", {"count": _rows.size() - MOST_ROWS}), 13, look.FAINT), 8, 4))
+	for row in _rows.slice(-MOST_ROWS):
+		_happened.add_child(_row(row, is_same(row, _rows[-1])))
+	if _rows.is_empty():
+		_happened.add_child(parts.padded(look.paragraph(_say("nothing_yet"), 3, 13, look.FAINT), 8, 4))
+	_to_last.call_deferred()
+
+
+func _to_last() -> void:
+	if is_instance_valid(_scroll):
+		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+
+
+func _row(row: Dictionary, is_last: bool) -> Control:
+	var box := PanelContainer.new()
+	var usual: StyleBoxFlat = look.box(Color(look.WARN, 0.08) if is_last else Color.TRANSPARENT, 8, 6)
+	if is_last:
+		usual.set_border_width_all(1)
+		usual.border_color = Color(look.WARN, 0.7)
+	box.add_theme_stylebox_override("panel", usual)
+	var inside: HBoxContainer = look.row(8)
+	box.add_child(inside)
+	var clock: Label = look.label(look.clock(row.t), 13, look.FAINT)
+	clock.custom_minimum_size.x = 40
+	clock.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inside.add_child(clock)
+	var words: VBoxContainer = look.column(1)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.add_child(words)
+	if row.title != "":
+		words.add_child(_words(row.title, look.SOFT if row.has("you") else look.INK, 480 if row.has("you") else 640))
+	for text in row.lines.slice(0, 30):
+		words.add_child(_words(text, look.INK if row.has("end") else look.SOFT, 640 if row.has("end") else 450))
+	if row.has("you"):
+		var away: Button = parts.button("", forget.bind(row.you), "cross", _say("forget"))
+		away.custom_minimum_size = Vector2(26, 24)
+		away.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		inside.add_child(away)
+	elif row.has("id"):
+		box.tooltip_text = _say("open_trigger")
+		box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		box.gui_input.connect(_open_on_click.bind(row.id))
+	return box
+
+
+func _words(text: String, colour: Color, weight: int) -> Label:
+	var made: Label = look.paragraph(text, 6, 14, colour, weight)
+	made.custom_minimum_size.x = 200
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+func _open_on_click(event: InputEvent, id: String) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		window.leave_dry_run.call_deferred(id)
+
+
+func _fill_question() -> void:
+	parts.clear(_ask_box)
+	if _question.is_empty():
+		return
+	var box: VBoxContainer = look.column(6)
+	_ask_box.add_child(parts.padded(box, 16, 14, 16, 4))
+	box.add_child(look.heading(_say("question"), look.WARN))
+	box.add_child(_words(_question.ask, look.INK, 620))
+	for i in _question.choices.size():
+		var b: Button = parts.button(look.plain(_question.choices[i], 60), answer.bind(i + 1))
+		b.clip_text = true
+		box.add_child(b)
+	box.add_child(parts.button(_say("no_answer"), answer.bind(0)))
+
+
+## The triggers that haven't run, and what each of them waits for.
+func _fill_waiting() -> void:
+	parts.clear(_still)
+	_waiting_known = run.t
+	var left := 0
+	for id in mission.ids("triggers"):
+		var n: String = mission.name_of(id)
+		if _rows.any(func(row: Dictionary) -> bool: return row.get("id") == id) or not run.s.get("events", {}).has(n):
+			continue
+		left += 1
+		if left > MOST_WAITING:
+			continue
+		var one: VBoxContainer = look.column(1)
+		one.mouse_filter = Control.MOUSE_FILTER_STOP
+		one.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		one.tooltip_text = _say("open_trigger")
+		one.gui_input.connect(_open_on_click.bind(id))
+		one.add_child(_words(mission.title(id), look.INK, 640))
+		for text in missing(n):
+			one.add_child(_words(text, look.SOFT, 450))
+		_still.add_child(one)
+	if left > MOST_WAITING:
+		_still.add_child(look.label(look.say("map.list.more", {"count": left - MOST_WAITING}), 13, look.FAINT))
+	elif left == 0:
+		_still.add_child(look.paragraph(_say("all_ran"), 2, 13, look.FAINT))
+
+
+## What keeps a trigger from running, in words.
+func missing(n: String) -> Array:
+	var w: Dictionary = run.engine.why_not(n)
+	if w.is_empty():
+		return []
+	if w.why != "":
+		return [window.named(w.why)]
+	var out := []
+	for c in w.conditions:
+		if not c.met and out.size() < 4:
+			var told_: Dictionary = window.tell.condition(c.condition, "", c["not"])
+			var text := _as_sentence(window.tell.plain(told_))
+			if c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
+				text += ". " + _say("now", {"have": look.clock(c.have) if c.condition.has("after") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
+			out.append(text)
+	if out.is_empty() and w.has("held_needs"):
+		out.append(_say("held", {"now": look.clock(w.held), "needs": look.clock(w.held_needs)}))
+	return out
+
+
+func _fill_foot() -> void:
+	parts.clear(_foot)
+	var wrong: Array = []
+	if _ended and plan.has("expect"):
+		wrong = run._compare(run.engine.report(), plan.expect)
+	var keep: Button = parts.button(_say("keep") if test == "" else _say("keep_as_it_is"), save_test, "", _say("keep_tip"))
+	_foot.add_child(keep)
+	if not window.tests.plans.is_empty():
+		var all: Button = parts.button(_say("tests", {"count": window.tests.plans.size()}), Callable())
+		all.pressed.connect(func() -> void: _offer_tests(all.get_global_rect()))
+		_foot.add_child(all)
+	if test != "":
+		_foot.add_child(parts.button("", _drop_test, "trash", _say("drop_test")))
+	var picks: Array = mission.choices()
+	if not picks.is_empty():
+		var b: Button = parts.button(_say("picks"), Callable(), "", _say("picks_tip"))
+		b.pressed.connect(func() -> void: _offer_picks(b.get_global_rect(), picks))
+		_foot.add_child(b)
+	var text := _say("keep_about")
+	var colour: Color = look.FAINT
+	if is_working():
+		text = _say("working")
+	elif test != "" and _ended:
+		text = _say("test_good", {"name": mission.readable(test)}) if wrong.is_empty() else _say("test_bad", {"name": mission.readable(test), "why": window.tests.in_words(wrong)})
+		colour = look.GOOD if wrong.is_empty() else look.WARN
+	elif test != "":
+		text = _say("test_open", {"name": mission.readable(test)})
+	elif _ended:
+		text = _say("over") if run.engine.ended() else _say("time_up")
+	_note = look.label(text, 13, colour)
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_note.tooltip_text = look.plain(text, 400)
+	_foot.add_child(_note)
+	var travel: LineEdit = parts.field(plan.travel, _set_travel, "", 6)
+	travel.custom_minimum_size.x = 64
+	travel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var pair: Control = parts.pair(_say("travel"), travel)
+	pair.custom_minimum_size.x = 200
+	pair.tooltip_text = _say("travel_tip")
+	_foot.add_child(pair)
+
+
+func _set_travel(text: String) -> void:
+	var time: Variant = window.blank._read("time", text)
+	if time is String and time.contains(":"):
+		plan["travel"] = "%d:%02d" % [mini(int(_seconds(time)), 3599) / 60, mini(int(_seconds(time)), 3599) % 60]
+		_begin(run.t)
+	else:
+		window.toast(look.say("map.blank.not_time"))
+	_drawn = []
+
+
+func _offer_picks(near: Rect2, picks: Array) -> void:
+	var all := []
+	for one in picks:
+		for word in one.of:
+			var ticked: bool = plan.chosen.get(one.value) == word
+			all.append([[one.value, str(word)], mission._called(one.of[word], str(word)), _say("picked") if ticked else "", one.name])
+	_choose(near, all, func(pick: Array) -> void:
+		plan.chosen[pick[0]] = pick[1]
+		_begin(run.t))
+
+
+# --- Saved tests ---------------------------------------------------------------------------------
+
+## What went on until now is how it shall go: the plan with what came of it.
+func as_test() -> Dictionary:
+	var report: Dictionary = run.engine.report()
+	var made := plan.duplicate(true)
+	made["minutes"] = ceilf(run.t / 6.0) / 10.0 if not report.ended else ceilf(run.t / 60.0) + 1.0
+	made.then = made.then.filter(func(x: Dictionary) -> bool: return _seconds(x.at) <= run.t)
+	var expect := {}
+	if report.ended:
+		expect["ending"] = report.ending
+	expect["ran"] = report.events.keys().filter(func(n: String) -> bool: return report.events[n] > 0)
+	expect["never"] = report.never_ran
+	for state in ["done", "failed"]:
+		expect[state] = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == state)
+	for key in expect.keys():
+		if expect[key] is Array and expect[key].is_empty():
+			expect.erase(key)
+	made["expect"] = expect
+	for key in ["answers", "chosen", "seats"]:
+		if made.get(key) is Dictionary and made[key].is_empty():
+			made.erase(key)
+	return made
+
+
+func save_test() -> void:
+	play(false)
+	if test != "":
+		_keep_as(test)
+		return
+	window.ask_for_text(_say("name_it"), _say("usual_name", {"number": window.tests.plans.size() + 1}), look.say("map.top.save"), func(text: String) -> void:
+		var called: String = window.scripts.mission_details.short_name(text).left(48)
+		if called == "":
+			called = "test"
+		var free := called
+		var i := 2
+		while not window.tests.is_free(free):
+			free = "%s_%d" % [called, i]
+			i += 1
+		_keep_as(free))
+
+
+func _keep_as(called: String) -> void:
+	plan = {"travel": "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(as_test(), true)
+	test = called
+	window.tests.keep(called, as_test())
+	window.tests_changed()
+	window.toast(_say("kept" if window.files.is_mine() else "kept_later", {"name": mission.readable(called)}))
+	_drawn = []
+	_fill()
+
+
+func _offer_tests(near: Rect2) -> void:
+	var all := []
+	for n in window.tests.plans:
+		var wrong: Variant = window.tests.results.get(n)
+		all.append([n, mission.readable(n), _say("result_none") if wrong == null else (_say("result_good") if wrong.is_empty() else _say("result_bad"))])
+	_choose(near, all, look_at_test)
+
+
+## Opens a saved test and plays it to its end.
+func look_at_test(called: String) -> void:
+	if window.tests.plans.has(called) and open(window.tests.plans[called], called):
+		_goal = INF
+
+
+func _drop_test() -> void:
+	var called := test
+	window.ask_people(_say("drop_title", {"name": mission.readable(called)}), _say("drop_text"), [[_say("drop_test"), func() -> void:
+		window.tests.drop(called)
+		test = ""
+		plan.erase("expect")
+		window.tests_changed()
+		_drawn = []
+		_fill()], [look.say("map.close"), Callable()]])

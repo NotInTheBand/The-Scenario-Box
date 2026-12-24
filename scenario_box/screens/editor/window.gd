@@ -76,6 +76,8 @@ var desk: RefCounted
 var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
+var dry: Control                    # the dry run
+var tests: RefCounted
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -94,7 +96,7 @@ var make_link: Callable
 var helper_name := "Claude"
 
 var view: Control
-var mode := "map"              # "map", "loading", "walking"
+var mode := "map"              # "map", "dry", "loading", "walking"
 var found := []
 
 var _root: Control
@@ -110,6 +112,9 @@ var _pick := {}                    # somebody is asked to click a thing on the m
 var _count: Button
 var _walk: Button
 var _play: Button
+var _dry_button: Button
+var _left_side: Control
+var _dry_note: Control
 var _layers: VBoxContainer
 var _layer_rows := {}
 var _list: VBoxContainer
@@ -229,6 +234,9 @@ func _make_top() -> Control:
 	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
+	_dry_button = parts.toggle(_say("top.dry"), null, "", _say("top.dry_tip"))
+	_dry_button.pressed.connect(dry_run)
+	row.add_child(_dry_button)
 	_play = parts.main_button(_say("top.play"), play_it)
 	_play.tooltip_text = _say("top.play_tip")
 	row.add_child(_play)
@@ -238,6 +246,7 @@ func _make_top() -> Control:
 func _make_left() -> Control:
 	var side: PanelContainer = parts.sheet("right")
 	side.custom_minimum_size.x = LEFT
+	_left_side = side
 	var all: VBoxContainer = look.column(0)
 	side.add_child(all)
 	_layers = look.column(0)
@@ -283,7 +292,7 @@ func _make_middle() -> Control:
 	view.symbols = symbols
 	view.map_data = desk.map_data
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view.things = desk.things
+	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things()
 	desk.zoom_of = func() -> float: return view.zoom
 	view.draw_arrows = _draw_arrows
 	view.names_of = _name_on_map
@@ -308,6 +317,13 @@ func _make_middle() -> Control:
 	_land_note = parts.sheet("all")
 	_land_note.position = Vector2(12, 12)
 	stage.add_child(_land_note)
+
+	_dry_note = parts.sheet("all")
+	_dry_note.position = Vector2(12, 12)
+	_dry_note.visible = false
+	_dry_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dry_note.add_child(parts.padded(look.label(_say("dry.about"), 14, look.INK, 520), 14, 10))
+	stage.add_child(_dry_note)
 
 	_mission_sheet = scripts.trigger_sheet.new()
 	_mission_sheet.window = self
@@ -341,6 +357,14 @@ func _make_middle() -> Control:
 	_cover.add_child(_cover_text)
 	_cover.visible = false
 	stage.add_child(_cover)
+
+	tests = scripts.dry_tests.new()
+	tests.window = self
+	dry = scripts.dry_view.new()
+	dry.window = self
+	dry.setup()
+	dry.visible = false
+	_middle.add_child(dry)
 
 	var foot: PanelContainer = parts.sheet("top")
 	foot.custom_minimum_size.y = 34
@@ -403,6 +427,7 @@ func _make_right() -> Control:
 	_problem_box.add_child(parts.padded(parts.scroll(_problems), 8, 0, 4, 8))
 	_problem_box.get_child(-1).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(_problem_box)
+	all.add_child(dry.side)
 	return side
 
 
@@ -414,6 +439,7 @@ func _say(key: String, values := {}) -> String:
 
 ## Begins to work on this scenario. `saved` is false for one that isn't in a file yet.
 func work_on(scenario: Dictionary, saved: bool) -> void:
+	leave_dry_run()
 	_close_over()
 	_drop_changes()
 	_mission_sheet.forget()
@@ -439,6 +465,9 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	_arrows_known = false
 	edits.changed.connect(_changed)
 	edits.changed.connect(link.tools.maker_changed)
+	edits.renamed.connect(tests.renamed)
+	edits.renamed.connect(dry.renamed)
+	tests.begin()
 	edits.mark_saved()
 	link.tools.begin()
 	_fill_helper()
@@ -534,6 +563,8 @@ func _changed(ids: Array) -> void:
 	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "craters", "country"]):
 		_mission_errors = -1
 	_wait_check = CHECK_AFTER
+	_tests_late = true
+	dry.changed()
 	for id in ids:
 		if str(id).begins_with("country"):
 			_wait_survey = SURVEY_AFTER
@@ -545,6 +576,8 @@ func _changed(ids: Array) -> void:
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
 
+
+var _tests_late := false
 
 func _process(seconds: float) -> void:
 	_untouched += seconds
@@ -587,6 +620,12 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
+			if _tests_late:
+				_tests_late = false
+				tests.start_again()
+	dry.go_on(seconds)
+	if tests.go_on():
+		tests_changed()
 	if _wait_survey >= 0.0 and not hand.busy():
 		_wait_survey -= seconds
 		if _wait_survey < 0.0:
@@ -640,12 +679,23 @@ func check() -> void:
 		var more := _mission_found()
 		_mission_errors = _errors_in(more)
 		found.append_array(more)
+		found.append_array(tests.problems())
 		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return LEVELS.find(a.level) < LEVELS.find(b.level))
 	elif _mission_errors < 0:
 		_mission_errors = _errors_in(_mission_found())
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
+	_fill_problems()
+	_fill_top()
+
+
+## What the saved dry runs came to is known.
+func tests_changed() -> void:
+	found = found.filter(func(f: Dictionary) -> bool: return not f.has("test"))
+	if desk.work == "mission":
+		found.append_array(tests.problems())
+		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return LEVELS.find(a.level) < LEVELS.find(b.level))
 	_fill_problems()
 	_fill_top()
 
@@ -686,6 +736,7 @@ func save(then := Callable()) -> void:
 func _save_now(then: Callable) -> void:
 	if files.save(desk.edits.scenario):
 		_mark_saved()
+		tests.save()
 		if files.too_much != "":
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
@@ -797,8 +848,9 @@ func set_work(now: String) -> void:
 func _fill_mission() -> void:
 	var on: bool = desk.edits != null and mode == "map" and desk.has_sheet(desk.layer) and _pick.is_empty()
 	_mission_sheet.visible = on
-	_strip_box.visible = mode != "loading" and not on
-	_map_foot.visible = not on
+	_strip_box.visible = not mode in ["loading", "dry"] and not on
+	_map_foot.visible = not on and mode != "dry"
+	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
 		_mission_sheet.fill()
@@ -856,8 +908,8 @@ func _fill_top() -> void:
 	_title.text = look.plain(files.words(edits.scenario.get("title", "")), 60) if open else ""
 	_title.disabled = not open
 	_saved.text = "" if not open else _say("saved.yes" if is_saved() else ("saved.kept" if not _unkept else "saved.no"))
-	_undo.disabled = not open or not edits.can_undo()
-	_redo.disabled = not open or not edits.can_redo()
+	_undo.disabled = not open or mode == "dry" or not edits.can_undo()
+	_redo.disabled = not open or mode == "dry" or not edits.can_redo()
 	_undo.tooltip_text = _say("top.undo", {"what": edits.undo_text()}) if open and edits.can_undo() else _say("top.nothing_to_undo")
 	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
 	for b in [_undo, _redo]:
@@ -871,9 +923,11 @@ func _fill_top() -> void:
 	_count.get_meta("sign").colour = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
 	for one in _works:
 		_works[one].disabled = not open or mode != "map"
-	_walk.text = _say("top.back" if mode != "map" else "top.walk")
-	_walk.disabled = not open or mode == "loading"
+	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
+	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode != "map"
+	_dry_button.disabled = not open or not mode in ["map", "dry"]
+	_dry_button.set_pressed_no_signal(mode == "dry")
 
 
 func _fill_layers() -> void:
@@ -1346,6 +1400,9 @@ func _find_arrows(list: Variant, at: Dictionary, text: String, deep: int) -> voi
 
 # With many of them, only those of the chosen groups.
 func _draw_arrows(on: Control) -> void:
+	if mode == "dry":
+		dry.draw_ways(on)
+		return
 	if desk.work != "mission" or desk.edits == null or desk.hidden.has("groups"):
 		return
 	var all := arrows()
@@ -1562,7 +1619,9 @@ func _problem_row(f: Dictionary) -> Control:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inside.add_child(words)
 	var id := str(f.get("id", ""))
-	if id != "" and desk.entry(id) != null:
+	if f.has("test"):
+		words.add_child(look.label(_say("problems.test", {"name": mission.readable(f.test)}), 13, look.SOFT, 560))
+	elif id != "" and desk.entry(id) != null:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
 		var row_there: String = _row_for(f)
@@ -1570,7 +1629,7 @@ func _problem_row(f: Dictionary) -> Control:
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
-	if id != "" or f.get("at") is Array or _row_for(f) != "":
+	if id != "" or f.get("at") is Array or _row_for(f) != "" or f.has("test"):
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
 		row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
@@ -1587,6 +1646,9 @@ func _row_for(f: Dictionary) -> String:
 
 
 func _go_to_problem(f: Dictionary) -> void:
+	if f.has("test"):
+		dry_run(f.test)
+		return
 	var id := str(f.get("id", ""))
 	var known: bool = id != "" and desk.entry(id) != null
 	if not known and _row_for(f) != "":
@@ -1700,6 +1762,8 @@ func _show_hint() -> void:
 	var key := "hint.select"
 	if mode == "walking":
 		key = "hint.walking"
+	elif mode == "dry":
+		key = "hint.dry"
 	elif not hand.placing.is_empty():
 		key = "hint.copy"
 	elif _mission_sheet.visible:
@@ -1726,6 +1790,8 @@ func _name_on_map(id: String) -> String:
 		return ""
 	if desk.layer_of(id) == "country.starts":
 		return str(entry.get("side", "")).replace("_", " ").capitalize()
+	if mode == "dry" and desk.layer_of(id) == "groups":
+		return dry.name_of(id, desk.title_of(id))
 	if desk.layer_of(id) == "groups":
 		return desk.title_of(id) + (", " + _say("mission.waits") if mission._yes(entry.get("waits")) else "")
 	if desk.layer_of(id) == "places" or entry.has("name"):
@@ -1861,6 +1927,9 @@ func copy_of_view() -> Control:
 # --- Mouse and keys ------------------------------------------------------------------------------
 
 func _view_input(event: InputEvent) -> void:
+	if mode == "dry" and dry.map_input(event):
+		view.accept_event()
+		return
 	if desk.edits == null or mode != "map":
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -1905,6 +1974,16 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false
 	if blank.is_open():
 		return blank.key(event)
+	if event.keycode == KEY_F6:
+		dry_run()
+		return true
+	if mode == "dry" and not writing and not ctrl:
+		if event.keycode == KEY_ESCAPE:
+			leave_dry_run()
+			return true
+		return dry.key(event)
+	if mode == "dry" and not writing and event.keycode != KEY_S:
+		return true
 	# While something hangs at the mouse, only what lets go of it or turns it: the rest would pull it away under the hand.
 	if hand.doing != "" and not (event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_R, KEY_M, KEY_PLUS, KEY_EQUAL, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT] and not ctrl or ctrl and event.keycode == KEY_Z and not event.shift_pressed):
 		return true
@@ -2376,6 +2455,7 @@ func _drop_changes() -> void:
 
 ## The first page: new, the maker's own, and examples to take apart.
 func show_start() -> void:
+	leave_dry_run()
 	if mode != "map":
 		said.emit({"m": "back"})
 	_close_over()
@@ -2553,6 +2633,70 @@ func play_it() -> void:
 	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name()})
 
 
+# --- The dry run ---------------------------------------------------------------------------------
+
+## Begins it or leads back out. With the name of a saved one, that one is played.
+func dry_run(test := "") -> void:
+	if mode == "dry" and test == "":
+		leave_dry_run()
+		return
+	if desk.edits == null or not mode in ["map", "dry"] or _sheet != null or _picker != null or _empty != null:
+		_fill_top()
+		return
+	_let_go()
+	hand.stop()
+	stop_picking()
+	_close_menu()
+	set_work("mission")
+	if test != "":
+		dry.look_at_test(test)
+	else:
+		dry.open()
+	if not dry.on:
+		_fill_top()
+		check()
+		_problem_box.visible = true
+		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+		ask_people(_say("play.not_yet"), wrong[0].text if not wrong.is_empty() else "", [[_say("walk.stay"), Callable()]])
+		return
+	desk.choose([])
+	_problems_were = _problem_box.visible
+	_problem_box.visible = false
+	_details.visible = false
+	_left_side.visible = false
+	_dry_note.visible = true
+	_set_mode("dry")
+	view.refresh()
+
+var _problems_were := true
+
+
+## Back to the mission, with this trigger open if one is named.
+func leave_dry_run(id := "") -> void:
+	if mode != "dry":
+		return
+	dry.close()
+	_problem_box.visible = _problems_were
+	_details.visible = true
+	_left_side.visible = true
+	_dry_note.visible = false
+	_set_mode("map")
+	if id != "" and mission.entry(id) != null:
+		choose_thing(id)
+	refresh_all()
+
+
+## A text in which others name things as the file does, in the maker's own names.
+func named(text: String) -> String:
+	var pieces: PackedStringArray = _in_our_words(text).split("\"")
+	for i in range(1, pieces.size(), 2):
+		for part in ["events", "goals", "talks", "groups", "people", "posts", "places", "seats"]:
+			if mission.all_of(part).has(pieces[i]):
+				pieces[i] = mission.title(part + "." + pieces[i])
+				break
+	return "\"".join(pieces)
+
+
 # Back from the battle, or it never began.
 func _played(message: Dictionary) -> void:
 	if str(message.get("text", "")) != "":
@@ -2603,7 +2747,7 @@ func _set_mode(now: String) -> void:
 	mode = now
 	_cover.visible = mode == "loading"
 	_fill_mission()
-	view.visible = mode == "map"
+	view.visible = mode in ["map", "dry"]
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fill_top()
 	_show_hint()

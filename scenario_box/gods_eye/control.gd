@@ -403,8 +403,8 @@ func _give_back(side_: String) -> int:
 			steps.append({"order": n}.merged(had.was.order))
 		elif had.was.owner == "story":
 			steps.append({"order": n, "do": "stop"})
-		if mode.story.do(steps) == "":
-			back += 1
+		if mode.story.do(steps) == "" or mode.story.do([{"owner": n, "to": "story"}]) == "":
+			back += 1            # at least they are nobody's, and stand
 	return back
 
 

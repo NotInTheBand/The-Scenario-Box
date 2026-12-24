@@ -141,5 +141,5 @@ The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye
 - More than three players a side. The game has no seats for them in this kind of match.
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - Whether those who join see added buildings is unknown.
-- On a joined computer nothing stops a player from giving orders to somebody else's groups, if the game allows it.
+- A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.
 - Campaigns together, and saving in the middle.

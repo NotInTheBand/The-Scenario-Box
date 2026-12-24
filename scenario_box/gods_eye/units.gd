@@ -34,9 +34,11 @@ var field
 var hand                          # game/hand_of_host.gd
 
 var _mentions                     # edit/mentions.gd
+var _afterwards := {}             # group that rides in -> the host's orders for the time after it
 var _joined := {}                 # group that went into another -> its "units" until then
 var _units_then := {}             # the same for one that had been set apart from that group before
 var _guessed := {}                # titles of groups that were there before us
+var _numbers := {}                # group -> [side and title, its number among those of the same name]
 var _follows := {}                # person -> true: a leader in a group that another one leads
 var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
 var _split_off := {}              # group that was made out of a part of another -> that one
@@ -71,17 +73,19 @@ func missing() -> Array:
 ## A new battle has begun.
 func begin() -> void:
 	_rides = {}
+	_afterwards = {}
 	_joined = {}
 	_follows = {}
 	_units_then = {}
 	_guessed = {}
+	_numbers = {}
 	_split_off = {}
 	hand.begin()
 
 
 ## What a save of this battle has to remember. What only undo needs isn't in it, because steps back aren't kept.
 func save() -> Dictionary:
-	return {"guessed": _guessed, "follows": _follows, "rides": _rides, "split_off": _split_off}.duplicate(true)
+	return {"guessed": _guessed, "follows": _follows, "rides": _rides, "split_off": _split_off, "afterwards": _afterwards}.duplicate(true)
 
 
 # From a file, so only what has the right shape counts.
@@ -104,6 +108,10 @@ func load_state(saved: Dictionary) -> void:
 	for n in rides:
 		if groups.has(n) and rides[n] is Array and rides[n].size() == 2 and rides[n][0] is String and groups.has(rides[n][0]) and rides[n][1] in ["player", "ai", "story"]:
 			_rides[n] = rides[n].duplicate()
+	var later: Dictionary = of.call("afterwards")
+	for n in later:
+		if groups.has(n) and later[n] is Array and later[n].all(func(x): return x is Dictionary and x.get("a") == "order" and mode.is_action(x)):
+			_afterwards[n] = later[n].slice(0, mode.control.MOST_IN_QUEUE).map(func(x): return x.merged({"who": [n]}, true))
 
 
 # Why nothing can be done with the chosen.
@@ -368,16 +376,34 @@ func about(n: String) -> Dictionary:
 	return out
 
 
+## What the host reads for a group, everywhere.
+func called(n: String) -> String:
+	return _title_of_group(n)
+
+
 func _title_of_group(n: String) -> String:
 	var e: Dictionary = battle.scenario().groups[n]
 	if e.has("name"):
 		return battle.words(e.name)
 	if not e.get("units", []).is_empty():
-		return title(e.units)
+		return _numbered(n, e, title(e.units))
 	# They were there before us, so it's worked out from who is there, once.
 	if not _guessed.has(n) and not _of(n).is_empty():
 		_guessed[n] = title(words_for(hand.what_is_left(_of(n), {}, _type_name)))
-	return _guessed.get(n, title([]))
+	return _numbered(n, e, _guessed[n]) if _guessed.has(n) else title([])
+
+
+# The second machine gun team of a side is "Machine gun team 2", so that the host can tell them apart in lists and messages.
+# A number stays with its group, also when the first one is gone.
+func _numbered(n: String, e: Dictionary, says: String) -> String:
+	var same := "%s %s" % [e.get("side", ""), says]
+	if not _numbers.has(n) or _numbers[n][0] != same:
+		var most := 0
+		for other in _numbers:
+			if other != n and _numbers[other][0] == same:
+				most = maxi(most, _numbers[other][1])
+		_numbers[n] = [same, most + 1]
+	return says if _numbers[n][1] == 1 else "%s %d" % [says, _numbers[n][1]]
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -514,7 +540,8 @@ func take_over(who: Array) -> Array:
 		var there: Array = ([men, cars] if ride else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
 		battle.engine().live_forget(cars)
 		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
-		out.append([there, left])
+		out.append([there, left, _afterwards.get(men, [])])
+		_afterwards.erase(men)
 	return out
 
 
@@ -525,9 +552,62 @@ static func _first(list: Array, what: Callable, good: Callable) -> String:
 	return ""
 
 
+# Whether this group sits in vehicles that bring it in, or is just getting out.
+func _still_rides(n: String) -> bool:
+	if not _rides.values().any(func(x): return x[0] == n):
+		return false
+	return battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return step.get("owner") == n))
+
+
+## What the host has told a group for the time after its ride, as actions.
+func told_for_later(n: String) -> Array:
+	return _afterwards.get(n, [])
+
+
+## Orders behind the others, for groups that still ride in: they wait until everybody is out, and the ride goes on. null if this
+## action is about something else.
+func after_the_ride(a: Dictionary):
+	var by := _by_group(a.who)
+	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not _still_rides(n)):
+		return null
+	var undo := []
+	if a.a == "clear_queue":
+		for n in by:
+			undo.append_array(told_for_later(n))
+			_afterwards.erase(n)
+		return _yes("%s: nothing more after the ride" % _names(by), undo) if not undo.is_empty() else _no("Nothing was waiting behind their orders.")
+	if a.get("queue") != true:
+		return null
+	var order: Dictionary = mode.control._order_in(a)
+	if order.has("why"):
+		return _no(order.why)
+	if order["do"] != "wait" and not battle.words_list.orders.has(order["do"]):
+		return _no("There is no such order.")
+	for n in by:
+		if told_for_later(n).size() >= mode.control.MOST_IN_QUEUE:
+			return _no("\"%s\" already has %d orders waiting." % [called(n), told_for_later(n).size()])
+	for n in by:
+		undo.append({"a": "clear_queue", "who": [n]})
+		undo.append_array(told_for_later(n))
+		_afterwards[n] = told_for_later(n) + [a.merged({"who": [n]}, true)]
+	return _yes("%s: %s, once they are out" % [_names(by), mode.control._in_words(order, false)], undo)
+
+
+func tick() -> void:
+	for n in _afterwards.keys():
+		if not _still_rides(n):
+			var all: Array = _afterwards[n]
+			_afterwards.erase(n)
+			# The first one at once: they are out, and whoever leads them now wouldn't wait for it.
+			for i in all.size() if not field.able(_of(n)).is_empty() else 0:
+				mode.control.act_order(all[i].merged({"queue": i > 0}, true))
+
+
 func ride_on(rides: Array) -> void:
 	for x in rides:
 		mode.story.do(x[0].map(func(n): return {"owner": n, "to": "story"}) + x[1])
+		if not x[2].is_empty():
+			_afterwards[x[2][0].who[0]] = x[2]
 
 
 ## What they do on the way, as steps of a trigger.

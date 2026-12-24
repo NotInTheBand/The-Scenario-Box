@@ -64,6 +64,7 @@ class Leads extends RefCounted:
 	var mode
 	var ai := false
 	var orders := {}
+	func at_once(what: Callable): return what.call()
 	func tick(_s) -> void: pass
 	func about(_n) -> Dictionary: return {}
 	func side(_s) -> Dictionary: return {"ai": ai}

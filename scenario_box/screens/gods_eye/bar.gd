@@ -252,7 +252,8 @@ func _build(picture: Dictionary) -> void:
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
-		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on"))))
+		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
+		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))
 		_strengths.add_child(one)
 	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room") and not c.has_meta("side"))
 	for one in _strengths.get_children():
@@ -269,7 +270,10 @@ static func _heavy(picture: Dictionary) -> bool:
 
 
 # One button that goes through its three values, because the bar has no room for three.
-func _meanwhile(now: String) -> Button:
+func _meanwhile(now: String, ai: bool) -> Button:
+	if ai and now != "ai":            # the host gave the AI the whole side, also for when they are back
+		return _button(kit.look.say("eye.meanwhile.ai"), "eye.meanwhile.whole.tip", func() -> void:
+			hand.act({"a": "side_ai", "side": kit.own_side(), "on": false}), "meanwhile")
 	var made := _button(kit.look.say("eye.meanwhile." + now), "eye.meanwhile.tip", func() -> void:
 		said.emit({"m": "meanwhile", "how": MEANWHILE[(MEANWHILE.find(now) + 1) % MEANWHILE.size()]}), "meanwhile")
 	made.tooltip_text = "%s\n%s" % [kit.look.say("eye.meanwhile.%s.tip" % now), kit.look.say("eye.meanwhile.tip")]

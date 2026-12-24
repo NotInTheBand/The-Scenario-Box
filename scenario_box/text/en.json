@@ -1366,6 +1366,7 @@
   "eye.meanwhile.go_on.tip": "They keep the orders you gave them and defend themselves.",
   "eye.meanwhile.ai": "AI leads",
   "eye.meanwhile.ai.tip": "The game's AI leads them until you are back.",
+  "eye.meanwhile.whole.tip": "You gave the AI your whole side, also for when you are back. Press to take it back.",
   "eye.meanwhile.hold": "Holds",
   "eye.meanwhile.hold.tip": "They stay where they are and defend themselves.",
   "eye.may_not.units": "This scenario or lobby doesn't let the host place or remove units.",

@@ -321,16 +321,17 @@ func _cover(how: String) -> void:
 		return
 	var side: String = own_side.call()
 	if how == "":
-		for x in _covered:
-			_covered_do(x)
+		var back := _covered
 		_covered = []
+		control.at_once(func() -> Array: return back.map(_covered_do))
 	elif how == "ai" and side != "" and not control.side(side).ai:
 		_covered = _covered_do({"a": "side_ai", "side": side, "on": true})
 	elif how == "hold" and side != "":
-		for n in battle.scenario().get("groups", {}):
+		var who: Array = battle.scenario().get("groups", {}).keys().filter(func(n: String) -> bool:
 			var g: Dictionary = battle.about(n)
-			if not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0:
-				_covered.append_array(_covered_do({"a": "order", "who": [n], "do": "stop"}))
+			return not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0 and not _touched.has(n))
+		if not who.is_empty():
+			_covered = _covered_do({"a": "order", "who": who, "do": "stop"})
 	battle.nudge()
 
 

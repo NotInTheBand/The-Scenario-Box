@@ -288,7 +288,7 @@ func _submit() -> void:
 		return
 	_close_blank()
 	_waits = true
-	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing)})
+	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing, kit.picture.get("sides", {}).keys().filter(func(s: String) -> bool: return kit.picture.sides[s].get("led_by") == "players"))})
 
 
 # --- What is on the screen -------------------------------------------------------------------------

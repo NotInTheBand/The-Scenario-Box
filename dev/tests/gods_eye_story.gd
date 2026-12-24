@@ -410,3 +410,21 @@ func test_people_of_the_pack() -> void:
 	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))
 	var did := act(o, {"a": "trigger", "event": {"when": {"dead": "orlov"}, "do": [{"card": "x"}]}})
 	check(did.ok and o[0].events()[did.made[0]].when == "Sgt. Orlov is dead", str(o[0].events().values()[-1].when))
+
+
+# Player orders go before a trigger's, unless the host has said that players can't lead a unit.
+func test_players_may_overrule() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var about := {"who": ["platoon"], "own": "west", "others": "east", "players": "west", "at": null}
+	var draft: Dictionary = quick.ready_one("fall_back", about)
+	draft["do"][0].to = [5, 5, 20]
+	var free: Dictionary = quick.action(draft, {"platoon": {"owner": "player"}})
+	same(free.event["do"].slice(0, 2), [{"owner": "platoon", "to": "story"}, {"may_lead": "platoon", "on": true}], "they may")
+	same(quick.draft_of(free.event)["do"].size(), 1, "and the host reads one step")
+	check(act(o, free).ok, "added")
+	same(quick.action(draft, {"platoon": {"owner": "player", "players": false}}).event["do"].size(), 2, "not if the host has locked them")
+	var wave: Dictionary = quick.ready_one("wave", about)
+	wave["do"][0].merge({"at": [5, 5], "place": [9, 9, 20], "side": "west"}, true)
+	var made: Dictionary = quick.action(wave, {}, "", ["west"])
+	check(made.with.groups.values()[0].players and act(o, made).ok, "reinforcements of the players listen to them")

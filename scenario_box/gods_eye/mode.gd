@@ -463,8 +463,7 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var made := []
 	var why := ""
 	var good := 0
-	for x in step.actions:
-		var done := _one(x)
+	for done in _one_by_one(step.actions):
 		if done.ok:
 			good += 1
 			made.append_array(done.get("made", []))
@@ -482,6 +481,23 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var all := {"ok": true, "why": why, "text": say % step.text, "made": made}
 	_diary({"a": which}, all)
 	return all
+
+
+# The answers of all of them. What only tells groups something goes in one go as far as it stands together.
+func _one_by_one(actions: Array) -> Array:
+	var out := []
+	var together := []
+	for x in actions + [null]:
+		if x != null and control != null and not off.has("control") and _actions.LIST[x.a].part == "control":
+			together.append(x)
+			continue
+		if not together.is_empty():
+			var now := together
+			out.append_array(control.at_once(func() -> Array: return now.map(_one)))
+			together = []
+		if x != null:
+			out.append(_one(x))
+	return out
 
 
 func _time(paused: bool) -> Dictionary:

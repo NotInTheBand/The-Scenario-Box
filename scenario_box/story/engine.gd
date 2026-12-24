@@ -3457,6 +3457,13 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	return ""
 
 
+## Ends the steps that the host has under way with this group.
+func live_forget(group: String) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _m.live.now[n].any(func(step): return step.get("order") == group):
+			_end_runs(n)
+
+
 ## The steps of an event, now, whether it has come true or not. It counts as a run.
 func live_run(n: String) -> String:
 	var why := live_why_not(n)

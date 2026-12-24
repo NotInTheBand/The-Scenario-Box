@@ -39,6 +39,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 {"ok": false, "why": "in words for the host"}
 ```
 
+- Every step for the story makes it look through the whole scenario. So whoever tells many groups something does it inside `at_once` in `control.gd`, which hands over all steps together, also when something is taken back.
 - `undo` is a list of ordinary actions, in the order in which they have to be done. Doing them again answers with their own `undo`, and that is how "again" works. `null` for what can't be taken back.
 - `text` is what happened. It stands in the log and beside the undo button. An empty one leaves no trace.
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
@@ -78,6 +79,7 @@ Try both with `dev/screens/gods_eye.tscn`.
 | `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
 | `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
 | `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
+| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay` |
 | `board` | Seats men in a vehicle at once |
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
 | `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |

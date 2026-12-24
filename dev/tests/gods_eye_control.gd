@@ -66,7 +66,11 @@ class Battle extends Node:
 # Steps, done at once.
 class Story:
 	var battle
+	var asked := 0
+	var refuses := ""          # a group that can't do anything
 	func do(steps: Array) -> String:
+		asked += 1
+		if refuses != "" and steps.any(func(x): return x.get("order") == refuses): return "Not this one."
 		for step in steps:
 			for word in ["order", "owner", "may_lead"]:
 				if step.has(word):
@@ -293,6 +297,19 @@ func test_ai_for_a_side() -> void:
 	check(act({"a": "side_ai", "side": "east", "on": true, "aim": "enemies"}).ok, "the other side")
 	pass_time(2)
 	same([b.owners.foe, b.aims.foe], ["ai", [5000.0, 0.0]], "goes for the enemies")
+
+
+func test_many_at_once() -> void:
+	mode.story.asked = 0
+	var got := act({"a": "order", "who": ["a", "c", "theirs", "told"], "do": "move", "at": [100, 0]})
+	same([got.ok, mode.story.asked], [true, 1], "one question for all of them")
+	same([b.owners.a, b.lent.get("a"), absf(b.orders.told.at[0] - 100.0) < 30.0], ["story", true, true], "as if one after the other")
+	undo(got)
+	same([b.owners.a, b.owners.told], ["player", "story"], "and back")
+	mode.story.refuses = "theirs"
+	got = act({"a": "order", "who": ["a", "theirs", "told"], "do": "move", "at": [50, 0]})
+	check(got.ok and got.text.begins_with("2 of 3 groups") and got.text.contains("Not this one."), "one that can't doesn't hold up the others: %s" % [got.get("text")])
+	same([absf(b.orders.a.at[0] - 50.0) < 30.0, c.about("theirs").owner], [true, "player"], "who can goes, who can't stays with their player")
 
 
 # Somebody took back their yes, so the host can't give anything back any more.

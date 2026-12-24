@@ -192,7 +192,7 @@ func _add_eye() -> void:
 	if script == null:
 		return
 	eye = script.new()
-	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online()
+	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online() and (eye.skirmish == null or eye.skirmish.is_alone())
 	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
 	eye.settings = settings
 	eye.api = api

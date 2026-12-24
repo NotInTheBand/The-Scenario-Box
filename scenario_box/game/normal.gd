@@ -3,7 +3,7 @@ extends RefCounted
 ## `one_window`. Our own lobbies are in lobby.gd and never come up here.
 
 const NEEDS := {
-	"core/net_lobby.gd": ["i", "link", "lobby", "state", "rts", "i_am_host", "i_am_owner"],
+	"core/net_lobby.gd": ["i", "link", "lobby", "state", "members", "rts", "i_am_host", "i_am_owner"],
 	"core/steam_link.gd": ["lobby_data", "my_id"],
 	"core/lobby_door.gd": ["lets_sit"],
 	"core/quick_match.gd": ["is_room"],
@@ -46,13 +46,13 @@ func _lobby():
 
 
 ## What the match of this lobby is going to be: {"open": START wasn't pressed yet, "here": it runs on this PC, "leads": this player leads the lobby,
-## "fits": it's a skirmish of two sides}. Empty without a lobby.
+## "people": how many are in it, "fits": it's a skirmish of two sides}. Empty without a lobby.
 func about_lobby() -> Dictionary:
 	var lb = _lobby()
 	if lb == null:
 		return {}
 	var modes: GDScript = field.script("modes/rts_lobby.gd")
-	return {"open": lb.state == "open", "here": bool(lb.i_am_host()), "leads": bool(lb.i_am_owner()), "playing": lb.state == "playing",
+	return {"open": lb.state == "open", "here": bool(lb.i_am_host()), "leads": bool(lb.i_am_owner()), "playing": lb.state == "playing", "people": lb.members.size(),
 		"fits": bool(lb.rts()) and not modes.infantry(lb) and not modes.three(lb)}
 
 

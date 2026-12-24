@@ -170,6 +170,6 @@ What the Box and whoever asks the others say to each other, as events of Defilad
 - No answer to `lobby_part` for a few seconds: nobody is there who could ask, and the card says so. `lobby_parts` in `mod.json` tells the manager the mode's name before the game starts.
 - **Somebody comes in who wasn't asked:** DefiladeSE says "online" again, and the mode closes within a second. What was placed stays.
 - **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
-- Players without the Box see units, orders and shells. Messages, goals and signs need the Box.
+- The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
 
 `dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. Not tried in the real game (December 2026).

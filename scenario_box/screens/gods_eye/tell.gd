@@ -222,7 +222,7 @@ func _fill_others(picture: Dictionary) -> void:
 	var others = picture.get("others")
 	var late: Array = others.get("late", []) if others is Dictionary else []
 	var out := PackedStringArray()
-	if picture.get("skirmish", false):
+	if picture.get("skirmish", false) and not picture.get("alone", false):
 		out.append(look.say("eye.tell.only_box"))
 	if not late.is_empty():
 		out.append(look.say("eye.tell.late", {"who": ", ".join(PackedStringArray(late.slice(0, 5).map(func(n) -> String: return look.plain(n, 24))))}))

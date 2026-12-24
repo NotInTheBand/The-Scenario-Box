@@ -335,11 +335,20 @@ func act(action: Dictionary) -> Dictionary:
 	_busy = true
 	var done := _many(action) if action.a == "many" else _one(action)
 	_busy = false
+	if done.ok and battle.is_adopted() and skirmish != null:
+		_say_aloud(action)
 	_keep(done, _back)
 	if done.ok or done.get("partly", false):
 		_forth = []
 		_diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done)
 	return done
+
+
+# In a skirmish the others have no screen of ours that could show it. Only what is for everybody, because everybody reads the chat.
+func _say_aloud(action: Dictionary) -> void:
+	for a in action.actions if action.a == "many" else [action]:
+		if a.a == "say" and a.get("to", "everyone") == "everyone":
+			skirmish.tell(a.text)
 
 
 func _diary(action: Dictionary, done: Dictionary) -> void:

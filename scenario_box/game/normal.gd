@@ -15,6 +15,10 @@ const NEEDS := {
 	"modes/benchmark.gd": ["active"],
 	"modes/first_battle_gate.gd": ["on_in"],
 }
+# Only for words to the others. Without it everything else still works.
+const CHAT_NEEDS := {"core/net.gd": ["session", "send_chat", "role"]}
+const CHAT_VALUES := {"core/net.gd": {"Role": ["HOST"]}}
+const LINE := 120                     # letters the game takes in a line of its chat
 const VALUES := {"core/match_config.gd": {"Mode": ["RTS"]}}
 
 var field: RefCounted                # field.gd
@@ -74,6 +78,35 @@ func battle() -> String:
 ## This window only shows a battle that runs somewhere else: at another player, or in a second program on this PC.
 func only_shown() -> bool:
 	return bool(field.script("core/net.gd").is_client())
+
+
+## Words of the host for everybody in the match, in the game's own chat: only that reaches players without the Box. False if it can't be.
+func say(text: String) -> bool:
+	if not field.missing(CHAT_NEEDS, CHAT_VALUES, []).is_empty():
+		return false
+	var net: GDScript = field.script("core/net.gd")
+	var session = net.get("session")
+	if not is_instance_valid(session) or int(net.get("role")) != field.value("core/net.gd", "Role", "HOST"):
+		return false
+	var said := false
+	for line in lines(text):
+		said = session.send_chat(line) != "" or said
+	return said
+
+
+## A text in pieces that fit into a line of the chat, cut between two words where there is a gap.
+static func lines(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	text = " ".join(text.split("\n", false)).strip_edges()
+	while text.length() > LINE:
+		var at := text.rfind(" ", LINE)
+		if at <= 0:
+			at = LINE
+		out.append(text.left(at).strip_edges())
+		text = text.substr(at).strip_edges()
+	if text != "":
+		out.append(text)
+	return out
 
 
 # --- One window --------------------------------------------------------------------------------

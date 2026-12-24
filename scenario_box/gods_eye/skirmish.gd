@@ -111,6 +111,11 @@ func is_alone() -> bool:
 	return normal.lobby() == 0 and not (_api != null and _api.get_se().is_online_mp())
 
 
+## What the host says goes to the others, too, if there are any. False if nobody else heard it.
+func tell(text: String) -> bool:
+	return works and not is_alone() and why() == "" and normal.say(text)
+
+
 # --- The lobby ---------------------------------------------------------------------------------
 
 ## The host wants the mode in the match of this lobby, or no longer. Only then the others are asked about it.

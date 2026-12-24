@@ -87,7 +87,7 @@ func _say(text: String, colour: Color) -> void:
 	var words: Label = look.label(text, 15, colour, 600)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	words.custom_minimum_size.x = minf(look.font(600).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(15 * look.big)).x + 2.0, 900.0)
+	words.custom_minimum_size.x = minf(look.font(600).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(15)).x + 2.0, 900.0)
 	_bar.add_child(look.gap(0, 8))
 	_bar.add_child(words)
 

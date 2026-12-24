@@ -1707,6 +1707,17 @@ func _next_and_play() -> void:
 	t.editor.hear({"m": "played", "text": "Leave the lobby or match first."})
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
+	w._start_walk()
+	await t._wait(0.6)
+	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
+	await t.push(say("top.play"))
+	await t._wait(0.3)
+	ok("from the walk view it is played as well, after the way back", w.mode == "map" and asked.size() == 2)
+	w._start_walk()
+	await t._wait(0.6)
+	await t.push(say("top.back"))
+	await t._wait(0.3)
+	ok("and only when it was asked for", w.mode == "map" and asked.size() == 2)
 	# A pack may have campaigns, and those name scenarios that aren't open.
 	w.files._reader = w.files.load_part.call("format/reader.gd").new()
 	w.files._reader.words_list = w.files.words_list

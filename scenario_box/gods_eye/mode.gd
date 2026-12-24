@@ -11,6 +11,7 @@ const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
+const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
@@ -20,7 +21,9 @@ var battle: Node                          # game/battle.gd
 var field: RefCounted
 var load_part: Callable
 var words_list := {}
-var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy"}, from online/gods_eye.gd
+var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy", "calls", "muted"}, from online/gods_eye.gd
+var take_call := func(_who: int) -> Dictionary: return {}      # from there, too: a player's call that the host looks after now
+var mute := func(_who: int, _on: bool) -> void: pass
 var alone := func() -> bool: return true  # nobody else is in this battle
 var units
 var control
@@ -53,6 +56,7 @@ var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
 var _next_look := 0.0
+var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
 var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
@@ -201,7 +205,27 @@ func _go_in() -> String:
 	if is_processing():                    # from the window. Otherwise "opened" says it
 		told.emit({"m": "inside", "on": true})
 		_next_picture = 0.0
+	if not _call.is_empty() and battle.time() <= _call.until and battle.time() > _call.until - CALL_LEADS - 1.0:      # and not one of the battle before
+		_go_to_call(_call.who, false, _call.at)
+	_call = {}
 	return ""
+
+
+## A player asks the host to look. Whoever is up here reads it with the rest, and otherwise the key leads there for a while.
+func hear_call(message: Dictionary) -> void:
+	if battle.is_ != battle.Is.RUNNING:
+		return
+	_call = {} if _inside else {"who": message.who, "at": message.get("at", []), "until": battle.time() + CALL_LEADS}
+	told.emit(message.merged({"key": key.call()}))
+	_next_picture = 0.0
+
+
+# `at`: where to, if the call has left the list meanwhile.
+func _go_to_call(who: int, stay := false, at := []) -> void:
+	at = take_call.call(who).get("at", at)
+	if not at.is_empty() and not stay:
+		_tell_view({"m": "go", "at": at})
+	_next_picture = 0.0
 
 
 # Back to leading the team, at once.
@@ -594,6 +618,11 @@ func hear(message: Dictionary) -> void:
 				_go_in()
 		"window":
 			_set_window(message.get("on", false) == true)
+		"call_go":
+			_go_to_call(int(message.get("who", -1)), message.get("stay", false) == true)
+		"call_mute":
+			mute.call(int(message.get("who", -1)), message.get("on", true) == true)
+			_next_picture = 0.0
 		"chosen":
 			_chosen = message.get("who", [])
 			_tell_view(message)

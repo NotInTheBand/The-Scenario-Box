@@ -9,7 +9,7 @@ extends CanvasLayer
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -76,6 +76,10 @@ func show_message(message: Dictionary) -> void:
 			# Once in each battle, for a host who may not know that this exists.
 			if hand == null:
 				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
+		"called":
+			# From above it stands with the rest of the picture (calls.gd).
+			if desk == null:
+				_say_line(look.say("eye.called.key", {"key": message.get("key", ""), "who": look.plain(message.get("name", ""), 60)}), look.ACCENT)
 		_:
 			if hand != null:
 				hear(message)

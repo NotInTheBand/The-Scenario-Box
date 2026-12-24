@@ -56,7 +56,7 @@ func note(units: Array) -> Dictionary:
 	for sq in squads:
 		if not is_instance_valid(sq):
 			continue
-		if sq.field_order != null:
+		if sq.field_order != null and not field.is_our_attack(sq.field_order):
 			aims[[sq.get_instance_id(), 2]] = _id(sq.field_order)
 		if sq.struck_at != Vector3.INF:
 			aims[[sq.get_instance_id(), 3]] = sq.struck_at
@@ -80,7 +80,7 @@ static func told_since(before: Dictionary, now: Dictionary) -> bool:
 ## What a squad or vehicle was last told, as an order of the story. Empty if they stand where they were sent.
 func last_word(units: Array) -> Dictionary:
 	for sq in field.squads_of(field.able(units)):
-		var storm: bool = sq.cmd == field.value("ai/squad.gd", "Cmd", "ASSAULT")
+		var storm: bool = sq.cmd == field.value("ai/squad.gd", "Cmd", "ASSAULT") or field.is_our_attack(sq.field_order)
 		if storm or sq.cmd == field.value("ai/squad.gd", "Cmd", "MOVE"):
 			if field.flat(sq.centre()).distance_to(field.flat(sq.cmd_at)) > DONE_WITHIN:
 				return _order("attack" if storm else "move", sq.cmd_at)

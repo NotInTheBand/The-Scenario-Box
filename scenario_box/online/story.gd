@@ -9,7 +9,9 @@ const ANSWERS := 4.0                 # of one player in a second. More would pus
 const TEXT := 600
 const MOST_IN_A_LIST := 100
 const NUMBERS := 5000                # letters of a list of units
-const MOST_MADE := 40                # goals, and people, that a host may add to those of the scenario
+const MOST_MADE := 40                # goals, people and the like that a host may add to those of the scenario
+## Messages about something that stays on the screen until it's taken away, and what names it.
+const STAYS := {"goal": "goal", "sign": "who", "counter": "counter", "call": "call"}
 const KINDS := {
 	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
 	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text"},
@@ -42,7 +44,7 @@ var _here := {}                      # id -> {"seat", "wait", "queue", "answers"
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
-var _made := {"goal": {}, "sign": {}}    # those the host added in Gods Eye View, on a guest
+var _made := {}                      # the same kinds -> those the host added in Gods Eye View, on a guest
 
 
 func begin(scenario: Dictionary, new_host := 0) -> void:
@@ -62,7 +64,7 @@ func end() -> void:
 	_here = {}
 	_signs = {}
 	_known = {"goal": {}, "sign": {}}
-	_made = {"goal": {}, "sign": {}}
+	_made = {}
 
 
 ## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
@@ -163,7 +165,9 @@ func hear(from: int, d: Dictionary) -> void:
 			return
 		var message := clean(d.get("show"))
 		# Each goal and sign stays on the screen. With names that a host makes up there would be no end to them, until the game runs out of memory.
-		if not message.is_empty() and (not _known.has(message.m) or _is_known(message.m, message.get("goal" if message.m == "goal" else "who"))):
+		if not message.is_empty() and (not STAYS.has(message.m) or _is_known(message.m, message.get(STAYS[message.m]))):
+			if message.get("state") == "gone":                  # off the screen, so there is room for another
+				_made.get(message.m, {}).erase(message.get(STAYS.get(message.m)))
 			show.emit(message)
 		return
 	if d.m != "answer":
@@ -195,11 +199,14 @@ func hear(from: int, d: Dictionary) -> void:
 
 # In the scenario, or one of the few that the host may add while the battle runs.
 func _is_known(what: String, n) -> bool:
-	if _known[what].has(n) or _made[what].has(n):
+	var known: Dictionary = _known.get(what, {})
+	var made: Dictionary = _made.get_or_add(what, {})
+	if known.has(n) or made.has(n):
 		return true
-	if not n is String or not n.begins_with("eye_") or n.length() > 40 or _made[what].size() >= MOST_MADE:
+	# The scenario has a list of its goals and people, but not of the numbers and calls that its steps show.
+	if not n is String or _known.has(what) and (not n.begins_with("eye_") or n.length() > 40) or made.size() >= MOST_MADE:
 		return false
-	_made[what][n] = true
+	made[n] = true
 	return true
 
 

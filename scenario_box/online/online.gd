@@ -252,6 +252,8 @@ func hear(message: Dictionary) -> void:
 func watch(mode: Node) -> void:
 	mode.others = eye.others
 	mode.showed.connect(func(on: bool) -> void: eye.showed(on, mode.used))
+	if battle.has_signal("reins_changed"):
+		battle.connect("reins_changed", eye.look_soon)
 
 
 # --- Battle ---------------------------------------------------------------------------------------------------------

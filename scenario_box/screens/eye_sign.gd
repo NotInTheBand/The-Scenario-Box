@@ -188,7 +188,7 @@ func _what_scrolls(pane: Control, into: Control) -> VBoxContainer:
 	frame.add_child(inside)
 	var fit := func() -> void:
 		var others := pane.get_combined_minimum_size().y - frame.custom_minimum_size.y
-		var most := pane.get_viewport_rect().size.y - TOP - look.px(70) - others          # a message may come below it
+		var most: float = pane.get_viewport_rect().size.y - TOP - look.px(70) - others          # a message may come below it
 		frame.custom_minimum_size.y = minf(inside.get_combined_minimum_size().y, maxf(most, look.px(60)))
 		pane.reset_size()
 	inside.minimum_size_changed.connect(fit)

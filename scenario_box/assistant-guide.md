@@ -218,7 +218,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - `all`, `any` and `not` can be put inside each other.
 - **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
 - **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break. The step `wait`: it has happened, now give it a moment.
-- **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, and neither does an order for a group that isn't on the field.
+- **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, unless you add `"anew": true` and nobody of it is left. Neither does an order for a group that isn't on the field.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
 - **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
@@ -507,6 +507,34 @@ event("quiet_again", {
 })
 ```
 
+**Endless waves: one group that comes again and again, each time from another side, and more often when many play.**
+
+```lua
+wave = number(0, { least = 0, most = 99 })
+
+event("first_raid", {
+  when = after(300),
+  run = function(e)
+    send("wave_1")
+  end,
+})
+
+event("next_raid", {
+  when = gone("wave_1"),
+  again = { rest = 10 },
+  run = function(e)
+    wave = wave + 1
+    if players("west") >= 2 then
+      wait(20)
+    else
+      wait(60)
+    end
+    local where = pick_place({ "forest_road", "command_post" })
+    send("wave_1", { anew = true, at = where })
+  end,
+})
+```
+
 ## Goals and endings
 
 A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
@@ -613,6 +641,9 @@ A group is one or more units that you name and order together. Every group has o
 - **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
 - **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
+- **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
+- **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.
+- **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
 - **To stop somebody on the way,** order `stop`, and `resume` when they may go on. They then take up the order from before, along a path from where they are. `hold` would count as an arrival, `stop` doesn't. See the recipe "Stop under fire".
@@ -713,7 +744,7 @@ Write at least these: the player does well, each ending, each answer, nobody ans
 
 ## Chapters, own steps, briefings and campaigns
 
-A first mission needs none of these. They can be written and checked. Ask your person whether their version of the Box already plays them.
+A first mission needs none of these.
 
 **Stages** are chapters. An event with a `stage` only listens during it. The first one is where the mission begins:
 
@@ -762,7 +793,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. `if_dead` is `gone`, `wounded` or `replaced`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 
@@ -774,6 +805,7 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `tried_with` | Numbers of players it was really played with, such as `[1, 2]`. Empty until then |
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
+| `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 
@@ -823,6 +855,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
 - **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
+- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`. No goal may need it.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -866,14 +899,16 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`after`** (time, `since`? (event)) This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run. `after(30, "ambush")`
 - **`enters`** (place, `who` (who or list), `share`? (any or half or all), `at_least`? (number: 1 to 600)) Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. `enters("bridge", "column", "half")`
 - **`holds`** (place, `side` (side)) This side has men in the place and no other side does. `holds("bridge", "west")`
-- **`gone`** (group or list) The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. `gone("guards")`
-- **`half`** (group or list) Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. `half("column")`
-- **`alive`** (group or list) The group is on the field and has somebody left. `alive("column")`
-- **`men`** (group or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many men who can fight. `men("platoon") <= 6`
-- **`vehicles`** (group or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many vehicles that work. `vehicles("trucks") >= 3`
+- **`gone`** (group or side or list) The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. `gone("guards")`
+- **`half`** (group or side or list) Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. `half("column")`
+- **`alive`** (group or side or list) The group is on the field and has somebody left. `alive("column")`
+- **`men`** (group or side or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many men who can fight. `men("platoon") <= 6`
+- **`vehicles`** (group or side or list, `at_least`? (number: 0 to 600), `at_most`? (number: 0 to 600)) The group is on the field and has this many vehicles that work. `vehicles("trucks") >= 3`
 - **`dead`** (person) This person has died. Somebody who lies wounded isn't dead yet. `dead("orlov")`
 - **`arrived`** (group) The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done. `arrived("column")`
 - **`gave_up`** (group) The group couldn't carry out the last order it got. It found no way, took too long, or nobody was left. `gave_up("column")`
+- **`played`** (seat) A player has this seat or role now. Not true if nobody took it, or if its player has left. `played("medic")`
+- **`players`** (side, `at_least`? (number: 0 to 12), `at_most`? (number: 0 to 12)) How many players a side has now. `players("west") >= 2`
 - **`started`** (goal) The goal was opened. Stays true after it is done or has failed. `started("hold_bridge")`
 - **`done`** (goal) The goal is done. `done("take_bridge")`
 - **`failed`** (goal) The goal has failed. `failed("save_orlov")`
@@ -902,7 +937,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
-- **`send`** (group) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. Sending it twice does nothing. `send("column")`
+- **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
@@ -916,6 +951,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`set`** (value, `to` (anything)) Set a switch, number or word. `alarm = true`
 - **`add`** (value, `by` (number)) Add to a number. It stays within its limits. `waves = waves + 1`
 - **`event`** (event, `on` (yes no)) Turns another event on or off. One that is under way goes on. `switch_event("pressure", false)`
+- **`cancel`** (event) Ends the steps that an event has under way, wherever they are. The event can run again if it has a `repeat`. A talk that has begun is still said, and orders that were given go on. `cancel("countdown")`
 - **`stage`** (stage) Goes to another stage. Events of the old one stop listening; steps that are under way go on. `stage("attack")`
 - **`use`** (own step) Runs one of your own steps, with its blanks filled in. The next step waits until it is through. `fall_back("column", "ridge")`
 - **`expect`** (condition, `within`? (time)) Only counts in a test: passes if this becomes true in time. It changes nothing in the battle. `expect(alive("column"), 20)`
@@ -923,6 +959,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`warn`** (groups or list, `about` (who)) Tells these groups where that enemy is, as far as the group that set off the event knows it. They know it as if they had heard it, and `warned` is true for them from then on. They forget it after some seconds, like everything they hear. `warn({ "guards", "reserve" }, e.seen)`
 - **`resume`** (group) Goes on with the order it had before the last one. A patrol goes on from the nearest point of its path. Does nothing if there was none. `resume("patrol")`
 - **`nearest`** (groups or list, `to` (place), `at_least`? (number: 1 to 600), `calm`? (yes no)) Finds the group of these that is closest to the place. With `calm`, only one that isn't being shot at. Gives an empty result if none fits. `as` names the result: with `"as": "helper"` the steps after it write `$helper`. `local helper = nearest({ "reserve_1", "reserve_2" }, "bridge", 6, { calm = true })`
+- **`pick`** (groups or list, `only`? (there or waiting or away)) Takes one of these groups by chance. Gives an empty result if none fits. `as` names the result: with `"as": "wave"` the steps after it write `$wave`. `local wave = pick({ "wave_north", "wave_south" }, "waiting")`
+- **`pick_place`** (places) Takes one of these places by chance. `as` names the result: with `"as": "where"` the steps after it write `$where`. `local where = pick_place({ "north_road", "south_road" }, {})`
 - **`protect`** (person, `how` (protection)) Changes how well this person is protected. `protect("riker", "no")`
 - **`surrender`** (who) They give up. Does nothing for vehicles, and for a person who lies badly wounded. `surrender("riker")`
 - **`kill`** (person) This person dies now, protected or not. `kill("riker")`
@@ -938,11 +976,13 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 
 - group: The name of a group, from `groups`. Also `$it`, `$seen` or another blank for a group.
 - groups: A list of names of groups: `["guards", "reserve"]`. In `each` also `{"of": "east"}` for all groups of a side, and `{"list": "trucks"}` for one of `lists`.
+- group or side: A group. Or a side, for all of its groups together.
 - list: The name of one of `lists`: several groups under one name.
 - who: A group, a side or a person.
 - person: The short name of a person, from `people`.
 - hearer: `everyone`, a side or a seat.
 - place: The name of a place with a middle, from `places`. Also `$seen_at`.
+- places: A list of names of places: `["north", "south"]`.
 - path: The name of a place that is a path.
 - time: Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`.
 - text: What players read. `"@bridge.title"` is looked up in `text/en.json`.
@@ -953,6 +993,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - sum: Text that begins with `=`, see Sums.
 - name: A name of your own for a result, in small letters. Used later with `$` before it.
 - value: The name of a switch, number or word, from `values` or the campaign's `remember`.
+- seat: The name of a seat, from `seats`. Roles are seats, too.
 - ending: `won`, `lost` or the name of one of `endings`.
 
 ### Sums
@@ -964,10 +1005,13 @@ A text that begins with `=` can stand wherever a number, a time or true/false is
 - `+ - * / %`: Dividing by zero gives 0.
 - `== ~= < <= > >=`: Comparing. `~=` is "not the same".
 - `and or not`: Joining.
-- `men("platoon")`: How many men the group has. 0 if it isn't on the field.
+- `men("platoon")`: How many men the group has. 0 if it isn't on the field. This and the next five also take a side or a list, for all of its groups together.
 - `vehicles("trucks")`: How many vehicles.
 - `men_at_start("platoon")`: How many men it had when it came onto the field. 0 before that. More than half are lost: `men("platoon") < men_at_start("platoon") / 2`.
 - `vehicles_at_start("trucks")`: How many vehicles it had then.
+- `men_lost("east")`: How many men it has lost so far, also before it was sent `anew`.
+- `vehicles_lost("trucks")`: How many vehicles it has lost.
+- `players("west")`: How many players a side has.
 - `notices("lookout", "west")`: How many enemies they have in sight.
 - `math.min(a, b)`: The smaller one.
 - `math.max(a, b)`: The bigger one.
@@ -984,7 +1028,7 @@ The `do` of a goal.
 | `take` | Its side holds the place. | `place` |
 | `hold` | Its side holds the place for this long. The time stops while an enemy is in it. It fails if, once held, only enemies are there for 30 seconds. | `place`, `for` |
 | `reach` | The group, or anyone of its side, is in the place. | `place`, `group`?, `share`? |
-| `destroy` | The group is gone. | `group` |
+| `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
 | `story` | Only `finish` and `fail` decide. |  |
@@ -1055,6 +1099,21 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
 
+### Difficulty
+
+The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `"difficulty": "none"` leaves only that one, and so do players on both sides.
+
+| Level | Meaning | What it changes by itself |
+| --- | --- | --- |
+| `easy` | Our side takes more, and the enemy shoots worse and reacts later | `{"ours": {"health": 130, "nerve": 130}, "theirs": {"accuracy": 75, "reaction": 75}}` |
+| `normal` | The battle as its maker built it | Nothing, ever |
+| `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
+
+An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}}`
+
+- A value of your own can't be called `difficulty`, and no step can change it.
+- `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
+
 ### Short lists
 
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
@@ -1064,7 +1123,7 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 
 ### Limits
 
-At most: file kb 2048, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 
@@ -1076,6 +1135,7 @@ At most: file kb 2048, seats 12, seats on side 6, kind letters 24, role letters 
 - Not: `at_most`: 0 for a group that was never sent. But: It isn't true for a group that isn't on the field. Ask for `gone` after sending it.
 - Not: `dead` with a group. But: `gone`.
 - Not: `arrived` for a player's group. But: `enters`. Players go where they like, without orders of yours.
+- Not: `played` to ask who leads the groups of an empty seat. But: That is said by `if_empty` of the seat.
 - Not: `started` for "open and not done yet". But: `all` of `started` and not `done`.
 - Not: `said` with the answer that was given. But: Give each choice a `set` of its own, and ask for that switch with `value`.
 - Not: An event on a switch being off, when it is off from the start. But: It would run at once. Use a second switch, or join it with something that happens later.
@@ -1093,9 +1153,11 @@ At most: file kb 2048, seats 12, seats on side 6, kind letters 24, role letters 
 - Not: `player` for a group without a seat. But: Give the group a `seat` first, and start it with `"owner": "story"`.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.
+- Not: `cancel` to keep an event from running at all. But: `event` with `"on": false`. To end it for good, use both.
 - Not: `end` right after a `card` or a `mark`. But: They don't hold up the next step. Put a `wait` between them. After a `talk` none is needed.
 - Not: `warn` alone, to make them come. But: They only turn to the enemy. Give them an `order` too.
 - Not: Using the result without asking whether there is one. But: `if` with `{"is": "=helper"}`, in the script `if helper then`.
+- Not: Picking a group to `send` without `only`. But: `"only": "waiting"`. Otherwise only groups that are there already are looked at.
 - Not: `surrender` when somebody is `wounded`. But: They can't any more. Ask for `not` `wounded` first.
 - Not: `if` for something that happens later. But: An event of its own, or `wait_until` before it.
 - Not: `repeat` in the steps, for an event that should run again. But: The `repeat` beside `when`, in the script `again`.

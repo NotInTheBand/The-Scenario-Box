@@ -5,6 +5,7 @@ extends RefCounted
 
 const LATE := 30.0                   # seconds of battle until an expected player's seat counts as empty
 const HERE_EVERY := 2.0              # nobody gets the whole picture more often than that
+const ANSWERS := 4.0                 # of one player in a second. More would push other news out of the engine's list
 const TEXT := 600
 const MOST_IN_A_LIST := 100
 const KINDS := {
@@ -13,9 +14,9 @@ const KINDS := {
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
-	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text"},
-	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text"},
-	"look": {"place": "text", "at": "point", "radius": "number", "text": "text"},
+	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text", "spot": "spot"},
+	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
+	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"sign": {"who": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses"},
 }
@@ -30,9 +31,10 @@ var sides := {}                      # seat -> side
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
-var _here := {}                      # id -> {"seat", "wait", "queue"}: who is in the battle
+var _here := {}                      # id -> {"seat", "wait", "queue", "answers"}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
+var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
 
 
 func begin(scenario: Dictionary, new_host := 0) -> void:
@@ -41,6 +43,7 @@ func begin(scenario: Dictionary, new_host := 0) -> void:
 	host = new_host
 	for n in scenario.get("seats", {}):
 		sides[n] = scenario.seats[n].get("side", "")
+	_known = {"goal": scenario.get("goals", {}), "sign": scenario.get("people", {})}
 
 
 func end() -> void:
@@ -50,6 +53,7 @@ func end() -> void:
 	expected = []
 	_here = {}
 	_signs = {}
+	_known = {"goal": {}, "sign": {}}
 
 
 ## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
@@ -83,6 +87,7 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 			_leave_seat(g.seat)
 			continue
 		g.wait -= seconds
+		g.answers = minf(g.answers + ANSWERS * seconds, ANSWERS)
 		while not g.queue.is_empty() and post.call(id, g.queue[0]):
 			g.queue.pop_front()
 	if time > LATE and not expected.is_empty():
@@ -127,14 +132,15 @@ func hear(from: int, d: Dictionary) -> void:
 		if from != host or d.m != "story":
 			return
 		var message := clean(d.get("show"))
-		if not message.is_empty():
+		# Each goal and sign stays on the screen. With names that a host makes up there would be no end to them, until the game runs out of memory.
+		if not message.is_empty() and (not _known.has(message.m) or _known[message.m].has(message.get("goal" if message.m == "goal" else "who"))):
 			show.emit(message)
 		return
 	if d.m != "answer":
 		return
 	match d.get("do"):
 		"here":
-			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": []})
+			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS})
 			if g.wait > 0.0:
 				return
 			g.wait = HERE_EVERY
@@ -149,7 +155,8 @@ func hear(from: int, d: Dictionary) -> void:
 				answer.emit({"m": "seat", "seat": g.seat, "state": "player"})
 			_whole(from)
 		"choice":
-			if _here.has(from) and _here[from].seat != "" and _is_number(d.get("ask")) and _is_number(d.get("choice")):
+			if _here.has(from) and _here[from].seat != "" and _is_number(d.get("ask")) and _is_number(d.get("choice")) and _here[from].answers >= 1.0:
+				_here[from].answers -= 1.0
 				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
 
 
@@ -183,6 +190,8 @@ static func _fits(v, kind: String) -> bool:
 			return _is_number(v)
 		"point":
 			return v is Array and v.size() == 2 and v.all(func(n): return _is_number(n))
+		"spot":
+			return v is Array and v.size() == 3 and v.all(func(n): return _is_number(n))
 		"yes":
 			return v is bool
 		"texts":

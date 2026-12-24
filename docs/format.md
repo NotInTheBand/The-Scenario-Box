@@ -26,7 +26,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 - What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
 - `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
-- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download.
+- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download, up to 8 MB of `.json` for the whole pack.
 
 ## Rules for names, texts and times
 
@@ -82,6 +82,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)), `players` (see [Who may give orders](#who-may-give-orders)) |
 | `unit_types` | Units of your own, see above |
+| `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
@@ -103,6 +104,20 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `false` | Nobody, even if its `owner` is `player`. An order that comes anyway is taken back within about half a second |
 
 The step `may_lead` changes it during the battle. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
+
+## Difficulty
+
+The player picks easy, normal or hard before the battle, in a lobby the host. **Every scenario has these levels without saying so.** Normal is always the battle as you made it. What the others change, in percent for each man and vehicle, is in [words.md](words.md#difficulty). Not tried in the real game yet (December 2026), so nobody knows how much they feel like it.
+
+```json
+"difficulty": { "easy": { "ours": { "health": 150 } }, "hard": { "theirs": { "accuracy": 140, "health": 120 } } }
+```
+
+- `ours` is the side that players lead, `theirs` the other. Every percentage of a [unit type](#unit-types-in-packjson-or-in-a-scenario) can be written, and it counts on top of what a unit type or a person has. Vehicles take only `health` and `speed` from it.
+- What stands there for a level replaces what the Box does by itself on that level. `"hard": {}` changes nobody.
+- The value `difficulty` tells which level it is, so events, sums and `with` can ask for it: `{ "value": "difficulty", "equals": "hard" }`, `"with": { "difficulty": ["normal", "hard"] }`. No step can change it, and no value of your own can have this name.
+- `"difficulty": "none"` means that there is only normal. The same goes for players on both sides.
+- A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
 
 ## Roles
 
@@ -152,6 +167,14 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 
 A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value, unless the campaign goes on with it.
 
+**Who died stays dead** if the campaign says so: `"carry": { "people": ["orlov"], "if_dead": "gone" }`. Those who aren't in the list are always back.
+
+- `gone`: dead for the rest of the campaign. A nameless soldier takes their place, or nobody if they have a `class`. A group of nobody else isn't there. Their lines are said by whoever is in `if_dead`, and a goal to keep them alive doesn't open. `dead` is true of them from the start, so an event that mourns them should wait for such a goal to have `failed`.
+- `replaced`: the same, but somebody without a name also comes for a person with a `class`.
+- `wounded`: they were only wounded, and are back.
+
+A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`.
+
 Where a mission leads is in `next`: `{ "ended": "won", "to": "second" }`. `ended` is `won`, `lost` or the name of an ending, and what is written for that very ending goes first. With `"if": { "value": "trucks_saved", "at_least": 3 }` a way holds only then, asked like the condition `value`. The first way that fits counts, so put the one without `if` last.
 
 ## Events
@@ -184,7 +207,7 @@ They can also be read and written as a script, see [script.md](script.md).
 
 A text that begins with `=` is a sum, wherever a number, a time (then in seconds) or true/false is expected: `{ "wait": "=30 + 10 * wave" }`, `{ "is": "=men(\"platoon\") > waves + 1" }`. In texts for players, `=` is an ordinary letter.
 
-- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
+- In it: numbers, `true`, `false`, words in quotes, values and results by their name, `+ - * / %`, `== ~= < <= > >=`, `and or not`, `men("group")`, `vehicles("group")`, `men_at_start("group")`, `vehicles_at_start("group")`, `men_lost("group")`, `vehicles_lost("group")`, `players("side")`, `math.min`, `math.max`, `math.floor`, `math.abs`, `math.random(1, 6)`.
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
@@ -194,6 +217,13 @@ A text that begins with `=` is a sum, wherever a number, a time (then in seconds
 - Men count who can fight: not the dead, the badly wounded or those who gave up. A medic can bring someone back, so `gone` and `half` can stop being true. An event that ran stays run. Where a short dip shouldn't count, add `stays_true`.
 - A group with only vehicles is counted in vehicles, also for `gone`, `half` and `share`.
 - Nothing is true of a group before it was sent, not even `gone` or `half`.
+- `gone`, `half`, `alive`, `men`, `vehicles`, the same in sums, and the goal `destroy` also take a side. Then all of its groups that are on the field count together.
+- `{ "send": "wave", "anew": true }` brings a group once more when nobody of it is left. `men` and `men_at_start` then count the new ones, `men_lost` everybody who has fallen so far. A group with `people` can't come again.
+- A goal to `destroy` a side or a list stays open while an event may still send one of its groups. With an event that sends them again without an end, it is never done.
+
+## Who plays
+
+`{ "played": "medic" }` asks whether a player has a seat or role now, and `{ "players": "west", "at_most": 1 }` how many a side has. In sums it is `players("west")`. Players can come and go during a battle, so ask when it matters, such as just before a wave is sent.
 
 ## Posts
 
@@ -215,7 +245,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 - In an event whose `when` has `notices` (not inside of a `not`), the steps know `$seen`, the group that was noticed, and `$seen_at`, where. That spot stays where it is, and stands wherever a step wants a place. If the event came about in another way, a step with `$seen` is left out, and the log says so.
 - `$it` is the group that noticed. `warn` tells the others what `$it` knows, so it needs an event that a group set off.
 - `resume` gives a group the order back that it had before the last one, once.
-- `nearest` gives nothing if no group fits. Ask with `if` before using the result.
+- `nearest` and `pick` give nothing if no group fits. Ask with `if` before using the result.
 - At most 60 groups and people are watched for what they notice. A side counts with all its groups.
 
 ## Goals
@@ -313,5 +343,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 ```
 
 Nobody notices, shoots or gives up by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` and `{ "at": "3:10", "capture": "guards" }`.
+
+A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
 
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

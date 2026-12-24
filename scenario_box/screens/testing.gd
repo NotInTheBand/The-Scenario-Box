@@ -13,7 +13,7 @@ var _buttons: Array[Button] = []
 func _ready() -> void:
 	layer = 13
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var pane: PanelContainer = look.pane(10, look.GOLD)
+	var pane: PanelContainer = look.pane(10, look.ACCENT)
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	# Below the line that tells what is being loaded.
@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(pane)
 	var row: HBoxContainer = look.row(12)
 	pane.add_child(row)
-	row.add_child(_text(look.say("testing.title"), look.GOLD))
+	row.add_child(_text(look.say("testing.title"), look.ACCENT))
 	_clock = _text(look.clock(0.0), look.SOFT)
 	_clock.custom_minimum_size.x = 52
 	row.add_child(_clock)

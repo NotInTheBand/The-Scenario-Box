@@ -40,6 +40,8 @@ var _did_left := 0.0
 var _did_good := false
 var _help: Control
 var _first: Control                    # the first steps, for a host who is new here
+var _tidy: PanelContainer              # the question whether those with nothing to do may go
+var _tidy_who := []
 var _hidden := false
 var _left_first := true                # in a narrow window: the left panel is the open one
 var _last_chosen := []
@@ -100,6 +102,7 @@ func _make_top() -> void:
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.custom_minimum_size.y = TOP
 	bar.help.connect(show_help)
+	bar.tidy.connect(show_tidy)
 	bar.hide_panels.connect(func() -> void: hide_panels(not _hidden))
 	add_child(bar)
 
@@ -199,6 +202,8 @@ func _place_did() -> void:
 # Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
 # press on one of its tabs. Then nothing but these tabs is left of it.
 func _arrange() -> void:
+	if _tidy != null and hand.chosen != _tidy_who:
+		end_tidy()
 	if hand.chosen != _last_chosen:
 		_last_chosen = hand.chosen.duplicate()
 		_left_first = _last_chosen.is_empty() or _tab == "triggers" and tabs.has("triggers") and tabs.triggers.busy()
@@ -333,6 +338,59 @@ func hide_panels(yes: bool) -> void:
 func leave() -> void:
 	if _first != null and _first.nearly():
 		_first.done.emit()
+
+
+## Who could go when the battle gets heavy. They are chosen, so that the host sees them, and nothing happens before a yes.
+func show_tidy() -> void:
+	end_tidy()
+	var idle: Dictionary = kit.units.idle()
+	if idle.who.is_empty():
+		tell_did({"ok": false, "why": look.say("eye.tidy.nobody")})
+		return
+	_did_left = 0.0
+	_did.hide()
+	_tidy_who = idle.who.duplicate()
+	hand.choose(_tidy_who)
+	_tidy = kit.sheet(look.WARN)
+	_tidy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_low.add_child(_tidy)
+	_low.move_child(_tidy, 0)
+	var all: VBoxContainer = look.column(10)
+	_tidy.add_child(all)
+	var names: Array = _tidy_who.slice(0, 3).map(func(n: String) -> String: return kit.group_name(n))
+	var who := ", ".join(PackedStringArray(names))
+	if _tidy_who.size() > names.size():
+		who = look.say("eye.tidy.more", {"who": who, "count": _tidy_who.size() - names.size()})
+	var frees := PackedStringArray()
+	for what in ["men", "vehicles"]:
+		if int(idle.get(what, 0)) > 0:
+			frees.append(kit.count(what, int(idle[what]), int(idle[what])))
+	var words: Label = look.paragraph(look.say("eye.tidy.ask", {"who": who, "frees": ", ".join(frees)}), 4, 15, look.INK, 520)
+	words.custom_minimum_size.x = minf(look.px(420), size.x - (_wide() + GAP * 2) * 2 - 28.0)
+	all.add_child(words)
+	var row: HFlowContainer = look.flow(8)
+	all.add_child(row)
+	var yes: Button = kit.button(look.say("eye.tidy.yes"))
+	yes.set_meta("id", "tidy.yes")
+	yes.pressed.connect(func() -> void:
+		var go := _tidy_who.filter(func(n: String) -> bool: return picture.get("groups", {}).has(n))
+		end_tidy()
+		if not go.is_empty():
+			act({"a": "remove", "who": go}))
+	row.add_child(yes)
+	var no: Button = kit.button(look.say("eye.tidy.no"))
+	no.set_meta("id", "tidy.no")
+	no.pressed.connect(func() -> void:
+		end_tidy()
+		hand.choose([]))
+	row.add_child(no)
+
+
+## The question was about those who were chosen for it, so it goes when others are.
+func end_tidy() -> void:
+	if _tidy != null:
+		_tidy.queue_free()
+		_tidy = null
 
 
 func show_help() -> void:

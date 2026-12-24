@@ -28,10 +28,7 @@ var _close: Button
 func _ready() -> void:
 	layer = 54
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	add_child(look.shade(look.SHEET))
 	_middle = MarginContainer.new()
 	_middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["top", "bottom"]:

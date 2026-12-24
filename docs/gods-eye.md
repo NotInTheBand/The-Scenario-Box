@@ -21,7 +21,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
-| `gods_eye/skirmish.gd` | Whether a normal skirmish may be changed |
+| `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
@@ -46,16 +46,47 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 
 ## The screen
 
-`screens/gods_eye/` has one file for each panel. `panel.gd` is the door: `setup(mode, look)`, `show_message(message)` and the signal `said`. It builds everything on `opened` and takes it down on `closed`.
+`screens/gods_eye/` has one file for each panel. `panel.gd` is the door: `setup(mode, look)`, `show_message(message)` and the signal `said`. `desk.gd` is one set of all panels. There can be two at once: over the battle in 3D, and in the map window. Both share the hand and what is chosen.
 
 - The view only says what the hand did (`clicked`, `boxed`, `dragged`). `hand.gd` decides what that means, from what is held and chosen.
 - Nothing is changed before the mode has answered. The panels show the picture, which comes four times a second, never what they hope for.
 - `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
 - Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
-- The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `panel.gd`, and the list under F1 is in `help.gd`.
+- The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
 
-Try it with `dev/screens/gods_eye.tscn`.
+### The map window
+
+The battle in 3D is the main thing. For a second monitor, `second.gd` shows the same battle on the editor's map, in a window of the system. It can be open beside the 3D view, and also while the host leads their team (`beside` in the mode).
+
+- It opens on another monitor than the game's, best on the right, and remembers its place (`eye_window`). If that monitor is gone, it begins anew where it can be seen. `place` decides that.
+- It says what the mouse did in the same messages as the 3D view, so `hand.gd` decides for both.
+- Godot's `Input` is shared by all windows. So `hands` tells the view to switch the game's own keys and mouse off while the map window has the focus.
+- While the host leads their team, it leaves out enemies that team doesn't see, until the host presses otherwise. This needs `seen` in the picture.
+- The land comes from `mode.land()`, once when the window opens. The game draws it from what it has loaded, so nothing is made anew.
+- It doesn't wait for its monitor (no V-Sync), because two waiting windows could slow the game down.
+
+Try both with `dev/screens/gods_eye.tscn`.
+
+## Units
+
+`gods_eye/units.gd` decides and says it in words, `game/hand_of_host.gd` does it.
+
+| Action | |
+| --- | --- |
+| `place` | A group of the scenario that waits, sent at once. Looks at the nearest enemy unless `facing` says otherwise |
+| `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
+| `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
+| `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
+| `board` | Seats men in a vehicle at once |
+| `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
+| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
+
+- `who` holds groups, `"#412"` for a man and `"#v7"` for a vehicle. Who comes back has a new number, and the old one still finds them.
+- **Read which vehicle came, never what was asked for.** A side may get its own of the kind. `field.asked_as` and `field.word_for` translate.
+- Every change of a group's entry goes through `mode.story`, which checks the whole mission each time. So do many at once.
+- What more than one part needs to know about a unit goes into `about`, which the picture asks four times a second.
+- After a change run `dev/tests/gods_eye_units.gd`. Placing itself is tried outside the repository, also with thousands of random actions, each taken back and compared.
 
 ## Changing the running story
 
@@ -78,6 +109,25 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
 - A change among 200 triggers took 3 to 18 ms on a slow computer.
 
+## Orders, and who leads whom
+
+`gods_eye/control.gd`. It says everything in steps of the story (`order`, `owner`, `may_lead`) through `mode.story.do`, so the engine always knows who leads a group.
+
+- **The last word counts.** A player's order goes before the story's, a trigger's and the AI's, and it ends the queue of the host. The exception is a group with the box "players can't command this" ticked (`players` is `false`): nobody can choose it, and an order that comes anyway is taken back.
+- **On loan.** When the host orders a group that a player leads, the story leads it meanwhile (`lent` in `battle.gd`), the player can still choose it, and it goes back to them once the orders are done. After `hold` it stays, because holding has no end.
+- **The queue** is ours, not the engine's. The next order goes out when the engine says that the last one has arrived. One that fails is passed over and the host is told. A trigger's new order ends the queue. `patrol` without an end lets nothing follow it. `wait` works only in a queue.
+- **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
+- **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host ordered by hand, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
+- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
+- `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
+- What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
+
+How a player's order is noticed: `game/reins.gd` reads what each unit was last told, `_listen_to_players` in `battle.gd` compares. Groups chosen on this computer and those the AI leads are looked at in every frame, the rest in turn, within 0.1 ms. This comes before the AI's next thought, or the AI would send them elsewhere first. On a joined computer `keep_off` takes out of the selection what that player may not lead; the numbers come from the host (`not_theirs`).
+
+In a normal skirmish every squad and vehicle has a group of its own. On a side with people the AI works the same way there. A side without people has the game's own general, so `to_ai` only hands the group back to it, and an aim changes nothing.
+
+`dev/tests/gods_eye_control.gd` tries it with the real story engine and a made-up battle.
+
 ## The 3D view
 
 `game/live_view.gd` shows the real battle through a camera of its own. It says what the hand did, and the screen decides what that means, so it never changes the battle.
@@ -93,12 +143,15 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 | --- | --- |
 | `picture`, `chosen` (`who`) | |
 | `hold` (`action`, `text`, `radius`, `good`, `why`) | What the pointer carries. Without `action` nothing |
-| `go` (`at` or `who`, `stay`) | `stay` goes along with them. While the player leads their team, it moves the game's own camera |
+| `go` (`at` or `who`, `stay`) | `stay` goes along with them, and so does the same `who` twice in a row. While the player leads their team, it moves the game's own camera |
 | `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 
 - `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
-- `open` and `close` may come many times in one battle.
+- `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes.
+- A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
+- Whoever loses somebody outside of the picture gets a red sign with an arrow, on an oval around the middle where no panel hides it. A click on it, or **B**, flies there, and B again goes on to the next fight.
+- What is held or dragged is shown as see-through men and vehicles from the game's own models (`ghosts.gd`), with rings under them that say whether it fits.
 - The game's camera follows ours, because the game draws grass, snow and shadows around it.
 - Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).
 
@@ -117,7 +170,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
 - For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
 - `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
-- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+- Which key it is: what the player chose, or with "Any free" the first of F7, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. F6 is never one of them, because it answers questions of the story, also up here. A few seconds into a scenario a line names it once.
 
 ## A normal skirmish
 
@@ -149,3 +202,27 @@ Nothing goes the other way: a guest can only say `here` and answer a question, a
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 
 `dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).
+
+## A normal skirmish with others
+
+This is the one part of the Box that works in the game's own matches. Alone it just works, over any skirmish with two sides (`battle.adopt()`). Not in the saved war, in replays, in the tutorial, with three sides or in quick matches.
+
+**With others it is held back like every mod for one player:** the mode asks DefiladeSE whether the match is online (`api.is_online_mp()`), and stays shut if it is. We have no lock of our own beside that. After a yes from everybody, a mod manager can have DefiladeSE answer this mod with "not online". Our manager does that in a version that isn't out yet (December 2026). Whatever else the Box wants to know goes to `api.get_se().is_online_mp()` (`_online` in `main.gd`), which is true to fact.
+
+`gods_eye/skirmish.gd` decides, `game/normal.gd` is the only file that looks at the game's own lobby, and `screens/gods_eye/skirmish_card.gd` is the switch in it. Only the one who leads the lobby sees it, as a small button at the right that opens a card. The key for Gods Eye View opens it, too.
+
+What the Box and whoever asks the others say to each other, as events of DefiladeSE:
+
+| Event | From | |
+| --- | --- | --- |
+| `lobby_part` `{mod, part, on}` | the Box | The host wants the mode in the match of this lobby, or not. `mod` is `scenario_box`, `part` is `gods_eye` |
+| `lobby_part_is` `{mod, part, state, why, yes, all}` | the manager | After every wish and whenever something changes. `state`: `none`, `wait`, `yes`, `no`, and in a match `on` or `off` |
+| `lobby_part_use` `{mod, part, on}` | the Box | The host has gone up, or has come back, so that the others can see a sign |
+
+- **Nobody is asked before the host wants it.** A wish counts for one lobby and can't change once START was pressed.
+- No answer to `lobby_part` for a few seconds: nobody is there who could ask, and the card says so. `lobby_parts` in `mod.json` tells the manager the mode's name before the game starts.
+- **Somebody comes in who wasn't asked:** DefiladeSE says "online" again, and the mode closes within a second. What was placed stays.
+- **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
+- The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
+
+`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. Not tried in the real game (December 2026).

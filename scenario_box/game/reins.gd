@@ -143,12 +143,12 @@ func numbers(units: Array) -> Array:
 
 ## For somebody who joined, every frame: takes the men and vehicles that aren't theirs out of what they have chosen.
 ## The numbers come from the host, as `not_theirs` in battle.gd gave them.
-func keep_off(list: Dictionary) -> void:
+## True if they had chosen somebody and nobody of them is left.
+func keep_off(list: Dictionary) -> bool:
 	if not is_same(list, _list):
 		_list = list
 		_off = {}
 		for i in list.get("men", []) + list.get("vehicles", []):
 			_off[i] = true
 		works = missing().is_empty()
-	if works and not _off.is_empty():
-		field.only_select(func(u): return not _off.has(number(u)))
+	return works and not _off.is_empty() and field.only_select(func(u): return not _off.has(number(u)))

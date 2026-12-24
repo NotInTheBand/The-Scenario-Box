@@ -48,6 +48,9 @@ const PLANTED := [
 	[S, "\"units\": [\"mg\"]", "\"units\": [\"apc:3\"]", "no number of men"],
 	[S, "\"fire\": \"bridge\"", "\"fire\": \"road\"", "is a path"],
 	[S, "\"owner\": \"$it\"", "\"owner\": \"$who\"", "no blank"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"ai\", \"seat\": \"assault\"", "goes with"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"column\", \"to\": \"player\", \"seat\": \"assault\"", "on another side"],
+	[S, "\"owner\": \"$it\", \"to\": \"ai\"", "\"owner\": \"$it\", \"to\": \"player\", \"seat\": \"asault\"", "asault"],
 	[S, "\"half\": \"column\"", "\"half\": \"$it\"", "no blank"],
 	[S, "\"warned\": {", "\"bridge_blown\": {", "already remembers"],
 	[S, "\"to\": true }", "\"to\": 1 }", "is a switch"],
@@ -1452,6 +1455,21 @@ func test_who_may_lead() -> void:
 	# Nobody's in particular, but on a side that players lead.
 	var free := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player", "players": true}}}).run(1)
 	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
+
+
+func test_owner_with_a_seat() -> void:
+	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
+		"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "owner": "story"}},
+		"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	var p := play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	var last := func() -> Array: return [p.orders("owner")[-1].group, p.orders("owner")[-1].get("seat")]
+	same(last.call(), ["more", "two"], "to this one")
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	p.run(1)
+	same(last.call(), ["more", "one"], "to whoever stands in")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(1)
+	same(last.call(), ["more", "two"], "and back")
 
 
 func test_goals() -> void:

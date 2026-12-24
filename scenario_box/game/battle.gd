@@ -708,13 +708,13 @@ func adopt() -> String:
 	var own: String = "west" if field.own_team() == 0 else "east"
 	_reader.pack = {"format": 1}
 	_reader.scenarios = {"skirmish": {"format": 1, "title": "Skirmish", "map": {"code": ""}, "places": {}, "groups": {}, "events": {}, "ends_by": "events", "wiped_out": "goes_on",
-		"sides": {"west": {"led_by": "players" if own == "west" else "ai"}, "east": {"led_by": "players" if own == "east" else "ai"}},
+		"sides": {"west": {"led_by": "players" if field.led_by_people(0) else "ai"}, "east": {"led_by": "players" if field.led_by_people(1) else "ai"}},
 		"seats": {"host": {"side": own, "name": "You"}}}}
 	_s = _reader.for_play("skirmish")
 	_written = _s
 	_teams = {"west": 0, "east": 1}
 	_forget_all()
-	for part in [noticing, people]:
+	for part in [noticing, people, reins]:
 		part.works = part.missing().is_empty()
 	noticing.begin(_groups, _people)
 	people.begin({}, _people, _s.sides.keys(), _reader.words)
@@ -767,6 +767,8 @@ func _take_in() -> void:
 		var at: Vector3 = field.middle(x[1])
 		var is_vehicle: bool = not field.is_man(x[1][0])
 		_s.groups[n] = {"side": side, "units": [], "at": [snappedf(at.x, 0.1), snappedf(at.z, 0.1)], "counted_in": "vehicles" if is_vehicle else "men"}
+		if _s.sides[side].led_by == "players":
+			_s.groups[n]["players"] = true         # so that it can go back to them
 		var g := _new_group(n)
 		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
 		g["vehicles" if is_vehicle else "men"] = x[1]
@@ -845,6 +847,8 @@ func live_parts(parts: Dictionary) -> void:
 		for n in parts[part]:
 			if parts[part][n] != null:           # what is taken out stays known, because orders under way may name it
 				_s[part][n] = parts[part][n]
+	if parts.has("people"):
+		people.know(_s.people)
 	for n in parts.get("groups", {}):
 		if not _groups.has(n):
 			_groups[n] = _new_group(n)

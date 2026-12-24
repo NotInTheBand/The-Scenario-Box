@@ -14,6 +14,7 @@ const LINES := ["points", "outline", "path"]
 const MINE_ROW := 3.6
 const FAR := 100000.0
 
+var units := {}             # the part "units" of it, for whoever shows who stands where
 var w := {}                 # the part "map" of words.json
 var limits := {}            # how much there may be of everything
 
@@ -22,6 +23,7 @@ var _about := {}
 
 func setup(words: Dictionary) -> void:
 	w = words.get("map", {})
+	units = words.get("units", {})
 	limits = words.get("limits", {})
 	_about = {}
 

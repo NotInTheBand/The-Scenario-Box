@@ -11,15 +11,23 @@ signal skipped(talk: String, line: int)
 ## Free space below, for what the game itself shows there.
 const LIFT := 138.0
 const WIDE := 640.0
+const NOTICE_TOP := 108.0
 const GOALS_WIDE := 300.0
 const GOALS_TOP := 292.0
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
 
+var covered := false                   # something else stands where the goals are
 var look: RefCounted
 var portrait_script: GDScript
 var now := 0.0
-var below := 0.0            # room at the top that something else takes
+## Room at the top that something else takes. What is said there makes way at once.
+var below := 0.0:
+	set(value):
+		below = value
+		if is_instance_valid(_notice):
+			_notice.offset_top = NOTICE_TOP + below
+			_notice.offset_bottom = _notice.offset_top
 
 var _root: Control
 var _bottom: VBoxContainer
@@ -243,6 +251,11 @@ func close_ask() -> void:
 	_on = -1
 
 
+## The arrows, Enter and Escape belong to a question or a call right now.
+func has_keys() -> bool:
+	return _on >= 0 and not (_choices if not _choices.is_empty() else _ready_calls()).is_empty()
+
+
 func _stand_at(choice: int) -> void:
 	_on = choice
 	var all := _choices + _call_buttons.values()
@@ -377,7 +390,8 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = 108 + below
+	_notice.offset_top = NOTICE_TOP + below
+	_notice.offset_bottom = _notice.offset_top
 	_notice.custom_minimum_size.x = 420
 	_notice.add_child(look.paragraph(text, 3, 15, look.INK, 500))
 	_root.add_child(_notice)
@@ -481,7 +495,7 @@ func _show_boxes() -> void:
 	_goals_title.visible = not _goals.is_empty()
 	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = not _calls.is_empty()
-	_goals_box.visible = not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
+	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
 	_goals_box.reset_size.call_deferred()
 
 

@@ -998,7 +998,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
-- **`owner`** (group, `to` (owner), `place`? (place)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
@@ -1131,6 +1131,10 @@ The `do` of an order.
 | `apc` | Armoured carrier |
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
+| `artillery` | Artillery |
+| `air_defence` | Air defence |
+| `gunship` | Attack helicopter |
+| `helicopter` | Transport helicopter |
 
 ### Unit types
 
@@ -1229,7 +1233,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
 - Not: `send` to move a group that is on the field. But: `order` with `move`.
 - Not: An order to a group with the owner `ai` or `player`. But: First `owner` with `story`, then the order.
-- Not: `player` for a group without a seat. But: Give the group a `seat` first, and start it with `"owner": "story"`.
+- Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
 - Not: Waiting for the number with `value` and `"at_most": 0`. But: `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.

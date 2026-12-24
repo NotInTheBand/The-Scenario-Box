@@ -618,7 +618,10 @@ func _fill_options(to: VBoxContainer) -> void:
 	elif kind == "order":
 		of = ORDERS.map(func(o: String) -> Array: return [o, _name_of("order", o)])
 	elif kind == "owner":
-		of = ["ai", "story", "player", "frozen"].map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)])
+		var whose = _entry().get("owner")
+		var them: Array = draft.get("who", []) if whose is String and whose == quick.THEM else [whose] if whose is String else []
+		var theirs := them.all(func(n: String) -> bool: return kit.picture.get("groups", {}).get(n, {}).get("side") in _led())
+		of = ["ai", "story", "player", "frozen"].filter(func(o: String) -> bool: return o != "player" or theirs).map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)])
 	elif kind == "size":
 		of = ["small", "medium", "large"].map(func(s: String) -> Array: return [s, look.say("eye.size." + s)])
 	elif kind == "ending":

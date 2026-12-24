@@ -118,12 +118,17 @@ var _middle: Control
 var _strip: HFlowContainer
 var _strip_box: Control
 var _side_box: Control
+var _left: Control
+var _right: Control
+var _panels: Button              # pressed while the panels are there
+var _fit: Button
 var _land_note: Control
 var _hint: Label
 var _where: Label
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left := 0.0
+var _toast_of_tool := false      # it came while a tool was in the hand
 var _details: Control
 var _problems: VBoxContainer
 var _problem_box: Control
@@ -168,9 +173,11 @@ func _ready() -> void:
 	var halves: HBoxContainer = look.row(0)
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
-	halves.add_child(_make_left())
+	_left = _make_left()
+	halves.add_child(_left)
 	halves.add_child(_make_middle())
-	halves.add_child(_make_right())
+	_right = _make_right()
+	halves.add_child(_right)
 	desk.before_choosing = _finish_details
 	desk.chosen_changed.connect(_chosen_changed)
 	desk.layer_changed.connect(_layer_changed)
@@ -224,7 +231,9 @@ func _make_top() -> Control:
 	row.add_child(_undo)
 	row.add_child(_redo)
 	row.add_child(look.gap(0, 8))
-	_count = parts.button(" ", func() -> void: _problem_box.visible = not _problem_box.visible, "good")
+	_count = parts.button(" ", func() -> void:
+		_problem_box.visible = not _problem_box.visible or not _right.visible
+		show_panels(true), "good")
 	row.add_child(_count)
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
@@ -379,8 +388,17 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
-	row.add_child(parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit")))
+	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
+	row.add_child(_fit)
+	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
+	row.add_child(_panels)
 	return _middle
+
+
+## Lists and tools beside the map. Without them there is more to see, above all in the walk view.
+func show_panels(on: bool) -> void:
+	_panels.set_pressed_no_signal(on)
+	_fill_mission()
 
 
 func _switch(text: String, on: bool, done: Callable, tip: String) -> Button:
@@ -844,8 +862,11 @@ func set_work(now: String) -> void:
 func _fill_mission() -> void:
 	var on: bool = desk.edits != null and mode != "loading" and desk.has_sheet(desk.layer) and _pick.is_empty()
 	_mission_sheet.visible = on
-	_strip_box.visible = mode != "loading" and not on
+	_strip_box.visible = mode != "loading" and not on and _panels.button_pressed
 	_map_foot.visible = not on
+	# A list or trigger is left through the panel beside it, so there it always stays.
+	_left.visible = on or _panels.button_pressed
+	_right.visible = _left.visible
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
 		_mission_sheet.fill()
@@ -876,6 +897,8 @@ func _picked(at: Vector2) -> void:
 	var before: String = desk.layer
 	desk.layer = rows[0]
 	var id: String = hand.thing_under(at)
+	if id != "" and not desk.row_of(id) in rows:
+		id = desk.thing_at(p, 9.0 / hand.view.zoom)       # a group's sign hung in front of it
 	desk.layer = before
 	var done: Callable = _pick.done
 	if id != "" and desk.row_of(id) in rows:
@@ -1701,6 +1724,8 @@ func _layer_changed() -> void:
 
 func _tool_changed() -> void:
 	hand.draft.clear()
+	if desk.tool.layer == "" and _toast_of_tool:
+		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
 	_fill_strip()
 	_details.fill()
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
@@ -1767,6 +1792,7 @@ func _name_on_map(id: String) -> String:
 func toast(text: String, seconds := 4.0) -> void:
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
+	_toast_of_tool = desk.tool.layer != ""
 	_toast.modulate.a = 1.0
 	_toast.visible = true
 	_toast.reset_size()
@@ -1979,7 +2005,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
 			KEY_A: desk.choose_all()
-			KEY_F: _find.grab_focus()
+			KEY_F:
+				show_panels(true)
+				_find.grab_focus()
 			KEY_G: _group()
 			_: return false
 		return true
@@ -1995,8 +2023,12 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				remove_chosen()
 			return true
 		KEY_F2:
+			show_panels(true)
 			_details.focus_name()
 			return true
+	if event.keycode == KEY_H and not event.shift_pressed and mode != "loading" and not _mission_sheet.visible:
+		show_panels(not _panels.button_pressed)
+		return true
 	if mode == "loading" or _mission_sheet.visible or mode == "walking" and not in_field():
 		return false
 	if mode == "walking" and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
@@ -2615,6 +2647,7 @@ func _set_mode(now: String) -> void:
 	_cover.visible = mode == "loading"
 	_fill_mission()
 	view.visible = mode == "map"
+	_fit.visible = mode == "map"
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fill_top()

@@ -109,6 +109,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
+	if single == "value" and (field in NUMBERS or field == "set"):
+		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")      # only a player picks that
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.entry("values." + str(one[0]))
@@ -119,7 +121,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_open(near, say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
 	if CAN_BE_NEW.has(single):
 		_foot(say("new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
-	if single in ON_MAP and window.mode == "map":
+	if single in ON_MAP and window.mode != "loading":
 		_foot(say("blank.on_map"), func() -> void:
 			var then := _done
 			var several: Variant = _many

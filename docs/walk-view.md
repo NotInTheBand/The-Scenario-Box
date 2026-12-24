@@ -15,6 +15,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" wo
 
 - **Map:** `walk.gd` has the mouse. It chooses, places, moves and bends trenches, buildings and craters.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. Here `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is. **A new thing the hand needs from the map belongs in both files.** A sign hangs above each group; click or pull that.
+- A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
+- **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
 - In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## To the walk view

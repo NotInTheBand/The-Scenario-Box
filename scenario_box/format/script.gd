@@ -225,6 +225,9 @@ func _split(text: String) -> bool:
 			if v[0] in "0123456789":
 				tok.k = "number"
 				tok.v = v.to_float() if v.contains(".") or v.contains("e") or v.contains("E") else (v.to_int() if v.length() < 18 else v.to_float())
+				if not is_finite(tok.v):
+					_say(line, "This number is too large.", "The largest that makes sense here is a thousand million.", tok.at, at)
+					return false
 			else:
 				tok.k = "name" if v[0] == "_" or v[0].to_lower() != v[0].to_upper() else "op"
 				tok.v = v

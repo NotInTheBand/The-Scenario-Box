@@ -6,6 +6,7 @@ const DATA := ["json", "ogg", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
+const MOST_FOUND := 500
 const MOST_OGG := 20 * 1024 * 1024
 const MOST_PNG := 8 * 1024 * 1024
 const MOST_PIXELS := 4096
@@ -22,11 +23,17 @@ var texts := {}                     # language -> key -> text
 var absent := []                    # voices and pictures that may be missing: a player who got the pack from a host may not have them yet
 var files := {}                     # path inside the pack -> size
 var sums := {}                      # every sum of the scenarios as a tree, once the checker has read them
-var found := []                     # what is wrong: {level, file, where, text, near}
+var found := []:                    # what is wrong: {level, file, where, text, near}
+	set(list):
+		found = list
+		_wrong_files = {}
 
+var _wrong_files := {}              # files with an error in `found`
+var _listed := 0                    # files and folders seen
+var _taken := 0                     # bytes of all .json files read
 var _seconds := {}                  # sound -> its length
-var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
-var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+$")
+var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*\\z")
+var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+\\z")
 var _token := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"|[{}\\[\\],:]")
 
 
@@ -44,6 +51,8 @@ func open(from: String) -> bool:
 	pieces = {}
 	texts = {}
 	files = {}
+	_listed = 0
+	_taken = 0
 	_seconds = {}
 	found = []
 	if not DirAccess.dir_exists_absolute(folder):
@@ -60,7 +69,9 @@ func open(from: String) -> bool:
 	language = texts.keys()[0] if not texts.is_empty() else "en"
 	for n in names_in(pack, "campaigns", "pack.json", []):
 		var c = _read("campaigns/%s.json" % n)
-		if c != null:
+		if c != null and c.get("missions") is Dictionary and c.missions.size() > limit("missions", 200):
+			say("error", "campaigns/%s.json" % n, "missions", "There are %d missions, at most %d." % [c.missions.size(), limit("missions", 200)])
+		elif c != null:
 			campaigns[n] = c
 	for n in names_in(pack, "scenarios", "pack.json", []):
 		var s = _read("scenarios/%s.json" % n)
@@ -68,17 +79,23 @@ func open(from: String) -> bool:
 			scenarios[n] = s
 	var named := names_in(pack, "pieces", "pack.json", []) if with_pieces else []
 	if named.size() > limit("pieces", 100):
-		say("warning", "pack.json", "pieces", "There are %d pieces, and only the first %d are read." % [named.size(), limit("pieces", 100)])
+		say("warning", "pack.json", "pieces", "There are more than %d pieces, and only the first %d are read." % [limit("pieces", 100), limit("pieces", 100)])
 	for n in named.slice(0, limit("pieces", 100)):
 		var p = _read("pieces/%s.json" % n)
 		if p != null:
 			pieces[n] = p
+	_taken = 0                  # dry runs are read one by one, later
 	return true
 
 
 func say(level: String, file: String, where: String, text: String, near := "") -> void:
-	if found.size() >= 500:
+	if found.is_empty():
+		_wrong_files = {}
+	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good.
+	if found.size() >= MOST_FOUND and (level != "error" or _wrong_files.has(file)):
 		return
+	if level == "error":
+		_wrong_files[file] = true
 	var f := {"level": level, "file": file, "where": where, "text": text}
 	if near != "":
 		f["near"] = near
@@ -112,8 +129,11 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	if not list is Array:
 		say("error", file, key, "This has to be a list.")
 		return []
+	var most := limit(key, 100)
+	if list.size() > most and key != "pieces":          # those are only for the editor, which says so itself
+		say("error", file, key, "There are %d %s, at most %d." % [list.size(), key, most])
 	var good := []
-	for n in list:
+	for n in list.slice(0, most + 1 if key == "pieces" else most):
 		if not is_name(n):
 			say("error", file, key, "%s isn't a name. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(n))
 		elif n in good:
@@ -159,7 +179,8 @@ static func _length_of(f: FileAccess) -> float:
 
 ## Width and height of a .png from its header, before anything is unpacked.
 func png_size(path: String) -> Vector2i:
-	var b := bytes(path) if has_file(path, "png") else PackedByteArray()
+	var f := FileAccess.open(folder.path_join(path), FileAccess.READ) if has_file(path, "png") else null
+	var b := f.get_buffer(24) if f != null else PackedByteArray()
 	if b.size() < 24 or b.slice(12, 16).get_string_from_ascii() != "IHDR":
 		return Vector2i.ZERO
 	var at := func(i: int) -> int: return b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]
@@ -354,6 +375,8 @@ func _list(inside: String, deep: int) -> void:
 	dir.include_hidden = true
 	for n in dir.get_directories():
 		var path := n if inside == "" else inside + "/" + n
+		if _one_too_many(path):
+			return
 		if dir.is_link(n):
 			say("error", path, "", "A pack may not hold links to other places.")
 		elif deep >= MOST_DEEP:
@@ -363,8 +386,7 @@ func _list(inside: String, deep: int) -> void:
 	for n in dir.get_files():
 		var path := n if inside == "" else inside + "/" + n
 		var kind := n.get_extension().to_lower()
-		if files.size() >= MOST_FILES:
-			say("error", path, "", "There are more than %d files." % MOST_FILES)
+		if _one_too_many(path):
 			return
 		if dir.is_link(n):
 			say("error", path, "", "A pack may not hold links to other places.")
@@ -384,10 +406,21 @@ func _list(inside: String, deep: int) -> void:
 				files[path] = size
 
 
+func _one_too_many(path: String) -> bool:
+	_listed += 1
+	if _listed == MOST_FILES + 1:
+		say("error", path, "", "There are more than %d files and folders." % MOST_FILES)
+	return _listed > MOST_FILES
+
+
 func _read(path: String):
 	if not files.has(path):
 		if not found.any(func(f): return f.file == path):
 			say("error", path, "", "This file is missing.")
+		return null
+	_taken += files[path]
+	if _taken > limit("pack_kb", 8192) * 1024:
+		say("error", path, "", "The .json files of this pack are too large together: more than %d KB." % limit("pack_kb", 8192))
 		return null
 	return parse(path, bytes(path).get_string_from_utf8())
 
@@ -398,11 +431,11 @@ func parse(path: String, text: String):
 	if text.strip_edges() == "":
 		say("error", path, "", "This file is empty, or not saved as UTF-8 text.")
 		return null
-	if not _nesting_is_fine(path, text):
-		return null
 	var json := JSON.new()
 	if json.parse(text) != OK:
 		say("error", path, "line %d" % (json.get_error_line() + 1), "This isn't valid JSON: %s" % json.get_error_message())
+		return null
+	if not _nesting_is_fine(path, text):         # only now: in a text without an end, looking for one from every quote would take hours
 		return null
 	if not json.data is Dictionary:
 		say("error", path, "", "The file has to begin with { and hold named entries.")
@@ -414,6 +447,9 @@ func parse(path: String, text: String):
 func _nesting_is_fine(path: String, text: String) -> bool:
 	var open := []          # for each level: null for a list, or its names so far
 	var before := ""
+	var line := 1
+	var counted := 0        # up to here
+	var twice := 0
 	for m in _token.search_all(text):
 		var t := m.get_string()
 		match t:
@@ -426,7 +462,12 @@ func _nesting_is_fine(path: String, text: String) -> bool:
 			":":
 				if before.begins_with("\"") and not open.is_empty() and open.back() is Dictionary:
 					if open.back().has(before):
-						say("error", path, "line %d" % (text.count("\n", 0, m.get_start()) + 1), "The entry %s is here twice, and only one of them would count." % before.left(60))
+						line += text.count("\n", counted, m.get_start()) if m.get_start() > counted else 0
+						counted = m.get_start()
+						say("error", path, "line %d" % line, "The entry %s is here twice, and only one of them would count." % before.left(60))
+						twice += 1
+						if twice == 20:
+							return true
 					open.back()[before] = true
 		if open.size() > 40:
 			say("error", path, "", "This is nested too deeply.")

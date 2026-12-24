@@ -1,6 +1,8 @@
 extends RefCounted
 ## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
 
+const MOST_MOD := 65536             # bytes of a mod.json
+const MOST_NEEDS := 50
 const PROGRESS := "user://scenario_box/progress.json"
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -248,10 +250,19 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 
 # Other mods it builds on, from its mod.json.
 func _needs(folder: String) -> Array:
-	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json"))) if FileAccess.file_exists(folder.path_join("mod.json")) else null
-	if not mod is Dictionary or not mod.get("depends") is Array:
+	var mod := mod_in(folder)
+	if not mod.get("depends") is Array:
 		return []
-	return mod.depends.filter(func(x): return x is String and x != "scenario_box")
+	return mod.depends.slice(0, MOST_NEEDS).filter(func(x): return x is String and x != "scenario_box")
+
+
+## The mod.json in a folder, or {} if there is none, or none that can be used. It comes from a stranger like the rest of a pack.
+static func mod_in(folder: String) -> Dictionary:
+	var f := FileAccess.open(folder.path_join("mod.json"), FileAccess.READ)
+	if f == null or f.get_length() > MOST_MOD:
+		return {}
+	var json := JSON.new()
+	return json.data if json.parse(f.get_buffer(f.get_length()).get_string_from_utf8()) == OK and json.data is Dictionary else {}
 
 
 func _speak(reader) -> bool:

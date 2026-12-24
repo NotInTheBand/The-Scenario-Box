@@ -225,12 +225,116 @@ func test_huge_packs_are_quick() -> void:
 	quick(to, "missions of a campaign")
 
 
+## Any number of remarks may stand before a mistake. The mistake still stops its scenario, or the engine would get it.
+func test_remarks_hide_no_mistakes() -> void:
+	var many := {}
+	for i in 600:
+		many["unknown_%d" % i] = 1
+	var to := copied(PACKS[0], "pack")
+	for n in ["bridge", "long_way"]:
+		var s = read(to + "/scenarios/%s.json" % n)
+		s.merge(many)
+		s["events"]["broken"] = {"when": {"no_such_word": 1}, "do": [{"talk": 5}]}
+		put(to + "/scenarios/%s.json" % n, JSON.stringify(s))
+	same(shown(to), {"bridge": true, "long_way": true}, "broken behind 600 remarks each")
+	copy(PACKS[0], to)
+	var s = read(to + "/scenarios/bridge.json")
+	s["map"].merge(many)
+	s["map"]["works"] = {"ditch": {"kind": "trench", "points": "x"}}
+	put(to + "/scenarios/bridge.json", JSON.stringify(s))
+	same(shown(to), {"bridge": true, "long_way": false}, "broken behind 600 remarks about the map")
+	# The same mistakes with and without remarks around them.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	for i in 40:
+		copy(PACKS[0], to)
+		s = read(to + "/scenarios/bridge.json")
+		damage(s, dice, [null, 0, "", "x", [], {}, [1], {"a": 1}])
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		var before: bool = checked(to).stops("bridge").is_empty()
+		put(to + "/scenarios/bridge.json", JSON.stringify(many.merged(s)))
+		same(checked(to).stops("bridge").is_empty(), before, "damage %d, good behind 600 remarks" % i)
+
+
+## Files made to keep the page busy. Before the limits, most of these took from twenty seconds to more than a minute.
+func test_hostile_packs_are_quick() -> void:
+	var list := func(n: int, what: Callable) -> Array: return range(n).map(what)
+	var named := func(n: int, what: Callable) -> Dictionary:
+		var out := {}
+		for i in n:
+			out["n%d" % i] = what.call(i)
+		return out
+	for text in ["{\"a\":\"" + "\\\"".repeat(900000), "{" + "\"a\":1,".repeat(290000) + "\"b\":1}"]:
+		var to := copied(PACKS[0], "pack")
+		put(to + "/scenarios/bridge.json", text)
+		quick(to, "quotes or entries with one name")
+		same(shown(to).get("bridge"), true, "a file of nothing but quotes, or one name, is broken")
+	var hold := {"when": {"after": "0:10"}, "do": [{"wait": "0:01"}]}
+	var scenarios := {
+		"stages": {"stages": list.call(100000, func(i): return "s%d" % i), "events": named.call(300, func(_i): return {"when": {"after": "0:10"}, "stage": "s1", "do": list.call(100, func(_k): return {"stage": "s2"})})},
+		"units and people of one group": {"people": {"p": {"name": "A", "soldier": true}}, "groups": {"g": {"side": "us", "units": list.call(60000, func(_i): return "truck"), "people": list.call(60000, func(_i): return "p")}}},
+		"own steps that use each other": {"own_steps": named.call(1000, func(i): return {"blanks": {}, "do": list.call(60, func(k): return {"use": "n%d" % ((i * 7 + k * 13) % 1000)})})},
+		"who gives up": {"people": {"p": {"name": "A", "soldier": true}}, "events": {"e": {"when": {"any": list.call(40000, func(_i): return {"dead": "p"})}, "do": list.call(30000, func(_i): return {"surrender": "p"})}}},
+		"names in steps": {"events": {"e": {"when": {"after": "0:10"}, "do": list.call(30000, func(i): return {"let": "a%d" % i, "to": 1}) + list.call(20000, func(_i): return {"if": {}, "then": []})}}},
+	}
+	for what in scenarios:
+		var to := copied(PACKS[0], "pack")
+		var s = read(to + "/scenarios/bridge.json")
+		s.merge(scenarios[what], true)
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		quick(to, what)
+		remove(to)
+	var packs := {
+		"scenarios": list.call(100000, func(i): return "s%d" % i),
+		"languages": ["en"] + list.call(100000, func(i): return "l%d" % i),
+		"people": named.call(40000, func(_i): return {"name": "A"}),
+	}
+	for what in packs:
+		var to := copied(PACKS[0], "pack")
+		var pack = read(to + "/pack.json")
+		pack[what] = packs[what]
+		put(to + "/pack.json", JSON.stringify(pack))
+		var s = read(to + "/scenarios/bridge.json")
+		s["events"].merge(named.call(200, func(_i): return hold.merged({"when": {"any": list.call(100, func(_k): return {"dead": "p1"})}}, true)))
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		quick(to, what)
+		check(not library().entries([{"folder": to, "name": "Huge"}], [])[0].problems.is_empty(), "too many %s are refused" % what)
+		remove(to)
+
+
+## Every file may be small enough, and all of them together still too much.
+func test_a_pack_has_a_limit_as_a_whole() -> void:
+	var to := copied(PACKS[0], "pack")
+	var pack = read(to + "/pack.json")
+	for i in 10:
+		pack["scenarios"].append("more_%d" % i)
+		put(to + "/scenarios/more_%d.json" % i, "{\"format\": 1, \"x\": \"%s\"}" % "x".repeat(1000000))
+	put(to + "/pack.json", JSON.stringify(pack))
+	var checker = checked(to)
+	same(checker.stops("bridge"), [], "what was read before the limit can still be played")
+	check(checker.stops("more_9").any(func(f): return f.text.contains("too large together")), "what comes after it is named")
+	to = copied(PACKS[0], "folders")
+	for i in 2100:
+		DirAccess.make_dir_absolute(to + "/f%d" % i)
+	check(checked(to).found.any(func(f): return f.level == "error" and f.text.contains("files and folders")), "folders count, too")
+
+
+func test_a_huge_mod_json_is_left_alone() -> void:
+	var to := copied(PACKS[0], "pack")
+	var lib := library()
+	same(lib.mod_in(to).get("id"), read(to + "/mod.json").id, "a normal one")
+	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(20000).map(func(i): return "mod_%d" % i)}))
+	same(lib.mod_in(to), {}, "a huge one")
+	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(1000).map(func(i): return "mod_%d" % i)}))
+	same(lib._needs(to).size(), 50, "mods it can need")
+
+
 func quick(folder: String, what: String) -> void:
 	var from := Time.get_ticks_msec()
 	var entries: Array = library().entries([{"folder": folder, "name": "Huge"}], [])
 	var took := Time.get_ticks_msec() - from
-	check(took < 15000, "20,000 %s take %d ms" % [what, took])
-	check(not entries.is_empty(), "the pack with 20,000 %s is on the page" % what)
+	check(took < 15000, "%s take %d ms" % [what, took])
+	check(not entries.is_empty(), "the pack with many %s is on the page" % what)
 
 
 # --- What the player keeps

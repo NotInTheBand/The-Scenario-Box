@@ -136,6 +136,7 @@ func _stop() -> void:
 func _show_heard() -> void:
 	_listen.text = look.say("briefing.stop" if _heard >= 0 else "briefing.listen")
 	for i in _rows.size():
+		_rows[i].get_meta("bar").color.a = 1.0 if i == _heard else 0.0
 		_rows[i].get_meta("text").add_theme_color_override("font_color", look.GOLD if i == _heard else look.INK)
 	if _heard > 0:
 		_scroll.ensure_control_visible.call_deferred(_rows[_heard])
@@ -163,9 +164,17 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		if not goes_on:
 			face.look = look
 			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio"}
-		face.custom_minimum_size = Vector2(52, 62 if not goes_on else 0)
+		face.custom_minimum_size = Vector2(look.px(52), look.px(62) if not goes_on else 0)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(face)
+	# A bar beside the line that is heard, for those who can't tell its colour. The others have the room for it.
+	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("voice") != null):
+		var bar := ColorRect.new()
+		bar.color = Color(look.GOLD, 0.0)
+		bar.custom_minimum_size.x = 3
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(bar)
+		row.set_meta("bar", bar)
 	if line.name != "" and not goes_on:
 		both.add_child(look.label(line.name, 13, line.colour, 640))
 	var words: Label = look.paragraph(line.text, 40, 16)

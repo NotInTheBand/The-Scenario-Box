@@ -26,7 +26,7 @@ Version 1. This page fixes what the three parts of the mod say to each other, so
 ## Calling the engine
 
 ```gdscript
-engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "host": "assault", "chosen": {"brings": "medic"}, "test": false}
+engine.setup(scenario, facts, start)  # start: {"seed": 7, "stage": "", "remember": {}, "seats": {"assault": "player"}, "host": "assault", "chosen": {"brings": "medic"}, "pace": 1.0, "test": false}
 engine.hear(message)      # from the game layer or the screens; kept until the next tick
 engine.tick(seconds)      # battle time since the last tick. Paused: don't call it
 engine.for_game()         # Array of orders since the last call, oldest first
@@ -163,6 +163,7 @@ From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`
 | `m` | Also in it | |
 | --- | --- | --- |
 | `answer` | `ask`, `choice`, `seat` | Only the first answer of a seat counts, and only while the question is open |
+| `pace` | `times` | From the settings of whoever runs the story: how much longer lines, title cards and questions stay than the maker thought, from 1 to 5. It counts from the next one on |
 | `skip` | `talk`, `line`, `seat` | Alone, the talk moves on. With others, only the player's own screen hides it, and nothing is sent |
 
 ## Screens and game layer: around the battle

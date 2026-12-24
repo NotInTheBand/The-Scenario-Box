@@ -590,7 +590,8 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy():
+	# Checking draws the sheets anew. In the middle of a click, what was pressed would be gone before it is let go.
+	if _wait_check >= 0.0 and not hand.busy() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()

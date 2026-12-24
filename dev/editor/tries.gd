@@ -2047,6 +2047,20 @@ func _parts_of_a_trigger() -> void:
 	await t._wait(0.3)
 	ok("its blank opens", await _chip("do.0.card") and w.blank._find.text == "The bridge fell")
 	await t.key(KEY_ENTER)
+	# The check after a change draws the lines anew. A click that is under way then has to count all the same.
+	mission.words_of = words_of
+	put.call(a, [{"card": "Slow"}, {"use": "nowhere"}])
+	await t._wait(0.2)
+	var slow: Vector2 = sheet._find_chip(sheet.now(), "do.0.card").get_global_rect().get_center()
+	await t.move_to(slow)
+	await t.press(slow, true)
+	await t._wait(0.5)
+	await t.press(slow, false)
+	await t._wait(0.05)
+	ok("a slow click counts, although the check came due meanwhile", w.blank.is_open())
+	w.blank.close()
+	mission.words_of = func(text: Variant) -> String: return "The bridge fell" if text == "@bridge.fell" else str(text)
+	put.call(a, [{"card": "@bridge.fell"}])
 	ok("looked at and left, a text keeps its place in the file of texts", mission.entry("events.parts").do == [{"card": "@bridge.fell"}])
 	mission.words_of = words_of
 

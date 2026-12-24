@@ -73,11 +73,11 @@ func _ready() -> void:
 	_calls.look = look
 	_calls.kit = kit
 	_calls.said.connect(_say_on)
-	_calls.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_calls.offset_left = _wide() + GAP * 2
-	_calls.offset_right = -_wide() - GAP * 2
-	_calls.offset_top = TOP + GAP
-	add_child(_calls)
+	_high.add_child(_calls)
+	if not flat:
+		_high.minimum_size_changed.connect(func() -> void:
+			var high := _high.get_combined_minimum_size().y
+			panel.covers_top.emit(TOP + GAP * 2 + high if high > 0.0 else 0.0))
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()

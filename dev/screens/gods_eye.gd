@@ -13,6 +13,7 @@ var stage: Node2D
 var panel: CanvasLayer
 var failed := 0
 var closed := 0
+var covered := 0.0                     # how far down the screen says that its top is taken
 var where: Window                      # the window that mouse and keys go to
 
 
@@ -135,8 +136,8 @@ func _choose_and_order() -> void:
 	await _click(_group("e2"), true, MOUSE_BUTTON_RIGHT)
 	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack" and stage.picture.groups.bravo.queue[0].get("near") == "e2")
 	await _key(KEY_3)
-	await _click(_group("guns"))
-	_check("a hold put down on a friend stays with them", stage.picture.groups.bravo.order.get("do") == "hold" and stage.picture.groups.bravo.order.get("near") == "guns" and panel.desk.kit.order_name(stage.picture.groups.bravo.order).ends_with("Machine gun team"))
+	await _click(_group("hammer"))
+	_check("a hold put down on a friend stays with them", stage.picture.groups.bravo.order.get("do") == "hold" and stage.picture.groups.bravo.order.get("near") == "hammer" and panel.desk.kit.order_name(stage.picture.groups.bravo.order).ends_with("Hammer"))
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
 	if not panel.desk._first.visible:          # with large text the chosen ones need the room
@@ -452,8 +453,11 @@ func _rights() -> void:
 	await _press("tab.bring")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
 	# Somebody asks the host to look.
+	panel.covers_top.connect(func(to: float) -> void: covered = to)
 	stage.picture.others = {"here": 2, "calls": [{"who": 4, "name": "Mira", "role": "Scout", "ago": 1.0, "at": [10.0, 20.0]}, {"who": 5, "name": "W".repeat(60), "role": "", "ago": 9.0}], "muted": []}
 	stage.tell()
+	await _wait(0.1)
+	_check("notes for the players begin below it", covered > panel.desk._calls.get_global_rect().end.y)
 	await _shot("12-called")
 	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(1).find_children("*", "Button", true, false).size() == 2)
 	await _press("call_go")

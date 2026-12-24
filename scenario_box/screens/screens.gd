@@ -351,6 +351,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
+	_talk.at_left = play.get("builds", false)
 	_talk.answered.connect(func(ask: int, choice: int) -> void:
 		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
 	_talk.called.connect(func(what: String) -> void: said.emit({m = "call", call = what, seat = _play.get("seat", "")}))
@@ -365,6 +366,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
 	_signs.others = signs_there
+	_signs.goals_left = _talk.at_left
 	add_child(_signs)
 	_eye = _scripts.eye_sign.new()
 	_eye.look = look

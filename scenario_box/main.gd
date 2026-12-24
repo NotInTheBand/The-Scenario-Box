@@ -844,7 +844,7 @@ func _told(message: Dictionary) -> void:
 	if message.m == "adopted":
 		_playing = {"pack": "", "scenario": "skirmish", "seat": "host", "skirmish": true}
 		return screens.begin_scenario({"pack": "", "scenario": "skirmish", "data": battle.scenario(), "people": {}, "seat": "host", "alone": true, "host": true,
-			"testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
+			"builds": true, "testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
 	if message.m == "released":
 		_playing = {}
 		return screens.end_scenario()

@@ -22,6 +22,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
+| `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |

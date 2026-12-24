@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "difficulty": "none",
   "title": "@every.title",
   "about": "@every.about",
   "minutes": 5,

@@ -105,6 +105,9 @@ func person(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 		for a in c.of:
 			if a.answer == s.picks.get(c.choice):
 				facts.append(a.name)
+	var eye: String = win.eye.of_person(v, who)
+	if eye != "":
+		facts.append(eye)
 	if who.get("wish", "") != "":
 		facts.append(look.say("together.would_like", {"role": who.wish}))
 	elif s.get("kept", false) and v.role == "host":
@@ -175,6 +178,22 @@ func told(box: Control, v: Dictionary) -> void:
 	back.add_child(look.paragraph(text, 4, 15, look.INK))
 	box.add_child(back)
 	box.add_child(look.gap(16))
+
+
+## How difficult it will be. The host picks, the others read it.
+func level(box: Control, v: Dictionary) -> void:
+	box.add_child(look.gap(18))
+	box.add_child(look.heading(look.say("level.title"), look.FAINT))
+	box.add_child(look.gap(6))
+	if v.role == "host" and not v.running:
+		var made: HFlowContainer = look.levels(v.levels, v.level, func(to: String) -> void: win.said.emit({"m": "level", "level": to}))
+		for b in made.get_children():
+			win._name(b, "level_" + b.get_meta("level"))
+		box.add_child(made)
+	else:
+		box.add_child(look.label(look.say("level." + v.level), 17, look.INK))
+	box.add_child(look.gap(4))
+	box.add_child(look.paragraph(look.say("level.%s_help" % v.level), 3, 14, look.SOFT))
 
 
 func who_picks(box: Control, v: Dictionary) -> void:

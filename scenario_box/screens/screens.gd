@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "options"]
 
 ## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
 const LOOK_KEY := KEY_F5
@@ -27,6 +27,7 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
+var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
 var _look_number := 0
 var _now := 0.0
@@ -49,7 +50,7 @@ var _entries := []
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
-## `where` (Callable: "person" and a name to [x, y, z] or null, on this computer), `can_look` (whether `look_at` can be done),
+## `host_name` when others are in it, `where` (Callable: "person" and a name to [x, y, z] or null, on this computer), `can_look` (whether `look_at` can be done),
 ## and for the briefing: `plan` (see plan.gd) and `units` (name of a kind of unit to what it is called).
 var _play := {}
 
@@ -155,6 +156,10 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
+		_page.level = settings.value("difficulty") if settings != null else "normal"
+		_page.level_picked.connect(func(to: String) -> void:
+			if settings != null:
+				settings.put("difficulty", to))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
 		add_child(_page)
@@ -204,6 +209,9 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.roles.portrait_script = _scripts.portrait
 	_together.roles.picture = picture
 	_together.roles.win = _together
+	_together.eye = _scripts.eye_room.new()
+	_together.eye.look = look
+	_together.eye.win = _together
 	_together.entries = entries
 	_together.wanted = _last
 	_together.blocked = blocked
@@ -255,6 +263,11 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
 	add_child(_signs)
+	_eye = _scripts.eye_sign.new()
+	_eye.look = look
+	_eye.host = look.plain(play.get("host_name", ""), 40)
+	_eye.said.connect(said.emit)
+	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
 		_testing.look = look
@@ -270,6 +283,8 @@ func end_scenario() -> void:
 	_talk = null
 	_remove(_signs)
 	_signs = null
+	_remove(_eye)
+	_eye = null
 	_looks.clear()
 	_remove(_ending)
 	_ending = null
@@ -405,14 +420,38 @@ func show(message: Dictionary) -> bool:
 		"look":
 			_look_there(message)
 		"trouble":
+			_talk.below = _eye.high
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
+		"eye":
+			_eye.show_sign(message.get("on") == true)
 		"end":
+			_eye.hide()
 			_end(message)
 		"stage", "paused":
 			pass
 		_:
 			return false
 	return true
+
+
+## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.
+func tell_eye(eye: Dictionary, is_host: bool, key := "") -> void:
+	if _eye != null:
+		_eye.key_name = key if key != "" else _eye.key_name
+		_eye.news(eye, is_host)
+
+
+## The host pressed the key for it, but nobody has agreed yet. They can ask now.
+func offer_eye(why: String, key := "") -> void:
+	if _eye != null:
+		_eye.key_name = key if key != "" else _eye.key_name
+		_eye.offer(why)
+
+
+## What came of asking: "" or why not.
+func eye_asked(why: String) -> void:
+	if _eye != null:
+		_eye.asked(why)
 
 
 func _show_briefing() -> void:

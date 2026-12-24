@@ -29,11 +29,12 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 ## 2. Start
 
-1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
-2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
-3. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
-4. The line goes with the first message of the story, or once the battle has run for a second.
-5. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
+1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
+2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
+4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+5. The line goes with the first message of the story, or once the battle has run for a second.
+6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
 Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
 
@@ -63,15 +64,17 @@ Still rough: the Scenarios page has no place for a campaign as a whole. What `ca
 ## 5. Find a lobby and join
 
 1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
-2. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
-3. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
-4. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host.
+2. Lobbies with Gods Eye View say so, and a filter leaves them out.
+3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
+4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
+5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it.
 
 ## 6. Host
 
 1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and how many are ready. The host can start at any time.
-3. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+2. The lobby shows roles taken, and how many are ready. The host can start at any time. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
+3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
+4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 

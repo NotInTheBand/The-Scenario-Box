@@ -194,6 +194,8 @@ func _add_eye() -> void:
 		eye.queue_free()
 		eye = null
 		return
+	if eye.rights != null:
+		eye.rights.online = online
 	eye.log_line.connect(api.log_info)
 	online.watch(eye)
 	var panel := _part("screens/gods_eye/panel.gd")
@@ -231,6 +233,11 @@ func _input(event: InputEvent) -> void:
 	if _playing.has("guest"):
 		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
+	if not eye.is_open() and eye.rights != null:
+		var may: Dictionary = eye.rights.now()
+		if not may.on and may.get("can_ask", false):
+			screens.offer_eye(may.why, _eye_key())
+			return
 	eye.toggle(event.shift_pressed)
 
 
@@ -263,6 +270,8 @@ func _online_window(message: Dictionary) -> void:
 	if message.m == "lobbies":
 		manager.tell_lobbies(message.list)
 	screens.tell_together(message)
+	if message.m == "room" and online.is_playing():
+		screens.tell_eye(message.view.eye, message.view.role == "host", _eye_key())
 
 
 # --- The page ----------------------------------------------------------------------------------
@@ -406,8 +415,10 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "who_picks", "ready_mark", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
-			online.hear(message)
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+			if message.m == "level":
+				settings.put("difficulty", message.level)
+			online.hear(message.merged({"level": settings.value("difficulty")}))
 		"keep", "delete":
 			var place := _received_as(message.pack)
 			if not place.is_empty():
@@ -453,7 +464,7 @@ func _play_from_editor(message: Dictionary) -> void:
 	if why != "":
 		return editor.hear({"m": "played", "text": why})
 	_reader = message.reader
-	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(),
+	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(), "chosen": {"difficulty": message.get("difficulty", "normal")},
 		"seat": library.first_seat(_reader.scenarios[message.scenario])}
 	battle.hear(_playing)
 
@@ -494,6 +505,8 @@ func _start(message: Dictionary) -> void:
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario can't be read any more."})
 	_playing = message.duplicate()
 	_playing["pace"] = _pace()
+	if not _playing.has("chosen"):
+		_playing["chosen"] = {"difficulty": settings.value("difficulty")}
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)
@@ -568,7 +581,8 @@ func _remember(message: Dictionary) -> Dictionary:
 		own["next"] = _next.title
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {})))
-	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), _was_helped()):
+	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
+	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
 
@@ -591,8 +605,10 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary) -> Dictionary
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
+	if not alone:
+		online.show_again()
 
 
 func _unit_names() -> Dictionary:
@@ -714,6 +730,9 @@ func _said_online(message: Dictionary) -> bool:
 				online.leave_match()
 			"put_back":
 				return false
+		return true
+	if message.m == "eye_ask":
+		screens.eye_asked(online.ask_eye([]))
 		return true
 	# The others would have to go through the loading once more. So "again" leads back to the lobby, where the host starts it.
 	if message.m == "again" and _playing.has("others"):

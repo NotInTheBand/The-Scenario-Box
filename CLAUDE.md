@@ -85,6 +85,7 @@ What to know before changing them:
 - `game/battle.gd` plays one scenario: it holds the clock and the engine, places groups, follows each order until it is done or has failed, and answers the engine's questions. It never calls the game itself.
 - `game/field.gd` calls the game during a battle, apart from `types.gd`, `watch.gd` and `people.gd` below. Everything it uses is in `NEEDS` and `GAME_NEEDS`. `missing` checks those before anything starts, because the released game skips a call that doesn't exist and says nothing. So add every new name there, and numbers from the game's own lists to `VALUES`, which looks them up by name.
 - `game/types.gd` turns placed men and vehicles into a scenario's own unit types. It only sets values that each of them has anyway, never a script, so that saves and joined players' PCs see normal units. What can be changed, and how far, is in `words.json` under `unit_types`. A new field goes there, into `_man` or `_vehicle`, into `NEEDS`, and into a test. The reader follows `from` (`unit_types`), so that nobody else has to.
+- **Difficulty:** `levels` in `reader.gd` works out what each level changes, `chosen_in` in the engine which one it is (value `difficulty`), and `harder` in `types.gd` changes the men and vehicles of a group as it is placed, after everything else. Normal must change nothing. What easy and hard do by themselves is in `words.json` under `difficulty`, guessed and not tried in the real game (December 2026).
 - A person with a `class` is one man more than the group's `units`. `_place_men` puts them first in a squad, because the game keeps that order. `give_person` sets the type's skill, then makes the man the person, then sets the percentages. Keep this order: each step counts from the one before.
 - A promotion in battle makes the game work out a man's senses anew. So such values go through `keep`, never set once.
 - A group is a list of men and vehicles, never of squads: the AI makes squads of its own.
@@ -156,7 +157,8 @@ What to know before changing them:
 - While the mode is closed it takes no key but its own and costs nothing.
 - Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
 - What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
-- After a change run `dev/tests/gods_eye.gd` and `dev/tests/online.gd -- eye`. Not tried in the real game yet (December 2026).
+- With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
+- After a change run `dev/tests/gods_eye.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

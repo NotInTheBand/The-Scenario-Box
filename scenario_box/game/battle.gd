@@ -21,6 +21,7 @@ const PRESS := 12.0              # an attack that came to a halt goes on after t
 const SEARCH := 45.0             # seconds of looking around, if the scenario says nothing else
 const ROUND := [15.0, 25.0]      # how far from the place the points of a search are
 const PAUSE := 5.0               # seconds at each of them
+const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
@@ -34,6 +35,8 @@ var maps                         # maps.gd: new maps, what a map looks like, and
 var land                         # land.gd: what the scenario changes on its map
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
+var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
+var _level_lost := false         # it should, but this version of the game doesn't allow it
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -48,9 +51,11 @@ var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
 var _shells := []                # {id, until}
+var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
 var _around := []                # groups and people whom a place goes along with
+var _seats := []                 # who came or went before the engine was there
 var _clock := 0.0
 var _look := 0.0
 var _begun := false
@@ -126,7 +131,17 @@ func hear(message: Dictionary) -> void:
 				text = "Your saved war couldn't be put back. The copy is in %s." % ProjectSettings.globalize_path(war.copies)
 			log_line.emit(text)
 			told.emit({"m": "war_back", "good": good, "text": text})
-		"answer", "skip", "seat":
+		"seat":
+			# Somebody may come or go while the battle is still made ready. The engine hears it once it is there.
+			if _engine != null and is_ in [Is.READY, Is.RUNNING]:
+				_engine.hear(message)
+			elif is_ == Is.LOADING:
+				_seats.append(message)
+		"pace":
+			_start["pace"] = message.times
+			if _engine != null:
+				_engine.hear(message)
+		"answer", "skip":
 			if _engine != null and is_ == Is.RUNNING:
 				_engine.hear(message)
 
@@ -145,6 +160,7 @@ func start(message: Dictionary) -> void:
 	var run := _run
 	_start = message.duplicate(true)
 	report = {}
+	_seats = []
 	told.emit({"m": "loading", "part": "checking", "share": 0.0})
 	if not _check():
 		return
@@ -196,7 +212,7 @@ func _check() -> bool:
 		if not good or not wrong.is_empty():
 			_problem("This scenario has mistakes, so it can't be played.", wrong)
 			return false
-	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
+	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")), _start)
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
 		return false
@@ -224,6 +240,13 @@ func _check() -> bool:
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 			_problem("This scenario has unit types of its own, and this version of Defilade has changed, so The Scenario Box can't make them. An update of the mod is needed.")
 			return false
+	_level = _s.levels.get(load_part.call("story/engine.gd").chosen_in(_s, _picked()).get("difficulty"), {})
+	_level_lost = false
+	if not _level.is_empty() and not types.missing().is_empty():
+		# The battle can still be played, only as easy or hard as usual.
+		log_line.emit("Missing in this version of the game, so the difficulty doesn't change anybody: " + ", ".join(types.missing()))
+		_level = {}
+		_level_lost = true
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
@@ -285,6 +308,7 @@ func _set_up(run: int) -> void:
 	_groups = {}
 	_orders = {}
 	_shells = []
+	_booms = [0.0, 0]
 	_people = {}
 	_were = {}
 	_around = []
@@ -318,6 +342,9 @@ func _set_up(run: int) -> void:
 	_engine = engine_script.new()
 	_engine.setup(_s, self, _engine_start())
 	_engine.hear({"m": "placed", "missing": short})
+	for message in _seats:
+		_engine.hear(message)
+	_seats = []
 	if not short.is_empty():
 		log_line.emit("Not everyone found room: " + ", ".join(short))
 	is_ = Is.READY
@@ -331,7 +358,7 @@ func _picked() -> Dictionary:
 
 func _engine_start() -> Dictionary:
 	var out := {"seed": int(_start.get("seed", randi() % 1000000)), "stage": str(_start.get("stage", "")),
-		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked()}
+		"remember": _start.get("remember", {}), "test": _start.get("test", false) == true, "seats": {}, "chosen": _picked(), "pace": _start.get("pace", 1.0)}
 	var seat := str(_start.get("seat", ""))
 	if _s.get("seats", {}).has(seat):
 		out.seats[seat] = "player"
@@ -348,7 +375,7 @@ func time() -> float:
 
 
 func picture() -> Array:
-	return _engine.picture() if _engine != null else []
+	return _engine.picture().map(_with_spot) if _engine != null else []
 
 
 func _begin() -> void:
@@ -358,6 +385,8 @@ func _begin() -> void:
 	_begun = true
 	_clock = field.clock()
 	is_ = Is.RUNNING
+	if _level_lost:
+		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
 
 
 # --- Groups ------------------------------------------------------------------------------------
@@ -378,11 +407,14 @@ func _units(n: String) -> Array:
 
 
 # False if somebody found no room.
-func _place(n: String) -> bool:
+func _place(n: String, there := Vector3.INF) -> bool:
 	var g: Dictionary = _groups[n]
 	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
 	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
-	if _s.groups[n].has("rides") and not _s.groups[n].has("at"):
+	var rides: bool = _s.groups[n].has("rides") and there == Vector3.INF
+	if there != Vector3.INF:
+		at = there
+	elif rides and not _s.groups[n].has("at"):
 		if field.able(_units(_s.groups[n].rides)).is_empty():
 			return false            # nothing is there to sit in
 		at = field.middle(_units(_s.groups[n].rides))
@@ -429,10 +461,13 @@ func _place(n: String) -> bool:
 		elif not free.is_empty():
 			_people[person] = free.pop_front()
 			people.enter(person)
+	var changes: Dictionary = _level.get("ours" if g.team == 0 else "theirs", {})
+	if not changes.is_empty():
+		types.harder(_units(n), changes)
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
-	if _s.groups[n].has("rides"):
+	if rides:
 		field.board(g.men, _groups[_s.groups[n].rides].vehicles, true)
 	return _units(n).size() >= wanted
 
@@ -626,7 +661,24 @@ func _pass_on(message: Dictionary) -> void:
 	if message.get("m") == "end" and war.can_put_back():
 		message = message.duplicate()
 		message["warning"] = "Your saved war isn't what it was before this scenario. You can have the copy back."
-	told.emit(message)
+	told.emit(_with_spot(message))
+
+
+# The screens show goals, words on the map and places to look at where they are. The others in a match don't know the
+# places, so where it is goes along. A place that moves is where it is at this moment, and one that is nowhere has no `spot`.
+func _with_spot(message: Dictionary) -> Dictionary:
+	var aim := []
+	match message.get("m"):
+		"mark", "look":
+			aim = _aim(message)
+		"goal":
+			if message.get("state") == "open":
+				aim = _spot_of(str(_s.get("goals", {}).get(message.goal, {}).get("place", "")))
+	if aim.is_empty():
+		return message
+	var out := message.duplicate()
+	out["spot"] = [aim[0].x, field.height_at(aim[0]), aim[0].z]
+	return out
 
 
 func _may_lead(u) -> bool:
@@ -643,7 +695,7 @@ func _carry_out(message: Dictionary) -> void:
 		return _failed(id, "unknown", "There is no group called \"%s\"." % n)
 	match str(message.get("m", "")):
 		"send":
-			_send(n, id)
+			_send(n, id, _aim(message) if message.has("at") or message.has("place") else [])
 		"order":
 			_order(n, message)
 		"owner":
@@ -666,6 +718,8 @@ func _carry_out(message: Dictionary) -> void:
 			var aim := _aim(message)
 			if aim.is_empty():
 				return _failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+			if _too_much(message.m == "explode"):
+				return _failed(id, "unknown", "Too much artillery, smoke or explosions at once, so this one is left out.")
 			if message.m == "explode":
 				field.explode(aim[0], message.get("size", "medium"))
 				_done(id)
@@ -687,6 +741,15 @@ func _carry_out(message: Dictionary) -> void:
 		var other:
 			log_line.emit("The story engine sent something unknown: %s" % other)
 			_failed(id, "unknown", "")
+
+
+func _too_much(explosion: bool) -> bool:
+	if not explosion:
+		return _shells.size() >= MOST_FIRES
+	if absf(_clock - _booms[0]) >= 1.0:
+		_booms = [_clock, 0]
+	_booms[1] += 1
+	return _booms[1] > MOST_FIRES
 
 
 func _change_person(id: int, message: Dictionary) -> void:
@@ -726,12 +789,16 @@ func _failed(id: int, why: String, text := "") -> void:
 	_engine.hear({"m": "failed", "id": id, "why": why, "text": text})
 
 
-func _send(n: String, id: int) -> void:
+# `aim` is another place than its own. Empty: its own, also while the other one is nowhere.
+func _send(n: String, id: int, aim := []) -> void:
+	var fallen := []
 	if _groups[n].sent:
 		_drop_order(n, "replaced")
 		_take_from_ai(n)
+		fallen = _groups[n].men.filter(field.may_get_up)
 		_groups[n] = _new_group(n)
-	var all := _place(n)
+	var all := _place(n, aim[0] if not aim.is_empty() else Vector3.INF)
+	_groups[n].men.append_array(fallen)        # whom a medic helps up belongs to them again
 	if field.able(_units(n)).is_empty():
 		return _failed(id, "no_room", "Nobody of \"%s\" could be placed." % n)
 	if not all:

@@ -1,0 +1,97 @@
+# Runs dev/check.py for every pull request and for main, and makes the downloads for trying. It publishes nothing.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  GODOT_FROM: https://github.com/godotengine/godot/releases/download/4.7.1-stable
+
+jobs:
+  check:
+    name: Checks, part ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Godot
+        env:
+          SUM: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$GODOT_FROM/Godot_v4.7.1-stable_linux.x86_64.zip"
+          echo "$SUM  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Get a screen that isn't there
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64 libfontconfig1
+      - name: Check
+        run: python3 dev/check.py --part ${{ matrix.part }}/3 --logs "$RUNNER_TEMP/logs"
+      - name: Keep what went wrong
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logs-${{ matrix.part }}
+          path: ${{ runner.temp }}/logs
+          retention-days: 7
+
+  windows:
+    # Most players have Windows, and paths and files behave differently there.
+    name: Checks on Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Godot
+        shell: bash
+        env:
+          SUM: a6b02c527c18ba9936e63562032701432b2dc57d98d6483ceaccb00fe14af16af5773ae8a55e7b4d614edf121c4d9e420d870f804edb1dac16362298a01ce6c4
+        run: |
+          curl -sSfL --retry 3 -o godot.zip "$GODOT_FROM/Godot_v4.7.1-stable_win64.exe.zip"
+          echo "$SUM  godot.zip" | sha512sum -c
+          to="$(cygpath -u "$RUNNER_TEMP")/godot"
+          python -m zipfile -e godot.zip "$to" && rm godot.zip
+          "$to/Godot_v4.7.1-stable_win64_console.exe" --version
+          echo "GODOT=$(cygpath -w "$to/Godot_v4.7.1-stable_win64_console.exe")" >> "$GITHUB_ENV"
+      - name: Check
+        shell: bash
+        run: python dev/check.py --quick --logs "$RUNNER_TEMP/logs"
+      - name: Keep what went wrong
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logs-windows
+          path: ${{ runner.temp }}/logs
+          retention-days: 7
+
+  downloads:
+    name: Make the downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 pack.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-downloads-not-published
+          path: build/*.zip
+          retention-days: 14

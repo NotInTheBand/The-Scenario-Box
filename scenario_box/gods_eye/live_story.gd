@@ -582,6 +582,13 @@ func _with_under_way(s: Dictionary, all_steps: Array) -> RefCounted:
 	return _reader_for(with_all)
 
 
+# The checker names what is missing. A host never gave those names, and what they point to is gone by now.
+func _why_not(f: Dictionary) -> String:
+	if f.text.begins_with("There is no ") and f.text.contains("called \"eye_"):
+		return "Something it names has been taken away meanwhile."
+	return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+
+
 func _engine_parts() -> Array:
 	return load_part.call("story/engine.gd").LIVE
 
@@ -684,7 +691,7 @@ func _mistake(reader) -> String:
 		if _before == null:
 			_before = _mistakes(_reader_for(_raw)).map(func(x): return [x.where, x.text])
 		if not [f.where, f.text] in _before:
-			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+			return _why_not(f)
 	return ""
 
 
@@ -720,7 +727,7 @@ func _mistake_now(reader) -> String:
 	reader.campaigns = {}
 	for f in _mistakes(reader):
 		if f.where.begins_with("events.%s." % NOW):
-			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+			return _why_not(f)
 	return ""
 
 
@@ -768,7 +775,7 @@ func _title(id: String) -> String:
 				return _source.words(entry[key]).left(60)
 		if part == "events":
 			var said := _event_in_words(entry, n.begins_with("eye_"))
-			return _short(said.then if said.when.ends_with(" it was added") else said.when)
+			return _short(said.then if said.when.ends_with(" it was added") or said.when.ends_with(" after the start") else said.when)
 	return n.replace("_", " ") if n != "" else part
 
 

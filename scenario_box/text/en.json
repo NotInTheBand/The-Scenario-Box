@@ -1562,6 +1562,7 @@
   "eye.trigger.do.attack": "Attack",
   "eye.trigger.do.move": "Go there",
   "eye.trigger.do.hold": "Defend a place",
+  "eye.trigger.do.lie_in_wait": "Lie in wait",
   "eye.trigger.do.fall_back": "Fall back under smoke",
   "eye.trigger.do.search": "Search",
   "eye.trigger.do.stop": "Stop",

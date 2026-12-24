@@ -376,6 +376,8 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":
 					step = {"wait": time_text(float(action.get("seconds", 10.0)))}
+				if action.has("near"):
+					step["place"] = "eye_near_" + str(action.near)
 				_name_points(made, step)
 				var before: Array = chains.filter(func(c): return c.group == n)
 				if action.get("queue", false) == true and not before.is_empty():

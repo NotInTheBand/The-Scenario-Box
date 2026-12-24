@@ -15,6 +15,7 @@ const AIM_MOVED := 40.0              # metres: another aim has to be this far fr
 const BESIDE := 12.0                 # metres between groups that would otherwise stand on the same spot
 const FURTHEST := 60.0               # metres from the point, at most, for groups that keep their places beside each other
 const WATCH := 2.0                   # seconds between two looks at how the own team is doing
+const NEAR := "eye_near_"             # and the name of a unit: the place around it, wherever it goes
 const QUIET := 30.0                  # seconds before the same group is mentioned again
 const LONGEST := 3600.0              # seconds of waiting in a queue
 
@@ -851,7 +852,25 @@ func _order_in(action: Dictionary) -> Dictionary:
 		out["place"] = [snappedf(at[0], 0.1), snappedf(at[1], 0.1)]
 	if not what is String:
 		return {"why": "Say what they should do."}
+	if action.has("near"):
+		var why := _around(action.near, what, action.who)
+		if why != "":
+			return {"why": why}
+		out["place"] = NEAR + action.near
 	return out
+
+
+# Another unit instead of a point: they follow it wherever it goes. The story has places around a group for that.
+func _around(n: String, what: String, who: Array) -> String:
+	if mode.engine().about_group(n).get("is") != "here":
+		return "\"%s\" isn't on the field." % _title(n)
+	if n in who:
+		return "\"%s\" can't follow itself." % _title(n)
+	if not what in ["attack", "hold", "move", "search"]:
+		return "They can only attack, search or stay near another unit."
+	if mode.battle.scenario().get("places", {}).has(NEAR + n):
+		return ""
+	return mode.story.add("places", NEAR + n, {"around": n, "radius": 30, "name": _title(n)})
 
 
 # Several groups sent to one point stay beside each other, as they stand now, but closer. An attack goes to the point itself.
@@ -977,6 +996,9 @@ func _count(i: int) -> String:
 
 
 func _in_words(order: Dictionary, queue: bool) -> String:
+	if order.get("place") is String and order.place.begins_with(NEAR):
+		return {"attack": "goes after \"%s\"", "hold": "stays with \"%s\"", "move": "goes to \"%s\"", "search": "looks for \"%s\""}[order["do"]] % _title(order.place.trim_prefix(NEAR)) + (
+			", after what it is doing" if queue else "")
 	var what: String = {"move": "goes there", "attack": "attacks there", "hold": "holds this place", "withdraw": "falls back there", "patrol": "patrols between here and there" if order.has("place") else "patrols", "stop": "stops",
 		"resume": "goes on", "search": "searches there", "ride": "gets in", "unload": "gets out", "wait": "waits"}.get(order["do"], str(order["do"]))
 	return what + (", after what it is doing" if queue else "")

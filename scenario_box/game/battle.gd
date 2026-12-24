@@ -1125,6 +1125,8 @@ func _carry_out(message: Dictionary) -> void:
 			if message.get("who") == "player":
 				_groups[n].lent = false
 				_groups[n].seat = str(message.get("seat", ""))      # and it stays so, for whoever may take it over again
+			elif message.get("lent") == true:
+				_groups[n].lent = true
 			reins_changed.emit()
 			_done(id)
 		"may_lead":

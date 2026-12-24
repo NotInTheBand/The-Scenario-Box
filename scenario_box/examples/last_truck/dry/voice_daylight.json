@@ -1,0 +1,8 @@
+{
+  "scenario": "their_frequency",
+  "seed": 1,
+  "minutes": 35,
+  "travel": "0:40",
+  "then": [{ "at": "4:00", "put": "rifles_1", "place": "guns" }, { "at": "4:10", "kill": "gun_crews" }],
+  "expect": { "ending": "lost", "ran": ["caught_by_daylight"] }
+}

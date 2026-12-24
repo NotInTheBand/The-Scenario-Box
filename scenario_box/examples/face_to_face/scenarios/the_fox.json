@@ -1,0 +1,345 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@fox.title",
+  "about": "@fox.about",
+  "minutes": 14,
+  "tried_with": [],
+  "needs": ["fog"],
+  "note": "One against up to three, in the fog of war. The fox picks the way out at the start, and only that one lets him go. The hunters hear where he was seen every 90 seconds, but may be told about a decoy, and are told in two steps which way he takes.",
+  "map": {
+    "code": "W1-0C3T-R1H1W1-FC-D",
+    "game": "0.1.261",
+    "works": {},
+    "country": {
+      "towns": {
+        "den": { "kind": "town", "at": [0, 0], "radius": 50, "name": "@place.vulpen", "seed": 61 },
+        "north_farm": { "kind": "town", "at": [-230, -250], "radius": 40, "name": "@place.hen_farm", "seed": 62 },
+        "south_farm": { "kind": "town", "at": [250, 230], "radius": 40, "name": "@place.goose_farm", "seed": 63 }
+      },
+      "roads": {
+        "north_road": { "points": [[0, 0], [40, -150], [70, -330], [60, -640]] },
+        "south_west_road": { "points": [[0, 0], [-130, 110], [-260, 240], [-420, 330], [-640, 400]] },
+        "south_east_road": { "points": [[0, 0], [120, 120], [250, 230], [420, 330], [640, 400]] },
+        "farm_road": { "points": [[-230, -250], [-120, -120], [0, 0]] },
+        "ring_road": { "points": [[-230, -250], [-60, -300], [70, -330]] },
+        "west_track": { "points": [[-640, -140], [-440, -150], [-330, -210], [-230, -250]] }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "w1": {
+          "outline": [[-181.2, -113.2], [-140.5, -130], [-91, -121.6], [-80, -60], [-93.2, -1.2], [-135, 10], [-190, -18]],
+          "density": 90
+        },
+        "w2": {
+          "outline": [[88.8, -103.2], [129.5, -120], [179, -111.6], [190, -50], [176.8, 8.8], [135, 20], [80, -8]],
+          "density": 90
+        },
+        "w3": {
+          "outline": [[-59.6, 106.8], [-11.5, 90], [47, 98.4], [60, 160], [44.4, 218.8], [-5, 230], [-70, 202]],
+          "density": 90
+        },
+        "w4": {
+          "outline": [[-52, -236.8], [-15, -250], [30, -243.4], [40, -195], [28, -148.8], [-10, -140], [-60, -162]],
+          "density": 80
+        },
+        "w5": {
+          "outline": [[131.2, -313.2], [183, -330], [246, -321.6], [260, -260], [243.2, -201.2], [190, -190], [120, -218]],
+          "density": 80
+        },
+        "w6": {
+          "outline": [[-389.6, 75.6], [-341.5, 60], [-283, 67.8], [-270, 125], [-285.6, 179.6], [-335, 190], [-400, 164]],
+          "density": 80
+        },
+        "w7": {
+          "outline": [[280.4, 36.8], [328.5, 20], [387, 28.4], [400, 90], [384.4, 148.8], [335, 160], [270, 132]],
+          "density": 80
+        },
+        "w8": {
+          "outline": [[-188.8, 275.6], [-137, 260], [-74, 267.8], [-60, 325], [-76.8, 379.6], [-130, 390], [-200, 364]],
+          "density": 80
+        },
+        "w9": {
+          "outline": [[71.2, 304.4], [123, 290], [186, 297.2], [200, 350], [183.2, 400.4], [130, 410], [60, 386]],
+          "density": 80
+        },
+        "w10": {
+          "outline": [[-168.8, -446.8], [-117, -460], [-54, -453.4], [-40, -405], [-56.8, -358.8], [-110, -350], [-180, -372]],
+          "density": 80
+        },
+        "w11": {
+          "outline": [[140.4, -458], [188.5, -470], [247, -464], [260, -420], [244.4, -378], [195, -370], [130, -390]],
+          "density": 80
+        }
+      },
+      "starts": { "west_start": { "at": [-440, -120], "side": "west" }, "east_start": { "at": [30, 40], "side": "east" } }
+    }
+  },
+  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },
+  "seats": {
+    "fox": {
+      "side": "east",
+      "name": "@fox.fox",
+      "kind": "@kind.character",
+      "person": "fox",
+      "about": ["@fox.fox.about", "@fox.fox.about2"],
+      "troops": "@fox.fox.troops",
+      "wins": "@fox.fox.wins",
+      "strong": "@fox.fox.strong",
+      "weak": "@fox.fox.weak",
+      "choices": {
+        "trick": {
+          "name": "@fox.trick",
+          "value": "trick",
+          "of": {
+            "doubles": { "name": "@fox.trick.doubles", "about": "@fox.trick.doubles.about" },
+            "guns": { "name": "@fox.trick.guns", "about": "@fox.trick.guns.about" },
+            "wheels": { "name": "@fox.trick.wheels", "about": "@fox.trick.wheels.about" }
+          }
+        }
+      }
+    },
+    "hounds": {
+      "side": "west",
+      "name": "@fox.hounds",
+      "kind": "@kind.troops",
+      "about": "@fox.hounds.about",
+      "troops": "@fox.hounds.troops",
+      "wins": "@fox.hunters.wins",
+      "strong": "@fox.hounds.strong",
+      "weak": "@fox.hounds.weak",
+      "choices": {
+        "nose": {
+          "name": "@fox.nose",
+          "value": "nose",
+          "of": { "scouts": { "name": "@fox.nose.scouts" }, "snipers": { "name": "@fox.nose.snipers" } }
+        }
+      }
+    },
+    "wheels": {
+      "side": "west",
+      "name": "@fox.wheels",
+      "kind": "@kind.troops",
+      "about": "@fox.wheels.about",
+      "troops": "@fox.wheels.troops",
+      "wins": "@fox.hunters.wins",
+      "strong": "@fox.wheels.strong",
+      "weak": "@fox.wheels.weak",
+      "choices": {
+        "second": {
+          "name": "@fox.second",
+          "value": "second_vehicle",
+          "of": { "carrier": { "name": "@fox.second.carrier" }, "fighter": { "name": "@fox.second.fighter" } }
+        }
+      }
+    },
+    "net": {
+      "side": "west",
+      "name": "@fox.net",
+      "kind": "@kind.troops",
+      "about": "@fox.net.about",
+      "troops": "@fox.net.troops",
+      "wins": "@fox.hunters.wins",
+      "strong": "@fox.net.strong",
+      "weak": "@fox.net.weak",
+      "choices": {
+        "knot": {
+          "name": "@fox.knot",
+          "value": "knot",
+          "of": { "gun": { "name": "@fox.knot.gun" }, "squad": { "name": "@fox.knot.squad" } }
+        }
+      }
+    }
+  },
+  "values": {
+    "trick": { "type": "word", "start": "doubles", "of": ["doubles", "guns", "wheels"] },
+    "nose": { "type": "word", "start": "scouts", "of": ["scouts", "snipers"] },
+    "second_vehicle": { "type": "word", "start": "carrier", "of": ["carrier", "fighter"] },
+    "knot": { "type": "word", "start": "gun", "of": ["gun", "squad"] },
+    "way": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
+    "away": { "type": "switch", "start": false }
+  },
+  "places": {
+    "den": { "at": [0, 0], "radius": 30 },
+    "den_north": { "at": [-40, -60], "radius": 25 },
+    "den_south": { "at": [50, 60], "radius": 25 },
+    "north_exit": { "at": [60, -490], "radius": 45 },
+    "west_exit": { "at": [-450, 345], "radius": 45 },
+    "east_exit": { "at": [450, 345], "radius": 45 },
+    "west_camp": { "at": [-440, -150], "radius": 40 },
+    "east_camp": { "at": [440, -150], "radius": 40 },
+    "south_camp": { "at": [0, 470], "radius": 40 },
+    "fox_spot": { "around": "fox", "radius": 40 },
+    "first_double_spot": { "around": "first_double", "radius": 40 },
+    "second_double_spot": { "around": "second_double", "radius": 40 }
+  },
+  "groups": {
+    "renard": { "side": "east", "units": ["old_guard"], "at": "den", "seat": "fox", "people": ["fox"] },
+    "first_double": { "side": "east", "units": ["old_guard:4"], "at": "den_north", "seat": "fox", "with": { "trick": "doubles" } },
+    "second_double": { "side": "east", "units": ["old_guard:4"], "at": "den_south", "seat": "fox", "with": { "trick": "doubles" } },
+    "fox_guns": { "side": "east", "units": ["mg", "snipers"], "at": "den", "seat": "fox", "with": { "trick": "guns" } },
+    "fox_carrier": { "side": "east", "units": ["apc"], "at": "den_south", "seat": "fox", "with": { "trick": "wheels" } },
+    "hound_1": { "side": "west", "units": ["recon"], "at": "west_camp", "seat": "hounds" },
+    "hound_2": { "side": "west", "units": ["recon"], "at": "east_camp", "seat": "hounds" },
+    "hound_men": { "side": "west", "units": ["rifles:6"], "at": "west_camp", "seat": "hounds" },
+    "hound_3": { "side": "west", "units": ["recon"], "at": "south_camp", "seat": "hounds", "with": { "nose": "scouts" } },
+    "hound_snipers": { "side": "west", "units": ["snipers"], "at": "south_camp", "seat": "hounds", "with": { "nose": "snipers" } },
+    "rider_1": { "side": "west", "units": ["apc"], "at": "east_camp", "seat": "wheels" },
+    "rider_men": { "side": "west", "units": ["rifles:6"], "at": "east_camp", "seat": "wheels" },
+    "rider_2": { "side": "west", "units": ["apc"], "at": "west_camp", "seat": "wheels", "with": { "second_vehicle": "carrier" } },
+    "rider_fighter": { "side": "west", "units": ["ifv"], "at": "west_camp", "seat": "wheels", "with": { "second_vehicle": "fighter" } },
+    "net_squad": { "side": "west", "units": ["rifles"], "at": "south_camp", "seat": "net" },
+    "net_engineers": { "side": "west", "units": ["engineers"], "at": "south_camp", "seat": "net" },
+    "net_gun": { "side": "west", "units": ["mg"], "at": "south_camp", "seat": "net", "with": { "knot": "gun" } },
+    "net_more": { "side": "west", "units": ["rifles:6"], "at": "south_camp", "seat": "net", "with": { "knot": "squad" } }
+  },
+  "goals": {
+    "get_out": { "do": "story", "side": "east", "text": "@fox.g.out" },
+    "catch_him": { "do": "story", "side": "west", "text": "@fox.g.catch" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "which_way": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@fox.ask",
+        "within": "0:25",
+        "asked": "fox",
+        "choices": [
+          { "say": "@fox.way.north", "set": { "way": "north" }, "otherwise": true },
+          { "say": "@fox.way.west", "set": { "way": "west" } },
+          { "say": "@fox.way.east", "set": { "way": "east" } }
+        ]
+      },
+      "lines": [{ "who": "vixen", "say": "@fox.o1", "by": "near" }]
+    },
+    "off_you_go": { "kind": "story", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.o2", "by": "near" }] },
+    "hunt_begins": {
+      "kind": "story",
+      "heard_by": "west",
+      "lines": [{ "who": "huntsman", "say": "@fox.h1", "by": "radio" }, { "who": "huntsman", "say": "@fox.h2", "by": "radio" }]
+    },
+    "seen": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.h3", "by": "radio" }] },
+    "not_north": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.n1", "by": "radio" }] },
+    "not_west": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.n2", "by": "radio" }] },
+    "not_east": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.n3", "by": "radio" }] },
+    "it_is_north": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.i1", "by": "radio" }] },
+    "it_is_west": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.i2", "by": "radio" }] },
+    "it_is_east": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.i3", "by": "radio" }] },
+    "they_know": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.k", "by": "near" }] },
+    "one_minute": { "kind": "story", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.m", "by": "radio" }] },
+    "one_minute_fox": { "kind": "story", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.m2", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@fox.title", "sub": "@fox.time", "to": "everyone" },
+        { "mark": "@fox.way.north", "place": "north_exit", "ink": "black", "to": "everyone" },
+        { "mark": "@fox.way.west", "place": "west_exit", "ink": "black", "to": "everyone" },
+        { "mark": "@fox.way.east", "place": "east_exit", "ink": "black", "to": "everyone" },
+        { "talk": "which_way" },
+        { "set": "away", "to": true },
+        { "talk": "off_you_go" },
+        { "talk": "hunt_begins" }
+      ]
+    },
+    "way_north": {
+      "when": { "value": "way", "equals": "north" },
+      "do": [{ "mark": "@fox.your_way", "place": "north_exit", "to": "east" }, { "look": "north_exit", "to": "east" }]
+    },
+    "way_west": {
+      "when": { "value": "way", "equals": "west" },
+      "do": [{ "mark": "@fox.your_way", "place": "west_exit", "to": "east" }, { "look": "west_exit", "to": "east" }]
+    },
+    "way_east": {
+      "when": { "value": "way", "equals": "east" },
+      "do": [{ "mark": "@fox.your_way", "place": "east_exit", "to": "east" }, { "look": "east_exit", "to": "east" }]
+    },
+    "somebody_was_seen": {
+      "when": { "all": [{ "after": "1:45" }, { "not": { "dead": "fox" } }] },
+      "repeat": { "rest": "1:30" },
+      "do": [
+        { "talk": "seen", "meanwhile": true },
+        {
+          "if": { "all": [{ "chance": 35 }, { "alive": "first_double" }] },
+          "then": [{ "look": "first_double_spot", "text": "@fox.seen", "to": "west" }],
+          "else": [
+            {
+              "if": { "all": [{ "chance": 50 }, { "alive": "second_double" }] },
+              "then": [{ "look": "second_double_spot", "text": "@fox.seen", "to": "west" }],
+              "else": [{ "look": "fox_spot", "text": "@fox.seen", "to": "west" }]
+            }
+          ]
+        }
+      ]
+    },
+    "first_hint": {
+      "when": { "after": "4:30" },
+      "do": [
+        {
+          "if": { "value": "way", "equals": "north" },
+          "then": [{ "if": { "chance": 50 }, "then": [{ "talk": "not_west" }], "else": [{ "talk": "not_east" }] }]
+        },
+        {
+          "if": { "value": "way", "equals": "west" },
+          "then": [{ "if": { "chance": 50 }, "then": [{ "talk": "not_north" }], "else": [{ "talk": "not_east" }] }]
+        },
+        {
+          "if": { "value": "way", "equals": "east" },
+          "then": [{ "if": { "chance": 50 }, "then": [{ "talk": "not_north" }], "else": [{ "talk": "not_west" }] }]
+        }
+      ]
+    },
+    "second_hint": {
+      "when": { "after": "8:30" },
+      "do": [
+        {
+          "if": { "value": "way", "equals": "north" },
+          "then": [{ "talk": "it_is_north" }, { "look": "north_exit", "to": "west" }]
+        },
+        {
+          "if": { "value": "way", "equals": "west" },
+          "then": [{ "talk": "it_is_west" }, { "look": "west_exit", "to": "west" }]
+        },
+        {
+          "if": { "value": "way", "equals": "east" },
+          "then": [{ "talk": "it_is_east" }, { "look": "east_exit", "to": "west" }]
+        },
+        { "talk": "they_know" }
+      ]
+    },
+    "last_minute": { "when": { "after": "13:00" }, "do": [{ "talk": "one_minute" }, { "talk": "one_minute_fox" }] },
+    "he_is_out": {
+      "when": {
+        "all": [
+          { "value": "away" },
+          {
+            "any": [
+              { "all": [{ "value": "way", "equals": "north" }, { "enters": "north_exit", "who": "fox" }] },
+              { "all": [{ "value": "way", "equals": "west" }, { "enters": "west_exit", "who": "fox" }] },
+              { "all": [{ "value": "way", "equals": "east" }, { "enters": "east_exit", "who": "fox" }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [{ "finish": "get_out" }, { "end": "won", "side": "east", "why": "@fox.out" }]
+    },
+    "he_is_dead": {
+      "when": { "any": [{ "dead": "fox" }, { "captured": "fox" }] },
+      "do": [{ "finish": "catch_him" }, { "end": "won", "side": "west", "why": "@fox.caught" }]
+    },
+    "he_is_down": {
+      "when": { "wounded": "fox" },
+      "stays_true": "1:00",
+      "do": [{ "finish": "catch_him" }, { "end": "won", "side": "west", "why": "@fox.down" }]
+    },
+    "time_is_up": {
+      "when": { "after": "14:00" },
+      "do": [{ "finish": "catch_him" }, { "end": "won", "side": "west", "why": "@fox.late" }]
+    }
+  }
+}

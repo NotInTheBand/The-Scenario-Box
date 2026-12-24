@@ -1,0 +1,19 @@
+{
+  "scenario": "last_truck",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "remember": { "bridge_blown": false, "engineers": true },
+  "then": [
+    { "at": "2:40", "kill": "scouts" },
+    { "at": "5:30", "kill": "east_wave" },
+    { "at": "8:00", "kill": "false_column" },
+    { "at": "13:30", "kill": "cut_off" }
+  ],
+  "answers": { "choice": 1 },
+  "expect": {
+    "ending": "everyone",
+    "remember": { "doctor": "with_us", "trucks": 3 },
+    "ran": ["armour_comes", "sappers_come_along"]
+  }
+}

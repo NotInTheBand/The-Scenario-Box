@@ -1,0 +1,8 @@
+{
+  "scenario": "radio_silence",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "0:40",
+  "then": [{ "at": "4:00", "kill": "scouts" }, { "at": "4:00", "kill": "rifles" }, { "at": "4:00", "kill": "gunners" }],
+  "expect": { "ending": "lost", "ran": ["platoon_lost"] }
+}

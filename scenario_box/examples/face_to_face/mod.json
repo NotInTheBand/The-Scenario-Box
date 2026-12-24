@@ -1,0 +1,8 @@
+{
+  "id": "face_to_face",
+  "name": "Face to Face",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "Three scenarios for two to six players against each other: ring three bells, hunt one man through the fog, and take or hold three lines.",
+  "depends": ["scenario_box"]
+}

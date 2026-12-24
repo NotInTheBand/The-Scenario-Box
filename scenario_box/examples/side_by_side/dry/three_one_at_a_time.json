@@ -1,0 +1,22 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "8:00",
+  "chosen": { "wren_second": "scouts", "mole_guards": "gun", "badger_heavy": "gun" },
+  "then": [
+    { "at": "2:00", "kill": "mast_guards" },
+    { "at": "2:10", "put": "mole_team", "place": "mast" },
+    { "at": "5:00", "kill": "fuel_guards" },
+    { "at": "5:10", "put": "mole_team", "place": "fuel" },
+    { "at": "9:00", "kill": "gun_guards" },
+    { "at": "9:10", "put": "mole_team", "place": "big_gun" },
+    { "at": "11:00", "put": "wren_team", "place": "boats" },
+    { "at": "11:00", "put": "wren_snipers", "place": "boats" },
+    { "at": "11:00", "put": "mole_team", "place": "boats" },
+    { "at": "11:00", "put": "mole_raiders", "place": "boats" },
+    { "at": "11:00", "put": "badger_team", "place": "boats" },
+    { "at": "11:00", "put": "badger_rockets", "place": "boats" }
+  ],
+  "expect": { "ending": "won", "ran": ["a_charge_is_found", "the_alarm"] }
+}

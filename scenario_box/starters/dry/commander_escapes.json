@@ -1,0 +1,8 @@
+{
+  "scenario": "find_the_commander",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "2:00", "notice": "guards", "what": "squad", "how": "seen", "count": 3 }],
+  "expect": { "ending": "lost", "ran": ["noticed", "alarm", "escaped"] }
+}

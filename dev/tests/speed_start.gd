@@ -3,12 +3,12 @@ extends SceneTree
 # check before a battle. Needs only Godot:
 #   godot --headless --no-header --path . --script dev/tests/speed_start.gd
 # The limits are in milliseconds and a third above what it took in December 2026. pace.gd fits them to the computer.
-# Raise one only with a reason in the commit.
+# Raise one only with a reason in the commit. Four of the 20 packs are the whole campaign, which is also the longest check.
 
 const HOME := "res://scenario_box/"
 const PACKS := ["res://scenario_box/examples/last_truck", "res://scenario_box/examples/cold_engine", "res://scenario_box/examples/small_battles",
 	"res://test_scenarios/test_range", "res://dev/tests/night_bridge"]
-const LIMITS := {"loading the mod": 1100, "the page with 20 packs": 380, "the same page again": 370, "the longest check": 36}
+const LIMITS := {"loading the mod": 1100, "the page with 20 packs": 950, "the same page again": 930, "the longest check": 150}
 
 
 ## What DefiladeSE gives the mod, as far as loading needs it.

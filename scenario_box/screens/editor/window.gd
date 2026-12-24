@@ -17,7 +17,8 @@ const GROUPS := {
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
-		["group.story", ["triggers", "people", "talks", "goals", "values"]],
+		["group.story", ["triggers", "people", "posts", "talks", "goals", "values", "seats"]],
+		["group.made", ["unit_types"]],
 	],
 }
 # What the pack's checker says, with the place for a click: "events.alarm" and "do.1.place". What it says about the map is
@@ -44,7 +45,8 @@ func _in_our_words(text: String) -> String:
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(0, pieces.size(), 2):
-		for pair in [["\\bAn event\\b", "A trigger"], ["\\ban event\\b", "a trigger"], ["\\bevent(s?)\\b", "trigger$1"], ["\\bEvent(s?)\\b", "Trigger$1"]]:
+		for pair in [["\\bAn event\\b", "A trigger"], ["\\ban event\\b", "a trigger"], ["\\bevent(s?)\\b", "trigger$1"], ["\\bEvent(s?)\\b", "Trigger$1"],
+				["\\bseat(s?)\\b", "role$1"], ["\\bSeat(s?)\\b", "Role$1"]]:
 			pieces[i] = RegEx.create_from_string(pair[0]).sub(pieces[i], pair[1], true)
 	return "\"".join(pieces)
 
@@ -58,7 +60,7 @@ const SAID_HERE := {
 	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
 }
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "groups", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups"}
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -74,6 +76,12 @@ var desk: RefCounted
 var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
+## "New scenario", and putting a mission on its map.
+var begin: RefCounted
+## The first mission, step by step.
+var guided: RefCounted
+## The maker's guide (F1).
+var handbook: RefCounted
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -85,6 +93,8 @@ var blank: RefCounted
 var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
+## The folder of the mod.
+var home := ""
 var pieces_folder := PIECES
 ## The letterbox to an assistant such as Claude. Off until the maker turns it on.
 var link: Node
@@ -224,6 +234,7 @@ func _make_top() -> Control:
 	row.add_child(_count)
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
+	row.add_child(parts.button("?", func() -> void: handbook.open(), "", _say("book.tip")))
 	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
@@ -391,6 +402,15 @@ func _make_right() -> Control:
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
+	begin = scripts.begin.new()
+	begin.window = self
+	begin.fit = scripts["edit/fit.gd"].new()
+	begin.setup(home)
+	guided = scripts.guided.new()
+	guided.window = self
+	handbook = scripts.handbook.new()
+	handbook.window = self
+	handbook.setup(home)
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(_details)
 	_problem_box = look.column(0)
@@ -425,6 +445,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	# An answer that is still on its way belongs to the scenario before.
 	_ask += 1
 	_late_survey = null
+	guided.stop()
 	desk.survey = {}
 	desk.code_land = {}
 	desk.words_of = files.words
@@ -509,7 +530,7 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
 		return false
 	if copy:
-		files.make_copy()
+		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
@@ -524,8 +545,7 @@ func _take_scripts(file: String) -> void:
 
 
 func make_new() -> void:
-	ask_for_text(_say("new.title"), _say("new.name"), _say("new.go"), func(text: String) -> void:
-		work_on(files.fresh(text), false))
+	begin.open()
 
 
 # --- Every change --------------------------------------------------------------------------------
@@ -556,6 +576,7 @@ func _changed(ids: Array) -> void:
 func _process(seconds: float) -> void:
 	_untouched += seconds
 	_last_key += seconds
+	guided.refresh()
 	if _toast_left > 0.0:
 		_toast_left -= seconds
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
@@ -590,7 +611,8 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy():
+	# Not while a button is held down: what the check finds makes the sheet anew, and the click would be lost.
+	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
@@ -1258,6 +1280,9 @@ func choose_thing(id: String, spot := "") -> void:
 ## A new trigger, person and so on, with a name to begin with.
 func new_entry(row: String) -> void:
 	_let_go()
+	if row == "unit_types":
+		_ask_unit_type()
+		return
 	var called := _say("one." + mission.ONES[mission.PARTS[row][0]])
 	var made := {}
 	match row:
@@ -1270,12 +1295,30 @@ func new_entry(row: String) -> void:
 			if led.size() > 1:
 				made["side"] = desk.side if desk.side in led else led[0]
 		"values": made = {"type": "switch", "start": false}
+		"seats":
+			var sides: Array = mission.led_by_players()
+			made = {"name": _say("new.seat_name"), "side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			called = made.name
+		"posts": made = {"name": _say("new.post_name"), "side": desk.side, "held_by": []}
 	var id: String = mission.add(mission.PARTS[row][0], made, called)
 	if id == "":
 		toast(desk.edits.why)
 		return
 	desk.choose([id])
 	_details.focus_name.call_deferred()
+
+
+## A unit of one's own begins as a copy of one that is there, so that is all it asks.
+func _ask_unit_type() -> void:
+	blank.choose_from(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), mission.options("unit"), _say("unit.from_which"), func(from: String) -> void:
+		var name := _say("new.unit_name", {"unit": mission.unit_name(from)}).left(48)
+		var id: String = mission.add("unit_types", {"from": from, "name": name}, name)
+		if id == "":
+			toast(desk.edits.why)
+			return
+		_find_own_units()
+		desk.choose([id])
+		_details.focus_name.call_deferred())
 
 
 ## What can be done with an entry of a list.
@@ -1595,7 +1638,7 @@ func _row_for(f: Dictionary) -> String:
 
 func _go_to_problem(f: Dictionary) -> void:
 	var id := str(f.get("id", ""))
-	var known: bool = id != "" and desk.entry(id) != null and not id.begins_with("seats.")
+	var known: bool = id != "" and desk.entry(id) != null
 	if not known and _row_for(f) != "":
 		_let_go()
 		desk.take_tool("", "")
@@ -1903,6 +1946,15 @@ func _input(event: InputEvent) -> void:
 
 func _key(event: InputEventKey, writing: bool) -> bool:
 	var ctrl := event.ctrl_pressed or event.meta_pressed
+	if handbook.is_open():
+		if event.keycode in [KEY_ESCAPE, KEY_F1]:
+			handbook.close()
+			return true
+		return false
+	if event.keycode == KEY_F1 and _sheet == null:
+		_close_menu()
+		handbook.open()
+		return true
 	if _sheet != null or _picker != null or _empty != null:
 		if event.keycode == KEY_ESCAPE:
 			_escape_over()
@@ -2189,6 +2241,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	var any: bool = not desk.chosen.is_empty()
 	var free: bool = any and not desk.chosen_locked()
 	if desk.work == "mission":
+		if free and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups") and not desk.thing_at(p, 9.0 / view.zoom) in desk.chosen:
+			_offer_orders(add, p)
 		if any:
 			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 			add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
@@ -2214,6 +2268,43 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)
+
+
+## A right click with groups chosen says where they go first: into the area or along the route under the pointer, or to a
+## new area on empty ground.
+func _offer_orders(add: Callable, p: Vector2) -> void:
+	var some: Array = desk.chosen.duplicate()
+	# Players give their groups orders of their own. What the game's AI leads changes over to the triggers.
+	if some.any(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player"):
+		add.call("menu.no_order", "", Callable(), false)
+		return
+	var route := ""
+	var area := ""
+	for thing in desk.things():
+		if desk.row_of(thing[0]) == "routes" and desk.map_data.is_hit("places", thing[2], p, 9.0 / view.zoom):
+			route = desk.name_of(thing[0])
+		elif desk.row_of(thing[0]) == "areas" and p.distance_to(desk.map_data.point(thing[2].at)) <= desk.map_data.width_of("places", thing[2]) * 0.5:
+			area = desk.name_of(thing[0])
+	if route != "":
+		add.call("menu.walk_route", "", _first_order.bind(some, "move", {"along": route}))
+		add.call("menu.patrol_route", "", _first_order.bind(some, "patrol", {"along": route}))
+		if area == "":
+			return
+	for one in [["menu.go_first", "move"], ["menu.hold_first", "hold"], ["menu.attack_first", "attack"]]:
+		add.call(one[0], "", func() -> void:
+			mission._as_one(_say("do.order"), func() -> void:
+				var place := area
+				if place == "":
+					place = desk.name_of(mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("one.area")))
+				if place != "":
+					_first_order(some, one[1], {"place": place})
+				else:
+					toast(desk.edits.why)))
+
+
+func _first_order(some: Array, word: String, where: Dictionary) -> void:
+	if mission.first_order(some, word, where):
+		toast(_say("hint.led_by_triggers"))
 
 
 func _close_menu() -> void:
@@ -2364,6 +2455,10 @@ func show_start() -> void:
 	var new_one: Button = parts.main_button(_say("start.new"), make_new)
 	new_one.custom_minimum_size = Vector2(190, 42)
 	row.add_child(new_one)
+	for one in [["start.guided", func() -> void: begin.open("guided")], ["start.book", func() -> void: handbook.open()]]:
+		var more: Button = parts.button(_say(one[0]), one[1])
+		more.custom_minimum_size.y = 42
+		row.add_child(more)
 	var out: Button = parts.button(_say("start.leave"), func() -> void:
 		if desk.edits != null and _dropping != "":
 			_drop_changes()
@@ -2432,6 +2527,8 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 			for state in ["normal", "hover", "pressed"]:
 				b.get_theme_stylebox(state).content_margin_right = 140
 		rows.add_child(b)
+		if copy_ and one.about != "":
+			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
 	if all.is_empty() and none != "":
 		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
 	return made
@@ -2465,17 +2562,33 @@ func _close_picker() -> void:
 
 func _take_map(code: String, survey: Dictionary) -> void:
 	_close_picker()
+	var is_first: bool = begin.has_no_map(desk.edits.scenario)
 	desk.edits.begin(_say("do.map"))
 	desk.edits.set_part(["map", "code"], code)
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
 	desk.edits.set_part(["map", "land"], desk.map_data.fingerprint(survey))
-	# Land drawn for another map would lie across this one.
-	if desk.edits.scenario.map.get("country") != null:
+	# Land drawn for another map would lie across this one. Land that no game made is all drawn, so it comes along whole.
+	if survey.get("own") == true:
+		desk.edits.set_part(["map", "country"], survey.country.duplicate(true))
+	elif desk.edits.scenario.map.get("country") != null:
 		desk.edits.set_part(["map", "country"], null)
+	# A mission that was made without a map, such as a half-finished one or an example, finds its place now.
+	var put: String = begin.put_on_map(survey, true) if is_first else ""
 	desk.edits.finish()
 	_take_survey(survey)
 	view.fit(view.whole(), 24.0)
 	_changed([])
+	if put != "":
+		set_work("mission")
+		desk.take_layer("groups")
+		view.fit(_everything(), 24.0)
+		toast(put, 9.0)
+	elif not is_first and begin.has_things():
+		ask_people(_say("begin.move"), _say("begin.move_text"), [
+			[_say("begin.move_yes"), func() -> void:
+				toast(begin.put_on_map(survey), 9.0)
+				refresh_all()],
+			[_say("begin.move_no"), Callable()]])
 
 
 func ask_survey() -> void:

@@ -323,6 +323,7 @@ func _scenario(n: String) -> void:
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
+	_town_names(map)
 	_remember = {}
 	var campaigns := 0
 	for c in r.campaigns.values():
@@ -2410,6 +2411,18 @@ func _say(level: String, at: String, text: String, near := "") -> void:
 	r.say(level, _file, at, text, near)
 	if r.found.size() > before and at.contains("["):       # the same way of naming a spot as in script.gd
 		r.found.back()["spot"] = at.replace("[", ".").replace("]", "")
+
+
+# Town names are the only texts on a map, and map_check.gd doesn't know the pack's texts.
+func _town_names(map: Dictionary) -> void:
+	var country = map.get("country")
+	var towns = country.get("towns") if country is Dictionary else null
+	if not towns is Dictionary or towns.size() > r.limit("towns", 25):
+		return
+	for id in towns:
+		var town = towns[id]
+		if town is Dictionary and town.get("name") is String and town.name.begins_with("@"):
+			_text("map.country.towns.%s.name" % str(id).left(60), town.name)
 
 
 # What map_check.gd found. It keeps the id and the spot, so that the editor can show it on the map.

@@ -29,7 +29,7 @@ It is in [`claude_helper/`](../claude_helper/). `python3 claude_helper/pack.py` 
 
 ## The letterbox
 
-The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Godot\app_userdata\Defilade\scenario_box\assistant`. The editor writes it anew each time it is turned on.
+The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Godot\app_userdata\Defilade\scenario_box\assistant`. The editor writes it anew each time it is turned on. The [World Editor](world-editor.md) uses the same one, or `Scenario Box World Editor/scenario_box/assistant` if Defilade isn't on the PC.
 
 | File | What it is |
 | --- | --- |

@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["until_morning", "on_three", "nine_loads"],
+  "people": {
+    "varga": { "name": "Capt. Varga", "side": "west", "soldier": true, "leader": true, "skill": "seasoned", "if_dead": "bette" },
+    "dunn": { "name": "Sgt. Dunn", "side": "west", "soldier": true, "leader": true, "skill": "seasoned", "if_dead": "bette" },
+    "oso": { "name": "Lt. Oso", "side": "west", "soldier": true, "class": "rifles", "skill": "seasoned", "if_dead": "bette" },
+    "bette": { "name": "Bette, telephone exchange", "side": "west" },
+    "wren": { "name": "Wren", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "mole": { "name": "Mole", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "badger": { "name": "Badger", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "heron": { "name": "Heron, at the boats", "side": "west" },
+    "tilly": { "name": "Tilly", "side": "west", "if_dead": "nobody" },
+    "haddad": { "name": "Capt. Haddad", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
+    "fenn": { "name": "Fenn", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
+    "warden": { "name": "The bridge warden", "side": "west" }
+  },
+  "unit_types": {
+    "volunteers": { "from": "rifles", "name": "@unit.volunteers", "skill": "green", "uniform": 2 },
+    "raiders": {
+      "from": "rifles",
+      "name": "@unit.raiders",
+      "men": ["gunner", "medic", "rifleman", "rifleman", "marksman", "rifleman"],
+      "skill": "veteran",
+      "grenades": 4,
+      "smokes": 2,
+      "uniform": 3
+    },
+    "pathfinders": { "from": "recon", "name": "@unit.pathfinders", "skill": "veteran", "sight": 120, "uniform": 3 }
+  }
+}

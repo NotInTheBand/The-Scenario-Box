@@ -58,7 +58,7 @@ godot --headless --no-header --path . --script scenario_box/box.gd -- dry dev/te
 
 "0 errors" means that the files fit together. It doesn't mean that a scenario is fun, can be won, or works in the game.
 
-The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
+The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. Six of them are for several players, with roles to pick: three together, three against each other. For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
 
 ## Ideas and questions
 

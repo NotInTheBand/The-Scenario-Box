@@ -3,6 +3,7 @@ extends Node
 ## What the parts say to each other is in docs/messages.md of the repository.
 
 const MINE := "user://scenario_box/mine"      # what the player builds
+const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -20,6 +21,8 @@ var language      # format/language.gd: our own words, in the player's language
 var eye: Node              # Gods Eye View: the host changes the running battle
 var eye_screen: Node       # its screen
 var eye_card: Node         # its switch in the lobby of a normal skirmish
+var diary: RefCounted      # what is going on, for a report after a crash
+var health: RefCounted     # which parts an update of the game has switched off
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
@@ -32,6 +35,9 @@ var _reader: RefCounted
 var _unknown := {}
 var _looked := {}          # what the shelf found in the files that were chosen last
 var _next_wish := 0.0
+var _next_look := 0.0
+var _no_step := 0.0        # seconds since the loading battle said something
+var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
 var _was_online := false   # a lobby was already there when our page or the editor opened
 
@@ -46,6 +52,9 @@ func _mod_init(the_api) -> void:
 	if not _load_parts():
 		api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 		return
+	diary.open()
+	if diary.stopped_in != "":
+		_note("The game stopped without closing last time, during: " + diary.stopped_in)
 	menu.get_game = api.get_game
 	menu.text = screens.look.say("menu.button")
 	menu.opened.connect(_open_page)
@@ -55,10 +64,10 @@ func _mod_init(the_api) -> void:
 	_connect_online()
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
-	battle.log_line.connect(api.log_info)
+	battle.log_line.connect(_note)
 	battle.busy = func(): return "Go back from the map to the editor first." if walk.is_open() else ""
 	walk.may_start = _why_no_walk
-	walk.log_line.connect(api.log_info)
+	walk.log_line.connect(_note)
 	add_child(screens)
 	add_child(battle)
 	add_child(walk)
@@ -73,7 +82,24 @@ func _mod_init(the_api) -> void:
 	api.get_tree().root.files_dropped.connect(_dropped)
 	_add_eye()
 	_add_eye_card()
+	health.setup(battle, online, eye)
 	set_process(true)
+
+
+# When the game closes. After a crash this never comes, and that is how the next start knows.
+func _exit_tree() -> void:
+	if diary != null:
+		diary.close()
+
+
+func _note(text: String) -> void:
+	api.log_info(text)
+	diary.note(text)
+
+
+func _note_error(text: String) -> void:
+	api.log_error(text)
+	diary.note("ERROR " + text)
 
 
 # DefiladeSE calls this when the mod is switched off and on Reload Mods, and frees us right afterwards. So nothing here may
@@ -103,7 +129,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
 			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
-			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd"]:
+			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
@@ -116,6 +142,8 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	diary = _part("care/diary.gd").new()
+	health = _part("care/health.gd").new()
 	atlas = _part("format/atlas.gd").new()
 	media = _part("format/media.gd").new()
 	settings = _part("settings.gd").new()
@@ -189,6 +217,14 @@ func _online() -> bool:
 func _process(seconds: float) -> void:
 	_make_room()
 	screens.pause(battle.field.pause_menu_is_open())
+	_next_look -= seconds
+	if _next_look <= 0.0:
+		_next_look = 0.5
+		diary.doing(_going_on())
+	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
+	if _no_step > STUCK:
+		_no_step = 0.0
+		battle.give_up_waiting()
 	_next_wish -= seconds
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
@@ -211,7 +247,7 @@ func _make_room() -> void:
 	if walk.is_open() or battle.is_ != battle.Is.IDLE or online.is_in() or not (called or api.is_in_match()):
 		return
 	if editor.is_open() or screens.page_is_open() or screens.together_is_open():
-		api.log_info("Closed the window of The Scenario Box, because a lobby or match began.")
+		_note("Closed the window of The Scenario Box, because a lobby or match began.")
 		editor.close()
 		screens.close_page()
 		screens.close_together()
@@ -243,7 +279,7 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
-	eye.log_line.connect(api.log_info)
+	eye.log_line.connect(_note)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell(screens.look.say("eye.not_yours")))
 	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
@@ -357,7 +393,7 @@ func _open_page() -> void:
 	_was_online = _online()
 	if not api.is_in_match() and not online.is_playing():
 		for title in store.clean_up(online.busy()):
-			api.log_info("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
+			_note("\"%s\" from another player was deleted, because it wasn't played for a long time or there was too much." % title)
 		shelf.clean_up()
 	_show_page()
 	_tell_waiting()
@@ -366,8 +402,66 @@ func _open_page() -> void:
 func _show_page() -> void:
 	_page_is = _folders_now()
 	var gone: Array = battle.field.missing()
+	if not screens.page_is_open():
+		screens.tell_notice(_notice(gone.is_empty()))
 	screens.show_page(library.entries(_folders() + _received(), _running().keys()),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+
+
+# The one thing worth saying above the list, "" for nothing. The worst comes first.
+func _notice(battles_work: bool) -> String:
+	var text := ""
+	var from := Time.get_ticks_msec()
+	var off: Dictionary = health.gone()
+	if not _unknown.has("looked"):
+		_unknown["looked"] = true
+		diary.note("Looked at Defilade %s in %d ms, mark %s" % [battle.maps.version(), Time.get_ticks_msec() - from, health.mark()])
+	for part in off:
+		if not _unknown.has(part):
+			_unknown[part] = true
+			_note("Off in this version of Defilade: %s. Missing: %s" % [part, ", ".join(off[part])])
+	if diary.stopped_in != "":
+		text = screens.look.say("care.stopped", {"what": diary.stopped_in})
+	elif not off.is_empty() and battles_work:
+		text = screens.look.say("care.gone", {"parts": ", ".join(off.keys().map(func(p): return screens.look.say("care.part." + p)))})
+	elif health.is_new():
+		text = screens.look.say("care.new")
+	return "" if text == _hidden_notice else text
+
+
+# What a report says was going on when the game stopped. "" while nothing of ours is.
+func _going_on() -> String:
+	var title := ""
+	if _reader != null and _reader.scenarios.has(_playing.get("scenario", "")):
+		title = "\"%s\"" % _reader.words(_reader.scenarios[_playing.scenario].get("title", _playing.scenario)).left(80)
+	if battle.is_ != battle.Is.IDLE:
+		return "%s, %s%s" % [title, {battle.Is.LOADING: "loading", battle.Is.READY: "before its start", battle.Is.LEAVING: "leaving"}.get(battle.is_, "the battle"),
+			", with other players" if _playing.has("others") else ", from the editor" if _playing.has("test") else ""]
+	if _playing.has("guest"):
+		return title + ", as a guest of another player"
+	if walk.is_open():
+		return "the walk over a map"
+	if editor.is_open():
+		return "the editor"
+	return "a lobby of The Scenario Box" if online.is_in() else ""
+
+
+# Only versions, mods and our own notes. Nothing that names the player.
+func _report() -> String:
+	var se = api.get_se()
+	var mods := _running()
+	var off: Dictionary = health.gone()
+	var card := RenderingServer.get_video_adapter_name()
+	return diary.report([
+		["The Scenario Box", api.load_json("mod.json", {}).get("version", "?")],
+		["Defilade", battle.maps.version()],
+		["DefiladeSE", se.get_script().get_script_constant_map().get("SE_VERSION", "") if se is Object and se.get_script() != null else ""],
+		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
+		["Language", TranslationServer.get_locale()],
+		["Mark of the game", health.mark()],
+		["Off in this version", "; ".join(off.keys().map(func(p): return "%s (%s)" % [p, ", ".join(off[p])]))],
+		["Other mods", ", ".join(mods.keys().filter(func(id): return id != api.mod_id).map(func(id): return "%s %s" % [id, mods[id].manifest.get("version", "")]))],
+	])
 
 
 # Somebody who comes back to the game may have put a scenario into the mods folder or mended one.
@@ -480,6 +574,11 @@ func _said(message: Dictionary) -> void:
 		"keep_work":
 			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
 			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
+		"copy_report":
+			DisplayServer.clipboard_set(_report())
+		"notice_hidden":
+			diary.stopped_in = ""
+			_hidden_notice = _notice(true)
 		"tips":
 			manager.want_tips(message.on)
 		"look_at":
@@ -678,6 +777,7 @@ func _start(message: Dictionary) -> void:
 
 
 func _told(message: Dictionary) -> void:
+	_no_step = 0.0
 	# A skirmish that Gods Eye View took over. Only the screens for messages come up: there is no story, no page and no progress.
 	if message.m == "adopted":
 		_playing = {"pack": "", "scenario": "skirmish", "seat": "host", "skirmish": true}
@@ -728,7 +828,7 @@ func _told(message: Dictionary) -> void:
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
-		api.log_info("The screens don't know the message \"%s\"." % message.m)
+		_note("The screens don't know the message \"%s\"." % message.m)
 
 
 func _was_helped() -> bool:
@@ -747,7 +847,7 @@ func _remember(message: Dictionary) -> Dictionary:
 		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	var level: String = _playing.chosen.difficulty if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
-		api.log_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
 	return own
 
 
@@ -762,7 +862,7 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dicti
 		_next["anew"] = true
 		return {"anew": _reader.words(_reader.scenarios[campaign.scenario_of(_reader, step.campaign, stands)].get("title", stands))}
 	if not campaign.ended(id, _reader, step, remember):
-		api.log_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
+		_note_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
 	return {}
 
 
@@ -803,7 +903,7 @@ func _left(message: Dictionary) -> void:
 		menu.open()
 		if not message.has("warning") and not _next.is_empty():
 			if _next.get("anew", false) and not library.campaign().begin_anew(library.id_of(_next.pack), _next.campaign, _next.mission, _next.remember, _next.get("gone", {})):
-				api.log_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
+				_note_error("How far you are in the campaign couldn't be saved. Is the disk full? What was saved before is still there.")
 			_start.call_deferred({"m": "start"}.merged(_next))
 
 
@@ -827,7 +927,7 @@ func _connect_online() -> void:
 	online.window.connect(_online_window)
 	online.page_of = _page_of
 	online.room.again = language.again
-	online.log_line.connect(api.log_info)
+	online.log_line.connect(_note)
 	online.arrived.connect(func() -> void:
 		if battle.is_ == battle.Is.IDLE and not walk.is_open():
 			_open_together())

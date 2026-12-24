@@ -83,6 +83,13 @@ What to know before changing them:
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 
+## Updates of the game, crashes and reports
+
+- `docs/release.md` is the one list of what is missing for a release. Tick a point there in the pull request that finishes it, and only for what was seen to work.
+- `docs/after-an-update.md` says what happens after an update of Defilade and what we do then. Keep it true.
+- `care/health.gd` asks the `NEEDS` lists of the parts in `game/`. A new part with a list needs its line in `_asks`, a name in `PARTS` and `care.part.<name>` in `text/en.json`. What `field.gd` uses of the game object itself is in `GAME_HAS`.
+- `care/diary.gd` keeps notes for the report that players copy. In `main.gd`, log with `_note` and `_note_error`, never with `api.log_...`. No names of players and no texts from lobbies in there.
+
 ## Maps
 
 - `words.json` has everything about kinds, ranges and limits under `map`. A new kind goes there, and data, checks, editor and pages follow. Building it is the game layer's part.

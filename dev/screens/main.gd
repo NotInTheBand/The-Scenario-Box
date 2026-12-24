@@ -152,6 +152,7 @@ func _menu_and_page() -> void:
 	screens.close_page()
 	await _finding()
 	await _manager()
+	await _notice()
 	tester_menu.queue_free()
 
 
@@ -231,6 +232,28 @@ func _finding() -> void:
 
 
 # The tips about our mod manager and the sheet behind them.
+# After a crash or an update of the game.
+func _notice() -> void:
+	var told: String = screens.look.say("care.stopped", {what = "\"The Last Truck\", the battle"})
+	screens.tell_notice(told)
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("the page says that the game stopped", _shows(told))
+	_check("the list still has the focus", screens._page._rows[screens._page._at].has_focus())
+	await _shot("5d-notice")
+	said.clear()
+	await _press("care.copy")
+	_check("the report is asked for", said == [{m = "copy_report"}] and screens._page.notice._copy.text == words["care.copied"].to_upper())
+	said.clear()
+	await _press("care.hide")
+	_check("it can be hidden", said == [{m = "notice_hidden"}] and not screens._page.notice.visible)
+	screens.close_page()
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("and stays away", not _shows(told))
+	screens.close_page()
+
+
 func _manager() -> void:
 	screens.show_page(_entries())
 	await _wait(0.1)

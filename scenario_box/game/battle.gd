@@ -1692,6 +1692,12 @@ func _let_go_of_engine() -> void:
 
 
 # Something went wrong after the map was on its way: back to the menu first, then say why.
+## Loading made no step for minutes, so something the game or we wait for never comes.
+func give_up_waiting() -> void:
+	if is_ == Is.LOADING:
+		_give_up("Loading stood still for minutes, so it was given up. Try it again. If it happens again, press Options and copy the report for us.")
+
+
 func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1

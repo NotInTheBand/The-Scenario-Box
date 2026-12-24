@@ -231,7 +231,7 @@ func _input(event: InputEvent) -> void:
 	if _playing.has("guest"):
 		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
-	eye.toggle()
+	eye.toggle(event.shift_pressed)
 
 
 # --- Our mod manager ---------------------------------------------------------------------------

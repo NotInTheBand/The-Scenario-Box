@@ -20,6 +20,7 @@ class Battle extends Node:
 	var s := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "seats": {"boss": {"side": "west", "name": "Boss"}}}
 	var nudged := 0
 	func scenario() -> Dictionary: return s
+	func is_adopted() -> bool: return false
 	func engine(): return null
 	func time() -> float: return 12.0
 	func words(t) -> String: return str(t)
@@ -198,6 +199,15 @@ func the_way() -> void:
 	m.own_side = func(): return "west"
 	rights.may = ["units", "control"]
 	m.meanwhile = "ai"
+	check(m.beside(true) == "" and m.is_open() and not m.is_inside() and m.control.ai == false, "the map in its own window: the host goes on leading")
+	check(m.act({"a": "place", "side": "west", "units": ["rifles"], "at": [0, 0]}).ok, "and changes work")
+	check(m.picture().window and not m.picture().inside, "the screen hears which it is")
+	m.toggle()
+	check(m.is_inside(), "the key leads in")
+	m.toggle()
+	check(m.is_open() and not m.is_inside(), "and out, the window stays")
+	m.beside(false)
+	check(not m.is_open() and heard.back().m == "closed", "without the window that's the end")
 	m.open()
 	check(control.ai, "the AI leads the own team meanwhile")
 	m.hear({"m": "meanwhile", "how": "go_on"})

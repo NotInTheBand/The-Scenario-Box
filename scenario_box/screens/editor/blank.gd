@@ -110,13 +110,11 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
 	if single == "value" and (field in NUMBERS or field == "set"):
-		_all = _all.filter(func(one: Array) -> bool: return not one[0] is String or one[0] != "difficulty")      # can only be read
+		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")      # can only be asked about
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.entry("values." + str(one[0]))
 			return not about is Dictionary or str(about.get("type")) == "number")
-	if single == "value" and (field in NUMBERS or field == "set"):      # nothing in a scenario may change it
-		_all = _all.filter(func(one: Array) -> bool: return str(one[0]) != "difficulty")
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
 	if can_go and (value != null or writes):
 		_all.append([null, say("blank.leave_out"), ""])

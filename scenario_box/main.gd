@@ -369,6 +369,9 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+		"keep_work":
+			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
+			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
 		"tips":
 			manager.want_tips(message.on)
 		"copy_mods":
@@ -497,6 +500,11 @@ func _told(message: Dictionary) -> void:
 			# A try from the editor is no progress. The closing screen comes all the same.
 			if not _playing.has("test"):
 				own = _remember(message)
+			# Everybody reads what the host changed from above. Only the host can keep it.
+			if eye != null and eye.keep != null and eye.keep.has_work():
+				message = message.duplicate()
+				message["above"] = eye.keep.lines()
+				own["keep"] = true
 		"left":
 			_left(message)
 		"problem":

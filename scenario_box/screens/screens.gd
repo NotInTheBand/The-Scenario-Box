@@ -353,6 +353,10 @@ func show(message: Dictionary) -> bool:
 			if shown != null:
 				shown.answer(message.get("good") == true, str(message.get("text", "")))
 		return true
+	if kind == "kept":
+		if _ending != null:
+			_ending.kept(message.get("good") == true, str(message.get("text", "")))
+		return true
 	if _talk == null:
 		return kind == "paused"
 	match kind:
@@ -542,6 +546,9 @@ func _end(message: Dictionary) -> void:
 		shown.next = str(message.next)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
+	if message.get("above") is Array:
+		shown.above = message.above
+		shown.keep = message.get("keep", false) == true
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -558,6 +565,7 @@ func _end(message: Dictionary) -> void:
 			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu", "next", "editor"]
 		said.emit({m = "leave", then = what} if goes else {m = what}))
+	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 
 

@@ -9,6 +9,7 @@ extends RefCounted
 const HOWS := ["start", "now"]
 const AT_ONCE := 10.0           # what the host brings in the first seconds stands there from the start
 const MOST := 2000              # entries of the diary
+const MOST_LINES := 40
 const FOLDER := "Gods Eye View" # where the maker finds the new events in the editor
 const MEND := 30                # rounds of leaving out what the checker refuses
 const LATEST := 5999            # seconds, the longest time a scenario writes
@@ -67,6 +68,11 @@ func diary() -> Array:
 		else:
 			out.append({"t": e.t, "text": e.text})
 	return out
+
+
+## The same as lines for a screen, the last ones if there are many.
+func lines() -> Array:
+	return diary().slice(-MOST_LINES).map(func(e): return ("%s  %s%s" % [time_text(e.t), e.text, "" if not e.has("times") else " (%d times)" % e.times]).left(120))
 
 
 ## Whether there is anything worth keeping.

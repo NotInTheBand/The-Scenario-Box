@@ -55,10 +55,12 @@ var _log := []
 var _chosen := []
 var _count := 0
 var _next_picture := 0.0
+var _for_view := {}               # the picture that the 3D view gets in the next frame
 var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
+var _triggers_at := -1.0            # the next look at the host's triggers; negative while the host isn't there
 var _ticked := 0.0
 var _next_look := 0.0
 var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
@@ -133,6 +135,21 @@ func _battle_ticked(time: float) -> void:
 		if units != null and not off.has("units"):
 			units.tick()
 		_look_for_a_no(passed)
+	_look_at_triggers(time)
+
+
+# Twice a second is soon enough to say that one of the host's triggers went off, and only while they look from above. What
+# happened meanwhile isn't news any more, so the first look only counts.
+func _look_at_triggers(time: float) -> void:
+	if story == null or off.has("story") or not is_inside():
+		_triggers_at = -1.0
+		return
+	if time < _triggers_at and time > _triggers_at - 1.0:
+		return
+	var went: Dictionary = story.went_off(_triggers_at < 0.0)
+	_triggers_at = time + 0.5
+	if not went.is_empty():
+		told.emit({"m": "note", "who": went.who, "text": went.text, "good": true})
 
 
 # Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
@@ -484,7 +501,10 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue", "unqueue"] and units != null and not off.has("units") and not off.has("control"):
+	if action.a in ["order", "clear_queue", "unqueue", "own", "players"] and units != null and not off.has("units") and not off.has("control"):
+		var parts: Array = units.apart(action)
+		if not parts.is_empty():
+			return _both(parts)
 		var later = units.after_the_ride(action)
 		if later != null:
 			return later
@@ -495,9 +515,26 @@ func _one(action: Dictionary) -> Dictionary:
 	if not done is Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):
+		if not rides.is_empty():
+			done["ended"] = rides.map(func(x): return x[3])       # for a kept scenario
 		battle.nudge()
 		for x in action.get("who", []):
 			_touched[x] = true
+	return done
+
+
+# The same for those who ride in and for the others. If the others can't do it, nobody does.
+func _both(parts: Array) -> Dictionary:
+	var done := _one(parts[-1])
+	if parts.size() == 1 or not done.get("ok", false):
+		return done
+	var more := _one(parts[0])
+	if not more.get("ok", false):
+		return done
+	for key in ["made", "undo", "ended"]:
+		if done.get(key) is Array or more.get(key) is Array:
+			done[key] = (more[key] if more.get(key) is Array else []) + (done[key] if done.get(key) is Array else [])
+	done["text"] = ". ".join([done.get("text", ""), more.get("text", "")].filter(func(x): return x != ""))
 	return done
 
 
@@ -505,6 +542,7 @@ func _one(action: Dictionary) -> Dictionary:
 func _many(action: Dictionary) -> Dictionary:
 	var undo = []
 	var made := []
+	var ended := []
 	var good := 0
 	var why := ""
 	for x in action.actions:
@@ -514,11 +552,12 @@ func _many(action: Dictionary) -> Dictionary:
 			break
 		good += 1
 		made.append_array(done.get("made", []))
+		ended.append_array(done.get("ended", []))
 		if done.get("undo") is Array:
 			undo = done.undo + undo
 	if good == 0:
 		return _no(why)
-	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "text": action.get("text", "%d changes" % good)}
+	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "ended": ended, "text": action.get("text", "%d changes" % good)}
 
 
 func _no(why: String) -> Dictionary:
@@ -725,6 +764,9 @@ func _process(seconds: float) -> void:
 			return close(str(_allowed.get("why", "")))
 		if not _allowed.get("alone", false):
 			_pause(false)                  # somebody came in
+	if not _for_view.is_empty():
+		_tell_view(_for_view)
+		_for_view = {}
 	_look_at_some(seconds)
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
@@ -759,9 +801,13 @@ func _about(n: String) -> Dictionary:
 
 func _tell_picture(anew := true) -> void:
 	_next_picture = PICTURE_EVERY
-	var message := {"m": "picture", "picture": picture(anew)}
+	var message := {"m": "picture", "picture": picture(anew), "anew": anew}
 	told.emit(message)
-	_tell_view(message)
+	if anew:
+		_for_view = {}
+		_tell_view(message)
+	else:
+		_for_view = message            # its turn comes in the next frame, so that no single one has the work of both
 
 
 # --- What there is -----------------------------------------------------------------------------

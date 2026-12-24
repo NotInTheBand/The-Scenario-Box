@@ -1,19 +1,19 @@
 {
   "format": 1,
   "version": "1.0",
-  "note": "Needs a map with one road from west to east, a crossing about halfway along it, some cover where the truck stands, and a second road from the north-east that is out of sight of the truck.",
+  "note": "The way out runs west along one road, over a crossing about halfway to the truck. The patrol comes from a second road in the north-west, behind hedges.",
   "title": "@cold.title",
   "about": "@cold.about",
   "minutes": 8,
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "map": { "code": "A3-0C5T-R1H1W2-F-KWLT1", "game": "0.1.261" },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "ends_by": "events",
   "places": {
-    "home": { "at": [-650, 0], "radius": 50 },
-    "crossing": { "at": [-330, 0], "radius": 45 },
-    "wreck": { "at": [0, 0], "radius": 40 },
-    "north_road": { "at": [320, 260], "radius": 30 }
+    "home": { "at": [1005, 2], "radius": 50 },
+    "crossing": { "at": [733, -2], "radius": 45 },
+    "wreck": { "at": [413, -5], "radius": 40 },
+    "north_road": { "at": [100, -269], "radius": 30 }
   },
   "values": {
     "load": { "type": "switch", "start": false },

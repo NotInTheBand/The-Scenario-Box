@@ -77,6 +77,9 @@ var _fire := {}                  # group -> when somebody in it was last shot at
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
+var _still := []                 # what the places and ways were drawn for
+var _words := []                 # the names of the places, as they were drawn then
+var _to_look_at := []            # groups that this round of looking hasn't come to yet
 var _ghosts: Node3D
 var _leaving: Camera3D           # still on its way back to the player's own picture. Everything else is theirs again already
 var _shadow := {}                # what the ghosts show in this frame
@@ -151,6 +154,7 @@ func open() -> String:
 	_marks.camera = _eye
 	_marks.ground = _land.ground_at
 	_marks.map_data = _land.map_data
+	_still = []
 	_tags = _scripts.tags.new()
 	_tags.camera = _eye
 	_tags.look = _look
@@ -189,6 +193,7 @@ func open() -> String:
 	_hit = {}
 	_fire = {}
 	_gone = {}
+	_called = {}
 	_look_who_is_here()
 	_sleep(false)
 	return ""
@@ -235,6 +240,8 @@ func close(at_once := false) -> void:
 
 func _arrived_back() -> void:
 	if not is_instance_valid(_leaving):
+		if _leaving != null:
+			_land.see_as_before()
 		_leaving = null
 		return
 	_game_looks()
@@ -244,6 +251,7 @@ func _arrived_back() -> void:
 
 
 func _game_looks() -> void:
+	_land.see_as_before()
 	var g = mode.field.game()
 	if is_instance_valid(g) and is_instance_valid(g.camera) and g.camera.is_inside_tree():
 		g.camera.make_current()
@@ -315,7 +323,9 @@ func hear(message: Dictionary) -> void:
 		"picture":
 			_picture = message.picture
 			_singles.clear()
-			_look_who_is_here()
+			_still = []
+			if message.get("anew", true):
+				_look_who_is_here()
 		"chosen":
 			_chosen = message.get("who", []).duplicate()
 		"spots":
@@ -391,9 +401,7 @@ func _process(_seconds: float) -> void:
 	if not _eye.current:
 		_eye.make_current()
 	_aside.keep(seconds)
-	_here_old += seconds
-	if _here_old > HERE:
-		_look_who_is_here()
+	_look_at_some(seconds)
 	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null
 	if free:
 		_eye.hold_keys(seconds)
@@ -404,6 +412,7 @@ func _process(_seconds: float) -> void:
 	# Beyond 80 it leaves out the small things in trenches, so it stays below while one is near enough to see them.
 	var away: float = _eye.distance()
 	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
+	_land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
 	if _blind:
 		_mouse = get_viewport().get_visible_rect().get_center()
 	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
@@ -501,11 +510,35 @@ func _names(over: Dictionary) -> Dictionary:
 
 
 func _look_who_is_here() -> void:
+	_to_look_at = []
 	_here_old = 0.0
 	_signs_now = []
 	var before := _here
 	_here = {}
-	for n in mode.battle.scenario().get("groups", {}):
+	_look_at(mode.battle.scenario().get("groups", {}).keys(), before)
+
+
+# With hundreds of men a look at all of them would be felt, so each frame takes a few groups. A round lasts HERE.
+func _look_at_some(seconds: float) -> void:
+	_here_old += seconds
+	var all: Dictionary = mode.battle.scenario().get("groups", {})
+	if _to_look_at.is_empty():
+		if _here_old <= HERE:
+			return
+		_here_old = 0.0
+		_to_look_at = all.keys()
+	var few := _to_look_at.slice(-ceili(all.size() * seconds / HERE))
+	_to_look_at.resize(_to_look_at.size() - few.size())
+	_look_at(few.filter(func(n: String) -> bool: return all.has(n)), _here)
+	if _to_look_at.is_empty():
+		for n in _here.keys():
+			if not all.has(n):
+				_here.erase(n)
+		_signs_now = []
+
+
+func _look_at(groups: Array, before: Dictionary) -> void:
+	for n in groups:
 		var g: Dictionary = mode.battle.group_of(n)
 		var units := []
 		var men := 0
@@ -537,6 +570,8 @@ func _look_who_is_here() -> void:
 			_gone.erase(n)
 		if not units.is_empty():
 			_here[n] = {"units": units, "men": men, "at": at / units.size(), "left": clampf(float(alive) / began, 0.0, 1.0) if began > 0 else 1.0}
+		else:
+			_here.erase(n)
 
 
 ## The men and vehicles behind names, dead ones left out.
@@ -803,19 +838,18 @@ func _pixels(at: Vector2, n: float) -> float:
 	return n * _marks.pixel(_marks.on_ground(at))
 
 
-func _middle() -> Vector2:
-	var units := _things(_chosen)
+func _middle(units := _things(_chosen)) -> Vector2:
 	return mode.field.flat(mode.field.average(units)) if not units.is_empty() else Vector2.INF
 
 
 # The round handle beside what is chosen, by which it is turned.
-func _handle() -> Vector2:
+func _handle(units := _things(_chosen)) -> Vector2:
 	if _chosen.is_empty() or not _hold.is_empty():
 		return Vector2.INF
-	var middle := _middle()
+	var middle := _middle(units)
 	if middle == Vector2.INF:
 		return middle
-	var facing: float = _drag.facing if _drag.get("what", "") == "turn" and _drag.has("facing") else _facing_of(_things(_chosen))
+	var facing: float = _drag.facing if _drag.get("what", "") == "turn" and _drag.has("facing") else _facing_of(units)
 	return middle + _land.map_data.direction(facing) * maxf(6.0, _pixels(middle, 60.0))
 
 
@@ -839,10 +873,16 @@ func _draw() -> void:
 		for u in ([_over.node] if _over.has("node") and _group_of(_over.node) == "" else _things([_over.who]) if _over.get("who", "") != "" else []):
 			if is_instance_valid(u):
 				rings.append([u.global_position, _wide(u), OVER])
-	# Also of the group under the pointer, so that one look at an enemy tells where it is going.
-	for n in _chosen + ([_over.who] if _over.get("who", "") != "" and not _over.who in _chosen else []):
-		if _picture.get("groups", {}).has(n):
-			_way_of(n, _picture.groups[n])
+	# The signs, the places and the ways only change with the camera, or when everybody was looked at anew.
+	var who := [_chosen.duplicate(), _over.get("who", "")]
+	if _signs_now.is_empty() or _signs_for != who:
+		_signs_now = _signs()
+		_signs_for = who
+		_still = []
+	var sight := [_eye.global_transform, _eye.fov, get_viewport().get_visible_rect().size, _spots]
+	if _still != sight:
+		_still = sight
+		_marks.keep(_draw_still)
 	if _drag.get("what", "") == "move" and _drag.moved and not chosen.is_empty():
 		var by := _goal() - _middle()
 		for u in chosen:
@@ -850,9 +890,9 @@ func _draw() -> void:
 			_shadow_of(u, rings[-1][0])
 		_marks.arrow(PackedVector2Array([_middle(), _goal()]), NEW)
 	elif not chosen.is_empty():
-		var handle := _handle()
+		var handle := _handle(chosen)
 		if handle != Vector2.INF:
-			_marks.line([_middle(), handle], CHOSEN, 1.5)
+			_marks.line([_middle(chosen), handle], CHOSEN, 1.5)
 			_marks.knob(handle, 11.0, CHOSEN)
 	# The answer to a right click comes at once, also in a pause, when nobody moves yet.
 	if not _echo.is_empty():
@@ -865,16 +905,18 @@ func _draw() -> void:
 			_marks.ring(_echo.at, wide * 0.15, Color(NEW, 1.0 - gone * gone), 3.0)
 	_draw_hand(rings)
 	_ghosts.put(_shadow.team, _shadow.men, _shadow.hulls, _shadow.good)
-	var words := _draw_places()
 	_marks.rings(rings)
 	_marks.show_all()
-	# Where everybody is gets looked up less often than the picture is drawn, so the signs only then change.
-	var now := [_chosen.duplicate(), _over.get("who", "")]
-	if _signs_now.is_empty() or _signs_for != now:
-		_signs_now = _signs()
-		_signs_for = now
 	_tags.quiet = _hold.is_empty() and not _eye.is_on_the_way()
-	_tags.put(_signs_now, words)
+	_tags.put(_signs_now, _words)
+
+
+func _draw_still() -> void:
+	# Also the way of the group under the pointer, so that one look at an enemy tells where it is going.
+	for n in _chosen + ([_over.who] if _over.get("who", "") != "" and not _over.who in _chosen else []):
+		if _picture.get("groups", {}).has(n):
+			_way_of(n, _picture.groups[n])
+	_words = _draw_places()
 
 
 # Where somebody who is there already would stand.
@@ -1023,14 +1065,28 @@ func _signs() -> Array:
 		var g: Dictionary = mode.battle.group_of(n)
 		var e: Dictionary = scenario.groups.get(n, {})
 		var list: Array = e.get("units", [])
-		var title := str(mode.battle.words(e.get("name", "")))
 		var gone: bool = not _here.has(n)
 		var men: int = 0 if gone else _here[n].men
 		var at: Vector3 = (_gone[n] if gone else _here[n].at) + Vector3.UP * 2.2
 		out.append({"id": n, "at": at, "below": str(men) if men > 0 or gone else "", "gone": gone, "pale": gone, "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": title if title != "" else _title(list),
+			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": _name_of(n, e),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
+
+
+# The same name as in the lists and messages, with its number: "Machine gun team 2". It is asked for in every frame, and a name
+# hardly ever changes, so it's kept for a second.
+func _name_of(n: String, e: Dictionary) -> String:
+	var now := Time.get_ticks_msec()
+	if not _called.has(n) or now > _called[n][1]:
+		var units = mode.get("units")
+		var says: String = units.called(n) if units != null and units.has_method("called") else ""
+		if says == "" and e.has("name"):
+			says = str(mode.battle.words(e.name))
+		_called[n] = [says if says != "" else _title(e.get("units", [])), now + 1000 + randi() % 200]
+	return _called[n][0]
+
+var _called := {}                 # group -> [its name, until when it is kept]
 
 
 # What a group without a name is called: after its first unit.

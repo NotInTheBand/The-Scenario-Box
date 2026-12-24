@@ -186,7 +186,9 @@ func _show_second(on: bool) -> void:
 			second.show_picture(picture)
 	else:
 		second.put_away()
-		remove_child(second)
+		# It may be a click in this very window that closes it, so it leaves only once that is over.
+		second.process_mode = Node.PROCESS_MODE_DISABLED
+		second.hide()
 		second.queue_free()
 		second = null
 
@@ -267,6 +269,7 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 		"undo", "redo":
 			_number += 1
 			_for_good[_number] = true
+			_brings[_number] = message.m
 			said.emit(message.merged({"n": _number}))
 		"go":
 			said.emit(message)
@@ -311,11 +314,26 @@ func hear(message: Dictionary) -> void:
 			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
 			var how: String = _brings.get(int(message.get("n", 0)), "")
 			_brings.erase(int(message.get("n", 0)))
+			# So is what an undo brought back, unless something else is chosen by now: Escape would leave the mode, and Delete do nothing.
+			if how in ["undo", "redo"] and not hand.chosen.is_empty():
+				how = ""
 			if how != "" and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
 				_made = message.made if how != "arrive" else message.made.slice(0, 1)      # the men, not what they ride in
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
-			_tell({"ok": false, "text": message.get("text", "")})
+			_tell({"ok": false, "text": message.get("text", ""), "go": _way_to(message.get("who", [])), "good": message.get("good", false)})
+
+
+# What leads the camera to the first of these units or places that is on the battlefield, or {}.
+func _way_to(names: Array) -> Dictionary:
+	for n in names:
+		var g = picture.get("groups", {}).get(n)
+		if g is Dictionary and g.get("at") is Array and int(g.get("men", 0)) + int(g.get("vehicles", 0)) > 0:
+			return {"m": "go", "who": [n]}
+		var p = picture.get("places", {}).get(n)
+		if p is Dictionary and p.get("at") is Array and p.at.size() > 1:
+			return {"m": "go", "at": [p.at[0], p.at[-1]]}
+	return {}
 
 
 func _show_all() -> void:

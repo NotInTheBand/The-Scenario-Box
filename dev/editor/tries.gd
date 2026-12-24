@@ -521,10 +521,13 @@ func _files() -> void:
 	ok("leaving asks about changes", w._sheet != null)
 	await escape()
 	ok("Esc stays", w._sheet == null and w._empty == null)
+	w.open_file(t.box.path_join("starters"), "take_the_village", true)
+	await t._wait(0.1)
+	ok("an example without a map opens as a copy, and asks for one", w._picker != null and not w.files.is_mine())
+	await escape()
 	w.open_file(t.editor.examples[1], "cold_engine", true)
 	await t._wait(0.1)
-	ok("an example opens as a copy, and asks for a map", w._picker != null and not w.files.is_mine())
-	await escape()
+	ok("one that has a map doesn't ask", w._picker == null and not w.files.is_mine())
 	w.view.fit(w._everything())
 	await t.shot("20-example")
 	ok("its places are shown", desk.ids("places").size() > 3)
@@ -545,6 +548,7 @@ static func _same(a: Variant, b: Variant) -> bool:
 
 func _walk() -> void:
 	t.game.heard.clear()
+	var steps: int = edits._done.size()
 	w.found = []
 	w._start_walk()
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
@@ -584,14 +588,37 @@ func _walk() -> void:
 	edits.finish()
 	await t._wait(0.1)
 	ok("what the ground doesn't show yet can be built again: %s" % edits.why, road != "" and w._again.visible)
+	await t._wait(1.5)
+	ok("the game isn't asked about another map while it shows one", not "survey" in t.game.heard)
+	w.build_again()
+	await t._wait(1.2)
+	var asked: int = t.game.heard.find("survey")
+	ok("it says how the land lies now, then builds it, and we are back: %s" % [t.game.heard.slice(-6)], asked >= 0 and t.game.heard.rfind("walk") > asked and w.mode == "walking" and not w._again.visible)
+	desk.take_layer("country.roads")
 	edits.undo()
 	await t._wait(0.1)
-	ok("and after undo there is nothing to build", not w._again.visible)
+	ok("after undo the ground shows too much, so it can be built again", w._again.visible)
+	edits.redo()
+	await t._wait(0.1)
+	ok("and after redo it's right", not w._again.visible)
+	edits.undo()
 	desk.take_layer("works")
 	ok("works are the walk view's", not w.in_field())
+	w._dry_button.pressed.emit()
+	await t._wait(0.3)
+	ok("the dry run leads back to the flat map and begins, or says what is missing: %s" % w.mode, w.mode == "dry" or w._sheet != null)
+	w.leave_dry_run()
+	w._drop_sheet()
+	w.set_work("map")
+	w._start_walk()
+	await t._wait(0.8)
+	ok("and from there it goes on in 3D", w.mode == "walking")
 	await escape(2)
 	await t._wait(0.2)
 	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))
+	while edits._done.size() > steps:
+		edits.undo()
+	w.keep()          # or the copy of these changes would be offered to the tries after this one
 
 
 ## A map with as much on it as may be: does it stay quick?
@@ -2363,6 +2390,32 @@ func _writing_a_script() -> void:
 	mission.put_in("events.riker_dead", "do", [{"wait": "0:33"}])
 	await write.call("wait(8", "wait(8)")
 	ok("two changes at different triggers both stay", mission.entry("events.riker_dead").do == [{"wait": "0:33"}] and mission.entry("events.pause").do == [{"wait": "0:08"}])
+
+	# Another order in that text is another order in the mission, and nothing else.
+	var before: Dictionary = mission.all_of("events").duplicate(true)
+	var last: String = before.keys()[-1]
+	var from: int = code.text.find("event(\"%s\"" % last)
+	var first: int = code.text.find("event(\"")
+	ok("the last trigger isn't the first", first >= 0 and from > first)
+	code.text = code.text.substr(0, first) + code.text.substr(from).strip_edges() + "\n\n" + code.text.substr(first, from - first)
+	view._typed()
+	await t._wait(1.0)
+	ok("a trigger moved in the text is moved in the mission", mission.all_of("events").keys() == [last] + before.keys().slice(0, -1) and mission.all_of("events") == before)
+	edits.undo()
+	ok("and undo puts it back", mission.all_of("events").keys() == before.keys() and mission.all_of("events") == before)
+	await t._wait(0.2)
+
+	# A trigger with more steps than the nodes draw says so.
+	await alone.call("long", {"when": {"dead": "riker"}, "do": range(320).map(func(_i: int) -> Dictionary: return {"wait": "0:05"})})
+	sheet.show_as("nodes")
+	await t._wait(0.3)
+	ok("nodes that leave steps out say so", w._hint.text.contains("300"))
+	desk.choose(["events.pause"])
+	await t._wait(0.2)
+	ok("and only then", not w._hint.text.contains("300"))
+	sheet.show_as("script")
+	mission.remove(["events.long"])
+	await t._wait(0.2)
 
 	# What a campaign remembers is known here, too.
 	desk.choose(["events.pause"])

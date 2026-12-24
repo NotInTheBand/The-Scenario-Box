@@ -2,7 +2,7 @@
 
 You host a scenario and lead your team. Press **F7**, and you look down on the same battle as its director: bring in troops, give orders to anybody, tell the players something, set up what happens next. Press F7 again, and you lead your team as before. The battle goes on all the while.
 
-**Not tried in the real game yet (December 2026).** So far it ran only in our tests outside the game.
+**Tried in the real game alone, not yet with other players (December 2026).** A script went through a skirmish against the AI and through a scenario.
 
 ## Your first minute
 
@@ -18,10 +18,10 @@ That's most of it. **F1** shows all keys.
 
 ## Good to know
 
-- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out.
-- **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
+- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
+- **Reinforcements on wheels:** tick **They come from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Tanks and other vehicles drive in themselves. Send the truck or its men somewhere else on the way, and they do that instead. Who leads them can be changed on the way, too: it counts once they are out.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
-- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them.
+- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them. A line tells you when they open fire.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
 - **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.
@@ -33,13 +33,13 @@ That's most of it. **F1** shows all keys.
 
 ## With two monitors
 
-Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. At first it also shows enemies whom your team doesn't see. Switch that off if you want to play fair.
+Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. While you lead your team, it shows only those enemies whom your team sees, so that you can play fair. Press "Shows what your team sees" at the top of the window, and it shows everybody.
 
 ## With others
 
 - **Everybody knows before the match.** The lobby shows that this host may use Gods Eye View and what they may do with it. While you're up there, the others see a small sign.
 - **A maker can limit it.** Some scenarios allow only messages, or nothing at all.
-- **In a normal skirmish** it works at once when you play alone. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
+- **In a normal skirmish** it works at once when you play alone, as long as the battle runs in this window. The page where you start the skirmish says so, and one button there changes it: Gods Eye View, or a second program in which big battles look smoother. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
 - **Players can call you.** Whoever agreed presses F7 twice in the battle. You read who it is and see a sign where they're looking, and for half a minute your F7 leads right there.
 - **At the end** the closing screen lists what you changed, for everybody. Nobody has to wonder whether it was the battle or you.
 
@@ -48,6 +48,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 - **Use who is already there** before you bring in more.
 - **Don't let troops appear in sight.** The pointer warns you when players are close by. Put them behind a hill or in a wood and let them walk.
 - **Decide beforehand how much you'll add**, and stop there. A fight that can't be won is no fun.
+- **Taking away everybody the players have** doesn't end the battle while you're above. Place somebody for them before you go back, or they lose after ten seconds.
 - **Leave what players have won.** Don't send new enemies into a village they have just cleared.
 - **Let them rest** after a hard fight.
 - **Don't aim at one player**, above all not at the one who plays best.

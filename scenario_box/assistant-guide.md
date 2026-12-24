@@ -620,7 +620,7 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 
 - `skill`: How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - `temper`: What they are like in a fight. Left out: by chance. `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
-- `protected`: Whether they can be killed. `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.
+- `protected`: Whether they can be killed. `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. An explosion right beside them can still kill them. `full`: Nothing hurts them.
 - `leader`: Leads their squad from the start. One in each group.
 - `sign`: Who sees their name above them. `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 
@@ -695,7 +695,7 @@ A group is one or more units that you name and order together. Every group has o
 - **Values in texts:** `"Wave {waves} of 5"` in `text/en.json` shows the number that `waves` has. For seconds, `{time_left:time}`.
 - **The player calls for something** (smoke, help, a pickup): an event with `{ "called": "@well.smoke" }` in `when`. It becomes a button. `repeat` with `rest` and `most` limits it. See the recipe "The player calls for help".
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
-- **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
+- **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It decides by itself how to fight. It goes for enemies it knows of first, and for the `place` only once there are none, so don't make an event wait for the AI to arrive while enemies are about. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
 - **To stop somebody on the way,** order `stop`, and `resume` when they may go on. They then take up the order from before, along a path from where they are. `hold` would count as an arrival, `stop` doesn't. See the recipe "Stop under fire".
 - **A new order replaces the old one.** An order step doesn't hold up the next step unless it has `"and_wait": true`.
@@ -1116,7 +1116,7 @@ The `do` of an order.
 | --- | --- | --- |
 | `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. | `place` |
+| `hold` | Go to the place, stay there and fight from it. They man a `gun_nest` of their side in it. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

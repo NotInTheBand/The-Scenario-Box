@@ -192,7 +192,7 @@
               "drive",
               "place"
             ],
-            "description": "drive (the usual, only for men) or place (also for vehicles)."
+            "description": "drive (the usual: men come in trucks, vehicles by themselves, never both in one group) or place (there at once, only out of sight)."
           },
           "side": {
             "type": "string",

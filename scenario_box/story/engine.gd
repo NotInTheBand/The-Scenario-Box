@@ -2846,6 +2846,8 @@ func _is_wiped_out(side: String) -> bool:
 	if left.wiped < 0.0:
 		left.wiped = _m.t
 		left.quiet = _m.t
+	if facts != null and facts.has_method("may_yet_come") and facts.may_yet_come(side):
+		left.quiet = _m.t                  # the host is about to bring somebody
 	if (not _m.runs.is_empty() or _m.speaking != null or _m.ask != null) and _m.t - left.wiped < LAST_WORDS:
 		left.quiet = _m.t
 	return _m.t - left.quiet >= WIPED_OUT - 0.001
@@ -3526,6 +3528,14 @@ func live_forget(group: String) -> void:
 			_end_runs(n)
 
 
+## Other steps, as many as before, for what the host has under way with this group. Where it is in them stays.
+func live_change_now(group: String, change: Callable) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _is_under_way(n) and _m.live.now[n].any(func(step): return step.get("order") == group):
+			_m.live.now[n] = _m.live.now[n].map(change)
+			_events_[n] = _ready_now(_m.live.now[n])
+
+
 ## The steps of an event, now, whether it has come true or not. It counts as a run.
 func live_run(n: String) -> String:
 	var why := live_why_not(n)
@@ -3578,7 +3588,7 @@ func live_listen(n: String, on: bool) -> String:
 
 
 ## What the host sees of the events: [{event, live, on, runs, running, used, waits, left, why}]. `waits` is for the steps under way,
-## `left` how long at most, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
+## `left` how long at most, or until it can come true, `most` how often it may run, `used` means that it doesn't come true again, and `why` says why it doesn't listen. `why_not` has the conditions one by one.
 func live_events() -> Array:
 	var under_way := {}
 	for run in _m.runs:
@@ -3587,10 +3597,23 @@ func live_events() -> Array:
 	for n in _order_of_events:
 		var one := {"event": n, "live": _is_live("events", n), "on": _m.events[n].on, "runs": _m.events[n].runs, "running": under_way.has(n),
 			"used": _m.events[n].runs >= _events_[n].most, "why": _why_deaf(n)}
+		if under_way.has(n):
+			one["at_step"] = int(under_way[n].stack[0].pc) if not under_way[n].stack.is_empty() else 0
 		if under_way.has(n) and under_way[n].wait != null:
 			one["waits"] = under_way[n].wait["for"]
 			if under_way[n].wait.has("until"):
 				one["left"] = snappedf(maxf(0.0, under_way[n].wait.until - _m.t), 0.1)
+		elif one.on and not one.used and not one.running:
+			var comes := -1.0
+			if one.runs > 0 and is_finite(_events_[n].rest):
+				comes = _m.events[n].last + _events_[n].rest
+			var when = _when_of(n)
+			if when is Dictionary and when.keys() == ["after"]:
+				comes = maxf(comes, _time(when.after))
+			if comes > _m.t:
+				one["left"] = snappedf(comes - _m.t, 0.1)
+		if s.events[n].get("repeat") is Dictionary and s.events[n].repeat.has("most"):
+			one["most"] = _events_[n].most
 		out.append(one)
 	return out
 
@@ -3601,6 +3624,19 @@ func goal_states() -> Dictionary:
 	for n in _m.get("goals", {}):
 		out[n] = _m.goals[n].state
 	return out
+
+
+## How the battle would end if this goal were settled now: "won", "lost", "over" between two sides, or "" if it goes on.
+func would_end(n: String, state: String) -> String:
+	if s.get("ends_by", "goals") != "goals" or _m.verdict != null or _m.end != null or not _m.goals.has(n):
+		return ""
+	var was: String = _m.goals[n].state
+	_m.goals[n].state = state
+	var says: Array = _led.map(func(side: String) -> String: return _goals_say(side))
+	_m.goals[n].state = was
+	if says.all(func(x: String) -> bool: return x == ""):
+		return ""
+	return "over" if _against() else str(says[0])
 
 
 ## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.

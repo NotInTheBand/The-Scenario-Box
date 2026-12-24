@@ -6,6 +6,7 @@ var card: CanvasLayer
 var look: RefCounted
 var below: Button                    # a button of the game
 var said := []
+var chosen := []
 var shots := ""
 var failed := 0
 
@@ -39,7 +40,12 @@ func _ready() -> void:
 	card.said.connect(func(on: bool) -> void:
 		said.append(on)
 		_show("asking" if on else "off", on, 1, 3))
+	card.chose.connect(func(view: bool) -> void:
+		chosen.append(view)
+		if card._state.place == "menu":
+			_page("window" if view else "second"))
 	await _all()
+	await _alone()
 	print("All tries passed." if failed == 0 else "%d failed." % failed)
 	get_tree().quit(mini(failed, 1))
 
@@ -75,6 +81,50 @@ func _all() -> void:
 	await _wait(0.1)
 	card.show_state({"place": "battle"})
 	_check("it goes when the match begins, and leaves nothing", card.get_child_count() == 0 or await _until_empty())
+
+
+func _page(state: String, can := true) -> void:
+	card.show_state({"place": "menu", "state": state, "names": "Defilade FPS Optimizer, Demo Extended Operations, Foot Soldier (+3)" if state == "held" else "", "can": can})
+
+
+# Before a skirmish against the AI, and in one that runs in a second program.
+func _alone() -> void:
+	below.grab_focus()
+	_page("window")
+	await _shot("6-window")
+	_check("the page before a skirmish keeps its focus", below.has_focus())
+	await _click(card._first.get_global_rect().get_center())
+	_check("one click chooses the second program", chosen == [false] and card._state.state == "second")
+	await _shot("6-second")
+	below.grab_focus()
+	card.toggle()
+	_check("the key leads to the choice", card._first.has_focus())
+	await _key(KEY_ENTER)
+	_check("Enter chooses Gods Eye View, and the focus stays", chosen == [false, true] and card._first.has_focus())
+	await _key(KEY_ESCAPE)
+	_check("Esc leads back to the page", below.has_focus() and card.is_there())
+	card.toggle()
+	card.toggle()
+	_check("so does the key", below.has_focus())
+	for state in ["held", "second_old", "three", "changed"]:
+		_page(state, state == "held")
+		await _shot("6-" + state)
+	card.toggle()
+	_check("without a choice the key does nothing", below.has_focus())
+	card.show_state({"place": "battle"})
+	card.tell({"place": "far", "state": "far", "names": "", "can": true})
+	await _shot("7-far")
+	_check("in the battle the focus is on Close", card._first.has_focus() and card._first.text == look.say("eye.lobby.close").to_upper())
+	await _key(KEY_ESCAPE)
+	_check("Esc closes it", not card._state.place == "far" and below.has_focus())
+	card.tell({"place": "far", "state": "far_old", "names": "", "can": false})
+	await _shot("7-far_old")
+	card.tell({"place": "far", "state": "far_old", "names": "", "can": false})
+	_check("the key again, too", await _until_empty() and below.has_focus())
+	card.tell({"place": "far", "state": "far", "names": "", "can": true})
+	await _wait(0.1)
+	await _click(card._sheet.find_children("*", "Button", true, false)[0].get_global_rect().get_center())
+	_check("a click there chooses it for the next one", chosen == [false, true, true] and await _until_empty())
 
 
 func _until_empty() -> bool:

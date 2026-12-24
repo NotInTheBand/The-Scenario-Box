@@ -309,7 +309,7 @@ A goal opens at the start, or when the one in `after` is done, or with `"waits":
 - **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
 - **`"ends_by": "events"`**: only an `end` step ends it.
 - When the goals decide, the steps and talks that this set off are finished first, for at most a minute. So an event on the last goal can still say something, or choose another ending with `end`.
-- In both, it is `lost` when no player has anyone left to lead and nobody is still to come, 10 seconds after the last steps are finished. A group that the story or the AI leads doesn't keep a player in the battle, unless an event can still hand it to them. An event that waits for something that can't happen any more, such as a goal only the dead could reach, doesn't count. `"wiped_out": "goes_on"` turns all of this off.
+- In both, it is `lost` when no player has anyone left to lead and nobody is still to come, 10 seconds after the last steps are finished. A group that the story or the AI leads doesn't keep a player in the battle, unless an event can still hand it to them. An event that waits for something that can't happen any more, such as a goal only the dead could reach, doesn't count. `"wiped_out": "goes_on"` turns all of this off. If the host of Gods Eye View took them away, it waits until the host goes back to their team.
 - `won` and `lost` always exist. Others are declared:
 
 ```json

@@ -324,6 +324,7 @@ func _add_eye_card() -> void:
 	eye_card.setup(screens.look)
 	eye_card.key = _eye_key
 	eye_card.said.connect(eye.skirmish.want)
+	eye_card.chose.connect(eye.skirmish.choose)
 	eye.skirmish.changed.connect(_show_eye_card)
 	settings.changed.connect(func(_key: String) -> void: eye_card.build_anew())
 
@@ -368,6 +369,8 @@ func _input(event: InputEvent) -> void:
 		if not may.on and may.get("can_ask", false):
 			screens.offer_eye(may.why)
 			return
+	if not eye.is_open() and eye_card != null and eye.skirmish.is_far():
+		return eye_card.tell(eye.skirmish.look_far())
 	eye.toggle(event.shift_pressed)
 
 
@@ -952,7 +955,7 @@ func _told(message: Dictionary) -> void:
 	if message.m == "adopted":
 		_playing = {"pack": "", "scenario": "skirmish", "seat": "host", "skirmish": true}
 		return screens.begin_scenario({"pack": "", "scenario": "skirmish", "data": battle.scenario(), "people": {}, "seat": "host", "alone": true, "host": true,
-			"testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
+			"builds": true, "testing": false, "words": battle.words, "picture": func(_file): return null, "units": _unit_names(), "plan": {}, "where": battle.where})
 	if message.m == "released":
 		_playing = {}
 		return screens.end_scenario()
@@ -998,7 +1001,7 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
-	if not online.pass_on(message, str(_playing.get("seat", ""))):
+	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true

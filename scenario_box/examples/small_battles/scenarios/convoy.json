@@ -6,20 +6,20 @@
   "minutes": 8,
   "tried_with": [],
   "needs": [],
-  "note": "Shows men who ride and climb out, vehicles on a route, and two ways to win. The map needs a road from west to east through a village. x grows to the east, z to the south.",
-  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "note": "Shows men who ride and climb out, vehicles on a route, and two ways to win. The road runs from west to east through a village, and the wood of the raiders lies south of it. x grows to the east, z to the south.",
+  "map": { "code": "A3-0C5T-R1H1W2-F-KWLT1", "game": "0.1.261" },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "places": {
-    "start": { "at": [-400, 0], "radius": 30 },
-    "behind_start": { "at": [-430, 0], "radius": 20 },
-    "road_to_stop": { "path": [[-400, 0], [-250, 0], [-140, 0]] },
-    "stop": { "at": [-140, 0], "radius": 30 },
-    "village": { "at": [0, 0], "radius": 55 },
-    "north_hill": { "at": [120, -280], "radius": 35 },
-    "road_middle": { "at": [160, 0], "radius": 40 },
-    "road_to_town": { "path": [[-140, 0], [0, 0], [160, 0], [400, 0]] },
-    "town": { "at": [400, 0], "radius": 40 }
+    "start": { "at": [-281, -18], "radius": 30 },
+    "behind_start": { "at": [-307, -17], "radius": 20 },
+    "road_to_stop": { "path": [[-284, -18], [-233, -21], [-194, -18], [-155, -11], [-134, -2], [-34, -2]] },
+    "stop": { "at": [-20, -1], "radius": 30 },
+    "village": { "at": [120, -1], "radius": 55 },
+    "south_wood": { "at": [250, 299], "radius": 35 },
+    "road_middle": { "at": [280, -1], "radius": 40 },
+    "road_to_town": { "path": [[-24, -1], [46, -4], [126, -1], [166, -5], [186, -1], [266, -1], [516, -8]] },
+    "town": { "at": [520, -8], "radius": 40 }
   },
   "groups": {
     "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "start", "owner": "story" },
@@ -37,7 +37,7 @@
     "raiders": {
       "side": "east",
       "units": ["rifles", "rifles:6"],
-      "at": "north_hill",
+      "at": "south_wood",
       "waits": true,
       "order": { "do": "attack", "place": "road_middle" }
     }

@@ -5,7 +5,7 @@ extends RefCounted
 ## It knows no window and no battle.
 
 const THEM := "$them"
-const NEAR := "$near:"          # with a group behind it: wherever that group is then
+const NEAR := "near:"           # with a group behind it: wherever that group is then
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {

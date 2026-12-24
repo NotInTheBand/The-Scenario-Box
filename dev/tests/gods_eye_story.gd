@@ -545,7 +545,7 @@ func test_orders_about_units_that_move() -> void:
 	var all: Dictionary = o[0].scenario()
 	same(all.places.size(), before + 2, "one place for each group they go to")
 	same(all.places[all.events[did.made[0]]["do"][0].place].around, "platoon", "it moves with them")
-	check(o[0].events()[did.made[0]].then.contains("where"), o[0].events()[did.made[0]].then)
+	check(o[0].events()[did.made[0]].then.contains("the position of"), o[0].events()[did.made[0]].then)
 	var back: Dictionary = quick.draft_of(all.events[did.made[0]], all)
 	same([back.do[0].place, back.do[1].fire, back.do[2].place], [quick.NEAR + "platoon", quick.NEAR + "platoon", "$where_they_are"], "and can be changed")
 	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok and o[0].scenario().places.size() == before, "nothing is left")

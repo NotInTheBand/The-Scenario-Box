@@ -762,6 +762,8 @@ func _called(kind: String, value) -> String:
 	if kind == "units":
 		return _units_of({"units": [value]})
 	if value is String:
+		if value.begins_with("near:"):       # NEAR in quick.gd
+			return "the position of %s" % _called("group", value.trim_prefix("near:"))
 		if kind in ["person", "who"] and not _raw.get("people", {}).has(value) and _engine.scenario().get("people", {}).has(value):
 			return people()[value].name
 		for part in ["groups", "sides", "people", "places", "goals", "talks", "events", "seats"]:
@@ -769,7 +771,7 @@ func _called(kind: String, value) -> String:
 			if entry is Dictionary:
 				if part == "places" and not entry.has("name") and value.begins_with("eye_"):
 					if entry.get("around") is String:
-						return "where %s are" % _called("group", entry.around)
+						return "the position of %s" % _called("group", entry.around)
 					return _point_in_words(entry.get("at"))
 				if part == "talks" and value.begins_with("eye_") and not entry.get("lines", []).is_empty():
 					return "\"%s\"" % _source.words(entry.lines[0].say).left(60)

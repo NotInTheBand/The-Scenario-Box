@@ -413,7 +413,10 @@ func _numbered(n: String, e: Dictionary, says: String) -> String:
 			if other != n and _numbers[other][0] == same:
 				most = maxi(most, _numbers[other][1])
 		_numbers[n] = [same, most + 1]
-	return says if _numbers[n][1] == 1 else "%s %d" % [says, _numbers[n][1]]
+	if _numbers[n][1] == 1:
+		return says
+	# "Rifle squad and 3 more 2" and "Alpha 1 2" would be riddles.
+	return ("%s (%d)" if " and " in says or says.right(1).is_valid_int() else "%s %d") % [says, _numbers[n][1]]
 
 
 # --- Place, copy -------------------------------------------------------------------------------

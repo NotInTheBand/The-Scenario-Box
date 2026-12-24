@@ -30,6 +30,8 @@ var found := []:                    # what is wrong: {level, file, where, text, 
 		found = list
 		_wrong_files = {}
 
+var stopped := false                # set by check_job.gd from outside: nobody waits for the outcome any more, so end soon
+
 var _wrong_files := {}              # files with an error in `found`
 var _listed := 0                    # files and folders seen
 var _taken := 0                     # bytes of all .json files read
@@ -462,10 +464,12 @@ func _one_too_many(path: String) -> bool:
 	_listed += 1
 	if _listed == MOST_FILES + 1:
 		say("error", path, "", "There are more than %d files and folders." % MOST_FILES)
-	return _listed > MOST_FILES
+	return _listed > MOST_FILES or stopped
 
 
 func _read(path: String):
+	if stopped:
+		return null
 	if not files.has(path):
 		if not found.any(func(f): return f.file == path):
 			say("error", path, "", "This file is missing.")
@@ -506,6 +510,8 @@ func _nesting_is_fine(path: String, text: String) -> bool:
 		var t := m.get_string()
 		match t:
 			"{":
+				if stopped:
+					return false
 				open.append({})
 			"[":
 				open.append(null)

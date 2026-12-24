@@ -405,7 +405,8 @@ func _next(n: String) -> void:
 			return
 		_by_hand.erase(n)
 		if back == "player":
-			_do([{"owner": n, "to": "player"}])
+			var seat := _seat_needed(n, _about(n))
+			_do([{"owner": n, "to": "player"}.merged({"seat": seat} if seat != "" else {})])
 		elif back == "ai":
 			# It stays around the place where the host wanted it.
 			_do([{"owner": n, "to": "ai"}.merged({"place": last.place} if last.has("place") and last["do"] != "withdraw" else {})])
@@ -506,6 +507,15 @@ func _own_all(action: Dictionary, got: Dictionary) -> Dictionary:
 		"story": "does only what you say", "frozen": "frozen"}[to]] + ("" if whys.is_empty() else ". " + whys[0])}
 
 
+# Whom to name when a group goes to the players. "" if the scenario says whose it is, or that it is everybody's. Without a name the
+# checker refuses the others, such as those brought for the story, or a part of a group that the story leads.
+func _seat_needed(n: String, now: Dictionary) -> String:
+	var entry: Dictionary = mode.battle.scenario().groups[n]
+	if entry.has("seat") or entry.get("players", false) or mode.units == null or not mode.units.has_method("seat_for"):
+		return ""
+	return str(now.get("seat", "")) if str(now.get("seat", "")) != "" else mode.units.seat_for(_side_of(n))
+
+
 func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> String:
 	var now: Dictionary = _about(n)
 	if now.get("is") != "here":
@@ -517,10 +527,9 @@ func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> 
 			return "Nobody plays on the side of \"%s\"." % _title(n)
 		if seat != "" and mode.battle.scenario().seats[seat].side != _side_of(n):
 			return "\"%s\" is on another side than this player." % _title(n)
-		# Neither somebody's nor everybody's in the scenario, such as a part of a group that the story leads. So it becomes somebody's.
+		if seat == "":
+			seat = _seat_needed(n, now)
 		var entry: Dictionary = mode.battle.scenario().groups[n]
-		if seat == "" and not entry.has("seat") and not entry.get("players", false) and mode.units != null and mode.units.has_method("seat_for"):
-			seat = str(now.get("seat", "")) if str(now.get("seat", "")) != "" else mode.units.seat_for(_side_of(n))
 		# Said again if it was switched on during the battle: the checker knows only what is written and what stands in the steps.
 		if seat == "" and entry.get("seat", "") == "" and not entry.get("players") is bool or now.players is bool and not now.players:
 			steps.append({"may_lead": n, "on": true})
@@ -591,7 +600,8 @@ func _give_all_back() -> void:
 		if _taken[n].has("players"):
 			steps.append({"may_lead": n, "on": true})
 		if _taken[n].has("owner") and now.owner != "player":
-			steps.append({"owner": n, "to": "player"})
+			var seat := _seat_needed(n, now)
+			steps.append({"owner": n, "to": "player"}.merged({"seat": seat} if seat != "" else {}))
 		if not steps.is_empty():
 			_do(steps)
 	_taken = {}

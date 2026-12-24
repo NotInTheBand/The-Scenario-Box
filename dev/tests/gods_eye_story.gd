@@ -428,3 +428,49 @@ func test_players_may_overrule() -> void:
 	wave["do"][0].merge({"at": [5, 5], "place": [9, 9, 20], "side": "west"}, true)
 	var made: Dictionary = quick.action(wave, {}, "", ["west"])
 	check(made.with.groups.values()[0].players and act(o, made).ok, "reinforcements of the players listen to them")
+
+
+func test_a_save_with_changes() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"fire": [80, 50, 25], "size": "small"}, {"send": "new_group_1"}]}, "with": {"groups": {"new_group_1": group()}}})
+	check(did.ok, str(did))
+	act(o, {"a": "do", "steps": [{"wait": "1:00"}, {"smoke": [10, 10, 5]}]})
+	var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+	var fresh := begun()
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, fresh[1], words)
+	var got: Array = story.check_saved(state.live, fresh[1].live_source())
+	same(got[1], "", "a good save")
+	state.live = got[0]
+	fresh[1].story.load_state(state)
+	check(fresh[0].events().size() == o[0].events().size(), "known before the first look")
+	# As after loading in the game: a story that begins with the loaded engine.
+	check(story.events().has(did.made[0]) and story.scenario().places.size() == o[0].scenario().places.size(), "the host's changes are there")
+	var away: Dictionary = story.act_trigger({"a": "trigger", "name": did.made[0], "event": null})
+	check(away.ok and not story.events().has(did.made[0]), str(away))
+	# Damaged ones, in every place.
+	var good: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save())).live
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var refused := 0
+	for i in 150:
+		var bad_one: Dictionary = good.duplicate(true)
+		var at = bad_one
+		while true:
+			var keys: Array = at.keys() if at is Dictionary else range(at.size())
+			var key = keys[dice.randi() % keys.size()]
+			if (at[key] is Dictionary or at[key] is Array) and not at[key].is_empty() and dice.randf() < 0.85:
+				at = at[key]
+				continue
+			at[key] = [null, 5, "x", {}, [], {"do": 5}, [{}], INF][dice.randi() % 8]
+			break
+		var answer: Array = story.check_saved(bad_one, fresh[1].live_source())
+		if answer[1] != "":
+			refused += 1
+			continue
+		var again := begun()
+		var all: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+		all.live = answer[0]
+		again[1].story.load_state(all)
+		again[1].run(3)
+	check(refused > 60, "%d of 150 refused" % refused)

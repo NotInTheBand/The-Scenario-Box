@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## A place may be a point here: [x, z], or [x, z, radius]. In a trigger it becomes a place with a name.
 
+const MOST_NOW := 200             # things at once that a save may have under way
 const NEAR := 120.0               # metres from the edge of a named place, up to which a point is told as near it
 const NOW := "eye_now"           # the name under which steps for the moment are checked. Nothing keeps it
 const RADIUS := 30               # metres around a point that names none
@@ -429,13 +430,68 @@ func _is_ready() -> bool:
 		var from: Array = battle.live_source()
 		_source = from[0]
 		_name = from[1]
-		_raw = _source.scenarios[_name].duplicate(true)
+		# In a battle that was saved and loaded, the host's changes are there already.
+		_raw = _with_changes(_source.scenarios[_name].duplicate(true), _engine.live_changes())
 		_brought = {}
 		_before = null
 		_told = {}
 	if battle.is_adopted():
 		_take_in()
 	return true
+
+
+static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:
+	for part in changes["in"]:
+		s[part] = s.get(part, {}).merged(changes["in"][part].duplicate(true), true)
+	for part in changes.out:
+		for n in changes.out[part]:
+			s.get(part, {}).erase(n)
+	return s
+
+
+## What a saved battle says about changes from above, made safe. A file can hold anything, and the engine trusts what it gets.
+## `live` is that part of the engine's own save. [the same for `load_state`, why not]: with a reason the battle can't be loaded.
+## `from` is `live_source()` of the battle.
+func check_saved(live, from: Array) -> Array:
+	const DAMAGED := [{}, "The changes from Gods Eye View in this save are damaged."]
+	if not live is Dictionary or not live.get("in") is Dictionary or not live.get("out") is Dictionary or not live.get("now") is Dictionary \
+			or not (live.get("count") is float or live.get("count") is int) or live.now.size() > MOST_NOW:
+		return DAMAGED
+	for part in live["in"].keys() + live.out.keys():
+		if not part in _engine_parts() or not live["in"].get(part, {}) is Dictionary or not live.out.get(part, {}) is Dictionary \
+				or live["in"].get(part, {}).values().any(func(entry): return not entry is Dictionary):
+			return DAMAGED
+	_source = from[0]
+	_name = from[1]
+	var s: Dictionary = _with_changes(_source.scenarios[_name].duplicate(true), live)
+	# What was under way is looked at like triggers of its own.
+	var under_way := {}
+	var places := {}
+	for n in live.now:
+		if not live.now[n] is Array:
+			return DAMAGED
+		var made := _with_places(live.now[n])         # points are allowed there
+		places.merge(made[1])
+		under_way["eye_now_%d" % under_way.size()] = {"when": {"after": "0:00"}, "do": made[0]}
+	var with_all: Dictionary = s.duplicate()
+	with_all["places"] = s.get("places", {}).merged(places)
+	with_all["events"] = s.get("events", {}).merged(under_way, true)
+	var reader = _reader_for(with_all)
+	var found := _mistakes(reader)
+	if not found.is_empty():
+		return [{}, "The changes from Gods Eye View in this save can't be used: " + found[0].text]
+	var ready: Dictionary = reader.for_play(_name)
+	var out := {"in": {}, "out": live.out.duplicate(true), "now": live.now.duplicate(true), "sums": reader.sums.duplicate(true), "count": int(live["count"])}
+	for part in live["in"]:
+		out["in"][part] = {}
+		for n in live["in"][part]:
+			if ready.get(part, {}).has(n):
+				out["in"][part][n] = ready[part][n]
+	return [out, ""]
+
+
+func _engine_parts() -> Array:
+	return load_part.call("story/engine.gd").LIVE
 
 
 # In a skirmish that we didn't start, units come without us. A scenario can't have a group without units, so these stand for them.

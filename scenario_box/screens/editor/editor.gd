@@ -80,7 +80,6 @@ func open() -> void:
 	files.load_part = _load
 	files.words_list = _words_list
 	files.writer = writer
-	files.media_reader = _scripts["format/media.gd"].new()
 	files.mine = folders.get("mine", files.mine)
 	files.kept = folders.get("kept", files.kept)
 	var tell = _scripts["story/tell.gd"].new()

@@ -16,7 +16,11 @@ const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
 var writer: RefCounted
-var media_reader: RefCounted     # format/media.gd
+var media_reader: RefCounted:     # format/media.gd. Whoever saves a scenario without the editor doesn't have to bring it
+	get:
+		if media_reader == null:
+			media_reader = load_part.call("format/media.gd").new()
+		return media_reader
 var mine := MINE
 var kept := KEPT
 var why := ""

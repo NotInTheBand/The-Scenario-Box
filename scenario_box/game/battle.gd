@@ -1039,6 +1039,13 @@ func lend(n: String, on: bool) -> void:
 	if _groups.has(n) and _groups[n].lent != on:
 		_groups[n].lent = on
 		reins_changed.emit()
+	if on:
+		still_theirs(n)
+
+
+## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
+func still_theirs(n: String) -> void:
+	_engine.hear({"m": "lent", "group": n})
 
 
 ## What a player last told a group, as an order that can be given again. Empty if there is nothing left of it to do.

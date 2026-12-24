@@ -134,6 +134,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
 | `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 | `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
+| `lent` | `group` | The host of Gods Eye View gave a player's group to the AI or leads it for a while. As long as it lives, the battle isn't lost for want of anybody to lead. Over as soon as the group is a player's again |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 

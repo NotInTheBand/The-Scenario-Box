@@ -448,6 +448,9 @@ func _take(message: Dictionary) -> void:
 					_count_votes(false)
 		"taken":
 			_taken(str(message.get("group", "")))
+		"lent":
+			if _m.groups.has(message.get("group")):
+				_m.groups[message.group]["lent"] = true
 		"pace":
 			_set_pace(message.get("times"))
 		"answer":
@@ -492,6 +495,7 @@ func _taken(n: String) -> void:
 	var state: Dictionary = _m.groups[n]
 	_note("", "", "A player leads \"%s\" now." % n)
 	state.owner = "player"
+	state.erase("lent")
 	state["aim"] = ""
 	state.order = 0
 	state.went = ""
@@ -565,6 +569,7 @@ func _own(n: String, who: String, place = "", seat := "") -> void:
 	_m.groups[n].owner = who
 	_m.groups[n]["aim"] = place
 	if who == "player":
+		_m.groups[n].erase("lent")
 		_m.left[_own_side(s.groups[n].side)].led = true
 	var message := {"m": "owner", "group": n, "who": who}
 	if place is Array or place != "":
@@ -2772,7 +2777,8 @@ func _is_wiped_out(side: String) -> bool:
 			doubtful.append(n)
 		elif state["is"] == "here" and (_group(n) == null or _strength(n) > 0):
 			# Men whom the story or the AI leads don't keep a player in the battle, unless they can still become theirs.
-			if by_side or not left.led or state.owner == "player":
+			# Whom they can take over at any time, or have only lent to the host of Gods Eye View, does.
+			if by_side or not left.led or state.owner == "player" or state.get("lent", false) or _players_may(n):
 				gone = false
 			else:
 				doubtful.append(n)

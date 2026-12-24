@@ -192,6 +192,30 @@ func act_clear_queue(action: Dictionary) -> Dictionary:
 	return {"ok": true, "made": [], "undo": undo, "text": "%s: nothing more after this order" % _named(got.who)}
 
 
+## Takes one order out of what waits, or with `back` puts it there again. It is the one with `behind` orders behind it: counted
+## from the end, because the next one may begin while the host is still pointing at it.
+func act_unqueue(action: Dictionary) -> Dictionary:
+	var got := _groups_in(action)
+	if got.has("why"):
+		return _no(got.why)
+	var behind := maxi(int(action.behind), 0)
+	var undo := []
+	var last := {}
+	for n in got.who:
+		var queue: Array = _of[n].queue if _of.has(n) else []
+		if action.has("back"):
+			if action.back.get("do") is String and _of.has(n) and queue.size() < MOST_IN_QUEUE:
+				last = action.back
+				queue.insert(maxi(queue.size() - behind, 0), last.duplicate(true))
+				undo.append({"a": "unqueue", "who": [n], "behind": behind})
+		elif behind < queue.size():
+			last = queue.pop_at(queue.size() - 1 - behind)
+			undo.append({"a": "unqueue", "who": [n], "behind": behind, "back": last})
+	if undo.is_empty():
+		return _no("It has nothing left to wait behind." if action.has("back") else "That order isn't waiting any more.")
+	return {"ok": true, "made": [], "undo": undo, "text": "%s: %s" % [_named(got.who), _in_words(last, true) if action.has("back") else "won't do that any more"]}
+
+
 # Instead of whatever they are doing.
 func _tell(n: String, step: Dictionary) -> String:
 	var why := _begin(n, step)
@@ -1003,10 +1027,10 @@ func _place(n: String) -> Vector2:
 
 func _title(n: String) -> String:
 	var e: Dictionary = mode.battle.scenario().groups.get(n, {})
-	if e.has("name"):
-		return _text(e.name)
 	if mode.units != null and mode.units.has_method("called"):
 		return mode.units.called(n)
+	if e.has("name"):
+		return _text(e.name)
 	if e.get("units", []).is_empty():        # was there before us, in a skirmish
 		return "Vehicle" if e.get("counted_in") == "vehicles" else "Squad"
 	return mode.units.title(e.units) if mode.units != null and mode.units.has_method("title") else n

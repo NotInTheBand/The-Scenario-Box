@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "title": "@campaign.title",
+  "about": "@campaign.about",
+  "start": "sallow_bridge",
+  "remember": {
+    "bridge_blown": { "type": "switch", "start": true },
+    "engineers": { "type": "switch", "start": false },
+    "doctor": { "type": "word", "of": ["with_us", "left", "rescued"], "start": "with_us" },
+    "trucks": { "type": "number", "start": 3, "least": 0, "most": 3 },
+    "voice": { "type": "word", "of": ["free", "taken"], "start": "free" },
+    "column_four": { "type": "switch", "start": false },
+    "maren_awake": { "type": "switch", "start": true },
+    "truce": { "type": "switch", "start": false },
+    "guns_silent": { "type": "switch", "start": false },
+    "fuel_burned": { "type": "switch", "start": false },
+    "strake_dead": { "type": "switch", "start": false }
+  },
+  "carry": { "people": ["reyk", "lind", "sima"], "if_dead": "gone" },
+  "missions": {
+    "sallow_bridge": { "scenario": "sallow_bridge", "next": [{ "ended": "won", "to": "last_truck" }, { "ended": "lost", "to": "retry" }] },
+    "last_truck": { "scenario": "last_truck", "next": [{ "ended": "won", "to": "radio_silence" }, { "ended": "lost", "to": "retry" }] },
+    "radio_silence": {
+      "scenario": "radio_silence",
+      "next": [
+        { "ended": "won", "to": "house_call", "if": { "value": "doctor", "equals": "left" } },
+        { "ended": "won", "to": "three_minutes_late" },
+        { "ended": "lost", "to": "retry" }
+      ]
+    },
+    "house_call": {
+      "scenario": "house_call",
+      "next": [{ "ended": "won", "to": "their_frequency" }, { "ended": "lost", "to": "retry" }]
+    },
+    "three_minutes_late": {
+      "scenario": "three_minutes_late",
+      "next": [{ "ended": "won", "to": "their_frequency" }, { "ended": "lost", "to": "retry" }]
+    },
+    "their_frequency": {
+      "scenario": "their_frequency",
+      "next": [{ "ended": "won", "to": "hold_your_fire" }, { "ended": "lost", "to": "retry" }]
+    },
+    "hold_your_fire": { "scenario": "hold_your_fire", "next": [{ "ended": "won", "to": "end" }, { "ended": "lost", "to": "retry" }] }
+  }
+}

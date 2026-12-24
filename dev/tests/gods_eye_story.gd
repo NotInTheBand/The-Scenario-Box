@@ -120,7 +120,7 @@ func test_a_trigger_at_a_point() -> void:
 	var n: String = did.made[0]
 	same(o[0].scenario().places.values().filter(func(p): return p == {"at": [40, 50], "radius": 25}).size(), 1, "one place for both")
 	same(o[0].events()[n].name, "Ambush", "its name")
-	check(o[0].events()[n].when.contains("Platoon") or o[0].events()[n].when.contains("platoon"), "a sentence: " + o[0].events()[n].when)
+	check(o[0].events()[n].when.contains("Rifle squad"), "a sentence: " + o[0].events()[n].when)
 	same(o[0].events()[n].state, "waiting", "its state")
 	check(o[1].parts.back().places.size() == 1, "the battle hears of the place")
 	var back: Dictionary = act(o, did.undo[0])
@@ -285,3 +285,128 @@ func test_cost() -> void:
 	var from := Time.get_ticks_usec()
 	for i in 10: o[0].do([{"order": "guards", "do": "move", "place": [i, 5]}])
 	print("      %.1f ms for one order" % ((Time.get_ticks_usec() - from) / 10000.0))
+
+
+func test_what_came_along_goes_along() -> void:
+	var o := begun()
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var about := {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": null}
+	var draft: Dictionary = quick.ready_one("reserve", about)
+	same(quick.missing(draft), ["do.0.at"], "one blank is left")
+	draft.do[0].at = [300, 40]
+	draft.do.append(quick.then_of("say", about, {"say": "More of them!"}))
+	draft.do.append(quick.then_of("goal", about, {"goal": "Hold out"}))
+	var before := JSON.stringify(o[0].scenario())
+	var did := act(o, quick.action(draft, {}))
+	check(did.ok, str(did))
+	var s: Dictionary = o[0].scenario()
+	same([s.groups.size(), s.talks.values().back().lines[0].say, s.goals.values().back().text], [JSON.parse_string(before).groups.size() + 1, "More of them!", "Hold out"], "everything is there")
+	var gone := act(o, did.undo[0])
+	check(gone.ok, str(gone))
+	var after: Dictionary = o[0].scenario()
+	same([after.groups.size(), after.goals.size(), after.get("talks", {}).size(), after.places.size()], [JSON.parse_string(before).groups.size(), JSON.parse_string(before).goals.size(), JSON.parse_string(before).get("talks", {}).size(), JSON.parse_string(before).places.size()], "all of it goes")
+	did = act(o, gone.undo[0])
+	check(did.ok, "again: " + str(did))
+	o[1].men["guards"] = 0
+	o[1].run(8)
+	same(o[1].of("send").size(), 1, "they come")
+	same(o[1].of("order").back()["do"], "hold", "with their order")
+	check(o[1].of("line").size() == 1 and o[1].of("goal").back().text == "Hold out", "words and goal")
+	check(act(o, did.undo[0]).ok, "taken away afterwards")
+	same(o[1].of("remove").size(), 0, "those who came stay")
+
+
+func test_every_ready_made_one() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var about := {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": [10, 10, 30]}
+	var fill := func(draft: Dictionary) -> void:
+		for spot in quick.missing(draft):
+			var at: PackedStringArray = spot.split(".")
+			var entry: Dictionary = draft.when if at[0] == "when" else draft.do[int(at[1])]
+			entry[at[-1]] = {"dead": "orlov", "called": "Flare", "done": "take_bridge", "finish": "take_bridge", "card": "Hi", "say": "Hi", "goal": "Go", "from": "x"}.get(at[-1], [5, 5])
+	for id in quick.READY:
+		var draft: Dictionary = quick.ready_one(id, about)
+		fill.call(draft)
+		var o := begun()
+		var did := act(o, quick.action(draft, {"guards": {"owner": "ai"}}))
+		check(did.ok, "%s: %s" % [id, did])
+	var o := begun()
+	for w in quick.WHENS:
+		for t in ["attack"] if w != "sees" else quick.THENS.keys():
+			var draft := {"when": quick.when_of(w, about), "do": [quick.then_of(t, about)], "again": "0:10", "who": ["guards"]}
+			fill.call(draft)
+			var did := act(o, quick.action(draft, {}))
+			check(did.ok, "%s, %s: %s" % [w, t, did])
+			if did.ok:
+				var back: Dictionary = quick.draft_of(o[0].scenario().events[did.made[0]])
+				same(quick.missing(back), [], "%s, %s: can be changed" % [w, t])
+				check(act(o, {"a": "trigger", "name": did.made[0], "event": quick.action(back, {}).event}).ok, "changed")
+				check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok, "taken away")
+	# Several units get one each.
+	var many: Dictionary = quick.action({"when": quick.when_of("half", about.merged({"who": ["guards", "platoon"]}, true)), "do": [{"card": "x"}], "again": null, "who": ["guards", "platoon"]}, {})
+	same(many.actions.map(func(a): return a.event.when), [{"half": "guards"}, {"half": "platoon"}], "one each")
+	check(part("gods_eye/actions.gd").wrong(many) == "", "the mode takes it")
+
+
+# The host reads names and never numbers for a place, or a name that the game layer made up.
+func test_no_numbers_for_places() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var p: Dictionary = o[0].scenario().places.bridge
+	var inside := [p.at[0] + 1.0, p.at[1], 10]
+	var beside := [p.at[0] + p.get("radius", 0) + 40.0, p.at[1], 10]
+	var bridge: String = o[0]._title("places.bridge")
+	var said: Dictionary = act(o, {"a": "do", "steps": [{"fire": beside, "size": "medium"}]})
+	check(said.ok and said.text.contains("a place near " + bridge), str(said))
+	said = act(o, {"a": "do", "steps": [{"fire": inside, "size": "medium"}]})
+	check(said.ok and said.text.contains("on " + bridge), str(said))
+	said = act(o, {"a": "do", "steps": [{"fire": [9000.5, 9000, 10], "size": "medium"}]})
+	check(not said.ok or said.text.contains("the marked place"), str(said))
+	var about := {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": beside}
+	for id in quick.READY:
+		var draft: Dictionary = quick.ready_one(id, about)
+		for spot in quick.missing(draft):
+			var at: PackedStringArray = spot.split(".")
+			(draft.when if at[0] == "when" else draft.do[int(at[1])])[at[-1]] = {"called": "Flare", "say": "Hi"}.get(at[-1], beside)
+		var did := act(o, quick.action(draft, {}))
+		check(did.ok, id + ": " + str(did))
+		if not did.ok:
+			continue
+		var e: Dictionary = o[0].events()[did.made[0]]
+		var all := "%s: %s" % [e.when, e.then]
+		if OS.get_cmdline_user_args().has("show"):
+			print("%s  |  %s" % [all, did.text])
+		check(not all.contains("eye_") and not all.contains("eye ") and not all.contains("$") and RegEx.create_from_string("-?[0-9]+\\.?[0-9]*, -?[0-9]").search(all) == null, all)
+
+
+func test_the_map_says_what_waits_where() -> void:
+	var o := begun()
+	act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"wait": "0:02"}, {"fire": [80, 50, 25], "size": "small"}]}})
+	same(o[0].spots().values(), ["Trigger: Artillery", "Artillery"], "both places")
+	var n: String = o[0].scenario().events.keys()[-1]
+	act(o, {"a": "listen", "event": n, "on": false})
+	same(o[0].spots().values(), ["", ""], "nothing for one that is off")
+	act(o, {"a": "listen", "event": n, "on": true})
+	act(o, {"a": "run", "event": n})
+	o[1].run(1)
+	same(o[0].spots().values().size(), 2, "still known")
+	act(o, {"a": "do", "steps": [{"smoke": [10, 10, 5]}]})
+	same(o[0].spots().values().size(), 2, "what is done at once leaves no place")
+
+
+# The panel hands a group over before it gets an order. The host didn't ask for that step, so nobody tells them about it.
+func test_told_the_way_it_was_made() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var draft: Dictionary = quick.ready_one("ambush", {"who": ["guards"], "own": "east", "others": "west", "players": "west", "at": null})
+	var did := act(o, quick.action(draft, {"guards": {"owner": "ai"}}))
+	var n: String = did.made[0]
+	check(o[0].scenario().events[n]["do"].size() == 2, "handed over first")
+	check(o[0].events()[n].then.begins_with("order") and not o[0].events()[n].then.contains("hand"), o[0].events()[n].then)
+
+
+func test_people_of_the_pack() -> void:
+	var o := begun()
+	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))
+	var did := act(o, {"a": "trigger", "event": {"when": {"dead": "orlov"}, "do": [{"card": "x"}]}})
+	check(did.ok and o[0].events()[did.made[0]].when == "Sgt. Orlov is dead", str(o[0].events().values()[-1].when))

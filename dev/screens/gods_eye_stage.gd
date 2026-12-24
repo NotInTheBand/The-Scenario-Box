@@ -12,8 +12,10 @@ var words_list := {}
 var load_part: Callable
 var settings: RefCounted
 var units = null
+var story: Story                       # says why triggers wait
 var key := func() -> String: return "F7"
 var signs: RefCounted
+var view = null
 
 var picture := {}
 var heard := []                        # every message of the screen
@@ -30,13 +32,29 @@ var _drag := ""
 var _mouse := Vector2.ZERO
 
 
+class Story extends RefCounted:
+	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
+	func scenario() -> Dictionary: return {}
+	func people() -> Dictionary: return {"riker": {"name": "Commander Riker", "here": true}, "hq": {"name": "Command", "here": false}}
+
+
+func land() -> Dictionary:
+	return {"survey": {"half": 260.0, "streets": [{"points": [[-120, 60], [-90, 40]], "width": 6}], "bridges": [{"at": [10, 2], "facing": 75}],
+		"houses": [{"at": [-95, 60], "size": [12, 9]}, {"at": [-110, 48], "size": [10, 10]}, {"at": [-78, 62], "size": [14, 9]}],
+		"country": {"roads": {"road": {"points": [[-260, 76], [-200, 60], [200, -50], [260, -66]], "width": 7}}, "rivers": {"river": {"points": [[20, -260], [15, -130], [4, -20], [24, 40], [10, 130], [14, 260]], "width": 12}},
+			"woods": {"wood": {"outline": [[60, 40], [120, 30], [140, 90], [80, 110]], "density": 70}}, "towns": {"mill": {"at": [-95, 55], "radius": 40, "kind": "town", "name": "Mill"}}}},
+		"map": {"works": {"line": {"kind": "trench", "points": [[40, -30], [60, -10], [56, 20]]}}}}
+
+
 func unit_types() -> Dictionary:
 	return {"guard": {"name": "Riker's guard", "from": "rifles"}}
 
 
 func _init() -> void:
-	picture = {"groups": {}, "events": {}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
-		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
+	story = Story.new()
+	picture = {"groups": {}, "events": {"opening": {"name": "The convoy comes", "when": "it has been 2:00 since the start", "then": "send in Convoy, order Convoy to go to Bridge", "on": true, "runs": 0, "running": false, "by_host": false, "state": "waiting", "why": "", "left": 0.0},
+		"alarm": {"name": "Alarm", "when": "West is in Bridge", "then": "show the title \"They know\"", "on": true, "runs": 1, "running": false, "by_host": false, "state": "done", "why": "", "left": 0.0}}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
+		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "inside": true, "window": false, "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
 		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "log": [], "time": 93.0, "limits": {"men": [0, 300, 400]},
 		"seats": {"assault": {"title": "Commander Riker", "side": "west", "here": true}}}
 	for one in [["alpha", "Alpha", "rifles", "west", -55, 20], ["bravo", "Bravo", "rifles", "west", -30, 38], ["guns", "", "mg", "west", -20, 10], ["hammer", "Hammer", "tank", "west", -70, -10],
@@ -84,6 +102,15 @@ func hear(message: Dictionary) -> void:
 			if message.has("who") and picture.groups.has(message.who[0]):
 				var at: Array = picture.groups[message.who[0]].at
 				middle = Vector2(at[0], at[1])
+		"window":
+			picture["window"] = message.on
+			told.emit({"m": "window", "on": message.on})
+			tell()
+		"inside", "close":
+			if message.m == "inside" or picture.window:
+				picture.inside = message.m == "inside"
+				told.emit({"m": "inside", "on": picture.inside})
+				tell()
 		"meanwhile":
 			picture.meanwhile = message.how
 			tell()
@@ -121,6 +148,12 @@ func _act(a: Dictionary, n: int) -> void:
 				picture.groups[who].men += picture.groups[who].hurt
 				picture.groups[who].hurt = 0
 			text = "Healed"
+		"change":
+			for who in a.who:
+				picture.groups[who].merge(a, true)
+				if a.has("name"):
+					picture.groups[who].title = a.name
+			text = "Changed"
 		"put":
 			for who in a.who:
 				picture.groups[who].at = a.at
@@ -154,6 +187,28 @@ func _act(a: Dictionary, n: int) -> void:
 			_made += 1
 			picture.goals["eye_goal_%d" % _made] = {"text": a.goal.text, "state": "open"}
 			text = "New goal"
+		"trigger":
+			if a.event == null:
+				picture.events.erase(a.name)
+				text = "Taken away"
+			else:
+				_made += 1
+				var event_name: String = a.get("name", "eye_event_%d" % _made)
+				var tell_: RefCounted = load_part.call("story/tell.gd").new()
+				tell_.setup(words_list)
+				var says: Dictionary = tell_.event(a.event)
+				picture.events[event_name] = {"name": says.when, "when": says.when, "then": says.then, "on": true, "runs": 0, "running": false, "by_host": true, "state": "waiting", "why": "", "left": 0.0, "event": a.event}
+				text = "Trigger added"
+		"many":
+			for x in a.actions:
+				_act(x, -1)
+			text = a.text
+		"run":
+			picture.events[a.event].merge({"state": "running", "left": 12.0, "runs": 1}, true)
+			text = "Set off"
+		"stop", "listen":
+			picture.events[a.event].state = "waiting" if a.get("on", false) else "off"
+			text = "Turned on" if a.get("on", false) else "Turned off"
 		"undo":
 			if not _undo.is_empty():
 				picture.groups = _undo.pop_back()[0]
@@ -169,7 +224,7 @@ func _act(a: Dictionary, n: int) -> void:
 	if text != "":
 		picture.log.append({"t": picture.time, "text": text})
 	picture.undo = _undo[-1][1] if not _undo.is_empty() else ""
-	told.emit({"m": "did", "n": n, "ok": true, "text": text})
+	told.emit({"m": "did", "n": n, "ok": true, "text": text, "made": picture.groups.keys().filter(func(g): return not before.has(g))})
 	tell()
 
 

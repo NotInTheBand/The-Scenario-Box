@@ -1,0 +1,417 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@lines.title",
+  "about": "@lines.about",
+  "minutes": 18,
+  "tried_with": [],
+  "needs": ["fog"],
+  "note": "Attack against defence, up to three against three. The attackers have six minutes for each line. Both sides get men when a line falls, so that a lost line isn't a lost battle. Strengths and times are guesses until somebody has played it.",
+  "map": {
+    "code": "D1-0C3T-R1H1W1-F-G",
+    "game": "0.1.261",
+    "works": {
+      "first_left": { "kind": "trench", "side": "west", "points": [[204, -130], [220, -80], [214, -26]], "facing": 90, "shape": "bays" },
+      "first_right": { "kind": "trench", "side": "west", "points": [[214, 18], [222, 70], [206, 125]], "facing": 90, "shape": "bays" },
+      "first_back": { "kind": "comm_trench", "side": "west", "points": [[170, 60], [212, 56]], "facing": 0, "shape": "zigzag" },
+      "first_wire_left": { "kind": "wire", "side": "west", "points": [[250, -140], [264, -80], [262, -30]] },
+      "first_wire_right": { "kind": "wire", "side": "west", "points": [[262, 24], [266, 75], [252, 135]] },
+      "first_nest": { "kind": "gun_nest", "side": "west", "at": [206, -96], "facing": 90 },
+      "third_left": { "kind": "trench", "side": "west", "points": [[-236, -60], [-226, -20], [-228, 8]], "facing": 90, "shape": "bays" },
+      "third_right": { "kind": "trench", "side": "west", "points": [[-230, 56], [-226, 90], [-238, 125]], "facing": 90, "shape": "bays" },
+      "third_nest": { "kind": "gun_nest", "side": "west", "at": [-246, 74], "facing": 90 }
+    },
+    "country": {
+      "towns": {
+        "middle": { "kind": "town", "at": [0, 0], "radius": 64, "name": "@place.kasr", "seed": 71 },
+        "battery": { "kind": "town", "at": [-320, 40], "radius": 40, "name": "@place.battery_hill", "seed": 72 }
+      },
+      "roads": {
+        "main_road": { "points": [[640, 20], [430, 10], [230, -6], [0, 0], [-170, 26], [-320, 40], [-640, 30]] },
+        "north_road": { "points": [[640, -280], [380, -260], [150, -220], [0, 0]] },
+        "south_road": { "points": [[640, 290], [380, 270], [150, 230], [0, 0]] }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "w1": {
+          "outline": [[296.4, -186.8], [326, -200], [362, -193.4], [370, -145], [360.4, -98.8], [330, -90], [290, -112]],
+          "density": 50
+        },
+        "w2": {
+          "outline": [[296.4, 103.2], [326, 90], [362, 96.6], [370, 145], [360.4, 191.2], [330, 200], [290, 178]],
+          "density": 50
+        },
+        "w3": {
+          "outline": [[70.4, -321.6], [118.5, -330], [177, -325.8], [190, -295], [174.4, -265.6], [125, -260], [60, -274]],
+          "density": 50
+        },
+        "w4": {
+          "outline": [[70.4, 278.4], [118.5, 270], [177, 274.2], [190, 305], [174.4, 334.4], [125, 340], [60, 326]],
+          "density": 50
+        },
+        "w5": {
+          "outline": [[-214.4, -149.2], [-188.5, -160], [-157, -154.6], [-150, -115], [-158.4, -77.2], [-185, -70], [-220, -88]],
+          "density": 50
+        },
+        "w6": {
+          "outline": [[-223.6, 110.8], [-194, 100], [-158, 105.4], [-150, 145], [-159.6, 182.8], [-190, 190], [-230, 172]],
+          "density": 50
+        }
+      },
+      "starts": { "west_start": { "at": [-450, 60], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } }
+    }
+  },
+  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },
+  "seats": {
+    "storm": {
+      "side": "east",
+      "name": "@lines.storm",
+      "kind": "@kind.job",
+      "about": "@lines.storm.about",
+      "troops": "@lines.storm.troops",
+      "wins": "@lines.a.wins",
+      "strong": "@lines.storm.strong",
+      "weak": "@lines.storm.weak",
+      "choices": {
+        "extra": {
+          "name": "@lines.extra",
+          "value": "storm_brings",
+          "of": { "medics": { "name": "@lines.extra.medics" }, "flankers": { "name": "@lines.extra.flankers" } }
+        }
+      }
+    },
+    "steel": {
+      "side": "east",
+      "name": "@lines.steel",
+      "kind": "@kind.job",
+      "about": "@lines.steel.about",
+      "troops": "@lines.steel.troops",
+      "wins": "@lines.a.wins",
+      "strong": "@lines.steel.strong",
+      "weak": "@lines.steel.weak",
+      "choices": {
+        "kind": {
+          "name": "@lines.kind",
+          "value": "steel_kind",
+          "of": { "mixed": { "name": "@lines.kind.mixed" }, "fighters": { "name": "@lines.kind.fighters" } }
+        }
+      }
+    },
+    "guns": {
+      "side": "east",
+      "name": "@lines.guns",
+      "kind": "@kind.job",
+      "about": "@lines.guns.about",
+      "troops": "@lines.guns.troops",
+      "wins": "@lines.a.wins",
+      "strong": "@lines.guns.strong",
+      "weak": "@lines.guns.weak",
+      "choices": {
+        "team": {
+          "name": "@lines.team",
+          "value": "guns_team",
+          "of": { "gun": { "name": "@lines.team.gun" }, "snipers": { "name": "@lines.team.snipers" } }
+        }
+      }
+    },
+    "warden": {
+      "side": "west",
+      "name": "@lines.warden",
+      "kind": "@kind.job",
+      "about": "@lines.warden.about",
+      "troops": "@lines.warden.troops",
+      "wins": "@lines.d.wins",
+      "strong": "@lines.warden.strong",
+      "weak": "@lines.warden.weak",
+      "choices": {
+        "wire": {
+          "name": "@lines.wire",
+          "value": "warden_kept",
+          "of": { "engineers": { "name": "@lines.wire.engineers" }, "medics": { "name": "@lines.wire.medics" } }
+        }
+      }
+    },
+    "nests": {
+      "side": "west",
+      "name": "@lines.nests",
+      "kind": "@kind.job",
+      "about": "@lines.nests.about",
+      "troops": "@lines.nests.troops",
+      "wins": "@lines.d.wins",
+      "strong": "@lines.nests.strong",
+      "weak": "@lines.nests.weak",
+      "choices": {
+        "heavy": {
+          "name": "@lines.heavy",
+          "value": "nests_heavy",
+          "of": { "mortar": { "name": "@lines.heavy.mortar" }, "rockets": { "name": "@lines.heavy.rockets" } }
+        }
+      }
+    },
+    "reserve": {
+      "side": "west",
+      "name": "@lines.reserve",
+      "kind": "@kind.job",
+      "about": "@lines.reserve.about",
+      "troops": "@lines.reserve.troops",
+      "wins": "@lines.d.wins",
+      "strong": "@lines.reserve.strong",
+      "weak": "@lines.reserve.weak",
+      "choices": {
+        "ready": {
+          "name": "@lines.ready",
+          "value": "reserve_ready",
+          "of": { "carrier": { "name": "@lines.ready.carrier" }, "squad": { "name": "@lines.ready.squad" } }
+        }
+      }
+    }
+  },
+  "values": {
+    "storm_brings": { "type": "word", "start": "medics", "of": ["medics", "flankers"] },
+    "steel_kind": { "type": "word", "start": "mixed", "of": ["mixed", "fighters"] },
+    "guns_team": { "type": "word", "start": "gun", "of": ["gun", "snipers"] },
+    "warden_kept": { "type": "word", "start": "engineers", "of": ["engineers", "medics"] },
+    "nests_heavy": { "type": "word", "start": "mortar", "of": ["mortar", "rockets"] },
+    "reserve_ready": { "type": "word", "start": "carrier", "of": ["carrier", "squad"] },
+    "shells": { "type": "switch", "start": false },
+    "smoke_now": { "type": "switch", "start": false },
+    "line": { "type": "number", "start": 1, "least": 1, "most": 4 }
+  },
+  "places": {
+    "line_1": { "at": [212, 0], "radius": 60 },
+    "line_2": { "at": [0, 0], "radius": 60 },
+    "line_3": { "at": [-290, 40], "radius": 65 },
+    "line_1_north": { "at": [206, -90], "radius": 25 },
+    "line_1_south": { "at": [204, 85], "radius": 25 },
+    "attack_camp": { "at": [450, 20], "radius": 40 },
+    "attack_north": { "at": [450, -230], "radius": 35 },
+    "attack_south": { "at": [450, 230], "radius": 35 },
+    "defence_camp": { "at": [-430, 50], "radius": 40 },
+    "battery_yard": { "at": [-260, 20], "radius": 30 },
+    "village_square": { "at": [-30, 20], "radius": 30 },
+    "smoke_1": { "at": [260, 0], "radius": 35 },
+    "smoke_2": { "at": [110, 0], "radius": 35 },
+    "smoke_3": { "at": [-190, 20], "radius": 35 }
+  },
+  "groups": {
+    "storm_1": { "side": "east", "units": ["stormers"], "at": "attack_camp", "seat": "storm" },
+    "storm_2": { "side": "east", "units": ["stormers"], "at": "attack_south", "seat": "storm" },
+    "storm_medics": {
+      "side": "east",
+      "units": ["medic", "medic"],
+      "at": "attack_camp",
+      "seat": "storm",
+      "with": { "storm_brings": "medics" }
+    },
+    "storm_flankers": { "side": "east", "units": ["recon"], "at": "attack_north", "seat": "storm", "with": { "storm_brings": "flankers" } },
+    "steel_tank": { "side": "east", "units": ["tank"], "at": "attack_camp", "seat": "steel", "with": { "steel_kind": "mixed" } },
+    "steel_carrier": { "side": "east", "units": ["apc"], "at": "attack_south", "seat": "steel", "with": { "steel_kind": "mixed" } },
+    "steel_fighters": {
+      "side": "east",
+      "units": ["ifv", "ifv"],
+      "at": "attack_camp",
+      "seat": "steel",
+      "with": { "steel_kind": "fighters" }
+    },
+    "gun_engineers": { "side": "east", "units": ["engineers"], "at": "attack_north", "seat": "guns" },
+    "gun_mortar": { "side": "east", "units": ["mortar"], "at": "attack_camp", "seat": "guns" },
+    "gun_mg": { "side": "east", "units": ["mg"], "at": "attack_camp", "seat": "guns", "with": { "guns_team": "gun" } },
+    "gun_snipers": { "side": "east", "units": ["snipers"], "at": "attack_north", "seat": "guns", "with": { "guns_team": "snipers" } },
+    "storm_3": { "side": "east", "units": ["stormers", "rifles"], "at": "attack_camp", "seat": "storm", "waits": true },
+    "steel_3": { "side": "east", "units": ["ifv"], "at": "attack_camp", "seat": "steel", "waits": true },
+    "gun_3": { "side": "east", "units": ["at"], "at": "attack_camp", "seat": "guns", "waits": true },
+    "storm_4": { "side": "east", "units": ["stormers", "rifles"], "at": "line_1", "seat": "storm", "waits": true },
+    "steel_4": { "side": "east", "units": ["tank"], "at": "attack_camp", "seat": "steel", "waits": true },
+    "gun_4": { "side": "east", "units": ["mg"], "at": "line_1", "seat": "guns", "waits": true },
+    "warden_1": { "side": "west", "units": ["rifles"], "at": "line_1_south", "seat": "warden" },
+    "warden_2": { "side": "west", "units": ["rifles"], "at": "line_1_north", "seat": "warden" },
+    "warden_engineers": {
+      "side": "west",
+      "units": ["engineers"],
+      "at": "village_square",
+      "seat": "warden",
+      "with": { "warden_kept": "engineers" }
+    },
+    "warden_medics": {
+      "side": "west",
+      "units": ["medic", "medic"],
+      "at": "line_1_south",
+      "seat": "warden",
+      "with": { "warden_kept": "medics" }
+    },
+    "nest_1": { "side": "west", "units": ["mg"], "at": "line_1_north", "seat": "nests" },
+    "nest_2": { "side": "west", "units": ["mg"], "at": "village_square", "seat": "nests" },
+    "nest_rockets": { "side": "west", "units": ["at"], "at": "line_1_south", "seat": "nests" },
+    "nest_mortar": { "side": "west", "units": ["mortar"], "at": "battery_yard", "seat": "nests", "with": { "nests_heavy": "mortar" } },
+    "nest_rockets_2": { "side": "west", "units": ["at"], "at": "village_square", "seat": "nests", "with": { "nests_heavy": "rockets" } },
+    "reserve_vehicle": { "side": "west", "units": ["ifv"], "at": "battery_yard", "seat": "reserve" },
+    "reserve_men": { "side": "west", "units": ["rifles"], "at": "village_square", "seat": "reserve" },
+    "reserve_carrier": { "side": "west", "units": ["apc"], "at": "battery_yard", "seat": "reserve", "with": { "reserve_ready": "carrier" } },
+    "reserve_more": {
+      "side": "west",
+      "units": ["rifles:6"],
+      "at": "battery_yard",
+      "seat": "reserve",
+      "with": { "reserve_ready": "squad" }
+    },
+    "warden_3": { "side": "west", "units": ["rifles"], "at": "battery_yard", "seat": "warden", "waits": true },
+    "nest_3": { "side": "west", "units": ["mg"], "at": "battery_yard", "seat": "nests", "waits": true },
+    "reserve_3": { "side": "west", "units": ["rifles:6"], "at": "defence_camp", "seat": "reserve", "waits": true },
+    "warden_4": { "side": "west", "units": ["rifles"], "at": "defence_camp", "seat": "warden", "waits": true },
+    "nest_4": { "side": "west", "units": ["at"], "at": "defence_camp", "seat": "nests", "waits": true },
+    "reserve_4": { "side": "west", "units": ["ifv"], "at": "defence_camp", "seat": "reserve", "waits": true }
+  },
+  "goals": {
+    "take_1": { "do": "story", "side": "east", "text": "@lines.g1" },
+    "take_2": { "do": "story", "side": "east", "after": "take_1", "text": "@lines.g2" },
+    "take_3": { "do": "story", "side": "east", "after": "take_2", "text": "@lines.g3" },
+    "keep": { "do": "story", "side": "west", "text": "@lines.g.keep" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "guns_1": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@lines.ask",
+        "within": "0:20",
+        "asked": "guns",
+        "choices": [
+          { "say": "@lines.ask.shells", "set": { "shells": true } },
+          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
+        ]
+      },
+      "lines": [{ "who": "sand", "say": "@lines.a1", "by": "radio" }]
+    },
+    "guns_2": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@lines.ask",
+        "within": "0:20",
+        "asked": "guns",
+        "choices": [
+          { "say": "@lines.ask.shells", "set": { "shells": true } },
+          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
+        ]
+      },
+      "lines": [{ "who": "sand", "say": "@lines.a2", "by": "radio" }]
+    },
+    "guns_3": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@lines.ask",
+        "within": "0:20",
+        "asked": "guns",
+        "choices": [
+          { "say": "@lines.ask.shells", "set": { "shells": true } },
+          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
+        ]
+      },
+      "lines": [{ "who": "sand", "say": "@lines.a3", "by": "radio" }]
+    },
+    "west_1": {
+      "kind": "story",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.d1", "by": "radio" }, { "who": "holt", "say": "@lines.d2", "by": "radio" }]
+    },
+    "west_2": { "kind": "story", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.d3", "by": "radio" }] },
+    "west_3": { "kind": "story", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.d4", "by": "radio" }] },
+    "east_minute": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.min.a", "by": "shout" }] },
+    "west_minute": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.min.d", "by": "shout" }] }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:01" },
+      "do": [
+        { "card": "@lines.title", "sub": "@lines.time", "to": "everyone" },
+        { "mark": "@lines.m1", "place": "line_1", "ink": "black", "to": "everyone" },
+        { "mark": "@lines.m2", "place": "line_2", "ink": "black", "to": "everyone" },
+        { "mark": "@lines.m3", "place": "line_3", "ink": "black", "to": "everyone" },
+        { "talk": "west_1", "meanwhile": true },
+        { "talk": "guns_1" },
+        { "use": "battery", "at": "line_1", "before": "smoke_1" }
+      ]
+    },
+    "line_1_falls": {
+      "when": { "all": [{ "holds": "line_1", "side": "east" }, { "value": "line", "equals": 1 }] },
+      "stays_true": "0:12",
+      "do": [
+        { "set": "line", "to": 2 },
+        { "finish": "take_1" },
+        { "card": "@lines.f1", "sub": "@lines.six", "to": "everyone" },
+        { "send": "storm_3" },
+        { "send": "steel_3" },
+        { "send": "gun_3" },
+        { "send": "warden_3" },
+        { "send": "nest_3" },
+        { "send": "reserve_3" },
+        { "talk": "west_2", "meanwhile": true },
+        { "talk": "guns_2" },
+        { "use": "battery", "at": "line_2", "before": "smoke_2" }
+      ]
+    },
+    "line_2_falls": {
+      "when": { "all": [{ "holds": "line_2", "side": "east" }, { "value": "line", "equals": 2 }] },
+      "stays_true": "0:12",
+      "do": [
+        { "set": "line", "to": 3 },
+        { "finish": "take_2" },
+        { "card": "@lines.f2", "sub": "@lines.six", "to": "everyone" },
+        { "send": "storm_4" },
+        { "send": "steel_4" },
+        { "send": "gun_4" },
+        { "send": "warden_4" },
+        { "send": "nest_4" },
+        { "send": "reserve_4" },
+        { "talk": "west_3", "meanwhile": true },
+        { "talk": "guns_3" },
+        { "use": "battery", "at": "line_3", "before": "smoke_3" }
+      ]
+    },
+    "line_3_falls": {
+      "when": { "all": [{ "holds": "line_3", "side": "east" }, { "value": "line", "equals": 3 }] },
+      "stays_true": "0:12",
+      "do": [{ "set": "line", "to": 4 }, { "finish": "take_3" }, { "end": "won", "side": "east", "why": "@lines.taken" }]
+    },
+    "minute_1": {
+      "when": { "all": [{ "after": "5:00", "since": "opening" }, { "value": "line", "equals": 1 }] },
+      "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
+    },
+    "too_late_1": {
+      "when": { "all": [{ "after": "6:00", "since": "opening" }, { "value": "line", "equals": 1 }] },
+      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late1" }]
+    },
+    "minute_2": {
+      "when": { "all": [{ "after": "5:00", "since": "line_1_falls" }, { "value": "line", "equals": 2 }] },
+      "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
+    },
+    "too_late_2": {
+      "when": { "all": [{ "after": "6:00", "since": "line_1_falls" }, { "value": "line", "equals": 2 }] },
+      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late2" }]
+    },
+    "minute_3": {
+      "when": { "all": [{ "after": "5:00", "since": "line_2_falls" }, { "value": "line", "equals": 3 }] },
+      "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
+    },
+    "too_late_3": {
+      "when": { "all": [{ "after": "6:00", "since": "line_2_falls" }, { "value": "line", "equals": 3 }] },
+      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late3" }]
+    }
+  },
+  "own_steps": {
+    "battery": {
+      "blanks": { "at": "place", "before": "place" },
+      "do": [
+        { "wait": "0:10" },
+        {
+          "if": { "value": "shells" },
+          "then": [{ "set": "shells", "to": false }, { "fire": "$at", "size": "medium", "for": "0:25" }],
+          "else": [{ "set": "smoke_now", "to": false }, { "smoke": "$before", "for": "0:40" }]
+        }
+      ]
+    }
+  }
+}

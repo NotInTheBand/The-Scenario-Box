@@ -9,8 +9,8 @@ You host a scenario and lead your team. Press **F7**, and you look down on the s
 Start any scenario alone. Nobody is watching, and nearly everything can be taken back.
 
 1. Press **F7**. Another key can be chosen in the Box's options. If one of your mods already uses F7, the Box takes a free one and says which.
-2. Click a unit in the list on the left, then click the ground. There they are.
-3. Click them, then **right click** where they should go. Right click an enemy and they attack.
+2. Click a unit in the list on the left, then click the ground. There they are, and they're already chosen.
+3. **Right click** where they should go. Right click an enemy and they attack.
 4. Press **Ctrl+Z** if you don't like it.
 5. Press **F7** and lead your team again.
 
@@ -22,15 +22,20 @@ That's most of it. **F1** shows all keys.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
-- **When something should happen by itself**, use a trigger. Click a unit and choose one of the ready ones, such as "when they see an enemy, fall back".
+- **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.
+- **Tell the players something** under **Story**: as a big title, or by radio with the name of whoever speaks.
 - **Pause** stops the battle, but only while you play alone.
 - **What can't be taken back** says so first: shells, explosions, and whatever the battle has done since.
+
+## With two monitors
+
+Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. At first it also shows enemies whom your team doesn't see. Switch that off if you want to play fair.
 
 ## With others
 
 - **Everybody knows before the match.** The lobby shows that this host may use Gods Eye View and what they may do with it. While you're up there, the others see a small sign.
 - **A maker can limit it.** Some scenarios allow only messages, or nothing at all.
-- **In a normal skirmish** it only works if everybody in the lobby has said yes to it. Our mod manager asks them. Without the manager it stays off there.
+- **In a normal skirmish** it works at once when you play alone. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
 - **At the end** the closing screen lists what you changed, for everybody. Nobody has to wonder whether it was the battle or you.
 
 ## Being a good host
@@ -48,6 +53,8 @@ That's most of it. **F1** shows all keys.
 Was it a good evening? Choose **Keep as a scenario**. It lands on the Scenarios page under your own, and you can change it in the editor like any other. Two ways:
 
 - **From the start:** the scenario begins as always, and everything you brought in comes at the same minute as this time. The closing screen offers this one.
-- **From this moment:** a battle that begins with everybody where they stand now.
+- **From this moment:** a battle that begins with everybody where they stand now. Triggers that are still waiting go on with the time they have left.
+
+A normal skirmish can be kept, too. It becomes a scenario with one goal, defeat the other side. If it ran on one of the game's own maps, choose a map in the editor before you play it.
 
 The scenario you played stays as it was. If something can't be taken along, the Box names it.

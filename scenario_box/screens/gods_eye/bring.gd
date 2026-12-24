@@ -137,13 +137,14 @@ func _build() -> void:
 		if not u in first and all.has(u):
 			first.append(u)
 	_group("eye.bring.first", first.map(func(u: String) -> Dictionary: return all[u]))
+	_group("eye.bring.men", all.values().filter(func(c: Dictionary) -> bool: return not c.own and not c.vehicle))
+	_group("eye.bring.vehicles", all.values().filter(func(c: Dictionary) -> bool: return not c.own and c.vehicle))
+	_group("eye.bring.own", all.values().filter(func(c: Dictionary) -> bool: return c.own))
 	if not kit.sets().is_empty():
+		_list.add_child(look.gap(6))
 		_list.add_child(look.group(look.say("eye.bring.sets")))
 		for one in kit.sets():
 			_add_set(one)
-	_group("eye.bring.own", all.values().filter(func(c: Dictionary) -> bool: return c.own))
-	_group("eye.bring.men", all.values().filter(func(c: Dictionary) -> bool: return not c.own and not c.vehicle))
-	_group("eye.bring.vehicles", all.values().filter(func(c: Dictionary) -> bool: return not c.own and c.vehicle))
 
 
 func _group(title: String, cards: Array) -> void:

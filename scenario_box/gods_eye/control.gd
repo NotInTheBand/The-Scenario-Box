@@ -47,9 +47,9 @@ func begin() -> void:
 	_ai = {}
 	_side = {}
 	_by_hand = {}
-	_taken = {}
 	_fell = {}
 	_watch = 0.0
+	_taken = {}
 	_clock = 0.0
 	_look = 0.0
 

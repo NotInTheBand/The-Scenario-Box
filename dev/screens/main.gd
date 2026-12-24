@@ -681,7 +681,7 @@ func _options() -> void:
 	await _key(KEY_RIGHT)
 	_check("strong contrast", settings.value("contrast") and screens.look.INK == Color.WHITE)
 	await _shot("21-options-large")
-	_check("the sheet stays in the window", Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(sheet._middle.get_child(0).get_global_rect()))
+	_check("the sheet stays in the window, with room around it", sheet._middle.get_child(0).size.y <= screens.get_viewport().get_visible_rect().size.y - 80.0 and Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(sheet._middle.get_child(0).get_global_rect()))
 	await _key(KEY_DOWN)
 	await _key(KEY_RIGHT)
 	_check("less motion", settings.value("calm") and screens.look.calm)

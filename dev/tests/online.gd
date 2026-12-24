@@ -552,6 +552,22 @@ func test_eye_asked_in_the_battle() -> void:
 	is_true(told_why(h) == "", "it stays for the next round, as in the lobby")
 
 
+func test_eye_only_from_above() -> void:
+	var all_ := ridge(["Oskar"]); var h: Computer = all_[0]; var o: Computer = all_[1]
+	h.room.want_eye(["units"]); pass_time(1.0)
+	var me: int = h.room.view().people.filter(func(p): return p.me)[0].number
+	h.room.cast_do({"do": "give", "number": me, "seat": ""}); pass_time(3.0)
+	is_true(h.room.seat_of(HOST) == "" and o.room.seat_of(HOST) == "", "the host has no role, and stays without")
+	is_true(not h.room.view().advice.any(func(a): return a[0] == "together.advice.no_seat"), "which is meant so")
+	o.room.sit("commander"); o.room.set_ready(true, true); pass_time(2.0)
+	is_true(h.room.seat_of(2) == "commander", "so their role is free for others: %s" % [h.room.seat_of(2)])
+	h.room.start(); pass_time(1.0)
+	is_true(h.said.back().m == "play_host" and h.said.back().seat == "" and told_why(h) == "", "it begins so")
+	h.room.match_over(); o.room.match_over(); pass_time(4.0)
+	h.room.cast_do({"do": "keep", "number": me, "on": false}); pass_time(3.0)
+	is_true(h.room.seat_of(HOST) != "", "and a role again if they like")
+
+
 func test_eye_from_the_start_and_odd_marks() -> void:
 	var h := computer(HOST, "Host"); h.room.open("res://dev/tests/night_bridge", "bridge", "everyone", true); come_in(h, "Ana"); pass_time(0.6)
 	is_true(h.room.view().eye.on.size() == 5, "opened with it")

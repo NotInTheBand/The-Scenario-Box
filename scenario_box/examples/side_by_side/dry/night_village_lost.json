@@ -1,0 +1,12 @@
+{
+  "scenario": "until_morning",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "9:00",
+  "then": [
+    { "at": "1:50", "put": "east_1", "place": "village" },
+    { "at": "1:55", "kill": "varga_medics" },
+    { "at": "1:55", "kill": "dunn_mortar" }
+  ],
+  "expect": { "ending": "lost", "ran": ["village_lost"], "within": "5:00" }
+}

@@ -1,0 +1,14 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "2:00",
+  "chosen": { "fourth": "carrier", "team": "rockets", "support": "mortar" },
+  "then": [
+    { "at": "0:20", "put": "truck_1", "place": "north" },
+    { "at": "0:40", "kill": "truck_1" },
+    { "at": "0:50", "kill": "truck_2" },
+    { "at": "0:50", "kill": "truck_3" }
+  ],
+  "expect": { "ending": "lost", "ran": ["truck_1_is_lost", "no_trucks_left"], "within": "2:00" }
+}

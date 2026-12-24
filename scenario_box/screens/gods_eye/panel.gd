@@ -317,6 +317,9 @@ func hear(message: Dictionary) -> void:
 			hand.hear(message)
 		"did":
 			_tell_did(message)
+		"note":
+			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
+			_tell_did({"ok": false, "text": message.get("text", "")})
 
 
 # What is held gets the word of the part that places things: whether there is room, and why not. The view colours it.

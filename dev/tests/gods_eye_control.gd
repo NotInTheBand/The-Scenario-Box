@@ -254,7 +254,8 @@ func test_ai_for_a_side() -> void:
 	same([b.owners.a, b.owners.c, b.owners.theirs, b.owners.told], ["ai", "story", "player", "story"], "only who may be led and has nothing from the host")
 	pass_time(2)
 	same(b.aims.get("a"), [300.0, 0.0], "to a goal")
-	same(c.about("a").ai_by, "side", "says why")
+	same([c.about("a").ai_by, c.about("a").aim], ["side", [300.0, 0.0]], "says why")
+	check(c.about("a").why.ends_with("goes for: x"), c.about("a").why)
 	mode.battle.s.groups["eye_group_1"] = {"side": "west", "units": ["rifles"], "at": [0, 0]}
 	b.e._m.groups["eye_group_1"] = {"is": "here", "owner": "story", "place": "", "order": 0, "went": "", "aim": ""}
 	b.at["eye_group_1"] = [0, 0]

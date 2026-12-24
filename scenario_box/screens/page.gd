@@ -624,8 +624,15 @@ func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
 func _version_line(entry: Dictionary) -> Control:
 	var by: String = look.plain(entry.get("by", ""), 60)
 	var version: String = look.plain(entry.get("version", ""), 24)
-	var line: HBoxContainer = look.row(12)
-	line.add_child(look.label(look.say("version.by" if by != "" and version != "" else "version.only" if version != "" else "version.only_by", {version = version, name = by}), 14, look.FAINT, 480))
+	# In large text or another language, the button goes below, and a long name gives way.
+	var line := HFlowContainer.new()
+	line.add_theme_constant_override("h_separation", 12)
+	line.add_theme_constant_override("v_separation", 4)
+	var words: Label = look.label(look.say("version.by" if by != "" and version != "" else "version.only" if version != "" else "version.only_by", {version = version, name = by}), 14, look.FAINT, 480)
+	words.custom_minimum_size.x = minf(ceilf(look.font(480).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x) + 1.0, 440.0)
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL if int(entry.get("page", 0)) <= 0 else Control.SIZE_FILL
+	line.add_child(words)
 	if int(entry.get("page", 0)) > 0:
 		var copy := Button.new()
 		copy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

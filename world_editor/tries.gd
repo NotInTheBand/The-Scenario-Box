@@ -1,6 +1,6 @@
 extends RefCounted
 ## Goes through the program as a maker does, checks what comes out and takes pictures. It isn't in the download.
-## docs/world-editor.md says how to start it. It needs --home and --own, so that it never touches anybody's missions.
+## dev/world_editor.py starts it. It needs --home and --own, so that it never touches anybody's missions.
 
 var main: Node
 var w: CanvasLayer                   # the editor's window

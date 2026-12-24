@@ -137,7 +137,7 @@ func let_out(men: Array) -> Array:
 func let_strangers_out(units: Array) -> void:
 	for v in field.there(units):
 		if not field.is_man(v) and is_instance_valid(v.bay):
-			var stay: Array = (Array(v.bay.inside) + Array(v.bay.on_top)).filter(func(m): return is_instance_valid(m) and not m in units and m.has_meta(&"scenario_group"))
+			var stay: Array = field.riders(v).filter(func(m): return not m in units and m.has_meta(&"scenario_group"))
 			var places := {}
 			for m in let_out(stay):
 				places[m] = [v.global_position + Vector3.RIGHT.rotated(Vector3.UP, places.size() * 0.8) * 5.0, facing(v)]

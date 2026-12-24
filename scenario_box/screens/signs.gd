@@ -119,6 +119,8 @@ func _process(seconds: float) -> void:
 				var free := get_viewport().get_visible_rect()
 				var half: Vector2 = s.sign.get_combined_minimum_size() * 0.5
 				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size).grow_individual(-half.x, -half.y, -half.x, -half.y)
+				# Words wider than the window: they stay in its middle.
+				free = Rect2(free.get_center() - free.size.max(Vector2.ZERO) * 0.5, free.size.max(Vector2.ZERO))
 				if behind or not free.has_point(there):
 					there = _at_edge(camera.global_transform.affine_inverse() * s.at, there, behind, free)
 					s.sign.points = there - free.get_center()

@@ -692,7 +692,10 @@ func _place(n: String) -> Vector2:
 
 
 func _title(n: String) -> String:
-	return _text(mode.battle.scenario().groups.get(n, {}).get("name", n))
+	var group: Dictionary = mode.battle.scenario().groups.get(n, {})
+	if group.has("name") or mode.units == null or group.get("units", []).is_empty():
+		return _text(group.get("name", n))
+	return mode.units.title(group.units)
 
 
 func _text(what) -> String:

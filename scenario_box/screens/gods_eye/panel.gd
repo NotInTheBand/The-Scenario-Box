@@ -599,7 +599,8 @@ func find() -> void:
 func step_back() -> void:
 	# Whoever is just pulling something wants only that to stop.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		return said.emit({"m": "drop"})
+		said.emit({"m": "drop"})
+		return
 	if _help != null:
 		show_help()
 	elif _is_writing() or get_viewport().gui_get_focus_owner() != null:

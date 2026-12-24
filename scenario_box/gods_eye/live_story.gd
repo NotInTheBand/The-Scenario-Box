@@ -502,7 +502,8 @@ func _units_of(group: Dictionary) -> String:
 
 
 func _in_words(steps: Array) -> String:
-	return _tell.event({"do": steps}).then.left(100)
+	var said: String = _tell.event({"do": steps}).then.left(100)
+	return said.left(1).to_upper() + said.substr(1)
 
 
 func _next_name(kind := "group") -> String:

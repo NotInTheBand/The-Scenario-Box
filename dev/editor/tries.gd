@@ -46,6 +46,7 @@ func run(part := "") -> void:
 	await _assistant()
 	await _letterbox_troubles()
 	await _another_map()
+	await _names_apart()
 	if part == "":
 		await _second_half()
 
@@ -1060,6 +1061,66 @@ func _another_map() -> void:
 	await t._wait(0.2)
 	ok("and goes back when it is moved away", w._title.get_global_rect().is_equal_approx(before))
 	w.in_the_way = Callable()
+	w.files.drop_kept()
+
+
+# No name on the map lies on another one, or on the sign of a group.
+func _names_apart() -> void:
+	print("--- names on the map keep apart")
+	w.work_on(w.files.fresh("Crowded"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	edits.begin("Crowd")
+	var ids := []
+	for at in [[0, 0], [30, 10], [60, -5], [80, 25], [-25, 30]]:
+		ids.append(edits.add("groups", {"side": "west", "units": ["rifles:8"], "name": "A long name %d" % ids.size(), "at": at}))
+	edits.add("places", {"name": "The crossing", "at": [10, 5], "radius": 30})
+	edits.add("places", {"name": "The far bank", "at": [20, 0], "radius": 30})
+	edits.finish()
+	await look(20, 10, 1.0)
+	await t._wait(0.3)
+	var apart := func() -> bool:
+		var all: Array = w.view._written
+		for i in all.size():
+			for k in i:
+				if all[i][1].intersects(all[k][1]):
+					print("  ", all[i], " lies on ", all[k])
+					return false
+		return true
+	var told := func() -> Array: return w.view._written.map(func(x: Array) -> String: return x[2])
+	ok("every group has its name", ids.all(func(id: String) -> bool: return id in told.call()))
+	ok("and none lies on another", apart.call())
+	await t.shot("78-names-apart")
+	edits.begin("More")
+	for i in 60:
+		ids.append(edits.add("groups", {"side": "east", "units": ["rifles:8"], "name": "Another name %d" % i, "at": [i % 10 * 12 - 50, i / 10 * 12 - 30]}))
+	edits.finish()
+	await t._wait(0.3)
+	ok("with too many, some wait", apart.call() and not ids.all(func(id: String) -> bool: return id in told.call()))
+	var hidden: String = ids.filter(func(id: String) -> bool: return not id in told.call())[0]
+	desk.choose([hidden])
+	await t._wait(0.3)
+	ok("but the chosen one has its name", hidden in told.call())
+	desk.choose([])
+	edits.undo()
+	edits.undo()
+	edits.begin("Many")
+	for i in 400:
+		edits.add("groups", {"side": "west", "units": ["rifles:8"], "name": "Group with a name %d" % i, "at": [i % 25 * 40 - 480, i / 25 * 40 - 300]})
+	edits.finish()
+	w.view.fit(w.view.whole(), 24.0)
+	await t._wait(0.5)
+	var took := [0.0]
+	w.view._words.draw.disconnect(w.view._draw_words)
+	w.view._words.draw.connect(func() -> void:
+		var from := Time.get_ticks_usec()
+		w.view._draw_words()
+		took[0] = (Time.get_ticks_usec() - from) / 1000.0)
+	w.view.refresh()
+	await t._wait(0.3)
+	print("  the names of 400 groups: %.1f ms, %d of them written" % [took[0], w.view._written.size()])
 	w.files.drop_kept()
 
 

@@ -24,7 +24,8 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `scenario_box/`: the mod, exactly as players will copy it into `mods`. Its README has the planned layout and says which part may use which. Keep the story engine free of anything from Defilade, and everything that touches Defilade in `game/`.
 - `dev/`: tries and tools that players don't get. `words_page.py` makes `docs/words.md` from `scenario_box/format/words.json`, the one list of conditions, steps, goals and orders. After every change to that list run `script_examples.gd` (in Godot), then `words_page.py`, then `assistant_guide.py`, which makes `scenario_box/assistant-guide.md` from `dev/guide.md`, the list and `dev/recipes/`. Change the guide in `dev/guide.md`, and its page about maps in `dev/guide-maps.md`. `dev/screens` shows and tries every screen without the game: `godot --path dev/screens`.
 - `scenario_box/assistant/`: lets Claude work on the mission that is open in the editor. Read `docs/assistant.md` before changing it. `tools.json`, `tools.gd` and `letterbox.md` have to say the same. After a change to `claude_helper/server.js`, run `node dev/tests/helper.js`. After a new word or field in a scenario, look whether `edit/mentions.gd` knows what it names. `_four_wishes` in `dev/editor/tries.gd` builds the mission this was made for, wish by wish.
-- `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. `pack.py` makes the download in `build/`.
+- `pack.py`: makes the downloads in `build/`: the mod and the Claude helper. The same files give the same zip on every computer. `README-players.txt` becomes `README.txt` in it and has to name the version.
+- `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. Its own `pack.py` makes the download, and the one in the main folder calls it.
 - `docs/`: what several parts have to agree on. `building.md` goes through the editor as a maker does and marks where they still get stuck. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
 - `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Their maps aren't chosen yet, and nobody has played them. After a change, run the checker and every file in `dry/`.
@@ -47,7 +48,11 @@ godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a
 
 `dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
 
-Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
+Before pushing, run `python3 dev/check.py` with Godot 4.7.1: every test, the check and dry runs of every pack, the screens, the editor and the download, several at a time (about 5 minutes on 4 cores). `--quick` leaves out the slow ones (about a minute), `--only story` runs one, `--list` names them. GitHub runs the same for every pull request, the quick part on Windows, too (`.github/workflows/check.yml`).
+
+- A new file in `dev/tests/` and a new pack are found by themselves. What isn't a test but lies there goes into the exception for `pace` in `check.py`.
+- A `SCRIPT ERROR` in the output counts as a failure, whatever the test says.
+- `dev/tests/speed.gd` and `speed_start.gd` have limits in milliseconds, fitted to the computer by `pace.gd`. They notice when something gets slower. They don't say that it's fast enough in the game, which nobody has measured. Raise a limit only with a reason in the commit. The engine crept from 0.21 to 0.30 ms over ten changes in December 2026, because the old limit failed on slow computers anyway and nobody looked.
 
 What to know before changing them:
 
@@ -62,7 +67,7 @@ What to know before changing them:
 - `_all_under` gives the groups of a list or a side, `_all_in` only those of a list. A field that takes both has the kind `group_or_side`, and `lists` in `words.json`.
 - Posts are worked out once a lap in `_posts`, not by events. A ready-made step comes into a scenario through `ready_steps` in the reader, only if it is used.
 - What only a watching game layer can tell (`notices`, `shot_at`, `captured`, `where`) gives `null` without one, and the condition counts as not met. `_cause` works out `$it`, `$seen` and `$seen_at` once, when an event begins. A step may get a point `[x, z]` where it wants a place: send it with `_put_place`.
-- `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The budget is 0.1 ms a tick on average.
+- `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The aim is 0.1 ms a tick on average on a player's PC.
 - A word that isn't built yet has `"soon": true` in `words.json`: the checker refuses it and the guide keeps quiet about it. Take that away in the pull request that builds it. How an entry is written is in `docs/word-list.md`, and `dev/tests/words.gd` tests that each is explained in full.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.

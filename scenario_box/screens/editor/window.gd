@@ -18,6 +18,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "goals", "values", "seats"]],
+		["group.around", ["briefing", "endings"]],
 		["group.made", ["unit_types"]],
 	],
 }
@@ -60,7 +61,8 @@ const SAID_HERE := {
 	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
 }
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups"}
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups",
+	"briefing": "briefing", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -975,7 +977,7 @@ func _layer_row(which: String) -> Control:
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(name)
-	var count: int = desk.ids(which).size()
+	var count: int = desk.ids(which).size() if which != "briefing" else mission.briefing().size()
 	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
 	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
 	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1154,12 +1156,14 @@ func _fill_list() -> void:
 	var all: Array = []
 	if wanted == "":
 		all = desk.ids(desk.layer)
-		if desk.work == "mission" and not desk.layer in mission.ON_MAP:
+		if desk.work == "mission" and not desk.layer in mission.ON_MAP and desk.layer != "briefing":
 			var new_one: Button = parts.button(_say("new." + desk.layer), new_entry.bind(desk.layer), "plus")
 			new_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
 			_list.add_child(new_one)
 	elif desk.work == "mission":
 		all = _found_in_mission(wanted)
+		if _says(mission.briefing(), wanted, 0):
+			_list.add_child(parts.button(_say("layer.briefing"), desk.take_layer.bind("briefing")))
 	else:
 		for which in desk.ORDER:
 			all.append_array(desk.ids(which).filter(func(id: String) -> bool: return desk.title_of(id).to_lower().contains(wanted) or id.contains(wanted)))
@@ -1168,7 +1172,7 @@ func _fill_list() -> void:
 		return
 	for id in all.slice(0, MOST_ROWS):
 		_list.add_child(_thing_row(id))
-	if all.is_empty():
+	if all.is_empty() and desk.layer != "briefing":
 		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else ("list.empty_story" if desk.has_sheet(desk.layer) or desk.layer == "people" else "list.empty")), 4, 13, look.FAINT), 8, 6))
 	elif all.size() > MOST_ROWS:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
@@ -1315,6 +1319,9 @@ func new_entry(row: String) -> void:
 			var sides: Array = mission.led_by_players()
 			made = {"name": _say("new.seat_name"), "side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
 			called = made.name
+		"endings":
+			made = {"result": "won", "title": _say("new.ending_name")}
+			called = made.title
 		"posts": made = {"name": _say("new.post_name"), "side": desk.side, "held_by": []}
 	var id: String = mission.add(mission.PARTS[row][0], made, called)
 	if id == "":
@@ -1455,13 +1462,17 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 # --- Quick ways to a trigger ---------------------------------------------------------------------
 
 ## What a blank can also take inside the open trigger: whoever set it off, who was noticed, and the blanks of an own step.
-func blanks_for(kind: String) -> Array:
+## Names for several groups are among them where this `field` of a word can ask about all of them at once.
+func blanks_for(kind: String, field := "", about := {}) -> Array:
 	if desk.chosen.size() != 1:
 		return []
 	var e: Variant = mission.entry(desk.chosen[0])
 	if e == null:
 		return []
 	var out := []
+	if field != "" and field in about.get("lists", []):
+		for n in mission.lists():
+			out.append([n, mission.readable(n), _say("lists.one"), "", "whole"])
 	if mission.part_of(desk.chosen[0]) == "own_steps":
 		for n in e.blanks if e.get("blanks") is Dictionary else {}:
 			if str(e.blanks[n]) == kind or kind in ["who", "groups"] and str(e.blanks[n]) == "group" or kind == "anything":
@@ -1529,7 +1540,7 @@ func show_used(id: String) -> void:
 	var seen := {}
 	for one in all:
 		seen[one.id] = true
-	ask_people(_say("used.title", {"what": desk.title_of(id)}), "\n".join(seen.keys().slice(0, 12).map(func(one: String) -> String: return desk.kind_name(mission.part_of(one), "") + ": " + desk.title_of(one))), [[_say("close"), Callable()]])
+	ask_people(_say("used.title", {"what": desk.title_of(id)}), "\n".join(seen.keys().slice(0, 12).map(func(one: String) -> String: return desk.kind_name(mission.part_of(one), "") + ": " + desk.title_of(one) if mission.part_of(one) != "" else (_say("layer.briefing") if one == "briefing" else _say("lists.title")))), [[_say("close"), Callable()]])
 
 
 ## Deletes what is chosen. If triggers or others name it, that is said first, because they will have a gap afterwards.

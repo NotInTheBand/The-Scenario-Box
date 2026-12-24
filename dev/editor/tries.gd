@@ -48,6 +48,7 @@ func run(part := "") -> void:
 	await _unit_types()
 	await _posts_and_orders()
 	await _dry_run()
+	await _rest_of_the_format()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -2035,7 +2036,7 @@ func _many_triggers() -> void:
 func _strange_mission() -> void:
 	var before := JSON.stringify(edits.scenario)
 	var bad := [null, true, 7, "x", [], {}, [[]], [null, 3], {"a": null}, "[b]bold[/b]\n\u202e", {"all": [{"any": 3}]}, {"not": {"not": {"not": null}}}]
-	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "seats", "posts", "unit_types"]:
+	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "seats", "posts", "unit_types", "endings", "lists"]:
 		var made := {}
 		for i in bad.size():
 			made["bad_%d" % i] = bad[i]
@@ -2043,9 +2044,17 @@ func _strange_mission() -> void:
 				"repeat": bad[i], "start": bad[i], "type": bad[i], "order": bad[i], "note": bad[i], "path": bad[i] if i % 2 == 1 else null, "text": bad[i], "seat": bad[i], "stays_true": bad[i], "blanks": bad[i], "kind": bad[i], "then_ask": bad[i],
 				"about": bad[i], "with": bad[i], "choices": {"one": bad[i], "two": {"value": "one_0", "name": bad[i], "of": bad[i]}, "three": {"value": "one_1", "of": {"a": bad[i]}}}, "if_empty": bad[i], "person": bad[i],
 				"held_by": bad[i], "leads": bad[i], "takes": bad[i], "while_vacant": bad[i], "from": "rifles" if i % 2 == 0 else bad[i], "men": bad[i], "health": bad[i], "skill": bad[i], "special": bad[i], "mark": bad[i], "model": bad[i],
+				"title": bad[i], "result": bad[i], "around": bad[i] if i % 3 == 0 else null, "of": bad[i], "heard_by": bad[i],
 				"magazines": bad[i], "class": bad[i], "soldier": true, "picture": bad[i], "troops": bad[i]}
-			made["two_%d" % i] = {"when": {"half": bad[i]}, "do": [bad[i], {"order": bad[i], "do": bad[i]}, {"use": bad[i]}, {"if": bad[i], "then": bad[i]}, {"wait": bad[i]}], "do_": 1, "rides": bad[i]}
+			made["two_%d" % i] = {"when": {"half": bad[i]}, "do": [bad[i], {"order": bad[i], "do": bad[i]}, {"use": bad[i]}, {"if": bad[i], "then": bad[i]}, {"wait": bad[i]}], "do_": 1, "rides": bad[i], "seen_by": bad[i], "lines": [{"look": bad[i], "who": bad[i], "say": bad[i]}],
+				"then_ask": {"text": bad[i], "asked": bad[i], "within": bad[i], "choices": [bad[i], {"say": bad[i], "set": bad[i], "otherwise": bad[i]}, {"set": {"one_0": bad[i], "gone": bad[i]}}]}, "type": ["word", "number"][i % 2], "of": [bad[i]]}
 		edits.set_part([part], made)
+	var lines := []
+	for one in bad:
+		lines.append_array([one, {"say": one, "who": one, "look": one}, {"draw": one, "at": one}, {"draw": "arrow", "from": one, "to": "one_1", "ink": one, "text": one}, {"draw": "circle", "at": "two_1", "ink": one}])
+	edits.set_part(["briefing"], lines)
+	edits.set_part(["stages"], bad)
+	edits.set_part(["wiped_out"], [])
 	await t._wait(0.7)
 	for row in mission.PARTS:
 		await layer(row)
@@ -2059,6 +2068,8 @@ func _strange_mission() -> void:
 					for spot in sheet.now().spots() if view == "lines" else []:
 						desk.spots = [spot]
 						desk.chosen_changed.emit()
+		desk.choose([])
+		await t.get_tree().process_frame
 	ok("a damaged mission can be looked at", true)
 	sheet.show_as("lines")
 	while JSON.stringify(edits.scenario) != before and edits.can_undo():
@@ -2110,6 +2121,8 @@ func _roles() -> void:
 	await _answer_with("Engineers")
 	var choice: Dictionary = mission.choices()[0]
 	ok("three questions make a choice", choice.name == "They bring" and choice.of.keys() == ["a_medic", "engineers"] and edits.scenario.values[choice.value] == {"type": "word", "start": "a_medic", "of": ["a_medic", "engineers"]})
+	# The sheet is made anew after each change, and checked a moment later.
+	await t._wait(0.6)
 	await t.push(say("seat.add_answer"))
 	await _answer_with("Mortar")
 	ok("one more answer", edits.scenario.values[choice.value].of == ["a_medic", "engineers", "mortar"])
@@ -2306,6 +2319,152 @@ func _until(done: Callable, seconds := 6.0) -> bool:
 
 func _titles() -> Array:
 	return w.dry._rows.map(func(row: Dictionary) -> String: return row.title)
+
+
+## Briefing, endings, questions, stages, lists of groups, areas that move, groups that ride.
+func _rest_of_the_format() -> void:
+	await escape(3)
+	w._close_picker()
+	w.work_on(_dry_mission(), false)
+	w.set_work("mission")
+	await t._wait(0.6)
+	var was := JSON.stringify(edits.scenario)
+
+	# The briefing.
+	await layer("briefing")
+	await t.push(say("briefing.add_line"))
+	await t._wait(0.1)
+	await t.write("Hold the bridge.")
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	await t.write("They come from the east.")
+	await t.key(KEY_TAB)
+	await t._wait(0.3)
+	var lines: Array = mission.briefing()
+	ok("the briefing is written line by line", lines.size() == 2 and lines[0].say == "Hold the bridge." and lines[1].say == "They come from the east." and lines[0].who == lines[1].who)
+	await t.push(say("briefing.look"))
+	await t._wait(0.1)
+	await t.write("bridge")
+	await t.key(KEY_ENTER)
+	ok("a line can speak of a place", mission.briefing()[0].get("look") == "bridge")
+	await t.push(say("briefing.add_arrow"))
+	await t.push(say("briefing.add_circle"))
+	var page: Control = sheet.now()
+	page._change(2, "from", mission.name_of(mission.ids("areas")[1]))
+	page._change(2, "to", "bridge")
+	page._change(3, "at", "bridge")
+	page._change(3, "text", "Here")
+	await t._wait(0.6)
+	ok("drawings, too, and nothing is wrong with it %s" % [_wrong_with("briefing")], mission.briefing().size() == 4 and _wrong_with("briefing").is_empty())
+	await t.shot("70-briefing")
+
+	# Endings.
+	await layer("endings")
+	ok("both usual endings are there", shows(say("ending.usual_words")))
+	await t.push(say("ending.own_words"))
+	await t._wait(0.1)
+	ok("one can have words of the maker's own", mission.entry("endings.won") != null and desk.chosen == ["endings.won"])
+	w.new_entry("endings")
+	await t._wait(0.1)
+	mission.change(desk.chosen[0], {"text": "The bridge stands, but few are left."})
+	await t._wait(0.6)
+	ok("and there can be others %s" % [_wrong_with("endings")], mission.ids("endings").size() == 2 and _wrong_with("endings").is_empty() and mission.options("ending").size() == 3)
+	await t.shot("71-endings")
+
+	# A question after a talk.
+	await layer("talks")
+	mission.add("talks", {"kind": "story", "lines": []}, "Charges")
+	mission.add("values", {"type": "switch", "start": false}, "Blown")
+	desk.choose(["talks.charges"])
+	for i in mission.ids("talks").size() + 1:
+		var add: Button = t.button(say("ask.add"))
+		if mission.entry("talks.charges").has("then_ask") or add == null:
+			break
+		mission._as_one("", func() -> void: sheet.now()._new_question("talks.charges"))
+	await t._wait(0.1)
+	mission.put_in("talks.charges", "then_ask.text", "Blow the bridge?")
+	mission.put_in("talks.charges", "then_ask.choices.0.set", {"blown": true})
+	mission.insert("talks.charges", "then_ask.choices", 2, [{"say": "Ask me later"}])
+	await t._wait(0.6)
+	var ask: Dictionary = mission.entry("talks.charges").then_ask
+	ok("a talk can end with a question %s" % [_wrong_with("talks.charges")], ask.choices.size() == 3 and ask.choices[1].otherwise == true and _wrong_with("talks.charges").is_empty())
+	await t.shot("72-question")
+	mission.take_out("talks.charges", ["then_ask.choices.0.set"])
+	ok("what an answer sets can go again", not mission.entry("talks.charges").then_ask.choices[0].has("set"))
+
+	# Stages.
+	await layer("triggers")
+	desk.choose([])
+	mission.set_stages(["quiet", "attack"])
+	var one: String = mission.ids("triggers")[0]
+	mission.change(one, {"stage": "quiet", "do": [{"stage": "attack"}]})
+	mission.rename_stage("attack", "The storm")
+	ok("a stage gets its new name everywhere", mission.stages() == ["quiet", "the_storm"] and mission.entry(one).do[0].stage == "the_storm" and mission.uses_stage("the_storm") == [one])
+	await t._wait(0.3)
+	ok("the stages are listed beside the triggers", shows(say("stage.all").to_upper()) or shows(say("stage.all")))
+	await t.shot("73-stages")
+
+	# Several groups under one name.
+	var some: Array = mission.ids("groups").slice(0, 2)
+	await layer("groups")
+	desk.choose(some)
+	await t._wait(0.1)
+	await t.push(say("lists.make"))
+	await t._wait(0.1)
+	await t.write("The guards")
+	await t.key(KEY_ENTER)
+	await t._wait(0.6)
+	ok("two groups get one name %s" % [_wrong_with("lists")], mission.lists() == {"the_guards": some.map(mission.name_of)} and _wrong_with("lists").is_empty())
+	desk.choose([])
+	await t._wait(0.1)
+	ok("the name is listed beside the map", shows(say("lists.title").to_upper()) or shows(say("lists.title")))
+	mission.change(one, {"when": {"gone": null}, "do": [{"warn": null, "about": "west"}]})
+	desk.choose([one])
+	await t._wait(0.3)
+	for spot in ["when.gone", "do.0.warn"]:
+		if await _chip(spot):
+			await _take("The guards")
+			await escape()
+	await t._wait(0.6)
+	ok("a trigger can ask about that name, and warn all of them %s" % [_wrong_with(one)], mission.entry(one).when.gone == "the_guards" and mission.entry(one).do[0].warn == "the_guards" and _wrong_with(one).is_empty())
+	await t.shot("75-list-in-trigger")
+	mission.change(one, {"when": {"after": "0:03"}, "do": []})
+	mission.set_list("the_guards", [])
+	ok("and it can go", not edits.scenario.has("lists"))
+
+	# Riding, and areas that move.
+	mission.add("groups", {"side": "west", "units": ["truck"], "at": [-200, 10], "owner": "story"}, "Lorry")
+	desk.choose([some[0]])
+	var details: RefCounted = w._details.mission_details
+	ok("a group with a vehicle can carry others", mission.can_carry(some[0]).has("groups.lorry") and mission.can_carry("groups.lorry").is_empty())
+	details._get_in("lorry")
+	await t._wait(0.6)
+	ok("a group rides from the start %s" % [_wrong_with(some[0])], mission.entry(some[0]).get("rides") == "lorry" and not mission.entry(some[0]).has("at") and _wrong_with(some[0]).is_empty() and not "groups.lorry" in mission.can_carry("groups.lorry"))
+	details._get_in(null)
+	ok("and gets out where the vehicle stands", mission.entry(some[0]).at == [-200, 10] and not mission.entry(some[0]).has("rides"))
+	var area: String = mission.add("places", {"at": [0, 0], "radius": 30}, "Around them")
+	desk.choose([area])
+	await t._wait(0.1)
+	await t.push(say("area.stays"))
+	await t._wait(0.1)
+	await t.write(mission.title("groups.lorry"))
+	await t.key(KEY_ENTER)
+	await t._wait(0.6)
+	ok("an area goes with a group %s" % [_wrong_with(area)], mission.entry(area).get("around") == "lorry" and not mission.entry(area).has("at") and _wrong_with(area).is_empty())
+	await t.shot("74-moving-area")
+
+	# Words, and who hears of a goal.
+	var word: String = mission.add("values", {"type": "word", "start": "north", "of": ["north", "south"]}, "Way")
+	desk.choose([word])
+	await t._wait(0.6)
+	ok("a word has its list %s" % [_wrong_with(word)], shows("south") and _wrong_with(word).is_empty())
+	while JSON.stringify(edits.scenario) != was and edits.can_undo():
+		w.undo()
+	ok("all of it can be undone", JSON.stringify(edits.scenario) == was)
+
+
+func _wrong_with(what: String) -> Array:
+	return w.found.filter(func(f: Dictionary) -> bool: return f.level == "error" and (str(f.get("id", "")).begins_with(what) or str(f.get("where", "")).begins_with(what))).map(func(f: Dictionary) -> String: return f.text)
 
 
 func _dry_run() -> void:

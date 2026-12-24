@@ -315,7 +315,8 @@ func _take() -> void:
 		one = [value]
 	if one == null:
 		return
-	if _many != null:
+	# A name for several groups stands alone, in place of a list of single ones.
+	if _many != null and not (one.size() > 4 and one[4] == "whole"):
 		if one[0] in _many:
 			_many.erase(one[0])
 		else:

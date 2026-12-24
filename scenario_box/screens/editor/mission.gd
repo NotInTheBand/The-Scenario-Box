@@ -9,11 +9,12 @@ extends RefCounted
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "seats": ["seats"], "unit_types": ["unit_types"],
+	"briefing": [], "endings": ["endings"],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types"]
+const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types", "briefing", "endings"]
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value",
-	"seats": "seat", "posts": "post", "unit_types": "unit_type"}
+	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 
@@ -79,7 +80,7 @@ func title(id: String) -> String:
 	var e: Variant = entry(id)
 	if e == null:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
-	for key in ["name", "text"] if part_of(id) == "goals" else ["name"]:
+	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
 	return readable(name_of(id))
@@ -122,6 +123,8 @@ func about(id: String) -> String:
 			return title("people." + first) if first is String else ""
 		"unit_types":
 			return unit_name(e.get("from"))
+		"endings":
+			return shown("ending", e.result) if e.get("result") is String else ""
 	return ""
 
 
@@ -267,7 +270,7 @@ func shown(kind: String, value: Variant) -> String:
 		"text":
 			return "“%s”" % look.plain(read(name), 60)
 		"who":
-			for part in ["groups", "sides", "people"]:
+			for part in ["groups", "sides", "people", "lists"]:
 				if all_of(part).has(name) or part == "people" and shared.has(name):
 					return title("%s.%s" % [part, name])
 			return name.left(48)
@@ -409,9 +412,11 @@ static func as_name(called: String, usual: String) -> String:
 
 
 func free_name(part: String, called: String) -> String:
-	var base := as_name(called, ONES[part])
+	var base := as_name(called, ONES.get(part, part.trim_suffix("s")))
 	# A group, a side and a seat may not share a name.
 	var used := all_of(part).duplicate()
+	if part == "endings":
+		used.merge({"won": true, "lost": true})
 	if part in ONE_NAME:
 		used["everyone"] = true
 		for other in ONE_NAME:
@@ -876,6 +881,99 @@ func set_holders(id: String, people: Array) -> void:
 			if person is String and entry("people." + person) != null and not _yes(entry("people." + person).get("soldier")):
 				change("people." + person, {"soldier": true})
 		change(id, {"held_by": people}))
+
+
+# --- What is no single entry ---------------------------------------------------------------------
+
+## The lines and drawings before the battle, as a copy.
+func briefing() -> Array:
+	return edits.scenario.briefing.duplicate(true) if edits.scenario.get("briefing") is Array else []
+
+
+func set_briefing(all: Array) -> void:
+	_as_one(say("do.change_one", {"what": say("layer.briefing")}), func() -> void: edits.set_part(["briefing"], all if not all.is_empty() else null))
+
+
+func stages() -> Array:
+	return edits.scenario.stages.filter(func(n: Variant) -> bool: return n is String) if edits.scenario.get("stages") is Array else []
+
+
+func set_stages(all: Array) -> void:
+	_as_one(say("do.change_one", {"what": say("stage.all")}), func() -> void: edits.set_part(["stages"], all if not all.is_empty() else null))
+
+
+## Triggers and steps that name it get the new name.
+func rename_stage(old: String, called: String) -> void:
+	var all := stages()
+	var now := as_name(called, "stage")
+	if now == old or now in all:
+		return
+	_as_one(say("do.change_one", {"what": readable(old)}), func() -> void:
+		all[all.find(old)] = now
+		set_stages(all)
+		for id in ids("triggers"):
+			var before: Dictionary = entry(id)
+			var after: Dictionary = _with_stage(before, old, now)
+			if JSON.stringify(before) != JSON.stringify(after):
+				put(id, after))
+
+
+static func _with_stage(value: Variant, old: String, now: String) -> Variant:
+	if value is Array:
+		return value.map(func(one: Variant) -> Variant: return _with_stage(one, old, now))
+	if value is Dictionary:
+		var out := {}
+		for key in value:
+			out[key] = now if key is String and key == "stage" and value[key] is String and value[key] == old else _with_stage(value[key], old, now)
+		return out
+	return value
+
+
+## Which triggers belong to it or go to it.
+func uses_stage(stage: String) -> Array:
+	return ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(_with_stage(entry(id), stage, "")) != JSON.stringify(entry(id)))
+
+
+## Several groups under one name: {name: [group, ...]}.
+func lists() -> Dictionary:
+	var out := {}
+	for n in all_of("lists"):
+		if all_of("lists")[n] is Array:
+			out[str(n)] = all_of("lists")[n].filter(func(g: Variant) -> bool: return g is String)
+	return out
+
+
+## An empty one goes.
+func set_list(name: String, groups: Array) -> void:
+	_as_one(say("do.change_one", {"what": readable(name)}), func() -> void:
+		if not edits.scenario.get("lists") is Dictionary:
+			edits.set_part(["lists"], {})
+		edits.set_part(["lists", name], groups if not groups.is_empty() else null)
+		if all_of("lists").is_empty():
+			edits.set_part(["lists"], null))
+
+
+## An ending with this very name, such as the words for "won".
+func add_ending(name: String, e: Dictionary) -> void:
+	_as_one(say("do.add", {"what": say("one.ending")}), func() -> void:
+		if not edits.scenario.get("endings") is Dictionary:
+			edits.set_part(["endings"], {})
+		edits.set_part(["endings", name], e))
+
+
+## Groups that this one could sit in at the start: those with a vehicle, if they don't sit in this one.
+func can_carry(id: String) -> Array:
+	return ids("groups").filter(func(other: String) -> bool:
+		var e: Variant = entry(other)
+		if other == id or not e.get("units") is Array or not e.units.any(is_vehicle):
+			return false
+		for i in 8:
+			if not e is Dictionary or not e.get("rides") is String:
+				return true
+			if e.rides == name_of(id):
+				return false
+			e = entry("groups." + e.rides)
+		return false)
 
 
 ## Where an entry is used: [{"id", "spot"}].

@@ -39,6 +39,10 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
+**One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
+
+An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one.
+
 **Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
 
 **Still open:** a unit type can't be kept for other missions of one's own.
@@ -57,6 +61,10 @@ The quick way is on the map: choose a group, press **T**, pick what happens to i
 The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger.
 
 **Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
+
+A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
+
+**Before and after** has the **Briefing**, with what is said and what is drawn on the map, and the **Endings**: words of one's own for won and lost, and others that a trigger leads to.
 
 ## 6. With Claude
 

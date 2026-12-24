@@ -60,7 +60,8 @@ func _ready() -> void:
 			continue
 		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
-	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new())}
+	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new()),
+		"briefing": _put_view(window.scripts.briefing_sheet.new())}
 	_ready_to_fill = true
 
 
@@ -149,13 +150,14 @@ func _fill_head() -> void:
 			again = say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again")
 		_tag(again)
 		_tag(say("trigger.off") if mission._yes(e.get("off")) else (say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}) if e.get("stage") is String else say("trigger.from_start")))
-	elif e == null:
+	elif e == null and desk.layer != "briefing":
 		_tag(str(many.size()))
 	_head.add_child(_spread())
 	if desk.layer != "triggers":
 		for one in now().tools():
 			_head.add_child(one)
-		_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
+		if desk.layer != "briefing":
+			_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
 		return
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
@@ -260,7 +262,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 		else:
 			mission.put_in(trigger, spot, value)
 		if and_next:
-			next_blank(step), not bit.field in must, window.blanks_for(bit.kind))
+			next_blank(step), not bit.field in must, window.blanks_for(bit.kind, bit.field, tell.about(word, part) if word != "" else {}))
 
 
 func chip_rect(spot: String, chip: Variant = null) -> Rect2:

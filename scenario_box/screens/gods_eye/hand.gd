@@ -221,6 +221,8 @@ func _put_down(m: Dictionary) -> void:
 		action = held.merged({"at": at}, true)
 		if held.get("a") == "place" and m.has("facing"):
 			action["facing"] = m.facing       # the mouse was pulled that way before it was let go
+		if action.has("rides"):
+			action = {"a": "arrive", "units": held.units, "side": held.side, "owner": held.owner, "at": at}
 	# The hand is empty before anybody answers, because whoever is brought in is chosen then.
 	if not shift:
 		take({})

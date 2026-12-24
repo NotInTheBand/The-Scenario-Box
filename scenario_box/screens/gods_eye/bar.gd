@@ -301,10 +301,10 @@ func hint() -> String:
 				if many == one.units:
 					what = one.title
 				elif many.size() > one.units.size() and many.slice(0, one.units.size()) == one.units and many.size() % one.units.size() == 0:
-					return look.say("eye.hint.place", {"what": "%d × %s" % [many.size() / one.units.size(), one.title], "side": kit.side_name(str(held.get("side", "")))})
+					return look.say("eye.hint.rides" if held.has("rides") else "eye.hint.place", {"what": "%d × %s" % [many.size() / one.units.size(), one.title], "side": kit.side_name(str(held.get("side", "")))})
 			if many.size() > 1 and many.all(func(u) -> bool: return u == many[0]) and what != look.say("eye.several"):
 				what = "%d × %s" % [many.size(), what]
-			return look.say("eye.hint.place", {"what": what, "side": kit.side_name(str(held.get("side", "")))})
+			return look.say("eye.hint.rides" if held.has("rides") else "eye.hint.place", {"what": what, "side": kit.side_name(str(held.get("side", "")))})
 		"copy":
 			return look.say("eye.hint.copy")
 		"order":

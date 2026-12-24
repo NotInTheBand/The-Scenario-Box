@@ -617,6 +617,17 @@ func _saving(button_: Callable) -> void:
 	screens._play.may_save = func() -> bool: return true
 	await open_again.call()
 	var usual := get_tree().root.content_scale_factor
+	var before: float = screens._pause._bar.get_parent().get_global_rect().size.x
+	# A bit too small for the bar as it is. With large text and long words it is as small as it gets, so those keep their window.
+	var too_small: float = get_viewport().get_visible_rect().size.x / (before * 0.95)
+	if screens.look.big == 1.0:
+		get_tree().root.content_scale_factor = usual * maxf(1.0, too_small)
+	await _wait(0.1)
+	var fits := func() -> bool: return get_viewport().get_visible_rect().encloses(screens._pause._bar.get_parent().get_global_rect())
+	_check("the bar follows when the window gets smaller under it", fits.call())
+	get_tree().root.content_scale_factor = usual
+	await _wait(0.1)
+	_check("and when it's as large as before", fits.call() and absf(screens._pause._bar.get_parent().get_global_rect().size.x - before) < 1.0)
 	get_tree().root.content_scale_factor = usual * 1.25
 	await open_again.call()
 	var all_there: Rect2 = screens._pause._bar.get_parent().get_global_rect()

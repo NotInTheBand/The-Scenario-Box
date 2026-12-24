@@ -143,9 +143,8 @@ func cards(_side := "") -> Array:
 	var types: Dictionary = battle.scenario().get("unit_types", {})
 	var lost: bool = not types.is_empty() and not battle.types.missing().is_empty()
 	for n in types:
-		var base: Dictionary = units.get(types[n].unit, {})
-		var men: int = types[n].get("with", {}).get("men", []).size()
-		out.append({"unit": n, "title": title_of(n), "men": men if men > 0 else int(base.get("men", 0)), "vehicle": base.get("vehicle", false), "type": true,
+		var one := _unit(n)
+		out.append({"unit": n, "title": title_of(n), "men": 0 if one.get("vehicle", false) else int(one.get("men", 0)), "vehicle": one.get("vehicle", false), "type": true,
 			"off": "This version of Defilade has changed, so own unit types can't be made." if lost else ""})
 	return out
 
@@ -154,14 +153,15 @@ func sets() -> Array:
 	return SETS.keys().map(func(n): return {"title": n, "units": SETS[n]})
 
 
+# What the word stands for: "says", "men", "vehicle". Empty if there is no such unit.
+func _unit(word: String) -> Dictionary:
+	var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
+	return type if not type.is_empty() else battle.words_list.get("units", {}).get(word, {})
+
+
 ## What a unit is called, in words for people.
 func title_of(unit: String) -> String:
-	var type: Dictionary = battle.scenario().get("unit_types", {}).get(unit, {})
-	if not type.is_empty():
-		if type.has("name"):
-			return battle.words(type.name)
-		return battle.words_list.get("units", {}).get(type.unit, {}).get("says", unit)
-	return battle.words_list.get("units", {}).get(unit, {}).get("says", unit)
+	return battle.words(_unit(unit).get("says", unit))
 
 
 ## "Rifle squad", "Rifle squad and 2 more"
@@ -180,15 +180,13 @@ func count(units) -> Dictionary:
 	for unit in units:
 		var word := str(unit).get_slice(":", 0)
 		var number := str(unit).get_slice(":", 1) if ":" in str(unit) else ""
-		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
-		var base: Dictionary = battle.words_list.get("units", {}).get(type.get("unit", word), {})
+		var base := _unit(word)
 		if base.is_empty() or number != "" and (not number.is_valid_int() or int(number) < 1 or int(number) > 100):
 			return {"why": "There is no unit called \"%s\"." % str(unit).left(40)}
 		if base.get("vehicle", false):
 			out.vehicles += maxi(1, int(number))
 		else:
-			var men: int = type.get("with", {}).get("men", []).size()
-			out.men += int(number) if number != "" else men if men > 0 else int(base.get("men", 0))
+			out.men += int(number) if number != "" else int(base.get("men", 0))
 	return out
 
 
@@ -198,8 +196,7 @@ func _spelled(units: Array) -> Array:
 	for unit in units:
 		var word := str(unit).get_slice(":", 0)
 		var number := int(str(unit).get_slice(":", 1)) if ":" in str(unit) else 0
-		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
-		if battle.words_list.get("units", {}).get(type.get("unit", word), {}).get("vehicle", false):
+		if _unit(word).get("vehicle", false):
 			for i in maxi(1, number):
 				out.append(word)
 			continue
@@ -266,7 +263,11 @@ func about(n: String) -> Dictionary:
 		return {}
 	var hurt := on.filter(func(u): return hand.health(u) < 0.995).size()
 	var e: Dictionary = battle.scenario().groups[n]
-	return {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
+	var out := {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
+	# Only while the player looks through the game's own camera. In the view from above nobody is hidden.
+	if field.has_fog() and on[0].team != field.own_team():
+		out["seen"] = on.any(field.is_shown)
+	return out
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -467,11 +468,7 @@ func words_for(was: Dictionary) -> Array:
 				word = unit
 		out.append("%s:%d" % [word if word != "" else "rifles", kinds.size()])
 	for x in was.vehicles:
-		var word: String = x.get("type", "")
-		for unit in field.HULLS if word == "" else {}:
-			if field.HULLS[unit].any(func(h): return field.asked_as(field.value("vehicles/vehicle.gd", "Kind", h)) == field.asked_as(int(x.kind))):
-				word = unit
-		out.append(word if word != "" else "truck")
+		out.append(x.get("type", field.word_for(int(x.kind))))
 	return out
 
 
@@ -481,6 +478,7 @@ func act_put(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
 	var by := _by_group(a.who)
+	var seats := _seats(things(a.who))
 	var places := {}
 	var apart := []                    # what joins those again who became a group of their own
 	if a.get("back") is Dictionary:
@@ -508,7 +506,7 @@ func act_put(a: Dictionary) -> Dictionary:
 			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z), turned))
 	var done := _set_down(places, by, ("%s moved" if apart.is_empty() else "%s moved, as a group of their own") % _names(by))
 	if done.ok:
-		done.undo.append_array(apart)
+		done.undo.append_array(apart + seats)
 		done.made = apart.map(func(x): return x.who[1])
 	return done
 
@@ -670,6 +668,8 @@ func act_board(a: Dictionary) -> Dictionary:
 	if men.any(func(m): return m.team != into[0].team):
 		return _no("That vehicle is on another side.")
 	men = men.filter(func(m): return not m.carrier in into)
+	if men.is_empty():
+		return _yes("They are in already", [])
 	var back := {}
 	for m in men:
 		back[hand.number(m)] = [snappedf(m.global_position.x, 0.1), snappedf(m.global_position.z, 0.1), roundi(hand.facing(m)) % 360]
@@ -704,6 +704,10 @@ func act_remove(a: Dictionary) -> Dictionary:
 	if mode.story == null:
 		return _no(NO_STORY)
 	var by := _by_group(a.who)
+	for n in by:
+		if not _is_whole(n, by[n]) and by[n].any(func(u): return battle._people.find_key(u) != null):
+			return _no("Somebody with a name is among them. Take away the whole group, or leave them.")
+	var seats := _seats(things(a.who))
 	var text := "%s taken away" % _names(by)
 	if by.keys().any(func(n): return _is_whole(n, by[n]) and is_needed(n)):
 		text += ". The mission names them, so its story may change"
@@ -723,8 +727,6 @@ func act_remove(a: Dictionary) -> Dictionary:
 			_take_away(n)
 		else:
 			var g: Dictionary = battle._groups[n]
-			if by[n].any(func(u): return battle._people.find_key(u) != null):
-				return _no("Somebody with a name is among them. Take away the whole group, or leave them.")
 			# They come back as a group of their own, joined to the old one.
 			var some: Dictionary = {"a": "place", "side": g.side, "at": [0.0, 0.0], "owner": g.owner if g.owner != "" else "story", "name": mode.new_name()}
 			var was: Dictionary = hand.what_is_left(by[n], {}, _type_name)
@@ -733,9 +735,22 @@ func act_remove(a: Dictionary) -> Dictionary:
 			some["at"] = (was.men + was.vehicles)[0].at
 			undo.append(some)
 			undo.append({"a": "join", "who": [n, some.name]})
+			_split_off[some.name] = n
 			hand.remove(by[n])
 			_leave(g, by[n])
-	return _yes(text, undo)
+	return _yes(text, undo + seats if not undo.is_empty() else [])
+
+
+# The actions that seat everybody again who rides in one of these, or is one of these and rides. Whoever drives stays out of it.
+func _seats(units: Array) -> Array:
+	var by := {}
+	for u in units:
+		for m in [u] if field.is_man(u) else field.riders(u):
+			if is_instance_valid(m.carrier) and not field.aboard([m]).is_empty():
+				var car: String = hand.number(m.carrier)
+				if not hand.number(m) in by.get_or_add(car, []):
+					by[car].append(hand.number(m))
+	return by.keys().map(func(car): return {"a": "board", "who": by[car], "vehicle": car})
 
 
 # The whole group, and its entry if the host made it and nothing in the story names it.
@@ -778,9 +793,10 @@ func act_split(a: Dictionary) -> Dictionary:
 	if _joined.has(n):                  # they were a group before, and are one again
 		entry.units = _joined[n]
 		var all: Array = battle.scenario().groups[old].get("units", []).duplicate()
-		for unit in _joined[n]:
-			all.erase(unit)
-		battle.scenario().groups[old]["units"] = all
+		for unit in _joined[n]:                # they were written at the end
+			if unit in all:
+				all.remove_at(all.rfind(unit))
+		_write_units(old, all)
 		_joined.erase(n)
 	else:
 		_split_off[n] = old
@@ -816,7 +832,7 @@ func act_join(a: Dictionary) -> Dictionary:
 	for n in names.slice(1):
 		if _split_off.get(n) != names[0]:       # or they are in its "units" anyway
 			_joined[n] = battle.scenario().groups[n].get("units", [])
-			battle.scenario().groups[names[0]]["units"] = battle.scenario().groups[names[0]].get("units", []) + _joined[n]
+			_write_units(names[0], battle.scenario().groups[names[0]].get("units", []) + _joined[n])
 		undo.append({"a": "split", "name": n, "who": _of(n).map(func(u): return hand.number(u))})
 		_move_over(battle._units(n).duplicate(), battle._groups[n], first)
 		for u in battle._units(names[0]):
@@ -828,6 +844,13 @@ func act_join(a: Dictionary) -> Dictionary:
 	else:
 		_go_on(names[0], true)
 	return _yes("%d groups are one now" % names.size(), undo, [names[0]])
+
+
+# If the story refuses, because that is too much for one group, only what it says about them is out of date.
+func _write_units(n: String, list: Array) -> void:
+	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+	entry["units"] = list
+	mode.story.add("groups", n, entry)
 
 
 # From one group into another, with squads of their own.

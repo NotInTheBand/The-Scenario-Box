@@ -11,7 +11,8 @@ const NEEDS := {
 	"core/squad_book.gd": ["form"],
 	"modes/sandbox.gd": ["_set_pose", "_settle"],
 	"modes/sandbox_test.gd": ["heal", "repair"],
-	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "pit", "_clear_pit"],
+	"vehicles/vehicle.gd": ["hp", "kind", "dead", "bay", "stop", "cancel_orders", "take_fire", "_speed", "heli", "pit", "_clear_pit"],
+	"vehicles/helicopter.gd": ["_yaw", "_want_yaw", "_vel"],
 	"vehicles/troop_bay.gd": ["inside", "on_top", "release_now"],
 }
 const NUMBER := &"scenario_vehicle"     # the number we give a vehicle, for "#v7"
@@ -119,6 +120,10 @@ func put(places: Dictionary) -> void:
 			u._speed = 0.0
 		u.set(&"velocity", Vector3.ZERO)
 		field.stand(u, field.inside(places[u][0]), places[u][1])
+		if not field.is_man(u) and u.heli != null:      # it would turn back and fly on
+			u.heli._yaw = -deg_to_rad(places[u][1])
+			u.heli._want_yaw = u.heli._yaw
+			u.heli._vel = Vector3.ZERO
 	# Out of walls, and off other vehicles.
 	field.settle(on)
 	for brain in lent:
@@ -137,7 +142,7 @@ func let_out(men: Array) -> Array:
 func let_strangers_out(units: Array) -> void:
 	for v in field.there(units):
 		if not field.is_man(v) and is_instance_valid(v.bay):
-			var stay: Array = (Array(v.bay.inside) + Array(v.bay.on_top)).filter(func(m): return is_instance_valid(m) and not m in units and m.has_meta(&"scenario_group"))
+			var stay: Array = field.riders(v).filter(func(m): return not m in units and m.has_meta(&"scenario_group"))
 			var places := {}
 			for m in let_out(stay):
 				places[m] = [v.global_position + Vector3.RIGHT.rotated(Vector3.UP, places.size() * 0.8) * 5.0, facing(v)]

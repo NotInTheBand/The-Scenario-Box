@@ -498,6 +498,13 @@ class Sign extends Control:
 			"truck":
 				for x in [-0.2, 0.2]:
 					draw_arc(m + Vector2(w * x, h * 0.1), h * 0.14, 0, TAU, 20, tone, pen, true)
+			"artillery":
+				draw_circle(m, h * 0.15, tone, true, -1, true)
+			"air_defence":
+				draw_arc(m + Vector2(0, h * 0.5), h * 0.6, PI * 1.18, PI * 1.82, 20, tone, pen, true)
+			"gunship", "helicopter":
+				for way in [-1.0, 1.0]:
+					draw_polyline([m, m + Vector2(way * w * 0.28, -h * 0.18), m + Vector2(way * w * 0.28, h * 0.18), m], tone, pen, true)
 			"":
 				draw_circle(m - Vector2(0, h * 0.14), h * 0.13, tone, true, -1, true)
 				draw_arc(m + Vector2(0, h * 0.32), h * 0.24, PI, TAU, 16, tone, pen, true)

@@ -14,7 +14,7 @@ const HOW_MANY := [null, 2, 3, 5, 10]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
 ## The usual conditions and steps (WHENS and THENS in quick.gd), as they stand on the screen.
 const WHEN_GROUPS := {"units": ["sees", "shot_at", "half", "gone", "arrived", "low_ammo"], "else": ["enters", "later", "dead", "called", "done"]}
-const THEN_GROUPS := {"units": ["attack", "move", "hold", "fall_back", "search", "stop", "ai", "resupply"], "field": ["bring", "fire", "smoke"],
+const THEN_GROUPS := {"units": ["attack", "move", "hold", "lie_in_wait", "fall_back", "search", "stop", "ai", "resupply"], "field": ["bring", "fire", "smoke"],
 	"players": ["say", "card", "goal", "finish"], "course": ["wait", "end"]}
 const FEW := 12                               # triggers in each list, before somebody asks for all
 const ORDERS := ["attack", "move", "hold", "search", "patrol", "stop"]
@@ -584,7 +584,7 @@ func _shown(bit: Dictionary) -> String:
 # What people read for a name in a sentence. The mission's own names come from the mode's picture.
 func _name_of(kind: String, value) -> String:
 	if value is String:
-		if value.begins_with(quick.NEAR):
+		if kind != "text" and value.begins_with(quick.NEAR):
 			return look.say("eye.trigger.near", {"who": kit.group_name(value.trim_prefix(quick.NEAR))})
 		if kit.picture.get("groups", {}).has(value):
 			return kit.group_name(value)
@@ -963,11 +963,11 @@ func _details(n: String, e: Dictionary) -> Control:
 	if e.get("by_host", false):
 		if _can_change(e.get("event", {})):
 			row.add_child(_press_button(look.say("eye.trigger.change"), look.say("eye.trigger.change.tip"), "change." + n, func() -> void:
-				draft = quick.draft_of(e.event, story.scenario() if story != null else {})
+				draft = quick.draft_of(e.event, story.scenario() if story != null else {}, float(kit.picture.get("time", 0.0)))
 				editing = n
 				_close_blank()))
 			row.add_child(_press_button(look.say("eye.trigger.copy"), look.say("eye.trigger.copy.tip"), "copy." + n, func() -> void:
-				_take(quick.draft_of(e.event, story.scenario() if story != null else {}))))
+				_take(quick.draft_of(e.event, story.scenario() if story != null else {}, float(kit.picture.get("time", 0.0))))))
 		row.add_child(_press_button(look.say("eye.trigger.away"), look.say("eye.trigger.away.tip"), "away." + n, act.call({"a": "trigger", "name": n, "event": null})))
 	return box
 
@@ -1021,7 +1021,8 @@ func _refresh() -> void:
 func _refresh_why(n: String, e: Dictionary) -> void:
 	var why: VBoxContainer = _live[n].why
 	var lines := []
-	if e.get("state") in ["waiting", "resting"] and story != null:
+	# A time has its countdown above.
+	if e.get("state") in ["waiting", "resting"] and story != null and not _is_timer(e):
 		for c in story.why_not(n).slice(0, 8):
 			var text := str(c.text)
 			if c.get("have") is float or c.get("have") is int:

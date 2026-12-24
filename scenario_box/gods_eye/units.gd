@@ -43,6 +43,7 @@ var _guessed := {}                # titles of groups that were there before us
 var _numbers := {}                # group -> [side and title, its number among those of the same name]
 var _follows := {}                # person -> true: a leader in a group that another one leads
 var _rides := {}                  # vehicles somebody rides in with -> [their group, who gets them in the end]
+var _took_from := {}              # sides from which the host took somebody away -> when it was last asked whether they still get others
 var _split_off := {}              # group that was made out of a part of another -> that one
 
 
@@ -55,6 +56,20 @@ func setup(mode_) -> void:
 	battle.before_going = func(units: Array) -> void:
 		if hand.missing().is_empty():
 			hand.let_strangers_out(units)
+	battle.brings = _may_yet_come
+
+
+# A side with nobody left has lost after ten seconds. If the host took them away, that waits until the host goes down again:
+# often others are to come in their place. The engine asks only while nobody is left.
+func _may_yet_come(side: String) -> bool:
+	if not mode.is_open():
+		_took_from.clear()
+	if not _took_from.has(side):
+		return false
+	if battle.time() - _took_from[side] > 5.0:
+		mode.told.emit({"m": "note", "text": "The players have nobody left. Place somebody for them before you go back, or they lose"})
+	_took_from[side] = battle.time()
+	return true
 
 
 ## Whether something in the mission names this group: a goal, a trigger, a talk. Then its loss may change the story.
@@ -81,6 +96,7 @@ func missing() -> Array:
 
 ## A new battle has begun.
 func begin() -> void:
+	_took_from = {}
 	_named_in = null
 	_rides = {}
 	_afterwards = {}
@@ -377,6 +393,10 @@ func about(n: String) -> Dictionary:
 	out["skill"] = skills[0] if skills.count(skills[0]) == skills.size() else ""
 	var nobodies := on.filter(func(u): return battle._people.find_key(u) == null)       # what the story says about the others stays
 	out["safe"] = not nobodies.is_empty() and nobodies.all(hand.is_safe)
+	if not _rides.is_empty() and rides_in(n):
+		for cars in _rides:
+			if _rides[cars][0] == n:            # the host sees and chooses who gets them, not that the story drives them
+				out.merge({"owner": _rides[cars][1], "players": _rides[cars][1] == "player"})
 	out["people"] = {}
 	for n_ in e.get("people", []):
 		if on.has(battle._people.get(n_)):
@@ -597,12 +617,28 @@ func told_for_later(n: String) -> Array:
 	return _afterwards.get(n, [])
 
 
+## If only some of these ride in: [the same for them, the same for the others], or [] if there is nothing to take apart. The vehicles
+## go on with their men. An order for right now is the same for everybody.
+func apart(a: Dictionary) -> Array:
+	if _rides.is_empty() or a.a == "order" and a.get("queue") != true:
+		return []
+	var by := _by_group(a.who)
+	var inside: Array = by.keys().filter(func(n): return _is_whole(n, by[n]) and rides_in(n))
+	var with_them: Array = inside + _rides.keys().filter(func(cars): return _rides[cars][0] in inside)
+	var others: Array = a.who.filter(func(w): return not _by_group([w]).keys().any(func(n): return n in with_them))
+	if inside.is_empty() or inside.size() == by.size():
+		return []
+	return [a.merged({"who": inside}, true)] + ([a.merged({"who": others}, true)] if not others.is_empty() else [])
+
+
 ## Orders behind the others, for groups that still ride in: they wait until everybody is out, and the ride goes on. null if this
 ## action is about something else.
 func after_the_ride(a: Dictionary):
 	var by := _by_group(a.who)
 	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not _still_rides(n)):
 		return null
+	if a.a in ["own", "players"]:
+		return _led_later(a, by)
 	var undo := []
 	if a.a == "clear_queue":
 		for n in by:
@@ -634,6 +670,28 @@ func after_the_ride(a: Dictionary):
 		undo.append_array(told_for_later(n))
 		_afterwards[n] = told_for_later(n) + [a.merged({"who": [n]}, true)]
 	return _yes("%s: %s, once they are out" % [_names(by), mode.control._in_words(order, false)], undo)
+
+
+# Who gets them in the end. Whoever is told so on their way needn't get out for it. Only freezing means now.
+func _led_later(a: Dictionary, by: Dictionary):
+	var to: String = str(a.get("owner", "")) if a.a == "own" else "player" if a.get("on") == true else "story" if a.get("on") == false else ""
+	var seat := str(a.get("seat", ""))
+	if not to in ["player", "ai", "story"] or a.has("order") or a.get("lend") == true or seat != "" and (to != "player" or not battle.scenario().get("seats", {}).has(seat)) \
+			or to == "player" and by.keys().any(func(n): return not mode.control._is_led_by_people(battle._groups[n].side)):
+		return null
+	var undo := []
+	var ended := []
+	for cars in _rides:
+		var n: String = _rides[cars][0]
+		if not by.has(n) or _rides[cars][1] == to and seat == "":
+			continue
+		undo.append({"a": "own", "who": [n], "owner": _rides[cars][1]})
+		ended.append({"cars": cars, "men": n, "later": to})
+		_rides[cars][1] = to
+		battle.engine().live_change_now(cars, func(step): return step if not step.get("owner") in [n, cars] else {"owner": step.owner, "to": to}.merged({"seat": seat} if seat != "" else {}))
+	var answer := _yes("%s: %s, once they are out" % [_names(by), {"player": "led by a player", "ai": "led by the AI", "story": "wait for you"}[to]] if not undo.is_empty() else "", undo)
+	answer["ended"] = ended                  # for a kept scenario
+	return answer
 
 
 func tick() -> void:
@@ -1268,6 +1326,8 @@ func act_remove(a: Dictionary) -> Dictionary:
 			_split_off[some.name] = n
 			hand.remove(by[n])
 			_leave(g, by[n])
+	for n in by:
+		_took_from.get_or_add(str(battle._groups[n].side), -INF)
 	_take_away(whole)
 	return _yes(text, undo + seats + led if not undo.is_empty() else [])
 

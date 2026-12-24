@@ -691,6 +691,23 @@ wait_until(gone("guards"), 120)
 
 - **Not:** No `give_up` when something can go wrong. **But:** Give it one, or the event may hang for the rest of the battle.
 
+#### `music`
+
+Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `music` | music | The name of the music, or `none` for silence. |
+| `fade`? | time (usually `"0:02"`) | How long the change takes. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"music": "attack", "fade": "0:04"}
+```
+```lua
+music("attack", 4)
+```
+
 #### `event`
 
 Turns another event on or off. One that is under way goes on.
@@ -1132,6 +1149,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
 | `place`? | place | For the AI: what it should take. |
 | `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
+| `lend`? | yes no | Not for `player`: whoever led it may take it back with an order. |
 
 ```json
 {"owner": "column", "to": "ai", "place": "bridge"}
@@ -1513,6 +1531,7 @@ What goes into a field.
 | talk | The name of a talk. |
 | seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
+| music | The name of an entry in `music`, or `none`. |
 | ending | `won`, `lost` or the name of one of `endings`. |
 | own step | The name of one of `own_steps`. |
 | condition | One condition, `{ ... }`. |
@@ -1572,8 +1591,8 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `soldier` | yes no, usually `false` | A man on the field is this person. Name them in the `people` of a group. |
 | `class` | text | A unit type of your own or a word from the list of units: the first man of that type. Left out: one of the men in the group's `units`. |
 | `if_dead` | person | Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `"protected": "full"`. |
-| `voice` | text | Not used yet. The sound of a line stands in the line itself. |
-| `picture` | text | A picture from `media/` for the talks. Goes before `face`. |
+| `voice` | text | Not used yet. The recording of a line stands in the line itself. |
+| `picture` | text | Their face in talks and in the briefing, such as `"media/riker.png"`: upright, 512 pixels high is enough. Goes before `face`. |
 | `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
 | `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |
 | `temper` | temper | What they are like in a fight. Left out: by chance. |
@@ -1637,6 +1656,21 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 {"riker_spot": {"around": "riker", "radius": 30}, "contact": {"seen_by": "lookout", "radius": 40}}
 ```
 
+## Music
+
+In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One plays at a time, and it gets softer while somebody speaks.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `file` | text | The sound file, such as `"media/night.ogg"`. |
+| `loudness` | number (1 to 100), usually `100` | In percent. The player's own volume comes on top. |
+| `once` | yes no, usually `false` | Ends when it is over. Otherwise it begins again. |
+| `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. An ending without music of its own takes that of `won` or `lost`. |
+
+```json
+{"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}}
+```
+
 ## Ready-made steps
 
 Own steps that come with the Box. A scenario uses them like its own. One of its own with the same name goes before.
@@ -1674,7 +1708,7 @@ The `do` of an order.
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `patrol` | Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it. | `along` or `place` |
 | `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ## Units
@@ -1840,6 +1874,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | blanks | 200 |
 | steps in list | 200 |
 | talks | 500 |
+| music | 20 |
+| voice seconds | 180 |
 | lines in talk | 100 |
 | choices | 4 |
 | calls | 6 |

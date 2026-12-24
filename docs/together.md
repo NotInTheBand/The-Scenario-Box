@@ -47,7 +47,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_cast` | Who has which role, see below. Only this counts |
 | `sbx_pick` | `all`, or `host` when only the host gives out roles |
 | `sbx_level` | `easy`, `normal` or `hard`, as the host has picked. Shown only if the scenario has levels |
-| `sbx_eye` | What the host would like to do in Gods Eye View: `3.<fingerprint>.<scenario>;units,messages`. The number rises with every question. Empty: switched off |
+| `sbx_eye` | What the host would like to do in Gods Eye View: `3.<fingerprint>.<scenario>;units,messages;west`. The last word is the side the host plays for, if others can play on another one. The number rises with every question. Empty: switched off |
 | `sbx_eye_on` | For this match: `1` on, `0` off, `?` while the host asks in the middle of it. Empty before and after |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
@@ -83,9 +83,9 @@ What a role is stands in [format.md](format.md#roles). Players only wish, and th
 With it the host changes the running battle from above ([gods-eye.md](gods-eye.md)). **Nobody plays a match with it who hasn't said yes to it.** Without that yes it stays off, and the match begins all the same: nobody is kept out, and nobody has to agree in order to play.
 
 - It is off until the host switches it on, for a new lobby or in it, whole or only some of its parts. What the scenario doesn't allow (`gods_eye` in [format.md](format.md#gods-eye-view)) can't be switched on. The list of lobbies says which have it, and can leave those out.
-- Everybody reads who asks, what they could do, and whether the host plays against somebody meanwhile. Then they are **Ready, and I agree**, or **Ready, but without it**.
-- The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too.
-- An answer belongs to one question. If the host switches on something else or takes another scenario, that is a new one, and whoever was ready isn't any more. Switching it off takes nothing from anybody.
+- Everybody reads who asks, what they could do, and whether the host plays against somebody meanwhile, also when they are asked in the battle. Then they are **Ready, and I agree**, or **Ready, but without it**.
+- The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too. So a mission for one can be played by two.
+- An answer belongs to one question. If the host switches on something else, takes another scenario, or takes a role on a side they hadn't read about, that is a new one, and whoever was ready isn't any more and reads why they are asked again. Switching it off takes nothing from anybody.
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
 - **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off.

@@ -245,6 +245,37 @@ func _write(to: String, path: String, data: Dictionary) -> bool:
 	return writer.save(full, data)
 
 
+## The dry runs of the open scenario that lie in its pack: {file: plan}. Those of a copy come along from where it was copied.
+func dry_runs() -> Dictionary:
+	var out := {}
+	for path in _reader.files if _reader != null else []:
+		if path.get_base_dir() == "dry" and path.get_extension() == "json" and out.size() < MOST_DRY_RUNS:
+			var plan: Variant = _reader._read(path)
+			if plan is Dictionary and plan.get("scenario") is String and plan.scenario == name:
+				out[path.get_file().get_basename()] = plan
+	return out
+
+const MOST_DRY_RUNS := 40
+
+
+## False if there is no file of the maker's own yet.
+func save_dry_run(called: String, plan: Dictionary) -> bool:
+	if folder == "" or not is_mine() or not _is_plain(called):
+		return false
+	plan["scenario"] = name
+	return _write(folder, "dry/%s.json" % called, plan)
+
+
+static func _is_plain(called: String) -> bool:
+	return RegEx.create_from_string("^[a-z0-9_]{1,60}$").search(called) != null
+
+
+func drop_dry_run(called: String) -> void:
+	var file := folder.path_join("dry/%s.json" % called)
+	if folder != "" and is_mine() and _is_plain(called) and FileAccess.file_exists(file):
+		DirAccess.remove_absolute(file)
+
+
 # "Hold the village!" becomes hold_the_village, or hold_the_village_2 when there is one.
 func _free_name(title: String) -> String:
 	var plain := ""

@@ -27,6 +27,7 @@
     "talk": "The name of a talk.",
     "seat": "The name of a seat, from `seats`. Roles are seats, too.",
     "stage": "One of `stages`.",
+    "music": "The name of an entry in `music`, or `none`.",
     "ending": "`won`, `lost` or the name of one of `endings`.",
     "own_step": "The name of one of `own_steps`.",
     "condition": "One condition, `{ ... }`.",
@@ -537,6 +538,17 @@
       "under": "On the map",
       "menu": "Show a title"
     },
+    "music": {
+      "takes": "music",
+      "may": {"fade": "time", "to": "hearer"},
+      "says": "Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait.",
+      "fields": {"music": "The name of the music, or `none` for silence.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody."},
+      "usual": {"fade": "0:02"},
+      "example": {"music": "attack", "fade": "0:04"},
+      "sentence": "play the music {music}[ within {fade}][, only for {to}]",
+      "under": "On the way",
+      "menu": "Play music"
+    },
     "mark": {
       "takes": "text",
       "with": {"place": "place"},
@@ -622,13 +634,13 @@
     "owner": {
       "takes": "group",
       "with": {"to": "owner"},
-      "may": {"place": "place", "seat": "seat"},
+      "may": {"place": "place", "seat": "seat", "lend": "yes_no"},
       "says": "Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.",
-      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group."},
+      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group.", "lend": "Not for `player`: whoever led it may take it back with an order."},
       "example": {"owner": "column", "to": "ai", "place": "bridge"},
       "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Name a `seat` in the step, or give the group one and start it with `\"owner\": \"story\"`"}],
-      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}]",
-      "shown": {"to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
+      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}][, {lend}]",
+      "shown": {"lend": {"true": "only on loan", "false": "for good"}, "to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
       "under": "Groups",
       "menu": "Who leads a group"
     },
@@ -1099,10 +1111,10 @@
       "menu": "Search"
     },
     "patrol": {
-      "needs": ["along"],
+      "needs": ["along", "place"],
       "may": ["rounds"],
-      "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
-      "sentence": "order {order} to patrol along {along}[, {rounds} times]",
+      "says": "Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it.",
+      "sentence": "order {order} to patrol[ to {place} and back][ along {along}][, {rounds} times]",
       "menu": "Patrol"
     },
     "stop": {
@@ -1211,8 +1223,8 @@
           "kind": "person",
           "says": "Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `\"protected\": \"full\"`."
         },
-        "voice": {"kind": "text", "says": "Not used yet. The sound of a line stands in the line itself."},
-        "picture": {"kind": "text", "says": "A picture from `media/` for the talks. Goes before `face`."},
+        "voice": {"kind": "text", "says": "Not used yet. The recording of a line stands in the line itself."},
+        "picture": {"kind": "text", "says": "Their face in talks and in the briefing, such as `\"media/riker.png\"`: upright, 512 pixels high is enough. Goes before `face`."},
         "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
         "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group."},
         "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance."},
@@ -1270,6 +1282,18 @@
       "example": {
         "riker_spot": {"around": "riker", "radius": 30},
         "contact": {"seen_by": "lookout", "radius": 40}
+      }
+    },
+    "music": {
+      "about": "In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One plays at a time, and it gets softer while somebody speaks.",
+      "fields": {
+        "file": {"kind": "text", "says": "The sound file, such as `\"media/night.ogg\"`."},
+        "loudness": {"kind": "number", "says": "In percent. The player's own volume comes on top.", "least": 1, "most": 100, "usual": 100},
+        "once": {"kind": "yes_no", "says": "Ends when it is over. Otherwise it begins again.", "usual": false},
+        "for": {"kind": "ending", "says": "Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. An ending without music of its own takes that of `won` or `lost`."}
+      },
+      "example": {
+        "night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}
       }
     }
   },
@@ -1460,6 +1484,8 @@
     "blanks": 200,
     "steps_in_list": 200,
     "talks": 500,
+    "music": 20,
+    "voice_seconds": 180,
     "lines_in_talk": 100,
     "choices": 4,
     "calls": 6,

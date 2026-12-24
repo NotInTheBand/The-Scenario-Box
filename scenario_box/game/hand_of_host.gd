@@ -138,8 +138,10 @@ func let_out(men: Array) -> Array:
 	return men.filter(func(m): return is_instance_valid(m.carrier) and is_instance_valid(m.carrier.bay) and m.carrier.bay.release_now(m))
 
 
-## Passengers who aren't meant get out before their vehicle is taken away, and stand beside it.
+## Passengers who aren't meant get out before their vehicle is taken away, and stand beside it. Whoever is taken away himself
+## leaves his seat to others.
 func let_strangers_out(units: Array) -> void:
+	let_out(field.there(units).filter(func(u): return field.is_man(u) and is_instance_valid(u.carrier) and not u.carrier in units))
 	for v in field.there(units):
 		if not field.is_man(v) and is_instance_valid(v.bay):
 			var stay: Array = field.riders(v).filter(func(m): return not m in units and m.has_meta(&"scenario_group"))
@@ -230,6 +232,11 @@ func what_is_left(units: Array, people: Dictionary, type_name: Callable) -> Dict
 	return {"men": men, "vehicles": vehicles}
 
 
+## Whoever was `was` came back as this one, so that undo and redo find them.
+func is_now(was: String, u) -> void:
+	_again[was] = number(u)
+
+
 ## Brings them back from that. `types_by_name`: the scenario's own unit types. Gives [unit, entry] for each who is there.
 func bring_back(was: Dictionary, team: int, types_by_name: Dictionary) -> Array:
 	var out := []
@@ -268,7 +275,7 @@ func bring_back(was: Dictionary, team: int, types_by_name: Dictionary) -> Array:
 			field.protect(x[0], true)
 		x[0].hp *= clampf(float(x[1].health), 0.05, 1.0)
 		if x[1].has("number"):
-			_again[x[1].number] = number(x[0])
+			is_now(x[1].number, x[0])
 	return out
 
 

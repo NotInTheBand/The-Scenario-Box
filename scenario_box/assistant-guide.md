@@ -200,7 +200,7 @@ the_well/
 - The folder's name and `id` in `mod.json` are the same.
 - Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
-- **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
+- **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated: `translate <pack folder> <language>` (like `check`) makes `text/<language>.json` with empty texts to fill in, and `languages` in `pack.json` then names both, yours first.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
 - JSON has no comments. Any entry may have a `"note"` for yourself. Other people who get the scenario can read it.
 
@@ -876,7 +876,8 @@ These hold named entries, each with:
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text`, `side` |
+| `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
+| `music` | `file`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
@@ -886,6 +887,14 @@ These hold named entries, each with:
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
 - `heard_by` is a side or a seat. Without it, a goal is for its side and a talk for everybody.
+
+## Sound and faces
+
+You can't record anything, so only name files that the maker has. Every text has to work without sound.
+
+- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Faces:** `"picture": "media/riker.png"` for a person.
+- **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 
 ## Roles
 
@@ -994,11 +1003,12 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`wait_until`** (condition, `give_up`? (time)) Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once. `wait_until(gone("guards"), 120)`
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
+- **`music`** (music, `fade`? (time), `to`? (hearer)) Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait. `music("attack", 4)`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
-- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat), `lend`? (yes no)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
@@ -1058,6 +1068,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - name: A name of your own for a result, in small letters. Used later with `$` before it.
 - value: The name of a switch, number or word, from `values` or the campaign's `remember`.
 - seat: The name of a seat, from `seats`. Roles are seats, too.
+- music: The name of an entry in `music`, or `none`.
 - ending: `won`, `lost` or the name of one of `endings`.
 
 ### Sums
@@ -1110,7 +1121,7 @@ The `do` of an order.
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `patrol` | Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it. | `along` or `place` |
 | `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ### Units
@@ -1205,7 +1216,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Limits
 
-At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

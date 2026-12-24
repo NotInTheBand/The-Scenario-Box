@@ -4,7 +4,8 @@ extends RefCounted
 ## game/lobby.gd. docs/together.md, "Gods Eye View", has the marks.
 ##
 ## An answer belongs to one question. With another scenario, or once the host has switched on something else, it doesn't
-## count any more, and everybody is asked anew. So nobody has ever agreed to something they haven't read.
+## count any more, and everybody is asked anew. The same once the host plays for a side against others, who had agreed to
+## somebody who only leads from above. So nobody has ever agreed to something they haven't read.
 
 const MOST := 300                    # letters of a mark that are read
 const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
@@ -18,6 +19,8 @@ var refused_by := []                 # why it is off in this match: names, for t
 
 var _wanted := []                    # what the host has switched on, also while a scenario forbids some of it
 var _of := ""                        # the scenario
+var _plays := ""                     # the side the host plays for, if there is somebody else's
+var _told := ""                      # the one that the question names
 var _count := 0                      # rises with every question
 var _wait := 0.0
 var _asked := 0                      # how often in this battle
@@ -49,11 +52,20 @@ func want(parts: Array) -> void:
 		_ask()
 
 
+## The host: which side they play for, "" for none or if there is only one. Before the match. Whoever agreed to somebody on
+## this side has agreed to nobody on it, too, so only a new side is a new question.
+func plays_for(side: String) -> void:
+	_plays = side
+	if side != "" and side != _told and not on().is_empty():
+		_ask()
+
+
 func _ask() -> void:
+	_told = _plays
 	var parts := may.filter(func(p): return p in _wanted)
 	if not parts.is_empty():
 		_count += 1
-	lobby.set_mark("sbx_eye", "%d.%s;%s" % [_count, _of, ",".join(parts)] if not parts.is_empty() else "")
+	lobby.set_mark("sbx_eye", "%d.%s;%s;%s" % [_count, _of, ",".join(parts), _told] if not parts.is_empty() else "")
 
 
 # --- For everybody ---------------------------------------------------------------------------------------
@@ -68,6 +80,11 @@ func read(mark: String) -> Array:
 	return known.filter(func(p): return p in parts)
 
 
+## The side the host plays for against others, as the question names it, or "".
+func side_in_question() -> String:
+	return lobby.mark("sbx_eye").left(MOST).get_slice(";", 2) if on() != [] and lobby.mark("sbx_eye").left(MOST).count(";") > 1 else ""
+
+
 ## "yes", "no", or "" while they haven't answered this question.
 func answer_of(id: int) -> String:
 	var question: String = lobby.mark("sbx_eye").left(MOST)
@@ -75,6 +92,11 @@ func answer_of(id: int) -> String:
 		return ""
 	var said: String = lobby.mark_of(id, "sbx_eye_ok")
 	return "yes" if said == "yes." + question else "no" if said == "no." + question else ""
+
+
+## Whether they have answered something here before that isn't what is asked now.
+func has_changed(id: int) -> bool:
+	return not on().is_empty() and answer_of(id) == "" and lobby.mark_of(id, "sbx_eye_ok") != ""
 
 
 ## The player at this computer answers what the lobby asks now.

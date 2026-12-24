@@ -268,6 +268,15 @@ func sure(b: Button, ask: String, done: Callable) -> void:
 			there.add_theme_color_override("font_color", look.INK))
 
 
+## With several players: whose group this is. "" alone, and for groups that nobody leads.
+func led_by(g: Dictionary) -> String:
+	var seats: Dictionary = picture.get("seats", {})
+	var here: Array = seats.keys().filter(func(s: String) -> bool: return seats[s].get("side") == g.get("side") and seats[s].get("here", true))
+	if here.size() < 2 or g.get("owner") != "player" or not g.get("seat") in here:
+		return ""
+	return look.plain(seats[g.seat].get("title", g.seat), 24)
+
+
 ## What a group is about, in a few words: what holds it back first, then its order.
 func doing(g: Dictionary) -> String:
 	if g.get("owner") == "frozen":

@@ -91,7 +91,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | --- | --- | --- |
 | `send` | `group`, `by`: `"appear"` (`"walk"` isn't built yet), perhaps `place` (or `at` with `radius`) instead of the group's own place | They are on the field. The engine then gives their first order as a message of its own. It may send a group again whose people have all fallen or were removed: then new ones stand there, and its numbers at the start are theirs |
 | `order` | `group`, `do`, and by kind `place`, `along` (a path), `vehicle` (a group), `forced`, `spread` | See below |
-| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat` | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
+| `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat`; `lent`: true if its player may take it back with an order | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
 | `may_lead` | `group`, `on` | Players may choose this group from now on, or not |
 | `remove` | `group` | Gone, without counting as dead |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
@@ -112,7 +112,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |
 | `unload` | Everyone is out, except a man who drives because the crew is dead |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
-| `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
+| `patrol` | They walked `along`, or to `at` or `place` and back to where they were, `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
 
 An order with `along` begins at the stretch of the path that the group is nearest to, so the same order given again after a `stop` goes on from there.
 
@@ -134,6 +134,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
 | `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 | `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
+| `lent` | `group` | The host of Gods Eye View gave a player's group to the AI or leads it for a while. As long as it lives, the battle isn't lost for want of anybody to lead. Over as soon as the group is a player's again |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 
@@ -143,13 +144,14 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | --- | --- | --- |
 | `stage` | `stage` | A new stage began |
 | `card` | `text`, `sub`, `seconds` | Title across the screen |
-| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
+| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look`, `voice` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
 | `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`, or `"gone"` when the host took it away in Gods Eye View; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and `"count"` for how many. `have` and `need` only where there is something to count, at most once a second |
 | `call` | `call` (the name of the event), `text`, `state`: `"ready"`, `"rests"` with `until` (battle time), `"busy"` (not now) or `"gone"`; `left`, how often it still works, if that is limited | Something the player can call for |
 | `counter` | `counter` (the name of a value), `state`: `"open"` or `"gone"`; `text`, `have`, `need`, `unit` as with goals | A number or countdown on the screen appeared, changed or is gone. It comes once a second at most for a countdown |
+| `music` | `music` (a name from the part `music`, or `""` for silence), `fade` in seconds | Plays in place of what played before |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words that stay on the map |
 | `look` | `place` (or a point: `at` with `radius`), `text` | A marker for 20 seconds, and F5 to look there. The camera stays with the player |
 | `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
@@ -157,7 +159,8 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 
 - **Values in texts:** `{waves}` and `{time_left:time}` in a text stand for values, which only the engine knows. So every message whose texts have some brings them in `with`: `{"waves": 3, "time_left": 90}`. The screens fill them in after looking the text up. `:time` writes seconds as minutes and seconds. `end` has all those of goals and endings in it.
 - **How it ended for each side:** `results` has every side that people lead: `{"west": "won", "east": "lost"}`. With one such side it says the same as `result`. With two, look only at `results`: both can be `"lost"`, then nobody has won. The endings `won` and `lost` then come without title and text, because each screen looks up those of its own side.
-- **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone.
+- **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone. Each screen looks for the file itself: whoever doesn't have it reads the text. Who comes in the middle of a line has fewer `seconds` left and hears the rest. A recording waits while the clock of the battle stands still.
+- **Music for the briefing and the endings** isn't a message: the screens find it in the scenario (`for`). For the battle the engine sends it.
 - **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.
@@ -180,8 +183,8 @@ Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
 | --- | --- | --- |
 | `answer` | `ask`, `choice`, `seat` | Only the first answer of a seat counts, and only while the question is open |
 | `pace` | `times` | From the settings of whoever runs the story: how much longer lines, title cards and questions stay than the maker thought, from 1 to 5. It counts from the next one on |
-| `look_at` | `spot` | Only for `main.gd`, on this player's own computer: turn the view there. The engine never hears of it |
 | `call` | `call`, `seat` | The player calls for it. Only counts while it is `"ready"` for this seat. The answer is a new `call` message; without one for 3 seconds the button works again |
+| `look_at` | `spot` | Only for `main.gd`, on this player's own computer: turn the view there. The engine never hears of it |
 | `skip` | `talk`, `line`, `seat` | Alone, the talk moves on. With others, only the player's own screen hides it, and nothing is sent |
 
 ## Screens and game layer: around the battle

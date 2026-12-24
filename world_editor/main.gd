@@ -141,7 +141,7 @@ func _offer_to_bring() -> void:
 func _said(message: Dictionary) -> void:
 	if message.m == "walk":
 		var edits: RefCounted = editor.edits()
-		walk.use(edits)
+		walk.use(edits, editor.stage())
 		if not edits.changed.is_connected(_changed):
 			edits.changed.connect(_changed)
 	stand_in.hear(message)
@@ -166,6 +166,7 @@ func _changed(ids: Array) -> void:
 func _process(seconds: float) -> void:
 	if not walk.is_open():
 		return set_process(false)
+	land.show_names(editor.window.desk.work == "map")
 	_rest -= seconds
 	if _rest > 0.0:
 		return

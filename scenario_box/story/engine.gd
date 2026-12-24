@@ -122,7 +122,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
 		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
-		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0,
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [],
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
@@ -355,6 +355,8 @@ func picture() -> Array:
 	for n in _m.calls:
 		list.append(_m.calls[n].duplicate(true))
 	list.append_array(_m.marks.duplicate(true))
+	for playing in _m.music:
+		list.append(playing.merged({"fade": 1.0}, true))
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
@@ -469,6 +471,9 @@ func _take(message: Dictionary) -> void:
 					_count_votes(false)
 		"taken":
 			_taken(str(message.get("group", "")))
+		"lent":
+			if _m.groups.has(message.get("group")):
+				_m.groups[message.group]["lent"] = true
 		"pace":
 			_set_pace(message.get("times"))
 		"answer":
@@ -513,6 +518,7 @@ func _taken(n: String) -> void:
 	var state: Dictionary = _m.groups[n]
 	_note("", "", "A player leads \"%s\" now." % n)
 	state.owner = "player"
+	state.erase("lent")
 	state["aim"] = ""
 	state.order = 0
 	state.went = ""
@@ -559,6 +565,10 @@ func _begin() -> void:
 	_m.begun = true
 	if _m.stage != "":
 		_show({"m": "stage", "stage": _m.stage})
+	for n in _part("music"):
+		if music_for(s, n, "battle"):
+			_play_music(n, "everyone", 0.0)
+			break
 	for n in _m.groups:
 		if _m.groups[n]["is"] == "here":
 			_settle(n)
@@ -582,16 +592,20 @@ func _settle(n: String) -> void:
 		_command(n, g.order)
 
 
-func _own(n: String, who: String, place = "", seat := "") -> void:
+func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
 	_m.groups[n].owner = who
 	_m.groups[n]["aim"] = place
 	if who == "player":
+		_m.groups[n].erase("lent")
 		_m.left[_own_side(s.groups[n].side)].led = true
 	var message := {"m": "owner", "group": n, "who": who}
 	if place is Array or place != "":
 		_put_place(message, place)
 	if seat != "":
 		message["seat"] = seat
+	if lend:                               # its player may take it back with an order
+		_m.groups[n]["lent"] = true
+		message["lent"] = true
 	_order(message)
 
 
@@ -1186,6 +1200,24 @@ func _step_card(_run, step) -> void:
 	_show(message)
 
 
+func _step_music(_run, step) -> void:
+	_play_music("" if step.music == "none" else step.music, step.get("to", "everyone"), _time(step.get("fade", "0:02")))
+
+
+## What plays now is kept for those who come later: one entry for everybody, and after it those for a side or a seat alone.
+func _play_music(n: String, to: String, fade: float) -> void:
+	var message := {"m": "music", "to": to, "music": n, "fade": fade}
+	_show(message)
+	_m.music = [] if to == "everyone" else _m.music.filter(func(x): return x.to != to)
+	_m.music.append(message)
+
+
+## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.
+static func music_for(scenario: Dictionary, n: String, moment: String) -> bool:
+	var when = scenario.music[n].get("for", [])
+	return moment in when if when is Array else when == moment
+
+
 func _step_mark(_run, step) -> void:
 	_m.number += 1
 	var message := {"m": "mark", "mark": _m.number, "text": step.mark, "ink": step.get("ink", "blue"), "to": step.get("to", _everybody())}
@@ -1258,7 +1290,8 @@ func _step_owner(run, step) -> void:
 			_m.groups[step.owner]["seat"] = step.seat
 		_give_to_player(step.owner)
 	else:
-		_own(step.owner, step.to, step.get("place", ""))
+		var lend: bool = step.get("lend", false) and _m.groups[step.owner].owner == "player"
+		_own(step.owner, step.to, step.get("place", ""), "", lend)
 
 
 func _step_may_lead(run, step) -> void:
@@ -2793,7 +2826,8 @@ func _is_wiped_out(side: String) -> bool:
 			doubtful.append(n)
 		elif state["is"] == "here" and (_group(n) == null or _strength(n) > 0):
 			# Men whom the story or the AI leads don't keep a player in the battle, unless they can still become theirs.
-			if by_side or not left.led or state.owner == "player":
+			# Whom they can take over at any time, or have only lent to the host of Gods Eye View, does.
+			if by_side or not left.led or state.owner == "player" or state.get("lent", false) or _players_may(n):
 				gone = false
 			else:
 				doubtful.append(n)
@@ -3483,6 +3517,13 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	return ""
 
 
+## Ends the steps that the host has under way with this group.
+func live_forget(group: String) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _m.live.now[n].any(func(step): return step.get("order") == group):
+			_end_runs(n)
+
+
 ## The steps of an event, now, whether it has come true or not. It counts as a run.
 func live_run(n: String) -> String:
 	var why := live_why_not(n)
@@ -3490,11 +3531,21 @@ func live_run(n: String) -> String:
 		return why
 	_hear_now()
 	_steps = 0
+	_note(n, "", "is set off by the host")
+	# "In five minutes" is a wait at the start. Whoever sets it off now doesn't want to wait for it, nor see it happen twice.
+	var is_timer: bool = s.events[n].when is Dictionary and s.events[n].when.keys() == ["after"] and _time(s.events[n].when.after) == 0.0 \
+		and _events_[n].do.size() > 1 and _events_[n].do[0].has("wait")
+	if is_timer:
+		for run in _m.runs:
+			if run.event == n and run.stack.size() == 1 and run.stack[0].pc == 1 and run.stack[0].own == "" and run.stack[0]["in"].is_empty() \
+					and run.wait != null and run.wait["for"] == "time":
+				run.wait.until = _m.t
+				_sleeps.erase(run.n)
+				return ""
 	_m.events[n].runs += 1
 	_m.events[n].last = _m.t
 	_wake("event " + n)
-	_note(n, "", "is set off by the host")
-	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
+	_begin_run(n, [{"own": "", "in": [], "pc": 1 if is_timer else 0, "fill": {}}])
 	return ""
 
 

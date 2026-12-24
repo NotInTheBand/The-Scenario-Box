@@ -24,10 +24,19 @@ var _watch := []            # what the engine wants to be told about
 var _watched_last := []
 var told := []              # {t, text}
 var _low := {}              # who is short of ammunition
+## The same for a window that shows it: {t, text} and what it was about, for example "runs", "you", "order" or "line".
+var seen := []
+var expected := {}
+var _by_plan := false       # what happens now stands in the plan
 var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
 var _last_note = null
+var _then := []              # what still happens by plan
+var _end := 0.0
+var _travel := 30.0
+var _answers := {}
+var _words: Callable
 var _brought := []          # names of the values that the plan says are remembered from before
 
 
@@ -145,6 +154,14 @@ static func before(plan: Dictionary) -> Dictionary:
 
 ## Plays it. `words` turns "@key" into text. Gives the engine's report, with what was told and what didn't come true.
 func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> Dictionary:
+	begin(new_engine, scenario, plan, words_list, words)
+	while is_running():
+		step()
+	return finish()
+
+
+## The same bit by bit, for a window: `begin`, then `step` as long as `is_running`, and `finish` at the end or in the middle.
+func begin(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> void:
 	s = scenario
 	engine = new_engine
 	_brought = plan.get("remember", {}).keys()
@@ -163,32 +180,63 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 			seats[n] = "player"
 	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "remember": plan.get("remember", {}), "test": true})
 	engine.hear({"m": "placed", "missing": []})
-	var then: Array = plan.get("then", []).duplicate()
-	then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
-	var end := float(plan.get("minutes", s.get("minutes", 30) * 2)) * 60.0
-	var travel := _seconds(plan.get("travel", "0:30"))
-	while t < end and not engine.ended():
-		while not then.is_empty() and _seconds(then[0].at) <= t:
-			_happens(then.pop_front())
-		_walk()
-		_carry_out()
-		_tell_changes()
-		engine.tick(STEP)
-		t += STEP
-		var orders: Array = engine.for_game()
-		for message in engine.for_screens():
-			_show(message, plan.get("answers", {}), words)
-		_tell_dropped()
-		for message in orders:
-			_ordered(message, travel)
+	_then = plan.get("then", []).duplicate()
+	_then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
+	_end = float(plan.get("minutes", s.get("minutes", 30) * 2)) * 60.0
+	_travel = _seconds(plan.get("travel", "0:30"))
+	_answers = plan.get("answers", {})
+	_words = words
+	expected = plan.get("expect", {})
+
+
+func is_running() -> bool:
+	return t < _end and not engine.ended()
+
+
+func step() -> void:
+	while not _then.is_empty() and _seconds(_then[0].at) <= t:
+		_happens(_then.pop_front())
+	_walk()
+	_carry_out()
+	_tell_changes()
+	engine.tick(STEP)
+	t += STEP
+	var orders: Array = engine.for_game()
+	var notes := _new_notes()
+	for note in notes:
+		if note.event != "" and note.step == "" and note.text.begins_with("runs"):
+			_see({"runs": note.event})
+	for message in engine.for_screens():
+		_show(message, _answers, _words)
+	_tell_dropped(notes + _new_notes())       # an answer may have set off something at once
+	for message in orders:
+		_ordered(message, _travel)
+
+
+func finish() -> Dictionary:
 	var report: Dictionary = engine.report()
 	if report.winner != "" and not _fought:
 		_tell("(Nobody fights in a dry run, so this doesn't show that the battle can be won.)")
 	report["told"] = told
-	report["wrong"] = _compare(report, plan.get("expect", {}))
+	report["wrong"] = _compare(report, expected)
 	engine.let_go()
 	engine = null
 	return report
+
+
+## Where the groups under way still have to go: {group: [[x, z], ...]}, from where they are now.
+func ways() -> Dictionary:
+	var out := {}
+	for d in _due:
+		if not d.has("way") or not groups.has(d.message.group):
+			continue
+		var left: float = _length(d.way) * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
+		var i := 0
+		while i < d.way.size() - 2 and left > _apart(d.way[i], d.way[i + 1]):
+			left -= _apart(d.way[i], d.way[i + 1])
+			i += 1
+		out[d.message.group] = [_where(d.message.group)] + d.way.slice(i + 1)
+	return out
 
 
 # --- What the engine asks
@@ -352,20 +400,33 @@ func _where(n: String) -> Array:
 
 func _happens(x: Dictionary) -> void:
 	if x.has("call"):
-		_tell("(the player calls: %s)" % x.call)
+		_tell("(the player calls: %s)" % x.call, {"you": x})
 		for seat in s.get("seats", {}):
 			engine.hear({"m": "call", "call": x.call, "seat": seat})
 		return
 	_fought = _fought or not x.has("put")
+	_see({"you": x})
+	_by_plan = true
+	_make_happen(x)
+	_by_plan = false
+
+
+## Something more for the plan, while it runs. It happens once its time has come, and at once if that is past.
+func add(x: Dictionary) -> void:
+	_then.append(x)
+	_then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
+
+
+func _make_happen(x: Dictionary) -> void:
 	if x.has("die"):
 		if protected.has(x.die):
-			_tell("(%s is protected and lives)" % x.die)
+			_tell("(%s is protected and lives)" % x.die, {"protected": x.die})
 		else:
 			_falls(x.die, dead, "dies")
 		return
 	if x.has("wound"):
 		if protected.has(x.wound) and protected[x.wound] == "full":
-			_tell("(%s is protected and isn't hurt)" % x.wound)
+			_tell("(%s is protected and isn't hurt)" % x.wound, {"protected": x.wound})
 		else:
 			_falls(x.wound, wounded, "is badly wounded")
 		return
@@ -385,7 +446,7 @@ func _happens(x: Dictionary) -> void:
 		return
 	var n: String = x.get("kill", x.get("put", ""))
 	if not groups.has(n):
-		_tell("(%s isn't on the field, so nothing happens to it)" % n)
+		_tell("(%s isn't on the field, so nothing happens to it)" % n, {"away": n})
 	elif x.has("put"):
 		groups[n].at = _spot(x.place)
 		groups[n]["in"] = ""
@@ -413,7 +474,7 @@ func _happens(x: Dictionary) -> void:
 func _falls(who: String, how: Dictionary, text: String) -> void:
 	if dead.has(who) or how.has(who):
 		return
-	_tell("(%s %s)" % [who, text])
+	_tell("(%s %s)" % [who, text], {"fell": who, "dead": how == dead})
 	var g := _group_of(who)
 	if groups.has(g) and not wounded.has(who) and not captured.has(who):
 		groups[g].men = maxi(0, groups[g].men - 1)
@@ -440,18 +501,19 @@ func _gives_up(who: String) -> bool:
 		captured[who] = true
 		if groups[g].men == 0:
 			captured[g] = true
-	_tell("(%s: gives up)" % who)
+	_tell("(%s: gives up)" % who, {"does": {"surrender": who}})
 	return true
 
 
 func _learns(who: String, what: String, how: String, number: int, until: float) -> void:
 	if not groups.has(who) or not groups.has(what):
-		_tell("(%s can't notice %s, because one of them isn't on the field)" % [who, what])
+		_tell("(%s can't notice %s, because one of them isn't on the field)" % [who, what], {"away": who if not groups.has(who) else what})
 		return
 	_noticed = _noticed.filter(func(x): return x.who != who or x.what != what or how == "heard" and x.how == "seen" and number > 0)
 	if number > 0:
 		_noticed.append({"who": who, "what": what, "how": how, "count": number, "until": until, "at": _where(what).duplicate()})
-	_tell("(%s %s %s)" % [who, "sees" if how == "seen" else "hears of", what] if number > 0 else "(%s knows nothing of %s any more)" % [who, what])
+	_tell("(%s %s %s)" % [who, "sees" if how == "seen" else "hears of", what] if number > 0 else "(%s knows nothing of %s any more)" % [who, what],
+		{"learned": who, "what": what, "how": how if number > 0 else "no"})
 
 
 func _sees_enemy(n: String) -> bool:
@@ -468,22 +530,25 @@ func _ordered(message: Dictionary, travel: float) -> void:
 					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
 			_follows.erase(n)
 			if message["do"] == "stop":
-				_tell("%s: stop" % n)
+				_tell("%s: stop" % n, {"order": message})
 				engine.hear({"m": "done", "id": message.id})
 				return
-			_tell("%s: %s %s" % [n, message["do"], message.get("along", message.get("vehicle", _place_text(message)))])
+			_tell("%s: %s %s" % [n, message["do"], message.get("along", message.get("vehicle", _place_text(message)))], {"order": message})
 			if message.has("place") and _middle(message.place) == null:
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't anywhere yet." % message.place})
 				return
 			var d := {"at": t + (travel if message["do"] != "unload" else 5.0), "message": message}
 			if groups.has(n) and not message["do"] in ["ride", "unload"]:
-				d["way"] = [_where(n)] + ((s.places[message.along].path if message["do"] == "patrol" else _rest_of(s.places[message.along].path, _where(n))) if message.has("along") else [_spot(message.get("place", message.get("at")))])
+				var path: Array = s.places[message.along].path if message.has("along") else [_spot(message.get("place", message.get("at")))]
+				if message["do"] == "patrol" and not message.has("along"):
+					path = [_where(n)] + path
+				d["way"] = [_where(n)] + (_rest_of(path, _where(n)) if message.has("along") and message["do"] != "patrol" else path)
 				if message["do"] == "patrol":
-					var back: Array = s.places[message.along].path.duplicate()
+					var back: Array = path.duplicate()
 					back.reverse()
 					var rounds := int(message.get("rounds", 0))
 					for i in maxi(1, rounds):
-						d.way += back.slice(1) + (s.places[message.along].path.slice(1) if i < rounds - 1 else [])
+						d.way += back.slice(1) + (path.slice(1) if i < rounds - 1 else [])
 					d["again"] = rounds == 0
 					d.at = t + travel * 2.0 * maxi(1, rounds)
 				elif message["do"] == "search":
@@ -499,12 +564,12 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_shot.erase(n)
 			_follows.erase(n)
 			_place(n, there)
-			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""])
+			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""], {"does": {"send": n}})
 		"remove":
 			groups.erase(n)
-			_tell("%s leaves the field" % n)
+			_tell("%s leaves the field" % n, {"does": {"remove": n}})
 		"owner":
-			_tell("%s is led by: %s" % [n, message.who])
+			_tell("%s is led by: %s" % [n, message.who], {"does": {"owner": n, "to": message.who}})
 		"may_lead":
 			_tell("Players may give %s orders: %s" % [n, "yes" if message.on else "no"])
 		"warn":
@@ -514,7 +579,7 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			if knows.is_empty():
 				_tell("(%s is warned, but %s knows nothing of %s any more)" % [n, message.from, message.about])
 		"protect":
-			_tell("%s is protected: %s" % [message.who, message.how])
+			_tell("%s is protected: %s" % [message.who, message.how], {"does": {"protect": message.who, "how": message.how}})
 			protected.erase(message.who)
 			if message.how != "no":
 				protected[message.who] = message.how
@@ -542,7 +607,7 @@ func _ordered(message: Dictionary, travel: float) -> void:
 		"end":
 			return
 		_:
-			_tell("%s at %s" % [message.m, _place_text(message)])
+			_tell("%s at %s" % [message.m, _place_text(message)], {"does": {message.m: message.get("place", message.get("at"))}})
 			_due.append({"at": t + message.seconds, "message": message})
 			return
 	engine.hear({"m": "done", "id": message.id})
@@ -570,16 +635,20 @@ func _walk() -> void:
 	for d in _due:
 		if not d.has("way") or not groups.has(d.message.group):
 			continue
-		var length := 0.0
-		for i in d.way.size() - 1:
-			length += _apart(d.way[i], d.way[i + 1])
-		var left := length * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
+		var left := _length(d.way) * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
 		var i := 0
 		while i < d.way.size() - 2 and left > _apart(d.way[i], d.way[i + 1]):
 			left -= _apart(d.way[i], d.way[i + 1])
 			i += 1
 		var part := clampf(left / maxf(0.001, _apart(d.way[i], d.way[i + 1])), 0.0, 1.0)
 		groups[d.message.group].at = [lerpf(d.way[i][0], d.way[i + 1][0], part), lerpf(d.way[i][1], d.way[i + 1][1], part)]
+
+
+static func _length(way: Array) -> float:
+	var length := 0.0
+	for i in way.size() - 1:
+		length += _apart(way[i], way[i + 1])
+	return length
 
 
 static func _apart(a: Array, b: Array) -> float:
@@ -599,7 +668,7 @@ func _carry_out() -> void:
 				continue
 			if d.get("again", false):        # the patrol goes on. The way back ends where the path begins
 				var length: float = d.at - d.from
-				if not d.has("begun"):
+				if not d.has("begun") and d.has("way"):          # without one if a dry run put them somewhere
 					d.way = d.way.slice(1)
 					d["begun"] = true
 				d.from = d.at
@@ -635,44 +704,47 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 	var words := func(text) -> String: return engine.filled(look_up.call(text), m.get("with", {}))
 	match m.m:
 		"stage":
-			_tell("Stage: %s" % m.stage)
+			_tell("Stage: %s" % m.stage, {"does": {"stage": m.stage}})
 		"card":
-			_tell("TITLE%s  %s%s" % [_for_whom(m), words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""])
+			_tell("TITLE%s  %s%s" % [_for_whom(m), words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""], {"card": words.call(m.text)})
 		"line":
-			_tell("%s%s: \"%s\"" % [words.call(s.people[m.who].name), _for_whom(m), words.call(m.say)])
+			_tell("%s%s: \"%s\"" % [words.call(s.people[m.who].name), _for_whom(m), words.call(m.say)], {"line": words.call(m.say), "by": words.call(s.people[m.who].name)})
 		"ask":
-			_tell("QUESTION%s  %s  [%s]" % [_for_whom(m), words.call(m.text), " | ".join(m.choices.map(words))])
+			_tell("QUESTION%s  %s  [%s]" % [_for_whom(m), words.call(m.text), " | ".join(m.choices.map(words))], {"ask": words.call(m.text), "talk": m.talk, "choices": m.choices.map(words), "answer": answers.get(m.talk)})
 			if answers.has(m.talk):
 				for seat in m.seats:
 					engine.hear({"m": "answer", "ask": m.ask, "choice": int(answers[m.talk]), "seat": seat})
 		"answered":
-			_tell("ANSWER %d, by %s" % [m.choice, m.by])
+			_tell("ANSWER %d, by %s" % [m.choice, m.by], {"answered": m.choice})
 		"goal":
 			var now := [m.goal, m.state]
 			if not now in _shown:
 				_shown.append(now)
-				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)])
+				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)], {"goal": m.goal, "state": m.state})
 		"counter":
 			var now := [m.counter, m.state]
 			_shown = _shown.filter(func(x): return x[0] != m.counter or x[1] == m.state)
 			if not now in _shown:
 				_shown.append(now)
-				_tell("NUMBER%s %s" % [_for_whom(m), "%s: %s" % [words.call(m.text), str(m.have)] if m.state == "open" else m.counter + " isn't shown any more"])
+				_tell("NUMBER%s %s" % [_for_whom(m), "%s: %s" % [words.call(m.text), str(m.have)] if m.state == "open" else m.counter + " isn't shown any more"],
+					{"does": {"show": m.counter, "text": words.call(m.text), "like": "time" if m.unit == "seconds" else "count"} if m.state == "open" else {"hide": m.counter}})
 		"call":
 			var now := ["call " + m.call, m.state]
 			if m.state in ["ready", "gone"] and not now in _shown:
 				_shown.append(now)
-				_tell("CALL%s  %s" % [_for_whom(m), words.call(m.text) if m.state == "ready" else m.call + " is gone"])
+				_tell("CALL%s  %s" % [_for_whom(m), words.call(m.text) if m.state == "ready" else m.call + " is gone"], {"call": words.call(m.get("text", "")), "event": m.call, "state": m.state})
 		"mark":
-			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
+			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)], {"does": {"mark": words.call(m.text), "place": m.get("place", m.get("at"))}})
+		"music":
+			_tell("MUSIC%s  %s" % [_for_whom(m), m.music if m.music != "" else "none"], {"does": {"music": m.music if m.music != "" else "none"}})
 		"look":
-			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)])
+			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)], {"does": {"look": m.get("place", m.get("at"))}})
 		"trouble":
-			_tell("TROUBLE in %s: %s" % [m.event, m.text])
+			_tell("TROUBLE in %s: %s" % [m.event, m.text], {"trouble": m.text, "event": m.event})
 		"end":
 			var won = m.results.find_key("won")
 			_tell("END  %s%s%s" % [m.ending, ": " + words.call(m.why) if m.why != "" else "",
-				"" if m.results.size() < 2 else "  (nobody has won)" if won == null else "  (%s has won)" % won])
+				"" if m.results.size() < 2 else "  (nobody has won)" if won == null else "  (%s has won)" % won], {"end": m.ending, "why": words.call(m.why), "winner": won})
 
 
 # Between two sides it counts who sees what: " for west".
@@ -681,25 +753,40 @@ func _for_whom(m: Dictionary) -> String:
 
 
 # Talks that were never said and lines that nobody could say. A player doesn't see them, so the maker has to.
-func _tell_dropped() -> void:
+func _tell_dropped(notes: Array) -> void:
+	for note in notes:
+		if note.step == "talk" or note.step == "line" and note.text.contains(" is left out"):
+			_tell("(%s)" % note.text, {"dropped": note.event == ""})
+
+
+# What the engine has written down since the last time.
+func _new_notes() -> Array:
 	var notes: Array = engine.what_happened()
 	var i := notes.size()
 	while i > 0 and not is_same(notes[i - 1], _last_note):
 		i -= 1
-	for note in notes.slice(i):
-		if note.step == "talk" or note.step == "line" and note.text.contains(" is left out"):
-			_tell("(%s)" % note.text)
 	if not notes.is_empty():
 		_last_note = notes[-1]
+	return notes.slice(i)
 
 
 static func _place_text(m: Dictionary) -> String:
 	return str(m.get("place", "%d, %d" % m.at if m.has("at") else ""))
 
 
-func _tell(text: String) -> void:
+func _tell(text: String, about := {}) -> void:
 	if told.size() < 5000:
 		told.append({"t": snappedf(t, 0.1), "text": text})
+		_see({"text": text}.merged(about))
+
+
+func _see(what: Dictionary) -> void:
+	# What the plan itself says needn't be said twice, only why it came to nothing.
+	if _by_plan and not what.has("protected") and not what.has("away"):
+		return
+	if seen.size() < 5000:
+		what["t"] = t
+		seen.append(what)
 
 
 func _compare(report: Dictionary, expect: Dictionary) -> Array:

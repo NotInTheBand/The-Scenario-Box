@@ -568,6 +568,42 @@ func test_eye_only_from_above() -> void:
 	is_true(h.room.seat_of(HOST) != "", "and a role again if they like")
 
 
+# Agreeing to somebody who only leads from above isn't agreeing to an opponent who sees everything.
+func test_eye_when_the_host_takes_a_side() -> void:
+	var all_ := ridge(["Oskar"], {"voss": {"side": "east", "name": "Colonel Voss"}, "guns": {"side": "east", "name": "Guns"}}); var h: Computer = all_[0]; var o: Computer = all_[1]
+	var me: int = h.room.view().people.filter(func(p): return p.me)[0].number
+	var give := func(seat: String) -> void: h.room.cast_do({"do": "give", "number": me, "seat": seat}); pass_time(1.0)
+	give.call(""); h.room.want_eye(["units"]); pass_time(1.0)
+	o.room.sit("commander"); o.room.set_ready(true, true); pass_time(1.0)
+	is_true(o.room.view().eye.plays.how == "above" and h.room.view().eye.missing.is_empty(), "agreed to a host without a role")
+	give.call("voss")
+	var v: Dictionary = o.room.view()
+	is_true(v.eye.mine == "" and not v.ready and v.eye.plays == {"how": "against", "side": "east", "side_name": "East"}, "the host takes a side against them, so they are asked anew: %s" % [v.eye])
+	is_true(h.room.view().eye.missing.size() == 1 and v.eye.again, "the host reads that, and they read why they are asked")
+	var late := computer(5, "Late"); come_in(late, "Late"); pass_time(1.0)
+	is_true(late.room.view().seats.is_empty() and late.room.view().eye.plays.how == "against", "also somebody who hasn't got the scenario yet reads it: %s" % [late.room.view().eye])
+	o.room.set_ready(true, true); pass_time(1.0)
+	give.call("guns")
+	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "another role on the same side changes nothing")
+	give.call(""); give.call("voss")
+	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "neither does stepping back, or taking up again what they agreed to")
+	give.call("commander")
+	is_true(o.room.view().eye.mine == "", "but the other side does")
+	give.call(""); o.room.set_ready(true, true); pass_time(1.0)
+	h.room.cast_do({"do": "give", "number": me, "seat": "voss"}); h.room.start(); pass_time(1.0)
+	is_true(h.said.back().get("m") != "play_host" or told_why(h) != "", "a side taken in the moment of the start doesn't slip through")
+
+
+func test_eye_makes_two_of_a_mission_for_one() -> void:
+	var h := computer(HOST, "Host"); h.room.open("res://scenario_box/examples/small_battles", "ambush", "everyone", true); come_in(h, "Mira"); pass_time(0.6)
+	var o := computer(2, "Oskar"); o.packs = ["res://scenario_box/examples/small_battles"]; come_in(o, "Oskar"); pass_time(6.0)
+	is_true(h.room.seat_of(HOST) != "" and h.room.seat_of(2) == "", "one role, and the host has it")
+	h.room.cast_do({"do": "give", "number": h.room.view().people.filter(func(p): return p.me)[0].number, "seat": ""}); pass_time(4.0)
+	is_true(h.room.seat_of(HOST) == "" and h.room.seat_of(2) != "", "the host leaves it, so the other gets it")
+	o.room.set_ready(true, true); pass_time(1.0); h.room.start(); pass_time(1.0)
+	is_true(h.said.back().get("m") == "play_host" and h.said.back().seats.size() == 1 and told_why(h) == "", "and they begin, one of them from above: %s" % [h.said.back()])
+
+
 func test_eye_from_the_start_and_odd_marks() -> void:
 	var h := computer(HOST, "Host"); h.room.open("res://dev/tests/night_bridge", "bridge", "everyone", true); come_in(h, "Ana"); pass_time(0.6)
 	is_true(h.room.view().eye.on.size() == 5, "opened with it")
@@ -1160,6 +1196,16 @@ func test_story_with_points() -> void:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
 
 
+# A guest hears the same, from files of their own. Only names go over the line.
+func test_story_with_sound() -> void:
+	var s = a_story()
+	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	for x in [7, ["a"], {"a": 1}, null]:
+		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
+	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")
+
+
 func test_story_seats() -> void:
 	var engine := []; var h = a_story(); var seats := {2: "right", 3: "left"}
 	h.seat_of = func(id): return seats[id]
@@ -1233,6 +1279,8 @@ func test_story_from_strangers() -> void:
 	is_true(reached[0] == 4, "answer after answer doesn't crowd out what else the engine has to hear: %d" % reached[0])
 	h.tick_host(1.0, 5.0, [2]); h.hear(2, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
 	is_true(reached[0] == 5, "and later ones still count")
+	for k in 5000: h.hear(2, {"m": "answer", "do": "call", "call": "smoke"})
+	is_true(reached[0] == 8, "calls count towards the same limit: %d" % reached[0])
 
 
 # --- Gods Eye View with others ------------------------------------------------------------------------------------

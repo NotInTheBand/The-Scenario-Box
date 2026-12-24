@@ -55,7 +55,8 @@ class Field extends RefCounted:
 	var g := Game.new()
 	func game(): return g
 	func is_open() -> bool: return g != null
-	func missing(_a, _b, _c) -> Array: return []
+	# No models here, so the view has to get along without see-through men and vehicles.
+	func missing(needs, _b, _c) -> Array: return needs.keys().filter(func(n: String) -> bool: return n in ["ui/stance_ghosts.gd", "vehicles/vehicle.gd"])
 	func is_man(u) -> bool: return not u.has_meta(&"hull")
 	func there(units: Array) -> Array: return units.filter(func(u): return is_instance_valid(u))
 	func flat(p: Vector3) -> Vector2: return Vector2(p.x, p.z)
@@ -153,7 +154,15 @@ func _initialize() -> void:
 	_check("the sky is nowhere", _last("pointed").at == null)
 	view.close()
 	_check("everything is back at once", g.hud.visible and g.command.visible and g.is_processing_unhandled_input() and g.hud.is_processing_unhandled_input() and not g._noinput
-		and g._cam_pivot.position == Vector3(20, 0, 10) and g.camera.current and view.get_child_count() == 0)
+		and g._cam_pivot.position == Vector3(20, 0, 10))
+	_check("only the picture is still on its way", view._leaving != null and view.get_child_count() == 1)
+	var click := InputEventMouseButton.new()
+	view._input(click)
+	_check("and a click cuts that short", g.camera.current and view.get_child_count() == 0)
+	view.open()
+	view.close()
+	view.let_go()
+	_check("so does taking the mod out", g.camera.current and view.get_child_count() == 0)
 	view.hands_off(true)
 	_check("in another window: no keys, but the picture stays", g._noinput and not g.is_processing_unhandled_input() and g.hud.visible)
 	view.hands_off(false)

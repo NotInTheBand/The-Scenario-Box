@@ -17,6 +17,7 @@ const GOALS_TOP := 292.0
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
 
+var covered := false                   # something else stands where the goals are
 var look: RefCounted
 var portrait_script: GDScript
 var now := 0.0
@@ -494,7 +495,7 @@ func _show_boxes() -> void:
 	_goals_title.visible = not _goals.is_empty()
 	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = not _calls.is_empty()
-	_goals_box.visible = not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
+	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
 	_goals_box.reset_size.call_deferred()
 
 

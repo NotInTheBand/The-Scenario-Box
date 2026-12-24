@@ -4,19 +4,30 @@ How somebody makes a scenario in the editor, from the main menu to a friend's PC
 
 **Still open** marks what makes a step hard and isn't solved yet.
 
+The same steps work without the game, up to playing, in the [World Editor](world-editor.md).
+
 ## 1. Begin
 
 Main menu, **Scenarios**, **Build your own**.
 
 | They want | They do | They see |
 | --- | --- | --- |
-| Something new | New scenario, a name, Choose a map | The map picker |
+| Their first mission | Show me how | The guided first mission, see below |
+| Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of five half-finished missions | The map picker |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
 | To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
 
-**Still open:** the list shows only names, so an example doesn't say what it teaches. A scenario of one's own can't be copied, thrown away or shown in its folder from here.
+Under each example stands what it is about. **Read the guide** opens the maker's guide.
 
-In a new mission a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
+A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
+
+The **guided first mission** shows one step at a time on a card, with a golden ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
+
+**Still open:** a scenario of one's own can't be copied, thrown away or shown in its folder from here.
+
+In a new mission without the guide on, a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
+
+**Help while building:** the **?** at the top, or F1, opens the maker's guide ([`makers-guide.md`](../scenario_box/makers-guide.md)) at the chapter about what they are working on.
 
 ## 2. The map
 
@@ -35,8 +46,13 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 2. On the right: more units, who leads it, whether it comes later, its first order.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
+5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
 
-**Still open:** a second player can't be added in the editor, and neither can roles, unit types of one's own or posts. All of them work in the file and through Claude.
+Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
+
+**Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
+
+**Still open:** a unit type can't be kept for other missions of one's own.
 
 ## 4. What it is about
 

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": ["en"],
+  "campaigns": [],
+  "scenarios": ["three_bells", "the_fox", "three_lines"],
+  "people": {
+    "ringer_west": { "name": "Corporal Ames", "side": "west" },
+    "ringer_east": { "name": "Corporal Rusk", "side": "east" },
+    "fox": {
+      "name": "Col. Renard",
+      "side": "east",
+      "soldier": true,
+      "class": "officer",
+      "leader": true,
+      "sign": "own_side",
+      "if_dead": "nobody"
+    },
+    "vixen": { "name": "The guide", "side": "east" },
+    "huntsman": { "name": "Huntsman", "side": "west" },
+    "holt": { "name": "Maj. Holt", "side": "west", "if_dead": "nobody" },
+    "sand": { "name": "Maj. Sander", "side": "east", "if_dead": "nobody" }
+  },
+  "unit_types": {
+    "officer": { "from": "rifles", "name": "@unit.officer", "men": ["marksman"], "skill": "veteran", "health": 150, "uniform": 4 },
+    "old_guard": {
+      "from": "rifles",
+      "name": "@unit.old_guard",
+      "men": ["gunner", "medic", "rocket", "rifleman", "rifleman", "marksman"],
+      "skill": "veteran",
+      "smokes": 3,
+      "uniform": 4
+    },
+    "stormers": {
+      "from": "rifles",
+      "name": "@unit.stormers",
+      "men": ["gunner", "rocket", "rifleman", "rifleman", "medic", "rifleman", "rifleman", "marksman"],
+      "skill": "seasoned",
+      "grenades": 5,
+      "smokes": 2,
+      "speed": 110,
+      "uniform": 3
+    }
+  }
+}

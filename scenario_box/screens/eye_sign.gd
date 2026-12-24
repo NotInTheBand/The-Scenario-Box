@@ -134,6 +134,8 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 				for p in parts:
 					all.add_child(look.paragraph("•  " + look.say("together.eye.does." + p), 6, 14, look.SOFT))
 				all.add_child(look.gap(6))
+				all.add_child(look.paragraph(look.say("together.eye.sees", {"host": host}), 6, 14, look.SOFT))
+				all.add_child(look.gap(6))
 				all.add_child(look.paragraph(look.say("eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":

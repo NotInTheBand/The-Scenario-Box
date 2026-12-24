@@ -829,6 +829,7 @@ func act_change(a: Dictionary) -> Dictionary:
 	if us.is_empty():
 		return _nobody(a)
 	var by := _by_group(a.who)
+	var called := _names(by)          # as the host knows them, before a new name
 	if a.has("skill") and not a.skill in battle.types.SKILLS:
 		return _no("There is no skill called \"%s\"." % a.skill)
 	if a.has("skill") and not battle.types.missing().is_empty():
@@ -871,7 +872,7 @@ func act_change(a: Dictionary) -> Dictionary:
 		told.append("full ammunition for %d men" % battle.supplies.fill(us.filter(field.is_man)))
 	if told.is_empty():
 		return _no("Nothing to change.")
-	return _yes("%s: %s" % [_names(by), ", ".join(told)], undo)
+	return _yes("%s: %s" % [called, ", ".join(told)], undo)
 
 
 ## Makes one man somebody of the story, with a name over his head, so that triggers and goals can be about him. Of a group it

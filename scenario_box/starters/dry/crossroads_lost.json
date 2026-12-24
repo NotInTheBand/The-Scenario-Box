@@ -1,0 +1,8 @@
+{
+  "scenario": "hold_the_crossroads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [{ "at": "1:30", "kill": "squad" }],
+  "expect": { "ending": "lost" }
+}

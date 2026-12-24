@@ -177,10 +177,14 @@ func _order_by_click(m: Dictionary) -> void:
 
 
 func _give(order: Dictionary, who: Array, queue: bool) -> void:
+	act(_order(order, who, queue))
+
+
+static func _order(order: Dictionary, who: Array, queue: bool) -> Dictionary:
 	var action := {"a": "order", "who": who.duplicate()}.merged(order)
 	if queue:
 		action["queue"] = true
-	act(action)
+	return action
 
 
 # The click for which something was held.
@@ -195,12 +199,12 @@ func _put_down(m: Dictionary) -> void:
 		take({})
 		picked.emit(where, names(m.get("who")))
 		return
+	var action := {}
 	if held.get("a") == "order" and held.get("do") == "ride":
 		var who := names(m.get("who"))
 		if who.is_empty() or int(picture.get("groups", {}).get(who[0], {}).get("vehicles", 0)) == 0:
-			note.emit(kit.look.say("eye.need_vehicle"))
-			return
-		_give({"do": "ride", "vehicle": who[0]}, held.who, shift)
+			return note.emit(kit.look.say("eye.need_vehicle"))
+		action = _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
 	elif not at is Array:
 		return                         # past the edge of the map
 	elif held.get("a") == "order":
@@ -210,18 +214,18 @@ func _put_down(m: Dictionary) -> void:
 		order["at"] = at
 		if order.do in ["attack", "search", "hold"]:
 			order["radius"] = REACH
-		_give(order, held.who, shift)
+		action = _order(order, held.who, shift)
 	elif held.get("a") == "do":
-		var action: Dictionary = _with_point(held, at)
+		action = _with_point(held, at)
 		action.erase("title")          # only for the line below
-		act(action)
 	else:
-		var action := held.merged({"at": at}, true)
+		action = held.merged({"at": at}, true)
 		if held.get("a") == "place" and m.has("facing"):
 			action["facing"] = m.facing       # the mouse was pulled that way before it was let go
-		act(action)
+	# The hand is empty before anybody answers, because whoever is brought in is chosen then.
 	if not shift:
 		take({})
+	act(action)
 
 
 func _with_point(value, at: Array):

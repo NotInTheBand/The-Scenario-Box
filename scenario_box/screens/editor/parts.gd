@@ -161,6 +161,45 @@ func field(text: String, done: Callable, hint := "", most := 80) -> LineEdit:
 	return made
 
 
+## Several lines of plain text. As with `field`, `done` gets it once, when it is finished and different.
+func area(text: String, done: Callable, hint := "", most := 300, lines := 3) -> TextEdit:
+	var made := TextEdit.new()
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.text = "\n".join(Array(text.left(most).split("\n")).map(func(line: String) -> String: return look.plain(line, most)))
+	made.placeholder_text = hint
+	made.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	made.scroll_fit_content_height = true
+	made.context_menu_enabled = false
+	made.custom_minimum_size.y = 14.0 + 21.0 * lines
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.add_theme_font_override("font", look.font(460))
+	made.add_theme_font_size_override("font_size", 14)
+	made.add_theme_color_override("font_color", look.INK)
+	made.add_theme_color_override("font_placeholder_color", look.FAINT)
+	made.add_theme_color_override("caret_color", look.GOLD)
+	made.add_theme_color_override("selection_color", Color(look.GOLD, 0.3))
+	var normal: StyleBoxFlat = look.box(DEEP, 10, 6)
+	normal.set_border_width_all(1)
+	normal.border_color = EDGE
+	var lit: StyleBoxFlat = normal.duplicate()
+	lit.border_color = look.GOLD
+	made.add_theme_stylebox_override("normal", normal)
+	made.add_theme_stylebox_override("focus", lit)
+	made.set_meta("was", made.text)
+	made.text_changed.connect(func() -> void:
+		if made.text.length() > most:
+			var line := made.get_caret_line()
+			var column := made.get_caret_column()
+			made.text = made.text.left(most)
+			made.set_caret_line(mini(line, made.get_line_count() - 1))
+			made.set_caret_column(column))
+	made.focus_exited.connect(func() -> void:
+		if made.text != made.get_meta("was"):
+			made.set_meta("was", made.text)
+			done.call(made.text.strip_edges()))
+	return made
+
+
 ## A number to fill in. What isn't a number, or is outside, goes back to what was there.
 func number(value: float, least: float, most: float, step: float, done: Callable) -> LineEdit:
 	var shown := number_text(value)
@@ -368,6 +407,8 @@ class Sign extends Control:
 				_line([[11, 5], [6.6, 9], [11, 13]])
 			"right":
 				_line([[7, 5], [11.4, 9], [7, 13]])
+			"up":
+				_line([[5, 11.4], [9, 7], [13, 11.4]])
 			"down":
 				_line([[5, 7], [9, 11.4], [13, 7]])
 			_:

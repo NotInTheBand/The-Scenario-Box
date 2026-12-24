@@ -17,6 +17,8 @@ const INSIDE := Rect2(0.14, 0.18, 0.61, 0.52)     # part of the window in which 
 var look: RefCounted
 ## ("person", name) -> [x, y, z], or null while there is nobody.
 var where: Callable
+## What lies there already and isn't ours, as a list of Rect2: the signs of Gods Eye View. May be empty.
+var others: Callable
 
 var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
 
@@ -118,9 +120,9 @@ func _process(seconds: float) -> void:
 			if s.leads:
 				var free := get_viewport().get_visible_rect()
 				var half: Vector2 = s.sign.get_combined_minimum_size() * 0.5
-				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size).grow_individual(-half.x, -half.y, -half.x, -half.y)
-				# Words wider than the window: they stay in its middle.
-				free = Rect2(free.get_center() - free.size.max(Vector2.ZERO) * 0.5, free.size.max(Vector2.ZERO))
+				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size)
+				half = half.min(free.size * 0.5)      # a long name in a small window
+				free = free.grow_individual(-half.x, -half.y, -half.x, -half.y)
 				if behind or not free.has_point(there):
 					there = _at_edge(camera.global_transform.affine_inverse() * s.at, there, behind, free)
 					s.sign.points = there - free.get_center()
@@ -144,6 +146,9 @@ func _process(seconds: float) -> void:
 	# The nearest keeps its place, the others make way upwards.
 	seen.sort_custom(func(a, b): return a[0] < b[0])
 	var taken: Array[Rect2] = []
+	if others.is_valid():
+		taken.assign(others.call())
+		taken.sort_custom(func(a, b): return a.position.y > b.position.y)
 	var window := get_viewport().get_visible_rect()
 	for x in seen:
 		var s: Dictionary = x[2]

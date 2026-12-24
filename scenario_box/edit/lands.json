@@ -1,0 +1,22 @@
+{
+  "about": "What the places of a scenario want from the land, for edit/fit.gd. An entry counts for a scenario that has all of its places. \"middle\" is looked for first.",
+  "lands": [
+    { "middle": "village", "places": { "village": "town", "start": "open", "behind": "open" } },
+    {
+      "middle": "crossroads",
+      "places": { "crossroads": "crossing", "first_side": "open", "second_side": "open", "help_side": "road" }
+    },
+    {
+      "middle": "ambush",
+      "places": { "start": "road", "ambush": "road", "hideout": "cover", "end": "road", "road": "road" }
+    },
+    {
+      "middle": "hideout",
+      "places": { "home": "open", "hideout": "cover", "guards_post": "open", "pursuers_side": "open" }
+    },
+    {
+      "middle": "camp",
+      "places": { "start": "open", "camp": "cover", "way_out": "road", "reserve_side": "open", "round": "open" }
+    }
+  ]
+}

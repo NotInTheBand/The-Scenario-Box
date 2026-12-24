@@ -109,6 +109,15 @@ func looked() -> Dictionary:
 	return {"at": Vector2(_camera.at.x, _camera.at.z), "wide": _camera.wide, "yaw": _camera.yaw, "pitch": _camera.pitch}
 
 
+## The same for this very moment, while the game has its camera to itself. {} when it's gone.
+static func looks_now(g) -> Dictionary:
+	if not is_instance_valid(g) or not is_instance_valid(g.get("camera")) or not g.camera.is_inside_tree() or not is_instance_valid(g.get("_cam_pivot")):
+		return {}
+	var camera: Camera3D = g.camera
+	return {"at": Vector2(g._cam_pivot.position.x, g._cam_pivot.position.z), "yaw": camera.global_rotation.y, "pitch": camera.global_rotation.x,
+		"wide": camera.size if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else float(g._cam_zoom)}
+
+
 func _hold(n: Object, put: Callable, was: Variant, now: Variant) -> void:
 	_held.append([n, put, was])
 	put.call(now)

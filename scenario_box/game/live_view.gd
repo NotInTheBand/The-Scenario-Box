@@ -725,6 +725,8 @@ func _way_of(g: Dictionary) -> void:
 	if not g.get("at") is Array:
 		return
 	var from: Vector2 = _land.map_data.point(g.at)
+	if g.get("aim") is Array and g.aim.size() == 2:       # where the AI of its side sends it
+		_marks.arrow(PackedVector2Array([from, _land.map_data.point(g.aim)]), FIGHTS, 2.0)
 	var orders: Array = [g.get("order", {})] + (g.queue if g.get("queue") is Array else [])
 	for o in orders:
 		if not o is Dictionary:

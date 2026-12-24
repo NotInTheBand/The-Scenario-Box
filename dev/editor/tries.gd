@@ -11,26 +11,21 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side. "map_side" and "mission_side" are the two
-## halves of all of them, for whoever has more than one core.
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half" and "second_half" are all of
+## them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
-	if not part in ["", "map_side", "mission_side"]:
+	if part == "second_half":
+		_put_works()
+		await look(0, 0, 1.6)
+		await _second_half()
+		return
+	if not part in ["", "first_half"]:
 		if part != "draw_works":
 			_put_works()
 			await look(0, 0, 1.6)
 		await call("_" + part)
 		return
-	if part != "mission_side":
-		await _map_side()
-	else:
-		_put_works()
-		await look(0, 0, 1.6)
-	if part != "map_side":
-		await _mission_side()
-
-
-func _map_side() -> void:
 	await _moving_the_view()
 	await _draw_works()
 	await _choose_and_move()
@@ -50,9 +45,11 @@ func _map_side() -> void:
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
+	if part == "":
+		await _second_half()
 
 
-func _mission_side() -> void:
+func _second_half() -> void:
 	await _mission()
 	await _first_steps()
 	await _next_and_play()
@@ -65,6 +62,10 @@ func _mission_side() -> void:
 	await _posts_and_orders()
 	await _dry_run()
 	await _rest_of_the_format()
+	# These begin other missions, so nothing that counts on this one comes after them.
+	await _beginnings()
+	await _guided()
+	await _handbook()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -516,13 +517,13 @@ func _files() -> void:
 	ok("leaving asks about changes", w._sheet != null)
 	await escape()
 	ok("Esc stays", w._sheet == null and w._empty == null)
-	w.open_file(t.editor.examples[0], "last_truck", true)
+	w.open_file(t.editor.examples[1], "cold_engine", true)
 	await t._wait(0.1)
 	ok("an example opens as a copy, and asks for a map", w._picker != null and not w.files.is_mine())
 	await escape()
 	w.view.fit(w._everything())
 	await t.shot("20-example")
-	ok("its places are shown", desk.ids("places").size() > 5)
+	ok("its places are shown", desk.ids("places").size() > 3)
 	await t.key(KEY_S, true)
 	ok("saving it makes a pack of one's own", w.files.is_mine() and w.files.own().size() == 2)
 	w.open_file(folder, name)
@@ -833,6 +834,7 @@ func _lost_kept_copies() -> void:
 	w.open_file(from, "last_truck", true)
 	await t._wait(0.1)
 	w._close_over()
+	ok("what its campaign remembers comes along as values", edits.scenario["values"].has("engineers") and w.files.check_all(edits.scenario).found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
 	var called: String = w.files.words(edits.scenario.title)
 	var people: Dictionary = w.files.people()
 	w.keep()
@@ -2147,6 +2149,19 @@ func _parts_of_a_trigger() -> void:
 	ok("several places can be chosen", await _chip("do.0.pick_place") and w.blank._many == ["camp", "crossing"] and w.blank._all.all(func(one: Array) -> bool: return one[0] == null or mission.all_of("places").has(str(one[0]))))
 	w.blank.close()
 
+	# The check may find something new just while a blank is being pressed.
+	await t._wait(0.1)
+	var pressed_at: Vector2 = sheet._find_chip(sheet.now(), "when.gone").get_global_rect().get_center()
+	await t.move_to(pressed_at)
+	await t.press(pressed_at, true)
+	sheet.now()._told = "something else"
+	w._wait_check = 0.0
+	await t._wait(0.2)
+	await t.press(pressed_at, false)
+	await t._wait(0.05)
+	ok("a click isn't lost when the check is done in the middle of it", w.blank.is_open())
+	w.blank.close()
+
 
 ## The maker and an assistant at the same trigger.
 func _side_by_side() -> void:
@@ -2826,3 +2841,185 @@ func await_next(dry: Control) -> bool:
 	if dry._question.is_empty():
 		dry.next()
 	return false
+# --- Learning it ---------------------------------------------------------------------------------
+
+func _choose_map() -> void:
+	await t._wait(0.4)
+	await t.push(say("pick.use"))
+	await t._wait(0.3)
+
+
+## Every half-finished mission: chosen with the mouse, put on a map, and then it can be played as it is.
+func _beginnings() -> void:
+	await escape(3)
+	var all: Array = w.begin.choices()
+	ok("there are half-finished missions to begin with", all.size() >= 7)
+	for one in all.slice(2):
+		w.make_new()
+		await t._wait(0.1)
+		if one == all[2]:
+			await t.shot("80-begin-with")
+		for b in w._sheet.find_children("*", "Button", true, false):
+			if b.get_meta("begin", "") == one[0]:
+				await t.click(b.get_global_rect().get_center())
+		await t.key(KEY_ENTER)
+		ok("%s: it gets a map of its own" % one[1], w._picker != null and edits.scenario.title == one[1] and not edits.scenario.has("about"))
+		var before := JSON.stringify(edits.scenario)
+		await _choose_map()
+		ok("%s: its places have moved" % one[1], desk.work == "mission" and JSON.stringify(edits.scenario.places) != JSON.stringify(JSON.parse_string(before).places))
+		ok("%s: it can be played at once" % one[1], w.files.to_play(edits.scenario).wrong.is_empty())
+		await t._wait(0.6)
+		ok("%s: nothing to complain about" % one[1], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note").is_empty())
+		await t.shot("81-" + one[0])
+		await t.key(KEY_Z, true)
+		ok("%s: one step takes the map back with all of it" % one[1], JSON.stringify(edits.scenario) == before)
+		await t.key(KEY_Y, true)
+	ok("a second map asks before it moves anything", await _second_map())
+
+
+func _second_map() -> bool:
+	var before := JSON.stringify(edits.scenario.places)
+	w.open_picker()
+	await t._wait(0.3)
+	await t.push(say("pick.roll"))
+	await _choose_map()
+	var asked: bool = w._sheet != null and JSON.stringify(edits.scenario.places) == before
+	await _answer(say("begin.move_yes"))
+	await t._wait(0.2)
+	return asked and JSON.stringify(edits.scenario.places) != before
+
+
+## The guided first mission, done as its card says, with the mouse and the keys. The ring has to be around what is pressed.
+func _guided() -> void:
+	await escape(3)
+	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
+	var g: RefCounted = w.guided
+	w.make_new()
+	await t._wait(0.1)
+	for b in w._sheet.find_children("*", "Button", true, false):
+		if b.get_meta("begin", "") == "guided":
+			await t.click(b.get_global_rect().get_center())
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("the guide begins in the map picker", g.on and g._shown == ["map", "use"] and g._box.get_parent() == w._picker)
+	await t.shot("82-guided-map")
+	await _press_ring("use")
+	await t._wait(0.3)
+	ok("then it stands on the right", g._box.get_parent() != null and g._box.is_visible_in_tree() and not w.first_steps.is_wanted())
+	await _press_ring("mission")
+	await t.shot("83-guided-tool")
+	await _press_ring("tool")
+	await look(0, 0, 1.6)
+	await t.click(on(-80, 40))
+	await t._wait(0.1)
+	ok("the squad is there, and the enemy is next", g.next() == "theirs")
+	await _press_ring("side")
+	await t.click(on(80, 40))
+	await t._wait(0.1)
+	await _press_ring("layer")
+	await _press_ring("tool")
+	await t.drag([on(80, 40), on(120, 40)])
+	await t._wait(0.1)
+	ok("an area", g.next() == "goal")
+	await _press_ring("layer")
+	await _press_ring("new")
+	await t.shot("84-guided-goal")
+	mission.change(mission.ids("goals")[0], {"do": "take", "place": null})
+	await t._wait(0.1)
+	ok("a goal without its place isn't done", g.next() == "goal")
+	mission.change(mission.ids("goals")[0], {"place": mission.name_of(mission.ids("areas")[0])})
+	await t._wait(0.1)
+	await _press_ring("layer")
+	await _press_ring("new")
+	await t.push(say("new.people"))
+	await t.write("Hale")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	await t.write("They are leaving!")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("the empty line after it has to go first", g.next() == "talk")
+	await _press_ring("empty")
+	ok("somebody has said something", g.next() == "trigger")
+	await _press_ring("layer")
+	await escape(2)
+	await t.click(on(80, 40))
+	await t._wait(0.1)
+	ok("the enemy is chosen, and it asks for T", g._shown == ["trigger", "press"])
+	await t.shot("85-guided-trigger")
+	await t.key(KEY_T)
+	await t._wait(0.05)
+	await _take("lost half")
+	await t._wait(0.05)
+	await _take("somebody speaks")
+	await t._wait(0.2)
+	await _take("Talk")
+	await t._wait(0.3)
+	ok("only playing is left, and it can be played", g.next() == "play" and w.files.to_play(edits.scenario).wrong.is_empty())
+	ok("the ring is around Play it", g._target == w._play)
+	await t.shot("86-guided-play")
+	await t.key(KEY_Z, true)
+	await t._wait(0.1)
+	ok("a step that was taken back comes again", g.next() == "trigger")
+	await t.key(KEY_Y, true)
+	t.editor.hear({"m": "played", "text": "", "ended": true, "won": true, "seconds": 100.0, "never_ran": []})
+	await t._wait(0.2)
+	ok("after playing it says what else there is", g._shown[0] == "end")
+	await t.shot("87-guided-end")
+	await t.push(say("guided.read_on"))
+	await t._wait(0.1)
+	ok("and leads into the guide", w.handbook.is_open() and "next" in w.handbook.chapters[w.handbook.at].here)
+	await escape()
+	w.work_on(w.files.fresh("Another"), false)
+	w._close_picker()
+	await t._wait(0.1)
+	ok("another mission ends it", not g.on and w._problem_box.visible)
+
+
+func _press_ring(part: String) -> void:
+	await t._wait(0.1)
+	var g: RefCounted = w.guided
+	ok("the ring shows what to press: %s" % ", ".join(g._shown), g._shown.size() == 2 and g._shown[1] == part and g._target != null and g._target.is_visible_in_tree())
+	if g._target != null:
+		await t.click(g._target.get_global_rect().get_center())
+	await t._wait(0.1)
+
+
+func _handbook() -> void:
+	await escape(3)
+	var book: RefCounted = w.handbook
+	w.work_on(_example(), true)
+	w._close_picker()
+	await t._wait(0.2)
+	var rows := []
+	for work in w.GROUPS:
+		for group in w.GROUPS[work]:
+			rows.append_array(group[1])
+	var open_at := rows + ["start", "picker", "guided", "walk", "next"]
+	ok("every row on the left has its chapter", open_at.all(func(row: String) -> bool: return book.chapters.any(func(c: Dictionary) -> bool: return row in c.here)))
+	ok("and only one", open_at.all(func(row: String) -> bool: return book.chapters.filter(func(c: Dictionary) -> bool: return row in c.here).size() == 1))
+	ok("nothing of the way it is written is left", book.chapters.all(func(c: Dictionary) -> bool: return not c.blocks.is_empty() and c.blocks.all(func(b: Array) -> bool: return not b[1].contains("**") and not b[1].contains("](") and not b[1].begins_with(">") and not b[1].begins_with("#"))))
+	await t.key(KEY_2, true)
+	await layer("triggers")
+	await t.key(KEY_F1)
+	await t._wait(0.1)
+	ok("F1 opens it where the maker is", book.is_open() and "triggers" in book.chapters[book.at].here)
+	await t.shot("88-guide")
+	var before := JSON.stringify(edits.scenario)
+	await t.key(KEY_DELETE)
+	await t.key(KEY_Z, true)
+	ok("behind it nothing hears the keys", JSON.stringify(edits.scenario) == before)
+	book._find.grab_focus()
+	await t.write("counter-attack")
+	await t._wait(0.1)
+	ok("words are found in it", book._matching().size() in range(1, book.chapters.size()) and book.at in book._matching())
+	await escape()
+	ok("Escape closes it", not book.is_open())
+	w.show_start()
+	await t._wait(0.1)
+	await t.key(KEY_F1)
+	await t._wait(0.1)
+	ok("on the first page it opens at the beginning", book.is_open() and "start" in book.chapters[book.at].here)
+	await escape()
+	ok("and leaves the first page as it was", w._empty != null and not book.is_open())
+	await t.shot("89-first-page")

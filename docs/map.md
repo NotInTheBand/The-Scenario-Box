@@ -143,7 +143,7 @@ From the game layer to the map window:
 | --- | --- | --- |
 | `surveyed` | `ask`, `survey` | |
 | `settings` | `rows`: `[{"name", "text", "choices": [{"value", "text"}], "usual"}]` | |
-| `rolled` | `ask`, `code`, `survey` | `code` is the one to keep |
+| `rolled` | `ask`, `code`, `survey` | `code` is the one to keep. A survey with `"own": true` is land that no game made: all of its `country` goes into the scenario as drawn land ([`world-editor.md`](world-editor.md)) |
 | `loading` | `part`, `share` | As for a battle |
 | `problem` | `ask`, `text` | It didn't work, in words for the player |
 | `played` | `text`, or `ended`, `won`, `seconds`, `never_ran` | Back from `play`. With a `text`, it says why the battle didn't start or stopped |

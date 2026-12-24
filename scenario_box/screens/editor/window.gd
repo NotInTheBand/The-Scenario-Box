@@ -80,6 +80,12 @@ var files: RefCounted
 var first_steps: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
+## "New scenario", and putting a mission on its map.
+var begin: RefCounted
+## The first mission, step by step.
+var guided: RefCounted
+## The maker's guide (F1).
+var handbook: RefCounted
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -91,6 +97,8 @@ var blank: RefCounted
 var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
+## The folder of the mod.
+var home := ""
 var pieces_folder := PIECES
 ## The letterbox to an assistant such as Claude. Off until the maker turns it on.
 var link: Node
@@ -235,6 +243,7 @@ func _make_top() -> Control:
 	row.add_child(_count)
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
+	row.add_child(parts.button("?", func() -> void: handbook.open(), "", _say("book.tip")))
 	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
@@ -427,6 +436,15 @@ func _make_right() -> Control:
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
+	begin = scripts.begin.new()
+	begin.window = self
+	begin.fit = scripts["edit/fit.gd"].new()
+	begin.setup(home)
+	guided = scripts.guided.new()
+	guided.window = self
+	handbook = scripts.handbook.new()
+	handbook.window = self
+	handbook.setup(home)
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(_details)
 	_problem_box = look.column(0)
@@ -463,6 +481,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	# An answer that is still on its way belongs to the scenario before.
 	_ask += 1
 	_late_survey = null
+	guided.stop()
 	desk.survey = {}
 	desk.code_land = {}
 	desk.words_of = files.words
@@ -550,7 +569,7 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
 		return false
 	if copy:
-		files.make_copy()
+		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
@@ -565,8 +584,7 @@ func _take_scripts(file: String) -> void:
 
 
 func make_new() -> void:
-	ask_for_text(_say("new.title"), _say("new.name"), _say("new.go"), func(text: String) -> void:
-		work_on(files.fresh(text), false))
+	begin.open()
 
 
 # --- Every change --------------------------------------------------------------------------------
@@ -601,6 +619,7 @@ var _tests_late := false
 func _process(seconds: float) -> void:
 	_untouched += seconds
 	_last_key += seconds
+	guided.refresh()
 	if _toast_left > 0.0:
 		_toast_left -= seconds
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
@@ -635,7 +654,8 @@ func _process(seconds: float) -> void:
 		_fill_layers()
 		_fill_list()
 		_details.fill()
-	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():     # it makes the sentences anew, and a click would get lost
+	# Not while a button is held down: what the check finds makes the sheet anew, and the click would be lost.
+	if _wait_check >= 0.0 and not hand.busy() and not _is_pressing():
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
@@ -2068,6 +2088,15 @@ func _input(event: InputEvent) -> void:
 
 func _key(event: InputEventKey, writing: bool) -> bool:
 	var ctrl := event.ctrl_pressed or event.meta_pressed
+	if handbook.is_open():
+		if event.keycode in [KEY_ESCAPE, KEY_F1]:
+			handbook.close()
+			return true
+		return false
+	if event.keycode == KEY_F1 and _sheet == null:
+		_close_menu()
+		handbook.open()
+		return true
 	if _sheet != null or _picker != null or _empty != null:
 		if event.keycode == KEY_ESCAPE:
 			_escape_over()
@@ -2579,6 +2608,10 @@ func show_start() -> void:
 	var new_one: Button = parts.main_button(_say("start.new"), make_new)
 	new_one.custom_minimum_size = Vector2(190, 42)
 	row.add_child(new_one)
+	for one in [["start.guided", func() -> void: begin.open("guided")], ["start.book", func() -> void: handbook.open()]]:
+		var more: Button = parts.button(_say(one[0]), one[1])
+		more.custom_minimum_size.y = 42
+		row.add_child(more)
 	var out: Button = parts.button(_say("start.leave"), func() -> void:
 		if desk.edits != null and _dropping != "":
 			_drop_changes()
@@ -2647,6 +2680,8 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 			for state in ["normal", "hover", "pressed"]:
 				b.get_theme_stylebox(state).content_margin_right = 140
 		rows.add_child(b)
+		if copy_ and one.about != "":
+			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
 	if all.is_empty() and none != "":
 		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
 	return made
@@ -2680,17 +2715,33 @@ func _close_picker() -> void:
 
 func _take_map(code: String, survey: Dictionary) -> void:
 	_close_picker()
+	var is_first: bool = begin.has_no_map(desk.edits.scenario)
 	desk.edits.begin(_say("do.map"))
 	desk.edits.set_part(["map", "code"], code)
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
 	desk.edits.set_part(["map", "land"], desk.map_data.fingerprint(survey))
-	# Land drawn for another map would lie across this one.
-	if desk.edits.scenario.map.get("country") != null:
+	# Land drawn for another map would lie across this one. Land that no game made is all drawn, so it comes along whole.
+	if survey.get("own") == true:
+		desk.edits.set_part(["map", "country"], survey.country.duplicate(true))
+	elif desk.edits.scenario.map.get("country") != null:
 		desk.edits.set_part(["map", "country"], null)
+	# A mission that was made without a map, such as a half-finished one or an example, finds its place now.
+	var put: String = begin.put_on_map(survey, true) if is_first else ""
 	desk.edits.finish()
 	_take_survey(survey)
 	view.fit(view.whole(), 24.0)
 	_changed([])
+	if put != "":
+		set_work("mission")
+		desk.take_layer("groups")
+		view.fit(_everything(), 24.0)
+		toast(put, 9.0)
+	elif not is_first and begin.has_things():
+		ask_people(_say("begin.move"), _say("begin.move_text"), [
+			[_say("begin.move_yes"), func() -> void:
+				toast(begin.put_on_map(survey), 9.0)
+				refresh_all()],
+			[_say("begin.move_no"), Callable()]])
 
 
 func ask_survey() -> void:

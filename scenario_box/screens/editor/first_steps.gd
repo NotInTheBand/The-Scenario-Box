@@ -42,7 +42,7 @@ func hide(on: bool) -> void:
 
 
 func is_wanted() -> bool:
-	if hidden or window.played:
+	if hidden or window.played or window.guided.on:
 		return false
 	_is_new = _is_new or NEEDED.any(func(step: String) -> bool: return not is_done(step))
 	return _is_new

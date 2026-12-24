@@ -1,0 +1,7 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "then": [{ "at": "9:00", "put": "west_squad_1", "place": "church" }],
+  "expect": { "ending": "won", "winner": "west", "ran": ["time_is_up"] }
+}

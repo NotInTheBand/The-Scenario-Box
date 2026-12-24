@@ -1,0 +1,7 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "then": [{ "at": "1:00", "put": "wren_team", "place": "landing" }],
+  "expect": { "ending": "lost", "ran": ["sunrise"] }
+}

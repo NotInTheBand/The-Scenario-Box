@@ -463,7 +463,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_look.far += event.relative.length()
 			if _look.far > CLICK:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-				_eye.turn(event.relative)
+				if event.alt_pressed:
+					_eye.around(event.relative)
+				else:
+					_eye.turn(event.relative)
 		else:
 			_mouse = event.position
 			if _middle_at != Vector2.INF:

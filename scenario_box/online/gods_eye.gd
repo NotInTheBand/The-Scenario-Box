@@ -19,6 +19,7 @@ var _used := false
 var _written := {}                   # places and people as everybody has them in their file
 var _next := 0.0
 var _told := {}                      # id -> the last list of units they can't lead
+var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _reins := {}                     # on a guest: {"men", "vehicles"}
 
 
@@ -34,6 +35,7 @@ func end() -> void:
 	_written = {}
 	_next = 0.0
 	_told = {}
+	_full = {}
 	_reins = {}
 
 
@@ -61,6 +63,11 @@ func whole(id: int) -> Array:
 
 ## `here`: id -> seat of everybody in the battle.
 func tick_host(seconds: float, here: Dictionary) -> void:
+	for id in _full.keys():
+		if not here.has(id):
+			_full.erase(id)
+	for id in here:
+		_full[id] = _full.get(id, 0.0) + seconds if story.waiting(id) > 0 else 0.0
 	_next -= seconds
 	if _next > 0.0 or not battle.has_method("not_theirs"):
 		return
@@ -101,7 +108,7 @@ func others(units: int) -> Dictionary:
 	var here: Dictionary = story.present() if story.tells() else {}
 	var late := []
 	for id in here:
-		if late_of.call(id) > LATE or story.waiting(id) > 0:
+		if late_of.call(id) > LATE or _full.get(id, 0.0) > LATE:
 			late.append(name_of.call(id))
 	return {"here": here.size(), "late": late, "heavy": not here.is_empty() and units > HEAVY}
 

@@ -1231,6 +1231,10 @@ func test_eye_slow_and_many() -> void:
 	is_true(e.guests[2].eye.not_mine() == {"men": [77], "vehicles": []}, "the newest list counts: %d" % e.guests[2].eye.not_mine().get("men", []).size())
 	is_true(e.guests[3].seen.back() == {"m": "eye", "on": false, "used": true}, "and the newest sign: %s" % [e.guests[3].seen.back()])
 	is_true(e.eye.others(100) == {"here": 2, "late": [], "heavy": false} and e.eye.others(400).heavy, "nobody is late: %s" % [e.eye.others(100)])
+	for i in 30: e.story.pass_on({"m": "card", "to": "everyone", "text": "many words ".repeat(20)})
+	run_eyes(e, 1.0)
+	is_true(e.eye.others(1).late.is_empty(), "much at once is no reason to warn")
+	run_eyes(e, 20.0)
 	all[2].lobby.slow = [500.0, 600.0]; all[HOST].lobby.slow = [500.0, 600.0]; all[2].lobby._news = {}; all[HOST].lobby._news = {}
 	e.story.pass_on({"m": "card", "to": "everyone", "text": "x"}); run_eyes(e, 1.0)
 	e.story.pass_on({"m": "card", "to": "everyone", "text": "y"}); run_eyes(e, 7.0)

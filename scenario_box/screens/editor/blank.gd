@@ -109,6 +109,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
+	if single == "value" and (field in NUMBERS or field == "set"):
+		_all = _all.filter(func(one: Array) -> bool: return not one[0] is String or one[0] != "difficulty")      # can only be read
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.entry("values." + str(one[0]))

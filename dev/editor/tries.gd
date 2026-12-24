@@ -1458,6 +1458,10 @@ func _chip(spot: String) -> bool:
 		return false
 	await t.click(chip.get_global_rect().get_center())
 	await t._wait(0.05)
+	# The check that runs a moment after each change can draw the sentence anew between press and release.
+	if not is_instance_valid(chip) and not is_instance_valid(w.blank._find):
+		await t.click(sheet._find_chip(sheet.now(), spot).get_global_rect().get_center())
+		await t._wait(0.05)
 	return true
 
 

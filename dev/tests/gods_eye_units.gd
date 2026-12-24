@@ -22,6 +22,8 @@ class Field:
 	func there(units: Array) -> Array: return units
 	func is_man(u) -> bool: return u.is_man
 	func value(_file: String, _list: String, n: String) -> int: return {"A": 1, "B": 2, "C": 3}[n]
+	func asked_as(number: int) -> int: return 1 if number == 4 else number        # 4 is what one side gets for "A"
+	func can_place(number: int) -> bool: return number != 5
 	func open_near(at: Vector3, _room := 0.0) -> Vector3: return at + Vector3(5, 0, 0) if at in walls else at
 	func is_open_ground(at: Vector3, _room := 0.0) -> bool: return not at in walls
 	func average(units: Array) -> Vector3:
@@ -244,3 +246,5 @@ func test_words_for_who_is_there() -> void:
 	was.men.append({"squad": 1, "kind": 3})
 	was.men.append({"squad": 2, "kind": 0, "type": "guard_x"})
 	same(units.words_for(was), ["rifles:2", "medic:1", "guard_x:1", "tank", "truck", "pair"], "the nearest words")
+	same(units.words_for({"men": [], "vehicles": [{"kind": 4}]}), ["tank"], "also for what one side gets of its own")
+	same(units._spelled(["truck:2", "rifles:60", "medic", "guard_x"]), ["truck", "truck", "rifles:40", "rifles:20", "medic", "guard_x"], "as a scenario has to spell it")

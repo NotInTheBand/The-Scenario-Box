@@ -192,6 +192,24 @@ func count(units) -> Dictionary:
 	return out
 
 
+# As a scenario has to spell it: vehicles one by one, and at most 40 men to a word.
+func _spelled(units: Array) -> Array:
+	var out := []
+	for unit in units:
+		var word := str(unit).get_slice(":", 0)
+		var number := int(str(unit).get_slice(":", 1)) if ":" in str(unit) else 0
+		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
+		if battle.words_list.get("units", {}).get(type.get("unit", word), {}).get("vehicle", false):
+			for i in maxi(1, number):
+				out.append(word)
+			continue
+		while number > 40:
+			out.append("%s:40" % word)
+			number -= 40
+		out.append("%s:%d" % [word, number] if number > 0 else word)
+	return out
+
+
 ## {"men": [now, warn, most], "vehicles": [...]}. Everybody on the field counts, whoever brought them.
 func limits() -> Dictionary:
 	var now := {"men": 0, "vehicles": 0}
@@ -268,7 +286,7 @@ func act_place(a: Dictionary) -> Dictionary:
 	if not spot.ok:
 		return spot
 	var name_: String = a.get("name", mode.new_name())
-	var entry := {"side": side, "units": a.units, "at": spot.at, "waits": true, "owner": a.get("owner", _owner_for(side))}
+	var entry := {"side": side, "units": _spelled(a.units), "at": spot.at, "waits": true, "owner": a.get("owner", _owner_for(side))}
 	for x in ["facing", "players"]:
 		if a.has(x):
 			entry[x] = a[x]
@@ -353,7 +371,7 @@ func _bring_back(a: Dictionary) -> Dictionary:
 	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
 	entry.erase("order")          # that was for the first time they came
 	entry.erase("rides")
-	entry.merge({"side": a.side, "units": a.units, "at": a.at, "waits": true, "owner": a.get("owner", "story")}, true)
+	entry.merge({"side": a.side, "units": _spelled(a.units), "at": a.at, "waits": true, "owner": a.get("owner", "story")}, true)
 	if a.has("players"):
 		entry["players"] = a.players
 	_seat(entry, str(a.get("seat", "")))

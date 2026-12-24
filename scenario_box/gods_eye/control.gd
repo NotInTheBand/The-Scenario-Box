@@ -782,7 +782,7 @@ func about(n: String) -> Dictionary:
 		order = {"do": "arrive"}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else "On the way in. Hold Shift to say what they do afterwards",
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else mode.units.about_the_ride(n) + ". Hold Shift to order what comes afterwards",
 		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
 
 

@@ -7,7 +7,10 @@ extends RefCounted
 ## Men and vehicles on the whole field. From the first number on the host gets a warning, at the second it ends.
 const LIMITS := {"men": [300, 600], "vehicles": [30, 60]}
 const OURS := "eye_"               # how the names of everything begin that the host made
+const NO_STORY := "The part that changes the running story is missing."
+const LATER := &"scenario_later"  # on somebody who came for a fallen one
 const MOST_AT_ONCE := 60          # men in one click. More would stop the picture for a moment
+const AWAY := 60.0                # metres. Who is set down farther from the rest of their group would only walk back to it
 const APART := 150.0              # how far from each other several groups may stay when they are set down together
 
 ## Ready-made ones for the palette. Everything in them is one group, so that one order moves all of it.
@@ -26,6 +29,10 @@ var battle
 var field
 var hand                          # game/hand_of_host.gd
 
+var _mentions                     # edit/mentions.gd
+var _joined := {}                 # group that went into another -> its "units" until then
+var _split_off := {}              # group that was made out of a part of another -> that one
+
 
 func setup(mode_) -> void:
 	mode = mode_
@@ -35,6 +42,16 @@ func setup(mode_) -> void:
 	hand.setup(field, battle.types, battle.land.ground_at)
 
 
+## Whether something in the mission names this group: a goal, a trigger, a talk. Then its loss may change the story.
+func is_needed(n: String) -> bool:
+	if _mentions == null:
+		_mentions = battle.load_part.call("edit/mentions.gd").new()
+		var data = battle.load_part.call("format/map_data.gd").new()
+		data.setup(battle.words_list)
+		_mentions.setup(battle.words_list, data)
+	return not _mentions.used_by(battle.scenario(), "groups." + n).is_empty()
+
+
 ## What this version of the game lacks for it. Empty is good.
 func missing() -> Array:
 	return hand.missing()
@@ -42,6 +59,8 @@ func missing() -> Array:
 
 ## A new battle has begun.
 func begin() -> void:
+	_joined = {}
+	_split_off = {}
 	hand.begin()
 
 
@@ -62,18 +81,19 @@ static func _yes(text: String, undo = null, made := []) -> Dictionary:
 
 ## Men and vehicles behind names: groups, "#412" for a man, "#v7" for a vehicle. The dead aren't among them.
 func things(who: Array) -> Array:
-	var out := []
-	var single := who.filter(func(n): return str(n).begins_with("#")).map(func(n): return hand.newest(str(n)))
+	var out := {}
+	var single := {}
 	for n in who:
+		if str(n).begins_with("#"):
+			single[hand.newest(str(n))] = true
 		for u in _of(str(n)):
-			if not u in out:
-				out.append(u)
+			out[u] = true
 	if not single.is_empty():
 		for n in battle._groups:
 			for u in _of(n):
-				if hand.number(u) in single and not u in out:
-					out.append(u)
-	return out
+				if single.has(hand.number(u)):
+					out[u] = true
+	return out.keys()
 
 
 # Those of a group who are on the field and not dead, the wounded too.
@@ -138,8 +158,9 @@ func sets() -> Array:
 func title_of(unit: String) -> String:
 	var type: Dictionary = battle.scenario().get("unit_types", {}).get(unit, {})
 	if not type.is_empty():
-		var said = battle.words(type.get("name", unit))
-		return said if said is String and said != "" else unit
+		if type.has("name"):
+			return battle.words(type.name)
+		return battle.words_list.get("units", {}).get(type.unit, {}).get("says", unit)
 	return battle.words_list.get("units", {}).get(unit, {}).get("says", unit)
 
 
@@ -251,6 +272,10 @@ func act_place(a: Dictionary) -> Dictionary:
 	for x in ["facing", "players"]:
 		if a.has(x):
 			entry[x] = a[x]
+	if not entry.has("facing"):
+		var enemy := _nearest_enemy(side, Vector3(spot.at[0], 0.0, spot.at[1]))
+		if enemy != Vector3.INF:
+			entry["facing"] = roundi(fposmod(rad_to_deg(atan2(enemy.x - spot.at[0], spot.at[1] - enemy.z)), 360.0)) % 360
 	if mode.control != null and battle.scenario().sides[side].get("led_by") == "players" and not entry.has("players"):
 		entry["players"] = true
 	if a.get("order") is Dictionary:
@@ -264,6 +289,17 @@ func act_place(a: Dictionary) -> Dictionary:
 		text += ", but not all of them found room"
 	var slow := _too_many({"men": 1, "vehicles": 1}, true)
 	return _yes(text + (". " + slow if slow != "" else ""), [{"a": "remove", "who": [name_]}], [name_])
+
+
+func _nearest_enemy(side: String, at: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for n in battle._groups:
+		var on: Array = field.able(battle._units(n)) if battle._groups[n].side != side else []
+		if not on.is_empty():
+			var there: Vector3 = field.average(on)
+			if best == Vector3.INF or there.distance_squared_to(at) < best.distance_squared_to(at):
+				best = there
+	return best
 
 
 # Who leads a new group if the host doesn't say: whoever leads the others of its side.
@@ -290,6 +326,8 @@ func _seat(entry: Dictionary, wanted: String) -> void:
 
 # "" or why not. Afterwards they are on the field, or nothing is left of the try.
 func _send(n: String, entry: Dictionary, by_hand := Callable()) -> String:
+	if mode.story == null:
+		return NO_STORY
 	var is_new: bool = not battle._groups.has(n)
 	if is_new:
 		var why: String = mode.story.add("groups", n, entry)
@@ -423,6 +461,7 @@ func act_put(a: Dictionary) -> Dictionary:
 		return _nobody(a)
 	var by := _by_group(a.who)
 	var places := {}
+	var apart := []                    # what joins those again who became a group of their own
 	if a.get("back") is Dictionary:
 		for n in a.back:
 			var x: Array = a.back[n]
@@ -433,13 +472,24 @@ func act_put(a: Dictionary) -> Dictionary:
 		var to: Vector3 = field.open_near(Vector3(a.at[0], 0.0, a.at[1]), room)
 		if not field.is_open_ground(to, room):
 			return _no("There is no room here.")
+		for n in by:
+			var rest := _of(n).filter(func(u): return not u in by[n])
+			if not rest.is_empty() and field.average(rest).distance_to(to) > AWAY:
+				var own := act_split({"who": by[n].map(func(u): return hand.number(u))})
+				if own.ok:
+					apart.append_array(own.undo)
+		by = _by_group(a.who)
 		var all := things(a.who)
 		var middle: Vector3 = field.average(all)
 		var turned: float = float(a.facing) - _facing(all) if a.has("facing") else 0.0
 		for n in by:
 			var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART).rotated(Vector3.UP, -deg_to_rad(turned))
 			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z), turned))
-	return _set_down(places, by, "%s moved" % _names(by))
+	var done := _set_down(places, by, ("%s moved" if apart.is_empty() else "%s moved, as a group of their own") % _names(by))
+	if done.ok:
+		done.undo.append_array(apart)
+		done.made = apart.map(func(x): return x.who[1])
+	return done
 
 
 func act_turn(a: Dictionary) -> Dictionary:
@@ -509,6 +559,117 @@ func act_heal(a: Dictionary) -> Dictionary:
 	return _yes("Nobody was hurt. They have full magazines now" if n == 0 else "1 is well again" if n == 1 else "%d are well again" % n)
 
 
+## Brings new men and vehicles for those who are lost. The fallen stay where they lie, and people of the story stay dead.
+func act_refill(a: Dictionary) -> Dictionary:
+	if things(a.who).is_empty():
+		return _nobody(a)
+	var by := _by_group(a.who)
+	var lost := {}
+	var sum := {"men": 0, "vehicles": 0}
+	for n in by:
+		lost[n] = _lost(n)
+		sum.men += lost[n].men.size()
+		sum.vehicles += lost[n].vehicles.size()
+	if sum.men + sum.vehicles == 0:
+		return _no("Nobody is missing.")
+	var why := _too_many(sum)
+	if sum.men > MOST_AT_ONCE:
+		why = "At most %d men can come at once." % MOST_AT_ONCE
+	if why != "":
+		return _no(why)
+	var new := []
+	for n in lost:
+		var g: Dictionary = battle._groups[n]
+		for x in hand.bring_back(lost[n], g.team, battle.scenario().get("unit_types", {})):
+			(g.men if field.is_man(x[0]) else g.vehicles).append(x[0])
+			x[0].set_meta(&"scenario_group", n)
+			x[0].set_meta(LATER, true)
+			new.append(hand.number(x[0]))
+		_go_on(n, true)
+	if new.is_empty():
+		return _no("Nobody found room there.")
+	return _yes("%d came for those who were lost" % new.size(), [{"a": "remove", "who": new}])
+
+
+# Who is missing of what the group's "units" say, as `bring_back` wants it. They come beside the others.
+func _lost(n: String) -> Dictionary:
+	var out := {"men": [], "vehicles": []}
+	var g: Dictionary = battle._groups[n]
+	var here: Array = _of(n)
+	var men := here.filter(field.is_man)
+	var kinds: Array = men.map(func(m): return [int(m.cls.kind), _type_name(m)])
+	var hulls := here.filter(func(u): return not field.is_man(u)).map(func(v): return [int(v.kind), _type_name(v)])
+	var middle: Vector3 = field.average(here)
+	var looks := roundi(_facing(here)) % 360
+	var types: Dictionary = battle.scenario().get("unit_types", {})
+	var squad := 0
+	for unit in battle.scenario().groups[n].get("units", []):
+		var word := str(unit).get_slice(":", 0)
+		var number := int(str(unit).get_slice(":", 1)) if ":" in str(unit) else 0
+		var type: Dictionary = types.get(word, {})
+		var own: String = word if not type.is_empty() else ""
+		word = type.get("unit", word)
+		if battle.words_list.get("units", {}).get(word, {}).get("vehicle", false):
+			var hull: int = field.hull_number(g.team, word, str(type.get("with", {}).get("model", "")).to_upper())
+			for i in maxi(1, number):
+				if not [hull, own] in hulls:
+					out.vehicles.append({"kind": hull, "type": own})
+				hulls.erase([hull, own])
+			continue
+		for part in field.squads_for(word, number, battle.types.kinds(type)):
+			squad += 1
+			for kind in part:
+				if not [int(kind), own] in kinds:
+					out.men.append({"kind": int(kind), "type": own, "squad": squad})
+				kinds.erase([int(kind), own])
+	# Never more than fell: the "units" of a group that was taken apart are more than it has now.
+	var fell := maxi(0, g.men_at_start - battle._count(here))
+	out.men = out.men.slice(0, fell)
+	out.vehicles = out.vehicles.slice(0, maxi(0, g.vehicles_at_start - _hulls(here)))
+	if battle.scenario().groups[n].get("units", []).is_empty():        # they were there before us, so nobody knows who fell
+		for i in fell:
+			out.men.append({"kind": field.MEN.rifles[0], "type": "", "squad": 0})
+	for i in out.men.size() + out.vehicles.size():
+		var one: Dictionary = out.men[i] if i < out.men.size() else out.vehicles[i - out.men.size()]
+		var at: Vector3 = field.open_near(middle + Vector3.FORWARD.rotated(Vector3.UP, i * 2.4) * (4.0 + i * 0.4), 4.0 if i >= out.men.size() else 0.0)
+		one.merge({"health": 1.0, "at": [at.x, at.z], "facing": looks})
+	return out
+
+
+func _hulls(units: Array) -> int:
+	return units.filter(func(u): return not field.is_man(u)).size()
+
+
+## Into a vehicle at once, without walking there. Who finds no seat stays where he is.
+func act_board(a: Dictionary) -> Dictionary:
+	var men := things(a.who).filter(field.is_man)
+	var into := things([a.vehicle]).filter(func(u): return not field.is_man(u))
+	if men.is_empty() or into.is_empty():
+		return _no("Choose men, and then a vehicle." if men.is_empty() else "There is no vehicle.")
+	if men.any(func(m): return m.team != into[0].team):
+		return _no("That vehicle is on another side.")
+	men = men.filter(func(m): return not m.carrier in into)
+	var back := {}
+	for m in men:
+		back[hand.number(m)] = [snappedf(m.global_position.x, 0.1), snappedf(m.global_position.z, 0.1), roundi(hand.facing(m)) % 360]
+	hand.let_out(men)
+	field.board(men, into, true)
+	var seated := men.filter(func(m): return is_instance_valid(m.carrier))
+	if seated.is_empty():
+		return _no("There is no free seat.")
+	for n in _by_group(a.who):
+		if battle._groups[n].owner == "ai":
+			battle._give_to_ai(n, battle._groups[n].aim)
+		elif battle._orders.has(n):
+			mode.story.do([{"order": n, "do": "stop"}])
+	for m in men:
+		if not m in seated:
+			back.erase(hand.number(m))
+	var at: Array = back.values()[0]
+	return _yes("%d of %d got in. The others found no seat" % [seated.size(), men.size()] if seated.size() < men.size() else "All %d are in" % men.size(),
+		[{"a": "put", "who": back.keys(), "at": [at[0], at[1]], "back": back}])
+
+
 func act_kill(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
@@ -519,8 +680,12 @@ func act_kill(a: Dictionary) -> Dictionary:
 func act_remove(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
+	if mode.story == null:
+		return _no(NO_STORY)
 	var by := _by_group(a.who)
 	var text := "%s taken away" % _names(by)
+	if by.keys().any(func(n): return _is_whole(n, by[n]) and is_needed(n)):
+		text += ". The mission names them, so its story may change"
 	var undo := []
 	for n in by:
 		if _is_whole(n, by[n]):
@@ -556,8 +721,9 @@ func _leave(g: Dictionary, units: Array) -> void:
 	for u in units:
 		var list: Array = g.men if u in g.men else g.vehicles
 		list.erase(u)
-	g.men_at_start = maxi(0, g.men_at_start - battle._count(units.filter(func(u): return is_instance_valid(u))))
-	g.vehicles_at_start = maxi(g.vehicles.size(), g.vehicles_at_start - units.filter(func(u): return is_instance_valid(u) and not field.is_man(u)).size())
+	units = units.filter(func(u): return is_instance_valid(u) and not u.has_meta(LATER))
+	g.men_at_start = maxi(0, g.men_at_start - battle._count(units))
+	g.vehicles_at_start = maxi(g.vehicles.size(), g.vehicles_at_start - units.filter(func(u): return not field.is_man(u)).size())
 
 
 # --- Take apart, put together ------------------------------------------------------------------
@@ -579,6 +745,15 @@ func act_split(a: Dictionary) -> Dictionary:
 	var middle: Vector3 = field.average(some)
 	var entry := {"side": g.side, "units": words_for(hand.what_is_left(some, {}, _type_name)), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "waits": true,
 		"owner": g.owner if g.owner != "" else "story"}
+	if _joined.has(n):                  # they were a group before, and are one again
+		entry.units = _joined[n]
+		var all: Array = battle.scenario().groups[old].get("units", []).duplicate()
+		for unit in _joined[n]:
+			all.erase(unit)
+		battle.scenario().groups[old]["units"] = all
+		_joined.erase(n)
+	else:
+		_split_off[n] = old
 	for x in ["players", "seat"]:
 		if battle.scenario().groups[old].has(x):
 			entry[x] = battle.scenario().groups[old][x]
@@ -593,6 +768,8 @@ func act_split(a: Dictionary) -> Dictionary:
 func act_join(a: Dictionary) -> Dictionary:
 	if things(a.who).is_empty():
 		return _nobody(a)
+	if mode.story == null:
+		return _no(NO_STORY)
 	var names := []
 	for n in _by_group(a.who):
 		names.append(n)
@@ -607,6 +784,9 @@ func act_join(a: Dictionary) -> Dictionary:
 			return _no("Somebody with a name leads their own group. Choose that one first.")
 	var undo := []
 	for n in names.slice(1):
+		if _split_off.get(n) != names[0]:       # or they are in its "units" anyway
+			_joined[n] = battle.scenario().groups[n].get("units", [])
+			battle.scenario().groups[names[0]]["units"] = battle.scenario().groups[names[0]].get("units", []) + _joined[n]
 		undo.append({"a": "split", "name": n, "who": _of(n).map(func(u): return hand.number(u))})
 		_move_over(battle._units(n).duplicate(), battle._groups[n], first)
 		for u in battle._units(names[0]):

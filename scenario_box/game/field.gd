@@ -27,7 +27,7 @@ const NEEDS := {
 	"core/army.gd": ["total_men"],
 	"core/load_slices.gd": ["build"],
 	"core/squad_book.gd": ["form", "detach_hull"],
-	"modes/sandbox.gd": ["setup", "start", "fighting", "hand", "_open_near", "_set_pose", "game", "phase", "units", "_squads", "_lifted"],
+	"modes/sandbox.gd": ["setup", "start", "fighting", "hand", "_open_near", "_set_pose", "game", "phase", "units", "_squads", "_lifted", "_lift_from"],
 	"modes/sandbox_ground.gd": ["configure"],
 	"modes/sandbox_goals.gd": ["set_kind", "hold_squad", "mark_mine"],
 	"modes/sandbox_hand.gd": ["setup", "squad", "drop", "remove"],
@@ -246,6 +246,7 @@ func adopt() -> bool:
 		_lent.units.append([])
 		_lent._squads.append([])
 		_lent._lifted.append(true)      # nobody waits for a starting place, so the game doesn't move one
+		_lent._lift_from.append(Vector3.INF)
 	_lent.hand = script("modes/sandbox_hand.gd").new()
 	_lent.hand.setup(_lent)
 	return true
@@ -339,7 +340,12 @@ func place_squad(team: int, kinds: Array, at: Vector3) -> Array:
 
 ## `hull` is one of the names in HULLS, for either side. Without it, each side gets its own.
 func place_vehicle(team: int, kind: String, at: Vector3, hull := "") -> Array:
-	return place_hull(team, value("vehicles/vehicle.gd", "Kind", hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0]), at)
+	return place_hull(team, hull_number(team, kind, hull), at)
+
+
+## What the game calls the vehicle that this side gets for a word such as "tank".
+func hull_number(team: int, kind: String, hull := "") -> int:
+	return value("vehicles/vehicle.gd", "Kind", hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0])
 
 
 ## `number` is what the game calls this kind of vehicle.

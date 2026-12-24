@@ -186,27 +186,46 @@ func button(text: String) -> Button:
 
 
 func push(text: String) -> bool:
-	var found := button(text)
-	# A page that was just filled moves for a moment, on a busy computer longer. Nobody would press before it stands still.
-	for i in 10:
-		var at := found.global_position if found != null else Vector2.INF
+	var found: Button = null
+	# A page that was just filled moves for a moment, on a busy computer longer, and the check may fill it once more. Nobody
+	# would press before the button stands still where it can be seen.
+	for i in 20:
+		await _checked()
+		var now := button(text)
+		if now != null and now == found and _in_sight(now):
+			var at := now.global_position
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if button(text) == now and now.global_position == at:
+				break
+		found = now
 		await get_tree().process_frame
 		await get_tree().process_frame
-		found = button(text)
-		if found != null and found.global_position == at:
-			break
+	found = button(text)
 	if found == null or found.disabled:
 		return false
-	# As a person would, scroll to what is further down.
-	var above := found.get_parent()
-	while above is Control and not above is ScrollContainer:
-		above = above.get_parent()
-	if above is ScrollContainer:
-		above.ensure_control_visible(found)
-		await _wait(0.05)
 	await click(found.get_global_rect().get_center())
 	await _wait(0.05)
 	return true
+
+
+# The check comes a moment after a change. What it finds stands above the buttons, so they move down.
+func _checked() -> void:
+	for i in 100:
+		if editor == null or editor.window == null or editor.window._wait_check < 0.0:
+			return
+		await _wait(0.02)
+
+
+# As a person would, scroll to what is further down.
+func _in_sight(found: Button) -> bool:
+	var above := found.get_parent()
+	while above is Control and not above is ScrollContainer:
+		above = above.get_parent()
+	if not above is ScrollContainer or above.get_global_rect().has_point(found.get_global_rect().get_center()):
+		return true
+	above.ensure_control_visible(found)
+	return false
 
 
 func shot(name: String) -> void:

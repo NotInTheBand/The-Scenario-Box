@@ -156,7 +156,8 @@ What to know before changing them:
 - `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
 - While the mode is closed it takes no key but its own and costs nothing.
 - Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
-- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+- What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
+- After a change run `dev/tests/gods_eye.gd` and `dev/tests/online.gd -- eye`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

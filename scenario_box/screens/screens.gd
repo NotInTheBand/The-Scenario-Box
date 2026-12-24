@@ -339,6 +339,12 @@ func _note_answer(message: Dictionary) -> void:
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
 
 
+## One line for the player over the battle, for a few seconds.
+func tell(text: String) -> void:
+	if _talk != null:
+		_talk.show_notice(text, look.GOLD, 4.0)
+
+
 ## Returns false for a message we don't know, so that the caller can log it once.
 func show(message: Dictionary) -> bool:
 	var kind := str(message.get("m", ""))
@@ -466,8 +472,15 @@ func _troops() -> String:
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
 
 
+# The entry of a person. Of somebody whom the host added while the battle runs, the message itself says name and side.
+func _person(message: Dictionary) -> Dictionary:
+	var people := _table(_play.get("people"))
+	var who = message.get("who", "")
+	return _table(people[who]) if people.has(who) else {name = str(message.get("name", who)), side = str(message.get("side", ""))}
+
+
 func _line(message: Dictionary) -> Dictionary:
-	var person := _table(_table(_play.get("people")).get(message.get("who", "")))
+	var person := _person(message)
 	return {
 		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
 		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", "")),
@@ -484,7 +497,7 @@ func _sign(message: Dictionary) -> void:
 	var who := str(message.get("who", ""))
 	if message.get("on") != true:
 		return _signs.turn_off(who, to)
-	var person := _table(_table(_play.get("people")).get(who))
+	var person := _person(message)
 	var name := _words(person.get("name", who)).left(48)
 	if name != "":
 		_signs.turn_on(who, name, _colour(person.get("side", "")), to)
@@ -573,7 +586,9 @@ func _goal(message: Dictionary) -> Dictionary:
 	var goal := _table(goals.get(name))
 	var out := message.duplicate()
 	out.goal = name
-	out.order = goals.keys().find(name)
+	var known: Dictionary = _talk._goals.get(name, {})
+	# Goals that came up only in Gods Eye View follow the scenario's own, in their order.
+	out.order = goals.keys().find(name) if goals.has(name) else known.get("order", 1000 + _talk._goals.size())
 	out.state = str(message.get("state", "open"))
 	out.text = _words(message.get("text", goal.get("text", "")))
 	out.optional = message.get("optional", goal.get("optional", false)) == true
@@ -605,12 +620,16 @@ func _end(message: Dictionary) -> void:
 		# A goal the player never heard of stays a secret.
 		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
+	for goal in _talk._goals.values():
+		if not known.has(goal.goal) and states.has(goal.goal):
+			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
 	var shown := {
 		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
 		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
+		helped = message.get("helped") == true,
 	}
 	var losses := _table(message.get("losses"))
 	var side := _side()

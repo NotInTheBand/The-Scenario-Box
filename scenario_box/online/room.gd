@@ -54,10 +54,11 @@ var _roles := []                      # its roles in words, for the window
 var _my_wish := ""                    # the last one, for the host and until Steam has it
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
 var _was := []                       # my role at the last look, and whether the host gave it
-var _looked_for := ""                 # what my own packs were searched for last
+var _looked_for := []                 # what my own packs were searched for last, and the one that was found
 var _match_open := false
 var _mods_seen := ""
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
+var _version_of := {}                 # folder -> its version in words
 var _mods_sent := {}
 
 
@@ -176,7 +177,7 @@ func _forget() -> void:
 	_was = []
 	cast.begin({}, {}, "")
 	cast.by_host = false
-	_looked_for = ""
+	_looked_for = []
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -311,10 +312,10 @@ func _look_at_mine() -> void:
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
-		if own != pack or wanted != _looked_for:
-			_looked_for = wanted
-			pack = own
-			scenario = _own_scenario() if pack != "" else ""
+		if [wanted, own] != _looked_for:
+			_looked_for = [wanted, own]
+			scenario = _own_scenario(own) if own != "" else ""
+			pack = own if scenario != "" else ""
 		state = "ready" if scenario != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
@@ -360,13 +361,16 @@ func _own(id := "") -> Dictionary:
 			var r = open_pack.call(folder)
 			if r != null and not r.scenarios.is_empty():
 				_print_of[id][folder] = parcels.list_of(r, r.scenarios.keys()[0]).print
+				var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8()) if r.files.has("mod.json") else null
+				_version_of[folder] = parcels.shown(str(mod.get("version", "?")), 24) if mod is Dictionary else "?"
 	return _print_of[id]
 
 
-func _own_scenario() -> String:
-	var r = open_pack.call(pack)
+# "" also if it has mistakes in it: a stranger's lobby may not start what the Scenarios page wouldn't.
+func _own_scenario(folder: String) -> String:
+	var r = open_pack.call(folder)
 	var name_: String = lobby.mark("sbx_scenario")
-	return name_ if r != null and r.scenarios.has(name_) else ""
+	return name_ if r != null and r.scenarios.has(name_) and taker.check.call(folder, name_, parcels.media_named(r, name_)) == "" else ""
 
 
 # --- Messages over our own line --------------------------------------------------------------------------
@@ -376,11 +380,11 @@ func _hear(from: int, bytes: PackedByteArray) -> void:
 	match str(d.get("m", "")):
 		"offer", "piece":
 			if role == "guest":
-				taker.hear(from, bytes, _have)
+				taker.take(from, d, _have)
 				_next = 0.0
 		"want", "got", "state":
 			if role == "host":
-				giver.hear(from, bytes)
+				giver.take(from, d)
 		"mods":
 			var list: Array = same.read(d.get("list"))
 			if not list.is_empty():
@@ -701,6 +705,11 @@ func view() -> Dictionary:
 	return out
 
 
+## How somebody in this lobby is called, for the host's screen.
+func name_of(id: int) -> String:
+	return str(_people.get(id, {}).get("name", "?"))
+
+
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
 func _number_of(id: int) -> int:
 	if not _numbers.has(id):
@@ -776,9 +785,7 @@ func _question() -> Dictionary:
 # The version of the same pack on this computer, for "You have version 1.3".
 func _my_version() -> String:
 	for folder in _own():
-		var r = open_pack.call(folder)
-		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8()) if r != null and r.files.has("mod.json") else null
-		return parcels.shown(str(mod.get("version", "?")), 24) if mod is Dictionary else "?"
+		return _version_of[folder]
 	return ""
 
 

@@ -195,6 +195,7 @@ func _add_eye() -> void:
 		eye = null
 		return
 	eye.log_line.connect(api.log_info)
+	online.watch(eye)
 	var panel := _part("screens/gods_eye/panel.gd")
 	if panel == null:
 		return
@@ -223,10 +224,12 @@ func _eye_key() -> String:
 
 # Before the game hears of the key, but not while somebody writes.
 func _input(event: InputEvent) -> void:
-	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near():
+	if eye == null or not is_processing() or not event is InputEventKey or not event.pressed or event.echo or not eye.is_near() and not online.is_guest():
 		return
-	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open() or _playing.has("guest"):
+	if OS.get_keycode_string(event.keycode) != _eye_key() or battle.field.pause_menu_is_open():
 		return
+	if _playing.has("guest"):
+		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
 	eye.toggle()
 
@@ -542,6 +545,8 @@ func _told(message: Dictionary) -> void:
 		"problem":
 			_problem(message)
 			return
+	if message.m == "end" and _was_helped():
+		message = message.merged({"helped": true})
 	if not online.pass_on(message, str(_playing.get("seat", ""))):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):

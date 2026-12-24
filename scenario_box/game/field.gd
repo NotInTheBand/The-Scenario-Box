@@ -53,7 +53,7 @@ const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu"
 	"sandbox_hold", "net_forfeit", "register_smoke"]
 ## What only a skirmish needs that we take over.
 const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
-const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_spot", "_free_vehicle_spot", "remove_body", "human_team"]
+const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team"]
 const KEPT := &"scenario_kept"
 ## Values that are looked up by name, because their numbers can change with an update.
 const VALUES := {
@@ -865,12 +865,16 @@ func _drop(at: Vector3, size: String) -> void:
 func smoke(at: Vector3, radius: float) -> void:
 	var g := game()
 	var clouds := clampi(int(radius / 8.0), 1, 7)
+	# The game tells joined players of grenades by itself, but not of a cloud that somebody else makes.
+	var others := script("core/net_vehicles.gd")
 	for i in clouds:
 		var away := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / (clouds - 1)) * radius * 0.6
 		var c = script("fx/smoke_cloud.gd").new()
 		g.add_child(c)
 		c.ignite(at + Vector3(away.x, 0.0, away.y), 0)
 		g.register_smoke(c)
+		if others != null and others.has_method("smoked"):
+			others.smoked(g, at + Vector3(away.x, 0.0, away.y), 0)
 
 
 # --- Fog of war --------------------------------------------------------------------------------

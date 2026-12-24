@@ -157,6 +157,15 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 
 From the game layer comes one more: `sign`, with `who` (a person), `on` and `to`. The name of this person belongs above them, or not any more. `to` is a side, a seat or `"everyone"`, and the same person can have one sign for each. Without `to` it is for the player at this computer. `soldier` is the number the game gave this man, which is the same on every computer in a match. Where they are, the screens ask in every frame with `where("person", who)`, which `begin_scenario` gets.
 
+Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
+
+| `m` | Also in it | Meaning |
+| --- | --- | --- |
+| `eye` | `on`, `used` | The host is in Gods Eye View now, and has changed something in this battle |
+| `reins` | `men`, `vehicles`: numbers in short, such as `"12-19,40"` | What this player can't lead now. For the game layer of a guest, never shown |
+
+`line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
+
 ## Screens to engine: what a player does
 
 | `m` | Also in it | |

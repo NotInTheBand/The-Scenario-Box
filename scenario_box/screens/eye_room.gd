@@ -84,13 +84,6 @@ func guest(box: Control, v: Dictionary) -> void:
 	all.add_child(look.paragraph(look.say("together.eye.against", {"host": host_name, "side": side_of_host}) if against else look.say("together.eye.sees", {"host": host_name}), 6, 14, look.WARN if against else look.SOFT))
 	all.add_child(look.gap(6))
 	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
-	if not eye.holds:
-		all.add_child(look.gap(10))
-		var without: Button = look.chip(look.say("together.eye.ready_without"))
-		win._name(without, "ready_without")
-		without.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		without.pressed.connect(func() -> void: win.said.emit({"m": "ready_mark", "on": true, "eye": false}))
-		all.add_child(without)
 
 
 ## Said in a row beside the name of somebody.

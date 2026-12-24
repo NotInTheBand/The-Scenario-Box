@@ -45,7 +45,7 @@ var _owner := 0
 var _wanted := false                 # leaving was the player's wish
 var _said_open := false
 var _started := false                # the match was started here
-var _match_open := false             # the game's connection for our match may be open
+var _connected := false              # the match connection of this computer is one of ours, or on its way
 var _joining := false
 var _look_again := 0.0
 var _checked := false
@@ -389,7 +389,7 @@ func start_match(others: int) -> String:
 		return "The game isn't ready to host."
 	net._check_schema()
 	s.stop("")
-	_match_open = true
+	_connected = true
 	var seat: String = _lb.seat_of(me())
 	s.my_team = _lb.side_of(seat)
 	s.my_force = _lb.force_of(seat)
@@ -407,17 +407,6 @@ func start_match(others: int) -> String:
 	return why
 
 
-## The host's battle is over. On the way to the menu the game closes only the connection of a player who joined, never the
-## host's. Left open, this computer would count as online, and no battle alone would start any more.
-func close_match() -> void:
-	if not _match_open:
-		return
-	_match_open = false
-	var s = field.script("core/net.gd").session
-	if s != null:
-		s.stop("The host ended the battle.")
-
-
 ## Those who joined: whether they are in the battle.
 func is_in() -> bool:
 	var net: GDScript = field.script("core/net.gd")
@@ -427,6 +416,20 @@ func is_in() -> bool:
 ## The host: whether the game has stopped waiting for the others.
 func match_runs() -> bool:
 	return state() == "playing"
+
+
+## The match is over on this computer, or didn't begin. The game keeps the connection for a next match, also after the lobby
+## was left, and as long as it is open this computer counts as online: no battle alone could start. The next match opens a
+## new one. A connection that isn't from a match of ours is left alone. Also needed when our lobby is gone already.
+func end_match() -> void:
+	if not _connected:
+		return
+	_connected = false
+	var net: GDScript = field.script("core/net.gd")
+	if net == null or net.session == null or not is_instance_valid(net.session):
+		return
+	if net.is_host() or net.is_client():
+		net.session.stop("The match is over.")
 
 
 ## The host, if the map couldn't be loaded or the battle is over.
@@ -445,6 +448,7 @@ func can_go_in() -> bool:
 func go_in() -> void:
 	if ours == 0 or i_am_host() or not _lb.joinable_now():
 		return
+	_connected = true
 	field.game().net_game._lobby_ready()
 
 

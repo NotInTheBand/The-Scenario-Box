@@ -776,6 +776,11 @@ func side(n: String) -> Dictionary:
 	return {"ai": _side.has(n), "aim": _side.get(n, "")}
 
 
+## Whether it still does what somebody told it from here, or waits for the next of it.
+func has_order(n: String) -> bool:
+	return _of.has(n)
+
+
 func is_ai(n: String) -> bool:
 	return _side.has(n)
 

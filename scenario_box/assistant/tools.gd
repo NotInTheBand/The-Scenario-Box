@@ -81,7 +81,9 @@ func maker_changed(ids: Array) -> void:
 
 ## {"ok", "text"} and perhaps "picture", a path.
 func use(tool: String, with: Dictionary) -> Dictionary:
-	if edits == null and tool != "words":
+	if tool == "words":               # also where no editor is open: commander.gd
+		return _words(with)
+	if edits == null:
 		return _no("No mission is open in the editor. Ask your person to open one, or to make a new one.")
 	match tool:
 		"look": return _look()
@@ -92,7 +94,6 @@ func use(tool: String, with: Dictionary) -> Dictionary:
 		"take_back": return _take_back(with)
 		"try": return _try(with)
 		"show": return _show(with)
-		"words": return _words(with)
 	return _no("There is no tool called \"%s\". There are: look, read, ground, picture, change, take_back, try, show, words." % tool.left(40))
 
 

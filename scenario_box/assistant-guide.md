@@ -535,6 +535,54 @@ event("next_raid", {
 })
 ```
 
+**Hold until the helicopters come: a countdown on the screen. Losing the first line costs a minute more.**
+
+```lua
+time_left = number(0, { least = 0, most = 900 })
+
+event("call_them", {
+  when = after(60),
+  run = function(e)
+    countdown("time_left", 300)
+    show("time_left", "@t", { like = "time" })
+  end,
+})
+
+event("delay", {
+  when = gone("first_line"),
+  run = function(e)
+    time_left = time_left + 60
+  end,
+})
+
+event("they_are_here", {
+  when = ran_out("time_left"),
+  run = function(e)
+    hide("time_left")
+    card("@t")
+  end,
+})
+```
+
+**The player calls for help: smoke as long as the first line lives, at most three times, and a few men more once.**
+
+```lua
+event("smoke_on_the_road", {
+  when = called("@t") and alive("first_line"),
+  again = { rest = 120, most = 3 },
+  run = function(e)
+    smoke("forest_road", 40)
+  end,
+})
+
+event("fresh_men", {
+  when = called("@t") and after(300),
+  run = function(e)
+    send("wave_1")
+  end,
+})
+```
+
 ## Goals and endings
 
 A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
@@ -642,6 +690,9 @@ A group is one or more units that you name and order together. Every group has o
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.
+- **A countdown on the screen** is a number in `values`: `{ "countdown": "time_left", "for": "5:00" }`, then `{ "show": "time_left", "text": "@well.time_left", "like": "time" }`, and an event with `{ "ran_out": "time_left" }`. See the recipe "Hold until the helicopters come".
+- **Values in texts:** `"Wave {waves} of 5"` in `text/en.json` shows the number that `waves` has. For seconds, `{time_left:time}`.
+- **The player calls for something** (smoke, help, a pickup): an event with `{ "called": "@well.smoke" }` in `when`. It becomes a button. `repeat` with `rest` and `most` limits it. See the recipe "The player calls for help".
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
@@ -731,6 +782,8 @@ These go into the list `then`:
 
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.
 - `{ "at": "2:20", "shoot_at": "guards" }`.
+- `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
+- `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
 - `{ "at": "3:00", "wound": "imre" }`.
 - `{ "at": "3:10", "capture": "imre" }`.
 
@@ -909,6 +962,7 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`arrived`** (group) The group has carried out the last order it got: it is there, or it has taken the place. A new order makes it untrue until that one is done. `arrived("column")`
 - **`gave_up`** (group) The group couldn't carry out the last order it got. It found no way, took too long, or nobody was left. `gave_up("column")`
 - **`played`** (seat) A player has this seat or role now. Not true if nobody took it, or if its player has left. `played("medic")`
+- **`called`** (text, `to`? (hearer)) Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away. `called("@well.smoke")`
 - **`players`** (side, `at_least`? (number: 0 to 12), `at_most`? (number: 0 to 12)) How many players a side has now. `players("west") >= 2`
 - **`started`** (goal) The goal was opened. Stays true after it is done or has failed. `started("hold_bridge")`
 - **`done`** (goal) The goal is done. `done("take_bridge")`
@@ -924,8 +978,10 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`wounded`** (person) This person lies on the ground badly wounded. A medic can bring them back; without help they die. `wounded("riker")`
 - **`captured`** (who or list) This person has given up, or everybody who is left of the group or side has. `captured("riker")`
 - **`warned`** (group) A `warn` step has reached this group. Stays true. `warned("reserve")`
+- **`low_ammo`** (who or list) Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count. `low_ammo("platoon")`
 - **`vacant`** (post) Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could. `vacant("east_command")`
 - **`held`** (post, `by`? (person)) Somebody holds this post, or this person does. `held("east_command", "voss")`
+- **`ran_out`** (value) The countdown of this number has reached 0. Not true before a countdown has begun, and not any more once it begins anew. `ran_out("time_left")`
 - **`is`** (sum) A sum or comparison comes true, or a step before gave a result. For what can stand in it, see Sums. 0, `false` and an empty result count as no. `men("platoon") > waves + 1`
 
 ### Steps
@@ -948,6 +1004,9 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`start`** (goal) Opens a goal that waits. Does nothing if it is open already. `start("hold_bridge")`
 - **`finish`** (goal) The goal is done. Does nothing if it is done or has failed already. `finish("warn_hale")`
 - **`fail`** (goal) The goal has failed. Does nothing if it is done or has failed already. `fail("warn_hale")`
+- **`countdown`** (value, `for`? (time), `on`? (yes no)) A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen. `countdown("time_left", 300)`
+- **`show`** (value, `text` (text), `like`? (number or time), `of`? (number: 1 to 1000000), `to`? (hearer)) Shows a number beside the goals until `hide`, and keeps it up to date. `show("time_left", "@well.time_left", "time")`
+- **`hide`** (value) Takes a number off the screen that `show` put there. It goes on counting. `hide("time_left")`
 - **`set`** (value, `to` (anything)) Set a switch, number or word. `alarm = true`
 - **`add`** (value, `by` (number)) Add to a number. It stays within its limits. `waves = waves + 1`
 - **`event`** (event, `on` (yes no)) Turns another event on or off. One that is under way goes on. `switch_event("pressure", false)`
@@ -962,6 +1021,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`pick`** (groups or list, `only`? (there or waiting or away)) Takes one of these groups by chance. Gives an empty result if none fits. `as` names the result: with `"as": "wave"` the steps after it write `$wave`. `local wave = pick({ "wave_north", "wave_south" }, "waiting")`
 - **`pick_place`** (places) Takes one of these places by chance. `as` names the result: with `"as": "where"` the steps after it write `$where`. `local where = pick_place({ "north_road", "south_road" }, {})`
 - **`protect`** (person, `how` (protection)) Changes how well this person is protected. `protect("riker", "no")`
+- **`resupply`** (who) Their men get all their ammunition, grenades and smoke back, wherever they are. Not for vehicles. `resupply("platoon")`
+- **`revive`** (who) Whoever of them lies badly wounded gets up again, as if a medic had helped. The dead stay dead. `revive("platoon")`
 - **`surrender`** (who) They give up. Does nothing for vehicles, and for a person who lies badly wounded. `surrender("riker")`
 - **`kill`** (person) This person dies now, protected or not. `kill("riker")`
 - **`if`** (condition, `then` (steps), `else`? (steps)) Goes one way or the other, once, now. It doesn't wait. `{"if": {"alive": "lookout"}, "then": [{"set": "alarm", "to": true}], "else": [{"wait": "0:30"}]}`
@@ -985,7 +1046,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - places: A list of names of places: `["north", "south"]`.
 - path: The name of a place that is a path.
 - time: Minutes and seconds in quotes: `"2:30"`, `"0:05"`. In the script, seconds: `150`. Or a sum in seconds: `"=30 + 10 * wave"`.
-- text: What players read. `"@bridge.title"` is looked up in `text/en.json`.
+- text: What players read. `"@bridge.title"` is looked up in `text/en.json`. During the battle, `{waves}` in it becomes the number of that value, and `{time_left:time}` minutes and seconds.
 - number: A number, or a sum such as `"=waves + 1"`.
 - percent: A number from 0 to 100.
 - yes no: `true` or `false`, without quotes.
@@ -1123,7 +1184,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Limits
 
-At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, lines in talk 100, choices 4, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 
@@ -1136,6 +1197,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `dead` with a group. But: `gone`.
 - Not: `arrived` for a player's group. But: `enters`. Players go where they like, without orders of yours.
 - Not: `played` to ask who leads the groups of an empty seat. But: That is said by `if_empty` of the seat.
+- Not: `called` in `wait_until` or `if`. But: An event of its own that begins with the call.
 - Not: `started` for "open and not done yet". But: `all` of `started` and not `done`.
 - Not: `said` with the answer that was given. But: Give each choice a `set` of its own, and ask for that switch with `value`.
 - Not: An event on a switch being off, when it is off from the start. But: It would run at once. Use a second switch, or join it with something that happens later.
@@ -1151,6 +1213,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `send` to move a group that is on the field. But: `order` with `move`.
 - Not: An order to a group with the owner `ai` or `player`. But: First `owner` with `story`, then the order.
 - Not: `player` for a group without a seat. But: Give the group a `seat` first, and start it with `"owner": "story"`.
+- Not: Waiting for the number with `value` and `"at_most": 0`. But: `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.
 - Not: `cancel` to keep an event from running at all. But: `event` with `"on": false`. To end it for good, use both.

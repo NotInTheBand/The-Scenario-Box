@@ -2025,6 +2025,18 @@ func _parts_of_a_trigger() -> void:
 	mission.take_out("events.parts", ["do.0.if.all.0", "do.0.if.all.1"])
 	ok("an if keeps its blank", mission.entry("events.parts").do == [{"if": {}, "then": [{"wait": "0:01"}]}])
 
+	edits.set_part(["values"], {"flag": {"type": "switch", "start": false}, "waves": {"type": "number", "start": 0}})
+	var offered := func(field: String) -> Array:
+		w.blank.ask(Rect2(300, 300, 20, 20), "value", null, func(_v: Variant) -> void: pass, false, [], field)
+		await t._wait(0.05)
+		return w.blank._all.map(func(one: Array) -> Variant: return one[0])
+	ok("only numbers are offered for a countdown", await offered.call("countdown") == ["waves"] and await offered.call("set") == ["flag", "waves"])
+	await offered.call("show")
+	w.blank._find.text = "Time left"
+	w.blank._make_new("value")
+	ok("and a new one is a number", edits.scenario["values"].values().filter(func(v: Dictionary) -> bool: return v.type == "number").size() == 2)
+	w.blank.close()
+
 	put.call({"any": [a, b]})
 	desk.choose([])
 	sheet.show_as("nodes")
@@ -2053,6 +2065,20 @@ func _parts_of_a_trigger() -> void:
 	await t._wait(0.3)
 	ok("its blank opens", await _chip("do.0.card") and w.blank._find.text == "The bridge fell")
 	await t.key(KEY_ENTER)
+	# The check after a change draws the lines anew. A click that is under way then has to count all the same.
+	mission.words_of = words_of
+	put.call(a, [{"card": "Slow"}, {"use": "nowhere"}])
+	await t._wait(0.2)
+	var slow: Vector2 = sheet._find_chip(sheet.now(), "do.0.card").get_global_rect().get_center()
+	await t.move_to(slow)
+	await t.press(slow, true)
+	await t._wait(0.5)
+	await t.press(slow, false)
+	await t._wait(0.05)
+	ok("a slow click counts, although the check came due meanwhile", w.blank.is_open())
+	w.blank.close()
+	mission.words_of = func(text: Variant) -> String: return "The bridge fell" if text == "@bridge.fell" else str(text)
+	put.call(a, [{"card": "@bridge.fell"}])
 	ok("looked at and left, a text keeps its place in the file of texts", mission.entry("events.parts").do == [{"card": "@bridge.fell"}])
 	mission.words_of = words_of
 

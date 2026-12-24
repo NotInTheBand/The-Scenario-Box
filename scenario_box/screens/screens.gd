@@ -249,6 +249,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.portrait_script = _scripts.portrait
 	_talk.answered.connect(func(ask: int, choice: int) -> void:
 		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
+	_talk.called.connect(func(what: String) -> void: said.emit({m = "call", call = what, seat = _play.get("seat", "")}))
 	_talk.skipped.connect(func(talk: String, line: int) -> void:
 		if _play.get("alone", true):
 			said.emit({m = "skip", talk = talk, line = line, seat = _play.get("seat", "")})
@@ -376,7 +377,7 @@ func show(message: Dictionary) -> bool:
 		return kind == "paused"
 	match kind:
 		"card":
-			_talk.show_card(_words(message.get("text", "")), _words(message.get("sub", "")), float(message.get("seconds", 5)))
+			_talk.show_card(_words(message.get("text", ""), message.get("with")), _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
 			_talk.show_line(line)
@@ -392,6 +393,14 @@ func show(message: Dictionary) -> bool:
 		"goal":
 			_talk.show_goal(_goal(message))
 			_goal_sign(message)
+		"call":
+			var offered := message.duplicate()
+			offered.text = _words(message.get("text", ""), message.get("with"))
+			_talk.show_call(offered)
+		"counter":
+			var one := message.duplicate()
+			one.text = _words(message.get("text", ""), message.get("with"))
+			_talk.show_counter(one)
 		"sign":
 			_sign(message)
 		"mark":
@@ -470,7 +479,7 @@ func _line(message: Dictionary) -> Dictionary:
 	var person := _table(_table(_play.get("people")).get(message.get("who", "")))
 	return {
 		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
-		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", "")),
+		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", ""), message.get("with")),
 		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
 		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
 	}
@@ -502,7 +511,7 @@ func _goal_sign(message: Dictionary) -> void:
 		return
 	var id := ["goal", str(message.get("goal", ""))]
 	var at := _spot(message)
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	if message.get("state") == "open" and at != Vector3.INF and words != "":
 		_signs.put(id, words, look.GOLD, at, false, "open")
 	else:
@@ -511,7 +520,7 @@ func _goal_sign(message: Dictionary) -> void:
 
 # Words that stay on the map. They are also said once, because the place may be anywhere.
 func _mark(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
 	var at := _spot(message)
 	if _signs != null and at != Vector3.INF and words != "":
@@ -524,7 +533,7 @@ func _mark(message: Dictionary) -> void:
 
 
 func _look_there(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var at := _spot(message)
 	if _signs == null or at == Vector3.INF:
 		if words != "":
@@ -559,9 +568,9 @@ func _ask(message: Dictionary) -> void:
 	var seats: Array = message.get("seats", [])
 	var choices := []
 	for text in (message.get("choices", []) as Array).slice(0, 4):
-		choices.append(_words(text))
+		choices.append(_words(text, message.get("with")))
 	_talk.show_ask({
-		ask = message.get("ask", 0), text = _words(message.get("text", "")), choices = choices,
+		ask = message.get("ask", 0), text = _words(message.get("text", ""), message.get("with")), choices = choices,
 		until = message.get("until", 0), default = message.get("default", 0),
 		may = seats.is_empty() or _play.get("seat", "") in seats,
 	})
@@ -575,7 +584,7 @@ func _goal(message: Dictionary) -> Dictionary:
 	out.goal = name
 	out.order = goals.keys().find(name)
 	out.state = str(message.get("state", "open"))
-	out.text = _words(message.get("text", goal.get("text", "")))
+	out.text = _words(message.get("text", goal.get("text", "")), message.get("with"))
 	out.optional = message.get("optional", goal.get("optional", false)) == true
 	return out
 
@@ -604,11 +613,11 @@ func _end(message: Dictionary) -> void:
 	for goal in known:
 		# A goal the player never heard of stays a secret.
 		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
-			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
+			goals.append({text = _words(_table(known[goal]).get("text", ""), message.get("with")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	var shown := {
 		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
-		title = _words(declared.title) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
-		why = _words(message.get("why") if message.get("why") else declared.get("text", "")),
+		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
+		why = _words(message.get("why") if message.get("why") else declared.get("text", ""), message.get("with")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 	}
@@ -722,9 +731,16 @@ func _colour(side: Variant) -> Color:
 	return look.OURS if str(side) == _side() else look.THEIRS
 
 
-func _words(text: Variant) -> String:
+## `values` came with the message: what stands between { and } in its texts.
+func _words(text: Variant, values: Variant = null) -> String:
 	var words = _play.get("words")
-	return look.plain(words.call(text) if words is Callable and words.is_valid() else text)
+	var found: Variant = words.call(text) if words is Callable and words.is_valid() else text
+	if found is String:
+		for n in _table(values):
+			var v: Variant = values[n]
+			var number: bool = v is int or v is float
+			found = found.replace("{%s:time}" % n, look.clock(v) if number else str(v)).replace("{%s}" % n, str(int(v)) if number and v == floorf(v) else str(v))
+	return look.plain(found)
 
 
 func _picture(file: Variant) -> Texture2D:

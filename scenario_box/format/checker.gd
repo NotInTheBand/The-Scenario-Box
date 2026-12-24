@@ -1238,6 +1238,7 @@ func _all_steps(steps) -> Array:
 func _events() -> void:
 	var events := _part("events")
 	var stages: Array = _s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []
+	var calls := 0
 	for n in events:
 		var at := "events.%s" % n
 		var e := _entry(events, n)
@@ -1248,8 +1249,17 @@ func _events() -> void:
 			_asked_again = true
 			_notice = false
 			_turned = false
+			_calls = []
+			_may_call = true
 			_condition(at + ".when", e.when, 0)
+			_may_call = false
 			_asked_again = false
+			if _calls.size() > 1:
+				_say("error", at + ".when", "An event can wait for only one call. Give each its own event.")
+			elif _calls.size() == 1:
+				calls += 1
+				if e.has("stays_true"):
+					_say("error", at, "A call is true only for a moment, so \"stays_true\" doesn't fit with \"called\".")
 		if e.has("stays_true"):
 			_a_time(at + ".stays_true", e.stays_true)
 		if e.has("stage"):
@@ -1276,10 +1286,15 @@ func _events() -> void:
 		_it = false
 		_caused = true
 		_blanks = {}
+	if calls > r.limit("calls", 6):
+		_say("error", "events", "%d events wait for a call. At most %d can." % [calls, r.limit("calls", 6)])
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
 
+
+var _calls := []                 # where the event that is looked at asks for a call
+var _may_call := false
 
 ## Whether these steps, or own steps they use, may wait without an end.
 func _waits_for_ever(steps) -> bool:
@@ -1576,6 +1591,12 @@ func _step(at: String, step) -> void:
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so nothing can be added." % value)
+	if word in ["countdown", "show"] and value is String and _all_values().has(value):
+		var number := _entry(_all_values(), value)
+		if not _is(number.get("type"), "number"):
+			_say("error", at, "\"%s\" isn't a number, so it can't be %s." % [value, "shown" if word == "show" else "counted down"])
+		elif word == "countdown" and (_is_number(number.get("least")) and number.least > 0 or _is_number(number.get("most")) and _is_time(step.get("for")) and number.most < _seconds(step["for"])):
+			_say("error", at, "\"%s\" can't hold this countdown. Its \"least\" and \"most\" have to leave room for everything from 0 to the start." % value)
 	if word == "pick_place" and not step.has("as"):
 		_say("error", at, "This step only picks a place. Say with \"as\" how the steps after it call the place.")
 	if word in ["nearest", "pick"] and not step.has("as"):
@@ -1686,7 +1707,7 @@ func _condition(at: String, c, deep: int) -> void:
 	if not _is_list_in(about, word, value):
 		_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
-	if word in ["notices", "shot_at", "captured", "wounded"] and value is String and not value.begins_with("$"):
+	if word in ["notices", "shot_at", "low_ammo", "captured", "wounded"] and value is String and not value.begins_with("$"):
 		_somebody[at] = value
 	if word == "notices":
 		_notices(at, c)
@@ -1694,6 +1715,14 @@ func _condition(at: String, c, deep: int) -> void:
 		var can = _part("posts")[value].get("held_by")
 		if can is Array and _people.has(c.by) and not c.by in can:
 			_say("error", at, "\"%s\" isn't in \"held_by\" of this post, so this never becomes true." % c.by)
+	if word == "called":
+		_calls.append(at)
+		if not _may_call:
+			_say("error", at, "\"called\" only stands in the \"when\" of an event. Write an event that begins with the call.")
+		elif _turned or at.contains(".not"):
+			_say("error", at, "\"called\" can't stand inside of \"not\", because then there is nothing to press.")
+	if word == "ran_out" and value is String:
+		_seen["ran_out?:" + value] = at
 	if word == "dead" and value is String:
 		_seen["dead?" + value] = at
 	if word in ["arrived", "gave_up"] and value is String:
@@ -1777,6 +1806,9 @@ func _can_end() -> void:
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")
+	for n in _all_values():
+		if _seen.has("ran_out?:" + n) and not _seen.has("countdown:" + n):
+			_say("warning", _seen["ran_out?:" + n], "No event ever lets \"%s\" count down, so it never runs out." % n)
 	for n in _part("talks"):
 		if not _seen.has("talk:" + n):
 			_say("note", "talks.%s" % n, "No event starts this talk.")
@@ -2112,8 +2144,29 @@ func _text(at: String, value) -> void:
 		for lang in r.texts:
 			if not r.texts[lang].has(key):
 				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang]))
+			else:
+				_filled_in(at, r.texts[lang][key])
 	else:
 		_letters(at, value)
+		_filled_in(at, value)
+
+
+var _in_braces := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
+
+## The values between { and } in a text.
+func _filled_in(at: String, text) -> void:
+	if not text is String or not text.contains("{"):
+		return
+	var part := at.get_slice(".", 0).get_slice("[", 0)
+	for found in _in_braces.search_all(text.left(r.limit("text_letters", 600))):
+		var n: String = found.get_string(1)
+		var type = _entry(_all_values(), n).get("type")
+		if not part in ["events", "own_steps", "talks", "goals", "endings"]:
+			_say("warning", at, "\"%s\" stays as it is here. Values are only filled in during the battle." % found.get_string())
+		elif not _all_values().has(n):
+			_say("warning", at, "There is no value called \"%s\", so \"%s\" stays as it is." % [n, found.get_string()], _near(n, _all_values().keys()))
+		elif type is String and type == "switch":
+			_say("warning", at, "\"%s\" is a switch, and that says nothing in a text. Use a number or a word." % n)
 
 
 func _letters(at: String, value) -> void:

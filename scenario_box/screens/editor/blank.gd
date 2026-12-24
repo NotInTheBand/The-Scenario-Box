@@ -10,6 +10,7 @@ const COLOURS := {
 }
 const EMPTY := Color(0.95, 0.5, 0.44)
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
+const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals"}
 const MOST := 60
 
@@ -83,6 +84,8 @@ func field_name(field: String) -> String:
 
 # --- The list ------------------------------------------------------------------------------------
 
+var _field := ""
+
 func is_open() -> bool:
 	return _over != null and is_instance_valid(_over)
 
@@ -96,8 +99,9 @@ func close() -> void:
 
 ## Opens under `near`. `done` gets the new value, or null for "leave it out", which is only offered with `can_go`.
 ## `more` are entries that go first, such as "who was noticed".
-func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := false, more := []) -> void:
+func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := false, more := [], field := "") -> void:
 	close()
+	_field = field
 	_as_it_was = []
 	_kind = kind
 	_done = done
@@ -105,6 +109,12 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
+	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
+		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
+	if single == "value" and field in NUMBERS:
+		_all = _all.filter(func(one: Array) -> bool:
+			var about: Variant = mission.entry("values." + str(one[0]))
+			return not about is Dictionary or str(about.get("type")) == "number")
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
 	if can_go and (value != null or writes):
 		_all.append([null, say("blank.leave_out"), ""])
@@ -330,7 +340,7 @@ func _make_new(kind: String) -> void:
 	var then := _done
 	var called := _find.text
 	close()
-	var made: Dictionary = {"value": {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
+	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)

@@ -41,11 +41,15 @@ class Api extends RefCounted:
 	var asks := true
 	var wanted := false
 	var sent := []
+	var used := []
 	var _hears: Callable
 	func get_se(): return se
 	func is_online_mp() -> bool: return se.online and not allowed
 	func on(_n: String, f: Callable) -> void: _hears = f
-	func emit(_n: String, x) -> void:
+	func emit(n: String, x) -> void:
+		if n == "lobby_part_use":
+			used.append(x.on)
+			return
 		sent.append(x)
 		wanted = x.on
 		if asks: answer("wait" if wanted else "none", 1 if wanted else 0, 3 if wanted else 0)
@@ -61,11 +65,13 @@ class Field extends RefCounted:
 class Mode extends Node:
 	var field := Field.new()
 	var load_part: Callable
+	signal showed(on)
 
 
 var api: Api
 var normal: Normal
 var s: Node
+var mode_: Mode
 
 
 func _initialize() -> void:
@@ -77,12 +83,13 @@ func _initialize() -> void:
 	await process_frame
 	card()
 	s.free()
+	mode_.free()
 	print("All good." if bad == 0 else "%d FAILED" % bad)
 	quit(1 if bad else 0)
 
 
 func anew() -> void:
-	if s != null: s.free()
+	if s != null: s.free(); mode_.free()
 	api = Api.new()
 	var mode := Mode.new()
 	mode.load_part = func(path: String): return load(HOME + path)
@@ -91,7 +98,7 @@ func anew() -> void:
 	normal = Normal.new()
 	s.normal = normal
 	s.works = true
-	mode.free()
+	mode_ = mode
 
 
 func wait(seconds: float) -> void:
@@ -139,6 +146,9 @@ func asked() -> void:
 	api.allowed = true
 	api.answer("on", 0, 0)
 	check(s.why() == "" and not s.is_alone(), "once the answer is turned round, it opens")
+	mode_.showed.emit(true)
+	mode_.showed.emit(false)
+	check(api.used == [true, false], "whoever asked hears when it is used, to tell the others")
 	api.allowed = false
 	api.answer("off", 0, 0)
 	check(s.why() == s.WHY.not_all, "and closes when somebody comes in who wasn't asked")

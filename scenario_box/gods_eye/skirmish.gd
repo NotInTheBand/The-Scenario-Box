@@ -7,6 +7,7 @@ signal changed
 
 const ASK := "lobby_part"
 const ANSWER := "lobby_part_is"
+const USE := "lobby_part_use"         # so that the others see it, too
 const MOD := "scenario_box"
 const PART := "gods_eye"
 const LOOK_EVERY := 0.25
@@ -46,6 +47,9 @@ func setup(mode: Node, api) -> void:
 	normal.field = mode.field
 	if api != null:
 		api.on(ANSWER, _hear)
+		mode.showed.connect(func(on: bool) -> void:
+			if normal.lobby() != 0:
+				api.emit(USE, {"mod": MOD, "part": PART, "on": on}))
 	works = missing().is_empty()
 
 

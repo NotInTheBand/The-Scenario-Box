@@ -21,7 +21,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
-| `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "In a normal skirmish" |
+| `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
@@ -104,6 +104,29 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 
 `dev/tests/gods_eye_view.gd` tries it with a made-up battle.
 
+## In, out and in between
+
+| | `is_open()` | `is_inside()` | The main screen | Changes |
+| --- | --- | --- | --- | --- |
+| Playing | no | no | the player's team | no |
+| Inside | yes | yes | the battle in 3D, from above | yes |
+| Beside | yes | no | the player's team | through the map in its own window |
+
+- The 3D view is the heart of the mode. The flat map is an extra, for people with a second monitor.
+- The key goes in and out. With Shift it opens or closes the map's window, also while playing. With that window open, going out leads to "beside", and closing the window there ends the mode.
+- The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
+- For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
+- `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
+- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+
+## A normal skirmish
+
+`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. `skirmish.gd` decides whether that may be.
+
+- Units come and go by the game's own way there, because the tools of our own battles don't exist.
+- The game's own general goes on leading its sides. A group that the host or a trigger tells something is kept away from it (`keep_from_general`) until it is handed back.
+- It is refused where the window only shows a battle that runs elsewhere.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.
@@ -127,7 +150,7 @@ Nothing goes the other way: a guest can only say `here` and answer a question, a
 
 `dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).
 
-## In a normal skirmish
+## A normal skirmish with others
 
 This is the one part of the Box that works in the game's own matches. Alone it just works, over any skirmish with two sides (`battle.adopt()`). Not in the saved war, in replays, in the tutorial, with three sides or in quick matches.
 

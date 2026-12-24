@@ -212,7 +212,8 @@ func tell_page(notice: Dictionary) -> void:
 
 
 ## The sheet for adding a scenario (add.gd). `found` is what was in the files, or {} to ask for some.
-func show_add(waiting: Array, found := {}) -> void:
+## `busy`: they are still being checked.
+func show_add(waiting: Array, found := {}, busy := false) -> void:
 	if _page == null:
 		return
 	close_manager()
@@ -222,6 +223,7 @@ func show_add(waiting: Array, found := {}) -> void:
 		_add.look = look
 		_add.waiting = waiting
 		_add._found = found
+		_add._busy = busy
 		_add.look_at.connect(func(paths: Array) -> void: said.emit({m = "add_look", paths = paths}))
 		_add.add.connect(func(chosen: Array) -> void: said.emit({m = "add", chosen = chosen}))
 		_add.closed.connect(func() -> void:
@@ -229,8 +231,14 @@ func show_add(waiting: Array, found := {}) -> void:
 			if _page != null:
 				_page.take_focus())
 		add_child(_add)
-	if not found.is_empty():
+	if busy:
+		_add.wait()
+	elif not found.is_empty():
 		_add.tell(found)
+
+
+func add_is_open() -> bool:
+	return _add != null
 
 
 func add_failed() -> void:

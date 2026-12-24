@@ -37,6 +37,7 @@ var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
 var _looked := {}          # what the shelf found in the files that were chosen last
+var _looking := false      # it isn't done with them yet
 var _next_wish := 0.0
 var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
@@ -226,6 +227,7 @@ func _process(seconds: float) -> void:
 	_make_room()
 	screens.pause(battle.field.pause_menu_is_open())
 	_go_on_checking()
+	_go_on_looking()
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
@@ -445,7 +447,16 @@ func _go_on_checking() -> void:
 		screens.renew_together(library.entries(_folders() + _received(), _running().keys(), false))
 
 
+# Without a scenario it is the first one of the pack, which has no name before the check is done.
 func _choose_wanted() -> void:
+	if not _to_choose.is_empty() and _to_choose[1] == "":
+		for e in screens._entries:
+			if e.pack == _to_choose[0]:
+				if e.get("checking", "") != "":
+					screens.choose(e.pack, e.scenario)
+					return
+				_to_choose = [e.pack, e.scenario]
+				break
 	if not _to_choose.is_empty() and screens.choose(_to_choose[0], _to_choose[1]):
 		_to_choose = []
 
@@ -683,8 +694,34 @@ func _dropped(paths: PackedStringArray) -> void:
 
 
 func _look_at(paths: Array) -> void:
-	_looked = shelf.look(paths, _from_mods(), _running().keys())
+	_looked = {}
+	_looking = true
+	shelf.look_into(paths, _from_mods(), _running().keys())
+	# Usual scenarios are checked at once, so that nothing flickers.
+	var until: int = Time.get_ticks_msec() + library.patience
+	while _looking and Time.get_ticks_msec() < until:
+		if not _take_found():
+			OS.delay_msec(1)
+	if _looking:
+		screens.show_add(_waiting(), {}, true)
+
+
+# A huge one is checked beside the game, and the sheet says so meanwhile. Whoever closes it doesn't want it any more.
+func _go_on_looking() -> void:
+	if _looking and not screens.add_is_open():
+		_looking = false
+		shelf.stop_looking()
+	_take_found()
+
+
+func _take_found() -> bool:
+	var found: Dictionary = shelf.found()
+	if found.is_empty():
+		return false
+	_looking = false
+	_looked = found
 	screens.show_add(_waiting(), _looked)
+	return true
 
 
 func _add(chosen: Array) -> void:
@@ -698,6 +735,8 @@ func _add(chosen: Array) -> void:
 			break
 		done.append(last)
 	if not done.is_empty():
+		_to_choose = [done[0], ""]
+		library.want(_place_of(done[0]))
 		_show_page()
 		screens.close_add()
 	if last == "":
@@ -707,9 +746,7 @@ func _add(chosen: Array) -> void:
 	var pack: Dictionary = _looked.packs[chosen[0][0]]
 	var key := "added.done" if pack.change != "newer" else "added.updated"
 	screens.tell_page({"text": screens.look.say(key if done.size() == 1 else "added.done_all", {"name": pack.name, "version": pack.version, "count": done.size()})})
-	for e in screens._entries:
-		if e.pack == done[0]:
-			return screens.choose(e.pack, e.scenario)
+	_choose_wanted()
 
 
 func _change_added(what: String, folder: String) -> void:

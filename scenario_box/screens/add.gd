@@ -19,6 +19,7 @@ var waiting := []
 var _all: VBoxContainer
 var _main: Button
 var _found := {}
+var _busy := false
 var _picker: FileDialog
 
 
@@ -34,7 +35,7 @@ func _ready() -> void:
 	middle.add_child(pane)
 	_all = look.column(14)
 	pane.add_child(_all)
-	if _found.is_empty():
+	if _found.is_empty() and not _busy:
 		ask()
 
 
@@ -53,6 +54,18 @@ func ask() -> void:
 	var choose := _button(foot, "add.choose", _choose_file, waiting.is_empty())
 	_main = choose if waiting.is_empty() else _main
 	_button(foot, "add.close", func() -> void: closed.emit())
+	_main.grab_focus.call_deferred()
+
+
+## A big one is still being checked.
+func wait() -> void:
+	_found = {}
+	_begin("add.looking")
+	_all.add_child(look.paragraph(look.say("add.looking_help"), 4, 16, look.SOFT))
+	_all.add_child(look.gap(8))
+	var foot: HBoxContainer = look.row(14)
+	_all.add_child(foot)
+	_main = _button(foot, "add.stop", func() -> void: closed.emit())
 	_main.grab_focus.call_deferred()
 
 

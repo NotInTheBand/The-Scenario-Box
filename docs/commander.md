@@ -2,7 +2,7 @@
 
 In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC command in the running battle: Claude, ChatGPT, or any other that speaks MCP or can write files. It leads a side, or is the game master, does what the host wants, and keeps the battle going until the host stops it.
 
-**Tried in December 2026 in the real game on Windows**, once, in a battle of 16 to 20 men and with a made-up program in place of a real AI: it was answered within 0.2 seconds, also while the game was minimised, the men went where it sent them, and Stop reached it. The helper program found the battle, too. Not tried: a real AI program, the keyboard in another window, hundreds of men, others in the match.
+**Tried in December 2026 in the real game on Windows**, twice, with a made-up program in place of a real AI. In a battle of 16 to 20 men it was answered within 0.2 seconds, also with the keyboard in another window and with the game minimised, and the battle went on at full speed. The men went where it sent them, the game's AI took over after 90 seconds of silence, Stop reached it, and the helper program found the battle. With 200 men against 200, one order to all 25 groups was answered in 0.1 seconds, and the battle kept its full speed, too. Hardly anybody had fallen by the end of that one. Not tried: a real AI program, a heavy fight with losses, others in the match.
 
 ## What everything follows from
 

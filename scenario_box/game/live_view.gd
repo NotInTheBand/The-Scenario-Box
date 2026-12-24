@@ -386,8 +386,11 @@ func _process(_seconds: float) -> void:
 	_here_old += seconds
 	if _here_old > HERE:
 		_look_who_is_here()
-	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META)
-	_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed) if free else [], Input.is_key_pressed(KEY_SHIFT))
+	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null
+	if free:
+		_eye.hold_keys(seconds)
+	else:
+		_eye.fly(seconds, [], false)
 	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
 	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
 	_asked -= seconds
@@ -607,7 +610,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
 		if not to_the_fight():
 			return
-	elif not (event is InputEventKey and _keys and event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed):
+	elif not (event is InputEventKey and _keys and _eye.is_mine(event)):
 		return
 	get_viewport().set_input_as_handled()
 

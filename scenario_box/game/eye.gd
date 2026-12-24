@@ -8,6 +8,7 @@ const EDGE := 60.0               # how far past the edge of the map one can go
 const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vector3(0, 0, 1), KEY_DOWN: Vector3(0, 0, 1),
 	KEY_A: Vector3(-1, 0, 0), KEY_LEFT: Vector3(-1, 0, 0), KEY_D: Vector3(1, 0, 0), KEY_RIGHT: Vector3(1, 0, 0),
 	KEY_E: Vector3(0, 1, 0), KEY_Q: Vector3(0, -1, 0)}
+const AROUND := {KEY_LEFT: Vector2(-1, 0), KEY_RIGHT: Vector2(1, 0), KEY_UP: Vector2(0, 0.6), KEY_DOWN: Vector2(0, -0.6)}      # with Alt
 const FLATTEST := 35.0           # degrees
 const TOP := -89.0
 const WIDE := 48.0               # degrees from top to bottom. More bends what stands at the edges
@@ -214,6 +215,25 @@ func aim() -> Vector2:
 ## How far away that point is.
 func distance() -> float:
 	return clampf(position.distance_to(_on_ground(aim())), 8.0, high * 2.0)
+
+
+## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
+func hold_keys(seconds: float) -> void:
+	var alt := Input.is_key_pressed(KEY_ALT)
+	if alt:
+		var way := Vector2.ZERO
+		for k in AROUND:
+			if Input.is_physical_key_pressed(k):
+				way += AROUND[k]
+		if way != Vector2.ZERO:
+			around(way * minf(seconds, 0.1) * 280.0)
+	var other := alt or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	fly(seconds, KEYS.keys().filter(Input.is_physical_key_pressed) if not other else [], Input.is_key_pressed(KEY_SHIFT))
+
+
+## Whether a key event is one of those.
+func is_mine(event: InputEventKey) -> bool:
+	return not event.ctrl_pressed and not event.meta_pressed and event.physical_keycode in (AROUND if event.alt_pressed else KEYS)
 
 
 ## Every frame, in real seconds.

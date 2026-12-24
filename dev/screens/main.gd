@@ -320,6 +320,7 @@ func _battle() -> void:
 	said.clear()
 	await _key(KEY_ENTER)
 	_check("the first button leads to the next mission", said == [{m = "leave", then = "next"}])
+	await _end_from_above()
 	screens.show({
 		m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge, and the convoy has turned back.", seconds = 412,
 		goals = {take = "done", hold = "failed"}, losses = {west = {men = 19}, east = {men = 22}},
@@ -485,6 +486,20 @@ func _briefing(data: Dictionary) -> void:
 
 
 # All ways lead back to the lobby, for the host and for those who joined.
+# A battle that the host changed in Gods Eye View.
+func _end_from_above() -> void:
+	screens.show({m = "end", t = 1102, result = "won", ending = "won", seconds = 1102, goals = {take = "done", hold = "done"}, losses = {west = {men = 11}, east = {men = 34}},
+		above = ["3:12  Rifle squad placed (2 times)", "5:40  Tank placed", "5:52  Tank: attack here", "9:05  Told everyone: The bridge must hold until dawn"], keep = true})
+	await _wait(0.8)
+	await _shot("10b-end-from-above")
+	said.clear()
+	await _click(screens._ending._keep.get_global_rect().get_center())
+	_check("it can be kept, once", said == [{m = "keep_work"}] and screens._ending._keep.disabled)
+	screens.show({m = "kept", good = true, text = "Kept as \"The Last Truck, with changes\". It's under Scenarios, with your own."})
+	await _shot("10c-kept")
+	_check("and says where it is", not screens._ending._keep.visible and screens._ending._buttons[0].has_focus())
+
+
 func _end_with_others(data: Dictionary) -> void:
 	for host in [true, false]:
 		screens.begin_scenario({data = data, people = {}, seat = "first", alone = false, host = host})

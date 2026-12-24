@@ -1,0 +1,494 @@
+extends RefCounted
+## Remembers what the host did from above, tells it as a diary, and keeps what was built as a scenario of the host's own.
+## Two ways to keep it:
+##   "start"  the scenario from its beginning. What the host added comes at the minute the host brought it.
+##   "now"    a battle that begins with everybody where they stand at this moment.
+## A kept scenario is saved with the editor's own files.gd, so it lies where the maker's scenarios lie, and no file is ever
+## written over. Before that the checker sees it. What can't come along is left out and named, never passed over.
+
+const HOWS := ["start", "now"]
+const AT_ONCE := 10.0           # what the host brings in the first seconds stands there from the start
+const MOST := 2000              # entries of the diary
+const MOST_LINES := 40
+const FOLDER := "Gods Eye View" # where the maker finds the new events in the editor
+const MEND := 30                # rounds of leaving out what the checker refuses
+const LATEST := 5999            # seconds, the longest time a scenario writes
+
+var mode
+var _log := []                  # {"t", "a", "text", "action", "made", "undone", "back"}
+
+
+func setup(the_mode) -> void:
+	mode = the_mode
+
+
+func missing() -> Array:
+	return []
+
+
+# --- The diary -----------------------------------------------------------------------------------
+
+## After every step that worked: what the host asked for, as a whole. For "undo" and "redo" `answer` is what came of it.
+func did(action: Dictionary, answer: Dictionary, time: float) -> void:
+	var what := str(action.get("a", ""))
+	match what:
+		"undo", "redo":
+			var turned := _log.filter(func(e): return e.back and e.undone == (what == "redo"))
+			if not turned.is_empty():
+				var one: Dictionary = turned.back() if what == "undo" else turned.front()
+				one.undone = what == "undo"
+				if what == "redo" and not answer.get("made", []).is_empty():
+					one.made = answer.made.duplicate()       # they may have come back under another name
+		"many":
+			# One step of undo, so one entry. Its parts are read when it is kept.
+			_add(action, answer, time)
+		"keep", "time", "":
+			pass
+		_:
+			_add(action, answer, time)
+
+
+func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
+	# Whoever does something new has given up on what was taken back.
+	_log = _log.filter(func(e): return not e.undone)
+	if _log.size() >= MOST:
+		_log.pop_front()
+	_log.append({"t": time, "a": str(action.a), "text": str(answer.get("text", "")), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
+		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
+
+
+## What the host did, in words, the first thing first: [{"t", "text"}]. The same thing several times in a row is one line.
+func diary() -> Array:
+	var out := []
+	for e in _log:
+		if e.undone or e.text == "":
+			continue
+		if not out.is_empty() and out.back().text == e.text:
+			out.back()["times"] = out.back().get("times", 1) + 1
+		else:
+			out.append({"t": e.t, "text": e.text})
+	return out
+
+
+## The same as lines for a screen, the last ones if there are many.
+func lines() -> Array:
+	return diary().slice(-MOST_LINES).map(func(e): return ("%s  %s%s" % [time_text(e.t), e.text, "" if not e.has("times") else " (%d times)" % e.times]).left(120))
+
+
+## Whether there is anything worth keeping.
+func has_work() -> bool:
+	return _log.any(func(e): return not e.undone)
+
+
+func begin() -> void:
+	_log = []
+
+
+func save() -> Dictionary:
+	return {"log": _log.duplicate(true)}
+
+
+func load_state(saved: Dictionary) -> void:
+	_log = saved.get("log", []).duplicate(true)
+
+
+# --- Keeping ---------------------------------------------------------------------------------------
+
+## {"a": "keep", "how": "start", "title": "..."}
+func act_keep(action: Dictionary) -> Dictionary:
+	var how := str(action.get("how", "now"))
+	if not how in HOWS:
+		return {"ok": false, "why": "There is no such way to keep it."}
+	var battle = mode.battle
+	if battle._engine == null or battle._reader == null:
+		return {"ok": false, "why": "There is no battle to keep."}
+	var made := write(battle._reader, str(battle._start.get("scenario", "")), battle._engine.s, state_of(battle), how, str(action.get("title", "")), battle.load_part, battle.words_list)
+	if made.why != "":
+		return {"ok": false, "why": made.why}
+	var text := "Kept as \"%s\". It's under Scenarios, with your own." % made.title
+	if not made.left.is_empty():
+		text += " Not in it: %s." % ", ".join(made.left)
+	return {"ok": true, "made": [], "undo": null, "text": text, "folder": made.folder, "scenario": made.name, "left": made.left}
+
+
+## What the battle looks like now, as plain data.
+func state_of(battle) -> Dictionary:
+	var engine: Dictionary = battle._engine._m
+	var groups := {}
+	for n in battle._groups:
+		var g: Dictionary = battle._groups[n]
+		var men: Array = battle.field.able(g.men)
+		var one := {"sent": g.sent, "owner": g.owner, "men": men.size(), "vehicles": battle.field.able(g.vehicles).size(), "at": battle.where(n), "people": [], "rides": ""}
+		for p in battle._s.groups[n].get("people", []) if battle._s.get("groups", {}).has(n) else []:
+			if battle.person(p) in ["well", "wounded"]:
+				one.people.append(p)
+		if not men.is_empty() and battle.field.aboard(men).size() == men.size():
+			for other in battle._groups:
+				if other != n and not battle._groups[other].vehicles.is_empty() and battle.field.aboard(men, battle._groups[other].vehicles).is_empty():
+					one.rides = other
+		groups[n] = one
+	return {"groups": groups, "time": battle.time(), "remembered": battle._start.get("remember", {}), "remember": engine.get("remember", {}).duplicate(true), "values": engine.get("values", {}).duplicate(true), "stage": str(engine.get("stage", "")),
+		"goals": _each(engine.get("goals", {}), "state"), "events": engine.get("events", {}).duplicate(true)}
+
+
+static func _each(of: Dictionary, key: String) -> Dictionary:
+	var out := {}
+	for n in of:
+		out[n] = of[n][key]
+	return out
+
+
+## Writes it. {"why", "folder", "name", "title", "left"}. `live` is the running scenario with what the host added.
+func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: String, title: String, load_part: Callable, words_list: Dictionary) -> Dictionary:
+	var raw: Dictionary = reader.scenarios.get(scenario, {})
+	var left := []
+	var made := from_the_start(raw, live, _log, left) if how == "start" else from_now(raw, live, state, words_list, left)
+	# A copy has no campaign. What that remembers becomes a value of the scenario itself.
+	for n in live.get("remember", {}):
+		if not made.get("values") is Dictionary:
+			made["values"] = {}
+		made["values"][n] = live.remember[n].duplicate(true)
+		var was: Dictionary = state.get("remembered" if how == "start" else "remember", {})
+		if was.has(n):
+			made["values"][n]["start"] = was[n]
+	title = title.strip_edges().left(int(words_list.get("limits", {}).get("name_letters", 48)))
+	made["title"] = title if title != "" else ("%s, %s" % [reader.words(raw.get("title", scenario)), "with changes" if how == "start" else "from %s on" % clock_text(state.get("time", 0.0))])
+	var files: RefCounted = load_part.call("screens/editor/files.gd").new()
+	files.load_part = load_part
+	files.words_list = words_list
+	files.writer = load_part.call("format/writer.gd").new()
+	files.copy_of(reader)
+	if _without_media(made):
+		left.append("voices and pictures")
+	made = _mended(files, made, left)
+	var wrong: Array = files.to_play(made).wrong
+	if not wrong.is_empty():
+		return {"why": "It couldn't be kept: %s" % wrong[0].text}
+	if not files.save(made):
+		return {"why": "It couldn't be saved. Is the disk full?"}
+	return {"why": "", "folder": files.folder, "name": files.name, "title": made.title, "left": left}
+
+
+# A copy has no sound and no picture files.
+static func _without_media(made: Dictionary) -> bool:
+	var had := false
+	for t in made.get("talks", {}).values():
+		for line in t.get("lines", []):
+			had = line.erase("voice") or had
+	for part in ["people", "seats"]:
+		for x in made.get(part, {}).values():
+			had = x.erase("picture") or had
+	return had
+
+
+# What the checker refuses goes, one entry after the other: an event about somebody who is dead, for example.
+func _mended(files: RefCounted, made: Dictionary, left: Array) -> Dictionary:
+	var gone := {}
+	for i in MEND:
+		var wrong: Array = files.to_play(made).wrong
+		var again := false
+		for f in wrong:
+			var way: PackedStringArray = str(f.where).get_slice("[", 0).split(".")
+			if way.size() < 2 or not made.get(way[0]) is Dictionary or not made[way[0]].has(way[1]):
+				continue
+			if way[0] == "groups" and way.size() > 2 and way[2] in ["order", "owner", "facing"]:
+				made.groups[way[1]].erase(way[2])
+			elif way[0] in ["events", "goals", "talks", "posts", "own_steps"]:
+				# Whoever ran and wouldn't run again isn't missed.
+				if made[way[0]][way[1]].get("off", false) != true:
+					gone[way[0]] = gone.get(way[0], 0) + 1
+				made[way[0]].erase(way[1])
+			else:
+				continue
+			again = true
+			mode_log("Left out of what was kept: %s, %s" % [f.where, f.text])
+		if not again:
+			break
+	for part in gone:
+		left.append("%d %s that need somebody or something no longer there" % [gone[part], {"events": "triggers", "own_steps": "steps"}.get(part, part)])
+	return made
+
+
+func mode_log(text: String) -> void:
+	if mode != null:
+		mode.battle.log_line.emit(text)
+
+
+# --- From the start ------------------------------------------------------------------------------
+
+## The scenario as its maker wrote it. What the host brought, ordered, said and did comes at the same time as in this battle.
+static func from_the_start(raw: Dictionary, live: Dictionary, diary_: Array, left: Array) -> Dictionary:
+	var made: Dictionary = raw.duplicate(true)
+	made.erase("desk")
+	_take_new(made, raw, live)
+	var moments := {}              # second -> steps
+	var chains := []               # {"t", "group", "steps"}: orders one behind the other
+	var brought := {}              # groups that come in one of the moments, or stand there from the start
+	for n in made.get("groups", {}):
+		if raw.get("groups", {}).has(n):
+			brought[n] = true
+	var skipped := {}
+	for e in diary_:
+		if not e.undone:
+			for action in e.action.get("actions", []) if e.a == "many" else [e.action]:
+				_replay(action, e, made, moments, chains, brought, skipped)
+	for n in made.get("groups", {}):
+		if not brought.has(n):         # nobody noted when it came
+			made.groups[n].erase("waits")
+	for c in chains:
+		if c.steps.size() == 1:
+			_moment(moments, c.t).append(c.steps[0])
+		else:
+			for step in c.steps.slice(0, -1):
+				step["and_wait"] = true
+			_event(made, c.t, c.steps)
+	var times := moments.keys()
+	times.sort()
+	for t in times:
+		_event(made, t, moments[t])
+	if not skipped.is_empty():
+		left.append("%s" % ", ".join(skipped.keys()))
+	return made
+
+
+# Groups, places and triggers that the maker's file doesn't have.
+static func _take_new(made: Dictionary, raw: Dictionary, live: Dictionary) -> void:
+	for part in ["places", "groups", "events", "goals"]:
+		for n in live.get(part, {}):
+			if not raw.get(part, {}).has(n):
+				if not made.get(part) is Dictionary:
+					made[part] = {}
+				made[part][n] = live[part][n].duplicate(true)
+				if part == "events" and not made.events[n].has("folder"):
+					made.events[n]["folder"] = FOLDER
+				if part == "groups":
+					made.groups[n].erase("counted_in")
+					_name_points(made, made.groups[n].get("order"))
+		# What the host took away stays away.
+		for n in raw.get(part, {}):
+			if part == "events" and live.has(part) and not live[part].has(n) and made[part].has(n):
+				made[part][n]["off"] = true
+
+
+static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments: Dictionary, chains: Array, brought: Dictionary, skipped: Dictionary) -> void:
+	var who: Array = action.who.filter(func(n): return made.get("groups", {}).has(n)) if action.get("who") is Array else []
+	match str(action.get("a", "")):
+		"place", "copy", "split":
+			for n in e.made:
+				if made.get("groups", {}).has(n) and not brought.has(n):
+					brought[n] = true
+					if e.t <= AT_ONCE:
+						made.groups[n].erase("waits")
+					else:
+						made.groups[n]["waits"] = true
+						_moment(moments, e.t).append({"send": n})
+		"order":
+			for n in who:
+				var step := {"order": n}
+				for key in ["do", "place", "at", "radius", "along", "vehicle", "for", "seconds", "rounds", "forced", "spread"]:
+					if action.has(key):
+						step[key] = action[key]
+				if str(step.get("do", "")) == "wait":
+					step = {"wait": time_text(float(action.get("seconds", 10.0)))}
+				_name_points(made, step)
+				var before: Array = chains.filter(func(c): return c.group == n)
+				if action.get("queue", false) == true and not before.is_empty():
+					before.back().steps.append(step)
+				else:
+					# A new order ends what was still queued behind the last one.
+					if not before.is_empty():
+						before.back().steps = before.back().steps.slice(0, 1)
+					chains.append({"t": e.t, "group": n, "steps": [step]})
+		"clear_queue":
+			for c in chains:
+				if c.group in who:
+					c.steps = c.steps.slice(0, 1)
+		"own":
+			for n in who:
+				_moment(moments, e.t).append({"owner": n, "to": str(action.get("owner", "story"))})
+		"remove":
+			for n in who:
+				_moment(moments, e.t).append({"remove": n})
+		"do":
+			for step in action.steps if action.get("steps") is Array else []:
+				step = step.duplicate(true)
+				_name_points(made, step)
+				_moment(moments, e.t).append(step)
+		"say":
+			var card := {"card": str(action.get("text", "")), "to": str(action.get("to", "everyone"))}
+			if action.has("seconds"):
+				card["for"] = time_text(float(action.seconds))
+			_moment(moments, e.t).append(card)
+		"stop", "listen":
+			if made.get("events", {}).has(action.get("event")):
+				_moment(moments, e.t).append({"event": action.event, "on": action.a == "listen" and action.get("on", true) == true})
+		"side_ai":
+			skipped["the AI for a whole side"] = true
+		"put", "turn":
+			skipped["units moved by hand"] = true
+		"heal", "kill":
+			skipped["units healed or killed by hand"] = true
+
+
+static func _moment(moments: Dictionary, t: float) -> Array:
+	var second := clampi(int(t), 1, LATEST)
+	if not moments.has(second):
+		moments[second] = []
+	return moments[second]
+
+
+static func _event(made: Dictionary, t: float, steps: Array) -> void:
+	if not made.get("events") is Dictionary:
+		made["events"] = {}
+	var second := clampi(int(t), 1, LATEST)
+	var n := _free(made.events, "eye_%02d_%02d" % [second / 60, second % 60])
+	made.events[n] = {"name": time_text(second), "folder": FOLDER, "when": {"after": time_text(second)}, "do": steps}
+
+
+static func _free(among: Dictionary, wanted: String) -> String:
+	var out := wanted
+	var i := 2
+	while among.has(out):
+		out = "%s_%d" % [wanted, i]
+		i += 1
+	return out
+
+
+# A step or order in a file names its places. So a point that the host clicked becomes a place, one for each spot.
+static func _name_points(made: Dictionary, step) -> void:
+	if not step is Dictionary:
+		return
+	if step.get("at") is Array and not step.has("place"):
+		step["place"] = step.at
+	step.erase("at")
+	for key in ["place", "look", "fire", "smoke", "explode", "warn_at"]:
+		if step.get(key) is Array:
+			step[key] = _place_at(made, step[key], float(step.get("radius", 0.0)))
+	step.erase("radius")
+	for key in ["then", "else", "do", "repeat"]:
+		if step.get(key) is Array:
+			for inner in step[key]:
+				_name_points(made, inner)
+
+
+static func _place_at(made: Dictionary, at: Array, radius: float) -> String:
+	if not made.get("places") is Dictionary:
+		made["places"] = {}
+	var spot := [roundf(at[0]), roundf(at[1])]
+	for n in made.places:
+		if n.begins_with("eye_spot_") and made.places[n].at == spot and is_equal_approx(made.places[n].get("radius", 0.0), radius):
+			return n
+	var n := _free(made.places, "eye_spot_1")
+	made.places[n] = {"at": spot}
+	if radius > 0.0:
+		made.places[n]["radius"] = radius
+	return n
+
+
+# --- From now on ----------------------------------------------------------------------------------
+
+## The battle as it stands: who fell is gone, what was reached is behind us, and what ran once doesn't run again.
+static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words: Dictionary, left: Array) -> Dictionary:
+	var made: Dictionary = raw.duplicate(true)
+	made.erase("desk")
+	_take_new(made, raw, live)
+	var people: Dictionary = live.get("people", {})
+	var types: Dictionary = live.get("unit_types", {})
+	for n in made.get("groups", {}):
+		var g: Dictionary = made.groups[n]
+		var now: Dictionary = state.groups.get(n, {})
+		if not now.get("sent", false):
+			g["waits"] = true            # not there yet, or left out
+			continue
+		for p in g.get("people", []).filter(func(p): return not p in now.people):
+			g.people.erase(p)
+		if now.men + now.vehicles == 0 or not now.at is Array:
+			g["waits"] = true
+			continue
+		g.erase("waits")
+		g.erase("order")                 # what they were told belongs to the battle before
+		g.erase("facing")
+		if now.owner in ["ai", "story", "frozen"]:
+			g["owner"] = now.owner
+		if now.rides != "":
+			g["rides"] = now.rides
+			g.erase("at")
+		else:
+			g.erase("rides")
+			g["at"] = [snappedf(now.at[0], 0.1), snappedf(now.at[1], 0.1)]
+		var own: int = g.get("people", []).filter(func(p): return people.get(p, {}).has("class")).size()
+		g["units"] = shrunk(g.get("units", []), now.men - own, now.vehicles, words, types)
+	# Who was to come in a vehicle that is gone comes on foot, to where it was.
+	for n in made.get("groups", {}):
+		var by = made.groups[n].get("rides", "")
+		if by != "" and state.groups.get(by, {}).get("sent", false) and state.groups[by].vehicles == 0:
+			made.groups[n].erase("rides")
+			if not made.groups[n].has("at"):
+				made.groups[n]["at"] = state.groups[by].at if state.groups[by].at is Array else [0, 0]
+	for n in made.get("events", {}):
+		var e: Dictionary = state.events.get(n, {})
+		if e.is_empty():
+			continue
+		if not e.get("on", true) or (e.get("runs", 0) > 0 and not made.events[n].get("repeat") is Dictionary):
+			made.events[n]["off"] = true
+		else:
+			made.events[n].erase("off")
+	for n in made.get("goals", {}).keys():
+		match str(state.goals.get(n, "waits")):
+			"done", "failed":
+				made.goals.erase(n)
+			"open":
+				made.goals[n].erase("waits")
+				made.goals[n].erase("after")
+	for n in made.get("goals", {}):
+		if not made.goals.has(made.goals[n].get("after", n)):
+			made.goals[n].erase("after")
+	for n in made.get("values", {}):
+		if state.values.has(n):
+			made["values"][n]["start"] = state["values"][n]
+	if made.get("stages") is Array and state.stage in made.stages:
+		made.stages.erase(state.stage)
+		made.stages.push_front(state.stage)
+	made.erase("briefing")               # it speaks of the beginning
+	return made
+
+
+## The units of a group with so many men and vehicles left. Nobody knows which squad a fallen man belonged to, so all of them
+## shrink alike, and the last ones go first.
+static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, types: Dictionary) -> Array:
+	var list := []
+	var all := 0
+	for u in units:
+		var word := str(u).get_slice(":", 0)
+		var about: Dictionary = types.get(word, words.get("units", {}).get(word, {}))
+		var count := int(str(u).get_slice(":", 1)) if str(u).contains(":") else 0
+		if about.get("vehicle", false):
+			list.append({"word": word, "vehicle": true, "count": maxi(1, count)})
+		else:
+			count = count if count > 0 else int(about.get("men", 8))
+			list.append({"word": word, "vehicle": false, "count": count, "pair": about.get("pair", false)})
+			all += count
+	var out := []
+	var share := float(men) / maxf(all, 1.0)
+	for x in list:
+		var n: int = mini(x.count, vehicles) if x.vehicle else mini(ceili(x.count * share), men)
+		if not x.vehicle and x.pair:
+			n = mini(n + n % 2, x.count)  # they work in twos
+		if n <= 0:
+			continue
+		if x.vehicle:
+			vehicles -= n
+		else:
+			men -= n
+		out.append(x.word if x.vehicle and n == 1 else "%s:%d" % [x.word, n])
+	if out.is_empty() and men > 0:
+		out.append("rifles:%d" % men)
+	return out
+
+
+static func clock_text(seconds: float) -> String:
+	return time_text(seconds)
+
+
+static func time_text(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]

@@ -165,6 +165,10 @@ What to know before changing them:
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
 
+## Gods Eye View
+
+- `gods_eye/keep.gd` notes what the host does from above (`did`), tells it as a diary, and writes it as a scenario of the host's own: from the start again, or from this moment on. It saves through the editor's `files.gd` (`copy_of`) and never writes over a file. Whatever the checker refuses in the result is left out and named to the player. After a change run `dev/tests/gods_eye_keep.gd`. A new kind of action needs its place in `_replay`, or a kept scenario misses it.
+
 ## Playing together
 
 - `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.

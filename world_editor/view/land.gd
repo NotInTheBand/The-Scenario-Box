@@ -291,7 +291,7 @@ func follow(_p: Vector2, _wide: float) -> void:
 	pass
 
 
-func see_from(_camera: Vector3, _tall: float) -> void:
+func see_from(_camera: Vector3, _tall: float, _down := 0.0) -> void:
 	pass
 
 

@@ -11,6 +11,8 @@ class Growth extends Node3D:
 	var _nodes := {}
 	var _far_ids := {}
 	var _far := false
+	var _near := false
+	var _near_of := {}
 
 
 class Water extends Node3D:
@@ -22,6 +24,7 @@ class Water extends Node3D:
 
 class Patch extends RefCounted:
 	var node: MultiMeshInstance3D
+	var originals := PackedInt32Array()
 
 
 class Game extends Node:
@@ -30,9 +33,7 @@ class Game extends Node:
 
 class Field extends RefCounted:
 	var the_game
-	var trees: GDScript
 	func game() -> Node: return the_game
-	func script(_path: String) -> GDScript: return trees
 
 
 var _failed := 0
@@ -56,17 +57,13 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var trees := GDScript.new()
-	trees.source_code = "extends RefCounted\nstatic var near_force := 0\n"
-	trees.reload()
 	var field := Field.new()
-	field.trees = trees
 	field.the_game = Game.new()
 	root.add_child(field.the_game)
 	var land = load("res://scenario_box/game/land.gd").new()
 	land.setup(field, null)
 	land.see_from(Vector3.ZERO, 0.9)
-	_check("without a battlefield nothing happens", trees.near_force == 0)
+	_check("without a battlefield nothing happens", land._plants_of == null)
 
 	var ground := Ground.new()
 	root.add_child(ground)
@@ -93,7 +90,6 @@ func _run() -> void:
 	var simple := func(): return all.filter(func(x): return is_instance_valid(x.node) and x.node.lod_bias == 0.0).size()
 	land.see_from(Vector3(0, 30, 0), 0.9)
 	_check("the first picture has all of it: %d of 1000 are simple" % simple.call(), all[0].node.lod_bias == 1.0 and all[40].node.lod_bias == 1.0 and all[80].node.lod_bias == 0.0 and all[999].node.lod_bias == 0.0)
-	_check("no tree is drawn for a look from ten metres", trees.near_force == -1)
 	_check("reeds and stones each by their own size", ground.water._level_nodes.map(func(n): return n.lod_bias) == [1.0, 0.0, 0.0] and ground.water._stone_nodes.map(func(n): return n.lod_bias) == [1.0, 1.0, 0.0])
 	for i in 15:
 		land.see_from(Vector3(999, 30, 0), 0.9)
@@ -110,12 +106,52 @@ func _run() -> void:
 	usec = Time.get_ticks_usec() - usec
 	_check("a frame costs little: %.2f ms" % (usec / 100000.0), usec / 100000.0 < 2.0)
 	land.see_as_before()
-	_check("then everything is as the game had it", trees.near_force == 0 and simple.call() == 0 and ground.water._stone_nodes.all(func(n): return n.lod_bias == 0.0))
-	trees.near_force = 1
-	land.see_from(Vector3.ZERO, 0.9)
-	ground.growth._far = true
+	_check("then everything is as the game had it", simple.call() == 0 and ground.water._stone_nodes.all(func(n): return n.lod_bias == 0.0))
+	_models(land, ground)
 	ground.free()
 	land.see_as_before()
-	_check("also when the battlefield is gone, and with what the player had set", trees.near_force == 1)
+	_check("also when the battlefield is gone", land._plants.is_empty())
 	print("All good." if _failed == 0 else "%d failed." % _failed)
 	quit(1 if _failed else 0)
+
+
+# In winter the game has a model of each tree beside its picture. A patch holds the numbers of its trees.
+func _models(land, ground: Ground) -> void:
+	var growth: Growth = ground.growth
+	var models := []
+	var patches := []
+	for i in 40:
+		var one := Patch.new()
+		one.node = _patch(Vector3(i * 10, 0, 0), growth)
+		one.originals = PackedInt32Array([i * 2, i * 2 + 1])
+		patches.append(one)
+		for k in 2:
+			models.append(MeshInstance3D.new())
+			growth.add_child(models[-1])
+	models[1].visible = false       # it has fallen
+	models[79].free()
+	models[79] = null
+	growth._nodes["snowy"] = patches
+	growth._near_of = {"snowy": models}
+	var seen := func(): return models.filter(func(m): return m != null and m.layers != 0).size()
+	var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var both := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	land.see_from(Vector3(0, 30, 0), 0.9)
+	_check("while the game shows no models, they are left alone", seen.call() == 79 and patches.all(func(x): return x.node.cast_shadow == both))
+	growth._near = true             # the game takes our look for a near one
+	for x in patches:
+		x.node.cast_shadow = only
+	land.see_from(Vector3(0, 30, 0), 0.9)
+	_check("then only the near ones stay, at once: %d of 79" % seen.call(), seen.call() == 16)
+	_check("each far one is its picture instead", patches[39].node.cast_shadow == both and patches[0].node.cast_shadow == only)
+	_check("a fallen tree stays hidden", not models[1].visible)
+	for i in 40:
+		land.see_from(Vector3(200, 150, 0), 0.9, 85.0)
+	_check("straight down, more of them are models: %d" % seen.call(), seen.call() > 16 and seen.call() < 79)
+	land.see_as_before()
+	_check("back in the game's own picture all are as it had them", seen.call() == 79 and patches.all(func(x): return x.node.cast_shadow == only))
+	land.see_from(Vector3(0, 30, 0), 0.9)
+	growth._near = false
+	land.see_as_before()
+	_check("also if it had none by then", seen.call() == 79 and patches.all(func(x): return x.node.cast_shadow == both))
+	land.see_from(Vector3(0, 30, 0), 0.9)

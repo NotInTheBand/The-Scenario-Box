@@ -232,7 +232,6 @@ func _close_blank() -> void:
 func _forget_the_click() -> void:
 	if _asks and hand.held.get("a") != "pick":
 		_asks = false
-		_had_keys = false
 
 
 # Leads from blank to blank, so that a ready-made trigger is a press, a click or two, and Add.

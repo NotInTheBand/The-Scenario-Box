@@ -573,6 +573,17 @@ func test_orders_about_units_that_move() -> void:
 	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok and o[0].scenario().places.size() == before, "nothing is left")
 
 
+func test_handing_over_and_names_with_an_at() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var side: String = o[0].scenario().groups.platoon.side
+	var groups := {"platoon": {"side": side, "owner": "story"}}
+	var did := act(o, quick.action({"when": {"called": "@everyone"}, "do": [{"owner": "platoon", "to": "player"}], "again": null}, groups, "", [side]))
+	check(did.ok, "a group without a seat, and a button with an at: %s" % did.get("why", ""))
+	var back: Dictionary = quick.draft_of(o[0].scenario().events[did.made[0]], o[0].scenario())
+	same(back.do, [{"owner": "platoon", "to": "player"}], "changed later it is one step again")
+
+
 func test_another_when_leaves_no_step_without_its_place() -> void:
 	var quick: GDScript = part("gods_eye/quick.gd")
 	var draft: Dictionary = quick.ready_one("help", {"who": ["guards"], "own": "east", "others": "west", "players": "west"})

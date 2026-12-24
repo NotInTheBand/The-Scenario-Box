@@ -23,7 +23,12 @@ func fill() -> void:
 	var all: VBoxContainer = look.column(10)
 	all.custom_minimum_size.x = 380
 	box.add_child(parts.padded(all, 18, 16))
-	all.add_child(look.label(_say("title"), 17, look.INK, 640))
+	var head: HBoxContainer = look.row(8)
+	var title: Label = look.label(_say("title"), 17, look.INK, 640)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(parts.button("", func() -> void: box.visible = false, "cross", look.say("map.close")))
+	all.add_child(head)
 	if not link.on:
 		all.add_child(look.paragraph(_say("about"), 8, 14, look.SOFT))
 		if link.why != "":

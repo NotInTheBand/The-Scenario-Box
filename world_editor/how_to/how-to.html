@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Your first mission in the World Editor</title>
+<style>
+body { background: #0f1214; color: #d8dcde; font: 17px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { color: #fff; font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+h2 { color: #fff; font-size: 22px; margin: 48px 0 6px; }
+h2 b { color: #6fb0ff; margin-right: 10px; }
+img { width: 100%; border: 1px solid #333a3f; border-radius: 6px; margin-top: 10px; display: block; }
+kbd { background: #22282c; border: 1px solid #3b444a; border-radius: 4px; padding: 1px 6px; font: inherit; font-size: 15px; }
+p { margin: 6px 0; } li { margin: 4px 0; } .soft { color: #98a2a8; }
+a { color: #6fb0ff; }
+</style>
+<h1>Your first mission in the World Editor</h1>
+<p class="soft">About ten minutes. Orange frames show where to look. If you'd rather be led by the hand, press <b>Show me how</b> on the first page.</p>
+
+<h2><b>1</b>Open the example</h2>
+<p>Start <b>Scenario Box World Editor</b> and choose <b>Commander Riker</b>. You work on a copy, so you can't break anything. If Windows says it protected your PC: <b>More info</b>, then <b>Run anyway</b>.</p>
+<img src="1-open.jpg" alt="The first page with the example marked">
+
+<h2><b>2</b>Place units</h2>
+<p>Press <b>Mission</b> at the top, then <b>Rifle squad</b> above the map. Say whether it belongs to West or East, and click on the map. <kbd>Esc</kbd> stops placing. Drag a squad to move it, and pull the round mark to turn it. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes anything back.</p>
+<img src="2-units.jpg" alt="A squad placed on the map">
+
+<h2><b>3</b>Add a trigger</h2>
+<p>A trigger says: when this happens, do that. Choose <b>Triggers</b> on the left, <b>New trigger</b>, and fill in what is red. Here: when West holds Corrin, a talk is played.</p>
+<img src="3-trigger.jpg" alt="A trigger as sentences">
+
+<h2><b>4</b>Check it</h2>
+<p>Whatever is missing or wrong is listed under <b>Problems</b> at the bottom right, while you work. Click a line to go there. With <b>Dry run</b> at the top you see what the triggers do, without a battle: you say who falls and who is noticed.</p>
+<img src="4-check.jpg" alt="The list of problems">
+
+<h2><b>5</b>Save it</h2>
+<p><b>Save</b> at the top, or <kbd>Ctrl</kbd>+<kbd>S</kbd>. If something goes wrong before that, the program has a safety copy and offers it the next time.</p>
+<img src="5-save.jpg" alt="The Save button">
+
+<h2><b>6</b>Open it in Defilade</h2>
+<p><b>Play it</b> tells you where to find it. If Defilade has run on this PC, your mission already lies in its folder:</p>
+<ul>
+<li>Defilade needs the mod The Scenario Box, in the same version as this program ({version}).{mod}</li>
+<li>Start Defilade with mods and press <b>Scenarios</b> in the main menu. Your mission is under <b>Yours</b>.</li>
+<li><b>Build your own</b> there opens it in the same editor. You can go back and forth.</li>
+</ul>
+<img src="6-play.jpg" alt="What Play it says">
+
+<h2><b>7</b>Build together with Claude</h2>
+<ol>
+<li>Once: double-click <b>Claude helper.mcpb</b> in this folder. The Claude app opens and asks. Press <b>Install</b>.</li>
+<li>In the editor, open your mission, press <b>Claude</b> at the top and then <b>Turn on</b>.</li>
+<li>Tell Claude what you want, for example: <i>"Look at my open mission. Put a machine gun team behind the woods west of Corrin, and let the patrol fall back when it has lost half its men."</i></li>
+</ol>
+<p>You see every change at once and can take each one back. Only you save.</p>
+<p class="soft">If the double click does nothing, or the window just closes: in the Claude app, open Settings, Extensions, Advanced settings, and use <b>Install Unpacked Extension</b> with the folder <b>Claude helper (folder)</b>. Leave that folder where it is afterwards. Claude Code needs none of this: open the folder whose path the editor's Claude sheet copies.</p>
+<img src="7-claude.jpg" alt="The sheet about Claude">
+</html>

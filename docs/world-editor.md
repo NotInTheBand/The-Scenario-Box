@@ -12,7 +12,7 @@ The code is in [`world_editor/`](../world_editor/), a small Godot project. The m
 2. **New scenario, Choose a map.** *New land* and *Empty land* are made here. *Seen in Defilade* lists the maps that the editor inside the game has shown on this PC.
 3. **Building** is as in the game.
 4. **Look in 3D** shows the land, works, buildings and people in plain shapes of our own. Choosing, placing, moving and turning things works as in the game's walk view, and so does undo.
-5. **Play it** says how to play the mission in Defilade.
+5. **Play it** says how to play the mission in Defilade, and offers to save first.
 
 If Defilade comes to the PC later, the program offers to copy the missions made before into the game's folder. The old ones stay.
 
@@ -47,6 +47,8 @@ When `walk.gd` calls something new, it needs an answer here too.
 
 ## Trying it
 
+`self_check.gd` is in the download and looks whether the program works on a PC, without anybody at the mouse. Its top says how to start it.
+
 ```
 godot --headless --no-header --path . --script dev/tests/world_editor.gd        # copies, folders, land and answers
 python3 dev/world_editor.py [folder for pictures]        # the whole program, with a made-up Defilade
@@ -57,6 +59,6 @@ godot --path world_editor -- --box=$PWD/scenario_box --home=/nowhere --own=<fold
 
 ## Making the downloads
 
-`python3 world_editor/pack.py <Godot 4.7.1>` makes three zips in `build/`. The first time it fetches Godot's own programs, about 150 MB, and compares them with the SHA-256 that is written in the script. A new Godot needs new ones. The programs aren't signed by a company, so Windows and macOS warn at the first start, and `Read me first.txt` explains it.
+`python3 world_editor/pack.py <Godot 4.7.1>` makes three zips in `build/`. Beside the program lie `How to.html` (from `how_to/`, its pictures come from `dev/world_editor.py --how-to`) and the Claude helper, as a file and as a folder, because some versions of the Claude app for Windows install only the folder. `--with-mod` adds the mod for somebody who tries both together. The first time it fetches Godot's own programs, about 150 MB, and compares them with the SHA-256 that is written in the script. A new Godot needs new ones. The programs aren't signed by a company, so Windows and macOS warn at the first start, and `Read me first.txt` explains it.
 
 **Publishing them needs the user's yes, like every release.** The version is the mod's own, from `scenario_box/mod.json`.

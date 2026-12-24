@@ -36,8 +36,6 @@ func hear(message: Dictionary) -> void:
 				told.emit(_no(_why_unknown(map)))
 			else:
 				walk.hear(message)
-		"play":
-			told.emit({"m": "played", "text": say.call("play.needs_game")})
 		_:
 			walk.hear(message)
 

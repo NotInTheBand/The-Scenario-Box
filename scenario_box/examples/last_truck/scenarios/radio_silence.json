@@ -152,6 +152,7 @@
     },
     "chatter": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter.1", "by": "radio" }] },
     "chatter_2": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter_2.1", "by": "radio" }] },
+    "still_talking": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@radio_silence.still_talking.1", "by": "radio" }] },
     "alarm": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.alarm.1", "by": "radio" }] },
     "reserve": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve.1", "by": "radio" }] },
     "he_runs": {
@@ -296,6 +297,10 @@
         { "fail": "in_time" },
         { "talk": "four_lost" }
       ]
+    },
+    "still_talking": {
+      "when": { "all": [{ "after": "15:00" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "still_talking" }]
     },
     "home": {
       "when": { "all": [{ "value": "down" }, { "enters": "home", "who": "lantern", "share": "half" }] },

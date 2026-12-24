@@ -202,6 +202,7 @@
     "gun_charge": { "kind": "story", "lines": [{ "who": "badger", "say": "@three.c.gun", "by": "radio" }] },
     "bell": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.bell", "by": "shout" }] },
     "found_it": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.found", "by": "radio" }] },
+    "sun_is_coming": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.sun", "by": "radio" }] },
     "on_three": {
       "kind": "story",
       "lines": [
@@ -461,6 +462,10 @@
         { "send": "pursuit" },
         { "if": { "alive": "reserve" }, "then": [{ "order": "reserve", "do": "attack", "place": "boats" }] }
       ]
+    },
+    "sun_is_coming": {
+      "when": { "all": [{ "after": "8:00" }, { "value": "charges", "at_most": 0 }] },
+      "do": [{ "talk": "sun_is_coming" }]
     },
     "all_back": {
       "when": {

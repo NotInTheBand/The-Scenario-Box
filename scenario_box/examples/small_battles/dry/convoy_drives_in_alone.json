@@ -1,0 +1,9 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "0:40",
+  "note": "Nobody is left, but the village was clear, so the trucks still come in",
+  "then": [{ "at": "4:00", "kill": "village_guard" }, { "at": "4:05", "kill": "infantry" }],
+  "expect": { "ending": "every_loaf", "never": ["infantry_lost", "nobody_left"] }
+}

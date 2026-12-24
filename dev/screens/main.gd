@@ -586,6 +586,8 @@ func _pause(data: Dictionary) -> void:
 	_check("after a defeat the save comes first", said == [{m = "leave", then = "saved"}])
 	screens.show({m = "end", result = "won", ending = "won", seconds = 500, saved = 272.0})
 	_check("after a victory it isn't offered", not screens._ending.ending.has("saved"))
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, nobody_left = "everyone"})
+	_check("a side that was wiped out hears why it lost", screens._ending.ending.why == screens.look.say("end.nobody_left"))
 	screens.end_scenario()
 	theirs.queue_free()
 

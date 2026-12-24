@@ -68,7 +68,7 @@
     "gunners": { "side": "west", "units": ["mg"], "at": "start", "people": ["lind"], "seat": "platoon" },
     "sappers": { "side": "west", "units": ["engineers:6"], "at": "start", "people": ["sima"], "seat": "platoon", "waits": true },
     "ambulance": { "side": "west", "units": ["truck"], "at": "road_west", "owner": "story" },
-    "doctor": { "side": "west", "units": [], "at": "school_yard", "people": ["brandt"], "owner": "frozen", "seat": "platoon" },
+    "doctor": { "side": "west", "units": [], "at": "school_yard", "people": ["brandt"], "owner": "frozen", "seat": "platoon", "waits": true },
     "village_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "orsa", "order": { "do": "hold", "place": "orsa" } },
     "patrol": { "side": "east", "units": ["rifles:4"], "at": "round", "order": { "do": "patrol", "along": "round" } },
     "school_guard": { "side": "east", "units": ["rifles:5"], "at": "school", "order": { "do": "hold", "place": "school" } },
@@ -91,7 +91,8 @@
     "stay": { "type": "switch", "start": false },
     "rush": { "type": "switch", "start": false },
     "rolling": { "type": "switch", "start": false },
-    "open_road": { "type": "switch", "start": false }
+    "open_road": { "type": "switch", "start": false },
+    "aboard": { "type": "switch", "start": false }
   },
   "goals": {
     "clear_way": { "do": "story", "text": "@house_call.goal.clear_way" },
@@ -122,6 +123,9 @@
         { "who": "lind", "say": "@house_call.opening.3", "by": "radio" }
       ]
     },
+    "still_here": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@house_call.still_here.1", "by": "radio" }] },
+    "still_here_later": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@house_call.still_here_later.1", "by": "radio" }] },
+    "truck_stands": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.truck_stands.1", "by": "radio" }] },
     "contact": { "kind": "battle", "lines": [{ "who": "lind", "say": "@house_call.contact.1", "by": "radio" }] },
     "village_clear": {
       "kind": "story",
@@ -189,6 +193,7 @@
       "when": { "after": "0:03" },
       "do": [
         { "card": "@house_call.title", "sub": "@house_call.opening.sub" },
+        { "mark": "@house_call.mark.school", "place": "school" },
         { "order": "ambulance", "do": "move", "along": "truck_in" },
         { "talk": "opening" }
       ]
@@ -196,6 +201,14 @@
     "contact": {
       "when": { "any": [{ "notices": "east", "what": "west", "at_least": 2 }, { "shot_at": "lantern" }] },
       "do": [{ "talk": "contact" }]
+    },
+    "still_here": {
+      "when": { "all": [{ "after": "5:00" }, { "not": { "value": "open_road" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
+      "do": [{ "talk": "still_here" }]
+    },
+    "still_here_later": {
+      "when": { "all": [{ "after": "15:00" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "still_here_later" }]
     },
     "village_clear": {
       "when": { "all": [{ "half": "village_guard" }, { "men": "village_guard", "at_most": 4 }] },
@@ -210,7 +223,8 @@
     "doctor_found": {
       "when": { "all": [{ "enters": "school", "who": "lantern" }, { "half": "school_guard" }] },
       "stays_true": "0:04",
-      "do": [{ "finish": "find_doctor" }, { "talk": "found" }]
+      "do": [{ "send": "doctor" }, { "finish": "find_doctor" }, { "talk": "found" }],
+      "note": "She comes out only now. Before, her guards would be shooting at somebody whom nothing can hurt"
     },
     "they_stay": {
       "when": { "value": "stay" },
@@ -264,26 +278,52 @@
           ]
         },
         { "start": "bring_out" },
-        { "wait_until": { "enters": "school_yard", "who": "ambulance" }, "give_up": "2:00" },
+        { "wait_until": { "any": [{ "enters": "school_yard", "who": "ambulance" }, { "arrived": "ambulance" }] } },
         { "owner": "doctor", "to": "story" },
         { "order": "doctor", "do": "ride", "vehicle": "ambulance", "and_wait": true, "give_up": "0:40" },
+        { "set": "aboard", "to": true },
         { "talk": "loaded", "meanwhile": true },
         { "order": "ambulance", "do": "move", "along": "truck_out" },
-        { "if": { "value": "truce" }, "then": [{ "wait": "0:20" }, { "talk": "no_ambush" }] }
-      ]
+        {
+          "if": {
+            "all": [
+              { "value": "truce" },
+              { "any": [{ "men": "pursuit", "at_least": 3 }, { "men": "pursuit_2", "at_least": 3 }] }
+            ]
+          },
+          "then": [{ "wait": "0:20" }, { "talk": "no_ambush" }]
+        }
+      ],
+      "note": "The truck never leaves without the doctor. If it doesn't get to her, \"truck_never_comes\" ends the mission"
+    },
+    "truck_stands": {
+      "when": { "all": [{ "value": "rolling" }, { "not": { "done": "bring_out" } }] },
+      "stays_true": "3:30",
+      "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
+      "do": [{ "talk": "truck_stands" }]
+    },
+    "truck_never_comes": {
+      "when": { "all": [{ "value": "rolling" }, { "not": { "done": "bring_out" } }] },
+      "stays_true": "8:00",
+      "do": [{ "end": "lost", "why": "@house_call.truck_stood" }]
     },
     "home": {
       "when": {
         "all": [
           { "started": "bring_out" },
-          { "after": "0:40", "since": "load_up" },
+          { "value": "aboard" },
           { "enters": "road_west", "who": "ambulance" }
         ]
       },
       "do": [
         { "finish": "bring_out" },
         { "set": "doctor", "to": "rescued" },
-        { "if": { "value": "truce" }, "then": [{ "end": "as_agreed" }], "else": [{ "end": "in_a_hurry" }] }
+        { "if": { "not": { "value": "truce" } }, "then": [{ "end": "in_a_hurry" }] },
+        {
+          "if": { "any": [{ "men": "pursuit", "at_least": 3 }, { "men": "pursuit_2", "at_least": 3 }] },
+          "then": [{ "end": "as_agreed" }],
+          "else": [{ "end": "as_agreed", "why": "@house_call.end.as_agreed_few" }]
+        }
       ]
     },
     "truck_lost": { "when": { "gone": "ambulance" }, "do": [{ "end": "lost", "why": "@house_call.truck_lost" }] },

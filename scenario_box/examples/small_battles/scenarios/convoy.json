@@ -49,6 +49,7 @@
     "lose_no_truck": { "do": "story", "optional": true, "text": "@convoy.goal.all" }
   },
   "ends_by": "events",
+  "wiped_out": "goes_on",
   "endings": {
     "every_loaf": { "result": "won", "title": "@convoy.every_loaf.title", "text": "@convoy.every_loaf" }
   },
@@ -61,6 +62,8 @@
       ]
     },
     "contact": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.contact.1", "by": "radio" }] },
+    "hungry": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@convoy.hungry.1", "by": "radio" }] },
+    "standing": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.standing.1", "by": "radio" }] },
     "clear": { "kind": "story", "lines": [{ "who": "okoro", "say": "@convoy.clear.1", "by": "radio" }] },
     "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second.1", "by": "radio" }] },
     "arrived": { "kind": "story", "lines": [{ "who": "driver", "say": "@convoy.arrived.1", "by": "radio" }] }
@@ -98,6 +101,33 @@
         { "wait": "0:10" },
         { "talk": "second" }
       ]
+    },
+    "hungry": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "3:30",
+      "do": [{ "talk": "hungry" }]
+    },
+    "standing": {
+      "when": { "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "alive": "infantry" }] },
+      "stays_true": "2:15",
+      "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
+      "do": [{ "talk": "standing" }]
+    },
+    "trucks_never_come": {
+      "when": { "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }] },
+      "stays_true": "6:00",
+      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
+    },
+    "infantry_lost": {
+      "when": { "all": [{ "gone": "infantry" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "0:05",
+      "note": "Once the village is clear, the trucks may still get through by themselves",
+      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.infantry_lost" }]
+    },
+    "nobody_left": {
+      "when": { "all": [{ "gone": "infantry" }, { "done": "clear_village" }, { "not": { "done": "deliver" } }] },
+      "stays_true": "2:30",
+      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
     },
     "too_late": {
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },

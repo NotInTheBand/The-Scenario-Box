@@ -1,0 +1,15 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "9:00",
+  "remember": { "doctor": "left" },
+  "note": "The truck never gets to the school, so the doctor can't be home either",
+  "then": [
+    { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "5:00", "put": "rifles_1", "place": "school" },
+    { "at": "5:20", "kill": "school_guard" }
+  ],
+  "answers": { "found": 2 },
+  "expect": { "ending": "lost", "ran": ["truck_stands", "truck_never_comes"], "never": ["home"] }
+}

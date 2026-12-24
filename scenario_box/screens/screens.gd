@@ -880,6 +880,8 @@ func _end(message: Dictionary) -> void:
 	}
 	var losses := _table(message.get("losses"))
 	var side := _side()
+	if shown.why == "" and message.get("nobody_left", "") != "":
+		shown.why = look.say("end.nobody_left" if message.nobody_left in [side, "everyone"] else "end.nobody_left_theirs")
 	if losses.has(side):
 		var theirs := {men = 0, vehicles = 0}
 		for other in losses:

@@ -25,7 +25,7 @@ const KINDS := {
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"music": {"music": "text", "fade": "number"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
-	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes"},
+	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "nobody_left": "text"},
 	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {}, "eye_led": {"quiet": "yes"},
 }
 

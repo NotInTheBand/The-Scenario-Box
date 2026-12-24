@@ -2798,13 +2798,13 @@ func _wiped_out() -> void:
 		return
 	if not _against():
 		_note("", "", "No player has anyone left to lead, and nobody is still to come.")
-		_end("lost", "lost", "")
+		_end("lost", "lost", "", "", "everyone")
 	elif _led.all(func(side): return _m.left[side].wiped >= 0.0):
 		_note("", "", "Nobody has anyone left to lead, and nobody is still to come.")
-		_end("lost", "lost", "")
+		_end("lost", "lost", "", "", "everyone")
 	else:
 		_note("", "", "No player of %s has anyone left to lead, and nobody is still to come." % over[0])
-		_end("won", "won", "", _other(over[0]))
+		_end("won", "won", "", _other(over[0]), over[0])
 
 
 ## Whether nobody of this side has had anyone left for long enough.
@@ -3087,7 +3087,8 @@ static func _add_value(can: Dictionary, n: String, to) -> void:
 
 ## `side` is the one that has this result. The other side that people lead, if there is one, has the opposite.
 ## Without a side nobody wins, if there are two.
-func _end(ending: String, result: String, why: String, side := "") -> void:
+## `nobody_left`: the side that lost because it has nobody left, or "everyone". The screens say so if the ending has no text.
+func _end(ending: String, result: String, why: String, side := "", nobody_left := "") -> void:
 	if _m.end != null:
 		return
 	var results := {}
@@ -3128,6 +3129,8 @@ func _end(ending: String, result: String, why: String, side := "") -> void:
 		"goals": goals, "people": people, "remember": _m.remember.duplicate(true), "losses": _losses()}
 	if about.has("title") and shared:
 		message["title"] = about.title
+	if nobody_left != "":
+		message["nobody_left"] = nobody_left
 	var with := {}                       # the closing screen looks up the texts of goals and endings itself
 	for n in goals:
 		with.merge(_values_in(s.goals[n].text))

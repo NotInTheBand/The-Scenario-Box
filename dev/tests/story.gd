@@ -770,6 +770,7 @@ func test_each_side_has_its_goals() -> void:
 	check(not p.run(5).e.ended(), "the other side is there too")
 	p.f.places = {"east farm": 3}
 	same(result(p.run(5)), ["won", "lost", "won", "east"], "east took the farm")
+	check(not p.shown("end")[0].has("nobody_left"), "nothing about nobody being left")
 	same(p.orders("end")[0].results, {"west": "lost", "east": "won"}, "the game layer hears it too")
 	p = versus()
 	p.f.places = {"west hill": 3}
@@ -801,6 +802,7 @@ func test_a_side_without_anybody_left_has_lost() -> void:
 	p.f.men("us", 0)
 	check(not p.run(9).e.ended(), "not at once")
 	same(result(p.run(3)), ["won", "lost", "won", "east"], "west has nobody left")
+	same(p.shown("end")[0].nobody_left, "west", "and the screens hear why")
 	p = versus()
 	p.f.men("more", 0)
 	check(not p.run(20).e.ended(), "east still has a group")
@@ -808,6 +810,7 @@ func test_a_side_without_anybody_left_has_lost() -> void:
 	p.run(5)
 	p.f.men("us", 0)
 	same(result(p.run(8)), ["lost", "lost", "lost", ""], "both are gone")
+	same(p.shown("end")[0].nobody_left, "everyone", "nobody is left on either side")
 	p = versus({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "seat": "two"}}, "events": {"x": {"when": {"after": "0:40"}, "do": [{"send": "late"}]}}})
 	p.f.men("more", 0)
 	p.f.men("them", 0)

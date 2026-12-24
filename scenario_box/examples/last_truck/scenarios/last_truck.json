@@ -204,6 +204,7 @@
     },
     "road_open": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@road_open.1", "by": "radio" }] },
     "no_more_waiting": { "kind": "story", "lines": [{ "who": "reyk", "say": "@no_more_waiting.1", "by": "radio" }] },
+    "trucks_stand": { "kind": "story", "lines": [{ "who": "voss", "say": "@trucks_stand.1", "by": "radio" }] },
     "home_all": {
       "kind": "story",
       "lines": [{ "who": "voss", "say": "@home_all.1", "by": "radio" }, { "who": "reyk", "say": "@home_all.2", "by": "radio" }]
@@ -323,6 +324,17 @@
         { "talk": "no_more_waiting" },
         { "order": "trucks", "do": "move", "along": "last_road" }
       ]
+    },
+    "trucks_stand": {
+      "when": { "all": [{ "value": "road_open" }, { "not": { "done": "trucks_out" } }] },
+      "stays_true": "2:00",
+      "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
+      "do": [{ "talk": "trucks_stand" }]
+    },
+    "trucks_never_come": {
+      "when": { "all": [{ "value": "road_open" }, { "not": { "done": "trucks_out" } }] },
+      "stays_true": "6:00",
+      "do": [{ "end": "lost", "why": "@end.trucks_stood" }]
     },
     "home_everyone": {
       "when": {

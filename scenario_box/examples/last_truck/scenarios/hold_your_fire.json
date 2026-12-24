@@ -493,6 +493,18 @@
       "stays_true": "0:30",
       "do": [{ "end": "lost", "why": "@hold_your_fire.line_lost" }]
     },
+    "line_given_up": {
+      "when": {
+        "all": [
+          { "holds": "line", "side": "east" },
+          { "not": { "enters": "post", "who": "lantern" } },
+          { "not": { "value": "held_out" } }
+        ]
+      },
+      "stays_true": "1:00",
+      "note": "They stop at the line, so nobody may ever come to the post if Lantern walks away",
+      "do": [{ "end": "lost", "why": "@hold_your_fire.line_lost" }]
+    },
     "platoon_lost": {
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "held_out" } }] },
       "stays_true": "0:05",

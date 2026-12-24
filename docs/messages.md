@@ -178,6 +178,8 @@ Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
 
 `line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
 
+`end` has `nobody_left` if it ended because a side has nobody left: that side, or `"everyone"`. If the ending has no text of its own, the closing screen says so.
+
 ## Screens to engine: what a player does
 
 | `m` | Also in it | |

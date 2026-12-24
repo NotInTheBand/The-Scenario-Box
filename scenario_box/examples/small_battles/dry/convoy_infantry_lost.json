@@ -1,0 +1,8 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "0:40",
+  "then": [{ "at": "4:00", "kill": "infantry" }],
+  "expect": { "ending": "lost", "ran": ["infantry_lost"], "never": ["too_late"] }
+}

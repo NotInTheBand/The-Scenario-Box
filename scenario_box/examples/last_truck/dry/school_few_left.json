@@ -1,0 +1,17 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "doctor": "left" },
+  "note": "Hauke's men are nearly all dead when the truck drives past them",
+  "then": [
+    { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "5:00", "put": "rifles_1", "place": "school" },
+    { "at": "5:20", "kill": "school_guard" },
+    { "at": "8:00", "kill": "pursuit", "leave": 1 },
+    { "at": "8:00", "kill": "pursuit_2", "leave": 2 }
+  ],
+  "answers": { "found": 1 },
+  "expect": { "ending": "as_agreed", "ran": ["they_stay"] }
+}

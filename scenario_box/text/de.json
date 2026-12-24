@@ -896,6 +896,7 @@
   "eye_sign.on_key": "{host} benutzt Gods Eye View.  {key}: um einen Blick bitten",
   "eye_sign.ask": "{host} möchte dieses Gefecht von oben verändern. Ist das für dich in Ordnung?",
   "eye_sign.ask_more": "{host} möchte in diesem Gefecht auch eine KI kommandieren lassen. Ist das für dich in Ordnung?",
+  "eye_sign.as_before": "{host} kann weiterhin von oben verändern: {parts}.",
   "eye_sign.silence_more": "Es geht nur, wenn alle Ja sagen. Sonst bleibt alles, wie es vorher vereinbart war.",
   "eye_sign.commander_yes": "Alle haben zugestimmt. Jetzt darf eine KI kommandieren.",
   "eye_sign.commander_no": "Nicht alle haben einer KI zugestimmt. Alles andere geht weiter wie bisher.",

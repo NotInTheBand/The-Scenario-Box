@@ -804,7 +804,7 @@ func load_state(saved: Dictionary) -> void:
 
 
 static func _is_plan(x) -> bool:
-	return _has(x, {"now": [TYPE_DICTIONARY], "id": [TYPE_INT, TYPE_FLOAT], "before": [TYPE_INT, TYPE_FLOAT], "queue": [TYPE_ARRAY], "wait": [TYPE_FLOAT], "lent": [TYPE_BOOL]}) \
+	return _has(x, {"now": [TYPE_DICTIONARY], "id": [TYPE_INT, TYPE_FLOAT], "before": [TYPE_INT, TYPE_FLOAT], "queue": [TYPE_ARRAY], "wait": [TYPE_FLOAT], "back": [TYPE_STRING]}) \
 		and x.queue.size() <= MOST_IN_QUEUE and x.queue.all(func(step): return _has(step, {"do": [TYPE_STRING]}) and (step["do"] != "wait" or _has(step, {"seconds": [TYPE_INT, TYPE_FLOAT]})))
 
 

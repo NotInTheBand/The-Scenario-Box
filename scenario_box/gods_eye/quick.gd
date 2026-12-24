@@ -130,6 +130,26 @@ static func _filled(entry: Dictionary, about: Dictionary) -> Dictionary:
 	return out
 
 
+## What a step can only take from what happened: null again if something else has to happen now.
+static func fit(draft: Dictionary, sides: Array) -> void:
+	var gone := []
+	if not draft.when.has("notices"):
+		gone.append("$seen_at")
+	if not draft.when.has("enters"):
+		gone.append("$there")
+	if not knows_where(draft.when, sides):
+		gone.append("$where_they_are")
+	for step in draft.do:
+		for key in step:
+			if step[key] is String and step[key] in gone:
+				step[key] = null
+
+
+## Whether it is about units, so that something can happen where they are.
+static func knows_where(when: Dictionary, sides: Array) -> bool:
+	return ["half", "gone", "shot_at"].any(func(w: String) -> bool: return when.has(w) and not when[w] in sides)
+
+
 ## The spots of blanks that still have to be filled: ["when.enters", "do.0.place"].
 static func missing(draft: Dictionary) -> Array:
 	var out := []
@@ -243,6 +263,18 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 		if ours.has("bring") and ours["do"] != "stop":
 			draft.do.remove_at(i + 1)
 		draft.do[i] = ours
+	# A place that was made for it is a point again, so that a copy doesn't lose it with the first one.
+	var places = scenario.get("places")
+	var center = draft.when.get("half", draft.when.get("gone", draft.when.get("shot_at")))
+	for entry in [draft.when] + draft.do if places is Dictionary else []:
+		for key in entry:
+			if not entry[key] is String or not entry[key].begins_with("eye_") or not places.get(entry[key]) is Dictionary:
+				continue
+			var p: Dictionary = places[entry[key]]
+			if p.get("at") is Array and p.at.size() == 2 and not p.has("name"):
+				entry[key] = p.at + [p.get("radius", 30)]
+			elif p.get("around") is String and p.around == center:
+				entry[key] = "$where_they_are"
 	return draft
 
 

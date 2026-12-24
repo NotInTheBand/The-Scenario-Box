@@ -214,6 +214,7 @@ func _add_eye() -> void:
 	add_child(eye_screen)
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
+	eye_screen.covers_goals.connect(screens.cover_goals)
 	eye.told.connect(eye_screen.show_message)
 
 

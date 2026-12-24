@@ -84,6 +84,8 @@ func _place() -> void:
 	await _shot("2-placing")
 	await _click(_spot(0, 40))
 	_check("a click puts it there, once", stage.picture.groups.size() == count + 1 and panel.hand.held.is_empty())
+	await _wait(0.3)
+	_check("what was placed is chosen", panel.hand.chosen == [stage.picture.groups.keys()[-1]])
 	_check("it says so, with undo", panel.desk._did.visible and panel.desk._did_undo.visible)
 	await _key(KEY_Z, true)
 	_check("undo takes it back", stage.picture.groups.size() == count)

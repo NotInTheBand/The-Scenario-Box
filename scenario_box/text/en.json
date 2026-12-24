@@ -1111,6 +1111,7 @@
   "map.word.frozen": "nobody, frozen",
   "map.top.map_tip": "The land and what is built on it (Ctrl+1)",
   "map.top.mission_tip": "Who is there and what happens (Ctrl+2)",
+  "eye.order_to": "{what}: {place}",
   "eye.chosen.refill": "Fill up",
   "eye.chosen.refill.tip": "Brings back whom they have lost, beside the others.",
   "eye.chosen.remove.needed": "The mission needs them. Press again",

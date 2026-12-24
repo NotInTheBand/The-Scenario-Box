@@ -53,6 +53,8 @@ func _ready() -> void:
 	chosen.offset_bottom = -GAP
 	chosen.when_something.connect(func(who: Array) -> void: begin_trigger(who))
 	add_child(chosen)
+	if not flat:
+		chosen.visibility_changed.connect(func() -> void: panel.covers_goals.emit(chosen.visible))
 	_make_bottom()
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -268,9 +270,13 @@ func _show_first() -> void:
 		_first = null
 		if panel.settings != null:
 			panel.settings.put("eye_first_steps", false))
-	_first.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_first.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_first.offset_top = TOP + GAP
+	# In the corner where nothing of the story or of the chosen ones comes up.
+	_first.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_first.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_first.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_first.offset_right = -GAP
+	_first.offset_bottom = -GAP
+	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
 
 

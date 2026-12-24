@@ -6,6 +6,7 @@ extends CanvasLayer
 ## flat map in a window of its own, for a second monitor (second.gd). That window can also stay while the host leads their
 ## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
 
+signal covers_goals(yes: bool)         # what is chosen stands where the players' goals are
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
 const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help"]
@@ -28,6 +29,8 @@ var _why: Control                      # one line after it closed, or didn't ope
 var _memory := {}                      # what the host used last, for the next time in this game
 var _number := 0
 var _for_good := {}                    # the numbers of such actions that are under way
+var _brings := {}                      # the numbers of actions that bring somebody in
+var _made := []                        # and whom they brought, until the picture has them
 var _by: Control                       # the desk where something was done last
 
 
@@ -138,6 +141,7 @@ func _show_desk(on: bool) -> void:
 		remove_child(desk)
 		desk.queue_free()
 		desk = null
+		covers_goals.emit(false)
 
 
 func _show_second(on: bool) -> void:
@@ -166,6 +170,8 @@ func _close() -> void:
 	_drop_line()
 	picture = {}
 	_for_good = {}
+	_brings = {}
+	_made = []
 	_by = null
 	# These two hold each other.
 	hand.kit = null
@@ -218,6 +224,8 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 			hand.choose(message.who, message.get("more", false))
 		"act":
 			_number += 1
+			if message.action.get("a") in ["place", "copy"]:
+				_brings[_number] = true
 			if message.action.get("a") in FOR_GOOD:
 				_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
@@ -240,6 +248,10 @@ func hear(message: Dictionary) -> void:
 		"picture":
 			picture = message.get("picture", message)
 			_kit.picture = picture
+			if not _made.is_empty():
+				hand.see(picture)
+				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
+				_made = []
 			hand.see(picture)
 			_show_all()
 		"pointed":
@@ -256,6 +268,9 @@ func hear(message: Dictionary) -> void:
 			for d in _desks():
 				if d.tabs.has("triggers"):
 					d.tabs.triggers.answered(message)
+			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
+			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
+				_made = message.made
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
 			_tell({"ok": false, "text": message.get("text", "")})

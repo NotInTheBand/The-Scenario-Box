@@ -176,7 +176,12 @@ func order_name(order) -> String:
 	var what := str(order.get("do", ""))
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
-	return str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	# Where to, if that place has a name.
+	var where = order.get("place", order.get("along"))
+	if where is String and where != "" and not where.begins_with("eye_"):
+		says = look.say("eye.order_to", {"what": says, "place": look.plain(where.capitalize(), 40)})
+	return says
 
 
 ## "" if the host may do this now, or why not.

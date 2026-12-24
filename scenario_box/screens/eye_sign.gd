@@ -51,7 +51,10 @@ func news(eye: Dictionary, is_host: bool) -> void:
 		if _state == "waiting" and eye.in_match != "asked":
 			_say(look.say("eye_sign.all_agree", {"key": key_name}) if eye.in_match == "on" else look.say("eye_sign.not_all"), look.GOOD if eye.in_match == "on" else look.WARN)
 		return
+	var before := _agreed
 	_agreed = eye.in_match == "on" and eye.mine == "yes"
+	if before != _agreed and _on and _state == "":
+		_fill()
 	if _state == "mine" and not _agreed:
 		_state = ""
 		_fill()
@@ -121,7 +124,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		drawn.custom_minimum_size = Vector2(look.px(24), look.px(16))
 		drawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(drawn)
-		line.add_child(look.label(look.say("eye_sign.on", {"host": host}), 14, look.INK, 560))
+		line.add_child(look.label(look.say("eye_sign.on_key" if _agreed else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
 		pane.custom_minimum_size.x = 560
 		var all: VBoxContainer = look.column()
@@ -140,7 +143,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
 				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
-				_answers(all, [["eye_keep", look.say("eye_sign.keep", {"key": key_name}), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+				_answers(all, [["eye_call", look.say("eye_sign.call", {"host": host, "key": key_name}), {"m": "eye_call"}], ["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"offer":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]])
@@ -157,7 +160,7 @@ func _answers(into: Control, answers: Array) -> void:
 	var line: HFlowContainer = look.flow(10)
 	into.add_child(line)
 	for a in answers:
-		var made: Button = look.button(a[1], a[0] != "eye_no")
+		var made: Button = look.button(a[1], not a[0] in ["eye_no", "eye_keep"])
 		made.set_meta("id", a[0])
 		made.focus_mode = Control.FOCUS_NONE
 		made.pressed.connect(_answer.bind(a[2]))
@@ -171,7 +174,7 @@ func _answer(message: Dictionary) -> void:
 	if message.is_empty():
 		return
 	said.emit(message)
-	if before == "mine":
+	if before == "mine" and message.m == "eye_answer":
 		_agreed = false
 		_say(look.say("eye_sign.taken_back", {"host": host}), look.INK)
 
@@ -189,7 +192,7 @@ func _input(event: InputEvent) -> void:
 		_fill()
 		_end_after(STAY * 2.0)
 	elif _state == "mine":
-		_answer({"m": "eye_answer", "yes": false} if event.shift_pressed else {})
+		_answer({"m": "eye_answer", "yes": false} if event.shift_pressed else {"m": "eye_call"})
 	else:
 		_answer({"m": "eye_ask"} if _state == "offer" else {"m": "eye_answer", "yes": not event.shift_pressed})
 

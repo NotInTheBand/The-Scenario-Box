@@ -39,6 +39,7 @@ var _did_undo: Button
 var _did_left := 0.0
 var _did_good := false
 var _help: Control
+var _calls: Control                    # players who ask the host to look
 var _first: Control                    # the first steps, for a host who is new here
 var _tidy: PanelContainer              # the question whether those with nothing to do may go
 var _tidy_who := []
@@ -68,6 +69,15 @@ func _ready() -> void:
 		# The host has the goals in the story tab. The players' own list would lie over the battle.
 		panel.covers_goals.emit(true)
 	_make_bottom()
+	_calls = _scripts.calls.new()
+	_calls.look = look
+	_calls.kit = kit
+	_calls.said.connect(_say_on)
+	_calls.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_calls.offset_left = _wide() + GAP * 2
+	_calls.offset_right = -_wide() - GAP * 2
+	_calls.offset_top = TOP + GAP
+	add_child(_calls)
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -240,6 +250,7 @@ func show_picture(now: Dictionary) -> void:
 	_arrange()
 	bar.fill(now)
 	chosen.fill(now)
+	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
 	_open_tab_now()
 	if _first != null:

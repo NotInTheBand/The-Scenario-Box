@@ -451,6 +451,22 @@ func _rights() -> void:
 	_check("the list says whose group it is", panel.desk.tabs.here._rows.alpha.under.text.contains(panel.desk.kit.look.plain(stage.picture.seats.second.title, 24)))
 	await _press("tab.bring")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# Somebody asks the host to look.
+	stage.picture.others = {"here": 2, "calls": [{"who": 4, "name": "Mira", "role": "Scout", "ago": 1.0, "at": [10.0, 20.0]}, {"who": 5, "name": "W".repeat(60), "role": "", "ago": 9.0}], "muted": []}
+	stage.tell()
+	await _shot("12-called")
+	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(1).find_children("*", "Button", true, false).size() == 2)
+	await _press("call_go")
+	_check("the host goes there", stage.heard[-1] == {"m": "call_go", "who": 4})
+	await _press("call_mute")
+	_check("or wants no more of it", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": true})
+	stage.picture.others.calls = []
+	stage.tell()
+	await _press("call_undo")
+	_check("which can be taken back", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": false})
+	stage.picture.others = {"here": 1, "late": ["Mira"], "heavy": true}
+	stage.tell()
+	_check("then nothing is left of it", panel.desk._calls.get_child_count() == 0)
 	# The other player leads the other side.
 	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
 	stage.picture.seats.second.side = "east"

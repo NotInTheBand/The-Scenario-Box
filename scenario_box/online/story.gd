@@ -25,11 +25,12 @@ const KINDS := {
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes"},
-	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"},
+	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {},
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens
 signal answer(message: Dictionary)   # on the host: for the engine, with the seat filled in
+signal calls(id: int, at: Array)     # on the host: a player would like the host to look, at this point if it is known. Never for the engine
 
 var post: Callable                   # (to, Dictionary) -> bool
 var picture: Callable                # () -> Array, the engine's
@@ -226,6 +227,10 @@ func hear(from: int, d: Dictionary) -> void:
 			if _here.has(from) and _here[from].seat != "" and d.get("call") is String and _here[from].answers >= 1.0:
 				_here[from].answers -= 1.0
 				answer.emit({"m": "call", "call": d.call, "seat": _here[from].seat})
+		"host":
+			if _here.has(from) and _here[from].answers >= 1.0:
+				_here[from].answers -= 1.0
+				calls.emit(from, d.at if d.has("at") and _fits(d.at, "point") else [])
 
 
 # In the scenario, or one of the few that the host may add while the battle runs.
@@ -254,6 +259,11 @@ func choose(ask: int, choice: int) -> void:
 func call_for(what: String) -> void:
 	if host != 0:
 		post.call(host, {"m": "answer", "do": "call", "call": what})
+
+
+## Asks the host to have a look. `at`: [x, z] or []. False if it can't go out now.
+func call_host(at: Array) -> bool:
+	return host != 0 and post.call(host, {"m": "answer", "do": "host"}.merged({"at": at} if at.size() == 2 else {}))
 
 
 ## A message for the screens with only what they know, or {}.

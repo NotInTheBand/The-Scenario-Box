@@ -7,6 +7,8 @@ signal closed
 
 const FILES := ["parts", "symbols", "map_view", "view_3d", "overview", "hand", "desk", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
+const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
+	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -22,26 +24,35 @@ var _scripts := {}
 var _words_list := {}
 var _map_data: RefCounted
 var _script: Variant
+var _is_loaded := false
 
 
-## `load_part` gets a path such as "format/map_data.gd" and returns the script.
+## `load_part` gets a path such as "format/map_data.gd" and returns the script. The rest waits for `load_all`.
 func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) -> bool:
 	_load = load_part
 	look = the_look
 	_words_list = words_list
-	for file in FILES:
-		_scripts[file] = load_part.call("screens/editor/%s.gd" % file)
-	for path in ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd",
-			"format/checker.gd", "story/dry_run.gd", "story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd",
-			"story/tell.gd", "story/links.gd"]:
-		_scripts[path] = load_part.call(path)
-	if not _scripts.values().all(func(s: Variant) -> bool: return s is GDScript):
+	var map_data_script: Variant = load_part.call("format/map_data.gd")
+	if not map_data_script is GDScript:
 		return false
-	# Without it, triggers can still be made as sentences and as nodes.
-	_script = load_part.call("format/script.gd")
-	_map_data = _scripts["format/map_data.gd"].new()
+	_map_data = map_data_script.new()
 	_map_data.setup(words_list)
 	return true
+
+
+## The editor is a third of the mod, so it is loaded when somebody first opens it and not at every start of the game.
+## False if a file is missing or broken.
+func load_all() -> bool:
+	if _is_loaded:
+		return true
+	for file in FILES:
+		_scripts[file] = _load.call("screens/editor/%s.gd" % file)
+	for path in OTHERS:
+		_scripts[path] = _load.call(path)
+	# Without it, triggers can still be made as sentences and as nodes.
+	_script = _load.call("format/script.gd")
+	_is_loaded = _scripts.values().all(func(s: Variant) -> bool: return s is GDScript)
+	return _is_loaded
 
 
 func is_open() -> bool:
@@ -62,8 +73,9 @@ func map_data() -> RefCounted:
 	return _map_data
 
 
+## Does nothing if a file is missing: ask `load_all` first to tell the player.
 func open() -> void:
-	if window != null:
+	if window != null or not load_all():
 		return
 	var parts = _scripts.parts.new()
 	parts.look = look

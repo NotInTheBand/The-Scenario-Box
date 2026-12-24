@@ -26,11 +26,12 @@ const KINDS := {
 	"music": {"music": "text", "fade": "number"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes"},
-	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"},
+	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {}, "eye_led": {"quiet": "yes"},
 }
 
 signal show(message: Dictionary)     # on a guest: for the screens
 signal answer(message: Dictionary)   # on the host: for the engine, with the seat filled in
+signal calls(id: int, at: Array)     # on the host: a player would like the host to look, at this point if it is known. Never for the engine
 
 var post: Callable                   # (to, Dictionary) -> bool
 var picture: Callable                # () -> Array, the engine's
@@ -41,7 +42,7 @@ var sides := {}                      # seat -> side
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
-var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown"}: who is in the battle
+var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown", "again"}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
@@ -123,6 +124,8 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 			_leave_seat(g.seat)
 			continue
 		g.wait -= seconds
+		if g.again and g.wait <= 0.0:
+			hear(id, {"m": "answer", "do": "here"})
 		g.answers = minf(g.answers + ANSWERS * seconds, ANSWERS)
 		while not g.queue.is_empty() and post.call(id, g.queue[0]):
 			_note(g.shown, g.queue.pop_front().show)
@@ -206,9 +209,11 @@ func hear(from: int, d: Dictionary) -> void:
 		return
 	match d.get("do"):
 		"here":
-			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS, "shown": {}})
-			if g.wait > 0.0:
+			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS, "shown": {}, "again": false})
+			if g.wait > 0.0:                    # out and in again at once: they wait for it, so they get it a little later
+				g.again = true
 				return
+			g.again = false
 			g.wait = HERE_EVERY
 			var before: String = g.seat
 			g.seat = seat_of.call(from)
@@ -227,6 +232,10 @@ func hear(from: int, d: Dictionary) -> void:
 			if _here.has(from) and _here[from].seat != "" and d.get("call") is String and _here[from].answers >= 1.0:
 				_here[from].answers -= 1.0
 				answer.emit({"m": "call", "call": d.call, "seat": _here[from].seat})
+		"host":
+			if _here.has(from) and _here[from].answers >= 1.0:
+				_here[from].answers -= 1.0
+				calls.emit(from, d.at if d.has("at") and _fits(d.at, "point") else [])
 
 
 # In the scenario, or one of the few that the host may add while the battle runs.
@@ -255,6 +264,11 @@ func choose(ask: int, choice: int) -> void:
 func call_for(what: String) -> void:
 	if host != 0:
 		post.call(host, {"m": "answer", "do": "call", "call": what})
+
+
+## Asks the host to have a look. `at`: [x, z] or []. False if it can't go out now.
+func call_host(at: Array) -> bool:
+	return host != 0 and post.call(host, {"m": "answer", "do": "host"}.merged({"at": at} if at.size() == 2 else {}))
 
 
 ## A message for the screens with only what they know, or {}.

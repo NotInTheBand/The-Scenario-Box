@@ -5,6 +5,7 @@ extends RefCounted
 ## It knows no window and no battle.
 
 const THEM := "$them"
+const NEAR := "near:"           # with a group behind it: wherever that group is then
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {
@@ -130,6 +131,26 @@ static func _filled(entry: Dictionary, about: Dictionary) -> Dictionary:
 	return out
 
 
+## What a step can only take from what happened: null again if something else has to happen now.
+static func fit(draft: Dictionary, sides: Array) -> void:
+	var gone := []
+	if not draft.when.has("notices"):
+		gone.append("$seen_at")
+	if not draft.when.has("enters"):
+		gone.append("$there")
+	if not knows_where(draft.when, sides):
+		gone.append("$where_they_are")
+	for step in draft.do:
+		for key in step:
+			if step[key] is String and step[key] in gone:
+				step[key] = null
+
+
+## Whether it is about units, so that something can happen where they are.
+static func knows_where(when: Dictionary, sides: Array) -> bool:
+	return ["half", "gone", "shot_at"].any(func(w: String) -> bool: return when.has(w) and not when[w] in sides)
+
+
 ## The spots of blanks that still have to be filled: ["when.enters", "do.0.place"].
 static func missing(draft: Dictionary) -> Array:
 	var out := []
@@ -178,8 +199,11 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 		if _has(step, "$where_they_are"):
 			with.get_or_add("places", {})["new_near"] = {"around": center, "radius": 40}
 			step = _put(step, "$where_they_are", "new_near")
+		step = _near(step, with)
 		_add(do, step, with, groups, again, led, draft.get("lead", true))
-	var event := {"when": when, "do": do}
+	if when.get("called") is String:
+		when.called = _plain(when.called)
+	var event := {"when": _near(when, with), "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
 	var out := {"a": "trigger", "event": event}
@@ -188,6 +212,16 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 	if name != "":
 		out["name"] = name
 	return out
+
+
+# A place that moves with a group is one of the scenario. Two of the same group share it.
+static func _near(entry: Dictionary, with: Dictionary) -> Dictionary:
+	for key in entry:
+		if entry[key] is String and entry[key].begins_with(NEAR):
+			var n: String = "new_near_" + entry[key].trim_prefix(NEAR)
+			with.get_or_add("places", {})[n] = {"around": entry[key].trim_prefix(NEAR), "radius": 40}
+			entry[key] = n
+	return entry
 
 
 static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictionary, again: bool, led: Array, lead: bool) -> void:
@@ -217,6 +251,9 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		if n is String and groups.get(n, {}).get("owner", "story") != "story" and not do.any(func(x): return x.get("owner") == n):
 			# On loan: players may still overrule what a trigger tells their men, unless the host has said they can't lead them by then.
 			do.append({"owner": n, "to": "story"}.merged({"lend": true} if lead and groups[n].owner == "player" else {}))
+		# Only a group that players may lead can be theirs.
+		if str(step.get("to")) == "player" and step.get("owner") is String and groups.get(step.owner, {}).get("side") in led:
+			do.append({"may_lead": step.owner, "on": true})
 		do.append(step)
 
 
@@ -230,7 +267,10 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]
-		var whose = one.get("owner") if one.get("to") == "story" else null
+		if one.get("may_lead") is String and str(one.get("on")) == "true" and str(draft.do[i + 1].get("to")) == "player" and str(draft.do[i + 1].get("owner")) == one.may_lead:
+			draft.do.remove_at(i)
+			continue
+		var whose = one.get("owner") if str(one.get("to")) == "story" else null
 		if whose is String and draft.do.slice(i + 1).any(func(x: Dictionary) -> bool: return x.get("order", x.get("who")) == whose):
 			draft.lead = one.get("lend", false)
 			draft.do.remove_at(i)
@@ -243,6 +283,18 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 		if ours.has("bring") and ours["do"] != "stop":
 			draft.do.remove_at(i + 1)
 		draft.do[i] = ours
+	# A place that was made for it is a point again, so that a copy doesn't lose it with the first one.
+	var places = scenario.get("places")
+	var center = draft.when.get("half", draft.when.get("gone", draft.when.get("shot_at")))
+	for entry in [draft.when] + draft.do if places is Dictionary else []:
+		for key in entry:
+			if not entry[key] is String or not entry[key].begins_with("eye_") or not places.get(entry[key]) is Dictionary:
+				continue
+			var p: Dictionary = places[entry[key]]
+			if p.get("at") is Array and p.at.size() == 2 and not p.has("name"):
+				entry[key] = p.at + [p.get("radius", 30)]
+			elif p.get("around") is String and not p.has("name"):
+				entry[key] = "$where_they_are" if center is String and p.around == center and not is_same(entry, draft.when) else NEAR + p.around
 	return draft
 
 

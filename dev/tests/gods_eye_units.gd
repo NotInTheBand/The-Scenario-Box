@@ -66,13 +66,13 @@ class Land:
 	func ground_at(_p: Vector2) -> float: return 0.0
 
 class Battle:
+	var before_going := Callable()
 	var field := Field.new()
 	var types := Types.new()
 	var land := Land.new()
 	var words_list := {}
 	var load_part := func(_path: String): return Hand
 	var brought := {}
-	var before_going := Callable()
 	var _reader = self
 	var _start := {"seat": "second"}
 	var _people := {}

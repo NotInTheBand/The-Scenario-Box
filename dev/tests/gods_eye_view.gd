@@ -57,6 +57,7 @@ class Field extends RefCounted:
 	func is_open() -> bool: return g != null
 	# No models here, so the view has to get along without see-through men and vehicles.
 	func missing(needs, _b, _c) -> Array: return needs.keys().filter(func(n: String) -> bool: return n in ["ui/stance_ghosts.gd", "vehicles/vehicle.gd"])
+	func script(_path: String) -> GDScript: return null          # no scopes and no drones either
 	func is_man(u) -> bool: return not u.has_meta(&"hull")
 	func there(units: Array) -> Array: return units.filter(func(u): return is_instance_valid(u))
 	func flat(p: Vector3) -> Vector2: return Vector2(p.x, p.z)
@@ -68,7 +69,7 @@ class Land extends RefCounted:
 	func missing_for_looking() -> Array: return []
 	func ground_at(_p) -> float: return 0.0
 	func ground_on_ray(from: Vector3, way: Vector3) -> Vector3: return from + way * (from.y / -way.y) if way.y < -0.001 else Vector3.INF
-	func follow(p: Vector2, wide: float) -> void: pass
+	func follow(_p: Vector2, _wide: float, _yaw := NAN) -> void: pass
 	func follow_anew() -> void: pass
 	func house_at(_p) -> Dictionary: return {}
 

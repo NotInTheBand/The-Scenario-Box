@@ -36,6 +36,11 @@ class Units extends RefCounted:
 	func kinds() -> Array: return [{"id": "rifles"}]
 	func limits() -> Dictionary: return {"men": [8, 400]}
 	func about(_n) -> Dictionary: return {"hurt": 0}
+	func take_over(_who: Array) -> Array: return []
+	func ride_on(_rides: Array) -> void: pass
+	func after_the_ride(_a: Dictionary): return null
+	func told_for_later(_n: String) -> Array: return []
+	func tick() -> void: pass
 	func act_place(a: Dictionary) -> Dictionary:
 		if a.at[0] > 900: return {"ok": false, "why": "Outside of the map."}
 		var n: String = a.get("name", mode.new_name())
@@ -64,6 +69,7 @@ class Leads extends RefCounted:
 	var mode
 	var ai := false
 	var orders := {}
+	func at_once(what: Callable): return what.call()
 	func tick(_s) -> void: pass
 	func about(_n) -> Dictionary: return {}
 	func side(_s) -> Dictionary: return {"ai": ai}
@@ -127,6 +133,11 @@ class Skirmish extends RefCounted:
 	var no := "Not everybody has agreed."
 	func is_here() -> bool: return here
 	func why() -> String: return no
+
+
+class View extends Node:
+	var away := false
+	func hands_off(on: bool) -> void: away = on
 
 
 class Mode extends RefCounted:
@@ -251,6 +262,13 @@ func the_way() -> void:
 	m.open()
 	battle.told.emit({"m": "end"})
 	check(not m.is_open(), "it closes with the battle")
+	m.view = View.new()
+	m.beside(true)
+	m.view.hands_off(true)
+	m.close()
+	check(not m.view.away, "the end gives the game its keys back, also from the map's own window")
+	m.view.free()
+	m.view = null
 	var control := Leads.new()
 	m.control = control
 	m.own_side = func(): return "west"

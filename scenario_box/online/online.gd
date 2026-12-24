@@ -107,6 +107,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	eye.battle = battle
 	eye.late_of = room.notes.waits
 	eye.name_of = room.name_of
+	eye.number_of = room.number_of
+	story.calls.connect(eye.hear_call)
 	story.dress = eye.dress
 	story.more = eye.whole
 	story.show.connect(func(message: Dictionary) -> void:
@@ -222,11 +224,11 @@ func hear(message: Dictionary) -> void:
 		"who_picks":
 			room.pick_by_host(message.by_host)
 		"ready_mark":
-			room.set_ready(message.on, message.get("eye", false))
+			room.set_ready(message.on, message.get("eye", false), message.get("to"))
 		"eye_parts":
 			room.want_eye(message.parts)
 		"eye_answer":
-			room.answer_eye(message.yes)
+			room.answer_eye(message.yes, message.get("to"))
 		"start_together":
 			var why: String = room.start()
 			if why != "":
@@ -251,6 +253,10 @@ func hear(message: Dictionary) -> void:
 ## Gods Eye View of this computer (gods_eye/mode.gd). The others hear when the host is in there.
 func watch(mode: Node) -> void:
 	mode.others = eye.others
+	mode.take_call = eye.take_call
+	mode.mute = eye.mute
+	eye.agreed = func() -> bool: return is_host() and mode.rights != null and mode.rights.now().on
+	eye.called.connect(mode.hear_call)
 	mode.showed.connect(func(on: bool) -> void: eye.showed(on, mode.used))
 	if battle.has_signal("reins_changed"):
 		battle.connect("reins_changed", eye.look_soon)

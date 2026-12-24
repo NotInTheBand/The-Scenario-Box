@@ -508,6 +508,9 @@ func test_eye_and_who_comes_later() -> void:
 	is_true(told_why(h) == "", "and back when they have gone")
 	o.room.answer_eye(false); pass_time(1.0)
 	is_true("Oskar" in told_why(h) and not "Tariq" in told_why(h) and meeting.data.sbx_eye_on == "0", "a yes can be taken back in the battle: " + told_why(h))
+	o.room.answer_eye(true); pass_time(1.0)
+	is_true(told_why(h) == "" and meeting.data.sbx_eye_on == "1", "and given again, by themselves")
+	o.room.answer_eye(false); pass_time(1.0)
 	is_true(h.room.ask_eye(["units"]) != "", "and the host doesn't ask at once whether they mean it")
 	for k in 3:
 		pass_time(125.0)
@@ -552,6 +555,51 @@ func test_eye_asked_in_the_battle() -> void:
 	is_true(told_why(h) == "", "it stays for the next round, as in the lobby")
 
 
+func test_eye_and_an_ai() -> void:
+	var all_ := ridge(["Oskar", "Ines"]); var h: Computer = all_[0]; var o: Computer = all_[1]; var i: Computer = all_[2]
+	var rights = part("gods_eye/rights.gd").new(); rights.online = AiLink.new(); rights.online.room = h.room
+	rights.scenario_now = func() -> Dictionary: return {"name": "x"}
+	h.room.want_eye(["units", "commander"]); pass_time(1.0)
+	is_true(h.room.view().eye.on == ["units"], "an AI needs units and orders")
+	h.room.want_eye(["units", "control"]); pass_time(1.0)
+	for g in [o, i]: g.room.set_ready(true, true)
+	pass_time(1.0)
+	h.room.want_eye(["units", "control", "commander"]); pass_time(1.0)
+	is_true("commander" in o.room.view().eye.on and o.room.view().eye.mine == "" and o.room.view().eye.again, "it's a new question, and names it")
+	h.room.want_eye(["units", "control"]); pass_time(1.0)
+	for g in [o, i]: g.room.set_ready(true, true)
+	pass_time(1.0); h.room.start(); meeting.state = "ready"; o.room.match_open(); i.room.match_open(); pass_time(2.0)
+	var now: Dictionary = rights.now()
+	is_true(now.on and not now.commander and now.can_ask_commander and now.may == ["units", "control"], "agreed, but not to an AI")
+	is_true(rights.ask_commander() == "", "asked in the battle"); pass_time(1.0)
+	now = rights.now()
+	is_true(now.on and not now.commander and not now.can_ask_commander and o.room.view().eye.more and o.room.view().eye.mine == "", "the rest goes on meanwhile")
+	o.room.answer_eye(true); pass_time(1.0); i.room.answer_eye(false); pass_time(1.0)
+	now = rights.now()
+	is_true(now.on and not now.commander and meeting.data.sbx_eye_on == "1" and o.room.view().eye.mine == "yes" and i.room.view().eye.mine == "yes", "one no, and all is as before")
+	is_true(rights.ask_commander() != "", "not again at once"); pass_time(125.0)
+	is_true(rights.ask_commander() == "", "but later"); pass_time(1.0)
+	for g in [o, i]: g.room.answer_eye(true)
+	pass_time(1.0); now = rights.now()
+	is_true(now.on and now.commander and now.may == ["units", "control"], "everybody said yes")
+	i.room.answer_eye(false); pass_time(1.0); now = rights.now()
+	is_true(not now.on and not now.commander, "taken back, it's all off")
+	h.room.match_over(); o.room.match_over(); i.room.match_over(); pass_time(1.0)
+	h.room.want_eye(h.room.eye.may); pass_time(1.0)
+	is_true(h.room.view().eye.on.size() == 5, "all of it is without an AI")
+	rights.online = null
+	is_true(rights.now().commander, "alone nobody has to agree")
+	rights.scenario_now = func() -> Dictionary: return {"gods_eye": ["units", "messages"]}
+	is_true(not rights.now().commander, "but the maker can be against it")
+
+
+class AiLink extends RefCounted:
+	var room
+	func is_playing() -> bool: return room.running
+	func eye_rights() -> Dictionary: return room.eye_rights()
+	func ask_eye(parts: Array) -> String: return room.ask_eye(parts)
+
+
 func test_eye_only_from_above() -> void:
 	var all_ := ridge(["Oskar"]); var h: Computer = all_[0]; var o: Computer = all_[1]
 	h.room.want_eye(["units"]); pass_time(1.0)
@@ -586,9 +634,16 @@ func test_eye_when_the_host_takes_a_side() -> void:
 	give.call("guns")
 	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "another role on the same side changes nothing")
 	give.call(""); give.call("voss")
-	is_true(o.room.view().ready and o.room.view().eye.mine == "yes", "neither does stepping back, or taking up again what they agreed to")
+	is_true(o.room.view().eye.mine == "", "stepping back and taking it up again does: every text they read belongs to one question")
+	o.room.set_ready(true, true); pass_time(1.0)
 	give.call("commander")
-	is_true(o.room.view().eye.mine == "", "but the other side does")
+	is_true(o.room.view().eye.mine == "", "so does the other side")
+	var old: String = o.room.view().eye.question
+	h.room.want_eye(["units", "effects"])
+	o.room.set_ready(true, true, old); pass_time(1.0)
+	is_true(o.room.view().eye.mine == "" and not o.room.view().ready, "a yes pressed while the question changed doesn't count for the new one")
+	o.room.set_ready(true, true, o.room.view().eye.question); pass_time(1.0)
+	is_true(o.room.view().eye.mine == "yes" and o.room.view().ready, "and the next one does")
 	give.call(""); o.room.set_ready(true, true); pass_time(1.0)
 	h.room.cast_do({"do": "give", "number": me, "seat": "voss"}); h.room.start(); pass_time(1.0)
 	is_true(h.said.back().get("m") != "play_host" or told_why(h) != "", "a side taken in the moment of the start doesn't slip through")
@@ -602,6 +657,75 @@ func test_eye_makes_two_of_a_mission_for_one() -> void:
 	is_true(h.room.seat_of(HOST) == "" and h.room.seat_of(2) != "", "the host leaves it, so the other gets it")
 	o.room.set_ready(true, true); pass_time(1.0); h.room.start(); pass_time(1.0)
 	is_true(h.said.back().get("m") == "play_host" and h.said.back().seats.size() == 1 and told_why(h) == "", "and they begin, one of them from above: %s" % [h.said.back()])
+
+
+# A few evenings in which everybody presses whatever there is, in any order and with Steam's delays. Whenever the host has it,
+# everybody in the battle has said yes, to just these parts and to the side that the host plays for.
+func test_eye_never_without_a_yes() -> void:
+	seed(2412)
+	var had := 0; var wrong := []; var asked_again := 0; var meanwhile := 0
+	for evening in 6:
+		for c in all.values(): c.room.leave()
+		all = {}; meeting = Meeting.new()
+		var all_ := ridge(["Oskar", "Ines"], {"voss": {"side": "east", "name": "Colonel Voss"}, "guns": {"side": "east", "name": "Guns"}})
+		var h: Computer = all_[0]
+		var parts: Array = h.room.eye.known + ["commander"]
+		var meant := {}                    # id -> {question: what they had before them when they said yes to it}
+		var no := {}                       # id -> when they said no. With a slow Steam the host hears it up to 2 seconds later
+		var time := 0.0
+		for c in all.values(): c.lobby.slow = [0.2, 2.0] if evening % 2 == 1 else []
+		for i in 160:
+			var g: Computer = all_[randi_range(1, 2)]
+			var here: bool = meeting.members.has(g.id)
+			match randi_range(0, 11):
+				0: h.room.want_eye(parts.filter(func(_p): return randf() < 0.7))
+				1, 2: h.room.cast_do({"do": "give", "number": h.room.view().people.filter(func(p): return p.me)[0].number, "seat": ["", "commander", "voss", "guns", "scouts"].pick_random()})
+				3, 4, 5:
+					if here:
+						var v: Dictionary = g.room.view().eye
+						var yes := randf() < 0.85
+						if v.again: asked_again += 1
+						# Now and then the host changes something while they press.
+						if randf() < 0.2:
+							h.room.want_eye(parts.slice(0, randi_range(1, 6)))
+						if g.room.running: g.room.answer_eye(yes, v.question)
+						else: g.room.set_ready(true, yes, v.question)
+						if v.question != g.room.eye.question() and yes: continue
+						if yes: meant.get_or_add(g.id, {})[v.question] = [v.on.duplicate(), v.plays.side]
+						else: meant.get_or_add(g.id, {}).erase(v.question); no[g.id] = time
+				6: if here: g.room.sit(["commander", "voss", "guns", "scouts"].pick_random())
+				7, 8:
+					if not h.room.running and h.room.start() == "":
+						meeting.state = "ready"
+						for x in [all_[1], all_[2]]:
+							if meeting.members.has(x.id): x.room.match_open()
+				9: if h.room.running: h.room.ask_eye(parts if randf() < 0.7 else ["units"])
+				10:
+					if h.room.running and randf() < 0.5:
+						h.room.match_over()
+						for x in [all_[1], all_[2]]:
+							if x.room.role != "": x.room.match_over()
+				11:
+					if randf() < 0.3:
+						if here: g.room.leave(); meeting.members.erase(g.id); meant.erase(g.id)
+						else: come_in(g, "Again")
+			for step in randi_range(1, 8):
+				pass_time(STEP)
+				time += STEP
+				if not h.room.running or told_why(h) != "" or h.room.eye.granted().is_empty():
+					continue
+				had += 1
+				if h.room.eye.is_more(): meanwhile += 1
+				var asked_for: String = h.room.eye._before if h.room.eye.is_more() else h.room.eye.question()
+				var plays: Dictionary = h.room._host_plays()
+				for id in h.room.in_battle():
+					var said: Array = meant.get(id, {}).get(asked_for, [])
+					if said.is_empty() and evening % 2 == 1 and time - no.get(id, -9.0) < 2.5:
+						continue
+					if said.is_empty() or said[0] != h.room.eye_rights().may or plays.side != "" and said[1] != plays.side:
+						wrong.append([evening, i, id, said, h.room.eye_rights().may, plays.side])
+	is_true(had > 50 and asked_again > 5 and meanwhile > 0, "the host had it now and then, others were asked again, or for more: %d, %d, %d" % [had, asked_again, meanwhile])
+	is_true(wrong.is_empty(), "never without a yes to just that: %d times, first %s" % [wrong.size(), wrong.slice(0, 3)])
 
 
 func test_eye_from_the_start_and_odd_marks() -> void:
@@ -1171,6 +1295,12 @@ func test_story() -> void:
 	h.hear(2, {"m": "answer", "do": "here"}); h.hear(3, {"m": "answer", "do": "here"}); h.tick_host(0.1, 6.6, [2, 3, 4])
 	is_true(got.call(2) == ["stage", "goal", "sign"] and got.call(3) == ["line_end", "stage"], "signs above people come with the picture, for their side: %s" % [sent])
 	is_true(sent.any(func(x): return x[0] == 2 and x[1].get("show", {}).get("soldier") == 7), "and say which soldier it is")
+	sent.clear()
+	for k in 5: h.hear(2, {"m": "answer", "do": "here"})
+	h.tick_host(0.1, 6.7, [2, 3, 4])
+	is_true(sent.is_empty(), "nobody gets the picture all the time")
+	h.tick_host(3.0, 6.8, [2, 3, 4]); h.tick_host(3.0, 6.9, [2, 3, 4])
+	is_true(got.call(2) == ["stage", "goal", "sign"], "but who is out and in again at once gets it a little later, once: %s" % [sent])
 	engine.clear()
 	h.hear(2, {"m": "answer", "do": "choice", "ask": 1.0, "choice": 2.0, "seat": "foe"}); h.hear(4, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
 	is_true(engine == [{"m": "answer", "ask": 1, "choice": 2, "seat": "right"}], "the host fills in the seat itself: %s" % [engine])
@@ -1289,10 +1419,12 @@ func test_story_from_strangers() -> void:
 class FakeBattle extends Node:
 	var s := {}
 	var off := {}                # seat -> what isn't theirs
+	var led := {}                # seat -> group -> whether it holds its fire
 	var reins
 	func scenario(): return s
 	func where(_what, n): return [s.places[n].at[0], 4.0, s.places[n].at[1]] if s.places.has(n) else null
 	func words(t): return str(t)
+	func borrowed(seat): return led.get(seat, {}).duplicate()
 	func not_theirs(seat): return off.get(seat, {"men": [], "vehicles": []})
 
 
@@ -1364,6 +1496,66 @@ func test_eye_sign_and_reins() -> void:
 	is_true(told.size() == 1, "whoever clicks on them reads why, once: %d" % told.size())
 	e.battle.off.clear(); run_eyes(e, 3.0); a.battle.reins.kept.clear(); run_eyes(e, 1.0)
 	is_true(a.eye.not_mine() == {"men": [], "vehicles": []} and a.battle.reins.kept.is_empty(), "and given back")
+	free_eyes(e)
+
+
+# The host leads units of a player for a while. That player reads it, not for every single one, and nobody else does.
+func test_eye_borrows() -> void:
+	var e := eyes([2, 3]); var a: Dictionary = e.guests[2]; var seat: String = e.host.room.seat_of(2)
+	var heard := func(): return a.seen.filter(func(m): return m.m == "eye_led").map(func(m): return m.quiet)
+	e.battle.led[seat] = {"one": false}; run_eyes(e, 3.0)
+	is_true(heard.call() == [], "nothing while a trigger of the scenario does it")
+	e.eye.showed(true, true); run_eyes(e, 3.0)
+	is_true(heard.call() == [false], "the player reads it: %s" % [a.seen])
+	run_eyes(e, 40.0)
+	is_true(heard.call() == [false], "once")
+	e.battle.led[seat] = {"one": true}; run_eyes(e, 3.0)
+	is_true(heard.call() == [false, true], "and that they hold their fire now")
+	for i in 10:
+		e.battle.led[seat]["more%d" % i] = false; run_eyes(e, 1.0)
+	is_true(heard.call() == [false, true, false], "but not with every order: %s" % [heard.call()])
+	run_eyes(e, 20.0)
+	is_true(heard.call() == [false, true, false, false], "only once more for all of them: %s" % [heard.call()])
+	e.battle.led.clear(); run_eyes(e, 25.0)
+	e.battle.led[seat] = {"one": false}; run_eyes(e, 3.0)
+	is_true(heard.call().size() == 5, "taken back and borrowed again")
+	is_true(not e.guests[3].seen.any(func(m): return m.m == "eye_led"), "the other one hears nothing of it")
+	free_eyes(e)
+
+
+# A player asks the host to look. It is a message and nothing else, not too often, and only where everybody agreed.
+func test_eye_calls_the_host() -> void:
+	var e := eyes([2, 3]); var a: Dictionary = e.guests[2]; var told := []; var agreed := [false]; var others := []
+	e.eye.number_of = func(id): return id + 100
+	e.eye.agreed = func(): return agreed[0]
+	e.story.calls.connect(e.eye.hear_call); e.eye.called.connect(func(m): told.append(m)); e.story.answer.connect(func(m): others.append(m))
+	is_true(a.eye.call_host([10.0, -20.0]) == 0, "it goes out"); run_eyes(e, 3.0)
+	is_true(told.is_empty() and e.eye.others(1).calls.is_empty(), "but nobody hears it in a match without the mode")
+	is_true(a.eye.call_host([]) > 10, "and not again at once: %d" % a.eye.call_host([]))
+	agreed[0] = true; run_eyes(e, 20.0)
+	is_true(a.eye.call_host([10.0, -20.0]) == 0, "later again"); run_eyes(e, 3.0)
+	is_true(told.size() == 1 and told[0].name == "P2" and told[0].who == 102 and told[0].at == [10.0, -20.0], "the host reads who and where: %s" % [told])
+	is_true(e.eye.others(1).calls.size() == 1 and not str(e.eye.others(1)).contains("\"id\""), "and it stays on the list")
+	is_true(e.eye.take_call(102).at == [10.0, -20.0] and e.eye.others(1).calls.is_empty(), "until the host looks"); run_eyes(e, 3.0)
+	is_true({"m": "eye_heard"} in a.seen and not {"m": "eye_heard"} in e.guests[3].seen, "which this player reads: %s" % [a.seen])
+	# Whoever changes their own Box may send it as often as they like, and whatever they like.
+	run_eyes(e, 20.0); told.clear()
+	for i in 200: a.story.call_host([i, 0.0]); run_eyes(e, 0.1)
+	is_true(told.size() in [1, 2], "once in 20 seconds counts: %d" % told.size())
+	run_eyes(e, 30.0); told.clear()
+	for at in [[1e8, 0], ["a", "b"], [1], {"x": 1}, null, [NAN, 1.0], "10,10"]:
+		e.story.hear(2, {"m": "answer", "do": "host", "at": at}); run_eyes(e, 22.0)
+	is_true(told.size() == 7 and told.all(func(m): return not m.has("at")), "a point that makes no sense is left out: %s" % [told])
+	run_eyes(e, 90.0)
+	is_true(e.eye.others(1).calls.is_empty(), "after a minute it is gone")
+	e.eye.mute(102, true); told.clear(); a.story.call_host([1.0, 1.0]); run_eyes(e, 3.0)
+	is_true(told.is_empty() and e.eye.others(1).muted == [{"who": 102, "name": "P2"}], "the host can have no more of it")
+	e.eye.mute(102, false); a.story.call_host([1.0, 1.0]); run_eyes(e, 3.0)
+	is_true(told.size() == 1, "and take that back")
+	e.story.hear(77, {"m": "answer", "do": "host"}); run_eyes(e, 1.0)
+	is_true(told.size() == 1 and others.is_empty(), "nobody from outside, and the engine hears nothing: %s" % [others])
+	a.computer.room.match_over(); run_eyes(e, 3.0)
+	is_true(e.eye.others(1).calls.is_empty(), "whoever leaves takes their call along")
 	free_eyes(e)
 
 
@@ -1439,7 +1631,7 @@ func test_eye_slow_and_many() -> void:
 	run_eyes(e, 40.0)
 	is_true(e.guests[2].eye.not_mine() == {"men": [77], "vehicles": []}, "the newest list counts: %d" % e.guests[2].eye.not_mine().get("men", []).size())
 	is_true(e.guests[3].seen.back() == {"m": "eye", "on": false, "used": true}, "and the newest sign: %s" % [e.guests[3].seen.back()])
-	is_true(e.eye.others(100) == {"here": 2, "late": [], "heavy": false} and e.eye.others(400).heavy, "nobody is late: %s" % [e.eye.others(100)])
+	is_true(e.eye.others(100) == {"here": 2, "late": [], "heavy": false, "calls": [], "muted": []} and e.eye.others(400).heavy, "nobody is late: %s" % [e.eye.others(100)])
 	for i in 30: e.story.pass_on({"m": "card", "to": "everyone", "text": "many words ".repeat(20)})
 	run_eyes(e, 1.0)
 	is_true(e.eye.others(1).late.is_empty(), "much at once is no reason to warn")

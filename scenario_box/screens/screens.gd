@@ -28,6 +28,7 @@ var manager_page := ""
 var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
+var _taken := 0.0                    # down to where the top of the middle is taken
 var _signs: CanvasLayer
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var eye_key := "F7"            # the key for Gods Eye View
@@ -309,8 +310,12 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.eye.key_name = eye_key
 	_together.entries = entries
 	_together.wanted = _last
+	_together.with_eye = settings != null and settings.value("eye_lobby")
 	_together.blocked = look.again(blocked)
-	_together.said.connect(func(message: Dictionary) -> void: said.emit(message))
+	_together.said.connect(func(message: Dictionary) -> void:
+		if message.m == "open" and settings != null:
+			settings.put("eye_lobby", message.eye)
+		said.emit(message))
 	add_child(_together)
 
 
@@ -368,7 +373,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_eye.said.connect(said.emit)
 	_eye.grown.connect(func(high: float) -> void:
 		if _talk != null:
-			_talk.below = high)
+			_talk.below = maxf(high, _taken - _talk.NOTICE_TOP))
 	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
@@ -498,9 +503,9 @@ func answers_with_keys() -> bool:
 
 
 ## One line for the player over the battle, for a few seconds.
-func tell_briefly(text: String) -> void:
+func tell_briefly(text: String, seconds := 4.0) -> void:
 	if _talk != null:
-		_talk.show_notice(text, look.GOLD, 4.0)
+		_talk.show_notice(text, look.GOLD, seconds)
 
 
 ## Returns false for a message we don't know, so that the caller can log it once.
@@ -593,6 +598,10 @@ func show(message: Dictionary) -> bool:
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
 			_eye.show_sign(message.get("on") == true)
+		"eye_heard":
+			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
+		"eye_led":
+			tell_briefly(look.say("eye_sign.quiet" if message.get("quiet") == true else "eye_sign.led", {"host": host_name()}), 8.0)
 		"end":
 			_eye.hide()
 			_end(message)
@@ -601,6 +610,10 @@ func show(message: Dictionary) -> bool:
 		_:
 			return false
 	return true
+
+
+func host_name() -> String:
+	return _eye.host if _eye != null else ""
 
 
 ## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.
@@ -1037,6 +1050,13 @@ static func _table(value: Variant) -> Dictionary:
 func _remove(what: Node) -> void:
 	if what != null and is_instance_valid(what):
 		what.queue_free()
+
+
+## Something else stands at the top of the middle, down to there (Gods Eye View). Notes begin below it.
+func top_is_taken(down_to: float) -> void:
+	_taken = down_to
+	if _talk != null:
+		_talk.below = maxf(_eye.high if _eye != null else 0.0, _taken - _talk.NOTICE_TOP)
 
 
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.

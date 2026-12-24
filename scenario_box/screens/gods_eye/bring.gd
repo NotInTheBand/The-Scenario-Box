@@ -78,13 +78,13 @@ func _choices() -> void:
 		_again())
 	_more.add_child(_named(look.say("eye.bring.times"), how))
 	if kit.actions.has("arrive"):
-		var b: Button = kit.button(look.say("eye.bring.rides"), look.say("eye.bring.rides.tip"), rides)
+		var b: Button = kit.check(look.say("eye.bring.rides"), rides, look.say("eye.bring.rides.tip"))
 		b.set_meta("id", "rides")
 		b.pressed.connect(func() -> void:
 			rides = not rides
 			memory["rides"] = rides
 			_again())
-		how.add_child(b)
+		_more.add_child(b)
 	_more.add_child(_named(look.say("eye.bring.leads"), kit.choice(_leaders(), _leader(), func(to: String) -> void:
 		leads = to
 		memory["leads"] = to
@@ -294,4 +294,4 @@ func _take_first() -> void:
 func _mark() -> void:
 	var on: bool = hand.held.get("a") == "place"
 	for t in _tiles:
-		kit.look.choose_row(t[0], on and _is_held(t[1]))
+		kit.choose_row(t[0], on and _is_held(t[1]))

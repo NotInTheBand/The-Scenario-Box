@@ -33,6 +33,9 @@ var _eye: Camera3D
 var _marks: MeshInstance3D
 var _run := 0
 var _teams := {}
+var _stage: Control              # the editor's view_3d.gd, for the mission side. Null without
+var _press_at: InputEventMouseButton     # the right button, until it is clear whether it was a click
+var _middle_at := Vector2.INF
 var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _rest := 0.0
@@ -81,7 +84,9 @@ func is_open() -> bool:
 
 
 ## The window shares its edits before it sends "walk".
-func use(edits_) -> void:
+## `stage` is the editor's view_3d.gd. While the maker works on the mission it gets what the mouse does, and draws.
+func use(edits_, stage = null) -> void:
+	_stage = stage
 	if edits != null and edits.changed.is_connected(_changed):
 		edits.changed.disconnect(_changed)
 	edits = edits_
@@ -215,6 +220,13 @@ func _open_eyes(message: Dictionary) -> void:
 	_eye.cull_mask = g.camera.cull_mask
 	_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO, float(message.get("facing", 0)))
 	_eye.make_current()
+	if _stage != null:
+		_stage.begin(_eye, land.ground_on_ray, land.ground_at, _eye.pull)
+
+
+# The maker works on the mission: groups, areas and routes. Then our own hand rests.
+func _is_stage() -> bool:
+	return _stage != null and _stage.is_visible_in_tree()
 
 
 func _leave() -> void:
@@ -281,6 +293,8 @@ func _put_back() -> void:
 	var g: Node = _field.game()
 	if g != null and is_instance_valid(g.camera):
 		g.camera.make_current()
+	if is_instance_valid(_stage):
+		_stage.end()
 	for x in [_eye, _marks]:
 		if is_instance_valid(x):
 			x.queue_free()
@@ -368,6 +382,9 @@ func _types() -> bool:
 # --- What is under the mouse -------------------------------------------------------------------
 
 func _see() -> void:
+	if _is_stage():
+		_over = ""
+		return
 	if not _inside or not _look.is_empty():
 		return
 	var from := _eye.project_ray_origin(_mouse)
@@ -431,7 +448,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_eye.turn(event.relative)
 		else:
 			_mouse = event.position
-			_pull()
+			if _middle_at != Vector2.INF:
+				_eye.pull(_middle_at, _mouse)
+				_middle_at = _mouse
+			elif _is_stage():
+				_stage.input(event)
+			else:
+				_pull()
 	elif event is InputEventMouseButton:
 		_mouse = event.position if _look.is_empty() else _mouse
 		_button(event)
@@ -451,15 +474,23 @@ func _button(event: InputEventMouseButton) -> void:
 				if hit == Vector3.INF:
 					hit = _eye.position + _eye.project_ray_normal(_mouse) * 60.0
 				_eye.nearer(hit, 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+		MOUSE_BUTTON_MIDDLE:
+			_middle_at = _mouse if event.pressed else Vector2.INF
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				_look = {"far": 0.0}
+				_press_at = event
 				return
 			var clicked: bool = _look.get("far", INF) <= CLICK
 			_look = {}
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			if clicked and not _line.is_empty():
+			if clicked and _is_stage():
+				_stage.input(_press_at)
+				_stage.input(event)
+			elif clicked and not _line.is_empty():
 				_finish_line()
+		MOUSE_BUTTON_LEFT when _is_stage():
+			_stage.input(event)
 		MOUSE_BUTTON_LEFT:
 			_see()
 			if not event.pressed:
@@ -474,6 +505,8 @@ func _button(event: InputEventMouseButton) -> void:
 func _key(event: InputEventKey) -> bool:
 	if event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed:
 		return true
+	if _is_stage():
+		return false
 	match event.keycode:
 		KEY_R:
 			if event.ctrl_pressed or _chosen.is_empty() or not _drag.is_empty():
@@ -559,6 +592,7 @@ func _let_go() -> void:
 func _stop_drag() -> void:
 	_let_go()
 	_look = {}
+	_middle_at = Vector2.INF
 
 
 func _middle() -> Vector2:
@@ -651,6 +685,9 @@ func _change_house() -> void:
 
 func _draw() -> void:
 	_marks.wipe()
+	if _is_stage():
+		_marks.show_all()
+		return
 	if _over != "" and not _over in _chosen and edits.entry(_over) != null:
 		_thing(_over, OVER)
 	for id in _chosen:

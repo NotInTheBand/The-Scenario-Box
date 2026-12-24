@@ -131,7 +131,7 @@ func _press(event: InputEventMouseButton) -> void:
 		_between = int(handle.get_slice(":", 1))
 		doing = "between"
 		return
-	var id: String = desk.thing_at(_from_map, NEAR / view.zoom)
+	var id := thing_under(event.position)
 	if id == "":
 		doing = "band"
 		_band_before = desk.chosen.duplicate() if event.shift_pressed or event.ctrl_pressed else []
@@ -190,6 +190,12 @@ func finish_draft() -> void:
 	if line.size() >= least:
 		desk.add_line_with_tool(line)
 	view.refresh_over()
+
+
+## What the pointer is on. In the walk view a group's sign hangs above its place and counts first.
+func thing_under(at: Vector2) -> String:
+	var found: String = view.sign_at(at) if view.has_method("sign_at") else ""
+	return found if found != "" and not desk.is_locked(found) else desk.thing_at(view.to_map(at), NEAR / view.zoom)
 
 
 func undo_draft() -> void:
@@ -275,7 +281,11 @@ func _release(event: InputEventMouseButton) -> void:
 		"band":
 			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))
 			if _from.distance_to(event.position) > HAND_HELD:
-				desk.choose_in(area, _band_before)
+				if view.has_method("inside"):
+					var there: Array = view.inside(Rect2(_from, event.position - _from).abs())
+					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id)))
+				else:
+					desk.choose_in(area, _band_before)
 		"move", "point", "turn":
 			desk.edits.finish()
 		"press":
@@ -313,7 +323,7 @@ func _right(event: InputEventMouseButton) -> void:
 		desk.take_tool("", "")
 	elif doing == "":
 		var at: Vector2 = view.to_map(event.position)
-		var id: String = desk.thing_at(at, NEAR / view.zoom)
+		var id := thing_under(event.position)
 		if id != "" and not id in desk.chosen:
 			desk.choose(desk.edits.with_parts([id]))
 		desk.open_menu(event.position, at)
@@ -414,8 +424,9 @@ func _middle_of_chosen() -> Vector2:
 
 
 func _turn_handle() -> Vector2:
-	var area: Rect2 = view.put() * desk.bounds_of_chosen()
-	return Vector2(area.get_center().x, area.position.y - 34.0).round()
+	var area: Rect2 = view.area_on_screen(desk.bounds_of_chosen())
+	var over: float = view.over_signs(desk.chosen) if view.has_method("over_signs") else 0.0
+	return Vector2(area.get_center().x, area.position.y - 34.0 - over).round()
 
 
 func _bends() -> bool:
@@ -426,7 +437,7 @@ func _handle_at(at: Vector2) -> String:
 	if desk.chosen.is_empty() or desk.chosen_locked():
 		return ""
 	if _bends():
-		var line: PackedVector2Array = view.put() * desk.points_of(desk.chosen[0])
+		var line: PackedVector2Array = view.on_screen(desk.points_of(desk.chosen[0]))
 		for i in line.size():
 			if line[i].distance_to(at) < NEAR:
 				return "point:%d" % i
@@ -442,18 +453,16 @@ func _handle_at(at: Vector2) -> String:
 # --- Drawing -------------------------------------------------------------------------------------
 
 func draw(on: Control) -> void:
-	var put: Transform2D = view.put()
 	if not desk.chosen.is_empty() and not doing in ["aim"]:
-		_draw_handles(on, put)
+		_draw_handles(on)
 	if not draft.is_empty():
-		_draw_draft(on, put)
+		_draw_draft(on)
 	elif desk.tool.layer != "" and doing == "" and desk.pointer_inside:
 		_draw_next(on)
 	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
 		var at: Vector2 = snapped.get("at", view.to_map(pointer))
-		var there := put * Transform2D(0.0, at)
 		for id in placing.edits.ids():
-			symbols.draw(on, desk.layer_of(id), placing.edits.entry(id), there, "ghost")
+			view.draw_thing(on, desk.layer_of(id), placing.edits.entry(id), "ghost", at)
 	if doing == "band":
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))
@@ -464,11 +473,11 @@ func draw(on: Control) -> void:
 		on.draw_arc(view.to_screen(snapped.at), 8.0, 0, TAU, 24, symbols.CHOSEN, 2.0, true)
 
 
-func _draw_handles(on: Control, put: Transform2D) -> void:
+func _draw_handles(on: Control) -> void:
 	if desk.chosen_locked():
 		return
 	if _bends():
-		var line: PackedVector2Array = put * desk.points_of(desk.chosen[0])
+		var line: PackedVector2Array = view.on_screen(desk.points_of(desk.chosen[0]))
 		for i in line.size() if desk.shape_of(desk.chosen[0]) == "area" else line.size() - 1:
 			var next := line[(i + 1) % line.size()]
 			if line[i].distance_to(next) > 44.0:
@@ -479,7 +488,7 @@ func _draw_handles(on: Control, put: Transform2D) -> void:
 			on.draw_rect(box, symbols.CHOSEN if i == point else Color.WHITE)
 			on.draw_rect(box, DARK, false, 1.4)
 	if desk.chosen.size() > 1:
-		on.draw_rect((put * desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
+		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
 	if desk.can_turn() and doing != "move":
 		var at := _turn_handle()
 		on.draw_line(at, at + Vector2(0, 22), DARK, 1.2, true)
@@ -488,29 +497,29 @@ func _draw_handles(on: Control, put: Transform2D) -> void:
 		on.draw_arc(at, 3.2, -0.5, 3.8, 12, DARK, 1.4, true)
 
 
-func _draw_draft(on: Control, put: Transform2D) -> void:
+func _draw_draft(on: Control) -> void:
 	var line := draft.duplicate()
 	var next: Vector2 = snapped.get("at", view.to_map(pointer))
 	if doing != "free" and desk.pointer_inside:
 		line.append(next)
 	if line.size() > 1:
 		if desk.tool_shape() == "area":
-			var out: PackedVector2Array = put * line
+			var out: PackedVector2Array = view.on_screen(line)
 			if out.size() > 2:
 				out.append(out[0])
 			on.draw_polyline(out, symbols.CHOSEN, 2.0, true)
 		else:
-			symbols.draw(on, desk.tool.layer, desk.entry_with_tool(line), put, "ghost")
-			on.draw_polyline(put * line, Color(symbols.CHOSEN, 0.8), 1.2, true)
+			view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", desk.entry_with_tool(line), "ghost")
+			on.draw_polyline(view.on_screen(line), Color(symbols.CHOSEN, 0.8), 1.2, true)
 	if not _free_hand:
 		for p in draft:
-			var box := Rect2(put * p - Vector2(4, 4), Vector2(8, 8))
+			var box := Rect2(view.to_screen(p) - Vector2(4, 4), Vector2(8, 8))
 			on.draw_rect(box, Color.WHITE)
 			on.draw_rect(box, DARK, false, 1.4)
 		if line.size() > draft.size():
 			var long := draft[-1].distance_to(next)
 			if long * view.zoom > 30.0:
-				view.write(on, put * draft[-1].lerp(next, 0.5) + Vector2(0, -14), "%d m" % roundi(long))
+				view.write(on, view.to_screen(draft[-1].lerp(next, 0.5)) + Vector2(0, -14), "%d m" % roundi(long))
 
 
 func _draw_next(on: Control) -> void:
@@ -522,8 +531,8 @@ func _draw_next(on: Control) -> void:
 			if desk.tool.layer == "changes":
 				var house: Dictionary = desk.house_at(view.to_map(pointer))
 				if not house.is_empty():
-					on.draw_rect((view.put() * desk.map_data.footprint(house)).grow(3.0), symbols.CHOSEN, false, 2.0)
+					on.draw_rect(view.area_on_screen(desk.map_data.footprint(house)).grow(3.0), symbols.CHOSEN, false, 2.0)
 				return
 			var entry: Dictionary = desk.entry_with_tool(PackedVector2Array([at]))
 			if not entry.is_empty():
-				symbols.draw(on, desk.tool.layer, entry, view.put(), "ghost")
+				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost")

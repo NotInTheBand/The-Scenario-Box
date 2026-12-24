@@ -430,7 +430,7 @@ func _edit_said(message: Dictionary) -> void:
 		"play":
 			_play_from_editor(message)
 		"walk":
-			walk.use(editor.edits())
+			walk.use(editor.edits(), editor.stage())
 			walk.hear(message)
 		_:
 			walk.hear(message)

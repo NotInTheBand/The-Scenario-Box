@@ -1811,6 +1811,11 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | What | At most |
 | --- | --- |
 | file kb | 2048 |
+| pack kb | 8192 |
+| languages | 40 |
+| campaigns | 20 |
+| missions | 200 |
+| scenarios | 100 |
 | seats | 12 |
 | seats on side | 6 |
 | kind letters | 24 |
@@ -1826,6 +1831,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | places | 300 |
 | path points | 100 |
 | events | 1000 |
+| stages | 100 |
+| blanks | 200 |
 | steps in list | 200 |
 | talks | 500 |
 | lines in talk | 100 |

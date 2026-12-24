@@ -26,7 +26,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 - What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
 - `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
-- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download.
+- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download, up to 8 MB of `.json` for the whole pack.
 
 ## Rules for names, texts and times
 
@@ -179,6 +179,14 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 ```
 
 A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value, unless the campaign goes on with it.
+
+**Who died stays dead** if the campaign says so: `"carry": { "people": ["orlov"], "if_dead": "gone" }`. Those who aren't in the list are always back.
+
+- `gone`: dead for the rest of the campaign. A nameless soldier takes their place, or nobody if they have a `class`. A group of nobody else isn't there. Their lines are said by whoever is in `if_dead`, and a goal to keep them alive doesn't open. `dead` is true of them from the start, so an event that mourns them should wait for such a goal to have `failed`.
+- `replaced`: the same, but somebody without a name also comes for a person with a `class`.
+- `wounded`: they were only wounded, and are back.
+
+A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`.
 
 Where a mission leads is in `next`: `{ "ended": "won", "to": "second" }`. `ended` is `won`, `lost` or the name of an ending, and what is written for that very ending goes first. With `"if": { "value": "trucks_saved", "at_least": 3 }` a way holds only then, asked like the condition `value`. The first way that fits counts, so put the one without `if` last.
 
@@ -376,5 +384,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 ```
 
 Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
+
+A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
 
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

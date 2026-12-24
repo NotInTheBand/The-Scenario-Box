@@ -100,7 +100,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `resupply` | `who`: a person, a group or a side | At least one of them is there |
 | `revive` | `who`: a person, a group or a side | At least one of them got up |
-| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed |
+| `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 
 | `do` | Done when |
@@ -130,9 +130,9 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | --- | --- | --- |
 | `placed` | `missing`: names of groups that couldn't be placed in full | Before the first tick |
 | `done` | `id` | See above |
-| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | |
+| `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | `"replaced"` isn't giving up: neither `arrived` nor `gave_up` comes true with it |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
-| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 | `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
@@ -209,7 +209,7 @@ The screens turn `loading` with `players`, `works` or `placing` into a line at t
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
-To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well.
+To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
 
 If the host changed the battle in Gods Eye View, `end` also has `above`: what they did, as lines with the minute. Everybody gets those. `keep` is only for the host's own screen, and puts the button for `keep_work` there.
 

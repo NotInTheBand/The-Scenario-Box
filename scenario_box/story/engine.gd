@@ -171,8 +171,10 @@ static func chosen_in(scenario: Dictionary, picked: Dictionary) -> Dictionary:
 	return out
 
 
-## Whether a group isn't in this battle, because something else was picked. `chosen` comes from chosen_in.
+## Whether a group isn't in this battle, because something else was picked or because nobody of it is left. `chosen` comes from chosen_in.
 static func is_left_out(group: Dictionary, chosen: Dictionary) -> bool:
+	if group.has("left_out"):          # everybody in it died in an earlier mission (reader.for_play)
+		return true
 	var needs: Dictionary = group.get("with", {})
 	return needs.keys().any(func(n): return not chosen.get(n) in (needs[n] if needs[n] is Array else [needs[n]]))
 
@@ -519,7 +521,10 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 			_m.groups[n]["warned"] = true
 			_wake("warned " + n)
 	elif order.m == "order":
-		if _m.groups[n].order == int(id):
+		if _m.groups[n].order == int(id) and (message.get("why") == "replaced" or _m.groups[n]["is"] != "here"):
+			_m.groups[n].order = 0           # somebody else leads them now, or they were taken away: they didn't give up
+			_wake("group " + n)
+		elif _m.groups[n].order == int(id):
 			_m.groups[n].went = ("stopped" if order["do"] == "stop" else "done") if good else "failed"       # a stop is no arrival
 			_wake("group " + n)
 		for run in _m.runs:
@@ -2245,6 +2250,8 @@ func _side_inside(side: String, place: String) -> int:
 
 
 func _person(n: String):
+	if s.get("people", {}).get(n, {}).has("gone"):          # died in an earlier mission of the campaign
+		return "dead"
 	return _ask_fact("person " + n, func(): return facts.person(n))
 
 
@@ -2503,6 +2510,8 @@ func _own_side(side: String) -> String:
 
 
 func _open(n: String) -> void:
+	if s.goals[n].do == "keep_alive" and s.get("people", {}).get(s.goals[n].get("person", ""), {}).has("gone"):
+		return
 	_m.goals[n].state = "open"
 	_wake("goal " + n)
 	_m.goals[n].since = _m.t

@@ -466,6 +466,26 @@ func test_hidden_letters_and_long_texts() -> void:
 		same(opened(to)[1].errors(), 1, "text " + text.left(10))
 
 
+## What looks right to the checker and does something else in the battle.
+func test_small_ways_past_the_checker() -> void:
+	for value in ["=1 + 1", "$it", "=nonsense("]:
+		var o := opened(PACK)
+		var talk: Dictionary = o[0].scenarios.bridge.talks.values().filter(func(t): return t.has("then_ask"))[0]
+		for c in talk.then_ask.choices:
+			c["set"] = {o[0].scenarios.bridge["values"].keys()[0]: value}
+		o[0].found = []
+		check(not o[1].check(), "an answer that sets a value to %s" % value)
+	var script = load(HOME + "format/script.gd").new()
+	script.setup(words)
+	same(script.sum("=1e999"), {}, "a number without end")
+	check(not script.read("x = 1e999").found.is_empty(), "a number without end in a script")
+	catcher.errors.clear()          # Godot warns of such numbers itself
+	check(not script.sum("=1e9").is_empty(), "a large number")
+	var r = opened(PACK)[0]
+	check(not r.is_name("camp\n") and r.is_name("camp"), "a name that ends in a new line")
+	check(not opened(PACK)[1]._is_time("1:00\n"), "a time that ends in a new line")
+
+
 ## Damages the example in many ways. Whatever the checker lets through, the engine has to be able to play.
 func test_damaged_files_break_nothing() -> void:
 	damaged(PACK, "bridge", "hold", 1500)
@@ -1217,6 +1237,19 @@ func test_waiting_for_orders_and_conditions() -> void:
 	p.run(24)
 	same(p.shown("card").map(func(m): return m.text), ["a", "b", "c"], "wait_until")
 	check(absf(p.shown("card")[2].t - 30.0) < 0.6, "as soon as it is true")
+
+
+## Whoever gets another leader or is taken away in the middle of an order hasn't given up.
+func test_replaced_is_no_giving_up() -> void:
+	for step in [{"owner": "them", "to": "ai"}, {"remove": "them"}]:
+		for why in ["replaced", "group_gone", "stuck"]:
+			var p := play({"events": {"a": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "move", "place": "farm"}, {"wait": "0:02"}, step]},
+				"x": {"when": {"gave_up": "them"}, "do": []}, "y": {"when": {"arrived": "them"}, "do": []}}})
+			p.answer_orders = false
+			p.run(4)
+			p.e.hear({"m": "failed", "id": p.orders("order")[0].id, "why": why})
+			p.run(1)
+			same([p.ran("x"), p.ran("y")], [0 if why == "replaced" or step.has("remove") else 1, 0], "%s, %s" % [step, why])
 
 
 func test_orders_to_nobody() -> void:
@@ -2014,6 +2047,9 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["places.riker_spot", {"around": "west"}, "called \"west\""],
 	["groups.guard.at", "riker_spot", "nobody can start there"],
 	["briefing", [{"draw": "circle", "at": "contact"}], "isn't anywhere yet"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": "later"}], "a question about one value"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it"}}], "nothing_like_it"],
+	["briefing", [{"draw": "circle", "at": "hill", "if": {"value": "nothing_like_it", "at_most": "2"}}], "is a number"],
 	["events.taken.when", {"men": "riker", "at_most": 3}, "no group or side called \"riker\""],
 	["events.taken.when", {"arrived": "west"}, "no group called \"west\""],
 	["events.taken.when", {"played": "nobody"}, "no seat called"],

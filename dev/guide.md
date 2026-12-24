@@ -523,7 +523,7 @@ Write at least these: the player does well, each ending, each answer, nobody ans
 
 ## Chapters, own steps, briefings and campaigns
 
-A first mission needs none of these. They can be written and checked. Ask your person whether their version of the Box already plays them.
+A first mission needs none of these.
 
 **Stages** are chapters. An event with a `stage` only listens during it. The first one is where the mission begins:
 
@@ -572,7 +572,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. `if_dead` is `gone`, `wounded` or `replaced`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 

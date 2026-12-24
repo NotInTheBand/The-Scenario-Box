@@ -180,6 +180,7 @@ func _talk(id: String) -> void:
 					mission.take_out(id, ["lines.%d.look" % i])
 				else:
 					mission.put_in(id, "lines.%d.look" % i, now)))
+		row.add_child(sheet.media.voice_button(line.get("voice"), func(now: Variant) -> void: mission.put_in(id, "lines.%d.voice" % i, now)))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
 		all.add_child(row)
 		if _after == [id, i]:

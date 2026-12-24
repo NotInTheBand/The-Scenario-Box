@@ -90,9 +90,9 @@ Try both with `dev/screens/gods_eye.tscn`.
 | --- | --- |
 | `place` | A group of the scenario that waits, sent at once. Looks at the nearest enemy unless `facing` says otherwise |
 | `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
-| `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
+| `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written. Men of several groups split off together become one new group. When two groups with a named leader join, the second one follows, and leads again once he is out |
 | `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
-| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay` |
+| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay`. An `order` with `queue` waits until the men are out. Whatever else the host decides about them or the vehicles (`ENDS_RIDES` in `mode.gd`) ends the ride: they stop there, and whoever would have got them leads them |
 | `board` | Seats men in a vehicle at once |
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
 | `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
@@ -133,6 +133,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 
 - `quick.gd` knows neither window nor battle. A **draft** is `when`, `do`, `again` (how often), `who` (the units it was begun with) and `lead`. A blank is `null`, and `missing` names those that are left. `action` makes the real action of it: one trigger, or one for each unit.
 - A draft has words that the scenario format doesn't have, because there they take several entries: `bring` (units, `send` and their order), `say` (a person, a talk and its step), `goal`, and `in` (a time from now). `draft_of` with the scenario turns them back, so that a message or a wave can be changed or copied later. A new word of this kind needs both ways, and its line in `test_what_was_made_for_a_trigger_can_be_changed`.
+- A click on units as the target of a step means them (`NEAR` and the group in the draft). It becomes a place `around` that group, so the order goes wherever they are by then.
 - A trigger that tells a player's group something borrows it (`owner` with `lend`), so that the player's next order counts. With `lead` false it isn't on loan, and only the host gives it back.
 - What was made only for a trigger goes with it, and what a change leaves over goes at once. What has already come into the battle stays.
 - The panel never shows a name like `eye_place_3` or two numbers for a place. `_called` in `live_story.gd` says "Bridge", "a place near Bridge" or "the marked place". While somebody makes a trigger, the battlefield shows its places (message `spots`).

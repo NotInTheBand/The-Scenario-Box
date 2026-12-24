@@ -85,7 +85,10 @@ func checked(place: Dictionary) -> RefCounted:
 		return null
 	var k: Dictionary = _look_at(place)
 	k.used = Time.get_ticks_msec()
-	return k.job if k.is == "done" else null
+	if k.is == "done" and k.job != null:
+		k.first = false          # whoever waited for it has it now
+		return k.job
+	return null
 
 
 ## Checks this pack before all others. The answer comes from `checked`.
@@ -106,7 +109,12 @@ func skip(folder: String) -> void:
 
 
 ## Nobody looks at the list any more, so the checks don't take anything away from a battle. `entries` goes on with them.
-func rest() -> void:
+## A pack that somebody asked for with `want` is still checked, unless `all`.
+func rest(all := false) -> void:
+	if all:
+		for k in _known.values():
+			_rests = _rests and not k.first
+			k.first = false
 	if _rests:
 		return
 	_rests = true
@@ -198,9 +206,9 @@ func _files_in(folder: String, deep: int, into: Array, size: Array) -> void:
 			_files_in(folder.path_join(n), deep + 1, into, size)
 
 
-# Closes the packs that were used longest ago. Their entries stay, and a start checks them anew.
+# Closes the packs that were used longest ago, but none that somebody waits for. Their entries stay, and a start checks them anew.
 func _close_some() -> void:
-	var open := _known.values().filter(func(k): return k.job != null and k.is == "done")
+	var open := _known.values().filter(func(k): return k.job != null and k.is == "done" and not k.first)
 	open.sort_custom(func(a, b): return a.used > b.used)
 	var sum := 0
 	for i in open.size():

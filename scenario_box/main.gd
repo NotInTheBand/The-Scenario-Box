@@ -278,11 +278,9 @@ func _go_on_checking() -> void:
 	var page: bool = screens.page_is_open()
 	if not page:
 		_to_choose = []
-		if not _to_start.is_empty():
-			library.skip(_to_start.pack)
-			_to_start = {}
+		_to_start = {}
 	if not page and not screens.together_is_open():
-		library.rest()
+		library.rest(not online.is_playing())        # a match may be waiting for its pack
 	if not library.tick():
 		return
 	if page:

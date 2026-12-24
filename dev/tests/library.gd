@@ -390,6 +390,11 @@ func test_checked_beside_the_game() -> void:
 		lib.tick()
 		OS.delay_msec(1)
 	check(lib.checked(places[0]) != null and lib.checked(places[0]).reader.scenarios.bridge.title == s.title, "one that somebody waits for goes on")
+	put(big + "/scenarios/bridge.json", JSON.stringify(s) + " ")
+	lib.want(places[0])
+	lib.rest(true)
+	lib.tick()
+	same(lib._known[big].is, "waits", "unless they have left as well")
 	lib = library()
 	lib.patience = 0
 	lib.entries(places, [])

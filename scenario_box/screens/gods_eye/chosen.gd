@@ -21,6 +21,8 @@ var _doing: VBoxContainer
 var _was := []
 var _remove: Button
 var _name: LineEdit                    # while a group can be given a name
+var _person: LineEdit                  # and one of its men
+var _killer: Button
 var _more := false                     # skill, name and the like are open
 
 
@@ -58,10 +60,10 @@ func fill(picture: Dictionary) -> void:
 		_built = []
 		return
 	var groups: Array = who.map(func(n: String) -> Dictionary: return all.get(n, {}))
-	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0, int(g.get("men", 0)) < int(g.get("men_at_start", 0)), int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0)), g.get("skill"), g.get("safe")]), _more,
+	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0, int(g.get("men", 0)) < int(g.get("men_at_start", 0)), int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0)), g.get("skill"), g.get("safe"), g.get("people")]), _more,
 		picture.get("seats", {}), picture.get("rights", {}), picture.get("off", {})]
 	# Whoever is writing a name isn't interrupted because somebody was hit meanwhile.
-	var writes: bool = is_instance_valid(_name) and _name.has_focus() and not _built.is_empty() and _built[0] == who
+	var writes: bool = [_name, _person].any(func(f) -> bool: return is_instance_valid(f) and f.has_focus()) and not _built.is_empty() and _built[0] == who
 	if now != _built and not writes and not kit.is_pressed(self):
 		_built = now.duplicate(true)
 		_was = []
@@ -187,19 +189,39 @@ func _build_change(groups: Array) -> void:
 	b.set_meta("id", "safe")
 	b.pressed.connect(func() -> void: change.call({"safe": safe != true}))
 	_all.add_child(b)
-	var ammo: Button = kit.button(look.say("eye.chosen.ammo"), look.say("eye.chosen.ammo.tip"))
-	ammo.set_meta("id", "ammo")
-	ammo.pressed.connect(func() -> void: change.call({"ammo": true}))
-	_all.add_child(ammo)
+	var row: HFlowContainer = look.flow(5)
+	_all.add_child(row)
+	var men: bool = groups.any(func(g: Dictionary) -> bool: return int(g.get("men", 0)) > 0)
+	var single: bool = hand.chosen.all(func(n: String) -> bool: return n.begins_with("#"))
+	for one in [["ammo", func() -> void: change.call({"ammo": true}), men], ["board", _board, men], ["split", _split, single], ["kill", _kill, true]]:
+		if not one[2]:
+			continue
+		var made: Button = kit.button(look.say("eye.chosen." + one[0]), look.say("eye.chosen.%s.tip" % one[0]))
+		made.set_meta("id", one[0])
+		made.pressed.connect(one[1])
+		row.add_child(made)
+		if one[0] == "kill":
+			_killer = made
 	_name = null
-	if hand.chosen.size() == 1 and not hand.chosen[0].begins_with("#"):
-		_name = look.field(look.say("eye.chosen.name"), 40)
-		_name.set_meta("id", "name")
-		_name.tooltip_text = look.say("eye.chosen.name.tip")
-		_name.text_submitted.connect(func(text: String) -> void:
-			_name.release_focus()
-			change.call({"name": text.strip_edges()}))
-		_all.add_child(_name)
+	_person = null
+	if hand.chosen.size() != 1:
+		return
+	if not single:
+		_name = _write("name", func(text: String) -> void: change.call({"name": text}))
+	if men and kit.has_triggers:
+		_person = _write("person", func(text: String) -> void: hand.act({"a": "person", "who": hand.chosen.duplicate(), "name": text}))
+
+
+func _write(what: String, done: Callable) -> LineEdit:
+	var made: LineEdit = kit.look.field(kit.look.say("eye.chosen." + what), 40)
+	made.set_meta("id", what)
+	made.tooltip_text = kit.look.say("eye.chosen.%s.tip" % what)
+	made.text_submitted.connect(func(text: String) -> void:
+		made.release_focus()
+		made.clear()
+		done.call(text.strip_edges()))
+	_all.add_child(made)
+	return made
 
 
 # What changes all the time in a battle. It only changes words, so nothing under the mouse is ever built anew.
@@ -223,6 +245,9 @@ func _refresh(groups: Array) -> void:
 			facts.append(kit.count("vehicles", vehicles, vehicles))
 	if hurt > 0:
 		facts.append(look.say("eye.hurt", {"count": hurt}))
+	for g in groups:
+		for n in g.people if g.get("people") is Dictionary else {}:
+			facts.append(look.plain(g.people[n], 40))
 	_strength.text = " · ".join(facts)
 	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner"), g.get("why")])
 	if now == _was:
@@ -271,6 +296,18 @@ func copy() -> void:
 
 func _heal() -> void:
 	hand.act({"a": "heal", "who": hand.chosen.duplicate()})
+
+
+func _board() -> void:
+	hand.take({"a": "order", "do": "ride", "now": true, "who": hand.chosen.duplicate()})
+
+
+func _split() -> void:
+	hand.act({"a": "split", "who": hand.chosen.duplicate()})
+
+
+func _kill() -> void:
+	kit.sure(_killer, kit.look.say("eye.chosen.kill.sure"), func() -> void: hand.act({"a": "kill", "who": hand.chosen.duplicate()}))
 
 
 func _refill() -> void:

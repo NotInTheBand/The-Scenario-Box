@@ -11,6 +11,7 @@ const MOST_SIZE := 5000          # values in one action, so that a pasted trigge
 ## "?" at the end of a kind: may be left out.
 const LIST := {
 	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?", "was": "data?"}},
+	"arrive": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "by": "name?", "from": "point?", "stay": "bool?", "owner": "owner?", "gone": "who?", "names": "who?", "were": "who?"}},
 	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?", "back": "data?"}},
 	"turn": {"part": "units", "may": "units", "with": {"who": "who", "facing": "number"}},
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
@@ -23,7 +24,7 @@ const LIST := {
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},
-	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
+	"order": {"part": "control", "may": "control", "with": {"who": "who", "do": "name", "queue": "bool?", "place": "name?", "at": "point?", "near": "name?", "radius": "number?", "along": "name?", "vehicle": "name?", "rounds": "number?", "for": "text?", "seconds": "number?", "together": "bool?"}},
 	"clear_queue": {"part": "control", "may": "control", "with": {"who": "who"}},
 	"own": {"part": "control", "may": "control", "with": {"who": "who", "owner": "owner", "seat": "name?", "order": "data?"}},
 	"players": {"part": "control", "may": "control", "with": {"who": "who", "on": "bool"}},

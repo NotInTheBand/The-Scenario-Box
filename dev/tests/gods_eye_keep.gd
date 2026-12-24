@@ -286,4 +286,6 @@ func test_units_shrink() -> void:
 	same(shrunk.call(["rifles", "rifles"], 1, 0, words, {}), ["rifles:1"], "one")
 	same(shrunk.call(["snipers"], 1, 0, words, {}), ["snipers:2"], "a sniper never comes alone")
 	same(shrunk.call(["truck", "rifles"], 0, 1, words, {}), ["truck"], "only the truck")
+	var own := {"guard": {"from": "rifles", "men": ["rifleman", "gunner", "rifleman"]}, "elite": {"from": "guard"}, "big_truck": {"from": "truck"}}
+	same(shrunk.call(["guard", "elite", "big_truck"], 6, 1, words, own), ["guard:3", "elite:3", "big_truck"], "the scenario's own types, also one made from another")
 	same(shrunk.call(["truck"], 2, 0, words, {}), ["rifles:2"], "a crew without a truck")

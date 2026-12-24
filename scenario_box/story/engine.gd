@@ -3407,6 +3407,11 @@ func scenario() -> Dictionary:
 	return s if _there.is_empty() else _there
 
 
+## What was changed since the start: {"in": {part: {name: entry}}, "out": {part: {name: true}}}.
+func live_changes() -> Dictionary:
+	return {"in": _m.live["in"], "out": _m.live.out}
+
+
 ## Several at once: {"groups": {"eye_1": {...}}, "events": {"eye_2": null}}. All of them, or none.
 func live_change(parts: Dictionary, sums := {}) -> String:
 	var why := live_why_not()

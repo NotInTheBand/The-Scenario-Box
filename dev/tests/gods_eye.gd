@@ -36,6 +36,7 @@ class Units extends RefCounted:
 	func kinds() -> Array: return [{"id": "rifles"}]
 	func limits() -> Dictionary: return {"men": [8, 400]}
 	func about(_n) -> Dictionary: return {"hurt": 0}
+	func take_over(_who) -> Array: return []        # nobody rides in here
 	func act_place(a: Dictionary) -> Dictionary:
 		if a.at[0] > 900: return {"ok": false, "why": "Outside of the map."}
 		var n: String = a.get("name", mode.new_name())

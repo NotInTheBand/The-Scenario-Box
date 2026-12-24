@@ -122,6 +122,8 @@
   "options.eye_key.F10": "F10",
   "options.eye_key.Insert": "Einfg",
   "options.eye_key.Home": "Pos1",
+  "options.eye_fewer": "Gods Eye View: weniger Bewegungen",
+  "options.eye_fewer.about": "Für große Gefechte auf langsameren PCs: Weit entfernte Soldaten bewegen Arme und Beine seltener, und das ist zu sehen. Wohin sie gehen und wie sie kämpfen, bleibt gleich.",
   "options.subtitles": "Untertitel",
   "options.subtitles.about": "Zeigt die Worte auch, während eine aufgenommene Stimme sie spricht.",
   "options.voices": "Stimmen",

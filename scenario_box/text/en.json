@@ -131,6 +131,8 @@
   "options.eye_key.F10": "F10",
   "options.eye_key.Insert": "Insert",
   "options.eye_key.Home": "Home",
+  "options.eye_fewer": "Gods Eye View: fewer movements",
+  "options.eye_fewer.about": "For big battles on a slower PC: men far away move their arms and legs less often, and one can see it. Where they go and how they fight is the same.",
   "options.subtitles": "Subtitles",
   "options.subtitles.about": "Show the words also while a recorded voice says them.",
   "options.voices": "Voices",

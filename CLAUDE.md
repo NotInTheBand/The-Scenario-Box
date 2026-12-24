@@ -148,6 +148,15 @@ What to know before changing them:
 - In the walk view nothing in the middle of the window may catch the mouse. A try checks it.
 - After a change, run `dev/screens` and look at the pictures it saves, also at 1280x720.
 
+## Gods Eye View
+
+- The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
+- `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
+- Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
+- `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
+- While the mode is closed it takes no key but its own and costs nothing.
+- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+
 ## Sending a scenario to joining players
 
 - `docs/sending.md` has the messages and limits. `online/room.gd` starts and stops all of it.

@@ -43,7 +43,7 @@ var report := {}                 # what the story engine says about the last bat
 var _reader
 var _engine
 var _s := {}
-var _as_made := {}               # what `_s` was before the host changed it during the battle. Empty: they haven't
+var _written := {}               # the scenario as its maker wrote it. In Gods Eye View the host changes only this battle's own copy
 var _start := {}                 # the message that started this
 var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
@@ -202,6 +202,7 @@ func _check() -> bool:
 			_problem("This scenario has mistakes, so it can't be played.", wrong)
 			return false
 	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")))
+	_written = _s
 	if _s.is_empty():
 		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
 		return false
@@ -274,6 +275,7 @@ func _faction(team: int) -> int:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
+	_s = _written.duplicate(true)
 	told.emit({"m": "loading", "part": "works", "share": 0.6})
 	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
 	if run != _run:
@@ -287,9 +289,6 @@ func _set_up(run: int) -> void:
 			log_line.emit("map.%s: %s" % [x.id, x.why])
 	told.emit({"m": "loading", "part": "placing", "share": 0.8})
 	types.forget()
-	if not _as_made.is_empty():
-		_s = _as_made
-		_as_made = {}
 	_groups = {}
 	_orders = {}
 	_shells = []
@@ -597,11 +596,55 @@ func where(what: String, n := ""):
 	return [at.x, at.y, at.z] if at != null else null
 
 
-# --- Live: the host changes the mission while it runs (docs/gods-eye-view.md) --------------------
+# --- Gods Eye View -----------------------------------------------------------------------------
 
-## The story engine of the battle that runs, or null.
-func live_engine() -> RefCounted:
-	return _engine if is_ == Is.RUNNING else null
+## The scenario of this battle, with what the host added. Whoever changes it goes through the engine.
+func scenario() -> Dictionary:
+	return _engine.scenario() if _engine != null else _s
+
+
+## The story engine, or null while there is no battle.
+func engine():
+	return _engine
+
+
+func words(text) -> String:
+	return _reader.words(text)
+
+
+func seat_is_taken(seat: String) -> bool:
+	return _engine != null and _engine.seat_is_taken(seat)
+
+
+## Carries out what the engine has to say, without letting time pass. So a change is there at once, also in a pause.
+func nudge() -> void:
+	if is_ != Is.RUNNING or not field.is_open():
+		return
+	_engine.tick(0.0)
+	_hand_on()
+
+
+## The units of a group, for the parts of Gods Eye View: {"men", "vehicles", "team", "side", "owner", ...}. {} for none.
+func group_of(n: String) -> Dictionary:
+	return _groups.get(n, {})
+
+
+## The man who is this person, or null.
+func man_of(who: String):
+	return _people.get(who)
+
+
+## A group as the screen shows it. {} for one that isn't on the field.
+func about(n: String) -> Dictionary:
+	var g: Dictionary = _groups.get(n, {})
+	if g.is_empty() or not g.sent:
+		return {}
+	var at := _middle_of(n)
+	var e: Dictionary = _s.groups[n]
+	return {"side": g.side, "title": words(e.get("name", "")), "units": e.get("units", []), "men": _men(n), "men_at_start": g.men_at_start,
+		"vehicles": field.able(g.vehicles).size(), "vehicles_at_start": g.vehicles_at_start, "at": [at.x, at.z] if at != Vector3.INF else null,
+		"owner": g.owner, "order": {"do": _orders[n]["do"], "place": _orders[n].place} if _orders.has(n) else {},
+		"seat": e.get("seat", ""), "people": e.get("people", []).filter(func(p): return _people.has(p))}
 
 
 ## What runs, as a file: [reader, name of the scenario].
@@ -620,8 +663,7 @@ func live_lacks(data) -> String:
 ## Entries as in a scenario, or null for one that is taken out. Has to come before the engine hears of them, because
 ## the engine then asks about them. It has checked nothing.
 func live_parts(parts: Dictionary) -> void:
-	if _as_made.is_empty():
-		_as_made = _s
+	if is_same(_s, _engine.s):                       # the engine takes them in by itself, and has to see what is new
 		_s = _s.duplicate()
 	for part in parts:
 		_s[part] = _s.get(part, {}).duplicate()
@@ -636,16 +678,6 @@ func live_parts(parts: Dictionary) -> void:
 			noticing.look_for(p.seen_by)
 		if p != null and p.has("around") and not p.around in _around:
 			_around.append(p.around)
-
-
-## Does at once what the engine has said since the last tick, also while the battle is paused.
-func live_do() -> void:
-	if live_engine() == null:
-		return
-	for message in _engine.for_game():
-		_carry_out(message)
-	for message in _engine.for_screens():
-		_pass_on(message)
 
 
 # --- The clock ---------------------------------------------------------------------------------
@@ -677,11 +709,16 @@ func _process(_seconds: float) -> void:
 	while passed > 0.0 and is_ == Is.RUNNING:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
-		for message in _engine.for_game():
-			_carry_out(message)
-		for message in _engine.for_screens():
-			_pass_on(message)
+		_hand_on()
 	ticked.emit(now)
+
+
+# What the engine said since the last time, to the game and to the screens.
+func _hand_on() -> void:
+	for message in _engine.for_game():
+		_carry_out(message)
+	for message in _engine.for_screens():
+		_pass_on(message)
 
 
 func _pass_on(message: Dictionary) -> void:

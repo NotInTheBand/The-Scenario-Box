@@ -38,6 +38,7 @@ var _game := []
 var _screens := []
 var _heard := []
 var _log := []
+var _there := {}            # the scenario without what the host took away. Empty: the host changed nothing
 var _lists := {}            # of the scenario: names for several groups
 var _seconds := {}              # "2:30" -> 150.0
 var _answers := {}              # facts asked since the last lap
@@ -320,6 +321,10 @@ func let_go() -> void:
 
 func ended() -> bool:
 	return _m.get("end") != null
+
+
+func seat_is_taken(seat: String) -> bool:
+	return _m.get("seats", {}).get(seat) == "player"
 
 
 ## Everything an empty screen needs to show the present state.
@@ -3044,7 +3049,7 @@ func _part(name: String) -> Dictionary:
 	return s.get(name, {})
 
 
-# --- Live: the host changes the mission while it runs (docs/gods-eye-view.md)
+# --- Live: the host changes the mission while it runs (docs/gods-eye.md)
 # Whatever comes in has been checked, like a scenario. It goes into a copy of the scenario, so that "again" starts
 # with what the maker wrote. What is taken away stays here without a function, because steps under way may still name it.
 
@@ -3062,6 +3067,11 @@ func live_add(part: String, n: String, entry: Dictionary, sums := {}) -> String:
 ## Takes an entry out of the running mission. Men of a group that is on the field are taken away.
 func live_remove(part: String, n: String) -> String:
 	return live_change({part: {n: null}})
+
+
+## The scenario as it is now: with what the host added, and without what was taken away.
+func scenario() -> Dictionary:
+	return s if _there.is_empty() else _there
 
 
 ## Several at once: {"groups": {"eye_1": {...}}, "events": {"eye_2": null}}. All of them, or none.
@@ -3180,6 +3190,14 @@ func live_events() -> Array:
 	return out
 
 
+## {goal: "waits", "open", "done", "failed" or "gone"}
+func goal_states() -> Dictionary:
+	var out := {}
+	for n in _m.get("goals", {}):
+		out[n] = _m.goals[n].state
+	return out
+
+
 func _is_live(part: String, n: String) -> bool:
 	return _m.live["in"].get(part, {}).has(n)
 
@@ -3262,8 +3280,13 @@ func _live_take(part: String, n: String) -> void:
 
 ## Everything that `setup` worked out from the scenario, once more.
 func _live_ready() -> void:
+	_there = s.duplicate()
+	for part in _m.live.out:
+		_there[part] = s[part].duplicate()
+		for n in _m.live.out[part]:
+			_there[part].erase(n)
 	_lists = _part("lists")
-	_order_of_events = _part("events").keys().filter(func(n): return not _m.live.out.get("events", {}).has(n))
+	_order_of_events = _there.get("events", {}).keys()
 	_sort_by_side()
 	_known.clear()
 	_answers.clear()

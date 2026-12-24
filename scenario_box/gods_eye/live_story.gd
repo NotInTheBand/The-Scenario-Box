@@ -13,8 +13,8 @@ const LIMITS := {"groups": 1000, "men": 100000, "places": 2000, "talks": 1000}
 const MOST_LETTERS := 300
 
 var load_part: Callable
-var battle                       # battle.gd, or what stands in for it: live_engine, live_source, live_lacks, live_parts, live_do
-var new_name := _next_name       # gives a name that nothing has had in this battle: "eye_7"
+var battle                       # battle.gd, or what stands in for it: engine, live_source, live_lacks, live_parts, nudge
+var new_name := _next_name       # gives a name that nothing has had in this battle: "eye_place_7"
 var words := {}                  # words.json
 
 var _engine = null               # the battle that `_raw` belongs to
@@ -45,6 +45,11 @@ func start(load_part_: Callable, battle_, words_: Dictionary, new_name_ := Calla
 	data.setup(words)
 	_mentions = load_part.call("edit/mentions.gd").new()
 	_mentions.setup(words, data)
+
+
+## A new battle, or the same one anew.
+func begin() -> void:
+	_engine = null
 
 
 func missing() -> Array:
@@ -90,23 +95,27 @@ func used_by(part: String, n: String) -> Array:
 
 # --- Actions ------------------------------------------------------------------------------------
 
-func act(action: Dictionary) -> Dictionary:
-	match str(action.get("a", "")):
-		"trigger":
-			return _trigger(action)
-		"place_mark":
-			return _place_mark(action)
-		"run", "stop", "listen":
-			return _steer(action)
-		"do":
-			return _answer(do(action.steps, action.get("with", {})), [], null, _in_words(action.steps))
-		"say":
-			return _say(action)
-	return {"ok": false, "why": "Nobody knows how to do \"%s\"." % str(action.get("a", "")).left(40)}
+func act_run(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+func act_stop(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+func act_listen(action: Dictionary) -> Dictionary:
+	return _steer(action)
+
+
+## `with`: entries that the steps need, such as a talk.
+func act_do(action: Dictionary) -> Dictionary:
+	if not _is_ready():
+		return _no_battle()
+	return _answer(do(action.steps, action.get("with", {})), [], null, _in_words(action.steps))
 
 
 ## `event` as in a scenario, or null to take it away. `with`: entries it needs, such as a talk.
-func _trigger(action: Dictionary) -> Dictionary:
+func act_trigger(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
 	var n: String = action.get("name", "")
@@ -124,7 +133,7 @@ func _trigger(action: Dictionary) -> Dictionary:
 		var why := add_all(parts)
 		return _answer(why, [], [{"a": "trigger", "name": n, "event": had, "with": with}], "\"%s\" taken away" % said)
 	if n == "":
-		n = new_name.call()
+		n = new_name.call("event")
 	var made := _with_places(action.event)
 	var parts: Dictionary = action.get("with", {}).duplicate()
 	if not made[1].is_empty():
@@ -137,13 +146,13 @@ func _trigger(action: Dictionary) -> Dictionary:
 	return _answer(why, [n], [{"a": "trigger", "name": n, "event": had}], "\"%s\" added" % _title("events." + n) if had == null else "\"%s\" changed" % _title("events." + n))
 
 
-func _place_mark(action: Dictionary) -> Dictionary:
+func act_place_mark(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
 	var n: String = action.get("name", "")
 	var had = _raw.get("places", {}).get(n)
 	if n == "":
-		n = new_name.call()
+		n = new_name.call("place")
 	return _answer(add_all({"places": {n: action.get("place")}}), [n], [{"a": "place_mark", "name": n, "place": had}],
 		"Place taken away" if action.get("place") == null else "Place marked" if had == null else "Place changed")
 
@@ -157,11 +166,11 @@ func _steer(action: Dictionary) -> Dictionary:
 	match action.a:
 		"run":
 			var why: String = _engine.live_run(n)
-			battle.live_do()
+			battle.nudge()
 			return _answer(why, [], null, "\"%s\" set off" % said)
 		"stop":
 			var why: String = _engine.live_stop(n)
-			battle.live_do()
+			battle.nudge()
 			return _answer(why, [], [{"a": "listen", "event": n, "on": true}] if on else null, "\"%s\" stopped" % said)
 	return _answer(_engine.live_listen(n, action.on), [], [{"a": "listen", "event": n, "on": not action.on}] if on != action.on else null, "\"%s\" turned %s" % [said, "on" if action.on else "off"])
 
@@ -171,7 +180,7 @@ func _is_on(n: String) -> bool:
 
 
 ## "card": a title across the screen. "line": somebody on the radio, by the name `from`.
-func _say(action: Dictionary) -> Dictionary:
+func act_say(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
 	var text: String = str(action.get("text", "")).strip_edges()
@@ -181,10 +190,12 @@ func _say(action: Dictionary) -> Dictionary:
 		return {"ok": false, "why": "That is too long: %d letters, and %d fit." % [text.length(), MOST_LETTERS]}
 	var to: String = action.get("to", "everyone")
 	var made := saying(text, to, action.get("how", "line"), str(action.get("from", "")), new_name, _raw)
+	if action.has("seconds") and made.steps[0].has("card"):
+		made.steps[0]["for"] = clampf(action.seconds, 1.0, 60.0)
 	return _answer(do(made.steps, made.with), [], null, "Told: %s" % text.left(60))
 
 
-## The steps that say something, and the entries they need. Also for triggers.
+## The steps that say something, and the entries they need. Also for triggers. A line stays as long as it takes to read.
 static func saying(text: String, to: String, how: String, from: String, name_: Callable, raw: Dictionary) -> Dictionary:
 	text = _plain(text)
 	if how == "card":
@@ -196,9 +207,9 @@ static func saying(text: String, to: String, how: String, from: String, name_: C
 			who = n
 	var with := {}
 	if who == "":
-		who = name_.call()
+		who = name_.call("person")
 		with["people"] = {who: {"name": from}}
-	var talk: String = name_.call()
+	var talk: String = name_.call("talk")
 	with["talks"] = {talk: {"kind": "story", "heard_by": to, "lines": [{"who": who, "say": text, "by": "radio"}]}}
 	return {"steps": [{"talk": talk}], "with": with}
 
@@ -247,6 +258,19 @@ func events() -> Dictionary:
 	return out
 
 
+## The goals as they stand: {name: {"text", "state", "side", "by_host"}}. Those that nobody has seen yet are "waits".
+func goals() -> Dictionary:
+	if not _is_ready():
+		return {}
+	var out := {}
+	var states: Dictionary = _engine.goal_states()
+	for n in states:
+		var entry: Dictionary = _raw.get("goals", {}).get(n, {})
+		if not entry.is_empty():
+			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("for", ""), "by_host": n.begins_with("eye_")}
+	return out
+
+
 ## Why a trigger hasn't come true: [{"text", "met", "have", "need"}].
 func why_not(n: String) -> Array:
 	if not _is_ready() or not _raw.get("events", {}).has(n):
@@ -260,7 +284,7 @@ func why_not(n: String) -> Array:
 # --- Checking -----------------------------------------------------------------------------------
 
 func _is_ready() -> bool:
-	var now = battle.live_engine() if battle != null else null
+	var now = battle.engine() if battle != null else null
 	if now == null:
 		return false
 	if not is_same(now, _engine):
@@ -327,7 +351,7 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		why = _engine.live_do(steps, "host", sums)
 	if why == "":
 		_raw = next
-		battle.live_do()
+		battle.nudge()
 	return why
 
 
@@ -374,7 +398,7 @@ func _named(x, made: Dictionary):
 		for n in made:
 			if made[n] == place:
 				return n
-		var n: String = new_name.call()
+		var n: String = new_name.call("place")
 		made[n] = place
 		return n
 	if x is Array:
@@ -433,6 +457,6 @@ func _in_words(steps: Array) -> String:
 	return _tell.event({"do": steps}).then.left(100)
 
 
-func _next_name() -> String:
+func _next_name(kind := "group") -> String:
 	_count += 1
-	return "eye_s%d" % _count
+	return "eye_%s_%d" % [kind, _count]

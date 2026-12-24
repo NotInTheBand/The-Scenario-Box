@@ -20,29 +20,29 @@ class Catcher extends Logger:
 ## Stands in for battle.gd and the game: everybody is there, orders are done at once.
 class Battle:
 	var reader
-	var engine
+	var story
 	var men := {}
 	var parts := []
 	var orders := []
 	var shown := []
 	var lacks := ""
-	func live_engine(): return engine
+	func engine(): return story
 	func live_source() -> Array: return [reader, "bridge"]
 	func live_lacks(_data) -> String: return lacks
 	func live_parts(more: Dictionary) -> void: parts.append(more)
-	func live_do() -> void:
-		for m in engine.for_game():
+	func nudge() -> void:
+		for m in story.for_game():
 			orders.append(m)
-			if m.m != "end": engine.hear({"m": "done", "id": m.id})
-		shown.append_array(engine.for_screens())
+			if m.m != "end": story.hear({"m": "done", "id": m.id})
+		shown.append_array(story.for_screens())
 	func group(n): return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func inside(_n, _p): return 0
 	func side_inside(_n, _p): return 0
 	func person(_n): return "well"
 	func run(seconds: float) -> void:
 		for i in roundi(seconds * 20):
-			engine.tick(0.05)
-			live_do()
+			story.tick(0.05)
+			nudge()
 	func of(kind: String) -> Array: return orders.filter(func(m): return m.m == kind) + shown.filter(func(m): return m.m == kind)
 
 
@@ -86,13 +86,19 @@ func begun() -> Array:
 	var checker = part("format/checker.gd").new()
 	checker.setup(b.reader, part)
 	checker.check()
-	b.engine = part("story/engine.gd").new()
-	b.engine.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
-	b.engine.hear({"m": "placed", "missing": []})
+	b.story = part("story/engine.gd").new()
+	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	b.story.hear({"m": "placed", "missing": []})
 	b.run(1)
 	var story = part("gods_eye/live_story.gd").new()
 	story.start(part, b, words)
 	return [story, b]
+
+
+## What the mode does with an action.
+func act(o: Array, action: Dictionary) -> Dictionary:
+	var actions: GDScript = part("gods_eye/actions.gd")
+	return {"ok": false, "why": actions.wrong(action)} if actions.wrong(action) != "" else o[0].call("act_" + action.a, action)
 
 
 func group(more := {}) -> Dictionary:
@@ -102,7 +108,7 @@ func group(more := {}) -> Dictionary:
 func test_a_trigger_at_a_point() -> void:
 	var o := begun()
 	var event := {"name": "Ambush", "when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"order": "guards", "do": "attack", "place": [40, 50, 25]}]}
-	var did: Dictionary = o[0].act({"a": "trigger", "name": "", "event": event})
+	var did: Dictionary = act(o, {"a": "trigger", "event": event})
 	check(did.ok, str(did))
 	var n: String = did.made[0]
 	same(o[0].scenario().places.values().filter(func(p): return p == {"at": [40, 50], "radius": 25}).size(), 1, "one place for both")
@@ -110,27 +116,27 @@ func test_a_trigger_at_a_point() -> void:
 	check(o[0].events()[n].when.contains("Platoon") or o[0].events()[n].when.contains("platoon"), "a sentence: " + o[0].events()[n].when)
 	same(o[0].events()[n].state, "waiting", "its state")
 	check(o[1].parts.back().places.size() == 1, "the battle hears of the place")
-	var back: Dictionary = o[0].act(did.undo[0])
+	var back: Dictionary = act(o, did.undo[0])
 	check(back.ok, str(back))
 	check(not o[0].events().has(n) and o[0].scenario().places.size() == 4, "undo takes the place along")
-	check(o[0].act(back.undo[0]).ok and o[0].events().has(n) and o[0].scenario().places.size() == 5, "redo brings both back")
+	check(act(o, back.undo[0]).ok and o[0].events().has(n) and o[0].scenario().places.size() == 5, "redo brings both back")
 
 
 func test_mistakes_change_nothing() -> void:
 	var o := begun()
 	var before := JSON.stringify(o[0].scenario())
-	var saved := JSON.stringify(o[1].engine.save())
+	var saved := JSON.stringify(o[1].story.save())
 	for event in [{"when": {"gone": "gards"}, "do": []}, {"when": {"gone": "guards"}, "do": [{"order": "nobody", "do": "stop"}]}, {"do": []}, {"when": {"gone": "guards"}, "do": [{"boom": "bridge"}]},
 			{"when": 5, "do": 5}, {"when": {"after": 5}, "do": [{"wait": "x"}]}, {"when": {"gone": "guards"}, "do": [{"send": "guards"}]}]:
-		var did: Dictionary = o[0].act({"a": "trigger", "name": "", "event": event})
+		var did: Dictionary = act(o, {"a": "trigger", "event": event})
 		check(not did.ok and did.why != "", str(event))
 	for steps in [[{"explode": "nowhere"}], [{"order": "guards", "do": "move"}], [{"set": "x", "to": 1}], [5], [{"card": "a", "wait": "0:05"}]]:
 		check(o[0].do(steps) != "", str(steps))
 	check(o[0].add("groups", "eye_1", {"side": "north", "units": ["rifles"], "at": [0, 0]}) != "", "a side that isn't there")
 	check(o[0].add("groups", "Eye 1", group()) != "", "a bad name")
-	check(o[0].act({"a": "trigger", "name": "x", "event": null}).ok == false, "nothing to take away")
+	check(act(o, {"a": "trigger", "name": "x", "event": null}).ok == false, "nothing to take away")
 	same(JSON.stringify(o[0].scenario()), before, "the scenario")
-	same(JSON.stringify(o[1].engine.save()), saved, "the engine")
+	same(JSON.stringify(o[1].story.save()), saved, "the engine")
 	same(o[1].parts, [], "the battle")
 
 
@@ -152,7 +158,7 @@ func test_a_group_and_its_orders() -> void:
 func test_what_is_used_stays() -> void:
 	var o := begun()
 	o[0].add("groups", "eye_1", group())
-	var did: Dictionary = o[0].act({"a": "trigger", "name": "", "event": {"name": "Help", "when": {"gone": "guards"}, "do": [{"send": "eye_1"}]}})
+	var did: Dictionary = act(o, {"a": "trigger", "event": {"name": "Help", "when": {"gone": "guards"}, "do": [{"send": "eye_1"}]}})
 	check(did.ok, str(did))
 	same(o[0].take_out("groups", "eye_1"), "This is still used by: Help.", "who uses it")
 	same(o[0].add_all({"groups": {"eye_1": null}, "events": {did.made[0]: null}}), "", "both together")
@@ -160,7 +166,7 @@ func test_what_is_used_stays() -> void:
 
 func test_ready_made_steps_of_the_box() -> void:
 	var o := begun()
-	var did: Dictionary = o[0].act({"a": "trigger", "name": "", "event": {"when": {"half": "guards"}, "do": [{"use": "guard_person", "who": "guards", "near": [5, 5]}]}})
+	var did: Dictionary = act(o, {"a": "trigger", "event": {"when": {"half": "guards"}, "do": [{"use": "guard_person", "who": "guards", "near": [5, 5]}]}})
 	check(did.ok, str(did))
 	o[1].men["guards"] = 2
 	o[1].run(1)
@@ -169,21 +175,21 @@ func test_ready_made_steps_of_the_box() -> void:
 
 func test_messages() -> void:
 	var o := begun()
-	check(o[0].act({"a": "say", "text": "Hold on", "to": "west", "from": "Colonel"}).ok, "a line")
+	check(act(o, {"a": "say", "text": "Hold on", "to": "west", "from": "Colonel"}).ok, "a line")
 	o[1].run(4)
 	same(o[1].of("line").map(func(m): return [m.who, m.say, m.to]), [["Colonel", "Hold on", "west"]], "with a name that everybody can read")
-	check(o[0].act({"a": "say", "text": "Again", "from": "Colonel"}).ok, "once more")
+	check(act(o, {"a": "say", "text": "Again", "from": "Colonel"}).ok, "once more")
 	same(o[0].scenario().people.size(), 1, "the same person")
-	check(o[0].act({"a": "say", "text": "@bridge.title", "how": "card"}).ok, "a title")
+	check(act(o, {"a": "say", "text": "@bridge.title", "how": "card"}).ok, "a title")
 	same(o[1].of("card").back().text, " @bridge.title", "isn't looked up")
 	for text in ["", "  ", "x".repeat(500), "a\u202eb"]:
-		check(not o[0].act({"a": "say", "text": text}).ok, "refused: %d letters" % text.length())
-	check(not o[0].act({"a": "say", "text": "x", "to": "north"}).ok, "to nobody")
+		check(not act(o, {"a": "say", "text": text}).ok, "refused: %d letters" % text.length())
+	check(not act(o, {"a": "say", "text": "x", "to": "north"}).ok, "to nobody")
 
 
 func test_steering() -> void:
 	var o := begun()
-	var act := func(a: Dictionary) -> Dictionary: return o[0].act(a)
+	var act := func(a: Dictionary) -> Dictionary: return act(o, a)
 	var did: Dictionary = act.call({"a": "listen", "event": "opening", "on": false})
 	same([did.ok, did.undo], [true, [{"a": "listen", "event": "opening", "on": true}]], "off")
 	same(o[0].events().opening.state, "off", "state")
@@ -200,9 +206,9 @@ func test_a_new_battle_starts_clean() -> void:
 	var o := begun()
 	o[0].add("groups", "eye_1", group())
 	var again := begun()
-	o[1].engine = again[1].engine
+	o[1].story = again[1].story
 	check(not o[0].scenario().groups.has("eye_1"), "nothing is left")
-	o[1].engine = null
+	o[1].story = null
 	same(o[0].do([{"card": "x"}]), "No battle is running.", "none")
 
 
@@ -216,8 +222,8 @@ func test_a_version_that_lacks_something() -> void:
 func test_the_example_is_a_scenario() -> void:
 	var o := begun()
 	o[0].add("groups", "eye_1", group())
-	o[0].act({"a": "trigger", "name": "", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"send": "eye_1"}]}})
-	o[0].act({"a": "say", "text": "Hold on"})
+	act(o, {"a": "trigger", "event": {"when": {"enters": [40, 50, 25], "who": "platoon"}, "do": [{"send": "eye_1"}]}})
+	act(o, {"a": "say", "text": "Hold on"})
 	var reader = o[0]._reader_for(o[0].scenario())
 	reader.words_list = words
 	var checker = part("format/checker.gd").new()

@@ -291,6 +291,14 @@ func follow(_p: Vector2, _wide: float) -> void:
 	pass
 
 
+func see_from(_camera: Vector3, _tall: float, _down := 0.0) -> void:
+	pass
+
+
+func see_as_before() -> void:
+	pass
+
+
 func house_at(p: Vector2) -> Dictionary:
 	var house: Dictionary = scenery.house_at(p) if is_instance_valid(scenery) else {}
 	return {"at": house.at, "size": house.size, "facing": house.get("facing", 0), "kind": house.get("kind", "house"), "floors": house.get("floors", 1)} if not house.is_empty() else {}

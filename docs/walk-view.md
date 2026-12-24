@@ -59,7 +59,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Drag from empty ground | A frame: chooses everything in it |
 | Drag a thing, a point, or the round handle | Move it, bend the line, turn it |
 | R, Shift+R | Turn by 15 degrees, buildings by 90 |
-| Enter, double click, right click, or the first point again | Finish a line |
+| Enter, double click, right click, or the first point again | Finish a line. So does leaving, by a button or by "Play it" |
 | Backspace | Take the last point back |
 
 Clicks on the window's own parts don't reach the map. The middle of the window has to let the mouse through (`MOUSE_FILTER_IGNORE`).

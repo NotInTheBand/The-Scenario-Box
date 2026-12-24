@@ -74,6 +74,13 @@ func _change(fields: Dictionary) -> void:
 	mission.change(_id, fields)
 
 
+func _to_side(some: Array, side: String) -> void:
+	if desk.chosen_locked():
+		desk.tell(say("hint.locked"))
+	else:
+		mission.to_side(some, side)
+
+
 ## The name that people read. Its name in the file stays, because others use that.
 func _name(e: Dictionary, key := "name") -> void:
 	name_field = parts.field(mission.title(_id), func(text: String) -> void:
@@ -246,7 +253,7 @@ func _several() -> void:
 		var sides := {}
 		for id in desk.chosen:
 			sides[mission.side_of(id)] = true
-		_tall(say("one.side"), parts.choice(window.side_choices(), sides.keys()[0] if sides.size() == 1 else null, func(now: String) -> void: desk.set_fields({"side": now}), true))
+		_tall(say("one.side"), parts.choice(window.side_choices(), sides.keys()[0] if sides.size() == 1 else null, func(now: String) -> void: _to_side(desk.chosen, now), true))
 		var waits := {}
 		for id in desk.chosen:
 			waits[mission._yes(mission.entry(id).get("waits"))] = true
@@ -310,7 +317,7 @@ func _group(e: Dictionary) -> void:
 		made.add_child(row)
 	made.add_child(parts.button(say("group.add_unit"), func() -> void: _change({"units": units + ["rifles"]}), "plus"))
 	_tall(say("group.units"), made)
-	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _to_side([_id], now), true))
 	var seats: Array = mission.all_of("seats").keys().filter(func(n: Variant) -> bool: return parts.same(mission.all_of("seats")[n].get("side") if mission.all_of("seats")[n] is Dictionary else null, e.get("side")))
 	var led: Array = [["story", say("led.story")], ["ai", say("led.ai")], ["frozen", say("led.frozen")]]
 	if not seats.is_empty():

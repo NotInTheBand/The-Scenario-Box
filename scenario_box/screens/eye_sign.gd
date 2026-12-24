@@ -149,7 +149,12 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"note":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
-	high = pane.get_combined_minimum_size().y + 10.0
+	# How high texts are is known only once they were laid out.
+	var measure := func() -> void:
+		if pane == _box:
+			high = pane.get_combined_minimum_size().y + 10.0
+	pane.minimum_size_changed.connect(func() -> void: measure.call_deferred())
+	measure.call_deferred()
 
 
 func _answers(into: Control, answers: Array) -> void:

@@ -51,6 +51,8 @@ class Leads extends RefCounted:
 
 class Units extends RefCounted:
 	var seen := false
+	var rides := {}
+	func rides_for(n) -> String: return rides.get(n, "")
 	func kinds() -> Array: return [{"unit": "rifles", "men": 8, "vehicle": false, "off": ""}]
 	func called(n) -> String: return n
 	func is_seen(_at, _side) -> bool: return seen
@@ -367,6 +369,12 @@ func master() -> void:
 	no("battle_change", {"actions": [{"a": "trigger", "event": {"do": [{"if": {}, "then": [{"order": "alpha", "do": "stop"}]}]}}], "why": ""}, "one that orders them about")
 	no("battle_change", {"actions": [{"a": "do", "steps": [{"kill": "west"}]}], "why": ""}, "one that ends them")
 	no("battle_change", {"actions": [{"a": "remove", "who": ["alpha"]}], "why": ""}, "taking them away")
+	mode.units.rides = {"e1": "player", "e2": "ai"}
+	for a in [{"a": "own", "who": ["e1"], "owner": "ai"}, {"a": "order", "who": ["e1"], "do": "stop", "queue": true}, {"a": "do", "steps": [{"order": "e1", "do": "stop"}]}]:
+		no("battle_change", {"actions": [a], "why": ""}, "those who ride in for a player: %s" % a.a)
+	check(yes("battle_look", {}, "looking at them").contains("ON THE WAY TO A PLAYER"), "it's told so")
+	yes("battle_change", {"actions": [{"a": "own", "who": ["e2"], "owner": "ai"}], "why": ""}, "those who ride in for the AI")
+	mode.units.rides = {}
 	yes("battle_fire", {"at": [0, 0], "kind": "explosion"}, "a shell")
 	no("battle_fire", {"at": [0, 0], "kind": "explosion"}, "one after the other")
 

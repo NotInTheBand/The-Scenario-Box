@@ -525,7 +525,7 @@ func _barred(n) -> String:
 	if mode.battle.is_anothers(n):
 		return "Another player leads %s, so leave it to them." % n
 	if is_master() and is_players(n):
-		return "A player leads %s, so leave it to them." % n
+		return ("%s is on the way to a player, so leave it alone." if mode.units.rides_for(n) == "player" else "A player leads %s, so leave it to them.") % n
 	return ""
 
 
@@ -539,9 +539,9 @@ func _who(v) -> String:
 	return ""
 
 
-## Whether a player leads it, or may at any moment.
+## Whether a player leads it, may at any moment, or will once it has ridden in.
 func is_players(n: String) -> bool:
-	return eyes.group(n).get("owner") == "player" or mode.control.about(n).get("players") == true
+	return mode.units.rides_for(n) == "player" or eyes.group(n).get("owner") == "player" or mode.control.about(n).get("players") == true
 
 
 # {"side"} or {"why"}

@@ -245,6 +245,27 @@ func test_the_diary() -> void:
 	same(other.diary(), keep.diary(), "it can be saved")
 
 
+class Mode extends RefCounted:
+	var _actions: GDScript = load(HOME + "gods_eye/actions.gd")
+
+
+# A save is a file. What the host can't have done isn't taken from it, and the rest can still be kept.
+func test_a_damaged_diary() -> void:
+	_host(20.0, {"a": "order", "who": ["platoon"], "do": "move", "at": [5.0, 7.0]}, "Go there")
+	var good: Dictionary = JSON.parse_string(JSON.stringify(keep.save()))
+	var damaged := good.duplicate(true)
+	for change in [{"at": "x"}, {"do": []}, {"who": [["x"]]}, {"a": "trigger", "event": "x"}, {"a": "many", "actions": ["x"]}, {"a": 5}]:
+		var e: Dictionary = good.log[0].duplicate(true)
+		e.action.merge(change, true)
+		e.a = str(e.action.a)
+		damaged.log.push_front(e)
+	keep.mode = Mode.new()
+	keep.load_state(damaged)
+	same(keep.diary().map(func(e): return [e.text, e.get("times", 1)]), [["Go there", 1]], "only what the host can have done is there")
+	keep.mode = null
+	check(_read(_write("start", {}, "Mended")).title == "Mended", "and it can be kept")
+
+
 func test_from_now_on() -> void:
 	_place("eye_1", 100.0, {"units": ["rifles", "mg", "tank:2"], "order": {"do": "attack", "place": "bridge"}})
 	var state := _state()

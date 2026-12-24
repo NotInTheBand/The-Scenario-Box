@@ -211,6 +211,8 @@ func who_leads(n: String) -> String:
 		return "LED BY YOUR PERSON, leave it alone"
 	if mode.battle.is_anothers(n):
 		return "LED BY ANOTHER PLAYER, leave it alone"
+	if c.is_master() and mode.units.rides_for(n) == "player":
+		return "ON THE WAY TO A PLAYER, leave it alone"
 	if mode.control.has_order(n):
 		return "does what you said" if c.led.has(n) else "has an order from above"
 	if c.is_master() and c.is_players(n):

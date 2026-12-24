@@ -17,7 +17,7 @@ In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC comma
 | | Commander | Game master |
 | --- | --- | --- |
 | Sees | Its side, and whom that has noticed | Everything |
-| Leads | The groups of its sides, also the host's own if the host chose that side | Everybody whom no player leads |
+| Leads | The groups of its sides, also the host's own if the host chose that side | Everybody whom no player leads or gets once they have ridden in |
 | Brings in units | If the host lets it, up to a number of men on a side, and never where a player sees them appear | The same |
 | Artillery, explosions | If the host lets it | The same |
 | Triggers, goals, messages, skills | No | Yes |

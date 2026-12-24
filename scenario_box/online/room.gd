@@ -987,7 +987,7 @@ func _advice(v: Dictionary) -> Array:
 			out.append(["together.advice.waiting_one" if waiting == 1 else "together.advice.waiting", {"count": waiting}])
 		if not strangers.is_empty():
 			out.append(["together.advice.no_box", {"names": ", ".join(strangers)}])
-	var unseated: Array = v.people.filter(func(p): return p.seat == "" and p.state in ["ready", "host"]).map(func(p): return p.name)
+	var unseated: Array = v.people.filter(func(p): return p.seat == "" and (p.state == "ready" or p.state == "host" and v.eye.on.is_empty())).map(func(p): return p.name)
 	if not unseated.is_empty() and not v.seats.is_empty():
 		out.append(["together.advice.no_seat", {"names": ", ".join(unseated)}])
 	var standing: Array = _people.keys().filter(func(id): return seat_of(id) != "" and not _is_in_place(id)).map(func(id): return _people[id].name)

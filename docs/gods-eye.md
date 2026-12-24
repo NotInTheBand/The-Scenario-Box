@@ -231,7 +231,13 @@ Only the host's computer runs the mode. As far as we know from reading, the game
 - **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
 - **The closing screen** says for everyone that the host changed the battle.
 
-Nothing goes the other way: a guest can only say `here` and answer a question, and no message leads to `act`. A guest who presses the key reads that only the host can use it.
+Nothing that a guest sends leads to `act`. They can say `here`, answer a question and call the host. A guest who presses the key in a match without the mode reads that only the host can use it.
+
+**Somebody calls the host.** A joined player who agreed presses the key twice, or once and then the button. The host reads who it is, with what they were looking at, and `Go there` moves the view. While the host leads their team, one line says so, and for 30 seconds the key leads straight there. The player reads that the host is having a look.
+
+- `online/gods_eye.gd` takes one call from a player in 20 seconds, whatever their Box sends, and only while everybody agrees. A point that makes no sense is left out. "No more calls" holds for this battle, and that player isn't told.
+- The mode says `called` (`who`, `name`, `role`, `at`, `key`). `others.calls` in the picture has those of the last minute with `ago`, and `others.muted` whom the host doesn't want to hear. The screen says `call_go` (`who`, and `stay` to put it away without going) and `call_mute` (`who`, `on`). `who` is a number for this lobby, never Steam's.
+- `screens/gods_eye/calls.gd` shows them.
 
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 

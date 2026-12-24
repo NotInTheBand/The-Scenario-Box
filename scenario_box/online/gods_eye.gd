@@ -2,20 +2,27 @@ extends RefCounted
 ## Gods Eye View while others are in the battle (docs/gods-eye.md, "With others"). What the host does to units and ground the
 ## game itself brings to everybody. This file adds what the game doesn't know: that the host is in there, who may not be led
 ## by whom, and places that the others don't have in their file. It runs on the host and on guests, and knows neither the game
-## nor Steam. A guest can only listen: nothing they send leads here.
+## nor Steam. A guest can only listen, and call the host. A call is a message and never
+## becomes an action.
 
 const REINS_EVERY := 1.0             # seconds between two lists of who can't be led
 const SAY_AGAIN := 20.0             # seconds before a guest reads once more that somebody isn't theirs to lead
 const LATE := 5.0                    # seconds after which the host reads that somebody gets the story late
 const HEAVY := 250                   # men and vehicles together from which joined players see the battle late
 const MOST_NUMBERS := 2000
+const CALL_EVERY := 20.0             # seconds until the same player can call the host again
+const FAR := 20000.0                 # metres. Nobody looks farther out than that
+const CALL_STAYS := 60.0             # seconds for which a call is shown to the host
 
+signal called(message: Dictionary)   # on the host: a player asks them to look
 signal not_yours                     # on a guest: they chose only units that they can't lead now
 
 var story                            # online/story.gd
 var battle                           # game/battle.gd
 var late_of := Callable()            # (id) -> seconds for which something has been on its way to them
 var name_of := Callable()            # (id) -> name
+var number_of := Callable()          # (id) -> the number that a screen gets instead of Steam's
+var agreed := func() -> bool: return false     # on the host: whether this match has the mode now
 
 var _on := false                     # the host is in there now
 var _used := false
@@ -26,6 +33,9 @@ var _told := {}                      # id -> the last list of units they can't l
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
+var _calls := {}                     # on the host: id -> {"who", "name", "role", "at", "ago"}, only the last one of each
+var _called := {}                    # id -> seconds until they can call again. On a guest there is only 0, for themselves
+var _muted := {}                     # id -> true, for this battle
 
 
 ## A battle begins. `scenario`: as in the file, the same for everybody.
@@ -44,6 +54,9 @@ func end() -> void:
 	_full = {}
 	_said = 0.0
 	_reins = {}
+	_calls = {}
+	_called = {}
+	_muted = {}
 
 
 # --- Host ----------------------------------------------------------------------------------------
@@ -72,6 +85,11 @@ func whole(id: int) -> Array:
 
 ## `here`: id -> seat of everybody in the battle.
 func tick_host(seconds: float, here: Dictionary) -> void:
+	_pass(seconds)
+	for id in _calls.keys():
+		_calls[id].ago += seconds
+		if _calls[id].ago > CALL_STAYS or not here.has(id):
+			_calls.erase(id)
 	for id in _full.keys():
 		if not here.has(id):
 			_full.erase(id)
@@ -135,7 +153,50 @@ func others(units: int) -> Dictionary:
 	for id in here:
 		if late_of.call(id) > LATE or _full.get(id, 0.0) > LATE:
 			late.append(name_of.call(id))
-	return {"here": here.size(), "late": late, "heavy": not here.is_empty() and units > HEAVY}
+	return {"here": here.size(), "late": late, "heavy": not here.is_empty() and units > HEAVY, "calls": _calls.values().map(func(c): return c.duplicate()),
+		"muted": _muted.keys().filter(func(id): return here.has(id)).map(func(id): return {"who": number_of.call(id), "name": name_of.call(id)})}
+
+
+## A player would like the host to look. It is only a message: what to do about it is the host's business.
+func hear_call(id: int, at: Array) -> void:
+	if _muted.has(id) or _called.get(id, 0.0) > 0.0 or not agreed.call():
+		return
+	_called[id] = CALL_EVERY
+	var seat: Dictionary = battle.scenario().get("seats", {}).get(story.present().get(id, ""), {})
+	var one := {"who": number_of.call(id), "name": name_of.call(id), "role": battle.words(str(seat.get("name", ""))), "ago": 0.0}
+	if at.size() == 2 and at.all(func(v): return absf(v) < FAR):
+		one["at"] = [float(at[0]), float(at[1])]
+	_calls[id] = one
+	called.emit({"m": "called"}.merged(one))
+
+
+## The host looks after a call. The player reads that, and it leaves the list. Returns the call, or {}.
+func take_call(who: int) -> Dictionary:
+	for id in _calls:
+		if _calls[id].who == who:
+			var one: Dictionary = _calls[id]
+			_calls.erase(id)
+			story.tell(id, {"m": "eye_heard"})
+			return one
+	return {}
+
+
+## No more calls from this player, or again. They aren't told.
+func mute(who: int, on: bool) -> void:
+	for id in story.present():
+		if number_of.call(id) == who:
+			if on:
+				_muted[id] = true
+				_calls.erase(id)
+			else:
+				_muted.erase(id)
+
+
+func _pass(seconds: float) -> void:
+	for id in _called.keys():
+		_called[id] -= seconds
+		if _called[id] <= 0.0:
+			_called.erase(id)
 
 
 # --- Guest ---------------------------------------------------------------------------------------
@@ -150,6 +211,7 @@ func hear(message: Dictionary) -> bool:
 
 ## Every frame: whoever isn't this player's to lead leaves their selection.
 func tick_guest(seconds: float) -> void:
+	_pass(seconds)
 	_said -= seconds
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return
@@ -158,6 +220,16 @@ func tick_guest(seconds: float) -> void:
 		if reins.keep_off(_reins) == true and _said <= 0.0:
 			_said = SAY_AGAIN
 			not_yours.emit()
+
+
+## Asks the host to look, at [x, z] if that is known. 0 if it went out, otherwise the seconds until it can.
+func call_host(at: Array) -> int:
+	if _called.has(0):
+		return ceili(_called[0])
+	if not story.call_host(at):
+		return 1
+	_called[0] = CALL_EVERY + 1.0       # a little longer than the host counts, so that none is lost
+	return 0
 
 
 ## The units that aren't this player's to lead.

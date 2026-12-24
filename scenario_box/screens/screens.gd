@@ -449,6 +449,8 @@ func show(message: Dictionary) -> bool:
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
 			_eye.show_sign(message.get("on") == true)
+		"eye_heard":
+			tell(look.say("eye_sign.heard", {"host": host_name()}))
 		"end":
 			_eye.hide()
 			_end(message)
@@ -457,6 +459,10 @@ func show(message: Dictionary) -> bool:
 		_:
 			return false
 	return true
+
+
+func host_name() -> String:
+	return _eye.host if _eye != null else ""
 
 
 ## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.

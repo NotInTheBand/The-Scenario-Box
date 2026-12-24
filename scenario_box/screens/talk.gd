@@ -383,6 +383,12 @@ func show_card(text: String, under: String, seconds: float) -> void:
 	look.leave(_card, maxf(seconds, 2.2) - (0.0 if look.calm else 1.0), 1.0)
 
 
+## Takes the title away before its time is over.
+func end_card() -> void:
+	_drop(_card)
+	_card = null
+
+
 ## A short message at the top, for notes and for trouble.
 func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_drop(_notice)

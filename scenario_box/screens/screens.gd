@@ -410,7 +410,11 @@ func show(message: Dictionary) -> bool:
 		return kind == "paused"
 	match kind:
 		"card":
-			_talk.show_card(_words(message.get("text", ""), message.get("with")), _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
+			var card := _words(message.get("text", ""), message.get("with"))
+			if _talk.covered:                      # its dark band would hide the battle from the host
+				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
+			else:
+				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
 			_talk.show_line(line)
@@ -835,3 +839,5 @@ func cover_goals(yes: bool) -> void:
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes
 		_talk._show_boxes()
+		if yes:
+			_talk.end_card()

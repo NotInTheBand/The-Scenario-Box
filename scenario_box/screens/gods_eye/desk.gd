@@ -80,8 +80,6 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
-	if message.m == "close" and _first != null and _first.nearly():
-		_first.done.emit()
 	panel.say_on(message, self)
 
 
@@ -285,6 +283,12 @@ func hide_panels(yes: bool) -> void:
 	_room_for_first()
 
 
+## The host goes back to their team. Whoever has done all first steps doesn't need them again.
+func leave() -> void:
+	if _first != null and _first.nearly():
+		_first.done.emit()
+
+
 func show_help() -> void:
 	if _help != null:
 		_help.queue_free()
@@ -300,6 +304,7 @@ func _show_first() -> void:
 	_first = _scripts.help.First.new()
 	_first.kit = kit
 	_first.hand = hand
+	_first.where = panel.where
 	_first.done.connect(func() -> void:
 		_first.queue_free()
 		_first = null
@@ -318,7 +323,9 @@ func _show_first() -> void:
 # The first steps make way for the chosen ones, and come back when there is room.
 func _room_for_first() -> void:
 	if _first != null:
-		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
+		var room: float = size.y - GAP * 2.0 - chosen.lowest()
+		_first.small = room <= maxf(_first.high, 1.0)
+		_first.visible = room > _first.get_combined_minimum_size().y
 	if _corner != null:
 		_corner.visible = _first == null and not _hidden and chosen.lowest() < size.y - GAP * 2.0 - _corner.size.y
 

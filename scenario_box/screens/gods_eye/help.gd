@@ -53,9 +53,19 @@ class First extends PanelContainer:
 
 	var kit: RefCounted
 	var hand: RefCounted
+	var where: Callable                 # where the camera is, or {}
 	var _did := {}
 	var _from = null
 	var _rows: VBoxContainer
+	var _head: Control
+	var _shut: Button
+	var high := 0.0                     # with all steps, as last laid out
+	## Where there is little room: only the next step.
+	var small := false:
+		set(value):
+			if value != small:
+				small = value
+				_trim()
 
 	func _ready() -> void:
 		var look: RefCounted = kit.look
@@ -67,6 +77,7 @@ class First extends PanelContainer:
 		sheet.add_child(all)
 		var head: HBoxContainer = look.row(24)
 		all.add_child(head)
+		_head = head
 		var title: Label = look.paragraph(look.say("eye.first.title"), 2, 16, look.INK, 660)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -75,6 +86,7 @@ class First extends PanelContainer:
 		shut.set_meta("id", "first.close")
 		shut.pressed.connect(func() -> void: done.emit())
 		head.add_child(shut)
+		_shut = shut
 		_rows = look.column(6)
 		all.add_child(_rows)
 		hand.said.connect(_heard)
@@ -85,11 +97,14 @@ class First extends PanelContainer:
 			_tick(message.action.a)
 
 	func fill() -> void:
-		var at = hand.pointed.get("at")
+		if not small:
+			high = get_combined_minimum_size().y
+		# Only flying counts, not the mouse going across the ground.
+		var at = where.call().get("at")
 		if at is Array and at.size() == 2:
 			if _from == null:
 				_from = Vector2(at[0], at[1])
-			elif _from.distance_to(Vector2(at[0], at[1])) > 40.0:
+			elif _from.distance_to(Vector2(at[0], at[1])) > 25.0:
 				_tick("look")
 
 	# Everything but the way back, which takes this screen with it.
@@ -106,6 +121,8 @@ class First extends PanelContainer:
 
 	func _build() -> void:
 		var look: RefCounted = kit.look
+		if _shut.get_parent() != _head:
+			_shut.reparent(_head, false)
 		kit.clear(_rows)
 		for step in STEPS:
 			var row: HBoxContainer = look.row(10)
@@ -116,3 +133,18 @@ class First extends PanelContainer:
 			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(words)
 			_rows.add_child(row)
+		_trim()
+
+	func _trim() -> void:
+		if _rows == null:
+			return
+		_head.visible = not small
+		var next := -1
+		for i in STEPS.size():
+			if next < 0 and not _did.has(STEPS[i]):
+				next = i
+			_rows.get_child(i).visible = not small or i == next
+		var beside: Control = _rows.get_child(next) if small and next >= 0 else _head
+		if _shut.get_parent() != beside:
+			_shut.reparent(beside, false)
+		offset_top = offset_bottom          # as low as it can be, growing upwards

@@ -155,6 +155,7 @@ func _show_desk(on: bool) -> void:
 	else:
 		# What was held for the 3D view isn't meant for a click after coming back.
 		hand.take({})
+		desk.leave()
 		remove_child(desk)
 		desk.queue_free()
 		desk = null

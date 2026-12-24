@@ -446,6 +446,13 @@ func _question() -> void:
 	panel.desk._show_first()
 	await _wait(0.1)
 	_check("the first steps cover no words of the story", not screens._talk._notice.get_global_rect().intersects(panel.desk._first.get_global_rect()))
+	screens.show({"m": "card", "text": "Two Sides", "under": "", "seconds": 6.0})
+	screens.cover_goals(true)
+	await _wait(0.1)
+	_check("a title card makes room", screens._talk._card == null)
+	screens.show({"m": "card", "text": "Two Sides", "seconds": 6.0})
+	await _wait(0.1)
+	_check("one that comes later is only a line", screens._talk._notice != null and screens._talk._notice.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "The players read: Two Sides") and screens._talk._card == null)
 	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
 	await _shot("12-question")
 	var answers := []

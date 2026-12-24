@@ -11,6 +11,7 @@ const BACK := 0.35
 const CLICK := 5.0               # pixels the mouse may move in a click
 const ASK := 0.1                 # seconds between two looks at what is under the pointer
 const HERE := 0.06               # seconds between two looks at where everybody is, for the signs
+const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
 const CHOSEN := Color(1.0, 0.78, 0.25)
 const OVER := Color(1.0, 1.0, 1.0, 0.8)
@@ -59,6 +60,8 @@ var _fits := {}                  # what the units part says about the spot
 var _was_usec := 0
 var _here := {}                  # group -> [its men and vehicles, their middle], as of a moment ago
 var _here_old := 0.0
+var _fell := {}                  # group -> how many it had lost at the last look
+var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
 var _ghosts: Node3D
@@ -167,6 +170,8 @@ func open() -> String:
 	_inside = true
 	_asked = 0.0
 	_was_usec = Time.get_ticks_usec()
+	_fell = {}
+	_hit = {}
 	_look_who_is_here()
 	_sleep(false)
 	return ""
@@ -271,6 +276,11 @@ func where() -> Dictionary:
 	if hit == Vector3.INF:
 		hit = camera.global_position
 	return {"at": _data(mode.field.flat(hit)), "facing": roundi(_land.map_data.degrees(mode.field.flat(way))), "from": _data(mode.field.flat(camera.global_position))}
+
+
+## Where our signs lie on the screen, for others that want to make way.
+func signs_there() -> Array:
+	return _tags.taken if _open and _tags != null else []
 
 
 func hear(message: Dictionary) -> void:
@@ -467,8 +477,11 @@ func _look_who_is_here() -> void:
 		var g: Dictionary = mode.battle.group_of(n)
 		var units := []
 		var men := 0
+		var alive := 0               # also those who sit in a vehicle
 		var at := Vector3.ZERO
 		for u in g.get("men", []):
+			if is_instance_valid(u) and not u.dead:
+				alive += 1
 			if is_instance_valid(u) and not u.dead and not is_instance_valid(u.carrier) and not u.is_queued_for_deletion():
 				units.append(u)
 				at += u.global_position
@@ -476,9 +489,15 @@ func _look_who_is_here() -> void:
 		for v in g.get("vehicles", []):
 			if is_instance_valid(v) and not v.dead and not v.is_queued_for_deletion():
 				units.append(v)
+				alive += 1
 				at += v.global_position
+		# Whom the host takes away is taken off what it began with as well, so that isn't a loss.
+		var began := int(g.get("men_at_start", 0)) + int(g.get("vehicles_at_start", 0))
+		if began - alive > _fell.get(n, began - alive):
+			_hit[n] = Time.get_ticks_msec()
+		_fell[n] = began - alive
 		if not units.is_empty():
-			_here[n] = {"units": units, "men": men, "at": at / units.size()}
+			_here[n] = {"units": units, "men": men, "at": at / units.size(), "left": clampf(float(alive) / began, 0.0, 1.0) if began > 0 else 1.0}
 
 
 ## The men and vehicles behind names, dead ones left out.
@@ -740,7 +759,8 @@ func _draw() -> void:
 		for u in ([_over.node] if _over.has("node") and _group_of(_over.node) == "" else _things([_over.who]) if _over.get("who", "") != "" else []):
 			if is_instance_valid(u):
 				rings.append([u.global_position, _wide(u), OVER])
-	for n in _chosen:
+	# Also of the group under the pointer, so that one look at an enemy tells where it is going.
+	for n in _chosen + ([_over.who] if _over.get("who", "") != "" and not _over.who in _chosen else []):
 		if _picture.get("groups", {}).has(n):
 			_way_of(_picture.groups[n])
 	if _drag.get("what", "") == "move" and _drag.moved and not chosen.is_empty():
@@ -903,7 +923,7 @@ func _signs() -> Array:
 		var men: int = _here[n].men
 		var at: Vector3 = _here[n].at + Vector3.UP * 2.2
 		out.append({"id": n, "at": at, "below": str(men) if men > 0 else "", "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"text": title if title != "" else _title(list),
+			"left": _here[n].left, "hit": Time.get_ticks_msec() - _hit.get(n, -HIT) < HIT, "text": title if title != "" else _title(list),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
 

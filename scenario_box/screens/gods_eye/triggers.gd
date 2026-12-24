@@ -19,6 +19,8 @@ const UNITS := {"group": false, "groups": false, "group_or_side": true, "who": t
 const NAMED := {"person": "people", "talk": "talks", "value": "values", "event": "events", "goal": "goals", "seat": "seats"}
 ## What a few clicks can't make: steps inside of steps, sums, and what needs an editor.
 const NOT_HERE := ["steps", "condition", "conditions", "sum", "name", "path", "stage", "post", "own_step", "places", "anything", "yes_no"]
+const NUMBERS_ONLY := ["show", "hide", "add", "ran_out"]
+const NOT_ALONE := ["pick", "nearest"]        # they only find a group for the steps that follow
 
 var kit: RefCounted
 var hand: RefCounted
@@ -281,7 +283,7 @@ func _kind_of_spot(spot: String) -> String:
 
 func _fill_blank(value, stay := false) -> void:
 	var spot := _spot
-	_entry()[spot.get_slice(".", spot.get_slice_count(".") - 1)] = value
+	_entry()[spot.get_slice(".", spot.get_slice_count(".") - 1)] = [value] if _spot_kind == "groups" and value is String else value
 	if spot.ends_with(".do"):                  # only "stop" needs no place
 		if value == "stop":
 			_entry().erase("place")
@@ -470,7 +472,7 @@ func _offer(to: VBoxContainer, part: String, about: Dictionary, usual: Array, ma
 	var under := {}
 	for word in tell.about_all(words):
 		var told: Dictionary = tell.about(word, words)
-		if told.get("soon", false) or not told.has("menu") or not told.has("takes") or tell.needed(word, words).any(func(f: String) -> bool: return tell.fields(word, words)[f] in NOT_HERE) or told.has("one_of") and not "at_most" in told.one_of:
+		if word in NOT_ALONE or not _has_what_it_needs(word) or told.get("soon", false) or not told.has("menu") or not told.has("takes") or tell.needed(word, words).any(func(f: String) -> bool: return tell.fields(word, words)[f] in NOT_HERE) or told.has("one_of") and not "at_most" in told.one_of:
 			continue
 		under.get_or_add(str(told.get("under", "")), []).append(word)
 	for title in under:
@@ -584,6 +586,8 @@ func _fill_options(to: VBoxContainer) -> void:
 	var now = _value()
 	if kind == "place":
 		return _place_options(to, now)
+	if _spot.ends_with(".send"):
+		return _waiting_options(to, now)
 	if UNITS.has(kind):
 		return _unit_options(to, now, UNITS[kind])
 	if kind == "units":
@@ -617,14 +621,40 @@ func _fill_options(to: VBoxContainer) -> void:
 		to.add_child(_choices(of.slice(0, MOST), now, _fill_blank))
 		to.add_child(_press_button(look.say("eye.trigger.name_one"), look.say("eye.trigger.name_one.tip"), "name_one", func() -> void: _names_one = true))
 		return
+	elif kind == "music":
+		of = [["none", look.say("eye.trigger.silence")]] + _of_the_scenario("music").keys().map(func(n: String) -> Array: return [n, n.replace("_", " ")])
 	elif NAMED.has(kind) and story != null:
-		of = story.scenario().get(NAMED[kind], {}).keys().map(func(n: String) -> Array: return [n, _name_of(kind, n)])
+		var all := _of_the_scenario(NAMED[kind])
+		# Only numbers can be shown and added to.
+		var numbers: bool = kind == "value" and NUMBERS_ONLY.any(func(w: String) -> bool: return _spot.ends_with("." + w))
+		of = all.keys().filter(func(n: String) -> bool: return not numbers or all[n].get("type") == "number").map(func(n: String) -> Array: return [n, _name_of(kind, n)])
 	elif kit.words_list.get(kind + "s") is Dictionary:
 		of = kit.words_list[kind + "s"].keys().map(func(n: String) -> Array: return [n, n.replace("_", " ")])
 	if of.is_empty():
 		to.add_child(look.paragraph(look.say("eye.trigger.none_there"), 3, 13, look.WARN))
 		return
 	to.add_child(_choices(of.slice(0, MOST), now, _fill_blank))
+
+
+# Music, and numbers that are counted, have to be in the scenario.
+func _has_what_it_needs(word: String) -> bool:
+	if word == "music":
+		return not _of_the_scenario("music").is_empty()
+	return not word in NUMBERS_ONLY or _of_the_scenario("values").values().any(func(v) -> bool: return v is Dictionary and v.get("type") == "number")
+
+
+func _of_the_scenario(part: String) -> Dictionary:
+	var all = story.scenario().get(part, {}) if story != null else {}
+	return all if all is Dictionary else {}
+
+
+# Units that the maker has planned, and that haven't come yet.
+func _waiting_options(to: VBoxContainer, now) -> void:
+	var there: Dictionary = story.waiting_groups() if story != null else {}
+	if there.is_empty():
+		to.add_child(look.paragraph(look.say("eye.trigger.nobody_waits"), 4, 13, look.WARN))
+		return
+	to.add_child(_choices(there.keys().slice(0, MOST).map(func(n: String) -> Array: return [n, there[n]]), now, _fill_blank))
 
 
 # Those of the story who stand on the field. A voice on the radio can't fall.

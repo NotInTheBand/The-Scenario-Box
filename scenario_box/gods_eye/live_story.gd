@@ -95,6 +95,16 @@ func events_of_the_scenario() -> Dictionary:
 	return _raw.get("events", {}) if _is_ready() else {}
 
 
+## Those that a step can still send in: {name: what people read for it}.
+func waiting_groups() -> Dictionary:
+	var out := {}
+	if _is_ready():
+		for n in _raw.get("groups", {}):
+			if _raw.groups[n].get("waits", false) == true and _engine.is_waiting("groups", n):
+				out[n] = _called("group", n)
+	return out
+
+
 ## Everybody in the story, also those who belong to the whole pack: {name: {"name", "here"}}. `here`: a man on the field.
 func people() -> Dictionary:
 	var out := {}

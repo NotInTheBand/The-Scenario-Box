@@ -190,14 +190,10 @@ func _mission() -> void:
 	_all.add_child(look.paragraph(say("mission.counts", {"men": men, "most_men": int(limits.get("men", 600)), "groups": mission.all_of("groups").size(), "most_groups": int(limits.get("groups", 200))}), 3, 13, look.SOFT))
 	_all.add_child(look.gap(4))
 	_heading(say("share.title"))
-	var saved: bool = window.files.is_mine()
-	_all.add_child(look.paragraph(say("share.about" if saved else "share.save_first"), 6, 13, look.SOFT))
-	if saved:
-		# Copied, not opened: nothing in the Box starts a program, and mod checks ask players about calls that can.
-		_all.add_child(parts.button(say("share.folder"), func() -> void:
-			var path := ProjectSettings.globalize_path(window.files.folder)
-			DisplayServer.clipboard_set(path.replace("/", "\\") if OS.get_name() == "Windows" else path)
-			desk.tell(say("share.copied"))))
+	_all.add_child(look.paragraph(say("share.about"), 6, 13, look.SOFT))
+	_all.add_child(parts.button(say("share.open"), window.share_it))
+	if window.files.is_mine():
+		_all.add_child(parts.button(say("share.folder"), func() -> void: window.share.copy_path(window.files.folder)))
 	_all.add_child(look.gap(4))
 	if window.first_steps.hidden or window.played:
 		_all.add_child(parts.button(say("next.show"), window.first_steps.hide.bind(false)))

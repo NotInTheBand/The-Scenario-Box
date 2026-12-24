@@ -82,6 +82,7 @@ var begin: RefCounted
 var guided: RefCounted
 ## The maker's guide (F1).
 var handbook: RefCounted
+var share: RefCounted           # share.gd, which makes the file for others
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -2401,6 +2402,11 @@ func _close_over() -> void:
 	_drop_empty()
 	_close_picker()
 	_close_menu()
+
+
+## Makes the file for others, once everything is saved.
+func share_it() -> void:
+	share.open()
 
 
 func _rename_scenario() -> void:

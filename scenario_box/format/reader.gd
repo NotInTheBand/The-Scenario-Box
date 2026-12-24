@@ -4,6 +4,7 @@ extends RefCounted
 
 const DATA := ["json", "ogg", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
+const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_FOUND := 500
@@ -428,7 +429,7 @@ func _list(inside: String, deep: int) -> void:
 			return
 		if dir.is_link(n):
 			say("error", path, "", "A pack may not hold links to other places.")
-		elif kind in PLAIN or n == "LICENSE":
+		elif kind in PLAIN or n == "LICENSE" or n.to_lower() in LEFTOVERS or n.begins_with("._"):
 			continue
 		elif not kind in DATA:
 			say("error", path, "", "A scenario pack holds only data: .json, .ogg and .png. This kind of file isn't allowed.")

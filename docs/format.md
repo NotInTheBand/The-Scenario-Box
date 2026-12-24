@@ -20,6 +20,10 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 
 A pack that is copied into the `mods` folder while the game runs is meant to show up the next time the Scenarios page opens, and a changed one plays with its changes from its next start (not tried in the real game yet). A mod that a pack needs has to be running already.
 
+### Sharing it as a download
+
+The editor's **Share it** makes a .zip of it, which players add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
+
 ### Sending it to joining players
 
 A player who joins without the scenario is to get it from the host ([sending.md](sending.md), not in use yet). So everything a mission needs has to be inside these files.

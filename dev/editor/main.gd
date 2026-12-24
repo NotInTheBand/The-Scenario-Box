@@ -28,6 +28,7 @@ func _ready() -> void:
 	at = OS.get_cache_dir().path_join("scenario-box-editor-tries-%d" % OS.get_process_id())
 	var words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	var list = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json")))
+	list["box_version"] = "0.1.0"
 	if options.has("soon"):
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
@@ -86,7 +87,7 @@ func _take_off_soon(value: Variant) -> void:
 
 
 func _end(code: int) -> void:
-	for folder in ["mine", "kept", "pieces", "strange", "assistant"]:
+	for folder in ["mine", "kept", "pieces", "strange", "assistant", "shared"]:
 		_empty(at.path_join(folder))
 	DirAccess.remove_absolute(at)
 	get_tree().quit(code)

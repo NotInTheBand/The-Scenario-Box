@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _wait(0.3)
 	await _menu_and_page()
 	await _from_others()
+	await _adding()
 	await _battle()
 	await _sounds()
 	await _signs()
@@ -689,6 +690,82 @@ func _from_others() -> void:
 	await _wait(0.1)
 	_check("then its neighbour is chosen", screens._page._chosen == 4 and _shows(words["received.goes_soon"]))
 	screens.close_page()
+
+
+# Adding a scenario from a file, and what the page shows of it afterwards.
+func _adding() -> void:
+	_backdrop("page")
+	var ours := _entries().slice(0, 4)
+	screens.show_page(ours)
+	said.clear()
+	await _press("page.add")
+	_check("the button asks for the sheet", said == [{m = "add_ask"}])
+	screens.show_add(["C:/mods/ford-0.1.zip"])
+	await _shot("18-add")
+	_check("what lies in the mods folder is offered first", _add_button("add.take_waiting").has_focus())
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("and looked at with one key", said == [{m = "add_look", paths = ["C:/mods/ford-0.1.zip"]}])
+	var pack := {id = "ford", name = "The Ford", author = "Ann", version = "1.1", titles = ["The Ford", "The Way Back"], problems = [], newer_box = "", lacks = ["winter"], change = "newer",
+		had = {version = "1.0", author = "Ann", place = "added"}, news = [{version = "1.1", text = "A second mission, and more time for the first one."}]}
+	screens.show_add([], {packs = [pack], wrong = []})
+	await _shot("19-add-update")
+	said.clear()
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_check("Enter updates, and only once", said == [{m = "add", chosen = [[0, false]]}])
+	pack.merge({change = "other", had = {version = "2.0", author = "Bob", place = "added"}, news = [], lacks = [], newer_box = "0.9", problems = ["x"]}, true)
+	screens.show_add([], {packs = [pack], wrong = []})
+	await _shot("20-add-another-maker")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("of two makers both are kept", said == [{m = "add", chosen = [[0, true]]}])
+	pack.merge({change = "older", had = {version = "2.0", author = "Ann", place = "added"}, newer_box = "", problems = []}, true)
+	screens.show_add([], {packs = [pack], wrong = []})
+	_check("an older one isn't the usual answer", _add_button("add.older") != null and _add_button("add.keep") != null)
+	pack.had.place = "mods"
+	screens.show_add([], {packs = [pack], wrong = []})
+	_check("and can't take the place of one in the mods folder", _add_button("add.older") == null)
+	var many := range(9).map(func(i: int) -> Dictionary: return pack.merged({name = "Mission %d [b]x[/b] " % i + "long ".repeat(30), author = "A\u202enn" + "n".repeat(80), change = ["new", "same", "older"][i % 3]}, true))
+	screens.show_add([], {packs = many, wrong = range(6).map(func(i: int) -> Dictionary: return {file = "holiday%d.zip" % i, why = "code", with = {file = "main.gd"}})})
+	await _shot("21-add-many")
+	_check("its buttons stay on the screen", screens._add._main.get_global_rect().end.y < get_viewport().get_visible_rect().size.y)
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("of several the new ones are added", said == [{m = "add", chosen = [[0, false], [3, false], [6, false]]}])
+	screens.show_add([], {packs = [], wrong = [{file = "winter.zip", why = "a_mod", with = {}}]})
+	await _shot("22-add-nothing")
+	for why in ["unreadable", "no_zip", "other_archive", "damaged", "locked", "links", "names", "method", "too_large", "too_many", "twice", "a_mod", "zip_in_zip", "no_scenario", "code", "file_name", "file_large", "no_id", "ours", "disk"]:
+		_check("there are words for \"%s\"" % why, words.has("add.why." + why))
+	await _key(KEY_ESCAPE)
+	_check("Esc closes the sheet and not the page", screens._add == null and screens.page_is_open())
+	var one := {pack = "user://scenario_box/added/ford", scenario = "ford", group = "The Ford", title = "The Ford", minutes = 12, players = [1, 3], about = "Three platoons, one shallow river.", plan = {id = "ford"},
+		version = "1.1", by = "Ann", page = 57, added = {before = "1.0"}}
+	screens.show_page(ours + [one])
+	screens.choose(one.pack, "ford")
+	screens.tell_page({text = "\"The Ford\" is version 1.1 now."})
+	await _shot("23-added")
+	_check("the foot stays in the window", _button("page.back").get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
+	said.clear()
+	await _wait(0.1)
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words["added.back"].format({version = "1.0"}).to_upper():
+			b.pressed.emit()
+	_check("going back is passed on", said == [{m = "go_back", pack = one.pack}])
+	said.clear()
+	await _press("added.remove")
+	await _shot("24-remove-asked")
+	_check("removing asks first", said.is_empty() and _shows(words["added.sure"]))
+	await _press("added.yes")
+	_check("then it is passed on", said == [{m = "remove_pack", pack = one.pack}])
+	screens.close_page()
+
+
+func _add_button(key: String) -> Button:
+	for b in screens._add.find_children("*", "Button", true, false):
+		if b.get_meta("id", "") == key:
+			return b
+	return null
 
 
 func _button(key: String) -> Button:

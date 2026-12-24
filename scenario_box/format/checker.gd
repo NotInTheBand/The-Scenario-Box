@@ -70,6 +70,7 @@ var _ready_made := false    # whether the steps being read come with the Box
 var _turned := false        # inside of a "not"
 var _asked_again := false   # whether this condition is asked many times, so that dice in it would be thrown each time
 var _script                 # script.gd, which reads the sums
+var _versions               # share/versions.gd
 var _sums := {}             # sums that were read
 var _it := false            # whether "$it" means something here
 var _hidden := RegEx.create_from_string("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]")
@@ -90,6 +91,7 @@ func setup(reader, load_part: Callable) -> void:
 	_maps.setup(_map_data)
 	_script = load_part.call("format/script.gd").new()
 	_script.setup(w)
+	_versions = load_part.call("share/versions.gd")
 	_pieces = load_part.call("format/pieces.gd").new()
 	_pieces.setup(reader, _maps, null)
 
@@ -103,15 +105,18 @@ func check() -> bool:
 	r.sums = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes"])
 	if r.pack.has("sending"):
 		_known("sending", r.pack.sending, _as_set(["yes", "no"]), "answer")
+	_sharing()
 	if r.files.has("mod.json"):
 		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8())
 		var needs = mod.get("depends", []) if mod is Dictionary else []
+		_file = "mod.json"
 		if not needs is Array or not "scenario_box" in needs:
-			_file = "mod.json"
 			_say("warning", "depends", "It should say \"depends\": [\"scenario_box\"], so that players without the Box are told what is missing.")
+		if mod is Dictionary and mod.has("version") and not _versions.is_good(mod.version):
+			_say("warning", "version", "This should be numbers with dots, such as \"1.0\" or \"0.2.1\". Nobody can tell otherwise which of two versions is newer.")
 	else:
 		_file = "mod.json"
 		_say("warning", "", "This file is missing. Without it, the folder isn't found as a mod.")
@@ -2353,6 +2358,32 @@ func _format(data: Dictionary) -> void:
 		_say("error", "format", "This has to be \"format\": 1.")
 	elif f > 1:
 		_say("error", "format", "This file needs a newer Scenario Box.")
+
+
+# What only matters to those who share a pack or get it: the version of the Box it was made with, pages on Nexus Mods, and what is new.
+func _sharing() -> void:
+	if r.pack.has("needs_box") and not _versions.is_good(r.pack.needs_box):
+		_say("warning", "needs_box", "This should be the version of The Scenario Box it was made with, such as \"0.1\".")
+	var pages := _dict(r.pack, "pages", "pages")
+	for id in pages:
+		if not _is_whole(pages[id]) or pages[id] < 1 or pages[id] > 9999999:
+			_say("warning", "pages." + str(id), "This should be the number at the end of the mod's address on Nexus Mods.")
+	var changes := _dict(r.pack, "changes", "changes")
+	if changes.size() > 200:
+		_say("warning", "changes", "There are %d entries, and players only see those of 200." % changes.size())
+	for version in changes.keys().slice(0, 200):
+		if not _versions.is_good(version):
+			_say("warning", "changes." + str(version), "Each entry is called like the version, such as \"1.1\".")
+		# Never a reason not to play it.
+		var text = changes[version]
+		if not text is String or text == "":
+			_say("warning", "changes." + str(version), "Text is missing here.")
+		elif text.begins_with("@"):
+			_used[text.substr(1)] = true
+			if not r.texts.get(r.language, {}).has(text.substr(1)):
+				_say("warning", "changes." + str(version), "The text %s is not in text/%s.json." % [text.left(60), r.language])
+		elif text.length() > r.limit("text_letters", 600):
+			_say("warning", "changes." + str(version), "This text has %d letters, and players only see the first %d." % [text.length(), r.limit("text_letters", 600)])
 
 
 func _too_many(part: String) -> bool:

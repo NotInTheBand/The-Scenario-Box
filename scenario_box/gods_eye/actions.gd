@@ -17,7 +17,7 @@ const LIST := {
 	"heal": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"remove": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
-	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name"}},
+	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name", "again": "bool?"}},
 	"change": {"part": "units", "may": "units", "with": {"who": "who", "skill": "name?", "safe": "bool?", "ammo": "bool?", "name": "text?"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},

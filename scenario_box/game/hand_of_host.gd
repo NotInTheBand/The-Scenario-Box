@@ -212,6 +212,11 @@ func what_is_left(units: Array, people: Dictionary, type_name: Callable) -> Dict
 		var one := {"number": number(u), "health": snappedf(maxf(0.2, health(u)), 0.01), "at": [snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1)], "facing": roundi(facing(u)) % 360}
 		if type_name.call(u) != "":
 			one["type"] = type_name.call(u)
+		var skill: String = types.skill_of(u)
+		if skill != "":
+			one["skill"] = skill
+		if is_safe(u):
+			one["safe"] = true
 		if field.is_man(u):
 			one["kind"] = u.cls.kind
 			one["squad"] = squads.find(u.brain.squad) if is_instance_valid(u.brain) else -1
@@ -257,6 +262,10 @@ func bring_back(was: Dictionary, team: int, types_by_name: Dictionary) -> Array:
 		places[x[0]] = [_point(x[1]), float(x[1].facing)]
 	put(places)
 	for x in out:
+		if x[1].has("skill") and x[1].skill != types.skill_of(x[0]) and types.skill_of(x[0]) != "":
+			types.set_skill(x[0], x[1].skill)
+		if x[1].get("safe", false):
+			field.protect(x[0], true)
 		x[0].hp *= clampf(float(x[1].health), 0.05, 1.0)
 		if x[1].has("number"):
 			_again[x[1].number] = number(x[0])

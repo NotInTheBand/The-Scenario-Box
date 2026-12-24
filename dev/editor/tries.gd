@@ -1452,11 +1452,21 @@ var sheet: Control:
 	get: return w._mission_sheet
 
 
+## Clicks a blank once it lies still. A busy computer lays the sentences out later, and the click would go beside it.
 func _chip(spot: String) -> bool:
-	var chip: Variant = sheet._find_chip(sheet.now(), spot)
-	if chip == null:
+	var at := Rect2()
+	var still := 0
+	for i in 120:
+		var chip: Variant = sheet._find_chip(sheet.now(), spot)
+		var now: Rect2 = chip.get_global_rect() if chip != null else Rect2()
+		still = still + 1 if now.has_area() and now == at else 0
+		at = now
+		if still == 3:
+			break
+		await t.get_tree().process_frame
+	if still < 3:
 		return false
-	await t.click(chip.get_global_rect().get_center())
+	await t.click(at.get_center())
 	await t._wait(0.05)
 	return true
 

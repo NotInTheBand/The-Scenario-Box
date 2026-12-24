@@ -1,6 +1,6 @@
 # The walk view
 
-The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera, `marks.gd` draws outlines and handles, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
+The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera (looking flat over the ground, it lets the far ground fade into the game's background colour), `marks.gd` draws outlines and handles, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
 
 **It has only run in a stand-in for the game so far.** See "Not tried yet" at the end.
 

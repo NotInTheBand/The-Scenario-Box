@@ -56,12 +56,13 @@ func _second_half() -> void:
 	await _writing_a_script()
 	await _parts_of_a_trigger()
 	await _side_by_side()
-	await _beginnings()
-	await _guided()
-	await _handbook()
 	await _roles()
 	await _unit_types()
 	await _posts_and_orders()
+	# These begin other missions, so nothing that counts on this one comes after them.
+	await _beginnings()
+	await _guided()
+	await _handbook()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.

@@ -120,7 +120,7 @@ What to know before changing them:
 - An attack from far away goes through `_advance` in `field.gd`, and storms once it is close. An order to walk isn't enough: with it men stop at the first enemy they meet (seen in the real game, December 2026). Our own order carries a mark, so that `reins.gd` doesn't take it for a player's word.
 - Whoever holds a place mans the guns there (`_gunners` in `battle.gd`), unless they lie in wait. `leave_guns` lets go of them with the next order.
 - Frozen men are stopped in the middle of a step, and `watch.gd` lets them notice nobody.
-- The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
+- The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done. Every order has to end some time, too, or a mission waits for ever: `_ask_if_stuck` counts from `gained`, when they last came nearer, also in a fight.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards.

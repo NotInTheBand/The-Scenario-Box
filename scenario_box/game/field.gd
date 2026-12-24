@@ -20,9 +20,13 @@ const MEN := {
 ## The game adds the second man itself when the first is placed.
 const BRINGS := {7: 8, 14: 15, 16: 17}
 ## Vehicles of the first and the second faction, by the game's names for them.
-const HULLS := {"truck": ["MAXXPRO", "KOZAK"], "apc": ["STRYKER", "STRYKER"], "ifv": ["BRADLEY", "BMP"], "tank": ["LEOPARD", "T90"]}
+const HULLS := {"truck": ["MAXXPRO", "KOZAK"], "apc": ["STRYKER", "STRYKER"], "ifv": ["BRADLEY", "BMP"], "tank": ["LEOPARD", "T90"],
+	"artillery": ["ARTILLERY", "GRAD"], "air_defence": ["SAM", "SAM"], "gunship": ["HIND", "HIND"], "helicopter": ["BLACKHAWK", "BLACKHAWK"]}
 # Which kind to ask for to get one of these: each side gets its own of it.
 const ASK_FOR := {"BTR": "STRYKER", "MTLB": "APC", "T72": "TANK", "BM13": "GRAD", "APACHE": "HIND"}
+# Others that come nearest to a word, for vehicles that were there before us.
+const ALSO := {"T90M": "tank", "M1A2": "tank", "TANK": "tank", "APC": "truck", "KA52": "gunship", "TOS": "artillery"}
+const FLIES := ["HIND", "BLACKHAWK", "KA52"]
 
 const NEEDS := {
 	"core/match_config.gd": ["set_factions", "forget_sandbox_spawns", "set_sandbox_spawn", "sandbox_spawn", "sandbox_armies", "mapgen", "teams"],
@@ -55,12 +59,12 @@ const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu"
 	"sandbox_hold", "net_forfeit", "register_smoke"]
 ## What only a skirmish needs that we take over.
 const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
-const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team"]
+const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team", "spawn_helicopter"]
 const KEPT := &"scenario_kept"
 ## Values that are looked up by name, because their numbers can change with an update.
 const VALUES := {
 	"ai/squad.gd": {"Cmd": ["MOVE", "ASSAULT", "WITHDRAW"]},
-	"vehicles/vehicle.gd": {"Kind": ["MAXXPRO", "KOZAK", "STRYKER", "BRADLEY", "BMP", "LEOPARD", "T90"]},
+	"vehicles/vehicle.gd": {"Kind": ["MAXXPRO", "KOZAK", "STRYKER", "BRADLEY", "BMP", "LEOPARD", "T90", "ARTILLERY", "GRAD", "SAM", "HIND", "BLACKHAWK"]},
 }
 
 ## For showing a place. Without them a scenario is played all the same, only less conveniently.
@@ -321,9 +325,13 @@ func _squad_there(team: int, kinds: Array, at: Vector3) -> Array:
 
 func _vehicle_there(team: int, kind: int, at: Vector3) -> Array:
 	var g := game()
+	if FLIES.any(func(hull): return value("vehicles/vehicle.gd", "Kind", hull) == asked_as(kind)):
+		var own: bool = kind == value("vehicles/vehicle.gd", "Kind", "HIND")      # the one of this side
+		var flies = g.spawn_helicopter(team, free_vehicle_spot(at), Vector3.INF, -1 if own else kind)
+		return [flies] if flies != null else []
 	var v = script("vehicles/vehicle.gd").new()
 	g.add_child(v, true)
-	v.setup(g, kind, team, free_vehicle_spot(at), 0.0)
+	v.setup(g, kind, team, free_vehicle_spot(at), Vector3(-at.x, 0.0, -at.z).normalized() if flat(at) != Vector2.ZERO else Vector3.FORWARD)
 	v.player = g.human_team(team)
 	g.vehicles.append(v)
 	return [v]
@@ -476,6 +484,18 @@ func asked_as(number: int) -> int:
 		if value("vehicles/vehicle.gd", "Kind", hull) == number:
 			return value("vehicles/vehicle.gd", "Kind", ASK_FOR[hull])
 	return number
+
+
+## The word that comes nearest to this kind of vehicle.
+func word_for(number: int) -> String:
+	var kind := asked_as(number)
+	for word in HULLS:
+		if HULLS[word].any(func(hull): return asked_as(value("vehicles/vehicle.gd", "Kind", hull)) == kind):
+			return word
+	for hull in ALSO:
+		if value("vehicles/vehicle.gd", "Kind", hull) == kind:
+			return ALSO[hull]
+	return "truck"
 
 
 ## False for a few kinds that can be in a battle, but can't be placed.
@@ -860,6 +880,15 @@ func board(men: Array, vehicles: Array, now := false) -> int:
 ## Passengers, without those in `but`. Whoever drives stays when the others get out.
 static func aboard(units: Array, but := []) -> Array:
 	return able(units).filter(func(u): return is_man(u) and is_instance_valid(u.carrier) and not u.carrier in but and not _is_crew(u))
+
+
+## Whether the game hides from this player whom their side doesn't see.
+func has_fog() -> bool:
+	return is_instance_valid(game().get("fog"))
+
+
+func is_shown(u) -> bool:
+	return not u.fog_hidden if "fog_hidden" in u else u.visible
 
 
 ## Who sits in or on this vehicle.

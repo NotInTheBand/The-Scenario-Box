@@ -143,9 +143,8 @@ func cards(_side := "") -> Array:
 	var types: Dictionary = battle.scenario().get("unit_types", {})
 	var lost: bool = not types.is_empty() and not battle.types.missing().is_empty()
 	for n in types:
-		var base: Dictionary = units.get(types[n].unit, {})
-		var men: int = types[n].get("with", {}).get("men", []).size()
-		out.append({"unit": n, "title": title_of(n), "men": men if men > 0 else int(base.get("men", 0)), "vehicle": base.get("vehicle", false), "type": true,
+		var one := _unit(n)
+		out.append({"unit": n, "title": title_of(n), "men": 0 if one.get("vehicle", false) else int(one.get("men", 0)), "vehicle": one.get("vehicle", false), "type": true,
 			"off": "This version of Defilade has changed, so own unit types can't be made." if lost else ""})
 	return out
 
@@ -154,14 +153,15 @@ func sets() -> Array:
 	return SETS.keys().map(func(n): return {"title": n, "units": SETS[n]})
 
 
+# What the word stands for: "says", "men", "vehicle". Empty if there is no such unit.
+func _unit(word: String) -> Dictionary:
+	var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
+	return type if not type.is_empty() else battle.words_list.get("units", {}).get(word, {})
+
+
 ## What a unit is called, in words for people.
 func title_of(unit: String) -> String:
-	var type: Dictionary = battle.scenario().get("unit_types", {}).get(unit, {})
-	if not type.is_empty():
-		if type.has("name"):
-			return battle.words(type.name)
-		return battle.words_list.get("units", {}).get(type.unit, {}).get("says", unit)
-	return battle.words_list.get("units", {}).get(unit, {}).get("says", unit)
+	return battle.words(_unit(unit).get("says", unit))
 
 
 ## "Rifle squad", "Rifle squad and 2 more"
@@ -180,15 +180,13 @@ func count(units) -> Dictionary:
 	for unit in units:
 		var word := str(unit).get_slice(":", 0)
 		var number := str(unit).get_slice(":", 1) if ":" in str(unit) else ""
-		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
-		var base: Dictionary = battle.words_list.get("units", {}).get(type.get("unit", word), {})
+		var base := _unit(word)
 		if base.is_empty() or number != "" and (not number.is_valid_int() or int(number) < 1 or int(number) > 100):
 			return {"why": "There is no unit called \"%s\"." % str(unit).left(40)}
 		if base.get("vehicle", false):
 			out.vehicles += maxi(1, int(number))
 		else:
-			var men: int = type.get("with", {}).get("men", []).size()
-			out.men += int(number) if number != "" else men if men > 0 else int(base.get("men", 0))
+			out.men += int(number) if number != "" else int(base.get("men", 0))
 	return out
 
 
@@ -198,8 +196,7 @@ func _spelled(units: Array) -> Array:
 	for unit in units:
 		var word := str(unit).get_slice(":", 0)
 		var number := int(str(unit).get_slice(":", 1)) if ":" in str(unit) else 0
-		var type: Dictionary = battle.scenario().get("unit_types", {}).get(word, {})
-		if battle.words_list.get("units", {}).get(type.get("unit", word), {}).get("vehicle", false):
+		if _unit(word).get("vehicle", false):
 			for i in maxi(1, number):
 				out.append(word)
 			continue
@@ -266,7 +263,11 @@ func about(n: String) -> Dictionary:
 		return {}
 	var hurt := on.filter(func(u): return hand.health(u) < 0.995).size()
 	var e: Dictionary = battle.scenario().groups[n]
-	return {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
+	var out := {"units": e.get("units", []), "title": battle.words(e.name) if e.has("name") else title(e.get("units", [])), "hurt": hurt}
+	# Only while the player looks through the game's own camera. In the view from above nobody is hidden.
+	if field.has_fog() and on[0].team != field.own_team():
+		out["seen"] = on.any(field.is_shown)
+	return out
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -467,11 +468,7 @@ func words_for(was: Dictionary) -> Array:
 				word = unit
 		out.append("%s:%d" % [word if word != "" else "rifles", kinds.size()])
 	for x in was.vehicles:
-		var word: String = x.get("type", "")
-		for unit in field.HULLS if word == "" else {}:
-			if field.HULLS[unit].any(func(h): return field.asked_as(field.value("vehicles/vehicle.gd", "Kind", h)) == field.asked_as(int(x.kind))):
-				word = unit
-		out.append(word if word != "" else "truck")
+		out.append(x.get("type", field.word_for(int(x.kind))))
 	return out
 
 

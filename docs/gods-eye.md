@@ -41,6 +41,32 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
 - `many` is several as one step.
 
+## The 3D view
+
+`game/live_view.gd` shows the real battle through a camera of its own. It says what the hand did, and the screen decides what that means, so it never changes the battle.
+
+| Says | |
+| --- | --- |
+| `pointed` (`at`, `who`, `man`, `house`, `spot`, `seen`) | When something else is under the pointer, at most 10 times a second. `at` is null where there is no ground. `seen`: with something in hand, a player of another side is near enough to notice it appear there |
+| `clicked` (`at`, `who`, `man`, `button`, `shift`, `ctrl`, `alt`, `double`, `facing`) | `facing` only if the hand pulled before letting go, with something in hand |
+| `boxed` (`who`, `shift`, `ctrl`, `alt`) | Groups inside of a frame. With `alt` single men |
+| `dragged` (`who`, `at` or `facing`, `done`, `cancel`) | Only what is chosen can be dragged. Until `done` nothing has happened |
+
+| Hears | |
+| --- | --- |
+| `picture`, `chosen` (`who`) | |
+| `hold` (`action`, `text`, `radius`, `good`, `why`) | What the pointer carries. Without `action` nothing |
+| `go` (`at` or `who`, `stay`) | `stay` goes along with them. While the player leads their team, it moves the game's own camera |
+| `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
+| `drop`, `glance` | Lets go of what is being dragged; from above and back |
+
+- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
+- `open` and `close` may come many times in one battle.
+- The game's camera follows ours, because the game draws grass, snow and shadows around it.
+- Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).
+
+`dev/tests/gods_eye_view.gd` tries it with a made-up battle.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.

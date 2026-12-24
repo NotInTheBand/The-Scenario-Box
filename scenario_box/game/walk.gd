@@ -33,7 +33,7 @@ var _eye: Camera3D
 var _marks: MeshInstance3D
 var _run := 0
 var _teams := {}
-var _held := []                  # what of the game was switched off meanwhile
+var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _rest := 0.0
 var _building := false
@@ -58,11 +58,13 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_teams_of = teams_of
 	_eye_script = load_part.call("game/eye.gd")
 	_marks_script = load_part.call("game/marks.gd")
+	var aside_script = load_part.call("game/aside.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
-	if not (_eye_script is GDScript and _marks_script is GDScript and war_script is GDScript and land_script is GDScript):
+	if not (_eye_script is GDScript and _marks_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
+	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data)
 	return true
@@ -151,7 +153,7 @@ func start(message: Dictionary) -> void:
 	if run != _run:
 		return
 	told.emit({"m": "loading", "part": "works", "share": 0.8})
-	_hold_game()
+	_aside.begin(_field)
 	_teams = _teams_of.call(_sides(scenario))
 	_wait.clear()
 	_building = true
@@ -284,10 +286,7 @@ func _put_back() -> void:
 			x.queue_free()
 	_eye = null
 	_marks = null
-	for x in _held:
-		if is_instance_valid(x[0]):
-			x[1].call(x[2])
-	_held.clear()
+	_aside.end()
 	land.give_back()
 
 
@@ -305,21 +304,6 @@ func _end() -> void:
 func _problem(text: String) -> void:
 	log_line.emit(text)
 	told.emit({"m": "problem", "text": text})
-
-
-# The game's own keys, mouse and signs rest: nobody is to be led here.
-func _hold_game() -> void:
-	var g: Node = _field.game()
-	for n in [g, g.command, g.pause_menu]:
-		if not is_instance_valid(n):
-			continue
-		for x in [[n.is_processing_input(), n.set_process_input], [n.is_processing_unhandled_input(), n.set_process_unhandled_input],
-				[n.is_processing_unhandled_key_input(), n.set_process_unhandled_key_input]]:
-			_held.append([n, x[1], x[0]])
-			x[1].call(false)
-	if is_instance_valid(g.hud) and g.hud is CanvasLayer:
-		_held.append([g.hud, g.hud.set_visible, g.hud.visible])
-		g.hud.visible = false
 
 
 # --- Every frame -------------------------------------------------------------------------------

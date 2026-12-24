@@ -27,6 +27,8 @@ const NEAR_HULL := 130.0
 var mode: Node                   # gods_eye/mode.gd
 
 var _aside                       # aside.gd
+var _hands                       # the same, for when only the player's hands are elsewhere
+var _hands_off := false
 var _land                        # land.gd, the battle's
 var _look: RefCounted
 var _symbols: RefCounted
@@ -55,6 +57,7 @@ var _fits := {}                  # what the units part says about the spot
 var _was_usec := 0
 var _here := {}                  # group -> [its men and vehicles, their middle], as of a moment ago
 var _here_old := 0.0
+var _singles := {}               # "#412" -> [that man]
 
 
 func setup(mode_: Node) -> bool:
@@ -65,7 +68,10 @@ func setup(mode_: Node) -> bool:
 	_scripts["symbols"] = mode.load_part.call("screens/editor/symbols.gd")
 	if not _scripts.values().all(func(s): return s is GDScript):
 		return false
+	if not "land" in mode.battle:
+		return false
 	_aside = _scripts.aside.new()
+	_hands = _scripts.aside.new()
 	_land = mode.battle.land
 	_look = _scripts.look.new()
 	_symbols = _scripts.symbols.new()
@@ -89,6 +95,11 @@ func _sleep(on: bool) -> void:
 	set_process_unhandled_input(not on)
 
 
+func _exit_tree() -> void:
+	if _hands != null:
+		_hands.end()
+
+
 func is_open() -> bool:
 	return _open
 
@@ -103,6 +114,7 @@ func open() -> String:
 	if Input.get_mouse_button_mask() & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
 		return "Let go of the mouse button first."
 	var g: Node = mode.field.game()
+	_hands.end()
 	_aside.begin(mode.field, true)
 	_eye = _scripts.eye.new()
 	_eye.half = g.arena.half
@@ -174,14 +186,65 @@ func close() -> void:
 	_marks = null
 	_tags = null
 	_aside.end()
+	if _hands_off:
+		_take_hands()
+
+
+## The player is in another window of ours. Keys are the same for all windows of a program, so meanwhile none may count
+## here, neither for the game nor for us. Works while they lead their team as well as in here.
+func hands_off(on: bool) -> void:
+	_hands_off = on
+	if on:
+		drop()
+		_let_go_of_mouse()
+		_take_hands()
+	else:
+		_hands.end()
+
+
+func _take_hands() -> void:
+	if not _open and mode.field.is_open():
+		_hands.begin_hands(mode.field)
+		set_process(true)
+
+
+## The battle is gone, or the mod is: whatever is still held goes back.
+func let_go() -> void:
+	close()
+	_hands_off = false
+	if _hands != null:
+		_hands.end()
+
+
+## What is on the screen now, for the map in the other window: {"at": the middle, "facing", "from": where the camera is}.
+## {} without a battle.
+func where() -> Dictionary:
+	if _open:
+		return {"at": _data(_eye.aim()), "facing": _eye.facing(), "from": _data(mode.field.flat(_eye.position))}
+	if not mode.field.is_open():
+		return {}
+	var camera: Camera3D = mode.field.game().camera
+	var way := -camera.global_basis.z
+	var hit: Vector3 = _land.ground_on_ray(camera.global_position, way)
+	if hit == Vector3.INF:
+		hit = camera.global_position
+	return {"at": _data(mode.field.flat(hit)), "facing": roundi(_land.map_data.degrees(mode.field.flat(way))), "from": _data(mode.field.flat(camera.global_position))}
 
 
 func hear(message: Dictionary) -> void:
+	if message.get("m") == "hands":
+		return hands_off(message.get("on", true) != true)
 	if not _open:
+		# The player leads their team, and a click on the map in the other window shows them the spot.
+		if message.get("m") == "go" and mode.field.is_open() and missing().is_empty():
+			var spot := _where_to(message)
+			if spot != Vector2.INF:
+				mode.field.game().look_at_ground(Vector3(spot.x, _land.ground_at(spot), spot.y))
 		return
 	match message.get("m"):
 		"picture":
 			_picture = message.picture
+			_singles.clear()
 			_look_who_is_here()
 		"chosen":
 			_chosen = message.get("who", []).duplicate()
@@ -215,18 +278,21 @@ func drop() -> bool:
 	return was.moved
 
 
-func _go(message: Dictionary) -> void:
-	var at := Vector2.INF
+func _where_to(message: Dictionary) -> Vector2:
 	var who = message.get("who")
-	who = [who] if who is String else who
-	if who is Array:
-		var units := _things(who)
-		if not units.is_empty():
-			at = mode.field.flat(mode.field.average(units))
-	elif _land.map_data.is_point(message.get("at")):
-		at = _land.map_data.point(message.at)
+	if who is String or who is Array:
+		if not _open:
+			_look_who_is_here()
+		var units := _things([who] if who is String else who)
+		return mode.field.flat(mode.field.average(units)) if not units.is_empty() else Vector2.INF
+	return _land.map_data.point(message.at) if _land.map_data.is_point(message.get("at")) else Vector2.INF
+
+
+func _go(message: Dictionary) -> void:
+	var at := _where_to(message)
 	if at == Vector2.INF:
 		return
+	var who = [message.who] if message.get("who") is String else message.get("who")
 	_eye.go(at, clampf(_eye.distance(), 25.0, 120.0), _look.calm)
 	if message.get("stay", false) == true and who is Array:
 		_eye.stay(func() -> Vector3:
@@ -237,6 +303,12 @@ func _go(message: Dictionary) -> void:
 # --- Every frame -------------------------------------------------------------------------------
 
 func _process(_seconds: float) -> void:
+	if not _open:
+		# Only the hands are held. They must never stay so for the menu.
+		if not mode.field.is_open():
+			_hands.end()
+			set_process(false)
+		return
 	if not mode.field.is_open():
 		return            # the mode notices in the same frame and closes
 	# The camera moves in real seconds, also in a pause and in slow motion.
@@ -249,7 +321,7 @@ func _process(_seconds: float) -> void:
 	_here_old += seconds
 	if _here_old > HERE:
 		_look_who_is_here()
-	var free: bool = _keys and get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META)
+	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META)
 	_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed) if free else [], Input.is_key_pressed(KEY_SHIFT))
 	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
 	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
@@ -277,7 +349,7 @@ func _see() -> void:
 			message["house"] = true
 		if _in_hand().get("a", "") in ["place", "put", "copy"] or _drag.get("what", "") == "move":
 			message["seen"] = _would_be_seen(_at, _side_in_hand())
-		if _in_hand().get("a", "") == "place" and mode.units != null and mode.units.has_method("fits") and not _hold.has("good"):
+		if _in_hand().get("a", "") == "place" and _drag.is_empty() and mode.units != null and mode.units.has_method("fits") and not _hold.has("good"):
 			var fits = mode.units.fits(_hold.action.get("units", []), str(_hold.action.get("side", "")), _data(_at))
 			_fits = fits if fits is Dictionary else {}
 	if message != _last:
@@ -373,7 +445,10 @@ func _things(who: Array) -> Array:
 		if _here.has(n):
 			out.append_array(_here[n].units.filter(func(u): return is_instance_valid(u)))
 		elif str(n).begins_with("#") and mode.units != null and mode.units.has_method("things"):
-			out.append_array(mode.field.there(mode.units.things([n])).filter(func(u): return not u.dead))
+			# Finding one by number means looking through everybody, so it is kept.
+			if not _singles.has(n):
+				_singles[n] = mode.units.things([n])
+			out.append_array(mode.field.there(_singles[n]).filter(func(u): return not u.dead))
 	return out
 
 
@@ -415,7 +490,7 @@ func _would_be_seen(at: Vector2, side: String) -> bool:
 
 func _notification(what: int) -> void:
 	# Somebody switched to another window with a button held: it will never be let go here.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _open:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and _open:
 		drop()
 		_let_go_of_mouse()
 
@@ -710,7 +785,9 @@ func _draw_hand(rings: Array) -> void:
 		_marks.ring(at, minf(float(radius), 1000.0), colour)
 	if facing is float or facing is int:
 		_marks.arrow(PackedVector2Array([at, at + _land.map_data.direction(facing) * maxf(wide + 5.0, _pixels(at, 55.0))]), colour)
-	_tags.hint(_mouse, why if not good and why != "" else str(_hold.get("text", "")), not good)
+	var text := str(_hold.get("text", ""))
+	var note := str(_fits.get("note", ""))
+	_tags.hint(_mouse, why if not good and why != "" else (text + ". " + note if text != "" and note != "" else text + note), not good)
 
 
 # About how a group will stand: [[Vector2 from its middle, radius], ...]. Looking north.

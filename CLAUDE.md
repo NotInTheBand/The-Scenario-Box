@@ -109,7 +109,7 @@ What to know before changing them:
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
-- `game/walk.gd` switches the game's own input and screen off while it is open. `_put_back` switches them on again on every way out. So add there whatever you switch.
+- `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
 - Not tried in the real game yet (December 2026): everything here.
 
 ## Screens
@@ -153,7 +153,7 @@ What to know before changing them:
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
 - `_s` in `battle.gd` is this battle's own copy, and engine and battle share it. Only the engine's section for live changes writes into it. `_written` stays as the maker wrote it.
 - While the mode is closed it takes no key but its own and costs nothing.
-- After a change run `dev/tests/gods_eye.gd`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, and `gods_eye_view.gd` after one to the 3D view. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

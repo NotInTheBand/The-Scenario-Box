@@ -13,6 +13,7 @@ const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_
 
 var field
 var _held := []                  # [node, how to put it back, what it was]
+var _mouse_was := -1
 var _camera := {}
 var _fog = null
 var _fog_wait := 0.0
@@ -28,16 +29,10 @@ func begin(field_, live := false) -> void:
 	end()
 	field = field_
 	var g: Node = field.game()
-	for n in _listeners(g):
-		for x in LISTENS:
-			if n.call(x[0]):
-				_hold(n, n.get(x[1]), true, false)
+	_quiet(g)
 	_hide(g.get("hud"))
 	if not live:
 		return
-	# The game also asks for some keys by itself in every frame. It has a switch of its own against that.
-	if g.get("_noinput") is bool:
-		_hold(g, func(on: bool) -> void: g.set("_noinput", on), g.get("_noinput"), true)
 	var command = g.get("command")
 	if is_instance_valid(command):
 		_hide(command)
@@ -45,6 +40,26 @@ func begin(field_, live := false) -> void:
 			_hide(n)
 	_remember_camera(g)
 	_lift_fog(g)
+
+
+## Only keys and mouse, while the player looks at another window of ours. Picture, camera and fog stay theirs.
+func begin_hands(field_) -> void:
+	end()
+	field = field_
+	_quiet(field.game())
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		_mouse_was = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _quiet(g: Node) -> void:
+	for n in _listeners(g):
+		for x in LISTENS:
+			if n.call(x[0]):
+				_hold(n, n.get(x[1]), true, false)
+	# The game also asks for some keys by itself in every frame. It has a switch of its own against that.
+	if g.get("_noinput") is bool:
+		_hold(g, func(on: bool) -> void: g.set("_noinput", on), g.get("_noinput"), true)
 
 
 func is_on() -> bool:
@@ -68,6 +83,9 @@ func end() -> void:
 		if is_instance_valid(_held[i][0]):
 			_held[i][1].call(_held[i][2])
 	_held.clear()
+	if _mouse_was >= 0:
+		Input.mouse_mode = _mouse_was as Input.MouseMode
+		_mouse_was = -1
 	if is_instance_valid(_fog):
 		# It works out at once whom this player sees, so nobody shows for a moment who shouldn't.
 		_fog.set("_t", 1000.0)

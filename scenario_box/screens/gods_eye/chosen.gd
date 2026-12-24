@@ -276,6 +276,12 @@ func _refresh(groups: Array) -> void:
 		wait.set_meta("id", "wait")
 		wait.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "wait", "seconds": 30, "queue": true}))
 		row.add_child(wait)
+	if groups.any(func(g: Dictionary) -> bool: return int(g.get("men", 0)) > 0):
+		var waits: bool = groups.all(func(g: Dictionary) -> bool: return g.get("order") is Dictionary and g.order.get("quiet") == true)
+		var lie: Button = kit.button(look.say("eye.chosen.fire" if waits else "eye.chosen.quiet"), look.say("eye.chosen.fire.tip" if waits else "eye.chosen.quiet.tip"))
+		lie.set_meta("id", "quiet")
+		lie.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "hold", "quiet": not waits}))
+		row.add_child(lie)
 	if groups.any(func(g: Dictionary) -> bool: return g.get("queue") is Array and not g.queue.is_empty()):
 		var b: Button = kit.button(look.say("eye.chosen.clear"), look.say("eye.chosen.clear.tip"))
 		b.set_meta("id", "clear")

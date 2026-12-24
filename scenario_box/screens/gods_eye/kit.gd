@@ -215,6 +215,8 @@ func order_name(order) -> String:
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
 	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	if what == "hold" and order.get("quiet") is bool and order.quiet:
+		says = look.say("eye.order.quiet")
 	# Where to, if that place has a name, or whom it is about.
 	var where = order.get("place", order.get("along"))
 	var near = order.get("near", where.trim_prefix(NEAR) if where is String and where.begins_with(NEAR) else "")

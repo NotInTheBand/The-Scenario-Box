@@ -283,7 +283,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 ## When something doesn't work
 <!-- here: problems -->
 
-| It can't be played yet | Click the counter at the top. Each line leads to the place. |
+| It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
 | A group does nothing | Look at who leads it. Orders from triggers only reach groups that triggers lead. |

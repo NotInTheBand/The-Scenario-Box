@@ -1106,7 +1106,7 @@ func _fill_top() -> void:
 		_works[one].disabled = not open or mode in ["loading", "dry"]
 	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
 	_walk.disabled = not open or mode in ["loading", "dry"]
-	_play.disabled = not open or mode in ["loading", "dry"]
+	_play.disabled = not open or mode == "loading"
 	_dry_button.disabled = not open or mode == "loading"
 	_dry_button.set_pressed_no_signal(mode == "dry")
 
@@ -2274,6 +2274,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_F6:
 		dry_run()
 		return true
+	if mode == "dry" and event.keycode == KEY_F5:
+		play_it()
+		return true
 	if mode == "dry" and not writing and not ctrl:
 		if event.keycode == KEY_ESCAPE:
 			leave_dry_run()
@@ -3004,8 +3007,9 @@ func _take_survey(survey: Dictionary) -> void:
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
 ## Normal, or on another `level`.
 func play_it(level := "normal") -> void:
-	if desk.edits == null or mode in ["loading", "dry"] or _sheet != null or _picker != null or _empty != null:
+	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
+	leave_dry_run()
 	_let_go()
 	_put_down()
 	stop_picking()
@@ -3014,8 +3018,7 @@ func play_it(level := "normal") -> void:
 	if not made.wrong.is_empty():
 		set_work("mission")
 		check()
-		_problem_box.visible = true
-		ask_people(_say("play.not_yet"), _in_our_words(str(made.wrong[0].text)), [[_say("walk.stay"), Callable()]])
+		_say_not_yet(_in_our_words(str(made.wrong[0].text)))
 		return
 	keep()
 	if mode == "walking":
@@ -3024,6 +3027,20 @@ func play_it(level := "normal") -> void:
 		said.emit({"m": "back"})
 		return
 	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level})
+
+
+## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
+func _say_not_yet(text: String) -> void:
+	_problem_box.visible = true
+	var answers := [[_say("walk.stay"), Callable()]]
+	var step: String = first_steps.next()
+	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+	if step in first_steps.NEEDED:
+		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
+		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
+	elif not wrong.is_empty():
+		answers.push_front([_say("play.show_me"), _go_to_problem.bind(wrong[0])])
+	ask_people(_say("play.not_yet"), text, answers)
 
 
 # --- The dry run ---------------------------------------------------------------------------------
@@ -3055,9 +3072,8 @@ func dry_run(test := "") -> void:
 	if not dry.on:
 		_fill_top()
 		check()
-		_problem_box.visible = true
 		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
-		ask_people(_say("play.not_yet"), wrong[0].text if not wrong.is_empty() else "", [[_say("walk.stay"), Callable()]])
+		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])
 	_problems_were = _problem_box.visible

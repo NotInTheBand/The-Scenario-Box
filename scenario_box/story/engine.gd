@@ -112,7 +112,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_players = _led[0] if not _led.is_empty() else ""
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
-		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {}}
+		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {}, "pace": 1.0}
+	_set_pace(start.get("pace", 1.0))
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
 	for n in _part("posts"):
@@ -350,6 +351,7 @@ func load_state(saved: Dictionary) -> void:
 	_screens = all.screens
 	for key in ["dice", "log", "heard", "screens"]:
 		all.erase(key)
+	all["pace"] = _pace()            # what the player wants now, not what they wanted then
 	# A newer version of the scenario may have more entries than the save.
 	for key in _m:
 		if not all.has(key):
@@ -407,6 +409,8 @@ func _take(message: Dictionary) -> void:
 				# Whoever left can't answer any more, so nobody waits for them.
 				if _m.ask != null and not _m.ask.votes.is_empty():
 					_count_votes(false)
+		"pace":
+			_set_pace(message.get("times"))
 		"answer":
 			_answer(message)
 		"skip":
@@ -1048,7 +1052,7 @@ func _step_talk(run, step) -> void:
 
 
 func _step_card(_run, step) -> void:
-	var message := {"m": "card", "text": step.card, "seconds": _time(step.get("for", "0:05"))}
+	var message := {"m": "card", "text": step.card, "seconds": _time(step.get("for", "0:05")) * _pace()}
 	if step.has("sub"):
 		message["sub"] = step.sub
 	if step.has("to"):
@@ -2620,6 +2624,15 @@ func _losses() -> Dictionary:
 
 # --- Talks
 
+# How much longer this player wants lines and questions to stay: 1 is as the maker thought it. It never makes anything shorter.
+func _set_pace(times) -> void:
+	_m["pace"] = clampf(float(times), 1.0, 5.0) if times is float or times is int else 1.0
+
+
+func _pace() -> float:
+	return _m.pace
+
+
 ## Puts a talk in line. Its number, or 0 if it isn't said.
 func _say(talk: String) -> int:
 	var t: Dictionary = s.talks[talk]
@@ -2697,7 +2710,7 @@ func _next_line(now: Dictionary) -> bool:
 		if who == "":
 			_note("", "line", "%s %d is left out, because \"%s\" is dead." % [now.talk, now.line, line.who])
 			continue
-		var seconds: float = line.get("seconds", 3.0)
+		var seconds: float = line.get("seconds", 3.0) * _pace()
 		now.until = _m.t + seconds
 		var message := {"m": "line", "to": s.talks[now.talk].get("heard_by", "everyone"), "talk": now.talk, "line": now.line, "who": who,
 			"say": line.say, "by": line.get("by", "radio"), "kind": now.kind, "seconds": seconds}
@@ -2747,7 +2760,7 @@ func _ask(now: Dictionary) -> void:
 		if a.choices[i].get("otherwise", false):
 			otherwise = i + 1
 	var message := {"m": "ask", "to": asked, "ask": _m.number, "talk": now.talk, "text": a.text, "choices": a.choices.map(func(c): return c.say),
-		"default": otherwise, "until": snappedf(_m.t + _time(a.within), 0.01), "seats": seats}
+		"default": otherwise, "until": snappedf(_m.t + _time(a.within) * _pace(), 0.01), "seats": seats}
 	_m.ask = {"n": now.n, "talk": now.talk, "shown": message, "votes": {}}
 	_note("", "ask", now.talk)
 	_show(message)

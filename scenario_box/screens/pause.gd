@@ -5,6 +5,7 @@ extends CanvasLayer
 signal again
 signal leave
 signal save
+signal options
 
 ## Above the game's pause menu, below the pages that open from it.
 const LAYER := 47
@@ -20,6 +21,8 @@ var _bar: HBoxContainer
 var _sheet: Control
 var _close: Button
 var _just_saved := false      # in this pause, so nothing has happened since
+var _keys := false          # F6 brought the keys here, until it or Escape gives them back to the game's menu
+var _had: WeakRef           # what had the focus before
 
 
 func _ready() -> void:
@@ -41,10 +44,11 @@ func _ready() -> void:
 
 func _fill_bar() -> void:
 	_empty(_bar)
-	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600)
+	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600) if not _just_saved \
+		else look.label(look.say("pause.saved", {time = look.clock(told.saved)}), 15, look.GOOD, 600)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name.custom_minimum_size.x = minf(name.get_minimum_size().x + 200.0, 360.0)
+	name.custom_minimum_size.x = minf(name.get_minimum_size().x + 200.0, 360.0) * look.big
 	_bar.add_child(look.gap(0, 8))
 	_bar.add_child(name)
 	_button("pause.told", open)
@@ -53,6 +57,7 @@ func _fill_bar() -> void:
 			_button("pause.save", _ask.bind(look.say("pause.save_sure", {time = look.clock(told.saved)}), _save))
 		else:
 			_button("pause.save", _save)
+	_button("page.options", func() -> void: options.emit())
 	if told.alone:
 		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit))
 		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind(look.say(_leave_question()), leave.emit))
@@ -72,12 +77,7 @@ func answer(good: bool, time: float, what: String) -> void:
 	_just_saved = good
 	told.saved = time
 	_fill_bar()
-	if good:
-		var words: Label = look.label(look.say("pause.saved", {time = look.clock(time)}), 15, look.GOOD, 600)
-		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_bar.add_child(words)
-		_bar.add_child(look.gap(0, 8))
-	else:
+	if not good:
 		_say(what, look.WARN)
 		_button("pause.close", _fill_bar)
 
@@ -87,7 +87,7 @@ func _say(text: String, colour: Color) -> void:
 	var words: Label = look.label(text, 15, colour, 600)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	words.custom_minimum_size.x = minf(look.font(600).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0, 900.0)
+	words.custom_minimum_size.x = minf(look.font(600).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(15 * look.big)).x + 2.0, 900.0)
 	_bar.add_child(look.gap(0, 8))
 	_bar.add_child(words)
 
@@ -101,13 +101,49 @@ func _ask(question: String, does: Callable) -> void:
 	_button("pause.no", _fill_bar)
 
 
-# The keys belong to the game's menu, so nothing in the bar takes the focus from it.
+# The keys belong to the game's menu, so nothing in the bar takes the focus from it, except after F6.
 func _button(key: String, does: Callable) -> void:
 	var made: Button = look.button(look.say(key))
-	made.focus_mode = Control.FOCUS_NONE
+	made.focus_mode = Control.FOCUS_ALL if _keys else Control.FOCUS_NONE
 	made.set_meta("key", key)
 	made.pressed.connect(does)
 	_bar.add_child(made)
+	if _keys and _buttons().size() == 1:
+		made.grab_focus.call_deferred()
+
+
+func _buttons() -> Array:
+	return _bar.get_children().filter(func(c: Node) -> bool: return c is Button)
+
+
+func _take_keys(yes: bool) -> void:
+	if yes == _keys or yes and _buttons().is_empty():
+		return
+	_keys = yes
+	if yes:
+		_had = weakref(get_viewport().gui_get_focus_owner())
+	for b in _buttons():
+		b.focus_mode = Control.FOCUS_ALL if yes else Control.FOCUS_NONE
+	if yes:
+		_buttons()[0].grab_focus()
+	elif _had.get_ref() != null and _had.get_ref().is_visible_in_tree():
+		_had.get_ref().grab_focus()
+
+
+func _bar_key(event: InputEventKey) -> void:
+	if event.pressed and event.keycode == KEY_F6 and not event.echo:
+		_take_keys(not _keys)
+	elif not _keys or event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		return
+	elif event.pressed:
+		var all := _buttons()
+		var at := all.find_custom(func(b: Button) -> bool: return b.has_focus())
+		match event.keycode:
+			KEY_ESCAPE:
+				_take_keys(false)
+			KEY_LEFT, KEY_RIGHT, KEY_TAB when not all.is_empty():
+				all[wrapi(at + (-1 if event.keycode == KEY_LEFT or event.shift_pressed else 1), 0, all.size())].grab_focus()
+	get_viewport().set_input_as_handled()
 
 
 func _empty(what: Control) -> void:
@@ -172,6 +208,8 @@ func close() -> void:
 		_sheet.queue_free()
 		_sheet = null
 		_bar.get_parent().show()
+		if _keys:
+			_buttons()[0].grab_focus.call_deferred()
 
 
 func _part(into: Control, key: String, wide: float) -> ScrollContainer:
@@ -228,8 +266,10 @@ func _said(into: ScrollContainer) -> void:
 
 # While the sheet is open, Escape closes only the sheet, and no key reaches the menu behind it.
 func _input(event: InputEvent) -> void:
-	if _sheet == null or not event is InputEventKey:
+	if not event is InputEventKey or get_parent().get("_options") != null:
 		return
+	if _sheet == null:
+		return _bar_key(event)
 	if event.pressed:
 		match event.keycode:
 			KEY_ESCAPE:

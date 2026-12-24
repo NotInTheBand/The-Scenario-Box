@@ -7,11 +7,13 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
+## What the player has set (settings.gd).
+var settings: RefCounted
 ## The manager that is there, "" for none, and where to get it.
 var manager_version := ""
 var manager_page := ""
@@ -31,6 +33,7 @@ var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
 var _together: CanvasLayer
 var _manager: CanvasLayer
+var _options: CanvasLayer
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _entries := []
@@ -56,6 +59,39 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
 	return true
+
+
+func use_settings(the_settings: RefCounted) -> void:
+	settings = the_settings
+	look.follow(settings)
+	settings.changed.connect(func(_key: String) -> void: look.follow(settings))
+
+
+## The sheet with the player's settings, from the page or in a pause. What lies behind it is built anew once it closes.
+func show_options() -> void:
+	if settings == null or _options != null:
+		return
+	_options = _scripts.options.new()
+	_options.look = look
+	_options.settings = settings
+	_options.closed.connect(close_options)
+	add_child(_options)
+
+
+func close_options() -> void:
+	if _options == null:
+		return
+	_remove(_options)
+	_options = null
+	if _page != null:
+		var blocked: String = _page.blocked
+		close_page()
+		show_page(_entries, blocked)
+	if _talk != null:
+		_talk.restyle()
+	if _pause != null:
+		pause(false)
+		pause(true)
 
 
 ## What `link.gd` knows about the manager.
@@ -100,6 +136,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.plan_script = _scripts.plan
 		_page.tips = tips
 		_page.manager.connect(show_manager)
+		_page.options.connect(show_options)
 		_page.entries = entries
 		_page._chosen_name = _last
 		_page.blocked = blocked
@@ -123,6 +160,8 @@ func show_page(entries: Array, blocked := "") -> void:
 
 func close_page() -> void:
 	close_manager()
+	_remove(_options)
+	_options = null
 	if _page != null and not _page._chosen_name.is_empty():
 		_last = _page._chosen_name
 	_remove(_page)
@@ -144,7 +183,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _sheet == null and _manager == null
+	return _page != null and _sheet == null and _manager == null and _options == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
@@ -253,6 +292,9 @@ func pause(open: bool) -> void:
 	var wanted := open and _talk != null and _ending == null and _briefing == null and _wait == null
 	if (_pause != null) == wanted:
 		return
+	# The game's menu is gone, so nothing that belongs to it stays.
+	_remove(_options)
+	_options = null
 	_remove(_pause)
 	_pause = null
 	if not wanted:
@@ -268,6 +310,7 @@ func pause(open: bool) -> void:
 	_pause.save.connect(func() -> void: said.emit({m = "save"}))
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
+	_pause.options.connect(show_options)
 	add_child(_pause)
 
 

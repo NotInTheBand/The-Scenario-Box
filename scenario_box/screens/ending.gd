@@ -147,8 +147,7 @@ func _ready() -> void:
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(words)
 	_buttons[0].grab_focus.call_deferred()
-	root.modulate.a = 0.0
-	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.5)
+	look.appear(root, 0.5)
 	# How high texts are is known only once they were laid out.
 	for i in 2:
 		await get_tree().process_frame

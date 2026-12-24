@@ -6,6 +6,7 @@ extends RefCounted
 const PICTURE := 512                    # a face is shown much smaller than this
 const MOST_KEPT := 64 * 1024 * 1024     # sounds that stay in memory, all together
 const MOST_HEAD := 512 * 1024           # what stands before the sound itself: title, maker, how it is packed
+const MOST_SETUP := 64 * 1024           # the tables for unpacking. The usual programs stay below 10 KB
 const MOST_PARTS := 600000              # the pieces a sound is cut into. An hour has about 300,000
 const MOST_BOOKS := 256
 const MOST_ENTRIES := 16384             # in one table for unpacking. The usual programs stay below 7,000
@@ -162,6 +163,8 @@ static func _why_no_head(head: Array[PackedByteArray]) -> String:
 	var setup := head[1]
 	if head[0].size() < 7 or head[0][0] != 3 or setup.size() < 8 or setup[0] != 5 or setup.slice(1, 7).get_string_from_ascii() != "vorbis":
 		return "This sound file is damaged. Save it as Ogg Vorbis once more."
+	if setup.size() > MOST_SETUP:
+		return STRANGE
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
 	h.update(setup)

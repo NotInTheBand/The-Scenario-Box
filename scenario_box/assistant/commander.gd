@@ -22,6 +22,7 @@ const FIRE_EVERY := 20.0         # seconds of battle between two times artillery
 const OWN_MEN := 40.0            # metres around a shell in which none of its own side may be
 const MOST_WHO := 60
 const MOST_STEPS := 60
+const MOST_DEEP := 8             # own steps that use each other
 const MOST_TEXT := 600
 const PACES := [10.0, 20.0, 45.0]      # seconds between two answers with news, at least
 const MEN := [50, 100, 200]
@@ -31,6 +32,8 @@ const ORDERS := ["move", "attack", "hold", "withdraw", "search", "patrol", "ride
 const FOR_COMMANDER := {"order": "", "clear_queue": "", "own": "", "side_ai": "", "place": "bring", "arrive": "bring", "copy": "bring", "refill": "bring", "heal": "bring", "board": ""}
 ## What nobody but the host does: it is about their files, or stops the battle.
 const HOST_ONLY := ["keep", "time"]
+## Fields with which the mode itself says how something is taken back. The parts trust what stands in them, so no program may fill them in.
+const OURS := ["was", "gone", "were", "names", "back", "again", "seat"]
 ## Steps that move or end somebody. Not with somebody whom a player leads.
 const STEPS_FOR := ["order", "owner", "may_lead", "resume", "send", "remove", "kill", "surrender", "protect"]
 const NO_MORE := "You may not command in this battle any more. Don't call battle_wait again."
@@ -470,7 +473,7 @@ func _do(actions: Array, reason: String) -> Dictionary:
 	if not mode.is_open():
 		return _no("You may not command in this battle any more.")         # why may hold names of players
 	if not done.ok and not done.get("partly", false):
-		return _no("That didn't work, and nothing was changed: %s" % done.why)
+		return _no("That didn't work, and nothing was changed: %s" % eyes.quoted(done.why))
 	for n in before:
 		if not led.has(n):
 			led[n] = before[n] if before[n] != "" else "ai"
@@ -480,11 +483,12 @@ func _do(actions: Array, reason: String) -> Dictionary:
 	var text: String = done.get("text", "")
 	steps.append({"n": _count, "t": mode.battle.time(), "text": text, "why": reason, "undo": done.undo if done.get("undo") is Array else [], "action": action, "gone": false})
 	steps = steps.slice(-MOST_STEPS)
-	var out := "Step %d: %s." % [_count, text.trim_suffix(".")]
+	# The host reads it as it is. In what the AI reads, names from the scenario have to stay inside of quotes.
+	var out := "Step %d: %s." % [_count, eyes.quoted(text)]
 	if not done.get("made", []).is_empty():
 		out += " New groups: %s." % ", ".join(done.made)
 	if not done.ok:
-		out += " The rest didn't work: %s" % done.why
+		out += " The rest didn't work: %s" % eyes.quoted(done.why)
 	return _yes(out)
 
 
@@ -501,10 +505,10 @@ func _take_back(n: int) -> Dictionary:
 			return _no("Step %d can't be taken back: your person leads them now." % step.n)
 		var done: Dictionary = mode.take_back(undo, step.text, step.action)
 		if not done.ok:
-			return _no("Step %d can't be taken back: %s" % [step.n, done.why])
+			return _no("Step %d can't be taken back: %s" % [step.n, eyes.quoted(done.why)])
 		step.gone = true
-		_pressing.append("Step %d was taken back: %s" % [step.n, step.text])
-		return _yes("Step %d is taken back: %s" % [step.n, step.text])
+		_pressing.append("Step %d was taken back: %s" % [step.n, eyes.quoted(step.text)])
+		return _yes("Step %d is taken back: %s" % [step.n, eyes.quoted(step.text)])
 	return _no("There is no such step.")
 
 
@@ -659,8 +663,6 @@ func _may_bring(action: Dictionary) -> String:
 	var side: String = str(action.get("side", ""))
 	var more := 0
 	if action.a in ["place", "arrive"]:
-		if action.has("was") or action.has("gone") or action.has("seat"):
-			return "\"was\", \"gone\" and \"seat\" aren't for you."
 		if not is_master() and not side in sides:
 			return "%s isn't your side." % side.left(40)
 		var n: Dictionary = mode.units.count(action.get("units"))
@@ -769,7 +771,7 @@ func _ground(with: Dictionary) -> Dictionary:
 	var ground: RefCounted = eyes.ground()
 	if with.has("to"):
 		return _yes(ground.sees(at, Vector2(with.to[0], with.to[1])))
-	return _yes(eyes.cut(ground.around(at, far) + (ground.view(at, maxf(far, 300.0)) if with.get("view") == true else [])))
+	return _yes(eyes.cut(ground.around(at, far) + (ground.view(at, maxf(far, 300.0)) if with.get("view") is bool and with.view else [])))
 
 
 # --- Everything else ----------------------------------------------------------------------------------------------
@@ -790,6 +792,9 @@ func _change(with: Dictionary) -> Dictionary:
 func _why_not_this(a: Dictionary) -> String:
 	if a.a in HOST_ONLY:
 		return "\"%s\" is only for your person." % a.a
+	for field in OURS:
+		if a.has(field):
+			return "\"%s\" isn't for you." % field
 	if not is_master():
 		if not FOR_COMMANDER.has(a.a):
 			return "\"%s\" isn't for the commander of a side. You may use: %s." % [a.a, ", ".join(FOR_COMMANDER.keys())]
@@ -803,7 +808,7 @@ func _why_not_this(a: Dictionary) -> String:
 			return "With other players in the battle you only lead units and bring in more."
 		if FOR_COMMANDER[a.a] != "" and not may.bring:
 			return "Your person doesn't want you to bring in units, heal them or fill them up."
-	if a.a == "own" and (a.owner == "player" and not is_master() or a.has("seat")):
+	if a.a == "own" and a.owner == "player" and not is_master():
 		return "Only your person gives groups to players."
 	for n in a.get("who", []):
 		var no := _barred(n)
@@ -825,31 +830,82 @@ func _why_not_this(a: Dictionary) -> String:
 
 
 # Steps can stand in a trigger, and inside of other steps. Triggers may ask about a player's men, but not order them about.
-func _touches_theirs(v) -> String:
+# `blanks`: blank -> which groups and sides it may stand for. The steps fill in what they name on the way.
+func _touches_theirs(v, blanks := {}, deep := 0) -> String:
 	if v is Array:
 		for x in v:
-			var no := _touches_theirs(x)
+			var no := _touches_theirs(x, blanks, deep)
 			if no != "":
 				return no
 	elif v is Dictionary:
+		if v.has("when"):
+			var some := _named_in(v["when"])
+			blanks["it"] = some if not some.is_empty() else eyes.groups().keys()
+			blanks["seen"] = blanks.it
+		for key in ["each", "nearest", "pick"]:
+			if v.has(key) and v.get("as") is String:
+				blanks[v["as"]] = blanks.get(v["as"], []) + _may_be(v[key], blanks)
 		for key in v:
-			if key in STEPS_FOR and v[key] is String:
-				var n: String = v[key]
+			for n in _may_be(v[key], blanks) if key in STEPS_FOR else []:
 				if eyes.groups().has(n) and _barred(n) != "":
 					return _barred(n)
 				if mode.battle.scenario().get("sides", {}).get(n, {}).get("led_by") == "players":
 					return "Players lead %s, so leave it to them." % n
-			var no := _touches_theirs(v[key])
+			var no := _touches_theirs(v[key], blanks, deep)
 			if no != "":
 				return no
+		var own := _own_step(v)
+		if not own.is_empty():
+			if deep >= MOST_DEEP:
+				return "These steps use each other too deeply."
+			var filled := {}
+			for b in own.get("blanks", {}):
+				filled[b] = _may_be(v.get(b), blanks)
+			return _touches_theirs(own.get("do"), filled, deep + 1)
 	return ""
 
 
-static func _holds_steps(v, words: Array) -> bool:
+# The groups and sides that a value of a step may stand for: a name, a blank, or a list of them.
+func _may_be(v, blanks: Dictionary) -> Array:
+	if v is String:
+		return blanks.get(v.substr(1), []) if v.begins_with("$") else [v]
+	var out := []
 	if v is Array:
-		return v.any(func(x): return _holds_steps(x, words))
+		for x in v:
+			out.append_array(_may_be(x, blanks))
+	elif v is Dictionary and v.get("of") is String:
+		out = eyes.groups().keys().filter(func(n): return eyes.groups()[n].side == v.of)
+	elif v is Dictionary and v.get("list") is String:
+		var list = mode.battle.scenario().get("lists", {}).get(v.list)
+		out = _may_be(list, {}) if list is Array else []
+	return out
+
+
+# Every group and side that a condition names.
+func _named_in(v) -> Array:
+	var out := []
+	if v is String and (eyes.groups().has(v) or mode.battle.scenario().get("sides", {}).has(v)):
+		out.append(v)
+	elif v is Array or v is Dictionary:
+		out = _may_be(v, {}) if v is Dictionary and (v.has("of") or v.has("list")) else []
+		for x in v if v is Array else v.values():
+			out.append_array(_named_in(x))
+	return out
+
+
+# The own step that this one uses, or {}. The Box's ready-made ones are in a scenario only once something uses them.
+func _own_step(step: Dictionary) -> Dictionary:
+	if not step.get("use") is String:
+		return {}
+	var own = mode.battle.scenario().get("own_steps", {}).get(step["use"], mode.words_list.get("ready", {}).get("own_steps", {}).get(step["use"]))
+	return own if own is Dictionary else {}
+
+
+func _holds_steps(v, words: Array, deep := 0) -> bool:
+	if v is Array:
+		return v.any(func(x): return _holds_steps(x, words, deep))
 	if v is Dictionary:
-		return v.keys().any(func(k): return k in words or _holds_steps(v[k], words))
+		return v.keys().any(func(k): return k in words or _holds_steps(v[k], words, deep)) or deep < MOST_DEEP and _holds_steps(_own_step(v).get("do"), words, deep + 1)
 	return false
 
 
@@ -860,7 +916,7 @@ func _words(with: Dictionary) -> Dictionary:
 			if n in HOST_ONLY or n == "many" or not is_master() and not FOR_COMMANDER.has(n):
 				continue
 			var fields: Dictionary = mode._actions.LIST[n]["with"]
-			out.append("%s: %s" % [n, ", ".join(fields.keys().filter(func(f): return not f in ["was", "gone", "were", "names", "back", "again", "seat"]).map(func(f): return "%s (%s)" % [f, fields[f]]))])
+			out.append("%s: %s" % [n, ", ".join(fields.keys().filter(func(f): return not f in OURS).map(func(f): return "%s (%s)" % [f, fields[f]]))])
 		return _yes("\n".join(out) + "\n\n" + ACTIONS)
 	var said: Dictionary = _tools.use("words", with)
 	if not with.has("about"):

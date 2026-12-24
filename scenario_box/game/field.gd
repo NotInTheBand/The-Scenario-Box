@@ -21,6 +21,8 @@ const MEN := {
 const BRINGS := {7: 8, 14: 15, 16: 17}
 ## Vehicles of the first and the second faction, by the game's names for them.
 const HULLS := {"truck": ["MAXXPRO", "KOZAK"], "apc": ["STRYKER", "STRYKER"], "ifv": ["BRADLEY", "BMP"], "tank": ["LEOPARD", "T90"]}
+# Which kind to ask for to get one of these: each side gets its own of it.
+const ASK_FOR := {"BTR": "STRYKER", "MTLB": "APC", "T72": "TANK", "BM13": "GRAD", "APACHE": "HIND"}
 
 const NEEDS := {
 	"core/match_config.gd": ["set_factions", "forget_sandbox_spawns", "set_sandbox_spawn", "sandbox_spawn", "sandbox_armies", "mapgen", "teams"],
@@ -348,10 +350,23 @@ func hull_number(team: int, kind: String, hull := "") -> int:
 	return value("vehicles/vehicle.gd", "Kind", hull if hull != "" else HULLS[kind][1 if factions[team] == 1 else 0])
 
 
+## What has to be asked for so that a vehicle of this kind comes.
+func asked_as(number: int) -> int:
+	for hull in ASK_FOR:
+		if value("vehicles/vehicle.gd", "Kind", hull) == number:
+			return value("vehicles/vehicle.gd", "Kind", ASK_FOR[hull])
+	return number
+
+
+## False for a few kinds that can be in a battle, but can't be placed.
+func can_place(number: int) -> bool:
+	return asked_as(number) in script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
+
+
 ## `number` is what the game calls this kind of vehicle.
 func place_hull(team: int, number: int, at: Vector3) -> Array:
 	var rows: Array = script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
-	var row := rows.find(number)
+	var row := rows.find(asked_as(number))
 	if row < 0:
 		return []
 	return _landed(_stage().hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))

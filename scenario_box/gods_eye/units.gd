@@ -328,18 +328,16 @@ func _seat(entry: Dictionary, wanted: String) -> void:
 func _send(n: String, entry: Dictionary, by_hand := Callable()) -> String:
 	if mode.story == null:
 		return NO_STORY
-	var is_new: bool = not battle._groups.has(n)
-	if is_new:
-		var why: String = mode.story.add("groups", n, entry)
-		if why != "":
-			return why
+	var why: String = mode.story.add("groups", n, entry)
+	if why != "":
+		return why
 	if by_hand.is_valid():
 		battle.brought[n] = by_hand
 	var wrong: String = mode.story.do([{"send": n}])
 	battle.brought.erase(n)
 	if wrong == "" and _of(n).is_empty():
 		wrong = "Nobody found room there."
-	if wrong != "" and is_new:
+	if wrong != "" and n.begins_with(OURS):
 		mode.story.take_out("groups", n)
 	return wrong
 
@@ -352,7 +350,10 @@ func _bring_back(a: Dictionary) -> Dictionary:
 	var why := _too_many({"men": a.was.men.size(), "vehicles": a.was.vehicles.size()})
 	if why != "":
 		return _no(why)
-	var entry := {"side": a.side, "units": a.units, "at": a.at, "waits": true, "owner": a.get("owner", "story")}
+	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+	entry.erase("order")          # that was for the first time they came
+	entry.erase("rides")
+	entry.merge({"side": a.side, "units": a.units, "at": a.at, "waits": true, "owner": a.get("owner", "story")}, true)
 	if a.has("players"):
 		entry["players"] = a.players
 	_seat(entry, str(a.get("seat", "")))
@@ -376,6 +377,8 @@ func _return_of(n: String) -> Dictionary:
 	var middle: Vector3 = field.average(_of(n))
 	var out := {"a": "place", "name": n, "side": g.side, "units": battle.scenario().groups[n].get("units", []), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)],
 		"owner": g.owner if g.owner != "" else "story", "was": was}
+	if out.units.is_empty():          # they were there before us
+		out.units = words_for(was)
 	if battle.scenario().groups[n].has("players"):
 		out["players"] = battle.scenario().groups[n].players
 	if battle.scenario().groups[n].has("seat"):
@@ -448,7 +451,7 @@ func words_for(was: Dictionary) -> Array:
 	for x in was.vehicles:
 		var word: String = x.get("type", "")
 		for unit in field.HULLS if word == "" else {}:
-			if field.HULLS[unit].any(func(h): return field.value("vehicles/vehicle.gd", "Kind", h) == int(x.kind)):
+			if field.HULLS[unit].any(func(h): return field.asked_as(field.value("vehicles/vehicle.gd", "Kind", h)) == field.asked_as(int(x.kind))):
 				word = unit
 		out.append(word if word != "" else "truck")
 	return out
@@ -598,7 +601,7 @@ func _lost(n: String) -> Dictionary:
 	var here: Array = _of(n)
 	var men := here.filter(field.is_man)
 	var kinds: Array = men.map(func(m): return [int(m.cls.kind), _type_name(m)])
-	var hulls := here.filter(func(u): return not field.is_man(u)).map(func(v): return [int(v.kind), _type_name(v)])
+	var hulls := here.filter(func(u): return not field.is_man(u)).map(func(v): return [field.asked_as(int(v.kind)), _type_name(v)])
 	var middle: Vector3 = field.average(here)
 	var looks := roundi(_facing(here)) % 360
 	var types: Dictionary = battle.scenario().get("unit_types", {})
@@ -612,9 +615,9 @@ func _lost(n: String) -> Dictionary:
 		if battle.words_list.get("units", {}).get(word, {}).get("vehicle", false):
 			var hull: int = field.hull_number(g.team, word, str(type.get("with", {}).get("model", "")).to_upper())
 			for i in maxi(1, number):
-				if not [hull, own] in hulls:
+				if not [field.asked_as(hull), own] in hulls:
 					out.vehicles.append({"kind": hull, "type": own})
-				hulls.erase([hull, own])
+				hulls.erase([field.asked_as(hull), own])
 			continue
 		for part in field.squads_for(word, number, battle.types.kinds(type)):
 			squad += 1
@@ -686,9 +689,18 @@ func act_remove(a: Dictionary) -> Dictionary:
 	var text := "%s taken away" % _names(by)
 	if by.keys().any(func(n): return _is_whole(n, by[n]) and is_needed(n)):
 		text += ". The mission names them, so its story may change"
+	var gone := things(a.who).filter(func(u): return not field.is_man(u) and not field.can_place(int(u.kind)))
+	if not gone.is_empty():
+		text += ". Undo can't bring back %s" % ("a vehicle of this kind" if gone.size() == 1 else "%d of the vehicles" % gone.size())
 	var undo := []
 	for n in by:
-		if _is_whole(n, by[n]):
+		if by[n].all(func(u): return u in gone):
+			if _is_whole(n, by[n]):
+				_take_away(n)
+			else:
+				hand.remove(by[n])
+				_leave(battle._groups[n], by[n])
+		elif _is_whole(n, by[n]):
 			undo.append(_return_of(n))
 			_take_away(n)
 		else:

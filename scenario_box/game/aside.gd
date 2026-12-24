@@ -30,6 +30,8 @@ func begin(field_, live := false) -> void:
 	end()
 	field = field_
 	var g: Node = field.game()
+	if live:
+		_step_out(g)
 	_quiet(g)
 	_hide(g.get("hud"))
 	_no_blur(g)
@@ -133,6 +135,19 @@ func _hold(n: Object, put: Callable, was: Variant, now: Variant) -> void:
 func _hide(n) -> void:
 	if is_instance_valid(n) and n is CanvasLayer and n.visible:
 		_hold(n, n.set_visible, true, false)
+
+
+# A player who looks through a scope, out of a unit's eyes or from a drone leaves that first, by the game's own way out. Each of
+# them would go on taking the mouse and the picture for itself. The drone goes back to its operator.
+func _step_out(g: Node) -> void:
+	for x in [["weapons/scope_view.gd", "close"], ["weapons/fpv_pilot.gd", "leave"]]:
+		var script = field.script(x[0])
+		var n = script.get("current") if script != null else null
+		if is_instance_valid(n) and n.has_method(x[1]):
+			n.call(x[1])
+	var eyes = g.get("_unit_cam")
+	if is_instance_valid(eyes) and eyes.has_method("stop"):
+		eyes.stop()
 
 
 # The game softens the edges of its picture and what moves by while it turns. That is made for its own flat view, and here one

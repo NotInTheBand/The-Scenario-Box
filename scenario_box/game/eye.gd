@@ -8,9 +8,10 @@ const EDGE := 60.0               # how far past the edge of the map one can go
 const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vector3(0, 0, 1), KEY_DOWN: Vector3(0, 0, 1),
 	KEY_A: Vector3(-1, 0, 0), KEY_LEFT: Vector3(-1, 0, 0), KEY_D: Vector3(1, 0, 0), KEY_RIGHT: Vector3(1, 0, 0),
 	KEY_E: Vector3(0, 1, 0), KEY_Q: Vector3(0, -1, 0)}
+const AROUND := {KEY_LEFT: Vector2(-1, 0), KEY_RIGHT: Vector2(1, 0), KEY_UP: Vector2(0, 0.6), KEY_DOWN: Vector2(0, -0.6)}      # with Alt
 const FLATTEST := 35.0           # degrees
 const TOP := -89.0
-const WIDE := 60.0               # degrees
+const WIDE := 48.0               # degrees from top to bottom. More bends what stands at the edges
 const FLAT := 15.0               # so narrow and far away that it looks like the game's own picture, which has no depth
 
 var half := 500.0
@@ -36,8 +37,11 @@ func _init() -> void:
 	far = 1800.0
 
 
-## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction.
-func look(at: Vector2, facing := NAN, away := 45.0) -> void:
+## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction, and `lean`, as from `leans`.
+func look(at: Vector2, facing := NAN, away := 55.0, lean := NAN) -> void:
+	if not is_nan(lean):
+		_pitch = deg_to_rad(clampf(lean, TOP, -5.0))
+		_pitch_to = _pitch
 	if not is_nan(facing):
 		_yaw = -deg_to_rad(facing)
 		_yaw_to = _yaw
@@ -172,6 +176,11 @@ func from_above() -> void:
 	_to = _inside(_on_ground(at) - _way(true) * away)
 
 
+## How far it leans down, in degrees. For `tilt`.
+func leans() -> int:
+	return roundi(rad_to_deg(_pitch_to))
+
+
 func is_from_above() -> bool:
 	return _pitch_to < deg_to_rad(-80.0)
 
@@ -198,14 +207,34 @@ func stays() -> bool:
 ## The point on the ground in the middle of the picture, or as far ahead as one can sensibly say.
 func aim() -> Vector2:
 	var way := _way()
-	var share := minf(_above(position) / maxf(-way.y, 0.05), 150.0 if way.y > -0.2 else 2000.0)
-	var p := position + way * share
+	var p := position
+	for i in 3:              # the ground there may be higher or lower than under the camera
+		p = position + way * minf((position.y - _height(Vector2(p.x, p.z))) / maxf(-way.y, 0.05), 150.0 if way.y > -0.2 else 2000.0)
 	return Vector2(clampf(p.x, -half, half), clampf(p.z, -half, half))
 
 
 ## How far away that point is.
 func distance() -> float:
 	return clampf(position.distance_to(_on_ground(aim())), 8.0, high * 2.0)
+
+
+## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
+func hold_keys(seconds: float) -> void:
+	var alt := Input.is_key_pressed(KEY_ALT)
+	if alt:
+		var way := Vector2.ZERO
+		for k in AROUND:
+			if Input.is_physical_key_pressed(k):
+				way += AROUND[k]
+		if way != Vector2.ZERO:
+			around(way * minf(seconds, 0.1) * 280.0)
+	var other := alt or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	fly(seconds, KEYS.keys().filter(Input.is_physical_key_pressed) if not other else [], Input.is_key_pressed(KEY_SHIFT))
+
+
+## Whether a key event is one of those.
+func is_mine(event: InputEventKey) -> bool:
+	return not event.ctrl_pressed and not event.meta_pressed and event.physical_keycode in (AROUND if event.alt_pressed else KEYS)
 
 
 ## Every frame, in real seconds.

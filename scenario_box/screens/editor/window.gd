@@ -130,6 +130,9 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+var _overview: Control           # overview.gd, the small map in the walk view
+var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
+var _with_overview: Button               # pressed while that is wanted
 var _panels: Button              # pressed while the panels are there
 var _fit: Button
 var _land_note: Control
@@ -160,6 +163,7 @@ var _waiting_survey := false
 var _built := {}
 var _things_dirty := false
 var _copied := ""
+var _held := []                # names of what was copied in the mission
 var _alt := false
 var _helper: Button
 var _helper_panel: RefCounted
@@ -336,6 +340,24 @@ func _make_middle() -> Control:
 	hand.look = look
 	hand.symbols = symbols
 
+	_overview = scripts.overview.new()
+	var small: Control = scripts.map_view.new()
+	small.look = look
+	small.symbols = symbols
+	small.map_data = desk.map_data
+	small.things = desk.things
+	_overview.setup(look, symbols, small, field_view.where)
+	_overview.visible = false
+	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
+	stage.add_child(_overview)
+	stage.resized.connect(func() -> void:
+		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
+		_overview.size = Vector2(wide, wide)
+		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
+		if _overview_wish == null:
+			_with_overview.set_pressed_no_signal(stage.size.x >= 800.0 and stage.size.y >= 450.0)
+			_show_field.call_deferred())
+
 	_side_box = parts.sheet("all")
 	_side_box.position = Vector2(12, 12)
 	stage.add_child(_side_box)
@@ -401,6 +423,10 @@ func _make_middle() -> Control:
 	row.add_child(grid)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
+	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
+		_overview_wish = on
+		_show_field(), _say("foot.overview_tip"))
+	row.add_child(_with_overview)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
@@ -496,6 +522,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	link.tools.begin()
 	_fill_helper()
 	played = false
+	_held = []
 	first_steps.begin()
 	_never_saved = not saved
 	_unkept = not saved
@@ -629,6 +656,7 @@ func _process(seconds: float) -> void:
 		_things_dirty = false
 		_mark_chosen()
 		view.refresh()
+		_overview.refresh()
 		if not hand.busy() and not _is_pressing():
 			_fill_mission()
 			_fill_layers()
@@ -1736,6 +1764,7 @@ func _mark_chosen() -> void:
 		if mission.part_of(id) == "people":
 			view.chosen[mission.group_with(mission.name_of(id))] = true
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 
 
 func _chosen_changed() -> void:
@@ -2052,7 +2081,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			KEY_Y: redo()
 			KEY_C: copy()
 			KEY_X:
-				if copy():
+				if copy(true):
 					remove_chosen()
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
@@ -2192,12 +2221,16 @@ func _escape_over() -> void:
 # --- Copies --------------------------------------------------------------------------------------
 
 ## The clipboard holds a piece as text, so that it can go to another map, to a friend or to an assistant and back.
-func copy() -> bool:
+func copy(cut := false) -> bool:
 	if desk.chosen.is_empty():
 		return false
 	if desk.work == "mission":
-		toast(_say("copy.not_mission"))
-		return false
+		if cut:
+			toast(_say("copy.not_mission"))
+			return false
+		_held = desk.chosen.duplicate()
+		toast(_say("copy.held", {"count": _held.size()}), 3.0)
+		return true
 	var piece: Dictionary = desk.copy()
 	var count := 0
 	for which in desk.map_data.layers():
@@ -2214,6 +2247,12 @@ func copy() -> bool:
 
 func paste() -> void:
 	if desk.work == "mission":
+		_held = _held.filter(func(id: String) -> bool: return desk.entry(id) != null)
+		if _held.is_empty():
+			toast(_say("copy.held_nothing"))
+			return
+		desk.choose(_held)
+		duplicate_chosen(hand.view.to_map(hand.pointer) if desk.pointer_inside and not _mission_sheet.visible else Vector2.INF)
 		return
 	if mode != "map":
 		toast(_say("copy.not_here"))
@@ -2227,10 +2266,18 @@ func paste() -> void:
 	_show_hint()
 
 
-func duplicate_chosen() -> void:
+## With `to`, the middle of the copies comes to lie there, or else a little beside the first ones.
+func duplicate_chosen(to := Vector2.INF) -> void:
 	if desk.work == "mission":
 		if desk.chosen.is_empty():
 			return
+		var on_map: Array = desk.chosen.filter(func(id: String) -> bool: return mission.part_of(id) in ["groups", "places"])
+		var by := Vector2(20, 20)
+		if to != Vector2.INF and not on_map.is_empty():
+			var all: Rect2 = desk.map_data.bounds_of(desk.layer_of(on_map[0]), desk.drawn(on_map[0]))
+			for id in on_map:
+				all = all.merge(desk.map_data.bounds_of(desk.layer_of(id), desk.drawn(id)))
+			by = to - all.get_center()
 		desk.edits.begin(_say("menu.duplicate"))
 		var made := []
 		for id in desk.chosen:
@@ -2239,9 +2286,12 @@ func duplicate_chosen() -> void:
 				toast(desk.edits.why)
 				break
 			made.append(one)
-			var at: Variant = desk.entry(one).get("at")
-			if desk.map_data.is_point(at):
-				mission.put_in(one, "at", desk.map_data.to_data(desk.map_data.point(at) + Vector2(20, 20)))
+			if not id in on_map:
+				continue
+			# Whoever stands in an area by its name gets a spot of their own, or the copy would stay behind.
+			if desk.entry(one).get("at") is String and to != Vector2.INF:
+				mission.put_in(one, "at", desk.map_data.to_data(desk.map_data.bounds_of(desk.layer_of(id), desk.drawn(id)).get_center()))
+			desk.edits.move([one], by)
 		desk.edits.finish()
 		if not made.is_empty():
 			desk.choose(made)
@@ -2711,6 +2761,7 @@ func play_it() -> void:
 # Back from the battle, or it never began.
 func _played(message: Dictionary) -> void:
 	if str(message.get("text", "")) != "":
+		_walk_next = false
 		ask_people(_say("play.failed"), str(message.text), [[_say("close"), Callable()]])
 		return
 	played = true
@@ -2723,9 +2774,18 @@ func _played(message: Dictionary) -> void:
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
 	refresh_all()
 	toast(text, 10.0)
+	if _walk_next:
+		_walk_next = false
+		_told_after = text
+		_start_walk()
 
 ## "Play it" was pressed in the walk view.
 var _play_next := false
+
+## The battle began there, so it leads back there, with this said once more.
+var _walk_next := false
+var _told_after := ""
+var _looked := {}                # what the walk view showed when it was left
 
 ## Was it tried since it was opened?
 var played := false
@@ -2752,7 +2812,16 @@ func _start_walk() -> void:
 	_built = {}
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
-	said.emit({"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0})
+	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
+	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
+	if _looked.get("centre") == view.centre:
+		message.merge(_looked.picture, true)
+	else:
+		# About as much as the flat map shows, and what is chosen in the middle.
+		message["away"] = roundi(clampf(view.size.y / view.zoom * 0.7, 45.0, 220.0))
+		if not desk.chosen.is_empty() and view.zoom < 1.5:
+			message["at"] = _pair(desk.bounds_of_chosen().get_center())
+	said.emit(message)
 
 
 func _set_mode(now: String) -> void:
@@ -2775,7 +2844,14 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
+	_with_overview.visible = mode == "walking"
+	_overview.map.survey = view.survey
+	_overview.map.half = view.half
+	_overview.map.work = desk.work
+	_overview.visible = mode == "walking" and _with_overview.button_pressed and desk.edits != null
+	_overview.refresh()
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
 
 
@@ -2814,6 +2890,9 @@ func hear(message: Dictionary) -> void:
 		"walking":
 			_set_mode("walking")
 			_tell_tool()
+			if _told_after != "":
+				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
+				_told_after = ""
 			said.emit({"m": "chosen", "ids": desk.chosen.duplicate() if desk.work == "map" else []})
 			_show_field()
 		"built":
@@ -2833,6 +2912,10 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
+				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				for n in ["away", "tilt"]:
+					if message.has(n):
+						_looked.picture[n] = message[n]
 			desk.forget()
 			refresh_all()
 			var play_now := _play_next
@@ -2840,7 +2923,9 @@ func hear(message: Dictionary) -> void:
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now:
+				_walk_next = true
 				play_it()
+				_walk_next = _walk_next and _sheet == null
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

@@ -1470,6 +1470,17 @@ func test_owner_with_a_seat() -> void:
 	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
 	p.run(1)
 	same(last.call(), ["more", "two"], "and back")
+	# To everybody on its side, once a step has opened it. Without that the checker refuses it.
+	change.groups.erase("us")
+	change.events.e.do = [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]
+	p = play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("seat")], ["player", null], "nobody's in particular")
+	change = {"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "us", "to": "story", "lend": true}, {"order": "us", "do": "move", "place": "hill"}]}}}
+	p = play(change).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("lent")], ["story", true], "on loan")
+	p.e.hear({"m": "taken", "group": "us"})
+	p.run(1)
+	same([p.e.about_group("us").owner, p.e._m.groups.us.has("lent")], ["player", false], "and taken back")
 
 
 func test_goals() -> void:
@@ -2276,6 +2287,8 @@ func test_back_to_the_old_order() -> void:
 	var orders := p.orders("order").filter(func(m): return m.group == "us")
 	same(orders.map(func(m): return m["do"]), ["patrol", "search", "patrol"], "the patrol goes on, once")
 	same([orders[2].along, orders[2].rounds, orders[1].seconds, orders[2].id > orders[1].id], ["way", 2, 45.0, true], "as it was, with a new number")
+	p = play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"order": "us", "do": "patrol", "place": "hill"}]}}}).run(3)
+	same([p.orders("order").back().get("place"), p.orders("order").back().has("along")], ["hill", false], "a patrol to a place and back")
 
 
 func test_the_nearest_group() -> void:

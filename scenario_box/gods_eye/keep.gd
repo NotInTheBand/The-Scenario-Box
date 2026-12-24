@@ -55,7 +55,7 @@ func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
 	if _log.size() >= MOST:
 		_log.pop_front()
 	_note_units()
-	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
+	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 
@@ -366,6 +366,16 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 					else:
 						made.groups[n]["waits"] = true
 						_moment(moments, e.t).append({"send": n})
+		"arrive":
+			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
+				var steps := [{"send": e.made[1]}, {"send": e.made[0]}]
+				for n in e.made:
+					brought[n] = true
+					made.groups[n]["waits"] = true
+				for step in e.get("steps", []).duplicate(true):
+					_name_points(made, step)
+					steps.append(step)
+				_event(made, e.t, steps)         # of its own, because it takes a while
 		"order":
 			for n in who:
 				var step := {"order": n}
@@ -374,6 +384,8 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":
 					step = {"wait": time_text(float(action.get("seconds", 10.0)))}
+				if action.has("near"):
+					step["place"] = "eye_near_" + str(action.near)
 				_name_points(made, step)
 				var before: Array = chains.filter(func(c): return c.group == n)
 				if action.get("queue", false) == true and not before.is_empty():

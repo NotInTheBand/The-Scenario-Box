@@ -382,6 +382,8 @@ func events() -> Dictionary:
 		elif one.why != "" and one.runs > 0:
 			state = "resting"
 		out[n] = {"name": _told[n][3], "when": _told[n][1], "then": _told[n][2], "on": one.on, "runs": one.runs, "running": one.running, "by_host": one.live, "state": state, "why": one.why, "left": one.get("left", 0.0)}
+		if one.has("most"):
+			out[n]["most"] = one.most
 		if one.live:
 			out[n]["event"] = entry          # so that it can be changed
 	return out
@@ -781,6 +783,8 @@ func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 	var said: Dictionary = _tell_ours.event(entry.merged({"do": draft.do}, true))
 	if draft.when.has("in"):
 		said.when = "%s after it was added" % draft.when["in"]
+	elif draft.when.keys() == ["after"]:
+		said.when = "%s after the start" % draft.when.after
 	return said
 
 

@@ -22,6 +22,7 @@ func _ready() -> void:
 		options[part.get_slice("=", 0).trim_prefix("--")] = part.get_slice("=", 1)
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	words = load("res://main.gd")._translated(words, options.get("language", ""), box)
 	look = _script("screens/look.gd").new()
 	look.words = words
 	var settings: RefCounted = _script("settings.gd").new()

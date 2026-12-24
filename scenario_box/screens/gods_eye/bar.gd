@@ -44,7 +44,7 @@ func _ready() -> void:
 	back.border_color = look.ACCENT
 	add_theme_stylebox_override("panel", back)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var row: HBoxContainer = look.row(14)
+	var row: HBoxContainer = look.row(10 if flat else 14)
 	add_child(row)
 	_row = row
 	var sign_: Control = look.box_sign(false)
@@ -87,7 +87,7 @@ func _ready() -> void:
 	out.pressed.connect(func() -> void: said.emit({"m": "inside"} if flat and not kit.picture.get("inside", false) else {"m": "close"}))
 	row.add_child(out)
 	_out = out
-	_can_go = [title, keys, _redo, _hide, _undo] + ([] if flat else [_window])
+	_can_go = [title, keys, _redo, _hide, _undo] + ([] if flat else [_window]) + [_strengths]
 
 
 func _button(text: String, tip: String, press: Callable, id: String) -> Button:
@@ -103,6 +103,7 @@ func add_beside(b: Button) -> void:
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_row.add_child(b)
 	_row.move_child(b, _window.get_index())
+	b.minimum_size_changed.connect(func() -> void: _fit_top.call_deferred())
 
 
 func panels_hidden(yes: bool) -> void:
@@ -156,8 +157,10 @@ func _fit_top() -> void:
 		one.show()
 	for one in _can_go:
 		if get_combined_minimum_size().x <= _room:
-			return
+			break
 		one.hide()
+	# Without them the clock takes the room, so that the way back stays at the right edge.
+	_clock.size_flags_horizontal = Control.SIZE_FILL if _strengths.visible else Control.SIZE_EXPAND_FILL
 
 
 func _fit_hint() -> void:

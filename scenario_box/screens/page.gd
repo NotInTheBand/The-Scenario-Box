@@ -9,6 +9,7 @@ extends CanvasLayer
 ##   mods               names of other mods it needs
 ##   levels             ["easy", "normal", "hard"], or empty if there is only one
 ##   problems           why it can't be played; empty when it can
+##   checking           its pack isn't checked yet: "now", "waits" or "stopped" by the player. Missing once it is. Goes with `problems`
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
@@ -25,6 +26,8 @@ signal play(pack: String, scenario: String)
 ## "easy", "normal" or "hard"
 signal level_picked(to: String)
 signal closed
+## The player wants a pack to be checked now, or not to wait for it.
+signal check(pack: String, yes: bool)
 ## To the battle that was saved in the middle, and away with it.
 signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
@@ -239,7 +242,10 @@ func fill() -> void:
 		var entry: Dictionary = entries[_shown[row]]
 		if [entry.pack, entry.scenario] == name_before and (same < 0 or row == row_before):
 			same = row
-		if unfinished < 0 and (entry.has("campaign") or not _progress(entry).get("won", false)):
+		# In the place of a pack that is checked now stands its first scenario.
+		if same < 0 and not name_before.is_empty() and name_before[1] == "" and entry.pack == name_before[0]:
+			same = row
+		if unfinished < 0 and not entry.has("checking") and (entry.has("campaign") or not _progress(entry).get("won", false)):
 			unfinished = row
 	if same >= 0:
 		_choose_row(same)
@@ -336,7 +342,7 @@ func _row(entry: Dictionary, i: int, row: int) -> Button:
 	inside.offset_left = 16
 	inside.offset_right = -14
 	made.add_child(inside)
-	var bad := not (entry.get("problems", []) as Array).is_empty()
+	var bad := not (entry.get("problems", []) as Array).is_empty() and not entry.has("checking")
 	inside.add_child(look.two_lines(entry.title, _state(entry), look.WARN if bad or entry.has("stopped") else look.FAINT))
 	if not bad and _progress(entry).get("won", false):
 		var tick: Control = look.mark("done", look.GOOD, 20)
@@ -360,6 +366,8 @@ func _was_double(i: int) -> bool:
 
 
 func _state(entry: Dictionary) -> String:
+	if entry.has("checking"):
+		return look.say("state.checking_" + entry.checking)
 	if not (entry.get("problems", []) as Array).is_empty():
 		return look.say("state.problem" if (entry.get("lacks", []) as Array).is_empty() else "state.lacks")
 	if entry.has("stopped"):
@@ -493,7 +501,11 @@ func _sheet(entry: Dictionary) -> Control:
 	var side: VBoxContainer = look.column(8)
 	side.custom_minimum_size.x = 270
 	halves.add_child(side)
-	if problems.is_empty() and entry.has("stopped"):
+	if entry.has("checking"):
+		side.custom_minimum_size.x = 380
+		side.add_child(look.heading(look.say("page.checking" if entry.checking != "stopped" else "page.not_checked"), look.ACCENT))
+		side.add_child(look.paragraph(look.say("page.checking_help" if entry.checking != "stopped" else "page.not_checked_help"), 6, 14, look.INK))
+	elif problems.is_empty() and entry.has("stopped"):
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.stopped"), look.WARN))
 		side.add_child(look.paragraph(look.again(entry.stopped), 6, 14, look.INK))
@@ -554,11 +566,16 @@ func _sheet(entry: Dictionary) -> Control:
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
-	var go: Button = look.button(look.say("page.from_start" if _is_saved(entry) else "page.again" if won else "page.play"), not _is_saved(entry))
+	var checks: bool = entry.has("checking")
+	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry))
 	go.custom_minimum_size.x = 170
-	go.disabled = stopped
+	go.disabled = not checks and stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	go.pressed.connect(_play.bind(true))
+	go.pressed.connect(func() -> void:
+		if checks:
+			check.emit(entry.pack, entry.checking == "stopped")
+		else:
+			_play(true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
 		foot.add_child(_levels(entry.levels))
 	foot.add_child(go)

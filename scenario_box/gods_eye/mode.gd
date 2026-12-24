@@ -55,6 +55,7 @@ var _log := []
 var _chosen := []
 var _count := 0
 var _next_picture := 0.0
+var _for_view := {}               # the picture that the 3D view gets in the next frame
 var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
@@ -763,6 +764,9 @@ func _process(seconds: float) -> void:
 			return close(str(_allowed.get("why", "")))
 		if not _allowed.get("alone", false):
 			_pause(false)                  # somebody came in
+	if not _for_view.is_empty():
+		_tell_view(_for_view)
+		_for_view = {}
 	_look_at_some(seconds)
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
@@ -797,9 +801,13 @@ func _about(n: String) -> Dictionary:
 
 func _tell_picture(anew := true) -> void:
 	_next_picture = PICTURE_EVERY
-	var message := {"m": "picture", "picture": picture(anew)}
+	var message := {"m": "picture", "picture": picture(anew), "anew": anew}
 	told.emit(message)
-	_tell_view(message)
+	if anew:
+		_for_view = {}
+		_tell_view(message)
+	else:
+		_for_view = message            # its turn comes in the next frame, so that no single one has the work of both
 
 
 # --- What there is -----------------------------------------------------------------------------

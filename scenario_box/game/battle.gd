@@ -378,11 +378,14 @@ func _units(n: String) -> Array:
 
 
 # False if somebody found no room.
-func _place(n: String) -> bool:
+func _place(n: String, there := Vector3.INF) -> bool:
 	var g: Dictionary = _groups[n]
 	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
 	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
-	if _s.groups[n].has("rides") and not _s.groups[n].has("at"):
+	var rides: bool = _s.groups[n].has("rides") and there == Vector3.INF
+	if there != Vector3.INF:
+		at = there
+	elif rides and not _s.groups[n].has("at"):
 		if field.able(_units(_s.groups[n].rides)).is_empty():
 			return false            # nothing is there to sit in
 		at = field.middle(_units(_s.groups[n].rides))
@@ -432,7 +435,7 @@ func _place(n: String) -> bool:
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
-	if _s.groups[n].has("rides"):
+	if rides:
 		field.board(g.men, _groups[_s.groups[n].rides].vehicles, true)
 	return _units(n).size() >= wanted
 
@@ -643,7 +646,7 @@ func _carry_out(message: Dictionary) -> void:
 		return _failed(id, "unknown", "There is no group called \"%s\"." % n)
 	match str(message.get("m", "")):
 		"send":
-			_send(n, id)
+			_send(n, id, _aim(message) if message.has("at") or message.has("place") else [])
 		"order":
 			_order(n, message)
 		"owner":
@@ -726,12 +729,16 @@ func _failed(id: int, why: String, text := "") -> void:
 	_engine.hear({"m": "failed", "id": id, "why": why, "text": text})
 
 
-func _send(n: String, id: int) -> void:
+# `aim` is another place than its own. Empty: its own, also while the other one is nowhere.
+func _send(n: String, id: int, aim := []) -> void:
+	var fallen := []
 	if _groups[n].sent:
 		_drop_order(n, "replaced")
 		_take_from_ai(n)
+		fallen = _groups[n].men.filter(field.may_get_up)
 		_groups[n] = _new_group(n)
-	var all := _place(n)
+	var all := _place(n, aim[0] if not aim.is_empty() else Vector3.INF)
+	_groups[n].men.append_array(fallen)        # whom a medic helps up belongs to them again
 	if field.able(_units(n)).is_empty():
 		return _failed(id, "no_room", "Nobody of \"%s\" could be placed." % n)
 	if not all:

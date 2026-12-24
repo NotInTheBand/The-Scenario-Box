@@ -314,6 +314,11 @@ static func able(units: Array) -> Array:
 	return out
 
 
+## Whether this man lies wounded and could still be helped up.
+static func may_get_up(u) -> bool:
+	return is_instance_valid(u) and not u.is_queued_for_deletion() and is_man(u) and u.downed and not u.dead and not u.surrendered
+
+
 static func is_man(u) -> bool:
 	return "brain" in u
 

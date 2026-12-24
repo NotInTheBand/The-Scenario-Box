@@ -256,7 +256,7 @@ func shown(kind: String, value: Variant) -> String:
 			return look.clock(float(value)) if value is int or value is float else name.left(20)
 		"text":
 			return "“%s”" % look.plain(read(name), 60)
-		"who":
+		"who", "group_or_side":
 			for part in ["groups", "sides", "people"]:
 				if all_of(part).has(name) or part == "people" and shared.has(name):
 					return title("%s.%s" % [part, name])
@@ -286,7 +286,7 @@ func colour_of(kind: String, value: Variant, mine: String) -> String:
 		"side": side = value
 		"hearer": side = value if all_of("sides").has(value) else ""
 		"person": side = side_of("people." + value)
-		"who":
+		"who", "group_or_side":
 			side = value if all_of("sides").has(value) else side_of(("groups." if all_of("groups").has(value) else "people.") + value)
 	return "" if side == "" else ("own" if side == mine else "enemy")
 
@@ -306,12 +306,13 @@ func options(kind: String) -> Array:
 			out.append([str(n), title(id), after if after != "" else about(id)])
 	match kind:
 		"group", "groups": add.call("groups")
-		"who":
+		"who", "group_or_side":
 			add.call("sides", say("mission.side"))
 			add.call("groups")
-			if words.get("conditions", {}).has("notices"):
+			if kind == "who" and words.get("conditions", {}).has("notices"):
 				add.call("people", say("one.person"))
 		"side": add.call("sides", " ")
+		"seat": add.call("seats", " ")
 		"hearer":
 			out.append(["everyone", say("talk.everyone"), ""])
 			add.call("sides", say("mission.side"))

@@ -1,0 +1,20 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "doctor": "left" },
+  "then": [
+    { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "5:00", "put": "rifles_1", "place": "school" },
+    { "at": "5:20", "kill": "school_guard" }
+  ],
+  "answers": { "found": 1 },
+  "expect": {
+    "ending": "as_agreed",
+    "remember": { "doctor": "rescued", "truce": true, "maren_awake": true },
+    "ran": ["they_stay"],
+    "never": ["they_rush", "school_lost"],
+    "done": ["give_time", "bring_out"]
+  }
+}

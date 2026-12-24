@@ -1,0 +1,13 @@
+{
+  "scenario": "sallow_bridge",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "12:30", "put": "rifles_north", "place": "road_home" },
+    { "at": "12:30", "put": "rifles_south", "place": "road_home" },
+    { "at": "12:30", "put": "gunners", "place": "road_home" },
+    { "at": "12:30", "put": "rockets", "place": "road_home" }
+  ],
+  "expect": { "ending": "bridge_down", "remember": { "bridge_blown": true, "engineers": false }, "ran": ["they_blow_it"] }
+}

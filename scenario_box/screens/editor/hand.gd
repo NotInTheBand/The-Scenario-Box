@@ -314,7 +314,9 @@ func _right(event: InputEventMouseButton) -> void:
 	elif doing == "":
 		var at: Vector2 = view.to_map(event.position)
 		var id: String = desk.thing_at(at, NEAR / view.zoom)
-		if id != "" and not id in desk.chosen:
+		# With groups chosen, a right click on an area or a route sends them there.
+		var sends: bool = desk.work == "mission" and not desk.chosen.is_empty() and (desk.chosen + [id]).all(func(one: String) -> bool: return desk.row_of(one) == "groups" or one == id and desk.row_of(id) in ["areas", "routes"])
+		if id != "" and not id in desk.chosen and not sends:
 			desk.choose(desk.edits.with_parts([id]))
 		desk.open_menu(event.position, at)
 

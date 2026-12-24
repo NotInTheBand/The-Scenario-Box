@@ -1,0 +1,12 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "chosen": { "east_line_with": "helpers", "east_steel": "carriers", "east_far": "rockets" },
+  "then": [
+    { "at": "1:10", "put": "east_squad_1", "place": "church" },
+    { "at": "1:10", "put": "east_squad_2", "place": "mill" },
+    { "at": "1:10", "put": "east_squad_3", "place": "quarry" }
+  ],
+  "expect": { "ending": "won", "winner": "east", "within": "3:30", "ran": ["east_has_all", "east_kept_all"] }
+}

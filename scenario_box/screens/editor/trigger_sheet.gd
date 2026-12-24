@@ -27,6 +27,7 @@ var body: Control
 var _head: HBoxContainer
 var _views := {}
 var _sheets: Control
+var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
 
 
@@ -59,6 +60,7 @@ func _ready() -> void:
 			continue
 		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
+	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new())}
 	_ready_to_fill = true
 
 
@@ -71,14 +73,14 @@ func _put_view(made: Control) -> Control:
 
 
 func now() -> Control:
-	return _views[view] if desk.layer == "triggers" else _sheets
+	return _views[view] if desk.layer == "triggers" else _pages.get(desk.layer, _sheets)
 
 
 func fill() -> void:
 	if not _ready_to_fill or desk.edits == null:
 		return
-	id = desk.chosen[0] if desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) in ["events", "own_steps"] else ""
-	for one in _views.values() + [_sheets]:
+	id = desk.chosen[0] if desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) in ["events", "own_steps", "seats", "unit_types"] else ""
+	for one in _views.values() + _pages.values() + [_sheets]:
 		if one != now() and one.visible:
 			one.visible = false
 			one.left()
@@ -139,10 +141,10 @@ func _fill_head() -> void:
 	parts.clear(_head)
 	var many: Array = mission.ids(desk.layer)
 	var e: Variant = mission.entry(id) if id != "" else null
-	if desk.layer == "triggers" and e is Dictionary:
-		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say("triggers.back")))
+	if e is Dictionary:
+		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say(desk.layer + ".back")))
 	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
-	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 4, 400.0)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
 	if e is Dictionary and mission.part_of(id) == "events":
@@ -156,6 +158,8 @@ func _fill_head() -> void:
 		_tag(str(many.size()))
 	_head.add_child(_spread())
 	if desk.layer != "triggers":
+		for one in now().tools():
+			_head.add_child(one)
 		_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
 		return
 	if e == null:
@@ -371,7 +375,7 @@ func _choose_step(spot: String) -> void:
 
 func key(event: InputEventKey) -> bool:
 	if desk.layer != "triggers":
-		return _sheets.key(event)
+		return now().key(event)
 	if view == "script":
 		return now().key(event)
 	var ctrl := event.ctrl_pressed or event.meta_pressed

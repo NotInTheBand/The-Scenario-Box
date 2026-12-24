@@ -1407,3 +1407,20 @@ func test_eye_end() -> void:
 	e.eye.showed(true, true); e.story.pass_on({"m": "end", "to": "everyone", "result": "won"}); run_eyes(e, 3.0)
 	is_true([2, 3].all(func(i): return e.guests[i].seen.any(func(m): return m.m == "end" and m.helped)), "the closing screen says that the host changed the battle")
 	free_eyes(e)
+
+
+func test_eye_hostile_calls() -> void:
+	var e := eyes([2]); var g: Dictionary = e.guests[2]
+	for i in 300:
+		g.story.hear(HOST, {"m": "story", "show": {"m": "counter", "counter": "c%d" % i, "state": "open", "text": "x", "have": 1}})
+		g.story.hear(HOST, {"m": "story", "show": {"m": "call", "call": "c%d" % i, "state": "ready", "text": "x"}})
+	var count := func(kind: String): return g.seen.filter(func(m): return m.m == kind).size()
+	is_true(count.call("counter") == g.story.MOST_MADE and count.call("call") == g.story.MOST_MADE, "numbers and calls have an end, too")
+	g.story.hear(HOST, {"m": "story", "show": {"m": "counter", "counter": "c1", "state": "gone"}})
+	g.story.hear(HOST, {"m": "story", "show": {"m": "counter", "counter": "new", "state": "open", "text": "x", "have": 1}})
+	is_true(g.seen.back().get("counter") == "new", "one that is gone makes room")
+	var heard_ := []
+	e.story.answer.connect(func(m): heard_.append(m))
+	for i in 100: e.story.hear(2, {"m": "answer", "do": "call", "call": "help"})
+	is_true(heard_.size() in range(1, 5), "a guest who calls without end is heard %d times" % heard_.size())
+	free_eyes(e)

@@ -565,7 +565,7 @@ func _goal_sign(message: Dictionary) -> void:
 		return
 	var id := ["goal", str(message.get("goal", ""))]
 	var at := _spot(message)
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	if message.get("state") == "open" and at != Vector3.INF and words != "":
 		_signs.put(id, words, look.GOLD, at, false, "open")
 	else:
@@ -574,7 +574,7 @@ func _goal_sign(message: Dictionary) -> void:
 
 # Words that stay on the map. They are also said once, because the place may be anywhere.
 func _mark(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
 	var at := _spot(message)
 	if _signs != null and at != Vector3.INF and words != "":
@@ -587,7 +587,7 @@ func _mark(message: Dictionary) -> void:
 
 
 func _look_there(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var at := _spot(message)
 	if _signs == null or at == Vector3.INF:
 		if words != "":

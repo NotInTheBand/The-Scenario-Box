@@ -1245,7 +1245,9 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
 		made.set_pressed_no_signal(on)
-		desk.take_tool(which, kind))
+		# A tile that is held down while H puts the tools away counts as pressed, too, in the middle of being hidden.
+		if made.is_visible_in_tree():
+			desk.take_tool(which, kind))
 	var picture := Control.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.set_anchors_preset(Control.PRESET_TOP_WIDE)

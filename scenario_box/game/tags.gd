@@ -21,6 +21,12 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 		frame = value
 		_board.queue_redraw()
 
+var middle := Vector2.INF:       # a cross there, for whoever points with the keys alone
+	set(value):
+		if value != middle:
+			middle = value
+			_board.queue_redraw()
+
 var taken: Array[Rect2] = []      # the room that each sign takes, with its words
 
 var _all := []
@@ -209,6 +215,10 @@ func _draw() -> void:
 	if frame.has_area():
 		_board.draw_rect(frame, Color(1, 1, 1, 0.12))
 		_board.draw_rect(frame, Color(1, 1, 1, 0.9), false, 1.5)
+	if middle != Vector2.INF:
+		for way in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			_board.draw_line(middle + way * 5.0, middle + way * 15.0 * _large, symbols.INK, 5.0)
+			_board.draw_line(middle + way * 6.0, middle + way * 14.0 * _large, Color.WHITE, 2.5)
 	if not _hint.is_empty():
 		_write(_hint.at + Vector2(20.0, 22.0), _hint.text, BIG, 0.0, Color("8c1f14") if _hint.bad else symbols.INK)
 

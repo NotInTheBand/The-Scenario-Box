@@ -36,6 +36,7 @@ class Story extends RefCounted:
 	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
 	func scenario() -> Dictionary: return {}
 	func events_of_the_scenario() -> Dictionary: return {}
+	func waiting_groups() -> Dictionary: return {}
 	func people() -> Dictionary: return {"riker": {"name": "Commander Riker", "here": true}, "hq": {"name": "Command", "here": false}}
 
 

@@ -56,6 +56,7 @@ var _hold := {}                  # the message "hold"
 var _keys := true
 var _mouse := Vector2.ZERO
 var _inside := false             # the pointer is over the battlefield, not over a panel
+var _blind := false              # somebody flies with the keys and the mouse points at nothing: the middle of the picture points then
 var _at := Vector2.INF           # the ground under it
 var _over := {}                  # {"who", "man", "node"}
 var _drag := {}                  # what the left button holds
@@ -181,6 +182,7 @@ func open() -> String:
 	_over = {}
 	_mouse = get_viewport().get_mouse_position()
 	_inside = true
+	_blind = false
 	_asked = 0.0
 	_was_usec = Time.get_ticks_usec()
 	_fell = {}
@@ -397,9 +399,15 @@ func _process(_seconds: float) -> void:
 		_eye.hold_keys(seconds)
 	else:
 		_eye.fly(seconds, [], false)
-	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours.
-	_land.follow(_eye.aim(), clampf(_eye.distance() * 1.4, 30.0, 170.0))
-	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
+	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours. It turns with ours,
+	# because the game's ears hang on it, and what is on the left has to be heard there.
+	# Beyond 80 it leaves out the small things in trenches, so it stays below while one is near enough to see them.
+	var away: float = _eye.distance()
+	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
+	if _blind:
+		_mouse = get_viewport().get_visible_rect().get_center()
+	_inside = _blind or _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
+	_tags.middle = _mouse if _blind else Vector2.INF
 	_asked -= seconds
 	if _asked <= 0.0:
 		_asked = ASK
@@ -596,6 +604,8 @@ func _let_go_of_mouse() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_blind = false
 	if event is InputEventMouseMotion:
 		_inside = true
 		if not _turn.is_empty():
@@ -620,7 +630,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
 		if not to_the_fight():
 			return
-	elif not (event is InputEventKey and _keys and _eye.is_mine(event)):
+	elif event is InputEventKey and _keys and _eye.is_mine(event):
+		_blind = _blind or event.pressed and not _inside
+	else:
 		return
 	get_viewport().set_input_as_handled()
 

@@ -1008,7 +1008,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
-- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
+- **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat), `lend`? (yes no)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
@@ -1121,7 +1121,7 @@ The `do` of an order.
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |
-| `patrol` | Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it. | `along` |
+| `patrol` | Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it. | `along` or `place` |
 | `stop` | Stop where they are and defend themselves. It isn't an arrival, so `arrived` stays untrue. `resume` goes on with the order before. |  |
 
 ### Units

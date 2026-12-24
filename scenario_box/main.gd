@@ -338,6 +338,9 @@ func _input(event: InputEvent) -> void:
 		return eye_card.toggle()
 	if not eye.is_near() and not online.is_guest() or battle.field.pause_menu_is_open():
 		return
+	var writes := get_viewport().gui_get_focus_owner()
+	if (writes is LineEdit or writes is TextEdit) and event.keycode in [KEY_HOME, KEY_INSERT]:
+		return                             # these belong to the text
 	if _playing.has("guest"):
 		return screens.tell(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()

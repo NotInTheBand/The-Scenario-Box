@@ -432,9 +432,10 @@ func _begin() -> void:
 
 # --- Groups ------------------------------------------------------------------------------------
 
+# Whose it was stays known, for a group that comes once more.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": "", "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
+		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false}
 
 
 # Groups others ride in come first.
@@ -1045,6 +1046,13 @@ func lend(n: String, on: bool) -> void:
 	if _groups.has(n) and _groups[n].lent != on:
 		_groups[n].lent = on
 		reins_changed.emit()
+	if on:
+		still_theirs(n)
+
+
+## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
+func still_theirs(n: String) -> void:
+	_engine.hear({"m": "lent", "group": n})
 
 
 ## What a player last told a group, as an order that can be given again. Empty if there is nothing left of it to do.
@@ -1120,6 +1128,8 @@ func _carry_out(message: Dictionary) -> void:
 			if message.get("who") == "player":
 				_groups[n].lent = false
 				_groups[n].seat = str(message.get("seat", ""))      # and it stays so, for whoever may take it over again
+			elif message.get("lent") == true:
+				_groups[n].lent = true
 			reins_changed.emit()
 			_done(id)
 		"may_lead":
@@ -1325,8 +1335,11 @@ func _order(n: String, message: Dictionary) -> void:
 		if aim.is_empty():
 			return _failed(o.id, "unknown", "\"%s\" isn't anywhere yet." % o.place)
 		o.way = [aim[0]]
+		if what == "patrol":              # there and back to where they are now
+			o.way = [field.middle(on), aim[0]]
+			o.leg = 1
 		o.radius = aim[1]
-		o.moves = not message.get("at") is Array and _moves(o.place)
+		o.moves = what != "patrol" and not message.get("at") is Array and _moves(o.place)
 	# The AI goes on leading a group it has, with a new aim. What it can't do is done for it.
 	# In a skirmish the game's own general doesn't take aims from us.
 	if _groups[n].owner == "ai" and (_adopted or not what in ["move", "attack", "hold"]):

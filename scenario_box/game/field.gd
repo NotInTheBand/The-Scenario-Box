@@ -59,7 +59,7 @@ const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu"
 	"sandbox_hold", "net_forfeit", "register_smoke", "human_team"]
 ## What only a skirmish needs that we take over.
 const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
-const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "human_team", "spawn_helicopter"]
+const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "spawn_helicopter"]
 const KEPT := &"scenario_kept"
 ## What the game itself has to hold. Without one of these, an entry that isn't there would be set or read without a word.
 const GAME_HAS := ["sandbox", "arena", "tester_menu", "cfg", "hud", "command", "fog", "shroud", "player_team", "sim_time", "winner", "win_reason", "score",

@@ -39,6 +39,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 {"ok": false, "why": "in words for the host"}
 ```
 
+- Every step for the story makes it look through the whole scenario. So whoever tells many groups something does it inside `at_once` in `control.gd`, which hands over all steps together, also when something is taken back.
 - `undo` is a list of ordinary actions, in the order in which they have to be done. Doing them again answers with their own `undo`, and that is how "again" works. `null` for what can't be taken back.
 - `text` is what happened. It stands in the log and beside the undo button. An empty one leaves no trace.
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
@@ -53,7 +54,15 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
 - Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
 - The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
+- Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
+- While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
+- What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
+- In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+### The small map
+
+`M` shows the whole battle small in the corner of the 3D view, for hosts with one monitor. It is `overview.gd` of the editor with what `ground.gd` puts on it, which the map window uses as well. It makes way for the chosen ones.
 
 ### The map window
 
@@ -78,6 +87,7 @@ Try both with `dev/screens/gods_eye.tscn`.
 | `put` | Sets down at once. What they were ordered goes on from there. Men who go more than 60 m away from the rest of their group become one of their own |
 | `turn`, `copy`, `split`, `join` | A copy of a whole group comes in full, as it is written |
 | `heal`, `refill`, `change` | `refill` brings those who fell. `change`: `skill`, `safe` (nothing can kill them), `ammo`, `name` |
+| `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay` |
 | `board` | Seats men in a vehicle at once |
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
 | `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
@@ -114,10 +124,13 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 `gods_eye/control.gd`. It says everything in steps of the story (`order`, `owner`, `may_lead`) through `mode.story.do`, so the engine always knows who leads a group.
 
 - **The last word counts.** A player's order goes before the story's, a trigger's and the AI's, and it ends the queue of the host. The exception is a group with the box "players can't command this" ticked (`players` is `false`): nobody can choose it, and an order that comes anyway is taken back.
-- **On loan.** When the host orders a group that a player leads, the story leads it meanwhile (`lent` in `battle.gd`), the player can still choose it, and it goes back to them once the orders are done. After `hold` it stays, because holding has no end.
+- **On loan.** When the host orders a group that a player leads, the story leads it meanwhile (`lent` in `battle.gd`), the player can still choose it, and it goes back to them once the orders are done. After `hold` it stays, because holding has no end. The same goes for a group that the AI led: it does exactly what the host said, and then the AI leads it again, around the place it was sent to.
 - **The queue** is ours, not the engine's. The next order goes out when the engine says that the last one has arrived. One that fails is passed over and the host is told. A trigger's new order ends the queue. `patrol` without an end lets nothing follow it. `wait` works only in a queue.
+- **Another unit instead of a point:** `order` with `near` (a group) and `attack`, `search`, `hold` or `move`. It makes the place `eye_near_<group>` around that group, and the game layer follows places that move. `hold` is following somebody for good.
+- **Patrol** with a point or a place goes there and back to where they stand now, without end unless `rounds` says so.
+- **A trigger of the host borrows** a player's group: `{"owner": n, "to": "story", "lend": true}`. The player's next order takes it back, unless the box says no at that moment. So never open the box in a trigger for this.
 - **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
-- **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host ordered by hand, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
+- **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host is giving orders by hand or has given to somebody, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
 - `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
 - `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
 - What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
@@ -150,7 +163,8 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
 - `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
-- Whoever loses somebody outside of the picture gets a red sign with an arrow, on an oval around the middle where no panel hides it. A click on it, or **B**, flies there, and B again goes on to the next fight.
+- A hollow burst says that a group is being shot at.
+- Whoever loses somebody or is shot at outside of the picture gets a sign with an arrow, red for a loss and orange for shots, on an oval around the middle where no panel hides it. A click on it, or **B**, flies there, and B again goes on to the next fight.
 - What is held or dragged is shown as see-through men and vehicles from the game's own models (`ghosts.gd`), with rings under them that say whether it fits.
 - The game's camera follows ours, because the game draws grass, snow and shadows around it.
 - Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).

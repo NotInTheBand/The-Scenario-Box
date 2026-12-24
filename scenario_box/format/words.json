@@ -634,13 +634,13 @@
     "owner": {
       "takes": "group",
       "with": {"to": "owner"},
-      "may": {"place": "place", "seat": "seat"},
+      "may": {"place": "place", "seat": "seat", "lend": "yes_no"},
       "says": "Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field.",
-      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group."},
+      "fields": {"owner": "The group.", "to": "`story`, `ai`, `player` or `frozen`.", "place": "For the AI: what it should take.", "seat": "For `player`: whose it is from now on. Usually the `seat` of the group.", "lend": "Not for `player`: whoever led it may take it back with an order."},
       "example": {"owner": "column", "to": "ai", "place": "bridge"},
       "mistakes": [{"wrong": "`player` for a group without a seat", "right": "Name a `seat` in the step, or give the group one and start it with `\"owner\": \"story\"`"}],
-      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}]",
-      "shown": {"to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
+      "sentence": "hand {owner} to {to}[, to take {place}][, namely {seat}][, {lend}]",
+      "shown": {"lend": {"true": "only on loan", "false": "for good"}, "to": {"story": "the story", "ai": "the AI", "player": "its player", "frozen": "nobody (frozen)"}},
       "under": "Groups",
       "menu": "Who leads a group"
     },
@@ -1111,10 +1111,10 @@
       "menu": "Search"
     },
     "patrol": {
-      "needs": ["along"],
+      "needs": ["along", "place"],
       "may": ["rounds"],
-      "says": "Walk the path to its end and back. Without `rounds` it never ends, so don't wait for it.",
-      "sentence": "order {order} to patrol along {along}[, {rounds} times]",
+      "says": "Walk the path to its end and back, or to the place and back to where they are now. Without `rounds` it never ends, so don't wait for it.",
+      "sentence": "order {order} to patrol[ to {place} and back][ along {along}][, {rounds} times]",
       "menu": "Patrol"
     },
     "stop": {

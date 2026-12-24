@@ -915,6 +915,21 @@ func _lost_by_keys() -> void:
 	ok("Ctrl+D makes a second one of each", edits.scenario.groups.size() == 4 and desk.chosen.size() == 2 and edits.entry(desk.chosen[0]).at == [20, 20])
 	edits.undo()
 	ok("in one step", edits.scenario.groups.size() == 2)
+	desk.choose([a, b])
+	await t.key(KEY_C, true)
+	await t.move_to(on(100, 60), 1)
+	await t.key(KEY_V, true)
+	var pasted: Array = desk.chosen.map(func(id: String) -> Vector2: return desk.map_data.point(edits.entry(id).at))
+	ok("Ctrl+C and Ctrl+V put copies where the mouse is, as they stood to each other: %s" % [pasted],
+		pasted.size() == 2 and ((pasted[0] + pasted[1]) * 0.5).distance_to(Vector2(100, 60)) < 3.0 and (pasted[1] - pasted[0]).distance_to(Vector2(50, 0)) < 0.5)
+	edits.undo()
+	ok("that is one step as well", edits.scenario.groups.size() == 2)
+	var line: String = w.mission.add("places", {"path": [[0, 0], [40, 0]]}, "road")
+	desk.choose([line])
+	await t.key(KEY_D, true)
+	ok("a second route lies beside the first", edits.entry(desk.chosen[0]).path == [[20, 20], [60, 20]])
+	edits.undo()
+	edits.undo()
 	w.set_work("map")
 
 
@@ -2425,7 +2440,7 @@ func _named(name: String) -> Control:
 func _answer_with(text: String) -> void:
 	for i in 20:
 		await t._wait(0.05)
-		if t.get_viewport().gui_get_focus_owner() is LineEdit:
+		if w._sheet != null and t.get_viewport().gui_get_focus_owner() is LineEdit:
 			break
 	await t.key(KEY_A, true)
 	await t.write(text)

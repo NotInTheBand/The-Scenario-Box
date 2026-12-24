@@ -31,6 +31,8 @@ var _to_lend := []
 var _still := []
 var _clock := 0.0
 var _look := 0.0
+var _sprung := {}   # group that lay in wait and has opened fire -> until when the host doesn't hear of it again
+var _look_at_ambushes := 0.0
 var _fell := {}     # group of the host's side -> {known, quiet}: how many had fallen when the host last heard of it
 var _watch := 0.0
 var _turn := 0       # which group of the AI gets its aim looked at next
@@ -49,6 +51,8 @@ func begin() -> void:
 	_side = {}
 	_by_hand = {}
 	_fell = {}
+	_sprung = {}
+	_look_at_ambushes = 0.0
 	_watch = 0.0
 	_taken = {}
 	_clock = 0.0
@@ -297,6 +301,7 @@ func _find_id(n: String) -> void:
 func tick(seconds: float) -> void:
 	_clock += seconds
 	_watch_over()
+	_watch_ambushes()
 	if _of.is_empty() and _ai.is_empty() and _side.is_empty():
 		return
 	_look -= seconds
@@ -307,6 +312,22 @@ func tick(seconds: float) -> void:
 	for n in _of.keys():
 		_go_on(n, passed)
 	_lead_sides()
+
+
+# Whoever lies in wait opens fire by themselves. The host reads it once, and again only if they had been quiet for a while.
+func _watch_ambushes() -> void:
+	if _clock < _look_at_ambushes or not mode.is_inside():
+		return
+	_look_at_ambushes = _clock + LOOK
+	var now: Dictionary = mode.battle.ambushes()
+	for n in now:
+		if now[n]:
+			if _clock >= _sprung.get(n, -INF):
+				mode.told.emit({"m": "note", "who": [n], "text": "\"%s\" has opened fire from where it lay in wait" % _title(n)})
+			_sprung[n] = _clock + QUIET
+	for n in _sprung.keys():
+		if not now.has(n):
+			_sprung.erase(n)
 
 
 # The host's own team fights on while they are up here. One line when a group of it loses men, so that nobody dies unnoticed.
@@ -795,7 +816,10 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 	if now.owner == "player":
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
-		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
+		if now.holds.get("quiet") != true:
+			return "Is where it was told to stay"
+		return "Has opened fire from where it lay in wait. Once it's quiet, it hides again" if mode.battle.ambushes().get(n) == true \
+			else "Lies in wait and holds its fire until an enemy is close"
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"

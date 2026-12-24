@@ -137,7 +137,9 @@ func act_order(action: Dictionary) -> Dictionary:
 
 func _order_all(action: Dictionary, got: Dictionary) -> Dictionary:
 	var who: Array = got.who
-	var order := _order_in(action)
+	if action.get("near") in who and who.size() > 1:        # the others go with the one that was clicked
+		who = who.filter(func(n): return n != action.near)
+	var order := _order_in(action.merged({"who": who}, true))
 	if order.has("why"):
 		return _no(order.why)
 	var queue: bool = action.get("queue") is bool and action.queue

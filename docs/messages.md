@@ -174,6 +174,7 @@ Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
 | --- | --- | --- |
 | `eye` | `on`, `used` | The host is in Gods Eye View now, and has changed something in this battle |
 | `reins` | `men`, `vehicles`: numbers in short, such as `"12-19,40"` | What this player can't lead now. For the game layer of a guest, never shown |
+| `eye_led` | `quiet` | The host leads some of this player's units for now. `quiet`: they hold their fire until an enemy is close |
 
 `line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
 
@@ -205,6 +206,9 @@ The engine has no part in these.
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |
 | `keep_work` | The host wants to keep what they changed in Gods Eye View as a scenario, offered on the closing screen | `kept` | `good`, and `text` in plain words: under which name, or why not |
 | `put_back` | The player wants the copy of the saved war back, offered on the closing screen | `war_back` | `good`, and `text` in plain words: whether it worked, and where the copy is if not |
+| `save` | Alone, while the battle runs: save it with its story | `saved` | `good`, `clock`: the battle time in it, and `text` in plain words if it didn't work |
+| `continue` | `pack`, `scenario`: go on from the save. `main.gd` adds what `start` said when it was saved | `continued` | `clock`, and `said`: what the pause shows of the talks. The battle stands still. Then comes everything from `picture()` |
+| `forget` | `pack`, `scenario`: delete the save. Only for `main.gd` | | |
 
 `problem` also names `pack` and `scenario`, so that the page can show it in the right place. With `found` the files are wrong and Play is off. Without it the start failed only this once: the reason stands under "It didn't start" and Play stays on.
 
@@ -218,11 +222,13 @@ If the host changed the battle in Gods Eye View, `end` also has `above`: what th
 
 The screens show a briefing if the scenario has one and the player is alone. Otherwise they answer `ready` with `begin` at once: with others nobody is kept waiting, and after `again` it has just been read. Leaving from the briefing is `leave`, like from a battle.
 
+`left` has `then`: `"loaded"` when the player loaded another battle on the game's own page. If one of our stories is in that battle, `loading`, `continued` and the rest follow. If it can't go on, `problem` says why, and the battle goes on without it. `"saved"` on the closing screen, after a defeat, leads to the save by way of the page. `main.gd` adds `saved` to `end`, the battle time of that save.
+
 While the game's own pause menu is open, the screens show a bar above it. `main.gd` calls `screens.pause(open)` for that. Its buttons send the same `again` and `leave` as the closing screen, and only when the player is alone.
 
 ## One battle, from start to end
 
-1. Screens `start`. The game layer reads and checks the scenario, loads the map, places the groups.
+1. Screens `start` or `continue`. The game layer reads and checks the scenario, loads the map, places the groups.
 2. It calls `setup`, tells the engine `placed` and the screens `ready`.
 3. Screens show the briefing, then `begin`.
 4. For each step of the battle: `hear` what happened, `tick`, then pass on `for_game` and `for_screens`.
@@ -230,3 +236,14 @@ While the game's own pause menu is open, the screens show a bar above it. `main.
 6. Screens `again` or `leave`. The game layer cleans up and says `left`.
 
 If the player leaves in the middle, the game layer lets go of the engine. Nothing is won, lost or remembered.
+
+## A save
+
+The game saves the battle, and the story lies inside of that save as one text (`format/saves.gd`), on the node that the game takes along anyway. So the two always belong together, whether the battle was saved with our button or on the game's own page. The text is written each time the battle comes to a stop, before anybody can save.
+
+- In it: `engine.save()`, what `start` said, how far each order has come, shells still to come, who leads which group, how people are protected, what was said, and the ground already seen. Men, vehicles and AI leaders carry a mark that says which group or person they are.
+- `print` is a fingerprint of the scenario without its words. If the scenario was changed otherwise, the story can't go on, and the player is told.
+- `version` is raised when an older story can't go on with a newer engine. Nothing in the text is trusted: `from_text`, `is_whole` in the engine and `_is_ours` in `battle.gd` look at its shape before anything is taken over.
+- Our saves are in `user://scenario_box/saves`, away from the player's own. Each scenario has one place there, with a note beside it for the page.
+- What the host changed in Gods Eye View goes along: the changes to the mission in the engine's part (`live`), what the mode itself remembers in `above`. Before anything else is looked at, `check_saved` in `gods_eye/live_story.gd` puts the changes through the checker, like a scenario. `print` stays the one of the maker's scenario.
+- With others, in a try from the editor and in a skirmish that Gods Eye View took over there is no saving of ours.

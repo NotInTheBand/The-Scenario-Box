@@ -428,8 +428,8 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.custom_minimum_size.x = 420
-	_notice.add_child(look.paragraph(text, 3, 15, look.INK, 500))
+	_notice.custom_minimum_size.x = 420 * look.big
+	_notice.add_child(look.paragraph(text, 4, 15, look.INK, 500))
 	_root.add_child(_notice)
 	_put_notice()
 	_notice.resized.connect(_put_notice)

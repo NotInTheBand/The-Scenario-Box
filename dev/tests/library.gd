@@ -360,6 +360,45 @@ func test_progress() -> void:
 	check(p["p/a"].last >= p["p/c"].last and p["p/c"].last > 0.0, "which was played last")
 
 
+# A battle saved in the middle: the text of its story, the note for the page, and whether the scenario still fits.
+func test_saves() -> void:
+	var saves = load(HOME + "format/saves.gd").new()
+	saves.load_part = func(path): return load(HOME + path)
+	saves.folder = HERE + "/saves"
+	var folder := copied("res://dev/tests/night_bridge", "night_bridge")
+	var lib := library()
+	lib.saves = saves
+	var s: Dictionary = lib.reader_for(folder).for_play("bridge")
+	var story := {"version": saves.VERSION, "id": "night_bridge", "title": "T", "print": saves.print_of(s), "start": {"scenario": "bridge", "seat": "assault"}, "engine": {"a": 1, "b": 1.0, "c": null},
+		"groups": {"x": {"aim": Vector3.INF, "men": 3}}, "orders": {"x": {"left": INF, "way": [Vector3(1.5, 0, -2)]}}, "shells": [], "falling": [], "people": {"orlov": "no"}, "were": {}, "seen": {},
+		"said": [{"time": 1.0, "name": "inf", "text": "s:\"\n", "colour": Color.RED}], "clock": 12.5, "fog": ""}
+	var text: String = saves.to_text(story)
+	check(var_to_str(saves.from_text(text)) == var_to_str(story), "it comes back as it was, whole numbers, INF and texts too")
+	same([saves.why_not(story, s), saves.why_not({}, s) != "", saves.why_not(story.merged({"version": 99}, true), s) != "", saves.why_not({"version": 1, "test": true}, s) != ""], ["", true, true, true], "why it can't go on")
+	for bad_ in ["", "[]", "{", "null", text.left(200), text.replace("s:clock", "s:clocks"), saves.to_text(story.merged({"clock": "x"}, true)), saves.to_text(story.merged({"start": {"scenario": 3}}, true)), "[".repeat(5000)]:
+		same(saves.from_text(bad_), {}, "damaged: " + bad_.left(30))
+
+	var entry := func() -> Dictionary: return lib.entries([{"folder": folder, "name": "N"}], []).filter(func(e): return e.scenario == "bridge")[0].get("saved", {})
+	same(entry.call(), {}, "nothing is saved")
+	check(saves.write_note("night_bridge", story), "the note is written")
+	same(entry.call(), {}, "a note without a battle counts for nothing")
+	var place: String = saves.folder + "/" + saves.slot("night_bridge", "bridge")
+	DirAccess.make_dir_recursive_absolute(place)
+	put(place + "/g1.dsav", "x")
+	same(entry.call(), {"time": 12.5, "changed": false}, "the page knows of the save")
+	put(folder + "/text/en.json", FileAccess.get_file_as_string(folder + "/text/en.json").replace("a", "e"))
+	same(entry.call().changed, false, "other words are the same scenario")
+	var file := folder + "/scenarios/bridge.json"
+	put(file, FileAccess.get_file_as_string(file).replace("\"radius\": 45", "\"radius\": 46"))
+	same(entry.call().changed, true, "another place isn't")
+	for bad_ in ["", "[]", "{\"start\": 3}", FileAccess.get_file_as_string(place + ".json").replace("bridge", "other"), FileAccess.get_file_as_string(place + ".json").replace("12.5", "\"x\"")]:
+		put(place + ".json", bad_)
+		same(entry.call(), {}, "a damaged note")
+	saves.forget_note("night_bridge", "bridge")
+	check(not FileAccess.file_exists(place + ".json"), "the note is gone")
+	check(saves.slot("a", "b/c") != saves.slot("a/b", "d") and saves.slot("../x", "y").is_valid_hex_number(), "no name leads out of the folder")
+
+
 # What the closing screen says about this time and the times before.
 func test_record() -> void:
 	var lib := library()

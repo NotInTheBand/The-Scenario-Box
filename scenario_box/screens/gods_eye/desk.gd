@@ -484,6 +484,11 @@ func let_go_of_keys() -> void:
 		focus.release_focus()
 
 
+func hand_is_full() -> void:
+	if not _is_writing():
+		let_go_of_keys()
+
+
 func _is_writing() -> bool:
 	var focus := get_viewport().gui_get_focus_owner()
 	return focus is LineEdit or focus is TextEdit

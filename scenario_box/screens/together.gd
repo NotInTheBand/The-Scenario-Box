@@ -46,16 +46,8 @@ var _write: LineEdit
 func _ready() -> void:
 	layer = 51
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	_all = look.column()
-	_all.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_all.offset_left = look.EDGE
-	_all.offset_right = -look.EDGE
-	_all.offset_top = 56
-	_all.offset_bottom = -34
+	add_child(look.shade())
+	_all = look.page_column()
 	add_child(_all)
 	if _where == "":
 		show_list()
@@ -129,13 +121,13 @@ func show_list() -> void:
 	_parts["count"] = [count, null]
 	_all.add_child(look.gap(10))
 	var sieve := HFlowContainer.new()
-	sieve.add_theme_constant_override("h_separation", 10)
+	sieve.add_theme_constant_override("h_separation", 6)
 	sieve.add_theme_constant_override("v_separation", 8)
 	_all.add_child(sieve)
 	for key in _only:
 		sieve.add_child(_switch("together.only." + key, _only[key], func(on: bool) -> void:
 			_only[key] = on
-			_fill_list()))
+			_fill_list(), true))
 	sieve.add_child(_turn("together.kind.", KINDS, _side_kind, func(at: int) -> void:
 		_side_kind = at
 		_fill_list()))
@@ -150,7 +142,6 @@ func show_list() -> void:
 	_note_in(foot)
 	var own := _foot_button(foot, "together.open", _show_pick)
 	own.disabled = blocked != ""
-	note(blocked)
 	_fill_list()
 	(own if not own.disabled else again).grab_focus.call_deferred()
 	_search()
@@ -188,21 +179,23 @@ func _fill_list() -> void:
 		_chosen = rows[0].lobby if not rows.is_empty() else 0
 	_put("rows", [rows, _searching and _list.is_empty(), _chosen], func(box: Control) -> void:
 		if rows.is_empty():
-			box.add_child(look.label(look.say("together.searching" if _searching else "together.none"), 19, look.INK, 560))
-			box.add_child(look.gap(6))
-			if not _searching:
-				box.add_child(look.paragraph(look.say("together.none_help" if _list.is_empty() else "together.none_fits"), 4, 15, look.SOFT))
-				if _list.is_empty() and blocked == "":
-					box.add_child(look.gap(18))
-					box.add_child(tips.line("lobbies"))
+			if blocked != "":
+				box.add_child(look.empty(look.say("together.not_now"), blocked))
+			elif _searching:
+				box.add_child(look.empty(look.say("together.searching"), "", true))
+			elif not _list.is_empty():
+				box.add_child(look.empty(look.say("page.nothing_found"), look.say("together.none_fits")))
+			else:
+				var none: VBoxContainer = look.empty(look.say("together.none"), look.say("together.none_help"))
+				box.add_child(none)
+				box.add_child(tips.line("lobbies"))
 		for l in rows:
 			var facts := PackedStringArray([look.say("together.by", {"host": l.host}), look.say("together.count", {"people": l.people, "seats": maxi(l.seats, l.people)}), look.say("together.state." + l.state)])
 			if l.minutes > 0:
 				facts.insert(2, look.say("page.minutes", {"count": l.minutes}))
 			var made := _row(l.title, "   ·   ".join(facts), look.WARN if not l.same_game else look.FAINT, "locked" if l.locked else "")
 			_name(made, "row%d" % l.lobby)
-			if l.lobby == _chosen:
-				made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.07)))
+			look.choose_row(made, l.lobby == _chosen)
 			made.focus_entered.connect(func() -> void: _choose(l.lobby))
 			made.pressed.connect(func() -> void: _choose(l.lobby))
 			_on_double(made, func() -> void:
@@ -224,10 +217,12 @@ func _choose(lobby: int) -> void:
 
 func _lobby(box: Control, l: Dictionary) -> void:
 	if l.is_empty():
+		box.add_child(look.heading(look.say("together.how"), look.ACCENT))
+		box.add_child(look.gap(6))
 		box.add_child(look.paragraph(look.say("together.what"), 8, 16, look.SOFT))
 		return
 	box.add_child(look.paragraph(l.title, 2, 28, look.INK, 660))
-	box.add_child(look.label(look.say("together.by", {"host": l.host}), 15, look.GOLD, 520))
+	box.add_child(look.label(look.say("together.by", {"host": l.host}), 15, look.ACCENT, 520))
 	if l.about != "":
 		box.add_child(look.gap(10))
 		box.add_child(look.paragraph(l.about, 5, 15, look.SOFT))
@@ -291,7 +286,7 @@ func _show_pick() -> void:
 	_picked = clampi(_picked, 0, can.size() - 1)
 	_put("rows", can.size(), func(box: Control) -> void:
 		if can.is_empty():
-			box.add_child(look.paragraph(look.say("together.nothing_to_play"), 4, 16, look.SOFT))
+			box.add_child(look.empty(look.say("together.nothing_to_play"), look.say("together.nothing_to_play_help")))
 		for i in can.size():
 			var made := _row(can[i].title, can[i].get("group", ""), look.FAINT)
 			_name(made, "row%d" % i)
@@ -311,6 +306,11 @@ func _show_pick() -> void:
 
 
 func _pick(can: Array, i: int) -> void:
+	var rows: Array = _parts.rows[0].get_children().filter(func(b): return b is Button)
+	if _picked >= 0 and _picked < rows.size():
+		look.choose_row(rows[_picked], false)
+	if i >= 0 and i < rows.size():
+		look.choose_row(rows[i], true)
 	_picked = i
 	_put("scenario", i, func(box: Control) -> void:
 		if i < 0:
@@ -319,7 +319,7 @@ func _pick(can: Array, i: int) -> void:
 		box.add_child(look.gap(6))
 		var facts: String = look.facts(can[i])
 		if facts != "":
-			box.add_child(look.label(facts, 14, look.GOLD, 520))
+			box.add_child(look.label(facts, 14, look.ACCENT, 520))
 			box.add_child(look.gap(6))
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
 		if can[i].get("seats", 0) == 1:
@@ -364,7 +364,7 @@ func _show_room() -> void:
 	left.add_child(look.rule())
 	left.add_child(look.gap(10))
 	var lines: VBoxContainer = look.column(3)
-	lines.custom_minimum_size.y = 22 * LINES
+	lines.custom_minimum_size.y = (look.px(15) + 7) * LINES
 	lines.alignment = BoxContainer.ALIGNMENT_END
 	left.add_child(lines)
 	_box("lines", lines)
@@ -441,7 +441,7 @@ func _people(box: Control, v: Dictionary) -> void:
 		if s.side != side:
 			side = s.side
 			box.add_child(look.gap(8))
-			box.add_child(look.heading(s.side_name, look.GOLD.lerp(look.FAINT, 0.35)))
+			box.add_child(look.group(s.side_name))
 		var who := {}
 		for p in v.people:
 			if p.seat == s.seat:
@@ -515,9 +515,7 @@ func open_person(number: int) -> void:
 	_over = Control.new()
 	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_over)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade(look.SHEET)
 	dim.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed:
 			close_person())
@@ -526,7 +524,7 @@ func open_person(number: int) -> void:
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.add_child(middle)
-	var pane: PanelContainer = look.pane(32, look.GOLD, Color(look.GLASS, 0.98))
+	var pane: PanelContainer = look.pane(32, look.ACCENT, Color(look.GLASS, 0.98))
 	middle.add_child(pane)
 	var all: VBoxContainer = look.column(0)
 	pane.add_child(all)
@@ -648,7 +646,7 @@ func _advice(box: Control, v: Dictionary) -> void:
 func _question(box: Control, q: Dictionary) -> void:
 	box.add_child(look.label(look.say("together.question." + q.state), 22, look.INK, 660))
 	box.add_child(look.gap(6))
-	box.add_child(look.label(q.title, 16, look.GOLD, 520))
+	box.add_child(look.label(q.title, 16, look.ACCENT, 520))
 	var facts := PackedStringArray()
 	if q.data > 0:
 		facts.append(look.say("together.question.size", {"data": _size(q.data)}) if q.media == 0 else look.say("together.question.sizes", {"data": _size(q.data), "media": _size(q.media)}))
@@ -720,11 +718,9 @@ func _begin(where: String, title: String) -> Control:
 		child.queue_free()
 	_parts = {}
 	_write = null
-	var head: Label = look.label(look.say(title) if title != "" else "", 36, look.INK, 700, 1)
-	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var top: HBoxContainer = look.row(30)
-	top.add_child(head)
+	# In a lobby the title is the scenario's, so the line above says where one is.
+	var top: HBoxContainer = look.head(look.say(title) if title != "" else "", look.say("together.over." + where) if where != "list" else "")
+	var head: Label = top.get_meta("title")
 	_all.add_child(top)
 	var corner: Label = look.label("", 16, look.SOFT)
 	corner.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -746,14 +742,12 @@ func _middle() -> HBoxContainer:
 
 
 func _scroll(into: Control) -> VBoxContainer:
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = look.scroll()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
 	into.add_child(scroll)
 	var made: VBoxContainer = look.column(2)
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(made)
 	return made
 
@@ -802,28 +796,12 @@ static func _name(what: Control, id: String) -> void:
 
 
 func _row(title: String, under: String, colour: Color, sign_ := "") -> Button:
-	var made := Button.new()
-	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.custom_minimum_size.y = 62
-	made.clip_contents = true
-	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.02)))
-	made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("pressed", look.box(Color(1, 1, 1, 0.08)))
-	var focus: StyleBoxFlat = look.box(Color(1, 1, 1, 0.08))
-	focus.border_width_left = 2
-	focus.border_color = look.GOLD
-	made.add_theme_stylebox_override("focus", focus)
-	var both: VBoxContainer = look.column(1)
+	var made: Button = look.list_row()
+	var both: VBoxContainer = look.two_lines(title, under + ("   ·   " + look.say("together.locked_short") if sign_ == "locked" else ""), colour)
 	both.set_anchors_preset(Control.PRESET_FULL_RECT)
 	both.offset_left = 16
 	both.offset_right = -14
-	both.alignment = BoxContainer.ALIGNMENT_CENTER
 	made.add_child(both)
-	var words := [[title, 19, look.INK, 560], [under + ("   ·   " + look.say("together.locked_short") if sign_ == "locked" else ""), 13, colour, 480]]
-	for w in words:
-		var l: Label = look.label(w[0], w[1], w[2], w[3])
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		both.add_child(l)
 	return made
 
 
@@ -838,12 +816,15 @@ func _field(hint: String, most: int) -> LineEdit:
 	return look.field(hint, most)
 
 
-func _switch(key: String, on: bool, changed_: Callable) -> Button:
-	var made: Button = look.button("")
+func _switch(key: String, on: bool, changed_: Callable, small := false) -> Button:
+	var made: Button = look.chip("") if small else look.button("")
 	_name(made, key)
 	made.toggle_mode = true
 	made.button_pressed = on
-	var words := func(yes: bool) -> void: made.text = (("✓  " if yes else "") + look.say(key)).to_upper()
+	var words := func(yes: bool) -> void:
+		made.text = (("✓  " if yes else "") + look.say(key)).to_upper()
+		if small:
+			look.light_chip(made, yes)
 	words.call(on)
 	made.toggled.connect(func(yes: bool) -> void:
 		words.call(yes)
@@ -853,12 +834,14 @@ func _switch(key: String, on: bool, changed_: Callable) -> Button:
 
 # A button that goes through a few choices.
 func _turn(key: String, choices: Array, at: int, changed_: Callable) -> Button:
-	var made: Button = look.button(look.say(key + choices[at]))
+	var made: Button = look.chip(look.say(key + choices[at]) + "  ›")
+	look.light_chip(made, at != 0)
 	_name(made, key)
 	var now := [at]
 	made.pressed.connect(func() -> void:
 		now[0] = (now[0] + 1) % choices.size()
-		made.text = look.say(key + choices[now[0]]).to_upper()
+		made.text = look.say(key + choices[now[0]]).to_upper() + "  ›"
+		look.light_chip(made, now[0] != 0)
 		changed_.call(now[0]))
 	return made
 

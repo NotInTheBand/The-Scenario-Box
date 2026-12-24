@@ -31,9 +31,7 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.62)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade(look.SHEET)
 	root.add_child(dim)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,8 +58,8 @@ func _ready() -> void:
 	all.add_child(look.gap(24))
 
 	# Long lists scroll, so that the buttons below never leave the window.
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = look.scroll()
+	scroll.size_flags_vertical = Control.SIZE_FILL
 	all.add_child(scroll)
 	var inside: VBoxContainer = look.column()
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL

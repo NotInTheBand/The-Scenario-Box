@@ -392,6 +392,8 @@ func _said(message: Dictionary) -> void:
 			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
 		"tips":
 			manager.want_tips(message.on)
+		"look_at":
+			battle.field.look_at(Vector3(message.spot[0], message.spot[1], message.spot[2]))
 		"copy_mods":
 			DisplayServer.clipboard_set(manager.list_text(message.name, message.list))
 		"together_closed":
@@ -585,7 +587,7 @@ func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
 		"seat": _playing.seat, "alone": alone, "host": host, "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
-		"where": battle.where if host else online.match_.where})
+		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 
 
 func _unit_names() -> Dictionary:

@@ -26,7 +26,6 @@ That's most of it. **F1** shows all keys.
 - **Tell the players something** under **Story**: as a big title, or by radio with the name of whoever speaks.
 - **Pause** stops the battle, but only while you play alone.
 - **What can't be taken back** says so first: shells, explosions, and whatever the battle has done since.
-
 - You can save in the middle, as always, and your changes are in the save. After loading, Undo starts from there: it can't take back what came before the save.
 
 ## With two monitors

@@ -49,6 +49,7 @@ var _add: Button
 var _spots := []                             # what the battle shows of the draft
 var _names_one := false                      # somebody without a name gets one
 var _goes_on := false                        # something was written, so Enter may lead on to the next button
+var _had_keys := false                       # before the battle got them for a click
 var _writes_in := ""                         # the blank that the field for writing belongs to
 
 
@@ -134,6 +135,7 @@ func step_back() -> bool:
 ## The click that `pick` asked for.
 func picked(at: Array, who: Array) -> void:
 	_asks = false
+	_goes_on = _had_keys
 	if draft.is_empty() or _spot == "":
 		return
 	if UNITS.has(_spot_kind):
@@ -248,6 +250,9 @@ func _open_blank(spot: String) -> void:
 
 
 func _ask_for_click() -> void:
+	# The keys go to the battle for this one place, and come back afterwards.
+	var focus := get_viewport().gui_get_focus_owner()
+	_had_keys = _had_keys or focus != null and is_ancestor_of(focus)
 	said.emit({"m": "pick", "kind": "unit" if UNITS.has(_spot_kind) else "point", "text": _click_what()})
 	_asks = true
 
@@ -338,6 +343,7 @@ func _build() -> void:
 
 # What had the keys may be gone, because it was pressed. Then what is likely next gets them.
 func _focus_near(id: String) -> void:
+	_had_keys = false
 	var all := _all.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled)
 	var likely := [id, "where_i_look", "fill.", "when.", "add", ""]
 	if draft.is_empty():

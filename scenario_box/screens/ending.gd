@@ -157,11 +157,21 @@ func _ready() -> void:
 		foot.add_child(words)
 	_buttons[0].grab_focus.call_deferred()
 	look.appear(root, 0.5)
-	# How high texts are is known only once they were laid out.
-	for i in 2:
-		await get_tree().process_frame
-	var room := get_viewport().get_visible_rect().size.y - 40.0 - sheet.get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
+	# How high texts are is known only once they were laid out, and an answer about the saved war can be longer.
+	for part in [sheet, inside]:
+		part.minimum_size_changed.connect(func() -> void: _fit.call_deferred(sheet, scroll, inside))
+	_fit.call_deferred(sheet, scroll, inside)
+
+
+# The list in the middle takes what the rest leaves, and scrolls if that is too little.
+func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
+	if not is_inside_tree():
+		return
+	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
+	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
+	if not is_equal_approx(high, scroll.custom_minimum_size.y):
+		scroll.custom_minimum_size.y = high
 
 
 # Which endings were found, and the best time.

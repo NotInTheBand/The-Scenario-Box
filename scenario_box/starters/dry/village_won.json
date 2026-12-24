@@ -1,0 +1,12 @@
+{
+  "scenario": "take_the_village",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "then": [
+    { "at": "2:00", "kill": "defenders" },
+    { "at": "2:10", "put": "squad", "place": "village" },
+    { "at": "4:00", "kill": "reserve" }
+  ],
+  "expect": { "ending": "won", "ran": ["opening", "counter_attack"] }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "chosen": {
+    "storm_brings": "flankers",
+    "steel_kind": "fighters",
+    "guns_team": "snipers",
+    "warden_kept": "medics",
+    "nests_heavy": "rockets",
+    "reserve_ready": "squad"
+  },
+  "then": [
+    { "at": "2:00", "kill": "warden_1" },
+    { "at": "2:00", "kill": "warden_2" },
+    { "at": "2:00", "kill": "warden_medics" },
+    { "at": "2:00", "kill": "nest_1" },
+    { "at": "2:00", "kill": "nest_rockets" },
+    { "at": "2:10", "put": "storm_1", "place": "line_1" }
+  ],
+  "expect": { "winner": "west", "ran": ["line_1_falls", "too_late_2"], "never": ["too_late_1", "line_2_falls"] }
+}

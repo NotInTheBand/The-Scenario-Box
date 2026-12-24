@@ -281,6 +281,11 @@ func adopt() -> bool:
 	return true
 
 
+## The code from which the land of this battle was made, or "" if it's one of the game's own maps.
+func map_code() -> String:
+	return str(game().cfg.mapgen).strip_edges()
+
+
 ## Lets go of it. Everything stays as it is, and the game's own general may lead everybody on its sides again.
 func release() -> void:
 	if is_instance_valid(game()):
@@ -701,7 +706,7 @@ func remove(units: Array) -> void:
 	_stage().hand.remove(there(units))
 
 
-## Leaves only what the player may lead in their selection.
+## Leaves only what the player may lead in their selection. True if they had chosen somebody and nobody is left.
 func only_select(may: Callable) -> bool:
 	var c = game().command
 	if not is_instance_valid(c):

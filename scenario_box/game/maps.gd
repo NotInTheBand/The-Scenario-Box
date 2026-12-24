@@ -5,6 +5,7 @@ extends Node
 
 signal told(message: Dictionary)       # to the map window
 signal log_line(text: String)
+signal seen(map: Dictionary, survey: Dictionary)      # what a map looks like, for the copies in format/atlas.gd
 
 const NEEDS := {
 	"world/front_stage.gd": ["front", "stage"],
@@ -105,6 +106,8 @@ func _answer(kind: String, message: Dictionary) -> Dictionary:
 		out = got if got.has("m") else {"m": "surveyed", "survey": got}
 	else:
 		out = _no("The map part doesn't know the message \"%s\"." % kind)
+	if out.get("survey") is Dictionary:
+		seen.emit(message.get("map", {}) if kind == "survey" else {"code": out.code}, out.survey)
 	if message.has("ask"):
 		out["ask"] = message.ask
 	return out

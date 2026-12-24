@@ -387,6 +387,9 @@ func _key(event: InputEventKey) -> bool:
 		if not event.echo:
 			_say_on.call_deferred({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
 		return true
+	# A question of the story comes first, once the player answers it with the keys. It stands over the battle.
+	if not flat and panel.keys_elsewhere.is_valid() and code in [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER] and panel.keys_elsewhere.call():
+		return false
 	if code == KEY_ESCAPE:
 		if not event.echo:
 			step_back()

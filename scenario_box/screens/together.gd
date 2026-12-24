@@ -445,6 +445,13 @@ func _fill_room() -> void:
 			back.pressed.connect(func() -> void: said.emit({"m": "go_in"}))
 			box.add_child(back)
 		else:
+			# Both answers stand side by side, and neither of them can be scrolled away.
+			if not v.eye.on.is_empty() and not v.ready:
+				var without: Button = look.button(look.say("together.eye.ready_without"))
+				_name(without, "ready_without")
+				without.disabled = v.door
+				without.pressed.connect(func() -> void: said.emit({"m": "ready_mark", "on": true, "eye": false}))
+				box.add_child(without)
 			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready" if v.eye.on.is_empty() else "together.eye.ready_with"), not v.ready)
 			_name(ready_, "ready")
 			ready_.disabled = v.door and not v.eye.on.is_empty()

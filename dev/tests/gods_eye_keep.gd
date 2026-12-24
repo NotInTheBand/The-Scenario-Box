@@ -119,7 +119,7 @@ func _state(more := {}) -> Dictionary:
 func test_from_the_start() -> void:
 	_place("eye_1", 4.0)
 	_place("eye_2", 203.4, {"order": {"do": "attack", "at": [40, -120], "radius": 45}})
-	_host(203.9, {"a": "say", "text": "They are coming!", "to": "west", "seconds": 6.0}, "Told west", [], null)
+	_host(203.9, {"a": "say", "text": "They are coming!", "to": "west", "how": "card", "seconds": 6.0}, "Told west", [], null)
 	_host(240.0, {"a": "order", "who": ["eye_2"], "do": "move", "at": [5.2, 7.7]}, "Go there")
 	_host(241.0, {"a": "order", "who": ["eye_2"], "do": "hold", "place": "bridge", "queue": true}, "Then hold")
 	_host(300.0, {"a": "do", "steps": [{"fire": [12, 13], "size": "small"}]}, "Shells", [], null)
@@ -136,6 +136,74 @@ func test_from_the_start() -> void:
 	check(chain.size() == 2 and chain[0].and_wait and chain[1].place == "bridge" and not chain[1].has("and_wait"), "a queue waits for each order: %s" % str(chain))
 	same(s.places[s.events.eye_05_00["do"][0].fire].at, [12, 13], "shells fall where they fell")
 	same(s.goals.keys(), reader.scenarios.bridge.goals.keys(), "the goals are as before")
+
+
+func test_who_leads_and_what_is_said() -> void:
+	_place("eye_1", 4.0, {"side": "west"})
+	_host(5.0, {"a": "players", "who": ["eye_1"], "on": false}, "Locked")
+	_place("eye_2", 60.0, {"side": "west"})
+	_host(61.0, {"a": "own", "who": ["eye_2"], "owner": "player"}, "The player leads them")
+	_host(70.0, {"a": "players", "who": ["eye_2"], "on": false}, "Locked")
+	_host(80.0, {"a": "say", "text": "Hold on!", "from": "Major Lind"}, "Told", [], null)
+	live["goals"]["eye_goal_1"] = {"do": "take", "place": "ridge", "text": "Take the ridge, too"}
+	_host(90.0, {"a": "goal", "goal": live.goals.eye_goal_1}, "New goal", ["eye_goal_1"])
+	_host(95.0, {"a": "side_ai", "side": "west", "on": true}, "The AI leads")
+	var made := _write("start")
+	same(made.left, ["the AI for a whole side"], "what can't be kept is named")
+	var s := _read(made)
+	check(s.groups.eye_1.players == false, "locked from the start")
+	same(s.events.eye_01_01["do"], [{"owner": "eye_2", "to": "player"}], "handed to the player")
+	same(s.events.eye_01_10["do"], [{"may_lead": "eye_2", "on": false}], "and locked later")
+	var talk: Dictionary = s.talks[s.events.eye_01_20["do"][0].talk]
+	check(talk.lines[0].say == "Hold on!" and s.people[talk.lines[0].who].name == "Major Lind", "by radio, with the name")
+	check(s.goals.eye_goal_1.waits, "the goal opens later")
+	same(s.events.eye_01_30["do"], [{"start": "eye_goal_1"}], "at its minute")
+
+
+func test_times_go_on() -> void:
+	live["events"]["eye_1"] = {"when": {"after": "5:00"}, "do": [{"card": "Soon"}]}
+	live.events["eye_2"] = {"when": {"after": "0:00"}, "do": [{"wait": "2:00"}, {"card": "Now"}]}
+	live.events["eye_3"] = {"when": {"all": [{"after": "1:00", "since": "opening"}, {"after": "0:10", "since": "eye_1"}]}, "do": [{"card": "Then"}]}
+	_host(150.0, {"a": "trigger"}, "Added", ["eye_1", "eye_2", "eye_3"])
+	var state := _state()
+	state.events.opening["last"] = 180.0
+	state.events["eye_1"] = {"on": true, "runs": 0, "last": -1.0}
+	state.events["eye_2"] = {"on": true, "runs": 1, "last": 150.0}
+	state.events["eye_3"] = {"on": true, "runs": 0, "last": -1.0}
+	state["waiting"] = [{"event": "eye_2", "next": 1, "left": 70.0}]
+	var s := _read(_write("now", state))
+	same(s.events.eye_1.when, {"after": "1:40"}, "what was to come after five minutes comes sooner")
+	check(s.events.eye_2.off, "what has begun doesn't begin again")
+	same([s.events.eye_2_rest.when, s.events.eye_2_rest["do"]], [{"after": "1:10"}, [{"card": "Now"}]], "but goes on")
+	same(s.events.eye_3.when.all, [{"after": "0:40"}, {"after": "0:10", "since": "eye_1"}], "times since something that has been, and since something to come")
+	s = _read(_write("start"))
+	check(s.events.eye_1.off and s.events.eye_2.off, "made later, they listen later")
+	same(s.events.eye_02_30["do"].size(), 3, "from the minute in which they were made")
+
+
+func test_what_the_host_changed() -> void:
+	live["places"]["ridge"] = {"at": [7, 8], "radius": 30}
+	_host(20.0, {"a": "place_mark", "name": "ridge", "place": live.places.ridge}, "Moved", ["ridge"])
+	live["events"]["pressure"]["name"] = "Mine"
+	_host(21.0, {"a": "trigger", "name": "pressure", "event": live.events.pressure}, "Changed", ["pressure"])
+	for how in ["start", "now"]:
+		var s := _read(_write(how, _state()))
+		same(s.places.ridge.at, [7, 8], "a place that the host moved")
+		same(s.events.pressure["name"], "Mine", "a trigger that the host changed")
+
+
+func test_a_skirmish_becomes_a_scenario() -> void:
+	reader.scenarios = {"skirmish": {"format": 1, "title": "Skirmish", "map": {"code": ""}, "places": {}, "groups": {}, "events": {}, "ends_by": "events", "wiped_out": "goes_on",
+		"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"host": {"side": "west", "name": "You"}}}}
+	live = reader.for_play("skirmish")
+	live.groups = {"was_1": {"side": "west", "units": [], "at": [1, 2], "players": true}, "was_2": {"side": "east", "units": [], "at": [90, 2]}}
+	var state := _state({"events": {}, "goals": {}, "values": {}, "skirmish": {"code": "", "side": "west", "units": {"was_1": ["rifles:8"], "was_2": ["mg"]}}})
+	for how in ["start", "now"]:
+		var made := _write(how, state, "", "skirmish")
+		check(made.left.size() == 1 and made.left[0].begins_with("the map"), "the player hears that the map is missing")
+		var s := _read(made)
+		same(s.goals.win.group, "east", "it can be won")
+		check(s.groups.was_1.units[0].begins_with("rifles") and s.groups.was_2.units[0].begins_with("mg"), "and everybody is something")
 
 
 func test_what_was_taken_back_stays_out() -> void:

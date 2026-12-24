@@ -1,0 +1,479 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@night.title",
+  "about": "@night.about",
+  "minutes": 20,
+  "tried_with": [],
+  "needs": [],
+  "note": "Waves with a vote after each. All troops of all three roles are there with one player, too, so it needs no other strength for fewer players. Strengths and times are guesses until somebody has played it.",
+  "map": {
+    "code": "W1-0C3T-R1H1W1-FD-C",
+    "game": "0.1.261",
+    "works": {
+      "north_trench_left": {
+        "kind": "trench",
+        "side": "west",
+        "points": [[-115, -138], [-60, -150], [-6, -150]],
+        "facing": 0,
+        "shape": "bays"
+      },
+      "north_trench_right": { "kind": "trench", "side": "west", "points": [[44, -150], [90, -146], [125, -128]], "facing": 0, "shape": "bays" },
+      "east_trench_left": { "kind": "trench", "side": "west", "points": [[150, -85], [160, -45], [158, -8]], "facing": 90, "shape": "bays" },
+      "east_trench_right": { "kind": "trench", "side": "west", "points": [[158, 42], [160, 75], [146, 112]], "facing": 90, "shape": "bays" },
+      "south_trench_left": { "kind": "trench", "side": "west", "points": [[110, 140], [60, 154], [14, 156]], "facing": 180, "shape": "bays" },
+      "south_trench_right": {
+        "kind": "trench",
+        "side": "west",
+        "points": [[-42, 156], [-90, 150], [-125, 130]],
+        "facing": 180,
+        "shape": "bays"
+      },
+      "north_wire_left": { "kind": "wire", "side": "west", "points": [[-130, -186], [-70, -198], [-8, -198]] },
+      "north_wire_right": { "kind": "wire", "side": "west", "points": [[46, -198], [110, -190], [150, -170]] },
+      "east_wire_left": { "kind": "wire", "side": "west", "points": [[196, -100], [206, -50], [206, -6]] },
+      "east_wire_right": { "kind": "wire", "side": "west", "points": [[206, 46], [204, 90], [188, 130]] },
+      "south_wire_left": { "kind": "wire", "side": "west", "points": [[120, 186], [60, 200], [8, 202]] },
+      "south_wire_right": { "kind": "wire", "side": "west", "points": [[-46, 202], [-100, 196], [-140, 176]] },
+      "north_nest": { "kind": "gun_nest", "side": "west", "at": [66, -138], "facing": 0 },
+      "east_nest": { "kind": "gun_nest", "side": "west", "at": [146, -30], "facing": 90 },
+      "south_nest": { "kind": "gun_nest", "side": "west", "at": [-66, 142], "facing": 180 }
+    },
+    "country": {
+      "towns": { "lastholm": { "kind": "town", "at": [0, 0], "radius": 64, "name": "@place.lastholm", "seed": 41 } },
+      "roads": {
+        "west_road": { "points": [[0, 0], [-180, 14], [-380, -6], [-620, 10]] },
+        "north_road": { "points": [[0, 0], [18, -150], [34, -330], [10, -620]] },
+        "east_road": { "points": [[0, 0], [160, 16], [340, 34], [620, 4]] },
+        "south_road": { "points": [[0, 0], [-14, 160], [-30, 330], [16, 620]] }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "north_wood": {
+          "outline": [[82.8, -415.6], [142, -430], [214, -422.8], [230, -370], [210.8, -319.6], [150, -310], [70, -334]],
+          "density": 70
+        },
+        "north_west_wood": {
+          "outline": [[-225.6, -408], [-159, -420], [-78, -414], [-60, -370], [-81.6, -328], [-150, -320], [-240, -340]],
+          "density": 60
+        },
+        "east_wood": {
+          "outline": [[338, 86.8], [375, 70], [420, 78.4], [430, 140], [418, 198.8], [380, 210], [330, 182]],
+          "density": 70
+        },
+        "north_east_wood": {
+          "outline": [[338.8, -136.8], [379.5, -150], [429, -143.4], [440, -95], [426.8, -48.8], [385, -40], [330, -62]],
+          "density": 60
+        },
+        "south_wood": {
+          "outline": [[42.8, 343.2], [102, 330], [174, 336.6], [190, 385], [170.8, 431.2], [110, 440], [30, 418]],
+          "density": 70
+        },
+        "south_west_wood": {
+          "outline": [[-237.2, 323.2], [-178, 310], [-106, 316.6], [-90, 365], [-109.2, 411.2], [-170, 420], [-250, 398]],
+          "density": 60
+        }
+      },
+      "starts": { "west_start": { "at": [-430, 2], "side": "west" }, "east_start": { "at": [450, 20], "side": "east" } }
+    }
+  },
+  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "seats": {
+    "captain": {
+      "side": "west",
+      "name": "@night.captain",
+      "kind": "@kind.character",
+      "person": "varga",
+      "about": ["@night.captain.about", "@night.captain.about2"],
+      "troops": "@night.captain.troops",
+      "wins": "@night.wins",
+      "strong": "@night.captain.strong",
+      "weak": "@night.captain.weak",
+      "choices": {
+        "kept": {
+          "name": "@night.kept",
+          "value": "kept",
+          "of": {
+            "medics": { "name": "@night.kept.medics", "about": "@night.kept.medics.about" },
+            "gun": { "name": "@night.kept.gun", "about": "@night.kept.gun.about" }
+          }
+        }
+      }
+    },
+    "sapper": {
+      "side": "west",
+      "name": "@night.sapper",
+      "kind": "@kind.character",
+      "person": "dunn",
+      "about": ["@night.sapper.about", "@night.sapper.about2"],
+      "troops": "@night.sapper.troops",
+      "wins": "@night.wins",
+      "strong": "@night.sapper.strong",
+      "weak": "@night.sapper.weak",
+      "choices": {
+        "tool": {
+          "name": "@night.tool",
+          "value": "tool",
+          "of": {
+            "mortar": { "name": "@night.tool.mortar", "about": "@night.tool.mortar.about" },
+            "rockets": { "name": "@night.tool.rockets", "about": "@night.tool.rockets.about" }
+          }
+        }
+      }
+    },
+    "tanker": {
+      "side": "west",
+      "name": "@night.tanker",
+      "kind": "@kind.character",
+      "person": "oso",
+      "about": ["@night.tanker.about", "@night.tanker.about2"],
+      "troops": "@night.tanker.troops",
+      "wins": "@night.wins",
+      "strong": "@night.tanker.strong",
+      "weak": "@night.tanker.weak",
+      "choices": {
+        "runs": {
+          "name": "@night.runs",
+          "value": "runs",
+          "of": {
+            "tank": { "name": "@night.runs.tank", "about": "@night.runs.tank.about" },
+            "carriers": { "name": "@night.runs.carriers", "about": "@night.runs.carriers.about" }
+          }
+        }
+      }
+    }
+  },
+  "values": {
+    "kept": { "type": "word", "start": "medics", "of": ["medics", "gun"] },
+    "tool": { "type": "word", "start": "mortar", "of": ["mortar", "rockets"] },
+    "runs": { "type": "word", "start": "tank", "of": ["tank", "carriers"] },
+    "guns_ready": { "type": "switch", "start": false },
+    "leave_now": { "type": "switch", "start": false },
+    "stay": { "type": "switch", "start": false },
+    "first_lorry": { "type": "word", "start": "none", "of": ["none", "people", "weapons"] },
+    "third_lorry": { "type": "word", "start": "none", "of": ["none", "tank", "squad"] },
+    "wants_medics": { "type": "switch", "start": false }
+  },
+  "places": {
+    "village": { "at": [0, 0], "radius": 60 },
+    "north_line": { "at": [-60, -128], "radius": 30 },
+    "east_line": { "at": [136, -40], "radius": 30 },
+    "south_line": { "at": [-70, 128], "radius": 30 },
+    "yard": { "at": [-105, 30], "radius": 30 },
+    "lorry_stop": { "at": [-270, 8], "radius": 30 },
+    "from_north": { "at": [40, -440], "radius": 35 },
+    "from_north_west": { "at": [-200, -450], "radius": 35 },
+    "from_east": { "at": [460, 40], "radius": 35 },
+    "from_north_east": { "at": [450, -190], "radius": 35 },
+    "from_south": { "at": [-30, 460], "radius": 35 },
+    "from_south_east": { "at": [300, 420], "radius": 35 },
+    "east_field": { "at": [300, 20], "radius": 50 }
+  },
+  "groups": {
+    "varga_squad": { "side": "west", "units": ["rifles"], "at": "north_line", "seat": "captain", "people": ["varga"] },
+    "second_squad": { "side": "west", "units": ["rifles"], "at": "east_line", "seat": "captain" },
+    "varga_medics": { "side": "west", "units": ["medic", "medic"], "at": "village", "seat": "captain", "with": { "kept": "medics" } },
+    "varga_gun": { "side": "west", "units": ["mg"], "at": "village", "seat": "captain", "with": { "kept": "gun" } },
+    "sappers": { "side": "west", "units": ["engineers"], "at": "south_line", "seat": "sapper", "people": ["dunn"] },
+    "south_gun": { "side": "west", "units": ["mg"], "at": "south_line", "seat": "sapper" },
+    "dunn_mortar": { "side": "west", "units": ["mortar"], "at": "village", "seat": "sapper", "with": { "tool": "mortar" } },
+    "dunn_rockets": { "side": "west", "units": ["at"], "at": "east_line", "seat": "sapper", "with": { "tool": "rockets" } },
+    "oso_vehicle": { "side": "west", "units": ["ifv"], "at": "yard", "seat": "tanker" },
+    "oso_men": { "side": "west", "units": ["rifles:3"], "at": "yard", "seat": "tanker", "people": ["oso"] },
+    "oso_tank": { "side": "west", "units": ["tank"], "at": "yard", "seat": "tanker", "with": { "runs": "tank" } },
+    "oso_carriers": { "side": "west", "units": ["apc", "apc"], "at": "yard", "seat": "tanker", "with": { "runs": "carriers" } },
+    "oso_riders": { "side": "west", "units": ["rifles:6"], "at": "yard", "seat": "tanker", "with": { "runs": "carriers" } },
+    "lorry_people": { "side": "west", "units": ["volunteers:12"], "at": "lorry_stop", "seat": "captain", "waits": true },
+    "lorry_weapons": { "side": "west", "units": ["mg", "at"], "at": "lorry_stop", "seat": "sapper", "waits": true },
+    "lorry_medics": { "side": "west", "units": ["medic", "medic", "rifles:4"], "at": "lorry_stop", "seat": "captain", "waits": true },
+    "lorry_tank": { "side": "west", "units": ["tank"], "at": "lorry_stop", "seat": "tanker", "waits": true },
+    "lorry_squad": { "side": "west", "units": ["rifles", "rifles:4"], "at": "lorry_stop", "seat": "captain", "waits": true },
+    "east_1": {
+      "side": "east",
+      "units": ["rifles"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "east_1b": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "from_north_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "north_2": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "from_north",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "north_2b": {
+      "side": "east",
+      "units": ["rifles"],
+      "at": "from_north_west",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "south_3": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "from_south",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "south_3b": {
+      "side": "east",
+      "units": ["apc"],
+      "at": "from_south_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "east_3": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "north_4": {
+      "side": "east",
+      "units": ["rifles", "rifles"],
+      "at": "from_north_west",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "east_4": {
+      "side": "east",
+      "units": ["ifv", "at"],
+      "at": "from_north_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "last_east": {
+      "side": "east",
+      "units": ["tank", "rifles"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "last_north": {
+      "side": "east",
+      "units": ["ifv", "rifles"],
+      "at": "from_north",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "last_south": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "from_south",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    },
+    "hurry_east": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "from_east",
+      "waits": true,
+      "order": { "do": "attack", "place": "village" }
+    }
+  },
+  "lists": {
+    "wave_1": ["east_1", "east_1b"],
+    "wave_2": ["north_2", "north_2b"],
+    "wave_3": ["south_3", "south_3b", "east_3"],
+    "wave_4": ["north_4", "east_4"],
+    "wave_5": ["last_east", "last_north", "last_south"]
+  },
+  "goals": {
+    "hold_village": { "do": "story", "text": "@night.goal" },
+    "all_three": { "do": "story", "optional": true, "text": "@night.goal.three" }
+  },
+  "ends_by": "events",
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "bette", "say": "@night.o1", "by": "radio" },
+        { "who": "varga", "say": "@night.o2", "by": "radio" },
+        { "who": "dunn", "say": "@night.o3", "by": "radio" }
+      ]
+    },
+    "lorry_1": {
+      "kind": "story",
+      "then_ask": {
+        "text": "@night.q1.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@night.q1.a", "set": { "first_lorry": "people" }, "otherwise": true },
+          { "say": "@night.q1.b", "set": { "first_lorry": "weapons" } }
+        ]
+      },
+      "lines": [{ "who": "bette", "say": "@night.q1", "by": "radio" }]
+    },
+    "wave_2": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.w2", "by": "shout" }] },
+    "lorry_2": {
+      "kind": "story",
+      "then_ask": {
+        "text": "@night.q2.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@night.q2.a", "set": { "wants_medics": true }, "otherwise": true },
+          { "say": "@night.q2.b", "set": { "guns_ready": true } }
+        ]
+      },
+      "lines": [{ "who": "bette", "say": "@night.q2", "by": "radio" }]
+    },
+    "wave_3": { "kind": "battle", "lines": [{ "who": "oso", "say": "@night.w3", "by": "radio" }] },
+    "lorry_3": {
+      "kind": "story",
+      "then_ask": {
+        "text": "@night.q3.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@night.q3.a", "set": { "third_lorry": "tank" }, "otherwise": true },
+          { "say": "@night.q3.b", "set": { "third_lorry": "squad" } }
+        ]
+      },
+      "lines": [{ "who": "bette", "say": "@night.q3", "by": "radio" }]
+    },
+    "wave_4": { "kind": "battle", "lines": [{ "who": "varga", "say": "@night.w4", "by": "shout" }] },
+    "buses": {
+      "kind": "story",
+      "then_ask": {
+        "text": "@night.b.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@night.b.now", "set": { "leave_now": true } },
+          { "say": "@night.b.stay", "set": { "stay": true }, "otherwise": true }
+        ]
+      },
+      "lines": [{ "who": "bette", "say": "@night.b1", "by": "radio" }, { "who": "bette", "say": "@night.b2", "by": "radio" }]
+    },
+    "go_now": { "kind": "story", "lines": [{ "who": "bette", "say": "@night.g1", "by": "radio" }] },
+    "wave_5": {
+      "kind": "story",
+      "lines": [{ "who": "dunn", "say": "@night.w5a", "by": "radio" }, { "who": "oso", "say": "@night.w5b", "by": "radio" }]
+    },
+    "shells": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.shells", "by": "radio" }] },
+    "dawn": {
+      "kind": "story",
+      "lines": [{ "who": "bette", "say": "@night.d1", "by": "radio" }, { "who": "varga", "say": "@night.d2", "by": "radio" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@night.title", "sub": "@night.time" },
+        { "mark": "@night.m.north", "place": "north_line" },
+        { "mark": "@night.m.east", "place": "east_line" },
+        { "mark": "@night.m.south", "place": "south_line" },
+        { "mark": "@night.m.village", "place": "village" },
+        { "talk": "opening" }
+      ]
+    },
+    "night": {
+      "when": { "after": "0:45" },
+      "do": [
+        { "send": "east_1" },
+        { "wait": "0:25" },
+        { "send": "east_1b" },
+        { "wait_until": { "men": "wave_1", "at_most": 4 }, "give_up": "3:15" },
+        { "talk": "lorry_1" },
+        {
+          "if": { "value": "first_lorry", "equals": "weapons" },
+          "then": [{ "send": "lorry_weapons" }],
+          "else": [{ "send": "lorry_people" }]
+        },
+        { "wait": "0:35" },
+        { "send": "north_2" },
+        { "send": "north_2b" },
+        { "talk": "wave_2" },
+        { "wait_until": { "men": "wave_2", "at_most": 5 }, "give_up": "3:15" },
+        { "talk": "lorry_2" },
+        { "if": { "value": "wants_medics" }, "then": [{ "send": "lorry_medics" }] },
+        { "wait": "0:35" },
+        { "send": "south_3" },
+        { "send": "south_3b" },
+        { "talk": "wave_3" },
+        { "wait": "0:40" },
+        { "send": "east_3" },
+        { "wait_until": { "men": "wave_3", "at_most": 6 }, "give_up": "3:15" },
+        { "talk": "lorry_3" },
+        {
+          "if": { "value": "third_lorry", "equals": "squad" },
+          "then": [{ "send": "lorry_squad" }],
+          "else": [{ "send": "lorry_tank" }]
+        },
+        { "wait": "0:40" },
+        { "send": "north_4" },
+        { "send": "east_4" },
+        { "talk": "wave_4" },
+        { "wait_until": { "men": "wave_4", "at_most": 5 }, "give_up": "3:15" },
+        { "talk": "buses" }
+      ]
+    },
+    "they_leave_now": {
+      "when": { "value": "leave_now" },
+      "do": [
+        { "talk": "go_now" },
+        { "send": "hurry_east" },
+        { "wait": "1:30" },
+        { "use": "the_three" },
+        { "finish": "hold_village" },
+        { "wait": "0:02" },
+        { "end": "half_the_village" }
+      ]
+    },
+    "they_stay": {
+      "when": { "value": "stay" },
+      "do": [
+        { "wait": "0:25" },
+        { "send": "last_east" },
+        { "send": "last_north" },
+        { "send": "last_south" },
+        { "talk": "wave_5" },
+        { "wait": "1:00" },
+        { "wait_until": { "men": "wave_5", "at_most": 8 }, "give_up": "4:00" },
+        { "talk": "dawn" },
+        { "use": "the_three" },
+        { "finish": "hold_village" },
+        { "wait": "0:02" },
+        { "end": "everybody" }
+      ]
+    },
+    "the_battery": {
+      "when": { "all": [{ "value": "guns_ready" }, { "enters": "east_field", "who": "last_east" }] },
+      "do": [{ "talk": "shells", "meanwhile": true }, { "fire": "east_field", "size": "large", "for": "0:25" }]
+    },
+    "one_of_them_dies": { "when": { "any": [{ "dead": "varga" }, { "dead": "dunn" }, { "dead": "oso" }] }, "do": [{ "fail": "all_three" }] },
+    "village_lost": {
+      "when": { "all": [{ "holds": "village", "side": "east" }, { "not": { "done": "hold_village" } }] },
+      "stays_true": "0:30",
+      "do": [{ "fail": "hold_village" }, { "end": "lost", "why": "@night.lost" }]
+    }
+  },
+  "own_steps": {
+    "the_three": {
+      "blanks": {},
+      "do": [
+        {
+          "if": { "all": [{ "not": { "dead": "varga" } }, { "not": { "dead": "dunn" } }, { "not": { "dead": "oso" } }] },
+          "then": [{ "finish": "all_three" }]
+        }
+      ]
+    }
+  },
+  "endings": {
+    "everybody": { "result": "won", "title": "@night.end.all.title", "text": "@night.end.all" },
+    "half_the_village": { "result": "won", "title": "@night.end.half.title", "text": "@night.end.half" }
+  }
+}

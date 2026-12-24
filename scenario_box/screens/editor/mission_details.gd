@@ -53,6 +53,9 @@ func fill(all: VBoxContainer) -> void:
 		"goals": _goal(e)
 		"values": _value(e)
 		"talks": _talk(e)
+		"seats": _seat(e)
+		"posts": _post(e)
+		"unit_types": _unit_type(e)
 
 
 # --- Rows ----------------------------------------------------------------------------------------
@@ -139,6 +142,18 @@ func _blank(text: String, kind: String, value: Variant, done: Callable, can_go :
 	made.custom_minimum_size.y = 30
 	_pair(text, made)
 	return made
+
+
+## As `_blank`, for a list of one's own: [[value, text, small words], ...].
+func _choose(text: String, shown: String, usual: bool, all: Array, done: Callable) -> void:
+	var made: Button = parts.button(shown, Callable())
+	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	made.clip_text = true
+	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if usual:
+		made.add_theme_color_override("font_color", look.SOFT)
+	made.pressed.connect(func() -> void: blank.choose_from(made.get_global_rect(), all, say("list.search"), done))
+	_pair(text, made)
 
 
 func _yes_no(text: String, on: bool, done: Callable, yes := "yes", no := "no") -> void:
@@ -264,6 +279,7 @@ func _group(e: Dictionary) -> void:
 	if e.get("side") in mission.led_by_players():
 		_tall(say("group.players"), parts.choice([[null, say("group.players.usual")], [true, say("group.players.always")], [false, say("group.players.never")]], e.get("players"), func(now: Variant) -> void: _change({"players": now})))
 	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	_only_after(e)
 	if e.get("at") is String:
 		_blank(say("group.at"), "place", e.at, func(now: Variant) -> void: _change({"at": now}), false)
 	var order: Variant = e.get("order")
@@ -627,6 +643,12 @@ func _person(e: Dictionary) -> void:
 	var with: String = mission.group_with(mission.name_of(_id))
 	var person: String = mission.name_of(_id)
 	_blank(say("person.with"), "group", mission.name_of(with) if with != "" else null, func(now: Variant) -> void: _into(person, now), true, say("group.nobody_with"))
+	if mission._yes(e.get("soldier")) or e.has("class"):
+		# A person is one man, so a vehicle can't be one, nor a unit whose first man never comes alone.
+		var units: Dictionary = mission.all_units()
+		_choose(say("person.class"), mission.shown("unit", e["class"]) if e.get("class") is String else say("person.any_man"), not e.has("class"),
+			[[null, say("person.any_man"), ""]] + mission.options("unit").filter(func(o: Array) -> bool: return not units[o[0]].get("vehicle", false) and not units[o[0]].get("pair", false)),
+			func(now: Variant) -> void: _change({"class": now}))
 	var about: Variant = mission.words.get("parts", {}).get("people", {}).get("fields", {})
 	for key in about if about is Dictionary else {}:
 		var field: Dictionary = about[key]
@@ -709,4 +731,104 @@ func _talk(e: Dictionary) -> void:
 	_blank(say("talk.heard_by"), "side", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now}), true, say("talk.everyone"))
 	_note(e)
 	_happens()
+	_buttons()
+
+
+# --- Roles, posts, unit types --------------------------------------------------------------------
+
+## For a group: it can be there only after a certain answer of a player.
+func _only_after(e: Dictionary) -> void:
+	for one in mission.choices():
+		var picked: Array = mission.picked_for(e, one.value)
+		var all := [["", say("group.always"), ""]]
+		for word in one.of:
+			all.append([str(word), mission._called(one.of[word], str(word)), "", ""])
+		var shown := say("group.always") if picked.is_empty() else ", ".join(picked.map(func(word: Variant) -> String: return mission._called(one.of.get(word), str(word))))
+		_choose(say("group.only_if", {"what": one.name}), shown, picked.is_empty(), all, func(word: String) -> void: mission.set_picked_for(_id, one.value, [word] if word != "" else []))
+
+
+func _seat(e: Dictionary) -> void:
+	_heading(say("one.seat"))
+	_name(e)
+	# Only a side that people lead can have roles.
+	var sides: Array = mission.led_by_players()
+	var side: Variant = e.get("side")
+	if side is String and not side in sides:
+		sides = [side] + sides
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now}), true))
+	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
+	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
+	if e.get("picture") is String:
+		_all.add_child(parts.pair(say("seat.picture"), look.label(look.plain(e.picture.get_file(), 24), 14, look.INK)))
+	var seats := [["", say("seat.empty_other")], ["ai", say("seat.empty_ai")], ["leave_out", say("seat.empty_out")]]
+	for id in mission.ids("seats"):
+		if id != _id and parts.same(mission.entry(id).get("side"), side):
+			seats.append([mission.name_of(id), say("seat.empty_seat", {"who": mission.title(id)})])
+	var empty: OptionButton = parts.chooser(seats, e.get("if_empty", ""), func(now: String) -> void: _change({"if_empty": now if now != "" else null}))
+	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tall(say("seat.if_empty"), empty)
+	_all.add_child(look.paragraph(say("seat.limits"), 5, 13, look.FAINT))
+	_note_free_buttons()
+
+
+func _short_field_of(e: Dictionary, key: String, most: int, hint_: String) -> LineEdit:
+	var made: LineEdit = parts.field(mission.read(e[key]) if e.get(key) is String else "", func(text: String) -> void: _change({key: text.strip_edges() if text.strip_edges() != "" else null}), hint_, most)
+	made.custom_minimum_size.x = ROOM
+	made.size_flags_horizontal = Control.SIZE_SHRINK_END
+	return made
+
+
+# Roles, posts and unit types have no "note" in the file.
+func _note_free_buttons() -> void:
+	_happens()
+	_buttons()
+
+
+func _post(e: Dictionary) -> void:
+	_heading(say("one.post"))
+	_name(e)
+	_all.add_child(look.paragraph(say("post.about"), 5, 13, look.FAINT))
+	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+	var held: Array = e.held_by if e.get("held_by") is Array else []
+	var made: VBoxContainer = look.column(4)
+	for i in mini(held.size(), 20):
+		var row: HBoxContainer = look.row(4)
+		var who: Button = blank.chip({"spot": "", "field": "", "kind": "person", "value": held[i]}, func(_c: Button) -> void:
+			if held[i] is String and mission.entry("people." + held[i]) != null:
+				window.choose_thing.call_deferred("people." + held[i]), 14)
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.clip_text = true
+		row.add_child(look.label("%d" % (i + 1), 13, look.FAINT))
+		row.get_child(0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(who)
+		var up: Button = parts.button("", func() -> void:
+			var now := held.duplicate()
+			now.insert(i - 1, now.pop_at(i))
+			mission.set_holders(_id, now), "up", say("menu.up"))
+		up.disabled = i == 0
+		row.add_child(up)
+		row.add_child(parts.button("", func() -> void:
+			var now := held.duplicate()
+			now.remove_at(i)
+			mission.set_holders(_id, now), "cross", say("menu.remove")))
+		made.add_child(row)
+	var more: Button = parts.button(say("post.add"), Callable(), "plus")
+	var others: Array = mission.options("person").filter(func(o: Array) -> bool: return not o[0] in held and parts.same(mission.side_of("people." + str(o[0])), e.get("side")))
+	more.disabled = others.is_empty() or held.size() >= int(mission.words.get("limits", {}).get("people_in_post", 6))
+	more.tooltip_text = say("post.no_people") if others.is_empty() else ""
+	more.pressed.connect(func() -> void: blank.choose_from(more.get_global_rect(), others, say("list.search"), func(now: String) -> void: mission.set_holders(_id, held + [now])))
+	made.add_child(more)
+	_tall(say("post.held_by"), made)
+	_blank(say("post.takes"), "time", e.get("takes"), func(now: Variant) -> void: _change({"takes": now}), true, "0:20")
+	_blank(say("post.leads"), "groups", e.get("leads"), func(now: Variant) -> void: _change({"leads": now if now is Array and not now.is_empty() else null}), true, say("post.no_groups"))
+	_tall(say("post.vacant"), parts.choice([["go_on", say("post.go_on")], ["hold", say("post.hold")]], e.get("while_vacant", "go_on"), func(now: String) -> void: _change({"while_vacant": now if now != "go_on" else null}), true))
+	_note_free_buttons()
+
+
+func _unit_type(e: Dictionary) -> void:
+	_heading(say("one.unit_type"))
+	_name(e)
+	_choose(say("unit.from"), mission.unit_name(e.get("from")), false, mission.options("unit").filter(func(o: Array) -> bool: return o[0] != mission.name_of(_id)), func(now: String) -> void: _change({"from": now}))
+	_tall(say("unit.about"), parts.area(mission.read(e.about) if e.get("about") is String else "", func(text: String) -> void: _change({"about": text if text != "" else null}), say("unit.about_hint"), 300, 3))
+	_all.add_child(look.paragraph(say("unit.travels"), 5, 13, look.FAINT))
 	_buttons()

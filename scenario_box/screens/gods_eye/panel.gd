@@ -16,6 +16,7 @@ const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
 
 var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
+var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
 var picture := {}
 var hand: RefCounted
@@ -287,12 +288,12 @@ func hear(message: Dictionary) -> void:
 			hand.hear(message)
 		"did":
 			_tell(message)
-			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
-			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
-				_made = message.made
 			for d in _desks():
 				if d.tabs.has("triggers"):
 					d.tabs.triggers.answered(message)
+			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
+			if _brings.erase(int(message.get("n", 0))) and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
+				_made = message.made
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
 			_tell({"ok": false, "text": message.get("text", "")})

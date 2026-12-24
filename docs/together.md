@@ -18,7 +18,7 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 | File | |
 | --- | --- |
 | `game/lobby.gd` | The only one that touches the game's lobby: finding, opening, joining, seats, the way into the match |
-| `game/joined.gd` | A match on somebody else's computer: in, out, the copy of the saved war |
+| `game/joined.gd` | A match on somebody else's computer: in, out, fog of war if the scenario needs it, the copy of the saved war |
 | `online/room.gd` | What happens in a lobby: marks, sending, seats, ready, what the window shows. Knows neither the game nor Steam |
 | `online/cast.gd` | Who has which role, and what they picked inside of it. Knows no window and no Steam |
 | `online/story.gd` | The story for everybody in the battle, and their answers |
@@ -84,11 +84,12 @@ With it the host changes the running battle from above ([gods-eye.md](gods-eye.m
 
 - It is off until the host switches it on, for a new lobby or in it, whole or only some of its parts. What the scenario doesn't allow (`gods_eye` in [format.md](format.md#gods-eye-view)) can't be switched on. The list of lobbies says which have it, and can leave those out.
 - Everybody reads who asks, what they could do, and whether the host plays against somebody meanwhile. Then they are **Ready, and I agree**, or **Ready, but without it**.
+- The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too.
 - An answer belongs to one question. If the host switches on something else or takes another scenario, that is a new one, and whoever was ready isn't any more. Switching it off takes nothing from anybody.
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
 - **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off.
-- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
+- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. Three seconds later everybody leads again what the host had taken from them, the AI lets go of the sides, and orders still waiting are off (`give_all_back` in `gods_eye/control.gd`). What already stands on the field stays, and so do triggers. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
 - While the host is in it, everybody else sees a sign at the top, on both sides.
 - `rights.gd` answers from what is so at that moment, before each action, and never remembers a yes.
 
@@ -125,7 +126,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
-6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. Until then their seat counts as empty.
+6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. The same happens when more than 200 messages wait for one player. `story.gd` remembers what stays on whose screen, so that things which are over by then are taken away first. Until then their seat counts as empty.
 7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.

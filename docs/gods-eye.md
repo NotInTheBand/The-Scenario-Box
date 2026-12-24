@@ -21,7 +21,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
-| `gods_eye/skirmish.gd` | Whether a normal skirmish may be changed |
+| `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
@@ -175,7 +175,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
 - For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
 - `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
-- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+- Which key it is: what the player chose, or with "Any free" the first of F7, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. F6 is never one of them, because it answers questions of the story, also up here. A few seconds into a scenario a line names it once.
 
 ## A normal skirmish
 
@@ -207,3 +207,27 @@ Nothing goes the other way: a guest can only say `here` and answer a question, a
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 
 `dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).
+
+## A normal skirmish with others
+
+This is the one part of the Box that works in the game's own matches. Alone it just works, over any skirmish with two sides (`battle.adopt()`). Not in the saved war, in replays, in the tutorial, with three sides or in quick matches.
+
+**With others it is held back like every mod for one player:** the mode asks DefiladeSE whether the match is online (`api.is_online_mp()`), and stays shut if it is. We have no lock of our own beside that. After a yes from everybody, a mod manager can have DefiladeSE answer this mod with "not online". Our manager does that in a version that isn't out yet (December 2026). Whatever else the Box wants to know goes to `api.get_se().is_online_mp()` (`_online` in `main.gd`), which is true to fact.
+
+`gods_eye/skirmish.gd` decides, `game/normal.gd` is the only file that looks at the game's own lobby, and `screens/gods_eye/skirmish_card.gd` is the switch in it. Only the one who leads the lobby sees it, as a small button at the right that opens a card. The key for Gods Eye View opens it, too.
+
+What the Box and whoever asks the others say to each other, as events of DefiladeSE:
+
+| Event | From | |
+| --- | --- | --- |
+| `lobby_part` `{mod, part, on}` | the Box | The host wants the mode in the match of this lobby, or not. `mod` is `scenario_box`, `part` is `gods_eye` |
+| `lobby_part_is` `{mod, part, state, why, yes, all}` | the manager | After every wish and whenever something changes. `state`: `none`, `wait`, `yes`, `no`, and in a match `on` or `off` |
+| `lobby_part_use` `{mod, part, on}` | the Box | The host has gone up, or has come back, so that the others can see a sign |
+
+- **Nobody is asked before the host wants it.** A wish counts for one lobby and can't change once START was pressed.
+- No answer to `lobby_part` for a few seconds: nobody is there who could ask, and the card says so. `lobby_parts` in `mod.json` tells the manager the mode's name before the game starts.
+- **Somebody comes in who wasn't asked:** DefiladeSE says "online" again, and the mode closes within a second. What was placed stays.
+- **One window.** The game runs a match with others in a second program beside the host's window, and no key reaches it. Once everybody has agreed, `one_window` lets the next match run in the window, as quick matches do, and gives the game its way back when the match runs, the lobby is left or somebody new comes in. Big battles can look less smooth for the host then, and the card says so.
+- The others see units, orders and shells, because the game tells them. What the host says to everyone goes into the game's own chat (`tell` in `skirmish.gd`), so everybody reads it, with or without the Box. Goals, signs and what a trigger says stay on the host's screen.
+
+`dev/tests/gods_eye_skirmish.gd` tries when it may be used, `godot --path dev/screens skirmish.tscn` the card. Not tried in the real game (December 2026).

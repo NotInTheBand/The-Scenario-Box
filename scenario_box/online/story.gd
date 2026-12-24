@@ -40,7 +40,7 @@ var sides := {}                      # seat -> side
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
-var _here := {}                      # id -> {"seat", "wait", "queue", "answers"}: who is in the battle
+var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown"}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
@@ -85,6 +85,9 @@ func pass_on(message: Dictionary) -> void:
 		else:
 			_signs.erase([message.get("who"), message.get("to")])
 	for id in _here:
+		# Somebody can have a sign for a side and one for everyone. On another screen both are one, so it stays while either is on.
+		if message.m == "sign" and message.get("on") != true and _signs.values().any(func(x): return x.get("who") == message.get("who") and is_for(x, _here[id].seat)):
+			continue
 		if is_for(message, _here[id].seat):
 			_send(id, {"m": "story", "show": clean(dress.call(message))})
 
@@ -121,7 +124,7 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 		g.wait -= seconds
 		g.answers = minf(g.answers + ANSWERS * seconds, ANSWERS)
 		while not g.queue.is_empty() and post.call(id, g.queue[0]):
-			g.queue.pop_front()
+			_note(g.shown, g.queue.pop_front().show)
 	if time > LATE and not expected.is_empty():
 		for seat in expected:
 			answer.emit({"m": "seat", "seat": seat, "state": "empty"})
@@ -140,18 +143,46 @@ func tells() -> bool:
 
 # A slow line loses nothing of the story, but it can't fill the memory either: then the whole picture comes anew.
 func _send(id: int, message: Dictionary) -> void:
-	var q: Array = _here[id].queue
-	if q.size() > 200:
-		# The picture says what there is, but not what has to go from the screen.
-		q.assign(q.filter(func(x): return x.show.m in ["answered", "line_end", "sign", "eye"] or x.show.get("state") == "gone").slice(-50))
+	if _here[id].queue.size() > 200:
 		_whole(id)
-	q.append(message)
+	_here[id].queue.append(message)
 
 
+# The picture says what there is, but not what has to go from a screen that saw the story before.
 func _whole(id: int) -> void:
+	var g: Dictionary = _here[id]
+	var now := []
+	var stays := {}
 	for message in picture.call() + _signs.values() + more.call(id):
-		if is_for(message, _here[id].seat):
-			_here[id].queue.append({"m": "story", "show": clean(dress.call(message))})
+		if is_for(message, g.seat):
+			var show := clean(dress.call(message))
+			_note(stays, show)
+			now.append({"m": "story", "show": show})
+	g.queue = []
+	for what in g.shown:
+		if not stays.has(what):
+			g.queue.append({"m": "story", "show": g.shown[what]})
+	g.queue.append_array(now)
+
+
+# Writes into `shown` what stays on a screen after this message, together with the one that takes it away.
+static func _note(shown: Dictionary, show: Dictionary) -> void:
+	match show.get("m"):
+		"goal", "counter", "call":
+			_stays(shown, [show.m, show.get(show.m)], show.get("state") != "gone", {"m": show.m, show.m: show.get(show.m), "state": "gone"})
+		"sign":
+			_stays(shown, ["sign", show.get("who")], show.get("on") == true, {"m": "sign", "who": show.get("who"), "on": false})
+		"line", "line_end":
+			_stays(shown, ["line"], show.m == "line", {"m": "line_end", "talk": show.get("talk", ""), "line": show.get("line", 1), "cut": true})
+		"ask", "answered":
+			_stays(shown, ["ask"], show.m == "ask", {"m": "answered", "ask": show.get("ask", 0), "choice": 0, "by": "nobody"})
+
+
+static func _stays(shown: Dictionary, what: Array, on: bool, end_: Dictionary) -> void:
+	if on:
+		shown[what] = end_
+	else:
+		shown.erase(what)
 
 
 # --- Both ----------------------------------------------------------------------------------------------------
@@ -174,11 +205,10 @@ func hear(from: int, d: Dictionary) -> void:
 		return
 	match d.get("do"):
 		"here":
-			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS})
+			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS, "shown": {}})
 			if g.wait > 0.0:
 				return
 			g.wait = HERE_EVERY
-			g.queue = []
 			var before: String = g.seat
 			g.seat = seat_of.call(from)
 			_here[from] = g
@@ -193,7 +223,8 @@ func hear(from: int, d: Dictionary) -> void:
 				_here[from].answers -= 1.0
 				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
 		"call":
-			if _here.has(from) and _here[from].seat != "" and d.get("call") is String:
+			if _here.has(from) and _here[from].seat != "" and d.get("call") is String and _here[from].answers >= 1.0:
+				_here[from].answers -= 1.0
 				answer.emit({"m": "call", "call": d.call, "seat": _here[from].seat})
 
 

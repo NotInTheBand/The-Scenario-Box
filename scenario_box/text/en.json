@@ -1485,6 +1485,8 @@
   "eye.keep.now": "As it is now",
   "eye.keep.now.tip": "A battle that begins with everybody where they stand at this moment.",
   "eye.keep.about": "It is then on the Scenarios page, under Yours.",
+  "eye.key.corner": "M",
+  "eye.key.corner.does": "A small map in the corner. A click on it flies there",
   "eye.keys.title": "Keys",
   "eye.keys.close": "Close",
   "eye.key.move": "W A S D, Q E",

@@ -165,6 +165,16 @@ func _choose_and_order() -> void:
 
 
 func _control() -> void:
+	panel.hand.choose([])
+	await _key(KEY_M)
+	await _wait(0.4)
+	_check("M shows the small map", panel.desk._corner != null and panel.desk._corner.is_visible_in_tree())
+	await _shot("3c-corner")
+	await _click(panel.desk._corner.get_global_rect().get_center())
+	_check("a click on it flies there and orders nothing", stage.heard.any(func(m): return m.m == "go" and m.has("at")))
+	stage.middle = Vector2.ZERO
+	await _key(KEY_M)
+	_check("and away", panel.desk._corner == null)
 	await _press("tab.here")
 	_check("everybody is in the list, own side first", panel.desk.tabs.here._order[0] == "side:west" and panel.desk.tabs.here._rows.size() == stage.picture.groups.size())
 	await _press("here.bravo")

@@ -30,6 +30,8 @@ var _tab_buttons := {}
 var _off: Label
 var _did: PanelContainer
 var _high: VBoxContainer                # under the top bar
+var _corner: Control                   # overview.gd, the small map. null: not wanted
+var _ground: RefCounted                # and what is on it
 var _low: VBoxContainer                 # above the lower edge
 var _did_label: Label
 var _did_undo: Button
@@ -60,8 +62,11 @@ func _ready() -> void:
 		# The host has the goals in the story tab. The players' own list would lie over the battle.
 		panel.covers_goals.emit(true)
 	_make_bottom()
+	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
+	if _memory.get("corner", false):
+		show_corner.call_deferred(true)
 	resized.connect(_fit)
 	_fit.call_deferred()
 	if _memory.get("hidden_flat" if flat else "hidden", false):
@@ -192,6 +197,11 @@ func show_picture(now: Dictionary) -> void:
 	_open_tab_now()
 	if _first != null:
 		_first.fill()
+	if _corner != null:
+		_ground.take_units(now, hand.chosen)
+		_ground.view.refresh()
+		_corner.refresh()
+		_room_for_first()
 
 
 ## What came of something, or why it didn't. `for_good`: it can't be taken back.
@@ -272,6 +282,7 @@ func hide_panels(yes: bool) -> void:
 	chosen.fill(picture)
 	bar.panels_hidden(yes)
 	let_go_of_keys()
+	_room_for_first()
 
 
 func show_help() -> void:
@@ -302,13 +313,39 @@ func _show_first() -> void:
 	_first.offset_bottom = -GAP
 	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
-	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 
 
 # The first steps make way for the chosen ones, and come back when there is room.
 func _room_for_first() -> void:
 	if _first != null:
 		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
+	if _corner != null:
+		_corner.visible = _first == null and not _hidden and chosen.lowest() < size.y - GAP * 2.0 - _corner.size.y
+
+
+## The whole battle, small, in the corner of the view from above: for hosts with a single monitor.
+func show_corner(yes: bool) -> void:
+	_memory["corner"] = yes
+	if yes == (_corner != null) or flat:
+		return
+	if not yes:
+		_corner.queue_free()
+		_corner = null
+		_ground = null
+		return
+	_ground = _scripts.ground.new()
+	_ground.setup(kit, panel.load_part)
+	_corner = panel.load_part.call("screens/editor/overview.gd").new()
+	_corner.setup(look, _ground.symbols, _ground.view, panel.where)
+	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
+	add_child(_corner)
+	var wide := minf(_wide(), size.y * 0.36)
+	_corner.size = Vector2(wide, wide)
+	_corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, int(GAP))
+	_ground.take_land(panel.land())
+	if _first != null:                     # whoever asks for the map has read them
+		_first.done.emit()
+	show_picture(picture)
 
 
 # --- Keys --------------------------------------------------------------------------------------
@@ -419,6 +456,8 @@ func _key(event: InputEventKey) -> bool:
 				chosen.lock()
 		KEY_H:
 			hide_panels(not _hidden)
+		KEY_M:
+			show_corner(_corner == null)
 		KEY_F1:
 			show_help()
 		_:

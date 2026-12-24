@@ -514,6 +514,7 @@ func _second() -> void:
 	_check("a click on the map puts it there", stage.picture.groups.size() == count + 1 and Vector2(made.at[0], made.at[1]).distance_to(Vector2(-10, 60)) < 1.0)
 	_check("the answer stands in that window", second.desk._did.visible)
 	await _click(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])))
+	await _shot("13b-second-chosen")
 	_check("a click chooses, for both", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible and second.desk.chosen.visible)
 	await _click(second.view.to_screen(Vector2(-40, 70)), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button orders", stage.picture.groups.bravo.order.get("do") == "move")

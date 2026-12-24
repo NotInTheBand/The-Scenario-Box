@@ -8,6 +8,7 @@ const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}  
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
+const NARROW := 360.0                  # with less between the panels, only one of them is open at a time
 const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
@@ -40,6 +41,9 @@ var _did_good := false
 var _help: Control
 var _first: Control                    # the first steps, for a host who is new here
 var _hidden := false
+var _left_first := true                # in a narrow window: the left panel is the open one
+var _last_chosen := []
+var _fitted := []
 var _keys_on := true
 
 
@@ -114,7 +118,10 @@ func _make_left() -> void:
 	all.add_child(row)
 	for name_ in TABS:
 		var b: Button = kit.button(look.say("eye.tab." + name_), look.say("eye.tab.%s.tip" % name_))
-		b.pressed.connect(open_tab.bind(name_))
+		b.pressed.connect(func() -> void:
+			_left_first = true
+			open_tab(name_)
+			_arrange())
 		b.set_meta("id", "tab." + name_)
 		row.add_child(b)
 		_tab_buttons[name_] = b
@@ -175,7 +182,8 @@ func _make_bottom() -> void:
 
 
 func _fit() -> void:
-	bar.fit(size.x, size.x - (_wide() + GAP * 2) * 2)
+	_fitted = []
+	_arrange()
 	# In a low window what came of something stands at the top. With the orders and the hint it would cover the middle, where
 	# the host has just clicked.
 	var to: VBoxContainer = _high if size.y < LOW * look.big else _low
@@ -184,11 +192,42 @@ func _fit() -> void:
 		to.move_child(_did, 0)
 
 
+# Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
+# press on one of its tabs. Then nothing but these tabs is left of it.
+func _arrange() -> void:
+	if hand.chosen != _last_chosen:
+		_last_chosen = hand.chosen.duplicate()
+		_left_first = _last_chosen.is_empty() or _tab == "triggers" and tabs.has("triggers") and tabs.triggers.busy()
+	var narrow: bool = size.x - (_wide() + GAP * 2) * 2 < NARROW * _wide() / WIDE
+	var folded := narrow and not _left_first
+	chosen.away = _hidden or narrow and _left_first
+	chosen.visible = not chosen.away and not hand.chosen.is_empty()
+	var now := [size, narrow, folded, _hidden]
+	if now == _fitted:
+		return
+	_fitted = now
+	_left.visible = not _hidden
+	var all: Control = _left.get_child(0)
+	all.get_child(1).visible = not folded       # the line under the tabs
+	_left.anchor_bottom = 0.0 if folded else 1.0
+	_left.offset_bottom = _left.offset_top if folded else -GAP
+	_open_tab_now()
+	var side := _wide() + GAP * 2
+	var left := GAP if folded else side
+	var right := GAP if narrow and not folded else side
+	_low.offset_left = left
+	_low.offset_right = -right
+	_high.offset_left = side
+	_high.offset_right = -right
+	bar.fit(size.x, size.x - left - right)
+
+
 # --- What there is -----------------------------------------------------------------------------
 
 func show_picture(now: Dictionary) -> void:
 	picture = now
 	kit.picture = now
+	_arrange()
 	bar.fill(now)
 	chosen.fill(now)
 	_did_undo.visible = _can_undo()
@@ -255,11 +294,12 @@ func open_tab(name_: String) -> void:
 # Only the open one is filled, so the others cost nothing.
 func _open_tab_now() -> void:
 	var why: String = kit.why_not(NEEDED.get(_tab, ""))
+	var folded: bool = _left.anchor_bottom == 0.0
 	_off.text = why
-	_off.visible = why != ""
+	_off.visible = why != "" and not folded
 	for n in tabs:
-		tabs[n].visible = n == _tab and why == ""
-	if tabs.has(_tab) and why == "" and not picture.is_empty():
+		tabs[n].visible = n == _tab and why == "" and not folded
+	if tabs.has(_tab) and why == "" and not folded and not picture.is_empty():
 		tabs[_tab].fill(picture)
 
 
@@ -267,7 +307,9 @@ func begin_trigger(who: Array, at = null) -> void:
 	if tabs.has("triggers"):
 		if _hidden:
 			hide_panels(false)
+		_left_first = true
 		open_tab("triggers")
+		_arrange()
 		tabs.triggers.begin(who, at)
 
 
@@ -275,8 +317,7 @@ func begin_trigger(who: Array, at = null) -> void:
 func hide_panels(yes: bool) -> void:
 	_hidden = yes
 	_memory["hidden_flat" if flat else "hidden"] = yes
-	_left.visible = not yes
-	chosen.away = yes
+	_arrange()
 	chosen.fill(picture)
 	bar.panels_hidden(yes)
 	let_go_of_keys()
@@ -426,6 +467,17 @@ func _key(event: InputEventKey) -> bool:
 				_say_on({"m": "redo"})
 			KEY_A:
 				hand.choose(kit.groups_of(kit.own_side()))
+			KEY_C:
+				if who.is_empty():
+					return false
+				_memory["copied"] = who.duplicate()
+			KEY_V:
+				var them: Array = _memory.get("copied", []).filter(func(n) -> bool: return picture.get("groups", {}).has(n))
+				if them.is_empty():
+					return false
+				if not event.echo:
+					hand.choose(them)
+					chosen.copy()
 			KEY_D:
 				if not event.echo and not who.is_empty():
 					chosen.copy()

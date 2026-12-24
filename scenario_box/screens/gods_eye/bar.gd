@@ -222,6 +222,7 @@ func _build(picture: Dictionary) -> void:
 	for side in sides:
 		var one: HBoxContainer = look.row(7)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		one.set_meta("side", true)
 		one.add_child(look.label(kit.side_name(side), 14, kit.side_colour(side), 680))
 		var men := int(sides[side].get("men", 0))
 		var vehicles := int(sides[side].get("vehicles", 0))
@@ -253,10 +254,12 @@ func _build(picture: Dictionary) -> void:
 		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on"))))
 		_strengths.add_child(one)
-	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room"))
+	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room") and not c.has_meta("side"))
 	for one in _strengths.get_children():
 		if one.has_meta("room"):
 			_can_go.push_front(one)
+		elif one.has_meta("side"):         # last of all, before a way out would fall off the window
+			_can_go.push_back(one)
 	_fit_top()
 
 

@@ -39,6 +39,7 @@ var _did_undo: Button
 var _did_left := 0.0
 var _did_good := false
 var _help: Control
+var _command: Control                  # the sheet for the AI commander, which is then `_help`, too
 var _calls: Control                    # players who ask the host to look
 var _first: Control                    # the first steps, for a host who is new here
 var _tidy: PanelContainer              # the question whether those with nothing to do may go
@@ -149,6 +150,8 @@ func _make_left() -> void:
 		_dress(made)
 		if name_ == "triggers":
 			panel.dress_triggers(made)
+		if name_ == "here":
+			made.wants_commander.connect(show_commander)
 		if name_ == "bring":
 			made.settings = panel.settings
 			made.memory = _memory
@@ -263,6 +266,8 @@ func show_picture(now: Dictionary) -> void:
 	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
 	_open_tab_now()
+	if _help != null and _help == _command:
+		_command.fill()
 	if _first != null:
 		_first.fill()
 	if _corner != null:
@@ -426,6 +431,19 @@ func show_help() -> void:
 	add_child(_help)
 
 
+## The sheet for the AI commander. Like the one with the keys, it lies over everything until it is closed.
+func show_commander(side: String) -> void:
+	if _help != null:
+		show_help()
+	_command = _scripts.commander.new()
+	_command.kit = kit
+	_command.side = side
+	_command.said.connect(_say_on)
+	_command.closed.connect(show_help)
+	_help = _command
+	add_child(_help)
+
+
 func _show_first() -> void:
 	_first = _scripts.help.First.new()
 	_first.kit = kit
@@ -545,7 +563,7 @@ func _key(event: InputEventKey) -> bool:
 	if _help != null:
 		if code == KEY_F1:
 			show_help()
-		return not code in [KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN]
+		return not _is_writing() and not code in [KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_DOWN]
 	if ctrl and code == KEY_F:
 		find()
 		return true

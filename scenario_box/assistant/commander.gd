@@ -8,12 +8,15 @@ extends Node
 ##
 ## An ask is treated like a stranger's: only what tools know, with limits on everything. The answers never hold a player's name.
 
+signal asked(answer: String)      # the others in the match were asked whether an AI may command, or why they couldn't be
+
 const FOLDER := "user://scenario_box/commander"
 const NAME := "AI commander"
 const LOOK_EVERY := 0.1
 const BEAT_EVERY := 2.0
 const SILENT := 90.0             # seconds without an ask until the game's AI takes over
 const LONGEST_WAIT := 45.0       # seconds. Most programs give up on a tool after 60
+const NEVER := -1.0e9
 const LINGER := 3.0              # seconds in which the last answer can still be fetched
 const FIRE_EVERY := 20.0         # seconds of battle between two times artillery or an explosion
 const OWN_MEN := 40.0            # metres around a shell in which none of its own side may be
@@ -30,6 +33,7 @@ const FOR_COMMANDER := {"order": "", "clear_queue": "", "own": "", "side_ai": ""
 const HOST_ONLY := ["keep", "time"]
 ## Steps that move or end somebody. Not with somebody whom a player leads.
 const STEPS_FOR := ["order", "owner", "may_lead", "resume", "send", "remove", "kill", "surrender", "protect"]
+const NO_MORE := "You may not command in this battle any more. Don't call battle_wait again."
 const GO_ON := "Decide what to do, if anything, and then call battle_wait again. Go on like this until you are told that it is over."
 
 var mode
@@ -55,7 +59,7 @@ var _tools: RefCounted           # tools.gd, for the words
 var _count := 0
 var _wait := {}                  # {"file", "until", "from"}: the wait that isn't answered yet
 var _answered := -1000.0         # when news was told last
-var _heard := -1.0               # when the last ask came
+var _heard := NEVER               # when the last ask came
 var _silent := false
 var _pressing := []              # lines from the host that go into the next answer
 var _next_look := 0.0
@@ -123,6 +127,9 @@ func hear(message: Dictionary) -> void:
 		"take_back":
 			var done := _take_back(int(message.get("n", 0)))
 			mode.told.emit({"m": "note", "text": done.text})
+		"ask":
+			if mode.rights != null and mode.rights.has_method("ask_commander"):
+				asked.emit(mode.rights.ask_commander())
 		"free":
 			theirs = {}
 			_pressing.append("Your person has given everybody of your side back into your hands.")
@@ -177,7 +184,7 @@ func turn_on() -> String:
 	paused = false
 	_over = 0.0
 	_wait = {}
-	_heard = -1.0
+	_heard = NEVER
 	_silent = false
 	_pressing = []
 	_answered = -1000.0
@@ -212,18 +219,29 @@ func _end(last: String) -> void:
 ## Why no AI may command here, in words for the host. "" if it may.
 func why_not() -> String:
 	var now: Dictionary = mode.rights.now() if mode.rights != null else {}
-	if not mode.alone.call() and now.get("commander") != true:
-		return "With other players, an AI commands only once all of them have agreed to that."
+	if now.get("commander", mode.alone.call()) != true:
+		return "This scenario doesn't let an AI lead units and give orders." if mode.alone.call() else "With other players, an AI commands only once all of them have agreed to that."
+	if is_master() and not mode.alone.call():
+		return "With other players, an AI can lead a side, but not be the game master."
 	for part in ["units", "control", "story"]:
 		if mode.off.has(part):
 			return str(mode.off[part])
 	return mode.why_not()
 
 
+func _can_ask() -> bool:
+	return not on and mode.rights != null and mode.rights.now().get("can_ask_commander") == true
+
+
+# With others in the match it only leads units and brings in more, because that is what they have agreed to.
+func _may_fire() -> bool:
+	return may.fire and mode.alone.call()
+
+
 ## For the picture on the screen.
 func state() -> Dictionary:
 	return {"on": on, "why": why, "role": role, "sides": sides, "bring": may.bring, "fire": may.fire, "most": most, "pace": pace, "wish": wish, "paused": paused, "plan": plan,
-		"heard": _heard >= 0.0, "silent": _silent, "waits": not _wait.is_empty(), "locked": theirs.size(), "can": why_not() if not on else "", "path": _box.path(),
+		"heard": _heard != NEVER, "silent": _silent, "waits": not _wait.is_empty(), "locked": theirs.size(), "can": why_not() if not on else "", "can_ask": _can_ask(), "alone": mode.alone.call(), "path": _box.path(),
 		"steps": steps.slice(-12).map(func(x): return {"n": x.n, "t": x.t, "text": x.text, "why": x.why, "can": not x.gone and not x.undo.is_empty(), "gone": x.gone})}
 
 
@@ -273,7 +291,7 @@ func _process(seconds: float) -> void:
 			mode.attend(false)
 			return
 		if why_not() != "":
-			return _end("You may not command in this battle any more. Don't call battle_wait again.")
+			return _end(NO_MORE)
 		_next_beat = BEAT_EVERY
 		_box.beat({"battle": true})
 	_next_sample -= seconds
@@ -293,6 +311,9 @@ func _process(seconds: float) -> void:
 		var ask: Dictionary = _box.read(file)
 		if ask.is_empty() or not _box.clear_away(file):
 			continue
+		if why_not() != "":            # asked anew each time: a yes can be taken back at any moment
+			_box.answer(file, {"ok": false, "text": NO_MORE})
+			return _end(NO_MORE)
 		_heard = _clock()
 		if _silent:
 			_silent = false
@@ -322,6 +343,8 @@ func _begin_wait(file: String, with: Dictionary) -> void:
 func _look_for_news() -> void:
 	if _wait.is_empty():
 		return
+	if why_not() != "":
+		return _end(NO_MORE)
 	var now := _clock()
 	_heard = now
 	var late: bool = now >= _wait.until
@@ -344,7 +367,7 @@ func _look_for_news() -> void:
 
 # Without a word from the AI nobody should stand around. What it had said about reinforcements goes on.
 func _look_for_silence() -> void:
-	if _silent or _heard < 0.0 or _clock() - _heard < SILENT:
+	if _silent or _heard == NEVER or _clock() - _heard < SILENT:
 		return
 	_silent = true
 	var many := _hand_over()
@@ -360,7 +383,7 @@ func _hand_over() -> int:
 		var g: Dictionary = eyes.group(n)
 		if theirs.has(n) or g.is_empty() or g.men + g.vehicles == 0 or not g.owner in ["story", "frozen"]:
 			continue
-		to["player" if led[n] == "player" else "ai"].append(n)
+		to["player" if led[n] == "player" or is_players(n) else "ai"].append(n)
 	led = {}
 	var many := 0
 	for owner in to:
@@ -416,7 +439,7 @@ func wants() -> Array:
 func _allowed_line() -> String:
 	var out := []
 	out.append("bring in units, up to %d men on a side" % most if may.bring else "NOT bring in units")
-	out.append("use artillery and explosions" if may.fire else "NOT use artillery or explosions")
+	out.append("use artillery and explosions" if _may_fire() else "NOT use artillery or explosions")
 	return "YOU MAY " + ", and ".join(out) + "."
 
 
@@ -495,7 +518,7 @@ func _barred(n) -> String:
 		return "Your person leads %s now, so leave it to them." % n
 	if mode.battle.is_anothers(n):
 		return "Another player leads %s, so leave it to them." % n
-	if is_master() and eyes.group(n).get("owner") == "player":
+	if is_master() and is_players(n):
 		return "A player leads %s, so leave it to them." % n
 	return ""
 
@@ -508,6 +531,11 @@ func _who(v) -> String:
 		if no != "":
 			return no
 	return ""
+
+
+## Whether a player leads it, or may at any moment.
+func is_players(n: String) -> bool:
+	return eyes.group(n).get("owner") == "player" or mode.control.about(n).get("players") == true
 
 
 # {"side"} or {"why"}
@@ -705,7 +733,7 @@ func _fire(with: Dictionary) -> Dictionary:
 	if not _is_point(with.get("at")):
 		return _no("\"at\" is a point such as [120, -340].")
 	if kind != "smoke":
-		if not may.fire:
+		if not _may_fire():
 			return _no("Your person doesn't want you to use artillery or explosions.")
 		if mode.battle.time() - _last_fire < FIRE_EVERY:
 			return _no("The guns need a moment. Try again in %d s." % ceili(FIRE_EVERY - mode.battle.time() + _last_fire))
@@ -713,6 +741,8 @@ func _fire(with: Dictionary) -> Dictionary:
 			var at = eyes.group(n).get("at")
 			if at != null and Vector2(at[0], at[1]).distance_to(Vector2(with.at[0], with.at[1])) < OWN_MEN:
 				return _no("Your own %s stands there." % n)
+	elif not mode.alone.call():
+		return _no("With other players in the battle you only lead units and bring in more.")
 	var step := {{"artillery": "fire", "explosion": "explode", "smoke": "smoke"}[kind]: with.at}
 	if kind != "smoke" and with.has("size"):
 		if not with.size in ["small", "medium", "large"]:
@@ -767,6 +797,8 @@ func _why_not_this(a: Dictionary) -> String:
 			return "You can't follow \"%s\". Send them to where it was seen." % a.near
 		if a.has("place") and not eyes.places().has(a.place) or a.has("along"):
 			return "There is no place called \"%s\"." % a.get("place", a.get("along"))
+		if a.a == "heal" and not mode.alone.call():
+			return "With other players in the battle you only lead units and bring in more."
 		if FOR_COMMANDER[a.a] != "" and not may.bring:
 			return "Your person doesn't want you to bring in units, heal them or fill them up."
 	if a.a == "own" and (a.owner == "player" and not is_master() or a.has("seat")):
@@ -783,7 +815,7 @@ func _why_not_this(a: Dictionary) -> String:
 		var no := _may_bring(a)
 		if no != "":
 			return no
-	if not may.fire and "effects" in mode._actions.rights_for(a) or not may.fire and _holds_steps(a, ["explode", "fire"]):
+	if not _may_fire() and _holds_steps(a, ["explode", "fire"]):
 		return "Your person doesn't want you to use artillery or explosions."
 	if not may.bring and (_holds_steps(a, ["send"]) or a.get("with", {}).has("groups")):
 		return "Your person doesn't want you to bring in units."

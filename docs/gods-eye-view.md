@@ -23,6 +23,7 @@ That's most of it. **F1** shows all keys.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
 - **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.
+- **An AI commander:** under **Who's here**, press **Let an AI program command ...** at a side. Claude, ChatGPT for the desktop or another AI program on your PC then leads it the way you describe, brings in reinforcements if you let it, and keeps the battle going. You read what it did and why, take back what you don't like, and your own orders always go first. It needs the Claude helper, a separate download whose README has the steps. With others, everybody has to agree to that first. Not tried in the real game yet.
 - **Tell the players something** under **Story**: as a big title, or by radio with the name of whoever speaks.
 - **Pause** stops the battle, but only while you play alone.
 - **What can't be taken back** says so first: shells, explosions, and whatever the battle has done since.

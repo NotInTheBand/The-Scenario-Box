@@ -280,6 +280,8 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
+	if eye.commander != null:
+		eye.commander.asked.connect(screens.eye_asked)
 	eye.log_line.connect(_note)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell(screens.look.say("eye.not_yours")))

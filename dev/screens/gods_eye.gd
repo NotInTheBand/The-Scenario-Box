@@ -60,6 +60,7 @@ func _ready() -> void:
 	await _story()
 	await _triggers()
 	await _tidy_up()
+	await _commander()
 	await _keys()
 	await _rights()
 	await _hostile()
@@ -395,6 +396,63 @@ class Idle extends RefCounted:
 		return {"who": who, "men": 12, "vehicles": 0}
 
 
+# The sheet for the AI commander.
+func _commander() -> void:
+	var tab: String = panel.desk._tab
+	var c: Dictionary = stage.picture.commander
+	await _press("tab.here")
+	await _press("commander.east")
+	await _wait(0.1)
+	_check("the sheet comes with that side", panel.desk._command != null and panel.desk._command._choice.sides == ["east"])
+	await _shot("8c-commander")
+	await _press("commander.may.fire")
+	_check("what it may do is said", c.fire)
+	panel.desk._command._wish.grab_focus()
+	for letter in "wzg":
+		await _type(letter)
+	_check("letters go into the line, not to the camera or the battle", panel.desk._command._wish.text == "wzg")
+	panel.desk._command._wish.text = "Attack in waves, but let us hold the bridge"
+	await _press("commander.start")
+	_check("it begins", c.on and c.sides == ["east"] and c.wish.begins_with("Attack in waves"))
+	c.merge({"heard": true, "locked": 2, "plan": "Two squads go along the river, the tank waits behind the wood until the bridge is lost.", "steps": [{"n": 1, "t": 65.0, "text": "\"Guns\": holds this place", "why": "They cover the bridge", "can": true, "gone": false}, {"n": 2, "t": 80.0, "text": "Rifle squad on the way by Truck, 300 m to go", "why": "A reserve", "can": true, "gone": false}]}, true)
+	stage.tell()
+	await _wait(0.1)
+	_check("what it did is there with its reason", _shows("They cover the bridge") and _shows(words["eye.commander.is.here"]))
+	await _shot("8d-commander-at-work")
+	await _press("commander.back.1")
+	_check("each step can be taken back", c.steps[0].gone and _button("commander.back.1") == null)
+	await _press("commander.wait")
+	_check("it waits", c.paused)
+	await _press("commander.go_on")
+	await _press("commander.free")
+	_check("everybody is free again", c.locked == 0 and _button("commander.free") == null)
+	await _press("commander.stop")
+	_check("and it ends", not c.on)
+	c.alone = false
+	c.can = "With other players, an AI commands only once all of them have agreed to that."
+	c.can_ask = true
+	stage.tell()
+	await _wait(0.1)
+	_check("with others it asks first", _button("commander.ask") != null and _button("commander.start").disabled and _button("commander.may.fire") == null)
+	await _shot("8e-commander-with-others")
+	panel.desk.step_back()
+	await _wait(0.1)
+	_check("Escape closes it", panel.desk._help == null)
+	c.merge({"alone": true, "can": "", "can_ask": false}, true)
+	stage.tell()
+	await _press("tab." + tab)
+
+
+func _type(letter: String) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = OS.find_keycode_from_string(letter.to_upper())
+		e.unicode = letter.unicode_at(0) if down else 0
+		e.pressed = down
+		where.push_input(e)
+	await _wait(0.03)
+
+
 func _tidy_up() -> void:
 	var kit: RefCounted = panel.desk.kit
 	var had = kit.units
@@ -666,7 +724,7 @@ func _places() -> void:
 
 func _missing_words() -> Array:
 	var out := []
-	for path in ["panel", "desk", "second", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help", "triggers"]:
+	for path in ["panel", "desk", "second", "kit", "hand", "bring", "here", "chosen", "tell", "bar", "help", "triggers", "commander"]:
 		var found := RegEx.create_from_string("\"(eye\\.[a-z_.]*[a-z_])\"")
 		for m in found.search_all(FileAccess.get_file_as_string(box.path_join("screens/gods_eye/%s.gd" % path))):
 			if not words.has(m.get_string(1)):

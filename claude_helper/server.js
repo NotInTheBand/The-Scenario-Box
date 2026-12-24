@@ -148,7 +148,8 @@ async function reply(method, params) {
     case "tools/list":
       return whole({ tools: about().tools }, true);
     case "tools/call": {
-      if (!about().tools.some((t) => t.name === params.name)) throw { code: -32602, message: `Unknown tool: ${params.name}` };
+      // The list for a battle goes with the battle, but whoever was in command has to hear that it is over.
+      if (!isBattle(params.name) && !about().tools.some((t) => t.name === params.name)) throw { code: -32602, message: `Unknown tool: ${params.name}` };
       const got = await ask(params.name, params.arguments);
       const content = [{ type: "text", text: String(got.text || "") }];
       if (got.file) {

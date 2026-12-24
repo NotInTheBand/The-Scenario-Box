@@ -30,6 +30,7 @@ State: December 24, 2026. **Not ready. The mod has never run in the real game.**
 - [ ] The page on Nexus Mods and its pictures show the mod as it is.
 - [ ] The mod manager's version that the Box's tips speak of is out **before** the Box.
 - [ ] The Claude helper has been installed in the Claude app on Windows and used once, or the editor doesn't offer it yet.
+- [ ] A real AI program has commanded a battle in the real game for ten minutes, or Gods Eye View doesn't offer it yet ([commander.md](commander.md)).
 - [ ] Every sound, picture and font that isn't ours is named in the README with its licence.
 
 ### For makers

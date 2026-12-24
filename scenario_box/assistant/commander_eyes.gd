@@ -34,6 +34,7 @@ func begin() -> void:
 	_done = []
 	_ground = null
 	_looked_at_land = false
+	_remember()
 
 
 # --- Looking -----------------------------------------------------------------------------------
@@ -212,9 +213,11 @@ func who_leads(n: String) -> String:
 		return "LED BY ANOTHER PLAYER, leave it alone"
 	if mode.control.has_order(n):
 		return "does what you said" if c.led.has(n) else "has an order from above"
+	if c.is_master() and c.is_players(n):
+		return "LED BY A PLAYER, leave it alone"
 	match group(n).get("owner"):
 		"ai": return "led by the game's AI"
-		"player": return "led by a player%s" % ("" if not c.is_master() else ", leave it alone")
+		"player": return "led by a player"
 		"frozen": return "frozen, an order wakes it"
 	return "waits for an order" if mode.engine().about_group(n).get("order", {}).is_empty() else "does what the mission told it"
 

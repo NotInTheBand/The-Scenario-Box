@@ -99,7 +99,7 @@ func _process(seconds: float) -> void:
 		if is_new:
 			made.modulate.a = 0.0
 			made.show()
-		made.modulate.a = move_toward(made.modulate.a, 1.0, seconds * 4.0)
+		made.modulate.a = 1.0 if look.calm else move_toward(made.modulate.a, 1.0, seconds * 4.0)
 		made.stem = s.lift / size
 		made.scale = Vector2(size, size)
 		made.position = (place.position - Vector2(0, s.lift)).round()

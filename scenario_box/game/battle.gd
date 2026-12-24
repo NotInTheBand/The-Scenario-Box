@@ -174,7 +174,7 @@ func hear(message: Dictionary) -> void:
 				get_tree().paused = message.get("on", true) == true
 		"again":
 			if is_ in [Is.READY, Is.RUNNING, Is.OVER]:
-				_again()
+				_again(message.get("fresh", false) == true)
 		"leave":
 			if is_ in [Is.READY, Is.RUNNING, Is.OVER]:
 				_leave(str(message.get("then", "page")))
@@ -2107,8 +2107,8 @@ static func winner_of(message: Dictionary, teams: Dictionary) -> int:
 
 
 # The same scenario from the start, on the ground that is already there.
-func _again() -> void:
-	if _loaded:
+func _again(fresh := false) -> void:
+	if _loaded or fresh:
 		return _again_from_the_map()
 	is_ = Is.LOADING
 	field.close_pause_menu()
@@ -2126,7 +2126,7 @@ func _again() -> void:
 	await _set_up(run)
 
 
-# After loading nobody can tell what the battle did to the ground, so the map is built anew.
+# Craters go, and what was destroyed stands again. After loading it's the only way, because nobody can tell what the battle did to the ground.
 func _again_from_the_map() -> void:
 	var message := _start.duplicate()
 	message.erase("slot")

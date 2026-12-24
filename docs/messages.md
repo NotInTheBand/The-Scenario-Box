@@ -199,7 +199,7 @@ The engine has no part in these.
 | `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. `main.gd` adds `reader`: the pack as it was checked, so that nothing is read a second time. From the editor that is the open scenario, which may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
-| `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
+| `again` | The same scenario from the start, on the same ground. With `fresh: true` the map is built anew first | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
 | `leave` | `then`: `"page"`, `"menu"`, `"next"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
 | `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |

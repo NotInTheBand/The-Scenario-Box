@@ -538,6 +538,7 @@ func _pause(data: Dictionary) -> void:
 			if b.get_meta("key", "") == key:
 				return b.get_global_rect().get_center()
 		return Vector2(-1, -1)
+	var bar_ := func() -> Rect2: return screens._pause._bar.get_parent().get_global_rect()
 	_check("the bar leaves the game's menu free", not bar.get_parent().get_global_rect().intersects(grey.get_global_rect()))
 	said.clear()
 	await _click(button_.call("pause.again"))
@@ -554,6 +555,14 @@ func _pause(data: Dictionary) -> void:
 	await _click(button_.call("pause.again"))
 	await _click(button_.call("pause.yes"))
 	_check("yes starts over", said == [{m = "again"}])
+	screens.pause(false)
+	screens.pause(true)
+	await _wait(0.1)
+	said.clear()
+	await _click(button_.call("pause.again"))
+	_check("the question fits into the window", get_viewport().get_visible_rect().encloses(bar_.call()))
+	await _click(button_.call("pause.again_fresh"))
+	_check("or on a fresh map", said == [{m = "again", fresh = true}])
 	screens.pause(false)
 	screens.pause(true)
 	await _wait(0.1)
@@ -606,6 +615,14 @@ func _saving(button_: Callable) -> void:
 	await open_again.call()
 	_check("no Save if the battle can't be saved", button_.call("pause.save").x < 0)
 	screens._play.may_save = func() -> bool: return true
+	await open_again.call()
+	var usual := get_tree().root.content_scale_factor
+	get_tree().root.content_scale_factor = usual * 1.25
+	await open_again.call()
+	var all_there: Rect2 = screens._pause._bar.get_parent().get_global_rect()
+	_check("every button is there with everything a quarter larger, too: %d of %d wide" % [all_there.size.x, get_viewport().get_visible_rect().size.x], get_viewport().get_visible_rect().encloses(all_there))
+	await _shot("11m-pause-larger")
+	get_tree().root.content_scale_factor = usual
 	await open_again.call()
 	await _click(button_.call("pause.leave"))
 	_check("leaving says that nothing was saved", _reads(words["pause.leave_unsaved"]))

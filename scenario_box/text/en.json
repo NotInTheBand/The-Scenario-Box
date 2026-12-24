@@ -158,6 +158,8 @@
   "pause.saved": "Saved at {time}",
   "pause.again": "Start over",
   "pause.again_sure": "Start over from the beginning?",
+  "pause.again_ground": "Start over? Craters stay, and so does what was destroyed.",
+  "pause.again_fresh": "On a fresh map (takes longer)",
   "pause.leave": "Back to Scenarios",
   "pause.leave_sure": "Leave this battle?",
   "pause.leave_unsaved": "Leave this battle without saving?",

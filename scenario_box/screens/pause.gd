@@ -3,6 +3,7 @@ extends CanvasLayer
 ## and the goals. The game's menu fills the middle of the window, so the bar stays at the top edge.
 
 signal again
+signal fresh       # the same, on a map that is built anew
 signal leave
 signal save
 signal options
@@ -13,6 +14,7 @@ const LAYER := 47
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
 ## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
+## `new_map`: whoever starts over gets a new map in any case, because this battle was loaded.
 ## `may_save`: this battle can be saved now. `saved`: the battle time of the save there is, or -1.
 var told := {}
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 
 func _fill_bar() -> void:
 	_empty(_bar)
+	_bar.add_theme_constant_override("separation", 10)
 	var name: Label = look.label("%s  ·  %s" % [told.title, look.clock(told.time)], 15, look.INK, 600) if not _just_saved \
 		else look.label(look.say("pause.saved", {time = look.clock(told.saved)}), 15, look.GOOD, 600)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -59,12 +62,34 @@ func _fill_bar() -> void:
 			_button("pause.save", _save)
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
-		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit))
+		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind(look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
 		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind(look.say(_leave_question()), leave.emit))
-	# In a small window the name gives way, never a button.
-	var over: float = _bar.get_parent().get_combined_minimum_size().x + 40.0 - get_viewport().get_visible_rect().size.x
-	if over > 0.0:
-		name.custom_minimum_size.x = maxf(60.0, name.custom_minimum_size.x - over)
+	_fit(name, true)
+
+
+# In a small window the buttons get narrower first, then the words give way, then a name goes, and at last
+# the buttons get smaller letters. Never does a button go.
+func _fit(words: Label, may_go := false) -> void:
+	if _over() > 0.0:
+		for b in _buttons():
+			for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+				var box: StyleBox = b.get_theme_stylebox(state).duplicate()
+				box.content_margin_left = 9
+				box.content_margin_right = 9
+				b.add_theme_stylebox_override(state, box)
+		_bar.add_theme_constant_override("separation", 6)
+	words.custom_minimum_size.x = maxf(60.0, words.custom_minimum_size.x - maxf(0.0, _over()))
+	if may_go and _over() > 0.0:
+		words.hide()
+	var size: int = look.px(15)
+	while _over() > 0.0 and size > 11:
+		size -= 1
+		for b in _buttons():
+			b.add_theme_font_size_override("font_size", size)
+
+
+func _over() -> float:
+	return _bar.get_parent().get_combined_minimum_size().x + 24.0 - get_viewport().get_visible_rect().size.x
 
 
 func _leave_question() -> String:
@@ -97,12 +122,17 @@ func _say(text: String, colour: Color) -> void:
 
 
 # "No" lies where the last button was, so a double click does no harm.
-func _ask(question: String, does: Callable) -> void:
+func _ask(question: String, does: Callable, other := "", does_other := Callable()) -> void:
 	_say(question, look.WARN)
 	_button("pause.yes", func() -> void:
 		_empty(_bar)
 		does.call())
+	if other != "":
+		_button(other, func() -> void:
+			_empty(_bar)
+			does_other.call())
 	_button("pause.no", _fill_bar)
+	_fit(_bar.get_child(1))
 
 
 # The keys belong to the game's menu, so nothing in the bar takes the focus from it, except after F6.

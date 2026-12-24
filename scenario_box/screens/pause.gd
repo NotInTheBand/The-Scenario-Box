@@ -3,6 +3,7 @@ extends CanvasLayer
 ## and the goals. The game's menu fills the middle of the window, so the bar stays at the top edge.
 
 signal again
+signal fresh       # the same, on a map that is built anew
 signal leave
 signal save
 signal options
@@ -13,6 +14,7 @@ const LAYER := 47
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
 ## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
+## `new_map`: whoever starts over gets a new map in any case, because this battle was loaded.
 ## `may_save`: this battle can be saved now. `saved`: the battle time of the save there is, or -1.
 var told := {}
 
@@ -59,12 +61,16 @@ func _fill_bar() -> void:
 			_button("pause.save", _save)
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
-		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit))
+		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind(look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
 		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind(look.say(_leave_question()), leave.emit))
-	# In a small window the name gives way, never a button.
+	_fit(name)
+
+
+# In a small window the words give way, never a button.
+func _fit(words: Label) -> void:
 	var over: float = _bar.get_parent().get_combined_minimum_size().x + 40.0 - get_viewport().get_visible_rect().size.x
 	if over > 0.0:
-		name.custom_minimum_size.x = maxf(60.0, name.custom_minimum_size.x - over)
+		words.custom_minimum_size.x = maxf(60.0, words.custom_minimum_size.x - over)
 
 
 func _leave_question() -> String:
@@ -97,12 +103,17 @@ func _say(text: String, colour: Color) -> void:
 
 
 # "No" lies where the last button was, so a double click does no harm.
-func _ask(question: String, does: Callable) -> void:
+func _ask(question: String, does: Callable, other := "", does_other := Callable()) -> void:
 	_say(question, look.WARN)
 	_button("pause.yes", func() -> void:
 		_empty(_bar)
 		does.call())
+	if other != "":
+		_button(other, func() -> void:
+			_empty(_bar)
+			does_other.call())
 	_button("pause.no", _fill_bar)
+	_fit(_bar.get_child(1))
 
 
 # The keys belong to the game's menu, so nothing in the bar takes the focus from it, except after F6.

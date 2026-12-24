@@ -147,6 +147,8 @@
   "pause.saved": "Gespeichert bei {time}",
   "pause.again": "Neu beginnen",
   "pause.again_sure": "Ganz von vorn beginnen?",
+  "pause.again_ground": "Neu beginnen? Krater und Zerstörtes bleiben.",
+  "pause.again_fresh": "Auf frischer Karte (dauert länger)",
   "pause.leave": "Zurück zu den Szenarien",
   "pause.leave_sure": "Dieses Gefecht verlassen?",
   "pause.leave_unsaved": "Dieses Gefecht ohne Speichern verlassen?",

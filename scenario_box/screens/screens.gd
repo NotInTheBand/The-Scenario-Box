@@ -469,7 +469,9 @@ func pause(open: bool) -> void:
 	_pause.told.may_save = may is Callable and may.is_valid() and may.call()
 	_pause.told.saved = float(_play.get("saved", -1.0))
 	_pause.save.connect(func() -> void: said.emit({m = "save"}))
+	_pause.told.new_map = _play.get("loaded", false)
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
+	_pause.fresh.connect(func() -> void: said.emit({m = "again", fresh = true}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	_pause.options.connect(show_options)
 	add_child(_pause)
@@ -483,6 +485,7 @@ func said_so_far() -> Array:
 ## A saved battle goes on: what was said before is there again. It comes from a file, so only what has the right shape.
 func _continued(message: Dictionary) -> void:
 	tick(float(message.get("clock", 0.0)))
+	_play.loaded = true
 	_said_so_far = (message.get("said", []) as Array).filter(func(x: Variant) -> bool:
 		return x is Dictionary and x.get("time") is float and x.get("name") is String and x.get("text") is String and x.get("colour") is Color).slice(-300)
 	_goes_on = true

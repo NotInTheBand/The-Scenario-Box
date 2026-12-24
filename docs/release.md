@@ -15,7 +15,7 @@ State: December 24, 2026. **Not ready.** The first long run in the real game was
   - [ ] After a match from our menu, no battle alone started. Mended (pull request 114), not repeated yet.
   - [ ] "Play it" in the editor didn't get as far as a battle.
   - [ ] Riflemen didn't storm, and nobody manned a machine gun.
-  - [ ] "Start over" keeps the ground as the battle left it: craters stay, and what was destroyed stays destroyed.
+  - [ ] "Start over" keeps the ground as the battle left it: craters stay, and what was destroyed stays destroyed. The bar in the pause now says so and offers a fresh map. Not seen in the real game yet.
 - [ ] A normal battle, the player's saves and their saved war are the same after a scenario as before it.
 - [x] The speed is measured in a battle of 400 men: on December 24 the whole mod took 0.07 to 0.12 ms a tick on average on one player's PC, in two battles of 90 seconds. 99 of 100 ticks took less than 0.72 ms, the slowest one 53 ms, and nobody knows yet why. The aim is 0.1 ms.
 - [ ] The mark of that version of Defilade is in `TRIED` in `care/health.gd` ([after an update](after-an-update.md)).

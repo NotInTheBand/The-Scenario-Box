@@ -251,12 +251,11 @@ func _make_left() -> void:
 			_tab_buttons[name_].hide()
 			continue
 		var made: Control = _scripts[name_].new()
+		_dress(made)
 		if name_ == "triggers":
-			made.look = look
-			made.say = look.say
-			made.said.connect(_say_on)
-		else:
-			_dress(made)
+			made.quick = load_part.call("gods_eye/quick.gd")
+			made.tell = load_part.call("story/tell.gd").new()
+			made.story = _mode.get("story")
 		if name_ == "bring":
 			made.settings = settings
 			made.memory = _memory
@@ -317,6 +316,8 @@ func hear(message: Dictionary) -> void:
 			hand.hear(message)
 		"did":
 			_tell_did(message)
+			if tabs.has("triggers"):
+				tabs.triggers.answered(message)
 
 
 # What is held gets the word of the part that places things: whether there is room, and why not. The view colours it.

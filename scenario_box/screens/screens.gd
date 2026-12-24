@@ -270,6 +270,7 @@ func begin_scenario(play: Dictionary) -> void:
 	add_child(_signs)
 	_eye = _scripts.eye_sign.new()
 	_eye.look = look
+	_eye.room = _scripts.eye_room.new()
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
 	_eye.grown.connect(func(high: float) -> void:

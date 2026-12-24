@@ -446,11 +446,11 @@ func _eye_in_battle() -> void:
 	screens.show({"m": "eye", "on": false, "used": true})
 	await _wait(0.1)
 	_check("and gone afterwards", not _shows("Mira is using Gods Eye View"))
-	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked"}, true)
+	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
 	screens.tell_eye(asked, false)
 	await _shot("27-eye-asked")
 	_nothing_cut()
-	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and get_viewport().gui_get_focus_owner() == null)
+	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and _shows("Mira also plays for East") and get_viewport().gui_get_focus_owner() == null)
 	said.clear()
 	await _key(KEY_F7)
 	_check("the key says yes, once", said == [{"m": "eye_answer", "yes": true}] and _button("eye_yes") == null)
@@ -595,7 +595,7 @@ func _view(role: String) -> Dictionary:
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": []}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

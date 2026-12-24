@@ -12,6 +12,7 @@ const TOP := 108.0
 const STAY := 10.0                   # seconds for what only has to be read
 
 var look: RefCounted
+var room: RefCounted                 # eye_room.gd, which words the same question
 var key_name := "F7"                 # the key for Gods Eye View
 var host := ""                       # name
 ## How much room it takes, for what is shown below it.
@@ -57,7 +58,7 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
-			_fill(eye.on)
+			_fill("", Color.TRANSPARENT, eye)
 	elif _state == "asked":
 		_state = ""
 		_fill()
@@ -66,7 +67,7 @@ func news(eye: Dictionary, is_host: bool) -> void:
 ## The host pressed the key, but nobody was asked in the lobby.
 func offer(why: String) -> void:
 	_state = "offer"
-	_fill([], why)
+	_fill(why)
 	_end_after(STAY * 2.0)
 
 
@@ -81,7 +82,7 @@ func asked(why: String) -> void:
 
 func _say(text: String, tone: Color) -> void:
 	_state = "note"
-	_fill([], text, tone)
+	_fill(text, tone)
 	_end_after(STAY)
 
 
@@ -94,7 +95,7 @@ func _end_after(seconds: float) -> void:
 			_fill())
 
 
-func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
+func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 	if _box != null:
 		_root.remove_child(_box)
 		_box.queue_free()
@@ -115,11 +116,11 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 	if small:
 		var line: HBoxContainer = look.row(10)
 		pane.add_child(line)
-		var eye := Eye.new()
-		eye.tone = look.ACCENT
-		eye.custom_minimum_size = Vector2(look.px(24), look.px(16))
-		eye.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(eye)
+		var drawn := Eye.new()
+		drawn.tone = look.ACCENT
+		drawn.custom_minimum_size = Vector2(look.px(24), look.px(16))
+		drawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(drawn)
 		line.add_child(look.label(look.say("eye_sign.on", {"host": host}), 14, look.INK, 560))
 	else:
 		pane.custom_minimum_size.x = 560
@@ -131,10 +132,10 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 			"asked":
 				all.add_child(look.paragraph(look.say("eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
-				for p in parts:
+				for p in eye.on:
 					all.add_child(look.paragraph("•  " + look.say("together.eye.does." + p), 6, 14, look.SOFT))
 				all.add_child(look.gap(6))
-				all.add_child(look.paragraph(look.say("together.eye.sees", {"host": host}), 6, 14, look.SOFT))
+				all.add_child(room.plays(look, eye, host))
 				all.add_child(look.gap(6))
 				all.add_child(look.paragraph(look.say("eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])

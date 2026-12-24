@@ -2,13 +2,27 @@
   "format": 1,
   "needs_box": "0.1",
   "languages": ["en"],
-  "campaigns": [],
-  "scenarios": ["last_truck"],
+  "campaigns": ["hold_your_fire"],
+  "scenarios": [
+    "sallow_bridge", "last_truck", "radio_silence", "house_call", "three_minutes_late", "their_frequency",
+    "hold_your_fire"
+  ],
   "people": {
     "voss": { "name": "Lt. Voss", "side": "west" },
-    "reyk": { "name": "Sgt. Reyk", "side": "west", "soldier": true, "if_dead": "lind" },
-    "lind": { "name": "Cpl. Lind", "side": "west" },
+    "reyk": {
+      "name": "Sgt. Reyk",
+      "side": "west",
+      "soldier": true,
+      "skill": "veteran",
+      "temper": "steady",
+      "leader": true,
+      "if_dead": "lind"
+    },
+    "lind": { "name": "Cpl. Lind", "side": "west", "soldier": true, "skill": "seasoned", "temper": "bold", "if_dead": "ness" },
+    "ness": { "name": "Pvt. Ness", "side": "west" },
+    "sima": { "name": "Cpl. Sima", "side": "west", "soldier": true, "if_dead": "nobody" },
     "brandt": { "name": "Dr. Brandt", "side": "west" },
+    "maren": { "name": "Capt. Maren", "side": "west" },
     "stranger": { "name": "Column Two", "side": "east" }
   }
 }

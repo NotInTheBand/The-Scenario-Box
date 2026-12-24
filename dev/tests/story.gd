@@ -2835,3 +2835,21 @@ func test_ammunition_and_help() -> void:
 	same(dry.mistakes(plan, o[0].scenarios), [], "a dry run knows the line")
 	var told := str(dry.new().play(load(HOME + "story/engine.gd").new(), o[0].for_play("lookout"), plan, words, o[0].words).told)
 	same([told.count("TITLE  short"), told.count("guard gets new ammunition")], [2, 2], "and plays it: %s" % told.left(900))
+
+
+func test_the_checker_reads_the_names_of_towns() -> void:
+	var o := opened(LOOKOUT)
+	var texts: Dictionary = o[0].texts[o[0].language]
+	texts["place.mill"] = "Mill"
+	var town := {"kind": "town", "at": [0, 0], "radius": 50, "name": "@place.mill", "seed": 1}
+	o[0].scenarios.lookout.map["country"] = {"towns": {"mill": town}}
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.get("spot", f.get("where", "")) == "place.mill"), false, "a town's name counts as used")
+	town.name = "@place.nowhere"
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.any(func(f): return f.level == "error" and f.get("spot", f.get("where", "")) == "map.country.towns.mill.name"), true, "a town's name that no text has")
+	for strange in [[], 7, "x", {"mill": 3}, {"mill": {"name": 4}}]:
+		o[0].scenarios.lookout.map.country = {"towns": strange}
+		o[1].check()

@@ -1,0 +1,30 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": {
+    "bridge_blown": true,
+    "engineers": true,
+    "voice": "taken",
+    "column_four": true,
+    "maren_awake": true,
+    "truce": true,
+    "doctor": "rescued",
+    "guns_silent": true,
+    "fuel_burned": true,
+    "strake_dead": true
+  },
+  "then": [
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "14:00", "kill": "last_wave" }
+  ],
+  "answers": { "who_one": 1 },
+  "expect": {
+    "ending": "by_name",
+    "ran": ["okell_comes", "column_four_comes"],
+    "never": ["guns_fire", "the_wrong_ones_come"],
+    "done": ["let_in", "hold_line"]
+  }
+}

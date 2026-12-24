@@ -1,0 +1,21 @@
+{
+  "scenario": "until_morning",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "9:00",
+  "chosen": { "kept": "gun", "tool": "rockets", "runs": "carriers" },
+  "then": [
+    { "at": "2:00", "kill": "east_1" },
+    { "at": "2:05", "kill": "east_1b" },
+    { "at": "4:30", "kill": "north_2" },
+    { "at": "4:35", "kill": "north_2b" },
+    { "at": "7:30", "kill": "south_3" },
+    { "at": "7:35", "kill": "south_3b" },
+    { "at": "7:40", "kill": "east_3" },
+    { "at": "10:30", "kill": "north_4" },
+    { "at": "10:35", "kill": "east_4" },
+    { "at": "5:00", "die": "oso" }
+  ],
+  "answers": { "buses": 1, "lorry_1": 2, "lorry_3": 2 },
+  "expect": { "ending": "half_the_village", "ran": ["one_of_them_dies"], "failed": ["all_three"], "never": ["they_stay"] }
+}

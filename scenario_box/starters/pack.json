@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "languages": ["en"],
+  "scenarios": ["take_the_village", "hold_the_crossroads", "bring_the_trucks_through", "bring_them_home", "find_the_commander"]
+}

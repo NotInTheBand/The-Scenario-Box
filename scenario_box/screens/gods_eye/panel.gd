@@ -126,6 +126,7 @@ func dress_triggers(made: Control) -> void:
 	made.tell = load_part.call("story/tell.gd").new()
 	made.story = _mode.get("story")
 	made.memory = _memory
+	made.looks_at = func() -> Dictionary: return _mode.view.where() if _mode.view != null and _mode.view.has_method("where") else {}
 
 
 func _show_desk(on: bool) -> void:

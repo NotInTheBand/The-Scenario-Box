@@ -279,3 +279,20 @@ func test_live_cost() -> void:
 	var each := (Time.get_ticks_usec() - from) / 10000.0
 	print("      %.2f ms for one change among 200 events" % each)
 	check(each < 20.0, "%.1f ms" % each)
+
+
+func test_live_a_call_comes_and_goes() -> void:
+	var p := begun()
+	var seat: String = p.e.s.seats.keys()[0]
+	var event := ev({"called": "Flare"}, [{"card": "Light"}])
+	var told := func() -> Array: return p.shown("call").map(func(m): return m.state)
+	same(p.e.live_change({"events": {"flare": event}}), "", "added")
+	p.run(1)
+	same(told.call(), ["ready"], "the button is there")
+	same(p.e.live_change({"events": {"flare": null}}), "", "taken away")
+	p.run(1)
+	same(told.call(), ["ready", "gone"], "and gone with it")
+	same(p.e.live_change({"events": {"flare": event}}), "", "back")
+	p.run(1)
+	p.e.hear({"m": "call", "call": "flare", "seat": seat})
+	same(marks(p.run(1)), ["Light"], "and works")

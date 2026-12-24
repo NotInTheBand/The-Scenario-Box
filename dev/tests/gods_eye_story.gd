@@ -180,7 +180,8 @@ func test_messages() -> void:
 	same(o[1].of("line").map(func(m): return [m.who, m.say, m.to]), [["Colonel", "Hold on", "west"]], "with a name that everybody can read")
 	check(act(o, {"a": "say", "text": "Again", "from": "Colonel"}).ok, "once more")
 	same(o[0].scenario().people.size(), 1, "the same person")
-	check(act(o, {"a": "say", "text": "@bridge.title", "how": "card"}).ok, "a title")
+	check(act(o, {"a": "say", "text": "@bridge.title", "how": "card", "seconds": 4.0}).ok, "a title")
+	same(o[1].of("card").back().seconds, 4.0, "for as long as asked")
 	same(o[1].of("card").back().text, " @bridge.title", "isn't looked up")
 	for text in ["", "  ", "x".repeat(500), "a\u202eb"]:
 		check(not act(o, {"a": "say", "text": text}).ok, "refused: %d letters" % text.length())

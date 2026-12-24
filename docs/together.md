@@ -78,7 +78,7 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 | --- | --- | --- |
 | `mods` | both | `list`: id, name, version and code of each mod. Only once both agreed |
 | `story` | host | `show`: a message for the screens from [messages.md](messages.md) |
-| `answer` | player | `do`: `"here"`, or `"choice"` with `ask` and `choice`. The host fills in the seat |
+| `answer` | player | `do`: `"here"`, `"choice"` with `ask` and `choice`, or `"call"` with `call`, the event. The host fills in the seat |
 
 `story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along.
 

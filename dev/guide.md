@@ -408,6 +408,9 @@ A group is one or more units that you name and order together. Every group has o
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.
+- **A countdown on the screen** is a number in `values`: `{ "countdown": "time_left", "for": "5:00" }`, then `{ "show": "time_left", "text": "@well.time_left", "like": "time" }`, and an event with `{ "ran_out": "time_left" }`. See the recipe "Hold until the helicopters come".
+- **Values in texts:** `"Wave {waves} of 5"` in `text/en.json` shows the number that `waves` has. For seconds, `{time_left:time}`.
+- **The player calls for something** (smoke, help, a pickup): an event with `{ "called": "@well.smoke" }` in `when`. It becomes a button. `repeat` with `rest` and `most` limits it. See the recipe "The player calls for help".
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
@@ -501,6 +504,8 @@ These go into the list `then`:
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.
 - `{ "at": "2:20", "shoot_at": "guards" }`.
 <!-- /with -->
+- `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
+- `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
 <!-- with: wounded -->
 - `{ "at": "3:00", "wound": "imre" }`.
 <!-- /with -->

@@ -191,7 +191,7 @@ func act_say(action: Dictionary) -> Dictionary:
 	var to: String = action.get("to", "everyone")
 	var made := saying(text, to, action.get("how", "line"), str(action.get("from", "")), new_name, _raw)
 	if action.has("seconds") and made.steps[0].has("card"):
-		made.steps[0]["for"] = clampf(action.seconds, 1.0, 60.0)
+		made.steps[0]["for"] = "0:%02d" % clampi(roundi(action.seconds), 1, 59)
 	return _answer(do(made.steps, made.with), [], null, "Told: %s" % text.left(60))
 
 

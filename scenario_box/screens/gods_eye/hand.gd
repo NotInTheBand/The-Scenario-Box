@@ -189,7 +189,8 @@ func _put_down(m: Dictionary) -> void:
 	var shift: bool = m.get("shift", false)
 	if held.get("a") == "pick":
 		if held.get("kind") == "unit" and names(m.get("who")).is_empty():
-			return note.emit(kit.look.say("eye.need_unit"))
+			note.emit(kit.look.say("eye.need_unit"))
+			return
 		var where: Array = at if at is Array else []
 		take({})
 		picked.emit(where, names(m.get("who")))
@@ -197,7 +198,8 @@ func _put_down(m: Dictionary) -> void:
 	if held.get("a") == "order" and held.get("do") == "ride":
 		var who := names(m.get("who"))
 		if who.is_empty() or int(picture.get("groups", {}).get(who[0], {}).get("vehicles", 0)) == 0:
-			return note.emit(kit.look.say("eye.need_vehicle"))
+			note.emit(kit.look.say("eye.need_vehicle"))
+			return
 		_give({"do": "ride", "vehicle": who[0]}, held.who, shift)
 	elif not at is Array:
 		return                         # past the edge of the map

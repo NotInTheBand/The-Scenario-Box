@@ -129,7 +129,12 @@ func _choose_and_order() -> void:
 	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
+	if not panel.desk._first.visible:          # with large text the chosen ones need the room
+		panel.hand.choose([])
+		await _wait(0.4)
 	await _press("first.close")
+	panel.hand.choose(["bravo"])
+	await _wait(0.4)
 	_check("closed first steps stay away", panel.desk._first == null and not stage.settings.value("eye_first_steps"))
 	await _click(_group("alpha"))
 	await _shot("3-chosen")
@@ -167,6 +172,26 @@ func _control() -> void:
 	await _press("here.bravo")
 	_check("once more leads there", stage.heard.any(func(m): return m.m == "go" and m.who == ["bravo"]))
 	stage.middle = Vector2.ZERO
+	await _press("more")
+	await _press("safe")
+	var one: String = panel.hand.chosen[0]
+	_check("nothing can kill them", stage.picture.groups[one].get("safe") == true)
+	var called: String = stage.picture.groups[one].title
+	await _wait(0.2)
+	panel.desk.chosen._name.grab_focus()
+	for letter in "ox":
+		await _letter(letter)
+	stage.picture.groups[one].hurt += 1
+	await _wait(0.4)
+	_check("a name can be written while they are shot at", panel.desk.chosen._name.has_focus() and panel.desk.chosen._name.text == "ox")
+	await _shot("3b-more")
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	_check("and is taken", stage.picture.groups[one].title == "ox" and _shows("ox"))
+	stage.picture.groups[one].title = called
+	stage.picture.groups[one].hurt -= 1
+	await _press("more")
+	await _wait(0.3)
 	await _press("lock")
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
@@ -265,6 +290,7 @@ func _triggers() -> void:
 	_check("and changes", get_viewport().gui_get_focus_owner() is LineEdit and get_viewport().gui_get_focus_owner().text == "go")
 	stage.picture.goals.erase("new")
 	await _key(KEY_ENTER)
+	await _wait(0.3)          # what was written goes away, and the buttons move up
 	await _press("and_then")
 	await _shot("t7-more")
 	await _press("do.bring")

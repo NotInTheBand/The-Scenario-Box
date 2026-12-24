@@ -46,6 +46,11 @@ static func same(a, b) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
 
+## The mouse is held down on it. Whoever builds it anew now takes the button away under a click.
+static func is_pressed(what: Control) -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and what.is_visible_in_tree() and what.get_global_rect().has_point(what.get_global_mouse_position())
+
+
 ## A line to search in, which Escape empties first.
 func search(hint: String, changed: Callable) -> LineEdit:
 	var made: LineEdit = look.field(hint, 60)
@@ -147,7 +152,7 @@ func sets() -> Array:
 func told(text: String) -> String:
 	if text.contains("\""):
 		for n in picture.get("groups", {}):
-			text = text.replace("\"%s\"" % n, group_name(n))
+			text = text.replace("\"%s\"" % n, group_name(n)).replace("\"%s\"" % picture.groups[n].get("title", ""), group_name(n))
 	return look.plain(text, 200)
 
 

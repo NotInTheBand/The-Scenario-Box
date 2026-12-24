@@ -7,7 +7,7 @@ const TABS := ["bring", "here", "triggers", "tell"]
 const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}      # the right without which a tab is off
 const TOP := 58.0
 const GAP := 12.0
-const WIDE := 300.0
+const WIDE := 316.0
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
 
@@ -54,7 +54,8 @@ func _ready() -> void:
 	chosen.when_something.connect(func(who: Array) -> void: begin_trigger(who))
 	add_child(chosen)
 	if not flat:
-		chosen.visibility_changed.connect(func() -> void: panel.covers_goals.emit(chosen.visible))
+		# The host has the goals in the story tab. The players' own list would lie over the battle.
+		panel.covers_goals.emit(true)
 	_make_bottom()
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -217,6 +218,11 @@ func open_tab(name_: String) -> void:
 	name_ = _tab
 	for n in _tab_buttons:
 		look.light_chip(_tab_buttons[n], n == name_)
+		# Narrower than other buttons, so that all four stand in one row.
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box: StyleBoxFlat = _tab_buttons[n].get_theme_stylebox(state)
+			box.content_margin_left = 7
+			box.content_margin_right = 7
 	_open_tab_now()
 
 
@@ -278,6 +284,13 @@ func _show_first() -> void:
 	_first.offset_bottom = -GAP
 	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
+	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
+
+
+# The first steps make way for the chosen ones, and come back when there is room.
+func _room_for_first() -> void:
+	if _first != null:
+		_first.visible = chosen.lowest() < size.y - GAP * 2.0 - _first.get_combined_minimum_size().y
 
 
 # --- Keys --------------------------------------------------------------------------------------

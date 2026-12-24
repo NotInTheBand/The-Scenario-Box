@@ -583,7 +583,13 @@ func _units_of(group: Dictionary) -> String:
 
 
 func _in_words(steps: Array) -> String:
-	var said: String = _tell.event({"do": steps}).then.left(100)
+	var said: String = _tell.event({"do": steps}).then
+	# Two numbers say nothing to the host, who has just clicked there.
+	for step in steps:
+		for value in step.values() if step is Dictionary else []:
+			if value is Array and value.size() == 2 and value.all(func(x: Variant) -> bool: return x is float or x is int):
+				said = said.replace(_tell.value_text("place", value), "the marked point")
+	said = said.left(100)
 	return said.left(1).to_upper() + said.substr(1)
 
 

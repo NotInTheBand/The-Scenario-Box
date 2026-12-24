@@ -200,10 +200,12 @@ func _show_everything() -> void:
 			all = one if all == Rect2() else all.merge(one)
 	all = all.grow(50.0) if all != Rect2() else view.whole()
 	# Between the panels, which lie over the map.
-	var room: Vector2 = (view.size - Vector2(desk._wide() + desk.GAP * 3.0, desk.TOP + 60.0) * 2.0).max(Vector2(200, 200))
+	var above: float = desk.TOP + 40.0
+	var below: float = 210.0 * _look.big
+	var room := Vector2(view.size.x - (desk._wide() + desk.GAP * 3.0) * 2.0, view.size.y - above - below).max(Vector2(200, 200))
 	view.zoom = clampf(minf(room.x / all.size.x, room.y / all.size.y), view.LEAST_ZOOM, 4.0)
 	view.refresh()
-	view.go_to(all.get_center())
+	view.go_to(all.get_center() + Vector2(0, (below - above) * 0.5 / view.zoom))
 
 
 ## Somebody looks for a group or a point: the map goes there as well.

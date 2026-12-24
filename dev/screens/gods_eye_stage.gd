@@ -147,6 +147,12 @@ func _act(a: Dictionary, n: int) -> void:
 				picture.groups[who].men += picture.groups[who].hurt
 				picture.groups[who].hurt = 0
 			text = "Healed"
+		"change":
+			for who in a.who:
+				picture.groups[who].merge(a, true)
+				if a.has("name"):
+					picture.groups[who].title = a.name
+			text = "Changed"
 		"put":
 			for who in a.who:
 				picture.groups[who].at = a.at

@@ -6,7 +6,7 @@ extends CanvasLayer
 ## flat map in a window of its own, for a second monitor (second.gd). That window can also stay while the host leads their
 ## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
 
-signal covers_goals(yes: bool)         # what is chosen stands where the players' goals are
+signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
 const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help"]
@@ -227,7 +227,7 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 			_number += 1
 			if message.action.get("a") in ["place", "copy"]:
 				_brings[_number] = true
-			if message.action.get("a") in FOR_GOOD:
+			if message.action.get("a") in FOR_GOOD or message.action.get("ammo", false):
 				_for_good[_number] = true
 			said.emit(message.merged({"n": _number}))
 		"undo", "redo":

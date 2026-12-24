@@ -206,7 +206,8 @@ func _place_did() -> void:
 	var to: VBoxContainer = _high if size.y < LOW * look.big and _left.anchor_bottom > 0.0 else _low
 	if _did.get_parent() != to:
 		_did.reparent(to, false)
-		to.move_child(_did, 0)
+		if to == _low:                     # at the top it comes last, so that it pushes no button away from under the mouse
+			to.move_child(_did, 0)
 
 
 # Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
@@ -464,6 +465,7 @@ func show_corner(yes: bool) -> void:
 	var ground := _ground
 	_ground.view.draw_over = func(on: Control) -> void:
 		ground.draw_dots(on)
+		ground.draw_calls(on, picture)
 		camera.call(on)
 	_corner.go.connect(func(at: Vector2) -> void: _say_on({"m": "go", "at": [at.x, at.y]}))
 	add_child(_corner)

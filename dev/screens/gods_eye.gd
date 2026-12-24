@@ -459,15 +459,15 @@ func _rights() -> void:
 	await _wait(0.1)
 	_check("notes for the players begin below it", covered > panel.desk._calls.get_global_rect().end.y)
 	await _shot("12-called")
-	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(1).find_children("*", "Button", true, false).size() == 2)
+	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(0).find_children("*", "Button", true, false).size() == 2)
 	await _press("call_go")
 	_check("the host goes there", stage.heard[-1] == {"m": "call_go", "who": 4})
 	await _press("call_mute")
-	_check("or wants no more of it", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": true})
+	_check("or wants no more of it", stage.heard[-1] == {"m": "call_mute", "who": 5, "on": true})
 	stage.picture.others.calls = []
 	stage.tell()
 	await _press("call_undo")
-	_check("which can be taken back", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": false})
+	_check("which can be taken back", stage.heard[-1] == {"m": "call_mute", "who": 5, "on": false})
 	stage.picture.others = {"here": 1, "late": ["Mira"], "heavy": true}
 	stage.tell()
 	_check("then nothing is left of it", panel.desk._calls.get_child_count() == 0)
@@ -577,6 +577,12 @@ func _second() -> void:
 	where = second
 	_check("the land is on it", second._ground._land.size() == 5)
 	var at: Vector2 = second.view.to_screen(Vector2(-10, 60))
+	stage.picture["others"] = {"here": 1, "calls": [{"who": 4, "name": "Mira", "role": "", "ago": 1.0, "at": [40.0, 70.0]}, {"who": 5, "name": "x", "ago": 1.0, "at": ["a", null]}]}
+	stage.tell()
+	await _wait(0.3)
+	await _shot("13a-called")
+	stage.picture.erase("others")
+	stage.tell()
 	await _press("tab.bring")
 	await _press("bring.mg")
 	_check("what is taken there is in the hand in both", panel.hand.held.get("units") == ["mg"])

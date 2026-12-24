@@ -233,6 +233,11 @@ func hide_tools() -> void:
 
 # --- A battle that somebody else started ---
 
+# What has the sandbox's tools: our own battle, or what lies beside a skirmish.
+func _stage():
+	return _lent if _lent != null else game().sandbox
+
+
 ## Whether a normal battle runs that isn't ours.
 # Never on a joined computer: whatever it changed there, the host wouldn't know of.
 func foreign_battle() -> bool:

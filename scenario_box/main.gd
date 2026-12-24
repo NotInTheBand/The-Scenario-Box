@@ -698,6 +698,9 @@ func _tell_waiting() -> void:
 # --- The map editor ----------------------------------------------------------------------------
 
 func _open_editor() -> void:
+	if not editor.load_all():
+		_note_error("A part of the editor is missing or broken. Install The Scenario Box again.")
+		return screens.tell_page({"text": screens.look.say("editor.broken")})
 	screens.close_page()
 	screens.look.share(editor.look)
 	_was_online = _online()

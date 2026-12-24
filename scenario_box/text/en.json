@@ -75,6 +75,7 @@
   "calls.left": "{count} left",
   "calls.busy": "Not now",
   "goals.more": "and {count} more",
+  "editor.broken": "A part of the editor is missing or broken, so it can't open. Install The Scenario Box again. Playing still works.",
   "care.copy": "Copy report",
   "care.copy.about": "Text for a bug report: versions, mods, and what The Scenario Box did. Nothing is sent. You decide where to paste it.",
   "care.copied": "Copied",

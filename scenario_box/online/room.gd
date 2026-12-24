@@ -692,7 +692,7 @@ func _in_it() -> Dictionary:
 func eye_rights() -> Dictionary:
 	if role != "host":
 		return {"why": "Only the host can use Gods Eye View.", "may": [], "can_ask": false}
-	return {"why": eye.why_not(_in_it()), "may": eye.on(), "can_ask": eye.in_match() in ["", "off"]}
+	return {"why": eye.why_not(_in_it()), "may": eye.granted(), "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
 
 
 ## The host asks everybody in the battle. "" or why not.
@@ -705,7 +705,7 @@ func ask_eye(parts: Array) -> String:
 
 
 func _eye_view() -> Dictionary:
-	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "question": eye.question(), "again": role == "guest" and eye.has_changed(lobby.me())}
+	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "more": eye.is_more(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "question": eye.question(), "again": role == "guest" and eye.has_changed(lobby.me())}
 	if role == "host" and not running and not out.on.is_empty():
 		var going := _going_in()
 		out.missing = going.keys().filter(func(id): return eye.answer_of(id) != "yes").map(func(id): return {"name": going[id], "why": "no_box" if not _people[id].box else "no" if eye.answer_of(id) == "no" else "open"})

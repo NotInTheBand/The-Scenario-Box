@@ -310,6 +310,8 @@ func _led() -> Array:
 # --- What is on the screen -------------------------------------------------------------------------
 
 func _build() -> void:
+	# A choice can still come in after the battle and this panel are gone.
+	if not is_inside_tree(): return
 	var focus := get_viewport().gui_get_focus_owner()
 	var id = focus.get_meta("id", "") if focus != null and is_ancestor_of(focus) else ""
 	# The battle goes on while somebody writes. Half a text stays, although a unit was lost meanwhile.

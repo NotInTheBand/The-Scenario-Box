@@ -187,6 +187,8 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if s.has("tried_with"):
 		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
 	e["seats"] = s.get("seats", {}).size()
+	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
+		e["no_eye"] = true
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()

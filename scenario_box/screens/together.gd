@@ -289,11 +289,13 @@ func _show_pick() -> void:
 	_box("scenario", _side(middle))
 	_foot_button(foot, "page.back", _unpick)
 	_note_in(foot)
+	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
 	if not _changing:
 		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
-		foot.add_child(_switch("together.eye.open_with", _with_eye, func(on: bool) -> void: _with_eye = on))
+		foot.add_child(_switch("together.eye.open_with", _with_eye, func(on: bool) -> void:
+			_with_eye = on
+			_pick(can, _picked)))
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
-	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
 	for i in can.size():
 		if _picked < 0 and [can[i].pack, can[i].scenario] == wanted:
 			_picked = i
@@ -326,7 +328,7 @@ func _pick(can: Array, i: int) -> void:
 	if i >= 0 and i < rows.size():
 		look.choose_row(rows[i], true)
 	_picked = i
-	_put("scenario", i, func(box: Control) -> void:
+	_put("scenario", [i, _with_eye], func(box: Control) -> void:
 		if i < 0:
 			return
 		box.add_child(look.paragraph(can[i].title, 2, 28, look.INK, 660))
@@ -336,9 +338,13 @@ func _pick(can: Array, i: int) -> void:
 			box.add_child(look.label(facts, 14, look.ACCENT, 520))
 			box.add_child(look.gap(6))
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
+		var above: bool = _with_eye and not _changing and not can[i].get("no_eye", false)
 		if can[i].get("seats", 0) == 1:
 			box.add_child(look.gap(14))
-			box.add_child(look.paragraph(look.say("together.one_role"), 3, 14, look.WARN))
+			box.add_child(look.paragraph(look.say("together.one_role_above" if above else "together.one_role"), 4, 14, look.SOFT if above else look.WARN))
+		if _with_eye and not _changing and not above:
+			box.add_child(look.gap(14))
+			box.add_child(look.paragraph(look.say("together.eye.not_with_this"), 4, 14, look.WARN))
 		box.add_child(look.gap(14))
 		box.add_child(look.paragraph(look.say("together.others_get_it"), 4, 14, look.FAINT)))
 
@@ -420,9 +426,9 @@ func _fill_room() -> void:
 	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
 	var asks: bool = v.role == "guest" and not v.eye.on.is_empty() and (v.eye.mine == "" or v.eye.holds)
-	if asks and _eye_seen != v.eye.on:
+	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
 		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
-	_eye_seen = v.eye.on if asks else []
+	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))

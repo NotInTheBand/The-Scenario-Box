@@ -28,7 +28,7 @@ func host(box: Control, v: Dictionary) -> void:
 		return
 	box.add_child(look.gap(8))
 	if v.running:
-		_list(box, eye.on)
+		list(look, box, eye.on)
 		return
 	var parts: HFlowContainer = look.flow()
 	box.add_child(parts)
@@ -85,8 +85,11 @@ func guest(box: Control, v: Dictionary) -> void:
 		all.add_child(look.paragraph(look.say("together.eye.said_" + eye.mine, {"host": host_name}), 6, 15, look.INK))
 		return
 	all.add_child(look.paragraph(look.say("together.eye.runs" if eye.holds else "together.eye.would", {"host": host_name}), 6, 16, look.INK))
+	if eye.get("again", false) and not eye.holds:
+		all.add_child(look.gap(4))
+		all.add_child(look.paragraph(look.say("together.eye.again"), 6, 14, look.WARN))
 	all.add_child(look.gap(6))
-	_list(all, eye.on)
+	list(look, all, eye.on)
 	all.add_child(look.gap(6))
 	all.add_child(plays(look, eye, host_name))
 	all.add_child(look.gap(6))
@@ -112,7 +115,12 @@ func _chip(into: Control, id: String, text: String, on: bool, next: Array) -> Bu
 	return made
 
 
-func _list(box: Control, parts: Array) -> void:
+## What the host could do, one thing in each line.
+static func list(look_: RefCounted, box: Control, parts: Array) -> void:
 	for p in parts:
-		var line: Label = look.paragraph("•  " + look.say("together.eye.does." + p), 6, 14, look.INK)
+		var line: HBoxContainer = look_.row(8)
+		var dot: Label = look_.label("•", 14, look_.ACCENT)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		line.add_child(dot)
+		line.add_child(look_.paragraph(look_.say("together.eye.does." + p), 6, 14, look_.INK))
 		box.add_child(line)

@@ -854,6 +854,7 @@ func _draw() -> void:
 	if _signs_now.is_empty() or _signs_for != now:
 		_signs_now = _signs()
 		_signs_for = now
+	_tags.quiet = _hold.is_empty()
 	_tags.put(_signs_now, words)
 
 

@@ -24,7 +24,8 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 var taken: Array[Rect2] = []      # the room that each sign takes, with its words
 
 var _all := []
-var _away := []                 # who has just lost somebody and isn't in the picture
+var quiet := true                 # nothing hangs at the pointer that wants to be put down
+var _away := []                 # who isn't in the picture and has just lost somebody, is shot at, or is the nearest to empty ground
 var _words := []
 var _hint := {}
 var _widths := {}
@@ -61,7 +62,15 @@ func put(list: Array, words := []) -> void:
 			outside.append([x, spot])
 		if not behind and window.grow(40.0).has_point(spot):
 			_all.append(x.merged({"spot": spot, "far": camera.global_position.distance_squared_to(x.at)}))
-	outside.sort_custom(func(a: Array, b: Array) -> bool: return a[0].hit and not b[0].hit)
+	# Empty ground all around: whoever is nearest shows the way, so that nobody has to search for the battle.
+	if quiet and _all.is_empty() and outside.is_empty():
+		var near := {}
+		for x in list:
+			if not x.get("gone", false) and (near.is_empty() or camera.global_position.distance_squared_to(x.at) < camera.global_position.distance_squared_to(near.at)):
+				near = x
+		if not near.is_empty():
+			outside.append([near, camera.unproject_position(near.at) if not camera.is_position_behind(near.at) else Vector2.INF])
+	outside.sort_custom(func(a: Array, b: Array) -> bool: return a[0].get("hit", false) and not b[0].get("hit", false))
 	for o in outside.slice(0, MOST_AWAY):
 		_put_away(o[0], window, o[1])
 	# The nearest keeps its place, the others make way upwards.
@@ -96,7 +105,7 @@ func _put_away(x: Dictionary, window: Rect2, spot: Vector2) -> void:
 		if _away.all(func(o: Dictionary) -> bool: return o.at.distance_to(at_) > 44.0 * _large):
 			break
 		at_ += way.orthogonal() * 46.0 * _large
-	_away.append({"id": x.id, "at": at_, "way": (way * window.size).normalized(), "colour": LOW if x.hit else FIRE, "entry": x.entry})
+	_away.append({"id": x.id, "at": at_, "way": (way * window.size).normalized(), "colour": LOW if x.get("hit", false) else FIRE if x.get("fire", false) else symbols.PAPER, "entry": x.entry})
 
 
 ## The group outside of the picture whose sign is under the mouse, or "".

@@ -130,6 +130,11 @@ class Skirmish extends RefCounted:
 	func why() -> String: return no
 
 
+class View extends Node:
+	var away := false
+	func hands_off(on: bool) -> void: away = on
+
+
 class Mode extends RefCounted:
 	var battle := Battle.new()
 	var skirmish
@@ -252,6 +257,13 @@ func the_way() -> void:
 	m.open()
 	battle.told.emit({"m": "end"})
 	check(not m.is_open(), "it closes with the battle")
+	m.view = View.new()
+	m.beside(true)
+	m.view.hands_off(true)
+	m.close()
+	check(not m.view.away, "the end gives the game its keys back, also from the map's own window")
+	m.view.free()
+	m.view = null
 	var control := Leads.new()
 	m.control = control
 	m.own_side = func(): return "west"

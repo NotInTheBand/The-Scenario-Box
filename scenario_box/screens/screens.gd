@@ -819,3 +819,10 @@ static func _table(value: Variant) -> Dictionary:
 func _remove(what: Node) -> void:
 	if what != null and is_instance_valid(what):
 		what.queue_free()
+
+
+## Something of ours stands where the goals are, such as what is chosen in Gods Eye View.
+func cover_goals(yes: bool) -> void:
+	if _talk != null and _talk.covered != yes:
+		_talk.covered = yes
+		_talk._show_boxes()

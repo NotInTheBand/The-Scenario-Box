@@ -185,7 +185,7 @@ func _act(a: Dictionary, n: int) -> void:
 	if text != "":
 		picture.log.append({"t": picture.time, "text": text})
 	picture.undo = _undo[-1][1] if not _undo.is_empty() else ""
-	told.emit({"m": "did", "n": n, "ok": true, "text": text})
+	told.emit({"m": "did", "n": n, "ok": true, "text": text, "made": picture.groups.keys().filter(func(g): return not before.has(g))})
 	tell()
 
 

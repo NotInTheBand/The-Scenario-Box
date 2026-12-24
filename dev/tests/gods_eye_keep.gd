@@ -181,6 +181,23 @@ func test_times_go_on() -> void:
 	same(s.events.eye_02_30["do"].size(), 3, "from the minute in which they were made")
 
 
+func test_what_comes_again_comes_once() -> void:
+	live["events"]["eye_1"] = {"when": {"after": "0:00"}, "do": [{"wait": "1:00"}, {"card": "Wave"}], "repeat": {"rest": "3:00", "most": 3}}
+	live.events["eye_2"] = {"when": {"after": "2:00"}, "do": [{"card": "Bell"}], "repeat": {"rest": "0:30"}}
+	live.events["eye_3"] = {"when": {"half": "guards"}, "do": [{"card": "Twice"}], "repeat": {"rest": "0:10", "most": 2}}
+	_host(150.0, {"a": "trigger"}, "Added", ["eye_1", "eye_2", "eye_3"])
+	var state := _state()
+	state.events["eye_1"] = {"on": true, "runs": 1, "last": 180.0}
+	state.events["eye_2"] = {"on": true, "runs": 3, "last": 185.0}
+	state.events["eye_3"] = {"on": true, "runs": 2, "last": 100.0}
+	state["waiting"] = [{"event": "eye_1", "next": 1, "left": 40.0}]
+	var s := _read(_write("now", state))
+	same(s.events.eye_1_rest.when, {"after": "0:40"}, "the wave under way")
+	same([s.events.eye_1.when, int(s.events.eye_1.repeat.most)], [{"after": "2:40"}, 2], "two more of them, the next one in time")
+	same(s.events.eye_2.when, {"after": "0:15"}, "what rests goes on resting")
+	check(s.events.eye_3.get("off", false), "what has happened often enough is over")
+
+
 func test_what_the_host_changed() -> void:
 	live["places"]["ridge"] = {"at": [7, 8], "radius": 30}
 	_host(20.0, {"a": "place_mark", "name": "ridge", "place": live.places.ridge}, "Moved", ["ridge"])

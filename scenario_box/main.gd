@@ -236,7 +236,7 @@ func _input(event: InputEvent) -> void:
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
 		if not may.on and may.get("can_ask", false):
-			screens.offer_eye(may.why, _eye_key())
+			screens.offer_eye(may.why)
 			return
 	eye.toggle(event.shift_pressed)
 
@@ -271,7 +271,7 @@ func _online_window(message: Dictionary) -> void:
 		manager.tell_lobbies(message.list)
 	screens.tell_together(message)
 	if message.m == "room" and online.is_playing():
-		screens.tell_eye(message.view.eye, message.view.role == "host", _eye_key())
+		screens.tell_eye(message.view.eye, message.view.role == "host")
 
 
 # --- The page ----------------------------------------------------------------------------------
@@ -602,6 +602,7 @@ func _keep_campaign(id: String, mine: Array, remember: Dictionary, people: Dicti
 
 func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
+	screens.eye_key = _eye_key()
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
 		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "words": _reader.words, "picture": _picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
@@ -684,6 +685,7 @@ func _open_together() -> void:
 	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
 	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
+	screens.eye_key = _eye_key()
 	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why, _lobby_picture)
 	online.show_again()
 

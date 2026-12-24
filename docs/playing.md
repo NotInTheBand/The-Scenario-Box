@@ -67,7 +67,7 @@ Still rough: the Scenarios page has no place for a campaign as a whole. Who died
 2. Lobbies with Gods Eye View say so, and a filter leaves them out.
 3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
 4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
-5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it.
+5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it. In the battle, the key for it takes a yes back.
 
 ## 6. Host
 

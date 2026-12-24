@@ -27,6 +27,7 @@ var _scripts := {}
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
+var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
 var _look_number := 0
@@ -212,6 +213,7 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 	_together.eye = _scripts.eye_room.new()
 	_together.eye.look = look
 	_together.eye.win = _together
+	_together.eye.key_name = eye_key
 	_together.entries = entries
 	_together.wanted = _last
 	_together.blocked = blocked
@@ -444,16 +446,16 @@ func show(message: Dictionary) -> bool:
 
 
 ## What the lobby says about Gods Eye View while a battle with others runs: `eye` from its view.
-func tell_eye(eye: Dictionary, is_host: bool, key := "") -> void:
+func tell_eye(eye: Dictionary, is_host: bool) -> void:
 	if _eye != null:
-		_eye.key_name = key if key != "" else _eye.key_name
+		_eye.key_name = eye_key
 		_eye.news(eye, is_host)
 
 
 ## The host pressed the key for it, but nobody has agreed yet. They can ask now.
-func offer_eye(why: String, key := "") -> void:
+func offer_eye(why: String) -> void:
 	if _eye != null:
-		_eye.key_name = key if key != "" else _eye.key_name
+		_eye.key_name = eye_key
 		_eye.offer(why)
 
 

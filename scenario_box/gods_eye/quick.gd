@@ -53,11 +53,11 @@ const THENS := {
 const READY := {
 	"ambush": {"needs": "who", "when": "sees", "do": [["attack", {"place": "$seen_at"}]], "again": "0:30"},
 	"fall_back": {"needs": "who", "when": "half", "do": [["fall_back", {}]]},
-	"help": {"needs": "who", "when": "shot_at", "do": [["bring", {"do": "attack", "place": "$near"}]]},
-	"reserve": {"needs": "who", "when": "gone", "do": [["bring", {"do": "hold", "place": "$near"}]]},
+	"help": {"needs": "who", "when": "shot_at", "do": [["bring", {"do": "attack", "place": "$where_they_are"}]]},
+	"reserve": {"needs": "who", "when": "gone", "do": [["bring", {"do": "hold", "place": "$where_they_are"}]]},
 	"trap": {"needs": "", "when": "enters", "do": [["fire", {"fire": "$there"}]]},
-	"alarm": {"needs": "", "when": "enters", "do": [["bring", {"side": "others", "do": "attack", "place": "$there"}]]},
-	"wave": {"needs": "", "when": "later", "do": [["bring", {"side": "others"}]]},
+	"alarm": {"needs": "", "when": "enters", "do": [["bring", {"do": "attack", "place": "$there"}]]},
+	"wave": {"needs": "", "when": "later", "do": [["bring", {}]]},
 	"call": {"needs": "", "when": "called", "do": [["fire", {}]], "again": "3:00"},
 	"message": {"needs": "", "when": "later", "do": [["say", {}]]},
 }
@@ -156,9 +156,9 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String) -> Diction
 		step = _without_empty(step)
 		if _has(step, "$there"):
 			step = _put(step, "$there", there)
-		if _has(step, "$near"):
+		if _has(step, "$where_they_are"):
 			with.get_or_add("places", {})["new_near"] = {"around": center, "radius": 40}
-			step = _put(step, "$near", "new_near")
+			step = _put(step, "$where_they_are", "new_near")
 		_add(do, step, with, groups, again)
 	var event := {"when": when, "do": do}
 	if again:

@@ -115,12 +115,9 @@ func _make_left() -> void:
 			_tab_buttons[name_].hide()
 			continue
 		var made: Control = _scripts[name_].new()
+		_dress(made)
 		if name_ == "triggers":
-			made.look = look
-			made.say = look.say
-			made.said.connect(_say_on)
-		else:
-			_dress(made)
+			panel.dress_triggers(made)
 		if name_ == "bring":
 			made.settings = panel.settings
 			made.memory = _memory

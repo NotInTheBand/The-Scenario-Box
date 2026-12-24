@@ -116,6 +116,13 @@ func make_desk(flat: bool) -> Control:
 	return made
 
 
+## What the triggers need besides what every panel gets.
+func dress_triggers(made: Control) -> void:
+	made.quick = load_part.call("gods_eye/quick.gd")
+	made.tell = load_part.call("story/tell.gd").new()
+	made.story = _mode.get("story")
+
+
 func _show_desk(on: bool) -> void:
 	if on == (desk != null) or hand == null:
 		return
@@ -246,6 +253,9 @@ func hear(message: Dictionary) -> void:
 			hand.hear(message)
 		"did":
 			_tell(message)
+			for d in _desks():
+				if d.tabs.has("triggers"):
+					d.tabs.triggers.answered(message)
 		"note":
 			# What the host should know without having asked, such as an order that came to nothing. It isn't theirs to undo.
 			_tell({"ok": false, "text": message.get("text", "")})

@@ -103,10 +103,10 @@ func _build_control(groups: Array, side) -> void:
 	if why != "":
 		return _all.add_child(look.paragraph(why, 4, 13, look.FAINT))
 	_all.add_child(look.heading(look.say("eye.chosen.led_by")))
-	var owners := OWNERS.filter(func(o: String) -> bool: return o != "player" or side == kit.own_side())
+	var owners := OWNERS.filter(func(o: String) -> bool: return o != "player" or kit.is_led(str(side)))
 	_all.add_child(kit.choice(owners.map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)]), shared(groups, "owner", "story"), func(to: String) -> void:
 		hand.act({"a": "own", "who": hand.chosen.duplicate(), "owner": to})))
-	if side == kit.own_side():
+	if kit.is_led(str(side)):
 		_build_seats(groups, str(side))
 		var may = shared(groups, "players", true)
 		var b: Button = kit.check(look.say("eye.chosen.locked"), null if may == null else not may, look.say("eye.chosen.locked.tip"))
@@ -235,7 +235,7 @@ func _refill() -> void:
 ## Players may lead them again if none may, or else none of them any more. Only on the side that players lead.
 func lock() -> void:
 	var groups: Array = hand.chosen.map(func(n: String) -> Dictionary: return kit.picture.get("groups", {}).get(n, {}))
-	if kit.why_not("control") == "" and hand.chosen_sides() == [kit.own_side()]:
+	if kit.why_not("control") == "" and hand.chosen_sides().all(kit.is_led):
 		hand.act({"a": "players", "who": hand.chosen.duplicate(), "on": shared(groups, "players", true) == false})
 
 

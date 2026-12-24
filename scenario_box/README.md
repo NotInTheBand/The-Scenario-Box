@@ -16,6 +16,7 @@ The planned layout, from the bottom up:
 | `share/` | A scenario as a file: making the .zip, reading one, versions, and what the player added, updated or removed. See [`docs/sharing.md`](../docs/sharing.md) | `format/`, `send/` for its checks |
 | `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
 | `manager/` | The line to our mod manager, which may be there or not. See [`docs/manager.md`](../docs/manager.md) | Nothing else |
+| `care/` | Notes what is going on, notices a crash or an update of the game that broke something, and makes the report that players copy ([`docs/after-an-update.md`](../docs/after-an-update.md)) | The lists in `game/` |
 | `examples/` | Scenarios that come with the mod | |
 | `starters/` | Half-finished missions that a maker can begin from in the editor | |
 | `makers-guide.md` | How to build a mission in the editor, for people. The editor shows it at F1 | |

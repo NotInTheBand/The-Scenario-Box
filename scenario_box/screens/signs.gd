@@ -11,13 +11,16 @@ const JUMP := 12.0           # metres. Whoever moves further at once didn't walk
 const WIDEST := 280.0
 const GAP := 3.0
 const POLE := 34.0           # how high the sign of a place stands above it
+const MOST_PLACES := 100     # signs at places. Then the oldest goes, or a host could fill the screens of others without end
 const INSIDE := Rect2(0.14, 0.18, 0.61, 0.52)     # part of the window in which a sign that leads somewhere stays, clear of the panels, ours and the game's
 
 var look: RefCounted
 ## ("person", name) -> [x, y, z], or null while there is nobody.
 var where: Callable
+## What lies there already and isn't ours, as a list of Rect2: the signs of Gods Eye View. May be empty.
+var others: Callable
 
-var _signs := {}             # name, or [kind, name] of a place -> {"sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
+var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
 
 
 func _ready() -> void:
@@ -73,8 +76,13 @@ func restyle() -> void:
 ## A sign at a place: `id` is [kind, name]. The same one again only moves it. `leads`: when the place is outside of the
 ## window, the sign waits at its edge and points there. `mark` as in look.gd, `key` stands at its end.
 func put(id: Array, words: String, colour: Color, at: Vector3, leads := false, mark := "", key := "") -> void:
+	if _signs.has(id) and _signs[id].words != words:
+		take(id)
 	if not _signs.has(id):
-		_signs[id] = {"sign": _sign(words, colour, mark, key), "for": {}, "at": at, "lift": 0.0, "place": true, "leads": leads}
+		var there := _signs.keys().filter(func(n) -> bool: return _signs[n].has("place"))
+		if there.size() >= MOST_PLACES:
+			take(there[0])
+		_signs[id] = {"words": words, "sign": _sign(words, colour, mark, key), "for": {}, "at": at, "lift": 0.0, "place": true, "leads": leads}
 	_signs[id].at = at
 
 
@@ -112,9 +120,11 @@ func _process(seconds: float) -> void:
 			if s.leads:
 				var free := get_viewport().get_visible_rect()
 				var half: Vector2 = s.sign.get_combined_minimum_size() * 0.5
-				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size).grow_individual(-half.x, -half.y, -half.x, -half.y)
+				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size)
 				# With large text the list of goals at the right is wider (GOALS_WIDE in talk.gd).
 				free.size.x -= 180.0 * maxf(look.big - 1.0, 0.0)
+				half = half.min(free.size * 0.5)      # a long name in a small window
+				free = free.grow_individual(-half.x, -half.y, -half.x, -half.y)
 				if behind or not free.has_point(there):
 					there = _at_edge(camera.global_transform.affine_inverse() * s.at, there, behind, free)
 					s.sign.points = there - free.get_center()
@@ -138,6 +148,9 @@ func _process(seconds: float) -> void:
 	# The nearest keeps its place, the others make way upwards.
 	seen.sort_custom(func(a, b): return a[0] < b[0])
 	var taken: Array[Rect2] = []
+	if others.is_valid():
+		taken.assign(others.call())
+		taken.sort_custom(func(a, b): return a.position.y > b.position.y)
 	var window := get_viewport().get_visible_rect()
 	for x in seen:
 		var s: Dictionary = x[2]

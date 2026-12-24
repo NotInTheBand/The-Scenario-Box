@@ -17,14 +17,12 @@ var _copy: Button
 func _ready() -> void:
 	layer = 53
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.025, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = look.shade(look.SHEET)
 	add_child(dim)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(middle)
-	var pane: PanelContainer = look.pane(36, tips.BLUE, Color(look.GLASS, 0.97))
+	var pane: PanelContainer = look.pane(36, look.ACCENT, Color(look.GLASS, 0.97))
 	pane.custom_minimum_size.x = 780
 	middle.add_child(pane)
 	var all: VBoxContainer = look.column(10)
@@ -34,7 +32,7 @@ func _ready() -> void:
 	all.add_child(look.gap(4))
 	for point in POINTS:
 		var one: HBoxContainer = look.row(12)
-		one.add_child(look.mark("done", tips.BLUE, 20))
+		one.add_child(look.mark("done", look.ACCENT, 20))
 		one.add_child(look.paragraph(look.say("manager." + point), 2, 16, look.INK))
 		all.add_child(one)
 	all.add_child(look.gap(6))

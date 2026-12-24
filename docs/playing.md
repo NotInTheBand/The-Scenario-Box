@@ -10,6 +10,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 - **Never silence.** Whatever takes longer than a moment says what it waits for.
 - **Name the reason where the player looks.** What went wrong stands beside the scenario that it's about, in words that say what to do next.
 - **Keep the player's place.** Whoever comes back finds the same scenario chosen.
+- **One look.** Every page has the same head, rows, filters and foot, all from `look.gd`. Light blue is for what can be pressed or is chosen, gold for goals and victory, orange for what is wrong. At most one filled button at a time: the one that people most likely want.
+- **Nothing to show is a state, too.** An empty list says so with the open box in its place, and what to do about it.
 - **Ask only before something is lost** or others are affected, and only once.
 
 ## 1. Choose
@@ -18,6 +20,8 @@ Every way through the player's half of the Box, step by step, for people who cha
 2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
+   - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
+   - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.

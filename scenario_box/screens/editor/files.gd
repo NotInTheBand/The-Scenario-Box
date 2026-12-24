@@ -9,11 +9,18 @@ const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
+const MOST_FACE := 32 * 1024 * 1024     # bytes of a picture that comes in. It is made smaller before it is written
+const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
 var writer: RefCounted
+var media_reader: RefCounted:     # format/media.gd. Whoever saves a scenario without the editor doesn't have to bring it
+	get:
+		if media_reader == null:
+			media_reader = load_part.call("format/media.gd").new()
+		return media_reader
 var mine := MINE
 var kept := KEPT
 var why := ""
@@ -156,6 +163,8 @@ func save(scenario: Dictionary) -> bool:
 	_date = FileAccess.get_modified_time(_file(folder, name))
 	_name_pack(scenario)
 	forget_kept(safe)
+	if _reader == null or _reader.folder != folder:
+		look_again()
 	too_much = wrong_shape(scenario)
 	var kb := FileAccess.get_size(_file(folder, name)) / 1024
 	if too_much == "" and kb >= limit("file_kb"):
@@ -184,7 +193,7 @@ func _make_pack(scenario: Dictionary) -> bool:
 	var texts := {}
 	why = "write"
 	if _reader != null:
-		# A copy of somebody's scenario keeps its people and its words. Pictures and voices stay behind.
+		# A copy of somebody's scenario keeps its people, its words, and the sounds and pictures it uses.
 		for part in SHARED:
 			if _reader.pack.get(part) is Dictionary:
 				pack[part] = _reader.pack[part].duplicate(true)
@@ -199,6 +208,9 @@ func _make_pack(scenario: Dictionary) -> bool:
 	if not _write(to, "mod.json", mod) or not _write(to, "pack.json", pack):
 		_take_down(to)
 		return false
+	if _reader != null and not _copy_media(scenario, pack.get("people"), to):
+		_take_down(to)
+		return false
 	why = ""
 	folder = to
 	name = free
@@ -210,11 +222,33 @@ func _make_pack(scenario: Dictionary) -> bool:
 func _take_down(to: String) -> void:
 	if not to.begins_with(mine + "/") or to.simplify_path() != to:
 		return
-	for part in ["scenarios", "text", ""]:
+	for part in ["scenarios", "text", "media", ""]:
 		var at := to.path_join(part) if part != "" else to
 		for n in DirAccess.get_files_at(at) if DirAccess.dir_exists_absolute(at) else PackedStringArray():
 			DirAccess.remove_absolute(at.path_join(n))
 		DirAccess.remove_absolute(at)
+
+
+func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:
+	var named := {}
+	_named_in(scenario, named, 0)
+	_named_in(people_, named, 0)
+	var room := MOST_COPIED
+	for path in named:
+		if _reader.has_file(path, path.get_extension()):
+			var bytes: PackedByteArray = _reader.bytes(path)
+			room -= bytes.size()
+			if room >= 0 and not _write_bytes(to, path, bytes):
+				return false
+	return true
+
+
+static func _named_in(value: Variant, into: Dictionary, deep: int) -> void:
+	if value is String and value.get_extension() in ["ogg", "png"]:
+		into[value] = true
+	elif deep < 12 and (value is Dictionary or value is Array):
+		for one in value.values() if value is Dictionary else value:
+			_named_in(one, into, deep + 1)
 
 
 # Others see the name of the mod. A pack with this one scenario is called like it, also after it got another title.
@@ -239,10 +273,29 @@ func _name_pack(scenario: Dictionary) -> void:
 
 # Nothing is ever written outside the maker's own pack, whatever a name looks like.
 func _write(to: String, path: String, data: Dictionary) -> bool:
-	var full := to.path_join(path)
-	if not to.begins_with(mine + "/") or full.simplify_path() != full or not full.begins_with(to + "/") or path.contains("\\") or path.contains(":"):
+	return _is_inside(to, path) and writer.save(to.path_join(path), data)
+
+
+func _write_bytes(to: String, path: String, bytes: PackedByteArray) -> bool:
+	if not _is_inside(to, path) or not path.get_extension() in ["ogg", "png"]:
 		return false
-	return writer.save(full, data)
+	var full := to.path_join(path)
+	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
+	# Whole or not at all, so that a full disk costs nobody the recording that was there.
+	var f := FileAccess.open(full + ".part", FileAccess.WRITE)
+	if f == null:
+		return false
+	var good := f.store_buffer(bytes)
+	f.close()
+	if good and DirAccess.rename_absolute(full + ".part", full) == OK:
+		return true
+	DirAccess.remove_absolute(full + ".part")
+	return false
+
+
+func _is_inside(to: String, path: String) -> bool:
+	var full := to.path_join(path)
+	return to.begins_with(mine + "/") and full.simplify_path() == full and full.begins_with(to + "/") and not path.contains("\\") and not path.contains(":")
 
 
 ## The dry runs of the open scenario that lie in its pack: {file: plan}. Those of a copy come along from where it was copied.
@@ -297,6 +350,141 @@ func _free_name(title: String) -> String:
 
 static func _file(of: String, which: String) -> String:
 	return of.path_join("scenarios/%s.json" % which)
+
+
+# --- Sounds and pictures ---------------------------------------------------------------------------
+
+## The pack that is open, as it was read last, or null.
+func pack_reader() -> RefCounted:
+	return _reader
+
+
+## The files of the pack may have changed: read them anew. What is open stays as it is.
+func look_again() -> void:
+	if folder == "":
+		return
+	media_reader.forget()
+	_not_media.clear()
+	var from := reader(folder)
+	if from != null:
+		_reader = from
+
+
+## Every sound and picture of the pack: [{file, kind, bytes, seconds, size}], by name.
+func media() -> Array:
+	var out := []
+	if _reader == null:
+		return out
+	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	all.sort()
+	for path in all:
+		var kind: String = path.get_extension()
+		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
+			"seconds": _reader.ogg_seconds(path) if kind == "ogg" else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+	return out
+
+
+## Why a sound of the pack can't be played, in words, or "".
+func why_not_media(path: String) -> String:
+	if path.get_extension() != "ogg":
+		return ""
+	if not _not_media.has(path):
+		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path))
+	return _not_media[path]
+
+var _not_media := {}
+
+
+func most_to_send(kind: String) -> int:
+	return load_part.call("send/parcel.gd").MOST_OF[kind]
+
+
+## The rest of the open pack, without the open scenario itself.
+func rest_of_pack() -> Dictionary:
+	if _reader == null:
+		return {}
+	var others: Dictionary = _reader.scenarios.duplicate()
+	others.erase(name)
+	return {"scenarios": others, "people": _reader.pack.get("people")}
+
+
+## What a file from the maker's PC will be called in the pack.
+static func media_name(path: String) -> String:
+	var plain := ""
+	for c in path.get_file().get_basename().to_lower().left(48):
+		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
+	while plain.contains("__"):
+		plain = plain.replace("__", "_")
+	plain = plain.trim_prefix("_").trim_suffix("_")
+	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
+		plain = ("file_" + plain).trim_suffix("_")
+	return "media/%s.%s" % [plain, "ogg" if path.get_extension().to_lower() == "ogg" else "png"]
+
+
+## Is there a file with this name and something else in it?
+func is_other_media(path: String) -> bool:
+	var there := media_name(path)
+	if not FileAccess.file_exists(folder.path_join(there)):
+		return false
+	var bytes := _media_from(path)
+	return not bytes.is_empty() and FileAccess.get_file_as_bytes(folder.path_join(there)) != bytes
+
+
+## Copies a sound or picture from the maker's PC into the pack. Gives its name there, or "" with `why`.
+func add_media(path: String, replace := false) -> String:
+	if not is_mine():
+		why = "write"
+		return ""
+	var bytes := _media_from(path)
+	if bytes.is_empty():
+		return ""
+	var usual := media_name(path)
+	var to := usual
+	var i := 2
+	while not replace and FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != bytes:
+		to = "%s_%d.%s" % [usual.get_basename(), i, usual.get_extension()]
+		i += 1
+	if not _write_bytes(folder, to, bytes):
+		why = "media.not_written"
+		return ""
+	return to
+
+
+# As it will lie in the pack, or nothing with `why`.
+func _media_from(path: String) -> PackedByteArray:
+	why = ""
+	var nothing := PackedByteArray()
+	var kind := path.get_extension().to_lower()
+	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
+	if not kind in ["ogg", "png", "jpg", "jpeg"]:
+		why = "media.only_ogg"
+	elif size <= 0:
+		why = "media.unreadable"
+	elif kind == "ogg" and size > reader_script().MOST_OGG or size > MOST_FACE:
+		why = "media.too_large"
+	if why != "":
+		return nothing
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if kind == "ogg":
+		why = media_reader.why_no_sound(bytes)
+		return bytes if why == "" else nothing
+	var image: Image = media_reader.image_from(bytes)
+	if image == null:
+		why = "media.no_picture"
+		return nothing
+	return media_reader.smaller(image).save_png_to_buffer()
+
+
+func reader_script() -> GDScript:
+	return load_part.call("format/reader.gd")
+
+
+func remove_media(path: String) -> bool:
+	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in ["ogg", "png"]:
+		return false
+	var good := DirAccess.remove_absolute(folder.path_join(path)) == OK
+	look_again()
+	return good
 
 
 # --- Somebody else changed the file --------------------------------------------------------------
@@ -456,6 +644,7 @@ func keep(scenario: Dictionary, scripts := {}) -> bool:
 		# A copy of somebody's scenario has no pack to find its people and words in yet, and a pack can be gone later.
 		if folder == "":
 			data["texts"] = _reader.texts
+			data["media_of"] = _reader.folder
 		for part in SHARED:
 			if _reader.pack.get(part) is Dictionary:
 				data[part] = _reader.pack[part]
@@ -535,6 +724,11 @@ func _reader_of(data: Dictionary) -> RefCounted:
 			made.texts[language] = data.texts[language]
 	if not made.texts.is_empty():
 		made.language = made.texts.keys()[0]
+	# Its sounds and pictures still lie where it was copied from, if that is still there.
+	var from := reader(data.media_of) if data.get("media_of") is String and data.media_of != "" and DirAccess.dir_exists_absolute(data.media_of) else null
+	if from != null:
+		made.folder = from.folder
+		made.files = from.files
 	return made
 
 

@@ -93,7 +93,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 | --- | --- |
 | `picture`, `chosen` (`who`) | |
 | `hold` (`action`, `text`, `radius`, `good`, `why`) | What the pointer carries. Without `action` nothing |
-| `go` (`at` or `who`, `stay`) | `stay` goes along with them. While the player leads their team, it moves the game's own camera |
+| `go` (`at` or `who`, `stay`) | `stay` goes along with them, and so does the same `who` twice in a row. While the player leads their team, it moves the game's own camera |
 | `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 

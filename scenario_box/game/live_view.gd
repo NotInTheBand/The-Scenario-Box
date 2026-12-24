@@ -64,6 +64,7 @@ var _here := {}                  # group -> [its men and vehicles, their middle]
 var _here_old := 0.0
 var _fell := {}                  # group -> how many it had lost at the last look
 var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
+var _went := {"who": null, "when": -100000}
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -349,7 +350,9 @@ func _go(message: Dictionary) -> void:
 		return
 	var who = [message.who] if message.get("who") is String else message.get("who")
 	_eye.go(at, clampf(_eye.distance(), 25.0, 120.0), _look.calm)
-	if message.get("stay", false) == true and who is Array:
+	var again: bool = who != null and who == _went.who and Time.get_ticks_msec() - _went.when < 1500
+	_went = {"who": who, "when": Time.get_ticks_msec()}
+	if (again or message.get("stay", false) == true) and who is Array:
 		_eye.stay(func() -> Vector3:
 			var units := _things(who)
 			return mode.field.average(units) if not units.is_empty() else Vector3.INF)

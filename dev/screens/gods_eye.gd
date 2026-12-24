@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _control()
 	await _story()
 	await _triggers()
+	await _tidy_up()
 	await _keys()
 	await _rights()
 	await _hostile()
@@ -132,7 +133,10 @@ func _choose_and_order() -> void:
 	_check("the right button sends them", stage.picture.groups.bravo.order.get("do") == "move")
 	_check("first steps are ticked", panel.desk._first._did.has("order") and panel.desk._first._did.has("place"))
 	await _click(_group("e2"), true, MOUSE_BUTTON_RIGHT)
-	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack")
+	_check("on an enemy it is an attack, with Shift after the first", stage.picture.groups.bravo.queue.size() == 1 and stage.picture.groups.bravo.queue[0].do == "attack" and stage.picture.groups.bravo.queue[0].get("near") == "e2")
+	await _key(KEY_3)
+	await _click(_group("guns"))
+	_check("a hold put down on a friend stays with them", stage.picture.groups.bravo.order.get("do") == "hold" and stage.picture.groups.bravo.order.get("near") == "guns" and panel.desk.kit.order_name(stage.picture.groups.bravo.order).ends_with("Machine gun team"))
 	await _click(_group("hammer"), false, MOUSE_BUTTON_RIGHT)
 	_check("on an own vehicle they climb in", stage.picture.groups.bravo.order == {"do": "ride", "vehicle": "hammer"})
 	if not panel.desk._first.visible:          # with large text the chosen ones need the room
@@ -212,6 +216,11 @@ func _control() -> void:
 	_check("players can't control this", stage.picture.groups.bravo.players == false)
 	await _key(KEY_L)
 	_check("L lets them again", stage.picture.groups.bravo.players == true)
+	await _key(KEY_C, true)
+	panel.hand.choose([])
+	await _key(KEY_V, true)
+	_check("Ctrl+C and Ctrl+V take a copy in the hand", panel.hand.held.get("a") == "copy" and panel.hand.held.who == ["bravo"])
+	await _key(KEY_ESCAPE)
 	await _key(KEY_D, true)
 	await _click(_spot(-10, 50))
 	_check("a copy", panel.hand.held.is_empty() and stage.heard[-2 if stage.heard[-1].m != "act" else -1].get("action", stage.heard[-1].get("action", {})).get("a", "copy") == "copy")
@@ -379,6 +388,43 @@ func _keys() -> void:
 	_check("W and Q are left to the camera", not panel.desk._key(_event(KEY_W)) and not panel.desk._key(_event(KEY_Q)))
 
 
+class Idle extends RefCounted:
+	var who := []
+	func idle() -> Dictionary:
+		return {"who": who, "men": 12, "vehicles": 0}
+
+
+func _tidy_up() -> void:
+	var kit: RefCounted = panel.desk.kit
+	var had = kit.units
+	var idle := Idle.new()
+	kit.units = idle
+	var most: Array = stage.picture.limits.men.duplicate()
+	stage.tell()
+	_check("nothing to tidy up while there is room", _button("tidy") == null)
+	stage.picture.limits.men[1] = 10
+	stage.tell()
+	await _press("tidy")
+	_check("nobody can go", _shows(words["eye.tidy.nobody"]) and panel.desk._tidy == null)
+	idle.who = ["guns", "alpha"]
+	await _press("tidy")
+	await _wait(0.1)
+	_check("who could go is chosen", panel.hand.chosen == ["guns", "alpha"] and panel.desk._tidy != null)
+	await _shot("8b-tidy")
+	await _press("tidy.no")
+	_check("a no changes nothing", panel.desk._tidy == null and panel.hand.chosen.is_empty() and stage.picture.groups.has("guns"))
+	await _press("tidy")
+	await _click(_group("e2"))
+	_check("the question goes when somebody else is chosen", panel.desk._tidy == null)
+	await _press("tidy")
+	await _press("tidy.yes")
+	_check("a yes is one step", stage.heard.filter(func(m): return m.m == "act")[-1].action == {"a": "remove", "who": ["guns", "alpha"]})
+	await _key(KEY_Z, true)
+	stage.picture.limits.men = most
+	kit.units = had
+	stage.tell()
+
+
 func _rights() -> void:
 	stage.picture.rights.may = ["messages"]
 	stage.picture.alone = false
@@ -405,6 +451,22 @@ func _rights() -> void:
 	_check("the list says whose group it is", panel.desk.tabs.here._rows.alpha.under.text.contains(panel.desk.kit.look.plain(stage.picture.seats.second.title, 24)))
 	await _press("tab.bring")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# Somebody asks the host to look.
+	stage.picture.others = {"here": 2, "calls": [{"who": 4, "name": "Mira", "role": "Scout", "ago": 1.0, "at": [10.0, 20.0]}, {"who": 5, "name": "W".repeat(60), "role": "", "ago": 9.0}], "muted": []}
+	stage.tell()
+	await _shot("12-called")
+	_check("who calls stands at the top, and only a place can be gone to", _shows("Mira (Scout) is calling you") and panel.desk._calls.get_child_count() == 2 and panel.desk._calls.get_child(1).find_children("*", "Button", true, false).size() == 2)
+	await _press("call_go")
+	_check("the host goes there", stage.heard[-1] == {"m": "call_go", "who": 4})
+	await _press("call_mute")
+	_check("or wants no more of it", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": true})
+	stage.picture.others.calls = []
+	stage.tell()
+	await _press("call_undo")
+	_check("which can be taken back", stage.heard[-1] == {"m": "call_mute", "who": 4, "on": false})
+	stage.picture.others = {"here": 1, "late": ["Mira"], "heavy": true}
+	stage.tell()
+	_check("then nothing is left of it", panel.desk._calls.get_child_count() == 0)
 	# The other player leads the other side.
 	_check("nobody plays there, so nobody can be given units", not panel.desk.kit.is_led("east"))
 	stage.picture.seats.second.side = "east"
@@ -522,6 +584,7 @@ func _second() -> void:
 	_check("a click on the map puts it there", stage.picture.groups.size() == count + 1 and Vector2(made.at[0], made.at[1]).distance_to(Vector2(-10, 60)) < 1.0)
 	_check("the answer stands in that window", second.desk._did.visible)
 	await _click(second.view.to_screen(Vector2(stage.picture.groups.bravo.at[0], stage.picture.groups.bravo.at[1])))
+	await _shot("13b-second-chosen")
 	_check("a click chooses, for both", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible and second.desk.chosen.visible)
 	await _click(second.view.to_screen(Vector2(-40, 70)), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button orders", stage.picture.groups.bravo.order.get("do") == "move")
@@ -550,6 +613,7 @@ func _second() -> void:
 	for g in stage.picture.groups.values():
 		g["seen"] = false
 	stage.tell()
+	await _wait(0.05)
 	_check("and shows only what the team sees", second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())
 	await _press("see")
 	_check("or everybody", not second._ground.units.filter(func(u): return u[1] == "groups" and u[2].side == "east").is_empty())

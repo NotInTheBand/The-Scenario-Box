@@ -113,8 +113,9 @@ func clean_up(busy := []) -> Array:
 
 
 ## Deletes a folder inside incoming or received. A link is taken away itself, and what it leads to stays.
-static func throw_away(in_home: String, path: String) -> void:
-	if ".." in path or "\\" in path or not (path.begins_with(in_home + "/incoming/") or path.begins_with(in_home + "/received/")):
+## `inside`: the folders of ours in which that is allowed.
+static func throw_away(in_home: String, path: String, inside := ["incoming", "received"]) -> void:
+	if ".." in path or "\\" in path or not inside.any(func(n): return path.begins_with("%s/%s/" % [in_home, n]) and path.length() > ("%s/%s/" % [in_home, n]).length()):
 		return
 	var above := DirAccess.open(path.get_base_dir())
 	if above == null:
@@ -129,7 +130,7 @@ static func throw_away(in_home: String, path: String) -> void:
 	for n in dir.get_files():
 		dir.remove(n)
 	for n in dir.get_directories():
-		throw_away(in_home, path + "/" + n)
+		throw_away(in_home, path + "/" + n, inside)
 	above.remove(path.get_file())
 
 

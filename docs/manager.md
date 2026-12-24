@@ -15,6 +15,8 @@ Small files in `<user data>/scenario_box/manager`. Nothing goes over the network
 | `lobbies.json` | Box, after each search, and only if the manager is there | The lobbies there were |
 | `tips.json` | Box | `{"on": false}`: the player has hidden the tips |
 
+The manager also lists the scenarios in `<user data>/scenario_box/mine` and `added`. It only reads there. What counts if one is also in the mods folder is in [sharing.md](sharing.md#where-it-lies).
+
 Times are seconds since 1970.
 
 A wish is one of these. None of them starts a battle, joins a lobby or takes away a window that is open:

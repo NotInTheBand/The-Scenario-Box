@@ -302,15 +302,20 @@ func _draw_over(on: Control) -> void:
 
 # --- The mouse ---------------------------------------------------------------------------------
 
+# Where signs lie over each other, the one whose middle is nearest.
 func _group_at(p: Vector2) -> String:
+	var best := ""
+	var near := INF
 	for i in range(_ground.units.size() - 1, -1, -1):
 		var u: Array = _ground.units[i]
 		if u[1] == "groups":
 			var box: Rect2 = _symbols.group_box(u[2], view.zoom)
 			box.position += view.to_screen(Vector2(u[2].at[0], u[2].at[1]))
-			if box.grow(2.0).has_point(p):
-				return u[0].trim_prefix("groups.")
-	return ""
+			var far := box.get_center().distance_to(p)
+			if far < near and box.grow(2.0).has_point(p):
+				near = far
+				best = u[0].trim_prefix("groups.")
+	return best
 
 
 func _pulled_to(from: Vector2) -> float:

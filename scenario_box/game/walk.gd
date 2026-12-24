@@ -237,7 +237,7 @@ func _open_eyes(message: Dictionary) -> void:
 		add_child(_troops)
 	_eye.cull_mask = g.camera.cull_mask
 	var at: Vector2 = map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO
-	_eye.look(at, float(message.get("facing", 0)), clampf(float(message.get("away", 45)), 5.0, 600.0), float(message.get("tilt", -40)))
+	_eye.look(at, float(message.get("facing", 0)), clampf(float(message.get("away", 55)), 5.0, 600.0), float(message.get("tilt", -40)))
 	_eye.make_current()
 	if _stage != null:
 		_stage.begin(_eye, land.ground_on_ray, land.ground_at, _eye.pull)

@@ -811,7 +811,7 @@ func _draw() -> void:
 	# Also of the group under the pointer, so that one look at an enemy tells where it is going.
 	for n in _chosen + ([_over.who] if _over.get("who", "") != "" and not _over.who in _chosen else []):
 		if _picture.get("groups", {}).has(n):
-			_way_of(_picture.groups[n])
+			_way_of(n, _picture.groups[n])
 	if _drag.get("what", "") == "move" and _drag.moved and not chosen.is_empty():
 		var by := _goal() - _middle()
 		for u in chosen:
@@ -859,10 +859,11 @@ func _wide(u) -> float:
 
 
 # Where a group is going, one leg after the other.
-func _way_of(g: Dictionary) -> void:
-	if not g.get("at") is Array:
+func _way_of(n: String, g: Dictionary) -> void:
+	if not _here.has(n) and not g.get("at") is Array:
 		return
-	var from: Vector2 = _land.map_data.point(g.at)
+	# The list of groups comes a few times a second, and they walk on meanwhile.
+	var from: Vector2 = mode.field.flat(_here[n].at) if _here.has(n) else _land.map_data.point(g.at)
 	if g.get("aim") is Array and g.aim.size() == 2:       # where the AI of its side sends it
 		_marks.arrow(PackedVector2Array([from, _land.map_data.point(g.aim)]), FIGHTS, 2.0)
 	var orders: Array = [g.get("order", {})] + (g.queue if g.get("queue") is Array else [])
@@ -892,7 +893,7 @@ func _points_of(o: Dictionary) -> PackedVector2Array:
 				return all
 			return PackedVector2Array([data.middle_of("places", _picture.places[to])])
 		if _picture.get("groups", {}).get(to) is Dictionary and data.is_point(_picture.groups[to].get("at")):
-			return PackedVector2Array([data.point(_picture.groups[to].at)])
+			return PackedVector2Array([mode.field.flat(_here[to].at) if _here.has(to) else data.point(_picture.groups[to].at)])
 	return PackedVector2Array()
 
 

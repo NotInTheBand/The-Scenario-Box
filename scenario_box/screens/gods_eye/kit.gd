@@ -147,7 +147,7 @@ func kind_name(kind: String) -> String:
 	var own = unit_types.get(kind)
 	if own is Dictionary:
 		return look.plain(own.get("title", own.get("name", kind)), 40)
-	return str(words_list.get("units", {}).get(kind, {}).get("says", kind))
+	return look.again(words_list.get("units", {}).get(kind, {}).get("says", kind))
 
 
 func is_vehicle(kind: String) -> bool:
@@ -159,7 +159,7 @@ func kinds(side: String) -> Array:
 	var out := []
 	if units != null and units.has_method("cards"):
 		for card in units.cards(side):
-			out.append({"unit": str(card.unit), "title": _name(str(card.get("title", kind_name(str(card.unit))))), "vehicle": card.get("vehicle", false),
+			out.append({"unit": str(card.unit), "title": _name(look.again(card.get("title", kind_name(str(card.unit))))), "vehicle": card.get("vehicle", false),
 				"own": card.get("type", false), "off": str(card.get("off", ""))})
 		# An own type without a name would be called like what it is made from.
 		for one in out:
@@ -216,7 +216,7 @@ func order_name(order) -> String:
 		return look.say("eye.order.arrive")
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
-	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
+	var says := str(look.words.get("eye.order." + what, words_list.get("orders", {}).get(what, {}).get("menu", what)))
 	if what == "hold" and order.get("quiet") is bool and order.quiet:
 		says = look.say("eye.order.quiet")
 	# Where to, if that place has a name, or whom it is about.

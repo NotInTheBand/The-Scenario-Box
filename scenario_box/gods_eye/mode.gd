@@ -11,8 +11,8 @@ const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
-const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to the host then
+const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]

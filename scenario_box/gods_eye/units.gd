@@ -944,9 +944,12 @@ func _lost(n: String) -> Dictionary:
 	var fell := maxi(0, g.men_at_start - battle._count(here))
 	out.men = out.men.slice(0, fell)
 	out.vehicles = out.vehicles.slice(0, maxi(0, g.vehicles_at_start - _hulls(here)))
-	if battle.scenario().groups[n].get("units", []).is_empty():        # they were there before us, so nobody knows who fell
+	if battle.scenario().groups[n].get("units", []).is_empty():        # they were there before us, so nobody wrote down more than their kinds
+		var gone: Array = g.get("kinds", []).duplicate()
+		for kind in kinds:
+			gone.erase(kind[0])
 		for i in fell:
-			out.men.append({"kind": field.MEN.rifles[0], "type": "", "squad": 0})
+			out.men.append({"kind": gone[i] if i < gone.size() else field.MEN.rifles[0], "type": "", "squad": 0})
 	for i in out.men.size() + out.vehicles.size():
 		var one: Dictionary = out.men[i] if i < out.men.size() else out.vehicles[i - out.men.size()]
 		var at: Vector3 = field.open_near(middle + Vector3.FORWARD.rotated(Vector3.UP, i * 2.4) * (4.0 + i * 0.4), 4.0 if i >= out.men.size() else 0.0)
@@ -1212,7 +1215,7 @@ func act_split(a: Dictionary) -> Dictionary:
 		return _nobody(a)
 	var by := _by_group(a.who)
 	if by.size() != 1:
-		return _no("Choose some of one group.")
+		return _split_together(a, by)
 	var old: String = by.keys()[0]
 	var some: Array = by[old]
 	if _is_whole(old, some):
@@ -1256,6 +1259,52 @@ func act_split(a: Dictionary) -> Dictionary:
 	if g.owner == "ai":
 		battle._give_to_ai(old, g.aim)
 	return _yes("%s is a group of its own now" % ("1 man" if some.size() == 1 and field.is_man(some[0]) else title(entry.units)), [{"a": "join", "who": [old, n]}], [n])
+
+
+# Some of several groups become one group.
+func _split_together(a: Dictionary, by: Dictionary) -> Dictionary:
+	var sides := {}
+	for n in by:
+		sides[battle._groups[n].side] = true
+	if sides.size() > 1:
+		return _no("They are on different sides.")
+	if by.keys().all(func(n): return _is_whole(n, by[n])):
+		return _no("Those are whole groups. \"Join\" makes one of them.")
+	var got := as_groups(a.who)
+	if got.has("why"):
+		return _no(got.why)
+	# The new one comes first, so that no old group takes the others in.
+	var who: Array = got.made + got.who.filter(func(n): return not n in got.made)
+	if who.size() == 1:
+		return _yes("They are a group of their own now", got.undo, who)
+	var one := act_join({"who": who})
+	if not one.ok:
+		for x in got.undo:
+			act_join(x)
+		return one
+	return _yes("They are a group of their own now", one.undo + got.undo, [who[0]])
+
+
+## Single men and vehicles as groups that can be told something: the whole group if these are all who are left of it, or else a new
+## one for each group they come from. {"who", "made", "undo"} or {"why"}.
+func as_groups(numbers: Array) -> Dictionary:
+	var by := _by_group(numbers)
+	if by.is_empty():
+		return {"why": _nobody({"who": numbers}).why}
+	var out := {"who": [], "made": [], "undo": []}
+	var why := ""
+	for n in by:
+		if _is_whole(n, by[n]):
+			out.who.append(n)
+			continue
+		var own := act_split({"who": by[n].map(func(u): return hand.number(u))})
+		if own.ok:
+			out.who.append(own.made[0])
+			out.made.append(own.made[0])
+			out.undo = own.undo + out.undo
+		elif why == "":
+			why = own.why
+	return out if not out.who.is_empty() else {"why": why}
 
 
 func act_join(a: Dictionary) -> Dictionary:
@@ -1350,4 +1399,7 @@ func _move_over(units: Array, from: Dictionary, to: Dictionary) -> void:
 	to.vehicles_at_start += had[1] - from.vehicles_at_start
 	for u in here:
 		(to.men if field.is_man(u) else to.vehicles).append(u)
+	# Whoever came for a fallen man counted for nobody new there. A group of such men begins with them.
+	to.men_at_start = maxi(to.men_at_start, battle._count(field.able(to.men + to.vehicles)))
+	to.vehicles_at_start = maxi(to.vehicles_at_start, field.able(to.vehicles).size())
 	hand.own_squad(here.filter(field.is_man), to.team)

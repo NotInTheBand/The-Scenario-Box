@@ -26,6 +26,7 @@ var _box: Control
 var _on := false                     # the host is up there
 var _state := ""                     # what is asked or said: "", "asked", "offer", "waiting", "note"
 var _turn := 0
+var _asked := {}                     # what the lobby said about it as it was put on the screen
 var _had := false                    # they have agreed to what this battle has, or had
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
@@ -62,6 +63,8 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	if _state == "mine" and not _agreed or _state == "again" and not _took_back:
 		_state = ""
 		_fill()
+	if _state != "asked":
+		_asked = eye
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
@@ -160,6 +163,10 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
 	high = pane.get_combined_minimum_size().y + 10.0
+	# Only once it is laid out are its texts as wide as they will be, and so as high.
+	pane.resized.connect(func() -> void:
+		if _box == pane:
+			high = pane.size.y + 10.0)
 
 
 func _answers(into: Control, answers: Array) -> void:
@@ -180,7 +187,7 @@ func _answer(message: Dictionary) -> void:
 	_fill()
 	if message.is_empty():
 		return
-	said.emit(message)
+	said.emit(room.to(message, _asked) if message.get("yes") == true else message)
 	if before == "mine" and message.m == "eye_answer":
 		_agreed = false
 		_took_back = true

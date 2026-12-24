@@ -2063,6 +2063,8 @@
   "map.dry.group_forgets": "loses sight of …",
   "map.dry.group_put": "is now at …",
   "map.dry.question": "A player is asked",
+  "map.dry.can_call": "A player can call",
+  "map.dry.call_tip": "Let a player press it now. It sets off “{what}”.",
   "map.dry.no_answer": "Nobody answers",
   "map.dry.keep": "Save as a test",
   "map.dry.keep_as_it_is": "It is right like this",

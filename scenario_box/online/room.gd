@@ -611,7 +611,11 @@ static func _team(game_seat: String) -> int:
 
 
 ## `with_eye`: whether they agree to Gods Eye View, if the host has switched it on.
-func set_ready(yes: bool, with_eye := false) -> void:
+## `shown`: the question that was on the screen. If the host has just changed it, nobody is ready for something they haven't read.
+func set_ready(yes: bool, with_eye := false, shown: Variant = null) -> void:
+	if yes and shown != null and str(shown) != eye.question():
+		_next = 0.0
+		return
 	_ready = yes
 	if yes:
 		eye.answer(with_eye)
@@ -629,24 +633,25 @@ func want_eye(parts: Array) -> void:
 
 
 ## A player answers in the lobby or in the battle. Before the match, "ready" goes with it (`set_ready`).
-func answer_eye(yes: bool) -> void:
+func answer_eye(yes: bool, shown: Variant = null) -> void:
 	if role == "guest":
-		eye.answer(yes)
+		eye.answer(yes, shown)
 		_next = 0.0
 
 
 # What the host is besides: {"how": "against" somebody, "above" without a role, or "with" the others, "side", "side_name"}.
 # The side is only there if somebody else can play on another one.
 func _host_plays() -> Dictionary:
+	# Whoever is asked reads what the question says, so that a yes is to just that. It's also there before the scenario is.
+	if role == "guest" and eye.side_in_question() != "":
+		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	var sides := {}
 	for r in _roles:
 		sides[r.side] = r.side_name
 	var mine: String = seat_of(lobby.host())
 	for r in _roles:
-		if r.seat == mine and sides.size() > 1:
+		if r.seat == mine and sides.size() > 1 and (role == "host" or eye.on().is_empty()):
 			return {"how": "against", "side": r.side, "side_name": r.side_name}
-	if _roles.is_empty() and eye.side_in_question() != "":       # the scenario isn't here yet
-		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	return {"how": "above" if mine == "" and not _roles.is_empty() else "with", "side": "", "side_name": ""}
 
 
@@ -700,7 +705,7 @@ func ask_eye(parts: Array) -> String:
 
 
 func _eye_view() -> Dictionary:
-	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "again": role == "guest" and eye.has_changed(lobby.me())}
+	var out := {"on": eye.on(), "may": eye.may if role == "host" else [], "mine": eye.answer_of(lobby.me()), "in_match": eye.in_match(), "holds": role == "guest" and not running and eye.holds(lobby.me()) and _match_open, "missing": [], "plays": _host_plays(), "question": eye.question(), "again": role == "guest" and eye.has_changed(lobby.me())}
 	if role == "host" and not running and not out.on.is_empty():
 		var going := _going_in()
 		out.missing = going.keys().filter(func(id): return eye.answer_of(id) != "yes").map(func(id): return {"name": going[id], "why": "no_box" if not _people[id].box else "no" if eye.answer_of(id) == "no" else "open"})

@@ -450,8 +450,13 @@ func test_a_save_with_changes() -> void:
 	check(fresh[0].events().size() == o[0].events().size(), "known before the first look")
 	# As after loading in the game: a story that begins with the loaded engine.
 	check(story.events().has(did.made[0]) and story.scenario().places.size() == o[0].scenario().places.size(), "the host's changes are there")
+	for damaged in [{}, {"brought": 5}, {"brought": {"eye_x": {}, "taken": {"goals": ["take_bridge"]}, did.made[0]: {"goals": ["take_bridge", 5], "nothing": ["x"], "sides": 5}}}]:
+		story.load_state(damaged)
+	same(story._brought.values().filter(func(parts): return not parts.is_empty() and parts.values() != [[]]), [], "nothing damaged is taken")
+	story.load_state(JSON.parse_string(JSON.stringify(o[0].save())))
 	var away: Dictionary = story.act_trigger({"a": "trigger", "name": did.made[0], "event": null})
 	check(away.ok and not story.events().has(did.made[0]), str(away))
+	same([story.scenario().groups.size(), story.scenario().places.size()], [fresh[1].reader.scenarios.bridge.groups.size(), fresh[1].reader.scenarios.bridge.places.size()], "what came with it goes with it, also after loading")
 	# Damaged ones, in every place.
 	var good: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save())).live
 	var dice := RandomNumberGenerator.new()

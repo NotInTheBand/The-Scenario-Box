@@ -321,6 +321,7 @@ func _add_eye_card() -> void:
 	eye_card.setup(screens.look)
 	eye_card.key = _eye_key
 	eye_card.said.connect(eye.skirmish.want)
+	eye_card.chose.connect(eye.skirmish.choose)
 	eye.skirmish.changed.connect(_show_eye_card)
 	settings.changed.connect(func(_key: String) -> void: eye_card.build_anew())
 
@@ -365,6 +366,8 @@ func _input(event: InputEvent) -> void:
 		if not may.on and may.get("can_ask", false):
 			screens.offer_eye(may.why)
 			return
+	if not eye.is_open() and eye_card != null and eye.skirmish.is_far():
+		return eye_card.tell(eye.skirmish.look_far())
 	eye.toggle(event.shift_pressed)
 
 

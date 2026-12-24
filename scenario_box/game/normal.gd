@@ -18,17 +18,27 @@ const NEEDS := {
 # Only for words to the others. Without it everything else still works.
 const CHAT_NEEDS := {"core/net.gd": ["session", "send_chat", "role"]}
 const CHAT_VALUES := {"core/net.gd": {"Role": ["HOST"]}}
+# For the page on which a skirmish is started. Without it everything else still works.
+const PAGE_NEEDS := {"ui/tester_menu.gd": ["_on_side", "_net_role", "infantry", "three_sides", "many_sides"], "core/solo_split.gd": ["on"]}
+const SEATS_NEEDS := {"ui/seats_page.gd": ["on", "lay"]}
 const LINE := 120                     # letters the game takes in a line of its chat
 const VALUES := {"core/match_config.gd": {"Mode": ["RTS"]}}
 
 var field: RefCounted                # field.gd
 
+var _page_works = null               # whether PAGE_NEEDS are there, and SEATS_NEEDS. Looked up once: the menu is a large script
+var _seats_work := false
 var _was_split = null                # what the game had before `one_window`
 
 
 ## What an update of the game took away. Then Gods Eye View keeps out of normal skirmishes.
 func missing() -> Array:
 	return field.missing(NEEDS, VALUES, [])
+
+
+## What is gone of the page on which a skirmish alone is started. Then nothing is said beforehand.
+func missing_page() -> Array:
+	return field.missing(PAGE_NEEDS, {}, [])
 
 
 # --- The lobby ---------------------------------------------------------------------------------
@@ -58,6 +68,24 @@ func about_lobby() -> Dictionary:
 	var modes: GDScript = field.script("modes/rts_lobby.gd")
 	return {"open": lb.state == "open", "here": bool(lb.i_am_host()), "leads": bool(lb.i_am_owner()), "playing": lb.state == "playing", "people": lb.members.size(),
 		"fits": bool(lb.rts()) and not modes.infantry(lb) and not modes.three(lb)}
+
+
+## The page of the main menu on which a skirmish alone is started: {"second": it would run in a second program, "always_here": the game
+## never does that with this kind, "sides"}. Empty on every other page, and in a lobby.
+func page() -> Dictionary:
+	var g = field.game()
+	var menu = g.get("tester_menu") if is_instance_valid(g) else null
+	if not is_instance_valid(menu) or menu.is_queued_for_deletion() or not menu.visible:
+		return {}
+	if _page_works == null:
+		_page_works = missing_page().is_empty()
+		_seats_work = field.missing(SEATS_NEEDS, {}, []).is_empty()
+	if not _page_works or menu._on_side != true or int(menu._net_role) != 0 or missing().is_empty() and lobby() != 0:
+		return {}
+	var sides := 3 if menu.three_sides or int(menu.many_sides) > 0 else 2
+	if _seats_work and field.script("ui/seats_page.gd").on():
+		sides = int(field.script("ui/seats_page.gd").lay.x)
+	return {"second": bool(field.script("core/solo_split.gd").get("on")), "always_here": bool(menu.infantry), "sides": sides}
 
 
 # --- The battle --------------------------------------------------------------------------------

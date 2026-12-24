@@ -7,6 +7,7 @@ extends CanvasLayer
 ## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
 
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
+signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
 const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls"]
@@ -168,6 +169,7 @@ func _show_desk(on: bool) -> void:
 		desk.queue_free()
 		desk = null
 		covers_goals.emit(false)
+		covers_top.emit(0.0)
 
 
 func _show_second(on: bool) -> void:

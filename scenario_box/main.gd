@@ -291,6 +291,7 @@ func _add_eye() -> void:
 	eye_screen.setup(eye, screens.look)
 	eye_screen.said.connect(eye.hear)
 	eye_screen.covers_goals.connect(screens.cover_goals)
+	eye_screen.covers_top.connect(screens.top_is_taken)
 	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(eye_screen.show_message)
 

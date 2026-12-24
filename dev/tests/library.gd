@@ -56,6 +56,7 @@ func library() -> RefCounted:
 	lib.words_list = words
 	lib.progress_file = HERE + "/progress.json"
 	lib.campaign_file = HERE + "/campaigns.json"
+	lib.patience = 60000
 	return lib
 
 
@@ -327,6 +328,175 @@ func test_a_huge_mod_json_is_left_alone() -> void:
 	same(lib.mod_in(to), {}, "a huge one")
 	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(1000).map(func(i): return "mod_%d" % i)}))
 	same(lib._shelf().card(to).needs.size(), 50, "mods it can need")
+
+
+## A big pack is checked beside the game. Until that is done nothing of it can be seen or played, and the player needn't wait.
+func test_checked_beside_the_game() -> void:
+	var big := copied(PACKS[0], "big")
+	var s = read(big + "/scenarios/bridge.json")
+	for i in 150:
+		s["events"]["more_%d" % i] = {"when": {"after": "0:10"}, "do": range(150).map(func(_k): return {"show": "x", "at": [0, 0]})}
+	put(big + "/scenarios/bridge.json", JSON.stringify(s))
+	var small := copied(PACKS[1], "small")
+	var places := [{"folder": big, "name": "Big"}, {"folder": small, "name": "Small"}]
+	var lib := library()
+	lib.reader_for(small)
+	load(HOME + "format/check_job.gd").new().begin(small, [], words, lib.load_part)          # loads the scripts
+	var all_words := hash(words)
+	lib.patience = 0
+	var from := Time.get_ticks_msec()
+	var list: Array = lib.entries(places, [])
+	check(Time.get_ticks_msec() - from < 150, "the list is there at once: %d ms" % (Time.get_ticks_msec() - from))
+	same(list.map(func(e): return [e.pack, e.scenario, e.title, e.checking]), [[big, "", "Big", "waits"], [small, "", "Small", "waits"]], "only the names of the mods are known")
+	check(list.all(func(e): return not e.problems.is_empty() and not e.has("plan")), "and nothing of it can be played")
+	same(lib.checked(places[0]), null, "nobody gets the pack")
+	var longest := 0
+	var done := []
+	var until := Time.get_ticks_msec() + 60000
+	while done.size() < 2 and Time.get_ticks_msec() < until:
+		from = Time.get_ticks_usec()
+		if lib.tick():
+			list = lib.entries(places, [], false)
+			for e in list:
+				if not e.has("checking") and not e.pack in done:
+					done.append(e.pack)
+		longest = maxi(longest, Time.get_ticks_usec() - from)
+		await process_frame
+	same(done, [small, big], "the small one comes first")
+	check(longest < 100000, "no frame waits for it: %d us" % longest)
+	same(hash(words), all_words, "the list of words is only read")
+	check(lib.checked(places[1]).good and lib.reader_for(small) == lib.checked(places[1]).reader, "what was checked is what is played")
+	from = Time.get_ticks_msec()
+	lib.entries(places, [])
+	check(Time.get_ticks_msec() - from < 300, "nothing is checked twice: %d ms" % (Time.get_ticks_msec() - from))
+	# A file that changes makes it unknown again, also between the page and Play.
+	s["title"] = "Something else entirely"
+	put(big + "/scenarios/bridge.json", JSON.stringify(s))
+	same(lib.checked(places[0]), null, "a changed file isn't what was checked")
+	same(lib.entries(places, [], false)[0].checking, "waits", "and the page says so")
+	# The player doesn't want to wait.
+	lib.tick()
+	same(lib.entries(places, [], false)[0].checking, "now", "it is checked anew")
+	lib.skip(big)
+	same(lib.entries(places, [], false)[0].checking, "stopped", "until the player stops it")
+	lib.patience = 1500
+	same(lib.entries(places, [])[0].checking, "stopped", "it stays like that")
+	same(lib.checked(places[0]), null, "and can't be played")
+	# Whoever leaves the page doesn't have a check going on in a battle. Asking for one brings it back.
+	lib.want(places[0])
+	lib.rest()
+	until = Time.get_ticks_msec() + 60000
+	while lib.checked(places[0]) == null and Time.get_ticks_msec() < until:
+		lib.tick()
+		OS.delay_msec(1)
+	check(lib.checked(places[0]) != null and lib.checked(places[0]).reader.scenarios.bridge.title == s.title, "one that somebody waits for goes on")
+	put(big + "/scenarios/bridge.json", JSON.stringify(s) + " ")
+	lib.want(places[0])
+	lib.rest(true)
+	lib.tick()
+	same(lib._known[big].is, "waits", "unless they have left as well")
+	lib = library()
+	lib.patience = 0
+	lib.entries(places, [])
+	lib.tick()
+	lib.rest()
+	lib.tick()
+	check(lib._known.values().all(func(k): return k.is == "waits"), "the others rest")
+	# The mod can be switched off in the middle of it.
+	lib.entries(places, [], false)
+	lib.tick()
+	from = Time.get_ticks_msec()
+	lib = null
+	check(Time.get_ticks_msec() - from < 3000, "it ends with the mod: %d ms" % (Time.get_ticks_msec() - from))
+
+
+## Open packs take a lot of memory, so only some stay open. Their entries stay.
+func test_not_every_pack_stays_open() -> void:
+	var places := []
+	for i in 4:
+		var to := copied(PACKS[1], "pack%d" % i)
+		put(to + "/text/xx.json", "{\"x\": \"%s\"}" % "x".repeat(1900000))
+		places.append({"folder": to, "name": str(i)})
+	var lib := library()
+	var list: Array = lib.entries(places, [])
+	check(lib._known.values().filter(func(k): return k.job != null).size() in [1, 2], "some were closed")
+	same(lib.entries(places, []), list, "and the list is the same")
+	var closed: Array = places.filter(func(p): return lib.checked(p) == null)
+	check(not closed.is_empty(), "a closed one isn't there for playing")
+	lib.want(closed[0])
+	check(lib.entries(places, [], false).any(func(e): return e.pack == closed[0].folder and e.get("checking") == "now" and e.scenario != "" and not e.problems.is_empty()), "it is checked again, and its name stays")
+	lib.entries(places, [])
+	check(lib.checked(closed[0]) != null, "then it can be played")
+
+
+## The player changes the language while packs are open or closed, or a mod comes that one needs.
+func test_the_list_in_another_language() -> void:
+	var to := copied(PACKS[1], "speaks")
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(to + "/pack.json"))
+	pack.languages = ["en", "fr"]
+	put(to + "/pack.json", JSON.stringify(pack))
+	put(to + "/mod.json", JSON.stringify({"id": "speaks", "depends": ["scenario_box", "other"]}))
+	var lib := library()
+	var place := {"folder": to, "name": "Speaks"}
+	var n: String = pack.scenarios[0]
+	var title: String = JSON.parse_string(FileAccess.get_file_as_string("%s/scenarios/%s.json" % [to, n])).title
+	put(to + "/text/fr.json", JSON.stringify({title.trim_prefix("@"): "Le pont"}))
+	var says := func(installed := []) -> Array:
+		var e: Dictionary = lib.entries([place], installed).filter(func(x): return x.scenario == n)[0]
+		return [e.title, e.lacks]
+	var english: String = says.call()[0]
+	for closed in [false, true]:
+		for code in ["fr", "it"]:
+			if closed:
+				lib._give_up(lib._known[to])
+			lib.language = code
+			same(says.call()[0], "Le pont" if code == "fr" else english, "%s, %s" % [code, "closed" if closed else "open"])
+	lib._give_up(lib._known[to])
+	same(says.call(["other"])[1], [], "a mod that came meanwhile isn't missing any more")
+
+
+class Saves extends RefCounted:
+	var clock = null
+	func about(_id: String, scenario: String) -> Dictionary:
+		return {"clock": clock, "start": {}} if clock != null and scenario == "bridge" else {}
+	func fits(_note: Dictionary, _s: Dictionary) -> bool:
+		return true
+
+
+## A battle is saved or deleted while its pack is closed.
+func test_a_save_of_a_closed_pack() -> void:
+	var to := copied("res://dev/tests/night_bridge", "keeps")
+	var lib := library()
+	lib.saves = Saves.new()
+	var says := func() -> Variant:
+		if lib._known.has(to):
+			lib._give_up(lib._known[to])
+		lib.entries([{"folder": to, "name": "Keeps"}], [])
+		var list: Array = lib.entries([{"folder": to, "name": "Keeps"}], [])
+		return list.filter(func(e): return e.scenario == "bridge")[0].get("saved", {}).get("time")
+	same(says.call(), null, "nothing is saved")
+	lib.saves.clock = 12.5
+	same(says.call(), 12.5, "then it is")
+	lib.saves.clock = 20.0
+	same(says.call(), 20.0, "later")
+	lib.saves.clock = null
+	same(says.call(), null, "and it was deleted")
+
+
+## A pack that is updated or removed in the game while it is being checked.
+func test_a_pack_is_let_go() -> void:
+	var to := copied(PACKS[1], "goes")
+	put(to + "/text/xx.json", "{\"x\": \"%s\"}" % "x".repeat(1900000))
+	var lib := library()
+	var place := {"folder": to, "name": "Goes"}
+	lib.want(place)
+	check(lib._known[to].is == "now", "it is being checked")
+	lib.let_go_of(to)
+	check(lib._ending.all(func(job): return job.is_done()) and not lib._known.has(to), "nobody reads in it any more")
+	DirAccess.rename_absolute(to, to + "_away")
+	same(lib.entries([place], []), [], "it is gone from the list")
+	DirAccess.rename_absolute(to + "_away", to)
+	check(lib.entries([place], []).all(func(e): return not e.has("checking")), "and comes back checked")
 
 
 func quick(folder: String, what: String) -> void:

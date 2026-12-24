@@ -25,14 +25,15 @@ Every way through the player's half of the Box, step by step, for people who cha
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
-4. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
-5. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
-6. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
+4. Every pack is checked before anything of it is shown or played. That happens beside the game, small packs first, and usually it is over before the page opens. A big one stands in the list with the name of its mod and "Being checked", the others can be played meanwhile, and its scenarios take its place when it is done. **Stop checking** leaves it out until the player presses **Check it** or its files change. Whoever leaves the page stops the check, and it begins anew next time.
+5. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
+6. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
+7. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
 
 ## 2. Start
 
 1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
-2. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
+2. **Play** starts what was checked. If its files have changed since, it is checked again first and then starts by itself. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
    - If it has recordings, they start with it, one after the other, and the line being read is marked. A button stops them and reads them again. **Begin** never waits for them.

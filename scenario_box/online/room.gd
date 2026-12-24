@@ -62,6 +62,7 @@ var _eye_first := false               # the lobby was opened with Gods Eye View
 var _asked := ""                      # what the lobby asked about Gods Eye View at the last look
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
 var _was := []                       # my role at the last look, and whether the host gave it
+var _looks := false                   # one of my own packs is being checked
 var _looked_for := []                 # what my own packs were searched for last, and the one that was found
 var _match_open := false
 var _mods_seen := ""
@@ -191,6 +192,7 @@ func _forget() -> void:
 	eye.begin([], "")
 	_asked = ""
 	_looked_for = []
+	_looks = false
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
@@ -263,6 +265,10 @@ func _look() -> void:
 	_look_at_roles()
 	_look_at_eye()
 	_sit()
+	# Only now, because the role isn't known before the scenario is here: whoever got it while the match began would play without one.
+	# The game has the last word on who gets in: somebody may still have to give the password.
+	if role == "guest" and pack != "" and _match_open and not running and lobby.can_go_in() and not eye.holds(lobby.me()):
+		_go_in()
 	changed.emit()
 
 
@@ -331,27 +337,25 @@ func _look_at_mine() -> void:
 		var own := _own_with(lobby.mark("sbx_print"))
 		if [wanted, own] != _looked_for:
 			_looked_for = [wanted, own]
-			scenario = _own_scenario(own) if own != "" else ""
-			pack = own if scenario != "" else ""
-		state = "ready" if scenario != "" else "missing"
+			_find_own(own)
+		state = "checking" if _looks else "ready" if scenario != "" else "missing"
 	elif state == "ready":
 		pack = taker.folder
 		scenario = taker.parcel.scenario
 	else:
 		pack = ""
 		scenario = ""
+		_looked_for = []
+		_looks = false
 	if pack == "":
 		_reader = null
 	elif _reader == null or _reader.folder != pack:
 		_reader = open_pack.call(pack)
 	if state == "ready":
 		lobby.set_my_mark("sbx_have", wanted)
-	lobby.set_my_mark("sbx_state", state if state in ["getting", "ready", "refused", "missing"] else "asked" if state in ["offered"] else "no" if state in ["no", "lost"] else "")
+	lobby.set_my_mark("sbx_state", state if state in ["getting", "checking", "ready", "refused", "missing"] else "asked" if state in ["offered"] else "no" if state in ["no", "lost"] else "")
 	if lobby.state() == "open":           # that match is over
 		_match_open = false
-	# The game has the last word on who gets in: somebody may still have to give the password.
-	if state == "ready" and _match_open and not running and lobby.can_go_in() and not eye.holds(lobby.me()):
-		_go_in()
 
 
 func _can_send() -> bool:
@@ -383,11 +387,25 @@ func _own(id := "") -> Dictionary:
 	return _print_of[id]
 
 
-# "" also if it has mistakes in it: a stranger's lobby may not start what the Scenarios page wouldn't.
-func _own_scenario(folder: String) -> String:
-	var r = open_pack.call(folder)
+# Not one with mistakes in it: a stranger's lobby may not start what the Scenarios page wouldn't. The check may take many frames.
+func _find_own(folder: String) -> void:
+	scenario = ""
+	pack = ""
+	_looks = false
+	var r = open_pack.call(folder) if folder != "" else null
 	var name_: String = lobby.mark("sbx_scenario")
-	return name_ if r != null and r.scenarios.has(name_) and taker.check.call(folder, name_, parcels.media_named(r, name_)) == "" else ""
+	if r == null or not r.scenarios.has(name_):
+		return
+	_looks = true
+	var asked := _looked_for
+	var good: bool = await taker.check.call(folder, name_, parcels.media_named(r, name_)) == ""
+	if not is_same(asked, _looked_for):          # another scenario by now, or another lobby
+		return
+	_looks = false
+	if good:
+		scenario = name_
+		pack = folder
+	_next = 0.0
 
 
 # --- Messages over our own line --------------------------------------------------------------------------
@@ -897,7 +915,7 @@ func _person(id: int) -> Dictionary:
 		share = giver.share(id)
 	elif id == lobby.me() and role == "guest":
 		share = taker.share()
-	if not state in ["host", "no_box", "asked", "getting", "ready", "no", "refused", "missing"]:
+	if not state in ["host", "no_box", "asked", "getting", "checking", "ready", "no", "refused", "missing"]:
 		state = "coming"
 	return {"number": number_of(id), "name": p.name, "me": id == lobby.me(), "state": state, "share": share, "ready": p.ready, "eye": eye.answer_of(id), "seat": seat_of(id), "wish": _wish_of(id)}
 
@@ -909,7 +927,7 @@ func _wish_of(id: int) -> String:
 
 
 func _question() -> Dictionary:
-	if _can_send() and taker.state in ["offered", "no", "refused", "lost"] and not taker.parcel.is_empty() or taker.state == "refused":
+	if _can_send() and taker.state in ["offered", "checking", "no", "refused", "lost"] and not taker.parcel.is_empty() or taker.state == "refused":
 		var p: Dictionary = taker.parcel
 		var q := {"state": taker.state, "why": taker.why, "title": p.get("title", ""), "version": p.get("version", ""), "host": _people.get(lobby.host(), {}).get("name", ""),
 			"data": 0, "media": 0, "have": "", "needs": _missing_mods(p.get("needs", []))}
@@ -918,7 +936,7 @@ func _question() -> Dictionary:
 			q.media = parcels.bytes_of(p, true)
 			q.have = _my_version()
 		return q
-	if not _can_send() and pack == "" and lobby.mark("sbx_id") != "":
+	if not _can_send() and not _looks and pack == "" and lobby.mark("sbx_id") != "":
 		return {"state": "missing", "why": "", "title": parcels.shown(lobby.mark("sbx_title"), 80), "version": "", "host": _people.get(lobby.host(), {}).get("name", ""),
 			"data": 0, "media": 0, "have": _my_version(), "needs": []}
 	return {}
@@ -1004,7 +1022,7 @@ func _advice(v: Dictionary) -> Array:
 		var waiting := 0
 		var strangers := []
 		for p in v.people:
-			waiting += int(p.state in ["coming", "asked", "getting"])
+			waiting += int(p.state in ["coming", "asked", "getting", "checking"])
 			if p.state == "no_box":
 				strangers.append(p.name)
 		if waiting > 0:

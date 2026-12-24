@@ -250,7 +250,7 @@ func _take(units: Array) -> void:
 	for i in times:
 		several.append_array(units)
 	var action := {"a": "place", "units": several, "side": side, "owner": _leader()}
-	if rides and units.all(func(u: String) -> bool: return not kit.is_vehicle(u)):
+	if rides and units.map(func(u: String) -> bool: return kit.is_vehicle(u)).count(true) in [0, units.size()]:
 		action["rides"] = true          # the hand makes "arrive" of it, once it is known where
 	elif hand.held.has("facing"):
 		action["facing"] = hand.held.facing

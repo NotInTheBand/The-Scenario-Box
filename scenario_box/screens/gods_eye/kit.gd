@@ -316,7 +316,7 @@ func led_by(g: Dictionary) -> String:
 func doing(g: Dictionary) -> String:
 	if g.get("owner") == "frozen":
 		return look.say("eye.owner.frozen")
-	if g.get("owner") == "ai":
+	if g.get("owner") == "ai" and not (g.get("order") is Dictionary and g.order.get("do") == "arrive"):
 		return look.say("eye.led_by_ai")
 	var queue: Array = g.get("queue", []) if g.get("queue") is Array else []
 	return order_name(g.get("order")) + (look.say("eye.and_more", {"count": queue.size()}) if not queue.is_empty() else "")

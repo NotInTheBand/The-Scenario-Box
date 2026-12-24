@@ -189,6 +189,7 @@ func open() -> String:
 	_hit = {}
 	_fire = {}
 	_gone = {}
+	_called = {}
 	_look_who_is_here()
 	_sleep(false)
 	return ""
@@ -1023,14 +1024,28 @@ func _signs() -> Array:
 		var g: Dictionary = mode.battle.group_of(n)
 		var e: Dictionary = scenario.groups.get(n, {})
 		var list: Array = e.get("units", [])
-		var title := str(mode.battle.words(e.get("name", "")))
 		var gone: bool = not _here.has(n)
 		var men: int = 0 if gone else _here[n].men
 		var at: Vector3 = (_gone[n] if gone else _here[n].at) + Vector3.UP * 2.2
 		out.append({"id": n, "at": at, "below": str(men) if men > 0 or gone else "", "gone": gone, "pale": gone, "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": title if title != "" else _title(list),
+			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": _name_of(n, e),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
+
+
+# The same name as in the lists and messages, with its number: "Machine gun team 2". It is asked for in every frame, and a name
+# hardly ever changes, so it's kept for a second.
+func _name_of(n: String, e: Dictionary) -> String:
+	var now := Time.get_ticks_msec()
+	if not _called.has(n) or now > _called[n][1]:
+		var units = mode.get("units")
+		var says: String = units.called(n) if units != null and units.has_method("called") else ""
+		if says == "" and e.has("name"):
+			says = str(mode.battle.words(e.name))
+		_called[n] = [says if says != "" else _title(e.get("units", [])), now + 1000 + randi() % 200]
+	return _called[n][0]
+
+var _called := {}                 # group -> [its name, until when it is kept]
 
 
 # What a group without a name is called: after its first unit.

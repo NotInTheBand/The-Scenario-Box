@@ -29,6 +29,8 @@ var _count := 0
 var _tell
 var _tell_ours                          # the same with the words of quick.gd, for what the host made
 var _mentions
+var _went_off := {}              # trigger of the host -> {known, quiet}: how often it had happened when the host last heard of it
+const AGAIN_AFTER := 60.0        # seconds before the host hears once more of one that goes on repeating
 var _told := {}                  # event -> its sentence, as long as it is the same
 
 
@@ -275,6 +277,9 @@ func act_goal(action: Dictionary) -> Dictionary:
 	if action.goal != null:
 		var made := _with_places(action.goal)
 		entry = made[0]
+		# The host ends the battle, not a goal that somebody added on the way.
+		if had == null and n.begins_with("eye_") and not entry.has("optional"):
+			entry["optional"] = true
 		if not made[1].is_empty():
 			with["places"] = made[1]
 	with["goals"] = {n: entry}
@@ -293,6 +298,7 @@ func _steer(action: Dictionary) -> Dictionary:
 		"run":
 			var why: String = _engine.live_run(n)
 			battle.nudge()
+			went_off(true)
 			return _answer(why, [], null, "Set off: %s" % _begun(said))
 		"stop":
 			var why: String = _engine.live_stop(n)
@@ -382,6 +388,8 @@ func events() -> Dictionary:
 		elif one.why != "" and one.runs > 0:
 			state = "resting"
 		out[n] = {"name": _told[n][3], "when": _told[n][1], "then": _told[n][2], "on": one.on, "runs": one.runs, "running": one.running, "by_host": one.live, "state": state, "why": one.why, "left": one.get("left", 0.0)}
+		if one.has("most"):
+			out[n]["most"] = one.most
 		if one.live:
 			out[n]["event"] = entry          # so that it can be changed
 	return out
@@ -423,6 +431,33 @@ func _menu_of(step) -> String:
 	return str(about.get("menu", word))
 
 
+## What went off since the last look, without the host's own press: {"text", "who"} for a note, or {}. `who` has the names of
+## the units and places it is about. `quietly` only counts, for as long as the host isn't there to read it.
+func went_off(quietly := false) -> Dictionary:
+	if not _is_ready():
+		return {}
+	var now: float = battle.time()
+	var these := []
+	for one in _engine.live_events():
+		if not one.live:
+			continue
+		var steps = _raw.get("events", {}).get(one.event, {}).get("do")
+		var count: int = one.runs
+		# "In a minute" begins at once with its minute.
+		if one.running and one.get("at_step", 0) <= 1 and one.get("waits", "") == "time" and steps is Array and not steps.is_empty() and steps[0] is Dictionary and steps[0].has("wait"):
+			count -= 1
+		var last: Dictionary = _went_off.get_or_add(one.event, {"known": count, "quiet": -INF})
+		if count > last.known and not quietly and now >= last.quiet:
+			these.append(one.event)
+			last.quiet = now + AGAIN_AFTER
+		last.known = maxi(count, 0)
+	if these.is_empty():
+		return {}
+	var event: Dictionary = _raw.events[these[0]]
+	return {"text": "Went off: %s" % _begun(_title("events." + these[0])) + (" and %d more" % (these.size() - 1) if these.size() > 1 else ""),
+		"who": _named_in([event.get("do"), event.get("when")])}
+
+
 func _named_in(x) -> Array:
 	if x is Dictionary:
 		x = x.values()
@@ -444,6 +479,8 @@ func goals() -> Dictionary:
 		var entry: Dictionary = _raw.get("goals", {}).get(n, {})
 		if not entry.is_empty():
 			out[n] = {"text": _title("goals." + n), "state": states[n], "side": entry.get("side", ""), "by_host": n.begins_with("eye_")}
+			if states[n] == "open":
+				out[n]["ends"] = {"finish": _engine.would_end(n, "done"), "fail": _engine.would_end(n, "failed")}
 	return out
 
 
@@ -473,6 +510,7 @@ func _is_ready() -> bool:
 		_brought = {}
 		_before = null
 		_told = {}
+		_went_off = {}
 	if battle.is_adopted():
 		_take_in()
 	return true
@@ -573,6 +611,13 @@ func _with_under_way(s: Dictionary, all_steps: Array) -> RefCounted:
 		with_all.places.merge(made[1])
 		with_all.events["eye_now_%d" % i] = {"when": {"after": "0:00"}, "do": made[0]}
 	return _reader_for(with_all)
+
+
+# The checker names what is missing. A host never gave those names, and what they point to is gone by now.
+func _why_not(f: Dictionary) -> String:
+	if f.text.begins_with("There is no ") and f.text.contains("called \"eye_"):
+		return "Something it names has been taken away meanwhile."
+	return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
 
 
 func _engine_parts() -> Array:
@@ -677,7 +722,7 @@ func _mistake(reader) -> String:
 		if _before == null:
 			_before = _mistakes(_reader_for(_raw)).map(func(x): return [x.where, x.text])
 		if not [f.where, f.text] in _before:
-			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+			return _why_not(f)
 	return ""
 
 
@@ -713,7 +758,7 @@ func _mistake_now(reader) -> String:
 	reader.campaigns = {}
 	for f in _mistakes(reader):
 		if f.where.begins_with("events.%s." % NOW):
-			return f.text + (" Did you mean \"%s\"?" % f.near if f.has("near") else "")
+			return _why_not(f)
 	return ""
 
 
@@ -761,7 +806,7 @@ func _title(id: String) -> String:
 				return _source.words(entry[key]).left(60)
 		if part == "events":
 			var said := _event_in_words(entry, n.begins_with("eye_"))
-			return _short(said.then if said.when.ends_with(" it was added") else said.when)
+			return _short(said.then if said.when.ends_with(" it was added") or said.when.ends_with(" after the start") else said.when)
 	return n.replace("_", " ") if n != "" else part
 
 
@@ -781,13 +826,15 @@ func _event_in_words(entry: Dictionary, ours: bool) -> Dictionary:
 	var said: Dictionary = _tell_ours.event(entry.merged({"do": draft.do}, true))
 	if draft.when.has("in"):
 		said.when = "%s after it was added" % draft.when["in"]
+	elif draft.when.keys() == ["after"]:
+		said.when = "%s after the start" % draft.when.after
 	return said
 
 
 # What people read for a name in a sentence.
 func _called(kind: String, value) -> String:
 	if kind in ["text"]:
-		return "\"%s\"" % _source.words(value).left(60)
+		return "\"%s\"" % _source.words(value).strip_edges().left(60)
 	if kind == "point":
 		return _point_in_words(value)
 	if kind == "units":

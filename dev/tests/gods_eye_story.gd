@@ -45,6 +45,7 @@ class Battle:
 		_later.clear()
 	func group(n): return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func inside(_n, _p): return 0
+	func time() -> float: return story._m.t
 	func side_inside(_n, _p): return 0
 	func person(_n): return "well"
 	func run(seconds: float) -> void:
@@ -207,7 +208,7 @@ func test_goals() -> void:
 	check(did.ok, str(did))
 	o[1].run(1)
 	same(o[1].of("goal").back().text, "Hold the mill", "they see it")
-	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true}, "the host too")
+	same(o[0].goals()[did.made[0]], {"text": "Hold the mill", "state": "open", "side": "west", "by_host": true, "ends": {"finish": "", "fail": ""}}, "the host too")
 	same(o[0].do([{"finish": did.made[0]}]), "", "done")
 	same(o[0].goals()[did.made[0]].state, "done", "is done")
 	check(act(o, did.undo[0]).ok, "taken away")
@@ -595,6 +596,109 @@ func test_all_usual_ones_are_on_the_screen() -> void:
 		shown.sort()
 		all.sort()
 		same(shown, all, "each once")
+
+
+func test_waves_with_a_pause_and_an_end() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	for pair in [["0:05", "0:10"], ["0:20", "0:05"]]:
+		var o := begun()
+		var draft := {"when": {"in": pair[0]}, "do": [{"card": "Wave"}], "again": pair[1], "most": 3}
+		var did := act(o, quick.action(draft, {}, "", [], 1.0))
+		check(did.ok, "added: %s" % did.get("why", ""))
+		var n: String = did.made[0]
+		var began := []
+		var runs := 0
+		for i in 700:
+			o[1].run(0.1)
+			if o[1].of("card").filter(func(m): return m.text == "Wave").size() > runs:
+				runs += 1
+				began.append((i + 1) * 0.1)
+		same(began.size(), 3, "three and no more: %s" % [began])
+		if began.size() == 3:
+			var first: float = quick._seconds(pair[0])
+			var pause: float = quick._seconds(pair[1])
+			check(absf(began[0] - first) < 1.3 and absf(began[1] - began[0] - pause) < 0.4 and absf(began[2] - began[1] - pause) < 0.4, "%s from now, then every %s: %s" % [pair[0], pair[1], began])
+		same(o[0].events()[n].state, "done", "it is over")
+		same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).most, 3, "and can be changed")
+
+
+func test_a_copy_of_a_wave_counts_from_now() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var did := act(o, quick.action({"when": {"in": "5:00"}, "do": [{"card": "Wave"}], "again": "1:00"}, {}, "", [], 60.0))
+	var event: Dictionary = o[0].scenario().events[did.made[0]]
+	same(event.when, {"after": "6:00"}, "a time of the battle")
+	same(quick.draft_of(event, {}, 90.0).when, {"in": "4:30"}, "what is left of it")
+	same(quick.draft_of(event, {}, 900.0).when, {"in": "1:00"}, "long since: its pause")
+	same(quick.draft_of(event).when, {"after": "6:00"}, "told as it is")
+
+
+func test_a_text_is_never_a_place() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var did := act(o, quick.action({"when": {"called": "near:guards"}, "do": [{"card": "near:guards"}, {"say": "near:guards"}, {"goal": "near:guards", "side": "west"}], "again": null}, {}))
+	check(did.ok, did.get("why", ""))
+	var event: Dictionary = o[0].scenario().events[did.made[0]]
+	same([event.when.called, event["do"][0].card], ["near:guards", "near:guards"], "what was written")
+
+
+func test_what_went_off_is_told_once() -> void:
+	var o := begun()
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var heard := []
+	var run := func(seconds: float) -> void:
+		for i in roundi(seconds * 2):
+			o[1].run(0.5)
+			var went: Dictionary = o[0].went_off()
+			if not went.is_empty():
+				heard.append([snappedf(o[1].time(), 0.5), went.text])
+	run.call(1.0)
+	same(heard, [], "nothing of the mission's own")
+	var from: float = o[1].time()
+	act(o, quick.action({"when": {"in": "0:05"}, "do": [{"card": "Wave"}], "again": "0:10"}, {}))
+	run.call(4.0)
+	same(heard, [], "the minute before isn't it")
+	run.call(30.0)
+	same(heard.size(), 1, "once, not with every wave: %s" % [heard])
+	check(absf(heard[0][0] - from - 5.0) < 1.1 and heard[0][1].contains("Wave"), str(heard))
+	run.call(40.0)
+	same(heard.size(), 2, "and again after a minute")
+	heard.clear()
+	var did := act(o, quick.action({"when": {"half": "guards"}, "do": [{"order": "guards", "do": "attack", "place": "bridge"}], "again": null}, {}))
+	run.call(1.0)
+	act(o, {"a": "run", "event": did.made[0]})
+	run.call(2.0)
+	same(heard, [], "whoever pressed knows it")
+	did = act(o, quick.action({"when": {"half": "guards"}, "do": [{"order": "guards", "do": "attack", "place": "bridge"}], "again": null}, {}))
+	run.call(1.0)
+	o[1].men["guards"] = 2
+	o[1].run(1.0)
+	var went: Dictionary = o[0].went_off()
+	check(went.get("text", "").contains("half") and went.who.has("guards"), "who it is about: %s" % went)
+
+
+func test_what_is_gone_has_no_name() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"half": "guards"}, "do": [{"send": "eye_group_30"}]}})
+	check(not did.ok and not did.why.contains("eye_"), did.get("why", ""))
+
+
+func test_goals_of_the_host_end_nothing() -> void:
+	var o := begun()
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var did := act(o, {"a": "goal", "goal": {"text": "Rescue the pilot", "side": "west", "do": "story"}})
+	var later := act(o, quick.action({"when": {"in": "0:01"}, "do": [{"goal": "Hold the farm", "side": "west"}], "again": null}, {}))
+	check(did.ok and later.ok, "added")
+	o[1].run(3.0)
+	var goals: Dictionary = o[0].goals()
+	same(goals[did.made[0]].ends, {"finish": "", "fail": ""}, "the battle goes on")
+	same(goals.take_bridge.ends, {"finish": "", "fail": "lost"}, "one of the mission decides")
+	o[0].do([{"fail": did.made[0]}, {"fail": goals.keys().filter(func(g): return goals[g].text == "Hold the farm")[0]}])
+	o[1].run(12.0)
+	check(o[1].story._m.end == null and o[0].goals()[did.made[0]].state == "failed", "failed, and nothing is over")
+	o[0].do([{"fail": "take_bridge"}])
+	o[1].run(12.0)
+	check(o[1].story._m.end != null, "this one ends it")
 
 
 func test_another_when_leaves_no_step_without_its_place() -> void:

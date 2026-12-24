@@ -543,6 +543,7 @@ static func _same(a: Variant, b: Variant) -> bool:
 
 func _walk() -> void:
 	t.game.heard.clear()
+	var steps: int = edits._done.size()
 	w.found = []
 	w._start_walk()
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
@@ -582,14 +583,37 @@ func _walk() -> void:
 	edits.finish()
 	await t._wait(0.1)
 	ok("what the ground doesn't show yet can be built again: %s" % edits.why, road != "" and w._again.visible)
+	await t._wait(1.5)
+	ok("the game isn't asked about another map while it shows one", not "survey" in t.game.heard)
+	w.build_again()
+	await t._wait(1.2)
+	var asked: int = t.game.heard.find("survey")
+	ok("it says how the land lies now, then builds it, and we are back: %s" % [t.game.heard.slice(-6)], asked >= 0 and t.game.heard.rfind("walk") > asked and w.mode == "walking" and not w._again.visible)
+	desk.take_layer("country.roads")
 	edits.undo()
 	await t._wait(0.1)
-	ok("and after undo there is nothing to build", not w._again.visible)
+	ok("after undo the ground shows too much, so it can be built again", w._again.visible)
+	edits.redo()
+	await t._wait(0.1)
+	ok("and after redo it's right", not w._again.visible)
+	edits.undo()
 	desk.take_layer("works")
 	ok("works are the walk view's", not w.in_field())
+	w._dry_button.pressed.emit()
+	await t._wait(0.3)
+	ok("the dry run leads back to the flat map and begins, or says what is missing: %s" % w.mode, w.mode == "dry" or w._sheet != null)
+	w.leave_dry_run()
+	w._drop_sheet()
+	w.set_work("map")
+	w._start_walk()
+	await t._wait(0.8)
+	ok("and from there it goes on in 3D", w.mode == "walking")
 	await escape(2)
 	await t._wait(0.2)
 	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))
+	while edits._done.size() > steps:
+		edits.undo()
+	w.keep()          # or the copy of these changes would be offered to the tries after this one
 
 
 ## A map with as much on it as may be: does it stay quick?

@@ -59,6 +59,7 @@ var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
+var _look_at_triggers := 0.0
 var _ticked := 0.0
 var _next_look := 0.0
 var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
@@ -133,6 +134,18 @@ func _battle_ticked(time: float) -> void:
 		if units != null and not off.has("units"):
 			units.tick()
 		_look_for_a_no(passed)
+	if story != null and passed > 0.0 and _time_for_triggers(time):
+		var went: Dictionary = story.went_off(not is_inside())
+		if not went.is_empty():
+			told.emit({"m": "note", "who": went.who, "text": went.text, "good": true})
+
+
+# Twice a second is soon enough to say that something went off.
+func _time_for_triggers(time: float) -> bool:
+	if time < _look_at_triggers and time > _look_at_triggers - 1.0:
+		return false
+	_look_at_triggers = time + 0.5
+	return not off.has("story")
 
 
 # Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
@@ -484,7 +497,10 @@ func _one(action: Dictionary) -> Dictionary:
 	var n: String = _actions.LIST[action.a].part
 	if get(n) == null or off.has(n):
 		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue", "unqueue"] and units != null and not off.has("units") and not off.has("control"):
+	if action.a in ["order", "clear_queue", "unqueue", "own", "players"] and units != null and not off.has("units") and not off.has("control"):
+		var parts: Array = units.apart(action)
+		if not parts.is_empty():
+			return _both(parts)
 		var later = units.after_the_ride(action)
 		if later != null:
 			return later
@@ -495,9 +511,26 @@ func _one(action: Dictionary) -> Dictionary:
 	if not done is Dictionary:
 		return _no("This doesn't work yet.")
 	if done.get("ok", false):
+		if not rides.is_empty():
+			done["ended"] = rides.map(func(x): return x[3])       # for a kept scenario
 		battle.nudge()
 		for x in action.get("who", []):
 			_touched[x] = true
+	return done
+
+
+# The same for those who ride in and for the others. If the others can't do it, nobody does.
+func _both(parts: Array) -> Dictionary:
+	var done := _one(parts[-1])
+	if parts.size() == 1 or not done.get("ok", false):
+		return done
+	var more := _one(parts[0])
+	if not more.get("ok", false):
+		return done
+	for key in ["made", "undo", "ended"]:
+		if done.get(key) is Array or more.get(key) is Array:
+			done[key] = (more[key] if more.get(key) is Array else []) + (done[key] if done.get(key) is Array else [])
+	done["text"] = ". ".join([done.get("text", ""), more.get("text", "")].filter(func(x): return x != ""))
 	return done
 
 
@@ -505,6 +538,7 @@ func _one(action: Dictionary) -> Dictionary:
 func _many(action: Dictionary) -> Dictionary:
 	var undo = []
 	var made := []
+	var ended := []
 	var good := 0
 	var why := ""
 	for x in action.actions:
@@ -514,11 +548,12 @@ func _many(action: Dictionary) -> Dictionary:
 			break
 		good += 1
 		made.append_array(done.get("made", []))
+		ended.append_array(done.get("ended", []))
 		if done.get("undo") is Array:
 			undo = done.undo + undo
 	if good == 0:
 		return _no(why)
-	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "text": action.get("text", "%d changes" % good)}
+	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "ended": ended, "text": action.get("text", "%d changes" % good)}
 
 
 func _no(why: String) -> Dictionary:

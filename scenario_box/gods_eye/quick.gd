@@ -6,6 +6,7 @@ extends RefCounted
 
 const THEM := "$them"
 const NEAR := "near:"           # with a group behind it: wherever that group is then
+const TEXTS := ["card", "say", "from", "goal", "called", "text", "mark", "name"]      # what somebody writes is never a place
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {
@@ -43,6 +44,7 @@ const THENS := {
 	"attack": {"order": "who", "do": "attack", "place": null},
 	"move": {"order": "who", "do": "move", "place": null},
 	"hold": {"order": "who", "do": "hold", "place": null},
+	"lie_in_wait": {"order": "who", "do": "hold", "place": null, "quiet": true},
 	"fall_back": {"use": "fall_back", "who": "who", "to": null},
 	"search": {"order": "who", "do": "search", "place": null},
 	"stop": {"order": "who", "do": "stop"},
@@ -173,19 +175,23 @@ static func _find_empty(entry: Dictionary, spot: String, out: Array) -> void:
 # --- Real triggers of a draft ----------------------------------------------------------------------
 
 ## The action that makes it. `groups` is the picture's: who leads them now. `name` is for changing one that is there.
-## `led`: the sides that people lead. Their reinforcements listen to them as well.
-static func action(draft: Dictionary, groups: Dictionary, name := "", led := []) -> Dictionary:
+## `led`: the sides that people lead. Their reinforcements listen to them as well. `now`: the time of the battle.
+static func action(draft: Dictionary, groups: Dictionary, name := "", led := [], now := 0.0) -> Dictionary:
 	var who: Array = draft.get("who", []).slice(0, MOST)
 	if who.size() < 2 or not _has(draft, THEM):
-		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name, led)
-	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "", led)), "text": "%d triggers added" % who.size()}
+		return _one(_put(draft, THEM, who[0] if not who.is_empty() else null), groups, name, led, now)
+	return {"a": "many", "actions": who.map(func(n): return _one(_put(draft, THEM, n), groups, "", led, now)), "text": "%d triggers added" % who.size()}
 
 
-static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array) -> Dictionary:
+static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array, now: float) -> Dictionary:
 	var with := {}
 	var do := []
 	var when: Dictionary = _without_empty(draft.when)
-	if when.has("in"):                       # `after` counts from the start of the battle, so the time is a pause in the steps
+	if when.has("in") and draft.get("again") != null and _seconds(when["in"]) > _seconds(draft.again):
+		# As a pause it would come between all of them, although the host wants them closer together.
+		var at := ceili(now + _seconds(when["in"]))
+		when = {"after": "%d:%02d" % [at / 60, at % 60]}
+	elif when.has("in"):                     # `after` counts from the start of the battle, so the time is a pause in the steps
 		do.append({"wait": when["in"]})
 		when = {"after": "0:00"}
 	# What a place that goes along with others needs.
@@ -206,6 +212,8 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 	var event := {"when": _near(when, with), "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
+		if draft.get("most") != null:
+			event.repeat["most"] = draft.most
 	var out := {"a": "trigger", "event": event}
 	if not with.is_empty():
 		out["with"] = with
@@ -217,7 +225,7 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 # A place that moves with a group is one of the scenario. Two of the same group share it.
 static func _near(entry: Dictionary, with: Dictionary) -> Dictionary:
 	for key in entry:
-		if entry[key] is String and entry[key].begins_with(NEAR):
+		if entry[key] is String and entry[key].begins_with(NEAR) and not key in TEXTS:
 			var n: String = "new_near_" + entry[key].trim_prefix(NEAR)
 			with.get_or_add("places", {})[n] = {"around": entry[key].trim_prefix(NEAR), "radius": 40}
 			entry[key] = n
@@ -241,7 +249,7 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		do.append({"talk": "new_talk_" + k})
 	elif step.has("goal"):
 		var n := "new_goal_%d" % with.get("goals", {}).size()
-		with.get_or_add("goals", {})[n] = {"side": step.side, "do": "story", "text": _plain(step.goal), "waits": true}
+		with.get_or_add("goals", {})[n] = {"side": step.side, "do": "story", "text": _plain(step.goal), "waits": true, "optional": true}
 		do.append({"start": n})
 	else:
 		if step.has("card"):
@@ -259,11 +267,17 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 
 # --- A draft of a trigger -------------------------------------------------------------------------
 
-## So that it can be changed. With `scenario`, what was made for it (units that come, a message, a goal) can be, too.
-static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
+## So that it can be changed. `now` is the time of the battle. With `scenario`, what was made for it (units that come, a message, a goal) can be, too.
+static func draft_of(event: Dictionary, scenario := {}, now := -1.0) -> Dictionary:
 	var draft := {"when": event.get("when", {}).duplicate(true), "do": event.get("do", []).duplicate(true), "again": event.get("repeat", {}).get("rest") if event.get("repeat") is Dictionary else null, "who": [], "lead": true}
+	if event.get("repeat") is Dictionary and event.repeat.has("most"):
+		draft["most"] = event.repeat.most
 	if draft.when == {"after": "0:00"} and not draft.do.is_empty() and draft.do[0].keys() == ["wait"]:
 		draft.when = {"in": draft.do.pop_front().wait}
+	# `_one` made a time of the battle out of "from now". A copy of it, or a change, counts from now again.
+	if now >= 0.0 and draft.again is String and draft.when.keys() == ["after"] and draft.when.after is String:
+		var left := ceili(_seconds(draft.when.after) - now)
+		draft.when = {"in": "%d:%02d" % [left / 60, left % 60] if left > 0 else draft.again}
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]
@@ -369,6 +383,10 @@ static func _without_empty(x: Dictionary) -> Dictionary:
 		if x[key] != null and not (x[key] is String and x[key] == ""):
 			out[key] = x[key]
 	return out
+
+
+static func _seconds(time: String) -> int:
+	return int(time.get_slice(":", 0)) * 60 + int(time.get_slice(":", 1))
 
 
 # A text that begins with @ would be the name of another text.

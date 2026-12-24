@@ -561,7 +561,7 @@ func _eye_in_battle() -> void:
 	screens.tell_eye(ai, false)
 	await _shot("32-eye-asked-ai")
 	_nothing_cut()
-	_check("asked for an AI on top, and what a no means", _shows("Mira would like to let an AI command") and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]))
+	_check("asked for an AI on top, and what a no means", _shows(words["eye_sign.ask_more"].format({"host": "Mira"})) and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]) and _shows(words["together.eye.part.triggers"]))
 	_press_on("eye_no")
 	screens.tell_eye(on, false)
 	screens.end_scenario()

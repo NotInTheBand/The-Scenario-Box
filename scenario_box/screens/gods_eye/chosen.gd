@@ -281,7 +281,7 @@ func _refresh(groups: Array) -> void:
 		wait.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "wait", "seconds": 30, "queue": true}))
 		row.add_child(wait)
 	if groups.any(func(g: Dictionary) -> bool: return int(g.get("men", 0)) > 0):
-		var waits: bool = groups.all(func(g: Dictionary) -> bool: return g.get("order") is Dictionary and g.order.get("quiet") == true)
+		var waits: bool = groups.all(func(g: Dictionary) -> bool: return g.get("order") is Dictionary and g.order.get("quiet") == true and g.get("sprung") != true)      # after an ambush they can lie in wait anew
 		var lie: Button = kit.button(look.say("eye.chosen.fire" if waits else "eye.chosen.quiet"), look.say("eye.chosen.fire.tip" if waits else "eye.chosen.quiet.tip"))
 		lie.set_meta("id", "quiet")
 		lie.pressed.connect(func() -> void: hand.act({"a": "order", "who": hand.chosen.duplicate(), "do": "hold", "quiet": not waits}))

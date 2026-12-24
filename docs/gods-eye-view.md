@@ -39,7 +39,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 
 - **Everybody knows before the match.** The lobby shows that this host may use Gods Eye View and what they may do with it. While you're up there, the others see a small sign.
 - **A maker can limit it.** Some scenarios allow only messages, or nothing at all.
-- **In a normal skirmish** it works at once when you play alone. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
+- **In a normal skirmish** it works at once when you play alone, as long as the battle runs in this window. The page where you start the skirmish says so, and one button there changes it: Gods Eye View, or a second program in which big battles look smoother. With others, everybody in the lobby has to say yes first. Press the key for Gods Eye View in the lobby, or the small button at the right, and choose "Ask for this match". Our mod manager then asks them, and without the manager it stays off. If somebody says no or joins without having been asked, you all play as usual, without it.
 - **Players can call you.** Whoever agreed presses F7 twice in the battle. You read who it is and see a sign where they're looking, and for half a minute your F7 leads right there.
 - **At the end** the closing screen lists what you changed, for everybody. Nobody has to wonder whether it was the battle or you.
 

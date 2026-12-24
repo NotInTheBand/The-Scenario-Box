@@ -697,6 +697,7 @@
   "together.eye.person_no": "No Gods Eye View",
   "together.eye.in_list": "The host may change the battle from above, if everybody agrees. You are asked before it begins.",
   "eye_sign.on": "{host} is using Gods Eye View",
+  "eye_sign.on_key": "{host} is using Gods Eye View.  {key}: ask them to look",
   "eye_sign.ask": "{host} would like to change this battle from above. Is that fine with you?",
   "eye_sign.silence": "It only works if everybody says yes. Without an answer it stays off.",
   "eye_sign.yes": "Yes  ({key})",

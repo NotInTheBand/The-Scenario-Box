@@ -65,6 +65,7 @@ func _ready() -> void:
 	_make_bottom()
 	_calls = _scripts.calls.new()
 	_calls.look = look
+	_calls.kit = kit
 	_calls.said.connect(_say_on)
 	_calls.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_calls.offset_left = _wide() + GAP * 2

@@ -278,7 +278,7 @@ func _note_answer(message: Dictionary) -> void:
 	var by := str(message.get("by", ""))
 	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
 	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
-	_note_said(message, who, _words(choices[choice - 1]), look.GOLD)
+	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
 
 
 ## Returns false for a message we don't know, so that the caller can log it once.
@@ -570,7 +570,7 @@ func _waiting(key: String) -> void:
 	_wait = CanvasLayer.new()
 	_wait.layer = 13
 	_wait.process_mode = Node.PROCESS_MODE_ALWAYS
-	var pane: PanelContainer = look.pane(14, look.GOLD)
+	var pane: PanelContainer = look.pane(14, look.ACCENT)
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH

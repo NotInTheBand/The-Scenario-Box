@@ -780,6 +780,16 @@ func _signs() -> void:
 	spots.erase("voss")
 	await _wait(0.1)
 	_check("one of two is enough, and nobody there means no sign", _signs_seen() == ["Capt. Hale", "Commander Riker", "Sgt. Orlov"])
+	var signs: CanvasLayer = screens._signs
+	for i in 250:
+		screens.show({"m": "mark", "mark": 1000 + i, "text": "Sign %d" % i, "spot": [0.0, 0.0, 0.0]})
+	_check("signs on the map without end: only the newest stay", not signs.has(["mark", 1100]) and signs.has(["mark", 1249]) and signs._signs.has("orlov"))
+	for i in 250:
+		signs.take(["mark", 1000 + i])
+	signs.put(["goal", "x"], "Take the mill", Color.WHITE, Vector3.ZERO)
+	signs.put(["goal", "x"], "Hold the mill", Color.WHITE, Vector3.ZERO)
+	_check("other words are shown", signs._signs[["goal", "x"]].sign.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Hold the mill"))
+	signs.take(["goal", "x"])
 	screens.show({m = "sign", who = "riker", on = false, to = "west"})
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])

@@ -193,7 +193,8 @@ func hear(from: int, d: Dictionary) -> void:
 				_here[from].answers -= 1.0
 				answer.emit({"m": "answer", "ask": int(d.ask), "choice": int(d.choice), "seat": _here[from].seat})
 		"call":
-			if _here.has(from) and _here[from].seat != "" and d.get("call") is String:
+			if _here.has(from) and _here[from].seat != "" and d.get("call") is String and _here[from].answers >= 1.0:
+				_here[from].answers -= 1.0
 				answer.emit({"m": "call", "call": d.call, "seat": _here[from].seat})
 
 

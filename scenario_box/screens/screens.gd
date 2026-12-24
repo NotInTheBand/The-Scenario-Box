@@ -821,7 +821,7 @@ func _remove(what: Node) -> void:
 		what.queue_free()
 
 
-## Something of ours stands where the goals are, such as what is chosen in Gods Eye View.
+## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes

@@ -1343,7 +1343,6 @@
   "eye.here.not_found": "Nobody fits.",
   "eye.chosen.groups": "{count} groups",
   "eye.chosen.one_man": "One soldier",
-  "eye.chosen.seen": "Players on the other side see them right now.",
   "eye.chosen.both_sides": "From both sides",
   "eye.chosen.only": "Only {side}",
   "eye.chosen.led_by": "Led by",

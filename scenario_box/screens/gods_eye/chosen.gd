@@ -17,7 +17,6 @@ var _built := []
 var _strength: Label
 var _doing: VBoxContainer
 var _was := []
-var _seen: Control
 var _remove: Button
 
 
@@ -77,9 +76,6 @@ func _build(groups: Array) -> void:
 	head.add_child(look.paragraph(title, 2, 18, look.INK, 640))
 	_strength = look.paragraph("", 3, 14, look.SOFT)
 	_all.add_child(_strength)
-	_seen = look.told(look.WARN)
-	_seen.add_child(look.paragraph(look.say("eye.chosen.seen"), 3, 13, look.INK))
-	_all.add_child(_seen)
 	if side == null and hand.chosen_sides().size() > 1:
 		var only: HFlowContainer = look.flow(4)
 		_all.add_child(look.label(look.say("eye.chosen.both_sides"), 13, look.WARN))
@@ -178,7 +174,6 @@ func _refresh(groups: Array) -> void:
 	if hurt > 0:
 		facts.append(look.say("eye.hurt", {"count": hurt}))
 	_strength.text = " · ".join(facts)
-	_seen.visible = groups.any(func(g: Dictionary) -> bool: return g.get("seen", false))
 	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner"), g.get("why")])
 	if now == _was:
 		return

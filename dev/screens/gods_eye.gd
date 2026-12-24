@@ -264,6 +264,7 @@ func _triggers() -> void:
 	_check("and changes", get_viewport().gui_get_focus_owner() is LineEdit and get_viewport().gui_get_focus_owner().text == "go")
 	stage.picture.goals.erase("new")
 	await _key(KEY_ENTER)
+	await _wait(0.3)          # what was written goes away, and the buttons move up
 	await _press("and_then")
 	await _shot("t7-more")
 	await _press("do.bring")

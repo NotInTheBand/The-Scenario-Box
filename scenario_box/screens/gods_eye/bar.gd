@@ -308,7 +308,7 @@ func hint() -> String:
 		"copy":
 			return look.say("eye.hint.copy")
 		"order":
-			return look.say("eye.hint.ride" if held.get("do") == "ride" else "eye.hint.order", {"what": kit.order_name(held)})
+			return look.say("eye.hint.board" if held.get("now", false) else "eye.hint.ride" if held.get("do") == "ride" else "eye.hint.order", {"what": kit.order_name(held)})
 		"do":
 			return look.say("eye.hint.do", {"what": look.plain(held.get("title", ""), 40)})
 		"pick":

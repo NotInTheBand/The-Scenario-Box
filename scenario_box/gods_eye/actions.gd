@@ -19,6 +19,7 @@ const LIST := {
 	"refill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"board": {"part": "units", "may": "units", "with": {"who": "who", "vehicle": "name", "again": "bool?"}},
 	"change": {"part": "units", "may": "units", "with": {"who": "who", "skill": "name?", "safe": "bool?", "ammo": "bool?", "name": "text?"}},
+	"person": {"part": "units", "may": "units", "with": {"who": "who", "name": "text", "person": "name?"}},
 	"kill": {"part": "units", "may": "units", "with": {"who": "who"}},
 	"split": {"part": "units", "may": "units", "with": {"who": "who", "name": "name?"}},
 	"join": {"part": "units", "may": "units", "with": {"who": "who"}},

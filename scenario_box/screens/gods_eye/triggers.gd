@@ -11,6 +11,10 @@ const AROUND := [15, 30, 60, 120]            # metres
 const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
+## The usual conditions and steps (WHENS and THENS in quick.gd), as they stand on the screen.
+const WHEN_GROUPS := {"units": ["sees", "shot_at", "half", "gone", "arrived", "low_ammo"], "else": ["enters", "later", "dead", "called", "done"]}
+const THEN_GROUPS := {"units": ["attack", "move", "hold", "fall_back", "search", "stop", "ai", "resupply"], "field": ["bring", "fire", "smoke"],
+	"players": ["say", "card", "goal", "finish"], "course": ["wait", "end"]}
 const FEW := 12                               # triggers in each list, before somebody asks for all
 const ORDERS := ["attack", "move", "hold", "search", "patrol", "stop"]
 const MOST := 60                             # rows of the list, and names to choose from
@@ -399,7 +403,7 @@ func _build_draft() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	if draft.when.is_empty():
-		_offer(when, "when", about, quick.WHENS.keys(), func(id: String) -> Dictionary: return quick.when_of(id, about))
+		_offer(when, "when", about, WHEN_GROUPS, func(id: String) -> Dictionary: return quick.when_of(id, about))
 	else:
 		head.add_child(_small_button("✕", "eye.trigger.other_when", "when.other", func() -> void:
 			draft.when = {}
@@ -422,7 +426,7 @@ func _build_draft() -> void:
 			x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			line.add_child(x)
 		if draft.do.is_empty() or _more == "do":
-			_offer(then, "do", about, quick.THENS.keys(), func(id: String) -> Dictionary: return quick.then_of(id, about))
+			_offer(then, "do", about, THEN_GROUPS, func(id: String) -> Dictionary: return quick.then_of(id, about))
 		elif _spot == "":
 			then.add_child(_press_button(look.say("eye.trigger.and_then"), look.say("eye.trigger.and_then.tip"), "and_then", func() -> void: _more = "do"))
 	if not draft.do.is_empty():
@@ -460,7 +464,7 @@ func _small_button(text: String, tip: String, id: String, done: Callable) -> But
 
 
 ## The usual ones as buttons, and behind "More" everything the scenario editor knows, as far as a few blanks are enough.
-func _offer(to: VBoxContainer, part: String, about: Dictionary, usual: Array, make: Callable) -> void:
+func _offer(to: VBoxContainer, part: String, about: Dictionary, usual: Dictionary, make: Callable) -> void:
 	var put := func(entry: Dictionary) -> void:
 		if draft.get("who", []).is_empty():        # begun without units, which were chosen meanwhile
 			draft["who"] = about.who
@@ -470,17 +474,23 @@ func _offer(to: VBoxContainer, part: String, about: Dictionary, usual: Array, ma
 		else:
 			draft.do.append(entry)
 		_next_blank()
-	var row: HFlowContainer = look.flow(5)
-	to.add_child(row)
-	for id in usual:
-		var key := "eye.trigger.%s.%s" % [part, id]
-		row.add_child(_press_button(look.say(key), "", "%s.%s" % [part, id], func() -> void: put.call(make.call(id))))
+	var row: HFlowContainer
+	for title in usual:
+		to.add_child(look.label(look.say("eye.trigger.group." + title), 13, look.FAINT))
+		row = look.flow(5)
+		to.add_child(row)
+		for id in usual[title]:
+			row.add_child(_press_button(look.say("eye.trigger.%s.%s" % [part, id]), "", "%s.%s" % [part, id], func() -> void: put.call(make.call(id))))
 	if _more != part + ".all":
 		row.add_child(_press_button(look.say("eye.trigger.more"), look.say("eye.trigger.more.tip"), part + ".more", func() -> void: _more = part + ".all"))
 		return
 	var words := "conditions" if part == "when" else "steps"
 	var under := {}
+	# Those above aren't offered twice. An order and handing over have more to them than the buttons there.
+	var there: Array = (quick.WHENS if part == "when" else quick.THENS).values().map(func(entry: Dictionary) -> String: return entry.keys()[0])
 	for word in tell.about_all(words):
+		if word in there and not word in ["order", "owner"]:
+			continue
 		var told: Dictionary = tell.about(word, words)
 		if word in NOT_ALONE or not _has_what_it_needs(word) or told.get("soon", false) or not told.has("menu") or not told.has("takes") or tell.needed(word, words).any(func(f: String) -> bool: return tell.fields(word, words)[f] in NOT_HERE) or told.has("one_of") and not "at_most" in told.one_of:
 			continue
@@ -618,7 +628,10 @@ func _fill_options(to: VBoxContainer) -> void:
 	elif kind == "order":
 		of = ORDERS.map(func(o: String) -> Array: return [o, _name_of("order", o)])
 	elif kind == "owner":
-		of = ["ai", "story", "player", "frozen"].map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)])
+		var whose = _entry().get("owner")
+		var them: Array = draft.get("who", []) if whose is String and whose == quick.THEM else [whose] if whose is String else []
+		var theirs := them.all(func(n: String) -> bool: return kit.picture.get("groups", {}).get(n, {}).get("side") in _led())
+		of = ["ai", "story", "player", "frozen"].filter(func(o: String) -> bool: return o != "player" or theirs).map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)])
 	elif kind == "size":
 		of = ["small", "medium", "large"].map(func(s: String) -> Array: return [s, look.say("eye.size." + s)])
 	elif kind == "ending":

@@ -5,7 +5,7 @@ extends RefCounted
 ## It knows no window and no battle.
 
 const THEM := "$them"
-const NEAR := "$near:"          # with a group behind it: wherever that group is then
+const NEAR := "near:"           # with a group behind it: wherever that group is then
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {
@@ -201,6 +201,8 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 			step = _put(step, "$where_they_are", "new_near")
 		step = _near(step, with)
 		_add(do, step, with, groups, again, led, draft.get("lead", true))
+	if when.get("called") is String:
+		when.called = _plain(when.called)
 	var event := {"when": _near(when, with), "do": do}
 	if again:
 		event["repeat"] = {"rest": draft.again}
@@ -249,6 +251,9 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		if n is String and groups.get(n, {}).get("owner", "story") != "story" and not do.any(func(x): return x.get("owner") == n):
 			# On loan: players may still overrule what a trigger tells their men, unless the host has said they can't lead them by then.
 			do.append({"owner": n, "to": "story"}.merged({"lend": true} if lead and groups[n].owner == "player" else {}))
+		# Only a group that players may lead can be theirs.
+		if str(step.get("to")) == "player" and step.get("owner") is String and groups.get(step.owner, {}).get("side") in led:
+			do.append({"may_lead": step.owner, "on": true})
 		do.append(step)
 
 
@@ -262,7 +267,10 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]
-		var whose = one.get("owner") if one.get("to") == "story" else null
+		if one.get("may_lead") is String and str(one.get("on")) == "true" and str(draft.do[i + 1].get("to")) == "player" and str(draft.do[i + 1].get("owner")) == one.may_lead:
+			draft.do.remove_at(i)
+			continue
+		var whose = one.get("owner") if str(one.get("to")) == "story" else null
 		if whose is String and draft.do.slice(i + 1).any(func(x: Dictionary) -> bool: return x.get("order", x.get("who")) == whose):
 			draft.lead = one.get("lend", false)
 			draft.do.remove_at(i)

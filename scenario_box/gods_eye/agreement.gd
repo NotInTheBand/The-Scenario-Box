@@ -8,6 +8,7 @@ extends RefCounted
 
 const MOST := 300                    # letters of a mark that are read
 const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
+const TIMES := 3                     # how often the host may ask in one battle
 const ANSWER := 60.0                 # seconds that everybody has for an answer in the battle
 
 var lobby                            # game/lobby.gd
@@ -19,6 +20,7 @@ var _wanted := []                    # what the host has switched on, also while
 var _of := ""                        # the scenario
 var _count := 0                      # rises with every question
 var _wait := 0.0
+var _asked := 0                      # how often in this battle
 
 
 ## The host has chosen a scenario, or it isn't known any more.
@@ -98,6 +100,7 @@ func holds(me: int) -> bool:
 func settle(going: Dictionary) -> void:
 	refused_by = going.keys().filter(func(id): return answer_of(id) != "yes").map(func(id): return going[id])
 	_wait = 0.0
+	_asked = 0
 	lobby.set_mark("sbx_eye_on", "" if on().is_empty() else "1" if refused_by.is_empty() else "0")
 
 
@@ -114,9 +117,12 @@ func ask_now(parts: Array) -> String:
 		return "The maker of this scenario doesn't want Gods Eye View in it."
 	if in_match() == "asked":
 		return "The others are being asked."
+	if _asked >= TIMES:
+		return "They have been asked %d times in this battle. That is enough. Ask again in the lobby." % TIMES
 	if _wait > 0.0:
 		return "They have only just been asked. Try again in a while."
 	_wait = AGAIN
+	_asked += 1
 	_wanted = may.filter(func(p): return p in parts)
 	if _wanted.is_empty():
 		_wanted = may.duplicate()
@@ -129,14 +135,18 @@ func tick(seconds: float) -> void:
 	_wait = maxf(_wait - seconds, 0.0)
 
 
-## Looks at the answers to what was asked during the battle. `here`: {id: name} of the others in it.
+## Looks at the answers during the battle: to what was asked in it, and whether somebody has taken back their yes. `here`:
+## {id: name} of the others in it.
 func look(here: Dictionary) -> void:
-	if in_match() != "asked":
+	if not in_match() in ["asked", "on"]:
 		return
 	var no := here.keys().filter(func(id): return answer_of(id) == "no")
 	if not no.is_empty():
+		_wait = maxf(_wait, AGAIN) if in_match() == "on" else _wait
 		refused_by = no.map(func(id): return here[id])
 		lobby.set_mark("sbx_eye_on", "0")
+	elif in_match() == "on":
+		return
 	elif here.keys().all(func(id): return answer_of(id) == "yes"):
 		refused_by = []
 		lobby.set_mark("sbx_eye_on", "1")

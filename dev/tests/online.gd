@@ -501,10 +501,20 @@ func test_eye_and_who_comes_later() -> void:
 	is_true(t.said.is_empty() and told_why(h) == "", "a no keeps only them out")
 	t.room.answer_eye(true); pass_time(2.0)
 	is_true(t.said.back().m == "play_guest" and told_why(h) == "", "a yes lets them in: %s" % [t.said])
-	var s := computer(10, "Kim"); come_in(s, "Kim", false); pass_time(1.0)
+	var s := computer(10, "Kim"); come_in(s, "Kim", false); pass_time(2.0)
+	is_true(told_why(h) == "", "somebody whose marks haven't come yet doesn't throw the host out"); pass_time(6.0)
 	is_true("Kim" in told_why(h), "somebody without the Box can't be asked, so it is off while they are there")
 	meeting.members.erase(10); pass_time(1.0)
 	is_true(told_why(h) == "", "and back when they have gone")
+	o.room.answer_eye(false); pass_time(1.0)
+	is_true("Oskar" in told_why(h) and not "Tariq" in told_why(h) and meeting.data.sbx_eye_on == "0", "a yes can be taken back in the battle: " + told_why(h))
+	is_true(h.room.ask_eye(["units"]) != "", "and the host doesn't ask at once whether they mean it")
+	for k in 3:
+		pass_time(125.0)
+		is_true(h.room.ask_eye(["units"]) == "", "but later"); pass_time(1.0)
+		o.room.answer_eye(false); pass_time(1.0)
+	pass_time(125.0)
+	is_true("enough" in h.room.ask_eye(["units"]) and o.room.view().eye.in_match == "off", "three times at most")
 
 
 func test_eye_belongs_to_the_scenario() -> void:

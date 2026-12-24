@@ -20,6 +20,7 @@ var _box: Control
 var _on := false                     # the host is up there
 var _state := ""                     # what is asked or said: "", "asked", "offer", "waiting", "note"
 var _turn := 0
+var _agreed := false                 # this player has said yes, and the match has it
 
 
 func _ready() -> void:
@@ -44,6 +45,10 @@ func news(eye: Dictionary, is_host: bool) -> void:
 		if _state == "waiting" and eye.in_match != "asked":
 			_say(look.say("eye_sign.all_agree", {"key": key_name}) if eye.in_match == "on" else look.say("eye_sign.not_all"), look.GOOD if eye.in_match == "on" else look.WARN)
 		return
+	_agreed = eye.in_match == "on" and eye.mine == "yes"
+	if _state == "mine" and not _agreed:
+		_state = ""
+		_fill()
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
@@ -79,7 +84,7 @@ func _end_after(seconds: float) -> void:
 	_turn += 1
 	var mine := _turn
 	get_tree().create_timer(seconds * look.pace).timeout.connect(func() -> void:
-		if is_inside_tree() and mine == _turn and _state in ["note", "offer"]:
+		if is_inside_tree() and mine == _turn and _state in ["note", "offer", "mine"]:
 			_state = ""
 			_fill())
 
@@ -89,7 +94,7 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 		_root.remove_child(_box)
 		_box.queue_free()
 		_box = null
-	if _state != "offer" and _state != "note":
+	if not _state in ["offer", "note", "mine"]:
 		_turn += 1
 	high = 0.0
 	if _state == "" and not _on:
@@ -126,6 +131,9 @@ func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
 				all.add_child(look.gap(6))
 				all.add_child(look.paragraph(look.say("eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+			"mine":
+				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
+				_answers(all, [["eye_keep", look.say("eye_sign.keep", {"key": key_name}), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"offer":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]])
@@ -150,20 +158,33 @@ func _answers(into: Control, answers: Array) -> void:
 
 
 func _answer(message: Dictionary) -> void:
+	var before := _state
 	_state = ""
 	_fill()
+	if message.is_empty():
+		return
 	said.emit(message)
+	if before == "mine":
+		_agreed = false
+		_say(look.say("eye_sign.taken_back", {"host": host}), look.INK)
 
 
 func _input(event: InputEvent) -> void:
-	if not _state in ["asked", "offer"] or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != key_name:
+	if not _state in ["asked", "offer", "mine"] and not _agreed or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != key_name:
 		return
 	if get_parent().get("_pause") != null or get_parent().get("_options") != null:
 		return
 	if _state == "offer" and event.shift_pressed:
 		return
 	get_viewport().set_input_as_handled()
-	_answer({"m": "eye_ask"} if _state == "offer" else {"m": "eye_answer", "yes": not event.shift_pressed})
+	if not _state in ["asked", "offer", "mine"]:
+		_state = "mine"
+		_fill()
+		_end_after(STAY * 2.0)
+	elif _state == "mine":
+		_answer({"m": "eye_answer", "yes": false} if event.shift_pressed else {})
+	else:
+		_answer({"m": "eye_ask"} if _state == "offer" else {"m": "eye_answer", "yes": not event.shift_pressed})
 
 
 class Eye extends Control:

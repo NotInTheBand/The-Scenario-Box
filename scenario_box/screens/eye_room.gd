@@ -4,6 +4,7 @@ extends RefCounted
 
 var look: RefCounted
 var win: CanvasLayer                 # together.gd
+var key_name := "F7"                 # the key for Gods Eye View
 
 
 ## The host's part of the page.
@@ -82,7 +83,7 @@ func guest(box: Control, v: Dictionary) -> void:
 	var against: bool = sides.size() > 1 and side_of_host != ""
 	all.add_child(look.paragraph(look.say("together.eye.against", {"host": host_name, "side": side_of_host}) if against else look.say("together.eye.sees", {"host": host_name}), 6, 14, look.WARN if against else look.SOFT))
 	all.add_child(look.gap(6))
-	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word"), 6, 14, look.SOFT))
+	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
 	if not eye.holds:
 		all.add_child(look.gap(10))
 		var without: Button = look.chip(look.say("together.eye.ready_without"))

@@ -49,7 +49,7 @@ func now() -> Dictionary:
 		may = may.filter(func(p): return p in there.may)
 	elif not alone.call():
 		out.alone = false
-		out.why = "Gods Eye View needs the consent of everybody in this match."
+		out.why = "Gods Eye View needs a yes from everybody in this match, and without the lobby nobody can give or take it back."
 	if out.why == "" and may.is_empty():
 		out.why = "The maker of this scenario doesn't want Gods Eye View in it."
 	elif out.why == "":

@@ -8,6 +8,7 @@ signal changed
 signal said(message: Dictionary)      # to main.gd: "play_host", "play_guest", "heard", "gone"
 
 const RULES := "1"                    # version of the marks and messages in docs/sending.md
+const SETTLING := 6.0                 # seconds for the marks of somebody new to arrive
 const LOOK := 0.5                     # seconds between two looks at the lobby
 const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
@@ -55,6 +56,7 @@ var _age := 0.0                       # seconds in this lobby
 var _cast_is := []                    # the scenario that `cast` is about
 var _roles := []                      # its roles in words, for the window
 var _my_wish := ""                    # the last one, for the host and until Steam has it
+var _since := {}                      # Steam number -> _age when they came into the lobby
 var _eye_first := false               # the lobby was opened with Gods Eye View
 var _asked := ""                      # what the lobby asked about Gods Eye View at the last look
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
@@ -170,6 +172,7 @@ func _forget() -> void:
 	running = false
 	_reader = null
 	_people = {}
+	_since = {}
 	_numbers = {}
 	_greeted = {}
 	_their_mods = {}
@@ -238,6 +241,7 @@ func _look() -> void:
 	var now := {}
 	for p in lobby.people():
 		var id: int = p.id
+		_since.get_or_add(id, _age)
 		now[id] = {"name": parcels.shown(str(p.name), 40), "seat": p.seat, "box": _has_box(id), "version": parcels.shown(lobby.mark_of(id, "sbx").get_slice(":", 1), 20),
 			"state": _state_of(id), "ready": lobby.mark_of(id, "sbx_ready") == "1" and (eye.on().is_empty() or eye.answer_of(id) != ""), "mods": lobby.mark_of(id, "sbx_mods")}
 		if role == "host" and id != lobby.me():
@@ -246,6 +250,7 @@ func _look() -> void:
 		if not now.has(id):
 			line.leave(id)
 			giver.leave(id)
+			_since.erase(id)
 			_greeted.erase(id)
 			_their_mods.erase(id)
 			_mods_sent.erase(id)
@@ -649,12 +654,13 @@ func _going_in() -> Dictionary:
 	return out
 
 
-# Everybody who is in the battle. Whether somebody without the Box is in it isn't known, so they count.
+# Everybody who is in the battle. Whether somebody without the Box is in it isn't known, so they count. Whoever has only just
+# come into the lobby may have it: their marks take a moment, and nobody is through the loading that fast.
 func _in_it() -> Dictionary:
 	var out := {}
 	var here := in_battle()
 	for id in _people:
-		if id in here or id != lobby.me() and not _people[id].box and lobby.lets_in(id):
+		if id in here or id != lobby.me() and not _people[id].box and lobby.lets_in(id) and _age - _since[id] > SETTLING:
 			out[id] = _people[id].name
 	return out
 

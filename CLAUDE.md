@@ -45,7 +45,7 @@ godot --headless --no-header --path . --script dev/tests/story.gd [-- part of a 
 godot --headless --no-header --path . --script dev/tests/script.gd [-- part of a test's name]
 ```
 
-`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, and `dev/tests/manager.gd` for the files shared with our mod manager. `box.gd -- map <pack folder>` tells what is on a map.
+`dev/tests/library.gd` tests what the Scenarios page gets to see (also of damaged and huge packs), the player's progress and the copy of their war. `dev/tests/map.gd` does the same for maps, `dev/tests/manager.gd` for the files shared with our mod manager, and `dev/tests/settings.gd` for what the player can set. `box.gd -- map <pack folder>` tells what is on a map.
 
 Before pushing, run the tests with Godot 4.7, and check and dry-run every pack in the repository.
 
@@ -121,6 +121,9 @@ What to know before changing them:
 - The page remembers what was chosen in `_last` in `screens.gd`, also for "Open a lobby". `main.gd` looks for new packs when the window gets the focus back, but only while the page is in front.
 - In `page.gd` a row isn't an entry: the scenario played last has two rows, and search and filters leave some out. `_at` is the row, `_chosen` the place in `entries`, `_shown` leads from one to the other. `choose(i)` takes an entry and makes it visible.
 - `look.gd` holds colours, type and shapes. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- `settings.gd` holds everything a player can set, for all parts: a line in `KNOWN`, a row in `ROWS` in `options.gd`, and its words. `look.follow` takes over what concerns the look.
+- **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`.
+- The editor has a `look` of its own (`twin`), which doesn't follow the settings.
 - `signs.gd` puts names above people. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
 - `pause.gd` is the bar above the game's own pause menu, and what was said. `main.gd` asks in every frame whether that menu is open. The bar takes no focus, because the keys belong to the game's menu. Before `again` and `leave` `battle.gd` closes that menu, or it would stay on the screen.

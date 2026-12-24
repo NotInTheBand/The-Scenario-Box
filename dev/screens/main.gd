@@ -746,6 +746,12 @@ func _adding() -> void:
 	_check("and looked at with one key", said == [{m = "add_look", paths = ["C:/mods/ford-0.1.zip"]}])
 	var pack := {id = "ford", name = "The Ford", author = "Ann", version = "1.1", titles = ["The Ford", "The Way Back"], problems = [], newer_box = "", lacks = ["winter"], change = "newer",
 		had = {version = "1.0", author = "Ann", place = "added"}, news = [{version = "1.1", text = "A second mission, and more time for the first one."}]}
+	screens.show_add([], {}, true)
+	await _shot("18b-add-looking")
+	_check("a big one can be stopped with one key", _add_button("add.stop").has_focus() and _add_button("add.choose") == null)
+	await _key(KEY_ENTER)
+	_check("and then the sheet is gone", not screens.add_is_open() and screens.page_is_open())
+	screens.show_add([], {}, true)
 	screens.show_add([], {packs = [pack], wrong = []})
 	await _shot("19-add-update")
 	said.clear()

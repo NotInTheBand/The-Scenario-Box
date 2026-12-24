@@ -33,6 +33,11 @@ func setup(field_, types_, height_: Callable) -> void:
 	height = height_
 
 
+func begin() -> void:
+	_next = 0
+	_again = {}
+
+
 func missing() -> Array:
 	return field.missing(NEEDS, {}, [])
 
@@ -99,7 +104,6 @@ func _by_themselves(units: Array) -> Array:
 func put(places: Dictionary) -> void:
 	var on: Array = places.keys().filter(func(u): return is_instance_valid(u) and not u.is_queued_for_deletion() and not u.dead)
 	let_out(on.filter(func(u): return field.is_man(u) and is_instance_valid(u.carrier)))
-	var tools = field.tools()
 	var lent := []
 	for u in on:
 		if field.is_man(u):
@@ -114,9 +118,9 @@ func put(places: Dictionary) -> void:
 			u.stop()
 			u._speed = 0.0
 		u.set(&"velocity", Vector3.ZERO)
-		tools._set_pose(u, field.inside(places[u][0]), -deg_to_rad(places[u][1]))
+		field.stand(u, field.inside(places[u][0]), places[u][1])
 	# Out of walls, and off other vehicles.
-	tools._settle(on)
+	field.settle(on)
 	for brain in lent:
 		brain.take_body_back()
 	for u in on:

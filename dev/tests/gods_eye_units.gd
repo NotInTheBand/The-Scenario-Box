@@ -18,7 +18,7 @@ class Field:
 	const HULLS := {"tank": ["A", "B"], "truck": ["C", "C"]}
 	var all := []
 	var walls := []                  # places where nobody can stand
-	func everybody() -> Array: return all.filter(func(u): return not u.dead)
+	func on_field() -> Array: return all.filter(func(u): return not u.dead)
 	func there(units: Array) -> Array: return units
 	func is_man(u) -> bool: return u.is_man
 	func value(_file: String, _list: String, n: String) -> int: return {"A": 1, "B": 2, "C": 3}[n]
@@ -33,6 +33,7 @@ class Field:
 
 class Hand extends RefCounted:
 	static var moved := []
+	func begin() -> void: pass
 	func setup(_f, _t, _h) -> void: pass
 	func missing() -> Array: return []
 	func newest(n: String) -> String: return n
@@ -71,6 +72,7 @@ class Battle:
 	var _orders := {}
 	var _groups := {}
 	var _s := {}
+	func scenario() -> Dictionary: return _s
 	func _units(n: String) -> Array: return _groups[n].men + _groups[n].vehicles
 	func words(text): return "Old Guard" if text == "@guard" else text
 
@@ -158,7 +160,7 @@ func test_counting() -> void:
 
 
 func test_cards() -> void:
-	var cards: Array = units.cards()
+	var cards: Array = units.kinds()
 	same(cards.size(), mode.battle.words_list.units.size() + 2, "every unit and every own type")
 	for c in cards:
 		check(c.title != "" and c.off == "" and (c.men > 0 or c.vehicle), "a title and somebody in it: " + str(c))
@@ -194,7 +196,7 @@ func test_room() -> void:
 	var f: Dictionary = units.fits(["rifles"], "west", [10, 20])
 	check(f.ok and f.at == [15.0, 20.0] and f.note != "", "beside a wall, and it is said")
 	check(not units.fits(["rifles"], "west", [50, 50]).ok, "no room at all")
-	check(not units.act({"a": "put", "who": ["alpha"], "at": [50, 50]}).ok, "nobody is moved into a wall")
+	check(not units.act_put({"a": "put", "who": ["alpha"], "at": [50, 50]}).ok, "nobody is moved into a wall")
 
 
 func test_seen() -> void:
@@ -224,15 +226,14 @@ func test_who() -> void:
 	mode.battle._groups.alpha.men[0].dead = true
 	same(units.things(["alpha"]).size(), 2, "the dead aren't among them")
 	for a in ["put", "turn", "copy", "heal", "remove", "kill", "split", "join"]:
-		check(not units.act({"a": a, "who": ["nobody", "#77", "#x"], "at": [0, 0], "facing": 0}).ok, "%s without anybody" % a)
-	check(not units.act({"a": "dance", "who": ["alpha"]}).ok and not units.act({}).ok, "an action nobody knows")
+		check(not units.call("act_" + a, {"a": a, "who": ["nobody", "#77", "#x"], "at": [0, 0], "facing": 0}).ok, "%s without anybody" % a)
 
 
 func test_put_and_undo() -> void:
-	var a: Dictionary = units.act({"a": "put", "who": ["alpha"], "at": [100, 50]})
+	var a: Dictionary = units.act_put({"a": "put", "who": ["alpha"], "at": [100, 50]})
 	check(a.ok and units.things(["alpha"]).all(func(m): return m.position == Vector3(100, 0, 50)), "moved")
 	var undo = JSON.parse_string(JSON.stringify(a.undo))
-	check(units.act(undo[0]).ok, "taken back")
+	check(units.act_put(undo[0]).ok, "taken back")
 	same(units.things(["alpha"]).map(func(m): return m.position.x), [0.0, 2.0, 4.0], "each where he was")
 
 

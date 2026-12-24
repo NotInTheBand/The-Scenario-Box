@@ -456,7 +456,9 @@ func _hand_to(n: String, to: String, order := {}, seat := "") -> String:
 			return "Nobody plays on the side of \"%s\"." % _title(n)
 		if seat != "" and mode.battle.scenario().seats[seat].side != _side_of(n):
 			return "\"%s\" is on another side than this player." % _title(n)
-		if seat == "" and not now.players is bool and mode.battle.scenario().groups[n].get("seat", "") == "" or now.players is bool and not now.players:
+		# Said again if it was switched on during the battle: the checker knows only what is written and what stands in the steps.
+		var entry: Dictionary = mode.battle.scenario().groups[n]
+		if seat == "" and entry.get("seat", "") == "" and not entry.get("players") is bool or now.players is bool and not now.players:
 			steps.append({"may_lead": n, "on": true})
 	if now.owner != to or seat != "" and seat != mode.battle.seat_of(n):
 		steps.append({"owner": n, "to": to}.merged({"seat": seat} if seat != "" else {}))
@@ -562,6 +564,7 @@ func _side_to_ai(action: Dictionary) -> Dictionary:
 	_forget_hands(side)
 	var kept := 0
 	var taken := 0
+	var told := 0           # by the mission, on a side that people lead
 	for n in mode.battle.scenario().groups:
 		if _side_of(n) != side or _about(n).get("is") != "here":
 			continue
@@ -573,10 +576,16 @@ func _side_to_ai(action: Dictionary) -> Dictionary:
 			taken += 1
 		elif _take(n, kind):
 			taken += 1
-	if taken == 0 and kept == 0:
-		return {"ok": true, "made": [], "undo": undo, "text": "The AI leads %s. Nobody is there for it yet" % _side_title(side)}
-	return {"ok": true, "made": [], "undo": undo, "text": "The AI leads %s: %s%s" % [_side_title(side), _count(taken),
-		"" if kept == 0 else ". %s with your orders stay with you" % _count(kept)]}
+		elif _about(n).owner in ["story", "frozen"]:
+			told += 1
+	var text := "The AI leads %s" % _side_title(side)
+	if taken > 0 or kept + told == 0:
+		text += ": " + _count(taken) if taken > 0 else ". Nobody is there for it yet"
+	if kept > 0:
+		text += ". %s with your orders stay%s with you" % [_count(kept), "s" if kept == 1 else ""]
+	if told > 0:
+		text += ". %s go%s on with what the mission says" % [_count(told), "es" if told == 1 else ""]
+	return {"ok": true, "made": [], "undo": undo, "text": text}
 
 
 func _forget_hands(side: String) -> void:

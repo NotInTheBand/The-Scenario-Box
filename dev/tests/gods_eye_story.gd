@@ -255,6 +255,23 @@ func test_steering() -> void:
 	check(why.size() == 1 and not why[0].met, str(why))
 
 
+func test_turned_off_in_the_countdown() -> void:
+	var o := begun()
+	var n: String = act(o, {"a": "trigger", "event": {"when": {"after": "0:00"}, "do": [{"wait": "0:04"}, {"card": "Late"}, {"wait": "0:04"}, {"card": "Later"}]}}).made[0]
+	o[1].run(1)
+	same(o[0].events()[n].state, "running", "it counts down")
+	var did := act(o, {"a": "listen", "event": n, "on": false})
+	same([did.ok, did.undo], [true, [{"a": "listen", "event": n, "on": true}]], "off")
+	o[1].run(6)
+	same([o[1].of("card").filter(func(m): return m.text == "Late").size(), o[0].events()[n].state], [0, "off"], "nothing comes")
+	act(o, {"a": "listen", "event": n, "on": true})
+	o[1].run(5)
+	same(o[1].of("card").filter(func(m): return m.text == "Late").size(), 1, "on again it begins anew")
+	act(o, {"a": "listen", "event": n, "on": false})
+	o[1].run(5)
+	same(o[1].of("card").filter(func(m): return m.text == "Later").size(), 1, "what has begun goes on")
+
+
 func test_a_new_battle_starts_clean() -> void:
 	var o := begun()
 	o[0].add("groups", "eye_1", group())

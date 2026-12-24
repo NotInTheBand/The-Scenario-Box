@@ -223,6 +223,48 @@ func test_during_a_battle() -> void:
 	print("  late: %d KB in %.1f s, %.0f KB/s, most waiting %d KB" % [parcel_gd.bytes_of(p, false) / 1024, took, kbs, most_waiting / 1024])
 
 
+signal checked_now(outcome: String)
+
+## A check takes as long as it needs (format/check_job.gd), and the line goes on meanwhile.
+func test_check_takes_a_while() -> void:
+	var r = open_pack(big_pack(4, 100))
+	var p: Dictionary = parcel_gd.list_of(r, "bridge")
+	var given_up := [0]
+	var slow := func(_folder, _scenario, _absent) -> String: return await checked_now
+	var g = giver(p, r); var t = taker()
+	t.check = slow
+	t.stop_check = func() -> void: given_up[0] += 1
+	g.offer(2); run(g, {2: t}, 1.0); t.yes()
+	run(g, {2: t}, 10.0)
+	is_true(t.state == "checking" and t.folder == "" and not DirAccess.dir_exists_absolute(t._kept()), "nothing is used before the check is done: " + t.state)
+	is_true(t._early.size() > 0 and t._early_bytes <= t.MOST_EARLY, "voices that come meanwhile wait: %d bytes" % t._early_bytes)
+	checked_now.emit("")
+	run(g, {2: t}, 10.0)
+	is_true(t.state == "ready" and not t.media_missing and t._early.is_empty() and t._tries == 0, "then all of them are taken, and none is asked for twice")
+	# The player doesn't want to wait.
+	t = taker(3); t.check = slow
+	g.offer(3); run(g, {3: t}, 1.0); t.yes(); run(g, {3: t}, 10.0)
+	t.stop_check = func() -> void: given_up[0] += 1
+	var before: int = given_up[0]
+	is_true(t.state == "checking", "checks again: " + t.state)
+	t.no()
+	is_true(t.state == "no" and given_up[0] == before + 1, "the player can stop it")
+	checked_now.emit("")
+	is_true(t.state == "no" and t.folder == "" and not DirAccess.dir_exists_absolute(t._kept()), "and an answer that comes late changes nothing")
+	# The host picks another scenario, or the player leaves.
+	t = taker(4); t.check = slow
+	g.offer(4); run(g, {4: t}, 1.0); t.yes(); run(g, {4: t}, 10.0)
+	is_true(t.state == "checking", "and again: " + t.state)
+	t.leave()
+	checked_now.emit("")
+	is_true(t.state == "" and t.folder == "", "nor after the player left")
+	# One that fails is thrown away.
+	t = taker(5); t.check = slow
+	g.offer(5); run(g, {5: t}, 1.0); t.yes(); run(g, {5: t}, 10.0)
+	checked_now.emit("pack.json: wrong")
+	is_true(t.state == "refused" and t.folder == "" and not DirAccess.dir_exists_absolute(t._incoming()), "one with mistakes is refused and deleted")
+
+
 func test_five_players() -> void:
 	var r = open_pack(big_pack(10, 200))
 	var p: Dictionary = parcel_gd.list_of(r, "bridge")

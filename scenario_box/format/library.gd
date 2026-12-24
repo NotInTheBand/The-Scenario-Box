@@ -2,8 +2,10 @@ extends RefCounted
 ## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
 
 const MOST_MOD := 65536             # bytes of a mod.json
+const NOT_CHECKED := "It hasn't been checked yet, so nothing of it is used."
 const LEVELS := ["easy", "normal", "hard"]
 const PROGRESS := "user://scenario_box/progress.json"
+const MOST_KEPT := 4 * 1024 * 1024      # bytes of the .json files of all packs that are kept open after their check. In memory they take many times that
 
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
@@ -13,25 +15,236 @@ var progress_file := PROGRESS
 
 var saves: RefCounted            # saves.gd, for the battles saved in the middle
 var campaign_file := "user://scenario_box/campaigns.json"
+var patience := 200               # milliseconds that `entries` waits for checks, so that usual packs are there at once
 
 var _progress := {}
 var _progress_is := "none"        # how the file was when it was read, see `own` in writer.gd
 var _campaign: RefCounted
+# folder -> what is known about the pack in it: {print, fresh, told, size, absent, is, first, used, job, entries}.
+# "is": "waits", "now", "stopped" by the player, or "done". Only then anything of the pack may be used.
+var _known := {}
+var _ending := []                 # checks that were given up, and packs that were closed: they end by themselves
+var _rests := true                # nobody looks at the list
+var _installed := []              # what `entries` was told last
 
 
 ## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
 ## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. For one that the
 ## player added in the game "added" ({"before"}, see share/shelf.gd). `installed`: ids of the mods that run.
-func entries(folders: Array, installed: Array) -> Array:
+## A pack that isn't checked yet has one entry with "checking" ("now", "waits" or "stopped") and a problem, so that nothing of it can be
+## played. `tick` says when there is news, and then this is asked again.
+## `wait`: whether it may take up to `patience`, for a list that is shown for the first time.
+func entries(folders: Array, installed: Array, wait := true) -> Array:
+	_installed = installed
 	_read_progress()
+	_rests = false
+	var there := folders.filter(func(place): return FileAccess.file_exists(place.folder.path_join("pack.json")))
+	var folders_now := there.map(func(place): return place.folder)
+	for folder in _known.keys():
+		if not folder in folders_now and not _known[folder].first:
+			_give_up(_known[folder])
+			_known.erase(folder)
+	for place in there:
+		_look_at(place)
+	var until := Time.get_ticks_msec() + patience
+	while wait and _is_busy() and Time.get_ticks_msec() < until:
+		if not tick():
+			OS.delay_msec(1)
 	var out := []
-	for place in folders:
-		if FileAccess.file_exists(place.folder.path_join("pack.json")):
-			out.append_array(_pack(place, installed))
+	for place in there:
+		out.append_array(_pack(place, installed))
+	_close_some()
 	return out
 
 
+## Goes on with the checks, one after the other and small packs first. To be called in every frame. True if one is done.
+func tick() -> bool:
+	_ending = _ending.filter(func(job): return not job.is_done())
+	var news := false
+	var busy := false
+	var next = null
+	for folder in _known:
+		var k: Dictionary = _known[folder]
+		if k.is == "now" and k.job.is_done():
+			k.is = "done"
+			_speak(k.job.reader)
+			news = true
+		busy = busy or k.is == "now"
+		if k.is == "waits" and (not _rests or k.first) and (next == null or [not k.first, k.size] < [not _known[next].first, _known[next].size]):
+			next = folder
+	# What the player waits for doesn't stand behind a stranger's huge pack.
+	if next != null and (not busy or _known[next].first and not _known.values().any(func(k): return k.is == "now" and k.first)):
+		_known[next].is = "now"
+		_known[next].job = load_part.call("format/check_job.gd").new()
+		_known[next].job.begin(next, _known[next].absent, words_list, load_part)
+	return news
+
+
+## The finished check of a pack (check_job.gd), if its files are still the same, or null. `place` as in `entries`.
+func checked(place: Dictionary) -> RefCounted:
+	if not _known.has(place.folder):
+		return null
+	var k: Dictionary = _look_at(place)
+	k.used = Time.get_ticks_msec()
+	if k.is == "done" and k.job != null:
+		k.first = false          # whoever waited for it has it now
+		return k.job
+	return null
+
+
+## Checks this pack before all others. The answer comes from `checked`.
+func want(place: Dictionary) -> void:
+	var k: Dictionary = _look_at(place)
+	k.first = true
+	if k.is == "stopped" or k.is == "done" and k.job == null:
+		k.is = "waits"
+	tick()
+
+
+## The player doesn't want to wait for this pack. It stays unchecked until `want`, or until its files change.
+func skip(folder: String) -> void:
+	if _known.has(folder) and _known[folder].is in ["now", "waits"]:
+		_give_up(_known[folder])
+		_known[folder].is = "stopped"
+		_known[folder].first = false
+
+
+## Nobody looks at the list any more, so the checks don't take anything away from a battle. `entries` goes on with them.
+## A pack that somebody asked for with `want` is still checked, unless `all`.
+func rest(all := false) -> void:
+	if all:
+		for k in _known.values():
+			_rests = _rests and not k.first
+			k.first = false
+	if _rests:
+		return
+	_rests = true
+	for k in _known.values():
+		if k.is == "now" and not k.first:
+			_give_up(k)
+			k.is = "waits"
+
+
+func _is_busy() -> bool:
+	return _known.values().any(func(k): return k.is == "now" or k.is == "waits")
+
+
+func _give_up(k: Dictionary) -> void:
+	if k.job != null:
+		k.job.stop()
+		_ending.append(k.job)
+		k.job = null
+
+
+# What is known about a pack. All of it is forgotten once a file in it has changed.
+func _look_at(place: Dictionary) -> Dictionary:
+	var absent: Array = place.get("absent", [])
+	var size := [0]
+	var files := []
+	_files_in(place.folder, 0, files, size)
+	var print_ := hash([files, absent])
+	var k: Dictionary = _known.get(place.folder, {})
+	if k.is_empty() or k.print != print_ or not _is_same_inside(k):
+		if not k.is_empty():
+			_give_up(k)
+		k = {"print": print_, "told": 0, "fresh": _just_written(files), "size": size[0], "absent": absent, "is": "waits", "first": k.get("first", false), "used": 0, "job": null, "entries": null}
+		_known[place.folder] = k
+	# In which language its entries are and which mods they lack. A pack that was closed has to be read again for that.
+	var told := hash([language, _installed, _translated(place.folder)])
+	if k.told != told:
+		k.told = told
+		if k.is == "done" and k.job != null:
+			if k.job.good:
+				_speak(k.job.reader)
+		elif k.is == "done":
+			k.is = "waits"
+	return k
+
+
+# The time of a file counts whole seconds. One that was written just now may be written once more without a trace, so for those
+# what is in them counts as well, until they are older than that: {files, sum, until}, or {}.
+func _just_written(files: Array) -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	var fresh := files.filter(func(f): return f.size() == 3 and absi(f[2] - now) <= 2 and f[0].get_extension() == "json").map(func(f): return f[0])
+	return {"files": fresh, "sum": _sum_of(fresh), "until": now + 4} if not fresh.is_empty() else {}
+
+
+func _is_same_inside(k: Dictionary) -> bool:
+	if k.fresh.is_empty():
+		return true
+	if _sum_of(k.fresh.files) != k.fresh.sum:
+		return false
+	if Time.get_unix_time_from_system() > k.fresh.until:
+		k.fresh = {}
+	return true
+
+
+static func _sum_of(files: Array) -> int:
+	return hash(files.map(func(path): return FileAccess.get_md5(path)))
+
+
+# When the player's own translations of a pack were written.
+func _translated(folder: String) -> Array:
+	if translations == null:
+		return []
+	return [language.get_slice("_", 0), language].map(func(code: String) -> int:
+		var path: String = translations.own.path_join(id_of(folder)).path_join(code + ".json")
+		return FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0)
+
+
+## Forgets a pack whose folder is about to be moved or deleted, and waits until its check has let go of the files: Windows doesn't move
+## a folder while a file in it is open. A check that was stopped ends within moments.
+func let_go_of(folder: String) -> void:
+	if _known.has(folder):
+		_give_up(_known[folder])
+		_known.erase(folder)
+	var until := Time.get_ticks_msec() + 1000
+	for job in _ending:
+		while job.folder == folder and not job.is_done() and Time.get_ticks_msec() < until:
+			OS.delay_msec(1)
+
+
+# Name, size and time of every file, never what is in them. The same limits as in reader.gd.
+func _files_in(folder: String, deep: int, into: Array, size: Array) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	dir.include_hidden = true
+	for n in dir.get_files():
+		if into.size() > 2000:
+			return
+		var path := folder.path_join(n)
+		if dir.is_link(n):
+			into.append([path, "link"])
+			continue
+		var bytes := FileAccess.get_size(path)
+		into.append([path, bytes, FileAccess.get_modified_time(path)])
+		if n.get_extension() == "json":
+			size[0] += bytes
+	for n in dir.get_directories():
+		if into.size() > 2000:
+			return
+		into.append([folder.path_join(n), "folder"])
+		if deep < 6 and not dir.is_link(n):
+			_files_in(folder.path_join(n), deep + 1, into, size)
+
+
+# Closes the packs that were used longest ago, but none that somebody waits for. Their entries stay, and a start checks them anew.
+func _close_some() -> void:
+	var open := _known.values().filter(func(k): return k.job != null and k.is == "done" and not k.first)
+	open.sort_custom(func(a, b): return a.used > b.used)
+	var sum := 0
+	for i in open.size():
+		sum += open[i].size
+		if sum > MOST_KEPT and i > 0 and open[i].entries != null:
+			_give_up(open[i])
+
+
+## A pack for its texts and pictures. One that is checked already is taken as it is.
 func reader_for(folder: String, absent := []) -> RefCounted:
+	var job := checked({"folder": folder, "absent": absent})
+	if job != null and job.good:
+		return job.reader
 	var reader = load_part.call("format/reader.gd").new()
 	reader.words_list = words_list
 	reader.absent = absent
@@ -131,15 +344,29 @@ func _change(id: String, scenario: String, how: Callable) -> bool:
 
 
 func _pack(place: Dictionary, installed: Array) -> Array:
-	var reader = load_part.call("format/reader.gd").new()
-	reader.words_list = words_list
-	var checker = load_part.call("format/checker.gd").new()
-	reader.absent = place.get("absent", [])
-	if not reader.open(place.folder):
+	var k: Dictionary = _known[place.folder]
+	if k.is == "done" and k.job != null:
+		k.entries = _made_of(place, installed, k.job)
+	if k.entries == null:
+		return [_broken(place, [], "").merged({"checking": k.is, "problems": [NOT_CHECKED]}, true)]
+	# The screens write into theirs why something didn't start.
+	for e in k.entries:
+		_where_from(e, place)
+		# A pack that was closed: the battle in it may have been saved or deleted since.
+		if k.is == "done" and saves != null and e.scenario != "":
+			var note: Dictionary = saves.about(id_of(place.folder), e.scenario)
+			if note.is_empty():
+				e.erase("saved")
+			elif note.clock != e.get("saved", {}).get("time"):
+				k.is = "waits"
+	return k.entries.map(func(e): return e.duplicate() if k.is == "done" else e.merged({"checking": k.is, "problems": [NOT_CHECKED]}, true))
+
+
+func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
+	var reader = job.reader
+	var checker = job.checker
+	if not job.good:
 		return [_broken(place, reader.found)]
-	_speak(reader)
-	checker.setup(reader, load_part)
-	checker.check()
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
 	var needs: Array = _shelf().card(place.folder).needs
 	var newer: String = load_part.call("share/versions.gd").newer_box(reader)
@@ -314,6 +541,7 @@ static func mod_in(folder: String) -> Dictionary:
 ## Lets a reader speak the player's language, as far as its pack does.
 func _speak(reader) -> bool:
 	reader.extra = {}
+	reader.language = reader.main_language()                     # it may have spoken another one before
 	for code in [language.get_slice("_", 0), language]:          # the closer one last, so that it counts
 		if code in reader.texts:
 			reader.language = code

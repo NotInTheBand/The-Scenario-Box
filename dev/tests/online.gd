@@ -958,6 +958,16 @@ func test_story_with_points() -> void:
 			is_true(not s.clean({"m": kind, "at": at}).has("at"), "no such point: %s" % [at])
 
 
+# A guest hears the same, from files of their own. Only names go over the line.
+func test_story_with_sound() -> void:
+	var s = a_story()
+	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	for x in [7, ["a"], {"a": 1}, null]:
+		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
+	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")
+
+
 func test_story_seats() -> void:
 	var engine := []; var h = a_story(); var seats := {2: "right", 3: "left"}
 	h.seat_of = func(id): return seats[id]

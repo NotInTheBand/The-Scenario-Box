@@ -600,6 +600,8 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)])
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
+		"music":
+			_tell("MUSIC%s  %s" % [_for_whom(m), m.music if m.music != "" else "none"])
 		"look":
 			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)])
 		"trouble":

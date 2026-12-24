@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## The briefing: what is known before the battle begins. The battlefield stands ready behind it and waits.
 ##
-## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot}],
+## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
+##   (`picture` a Texture2D or null, `voice` a sound or null),
 ##   goals: [{text, optional}], troops: how the groups of this player are called, one text
 
 signal begun
@@ -9,11 +10,16 @@ signal left
 
 var look: RefCounted
 var plan_script: GDScript
+var portrait_script: GDScript
+var sound: Node
 var briefing := {}
 
 var _go: Button
 var _scroll: ScrollContainer
 var _done := false
+var _rows := []                      # the row of each line
+var _heard := -1                     # the line whose recording plays
+var _listen: Button
 
 
 func _ready() -> void:
@@ -59,7 +65,8 @@ func _ready() -> void:
 	var lines: Array = briefing.get("lines", [])
 	var numbered := lines.any(func(line: Dictionary) -> bool: return line.spot > 0)
 	for i in lines.size():
-		told.add_child(_line(lines[i], numbered, i > 0 and lines[i].name == lines[i - 1].name))
+		_rows.append(_line(lines[i], numbered, i > 0 and lines[i].name == lines[i - 1].name))
+		told.add_child(_rows[i])
 	var goals: Array = briefing.get("goals", [])
 	if not goals.is_empty():
 		_head(told, "briefing.goals")
@@ -87,11 +94,51 @@ func _ready() -> void:
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
+		_listen = look.button("")
+		_listen.pressed.connect(func() -> void:
+			if _heard < 0:
+				_listen_from(0)
+			else:
+				_stop())
+		foot.add_child(_listen)
+		_listen_from(0)
 	_go = look.button(look.say("briefing.begin"), true)
 	_go.custom_minimum_size.x = 190
 	_go.pressed.connect(_end.bind(begun))
 	foot.add_child(_go)
 	_go.grab_focus.call_deferred()
+
+
+## A recording is over: the next one, until none is left.
+func go_on() -> void:
+	if _heard >= 0:
+		_listen_from(_heard + 1)
+
+
+# Everything is there to be read at once. The voices go through it one after the other, and the line that is heard is marked.
+func _listen_from(first: int) -> void:
+	var lines: Array = briefing.get("lines", [])
+	_heard = -1
+	for i in range(first, lines.size()):
+		if sound.say_line(lines[i].get("voice"), lines[i].get("by", "near"), 0.0, false):
+			_heard = i
+			break
+	_show_heard()
+
+
+func _stop() -> void:
+	sound.stop_line()
+	_heard = -1
+	_show_heard()
+
+
+func _show_heard() -> void:
+	_listen.text = look.say("briefing.stop" if _heard >= 0 else "briefing.listen")
+	for i in _rows.size():
+		_rows[i].get_meta("text").add_theme_color_override("font_color", look.GOLD if i == _heard else look.INK)
+	if _heard > 0:
+		_scroll.ensure_control_visible.call_deferred(_rows[_heard])
 
 
 func _head(into: Control, key: String) -> void:
@@ -110,9 +157,20 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		row.add_child(number)
 	var both: VBoxContainer = look.column(1)
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A face only where the maker gave one: drawn figures would only take room away from the text here.
+	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null):
+		var face: Control = portrait_script.new() if not goes_on else Control.new()
+		if not goes_on:
+			face.look = look
+			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio"}
+		face.custom_minimum_size = Vector2(52, 62 if not goes_on else 0)
+		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(face)
 	if line.name != "" and not goes_on:
 		both.add_child(look.label(line.name, 13, line.colour, 640))
-	both.add_child(look.paragraph(line.text, 40, 16))
+	var words: Label = look.paragraph(line.text, 40, 16)
+	both.add_child(words)
+	row.set_meta("text", words)
 	row.add_child(both)
 	return row
 

@@ -591,7 +591,8 @@ These hold named entries, each with:
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text`, `side` |
+| `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
+| `music` | `file`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 <!-- with: skill -->
@@ -607,6 +608,14 @@ These hold named entries, each with:
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
 - `heard_by` is a side or a seat. Without it, a goal is for its side and a talk for everybody.
+
+## Sound and faces
+
+You can't record anything, so only name files that the maker has. Every text has to work without sound.
+
+- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Faces:** `"picture": "media/riker.png"` for a person.
+- **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 
 ## Roles
 

@@ -138,18 +138,20 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | --- | --- | --- |
 | `stage` | `stage` | A new stage began |
 | `card` | `text`, `sub`, `seconds` | Title across the screen |
-| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
+| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look`, `voice` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
 | `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
 | `goal` | `goal`, `state`: `"open"`, `"done"`, `"failed"`; `text`, `optional`, `have`, `need`, `unit` | A goal appeared or changed. Goals are listed in the order of the scenario file. `unit` is `"seconds"` for a time and left out for a count. `have` and `need` only where there is something to count, at most once a second |
+| `music` | `music` (a name from the part `music`, or `""` for silence), `fade` in seconds | Plays in place of what played before |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words on the map |
 | `look` | `place` (or a point: `at` with `radius`), `text` | Marker, and a key to look there. The camera stays with the player |
 | `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
 | `trouble` | `text`, `event` | The engine stopped events, for example because of an endless loop. The battle goes on |
 
 - **How it ended for each side:** `results` has every side that people lead: `{"west": "won", "east": "lost"}`. With one such side it says the same as `result`. With two, look only at `results`: both can be `"lost"`, then nobody has won. The endings `won` and `lost` then come without title and text, because each screen looks up those of its own side.
-- **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone.
+- **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone. Each screen looks for the file itself: whoever doesn't have it reads the text. Who comes in the middle of a line has fewer `seconds` left and hears the rest. A recording waits while the clock of the battle stands still.
+- **Music for the briefing and the endings** isn't a message: the screens find it in the scenario (`for`). For the battle the engine sends it.
 - **The clock:** the game layer calls `screens.tick(battle_time)` in every step of the battle, also when there is nothing to show. In a pause it doesn't, so countdowns hold still.
 - **Words:** the reader has `words("@bridge.title")` for the pack that is open.
 - **Where is it?** Screens ask the game layer on their own computer: `where("place", "ridge")`, also `"group"` or `"person"`. The answer is `[x, y, z]` or `null`.

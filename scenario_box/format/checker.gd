@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "music"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -20,7 +20,8 @@ const PARTS := {
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
-	"endings": ["result", "title", "text", "side"],
+	"endings": ["result", "title", "text", "side", "voice"],
+	"music": ["file", "loudness", "once", "for"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -43,6 +44,7 @@ var found: Array:
 	get: return r.found
 
 var _maps                   # map_check.gd
+var _media                  # media.gd
 var _map_data               # map_data.gd
 var _pieces                 # pieces.gd
 var _time := RegEx.create_from_string(TIME)
@@ -76,6 +78,7 @@ var _seen := {}             # what events do: "send:column", "ended:won" ...
 func setup(reader, load_part: Callable) -> void:
 	r = reader
 	w = reader.words_list
+	_media = load_part.call("format/media.gd")
 	_maps = load_part.call("format/map_check.gd").new()
 	_map_data = load_part.call("format/map_data.gd").new()
 	_map_data.setup(w)
@@ -306,7 +309,7 @@ func _scenario(n: String) -> void:
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
-	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps"].map(_too_many).has(true):
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music"].map(_too_many).has(true):
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
@@ -349,6 +352,7 @@ func _scenario(n: String) -> void:
 	_groups()
 	_on_the_field()
 	_briefing()
+	_music()
 	_can_end()
 
 
@@ -686,6 +690,10 @@ func _endings() -> void:
 		for key in ["title", "text"]:
 			if e.has(key):
 				_text("%s.%s" % [at, key], e[key])
+		if e.has("voice"):
+			_voice(at + ".voice", e.voice)
+			if not e.has("text"):
+				_say("warning", at, "Somebody speaks here, but there is no \"text\" to read for those who play without sound.")
 	if _s.has("ends_by"):
 		_known("ends_by", _s.ends_by, {"goals": 1, "events": 1}, "way to end")
 	if _s.has("wiped_out"):
@@ -1051,11 +1059,55 @@ func _line(at: String, line) -> void:
 		_known(at + ".by", line.by, _as_set(HOW), "way to speak")
 	if line.has("look"):
 		_known(at + ".look", line.look, _part("places"), "place")
-	if line.has("voice") and not line.voice in r.absent:
-		if not r.has_file(line.voice, "ogg"):
-			_say("error", at + ".voice", "There is no sound file %s in this pack." % JSON.stringify(line.voice).left(80))
-		elif r.ogg_seconds(line.voice) <= 0.0:
-			_say("error", at + ".voice", "This isn't an Ogg Vorbis sound.")
+	if line.has("voice"):
+		_voice(at + ".voice", line.voice)
+
+
+## A recording of somebody who speaks. The line stays as long as it lasts, so it can't be endless.
+func _voice(at: String, file) -> void:
+	_sound(at, file)
+	var most: int = r.limit("voice_seconds", 180)
+	if file is String and r.ogg_seconds(file) > most:
+		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.ogg_seconds(file), most])
+
+
+func _sound(at: String, file) -> void:
+	if file in r.absent:
+		return
+	if not r.has_file(file, "ogg"):
+		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
+	elif r.ogg_seconds(file) <= 0.0:
+		_say("error", at, "This isn't an Ogg Vorbis sound.")
+	elif r.with_pieces:
+		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
+		var why: String = _media.why_no_sound(r.bytes(file))
+		if why != "":
+			_say("error", at, why)
+
+
+func _music() -> void:
+	var all := _part("music")
+	var moments := {}
+	for n in all:
+		var at := "music.%s" % n
+		var e := _entry(all, n)
+		if n == "none":
+			_say("error", at, "\"none\" means silence. Give this another name.")
+		_sound(at + ".file", e.get("file"))
+		var about: Dictionary = w.parts.music.fields
+		if e.has("loudness") and (not _is_number(e.loudness) or e.loudness < about.loudness.least or e.loudness > about.loudness.most):
+			_say("error", at + ".loudness", "This is a number from %d to %d." % [about.loudness.least, about.loudness.most])
+		if e.has("once"):
+			_yes_no(at + ".once", e.once)
+		for moment in (e["for"] if e.get("for") is Array else [e["for"]]) if e.has("for") else []:
+			if not _known(at + ".for", moment, _both_of({"briefing": 1, "battle": 1, "won": 1, "lost": 1}, _part("endings")), "moment"):
+				continue
+			if moments.has(moment):
+				_say("warning", at + ".for", "\"%s\" already plays then, so this isn't heard." % moments[moment])
+			else:
+				moments[moment] = n
+		if not e.has("for") and not _seen.has("music:" + n):
+			_say("warning", at, "Nothing ever plays this music.")
 
 
 func _briefing() -> void:
@@ -1842,6 +1894,8 @@ func _kind(at: String, kind: String, value) -> void:
 			_known(at, value, _all_values(), "value")
 		"ending":
 			_known(at, value, _both_of({"won": 1, "lost": 1}, _part("endings")), "ending")
+		"music":
+			_known(at, value, _both_of({"none": 1}, _part("music")), "music")
 		"stage":
 			_known(at, value, _as_set(_s.stages if _s.get("stages") is Array else []), "stage")
 		"person":

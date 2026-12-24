@@ -28,6 +28,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 1. **Play** checks the scenario. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 2. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 3. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
+   - If it has recordings, they start with it, one after the other, and the line being read is marked. A button stops them and reads them again. **Begin** never waits for them.
 4. The line goes with the first message of the story, or once the battle has run for a second.
 5. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
@@ -40,10 +41,11 @@ Without a briefing of its own a scenario starts straight away. With others the b
 3. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
 4. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
 5. The game's own menu still leads to the main menu.
+6. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always.
 
 ## 4. The end
 
-1. Won or lost, the text of the ending, goals, time and losses.
+1. Won or lost, the text of the ending, goals, time and losses. The ending can be read aloud and have music, both until this screen is left.
 2. Alone: Scenarios, Play again, Main menu. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 

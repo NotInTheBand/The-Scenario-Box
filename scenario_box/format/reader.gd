@@ -8,7 +8,7 @@ const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_OGG := 20 * 1024 * 1024
 const MOST_PNG := 8 * 1024 * 1024
-const MOST_PIXELS := 4096
+const MOST_PIXELS := 2048
 
 var words_list := {}                # words.json
 var folder := ""

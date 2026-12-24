@@ -598,6 +598,7 @@ func _lay_gun_nest(b: Dictionary, entry: Dictionary) -> void:
 	if made.is_empty():
 		return _refuse(b, NO_GUN)
 	b.nests = made
+	b.cell = c
 	b.lift = _take_nest
 
 
@@ -610,6 +611,9 @@ func _take_nest(b: Dictionary) -> bool:
 		var c = t.nests.find_key(n)
 		if c == null or not t.remove_nest(c):
 			n.queue_free()
+	# The gun may be gone already, as after starting again. Its square has to be free, or no new one fits there.
+	if t.nests.has(b.cell) and not is_instance_valid(t.nests[b.cell]):
+		t.remove_nest(b.cell)
 	return true
 
 

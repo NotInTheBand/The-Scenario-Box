@@ -22,6 +22,8 @@ var look: RefCounted
 var settings: RefCounted
 
 var _middle: MarginContainer
+var _scroll: ScrollContainer
+var _list: VBoxContainer
 var _rows := []                   # for each row its buttons
 var _close: Button
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		_middle.add_theme_constant_override("margin_" + side, 40)
 	add_child(_middle)
+	get_viewport().size_changed.connect(_fit)
 	fill()
 
 
@@ -52,9 +55,15 @@ func fill(at := "") -> void:
 	var all: VBoxContainer = look.column(18)
 	pane.add_child(all)
 	all.add_child(look.label(look.say("options.title"), 28, look.INK, 700))
+	# At large text the rows can need more than the window has. Then they scroll, and title and buttons stay.
+	_scroll = look.scroll()
+	all.add_child(_scroll)
+	_list = look.column(18)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_list)
 	for row in ROWS:
 		if not row.get("hidden", false):
-			all.add_child(_row(row))
+			_list.add_child(_row(row))
 	var foot: HBoxContainer = look.row(24)
 	all.add_child(foot)
 	_close = look.button(look.say("options.close"), true)
@@ -69,6 +78,16 @@ func fill(at := "") -> void:
 		if _rows[i][0].get_meta("key") == at:
 			first = i
 	_go_to.call_deferred(first)
+	_fit.call_deferred()
+
+
+# As high as the rows are, or as the window allows.
+func _fit() -> void:
+	if not is_inside_tree() or not is_instance_valid(_scroll):
+		return
+	var pane: Control = _middle.get_child(0)
+	var rest := pane.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, maxf(get_viewport().get_visible_rect().size.y - 80.0 - rest, 120.0))
 
 
 func _row(row: Dictionary) -> Control:
@@ -79,7 +98,8 @@ func _row(row: Dictionary) -> Control:
 	words.add_child(look.paragraph(look.say("options." + row.key), 2, 17, look.INK, 600))
 	words.add_child(look.paragraph(look.say("options.%s.about" % row.key), 4, 14, look.SOFT))
 	both.add_child(words)
-	var values: HBoxContainer = look.row(6)
+	var values: HFlowContainer = look.flow()
+	values.custom_minimum_size.x = look.px(340)
 	values.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	both.add_child(values)
 	var buttons := []

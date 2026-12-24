@@ -59,6 +59,7 @@ var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
+var _look_at_triggers := 0.0
 var _ticked := 0.0
 var _next_look := 0.0
 var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
@@ -133,6 +134,18 @@ func _battle_ticked(time: float) -> void:
 		if units != null and not off.has("units"):
 			units.tick()
 		_look_for_a_no(passed)
+	if story != null and passed > 0.0 and _time_for_triggers(time):
+		var went: Dictionary = story.went_off(not is_inside())
+		if not went.is_empty():
+			told.emit({"m": "note", "who": went.who, "text": went.text, "good": true})
+
+
+# Twice a second is soon enough to say that something went off.
+func _time_for_triggers(time: float) -> bool:
+	if time < _look_at_triggers and time > _look_at_triggers - 1.0:
+		return false
+	_look_at_triggers = time + 0.5
+	return not off.has("story")
 
 
 # Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because

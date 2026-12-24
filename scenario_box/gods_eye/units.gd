@@ -944,9 +944,12 @@ func _lost(n: String) -> Dictionary:
 	var fell := maxi(0, g.men_at_start - battle._count(here))
 	out.men = out.men.slice(0, fell)
 	out.vehicles = out.vehicles.slice(0, maxi(0, g.vehicles_at_start - _hulls(here)))
-	if battle.scenario().groups[n].get("units", []).is_empty():        # they were there before us, so nobody knows who fell
+	if battle.scenario().groups[n].get("units", []).is_empty():        # they were there before us, so nobody wrote down more than their kinds
+		var gone: Array = g.get("kinds", []).duplicate()
+		for kind in kinds:
+			gone.erase(kind[0])
 		for i in fell:
-			out.men.append({"kind": field.MEN.rifles[0], "type": "", "squad": 0})
+			out.men.append({"kind": gone[i] if i < gone.size() else field.MEN.rifles[0], "type": "", "squad": 0})
 	for i in out.men.size() + out.vehicles.size():
 		var one: Dictionary = out.men[i] if i < out.men.size() else out.vehicles[i - out.men.size()]
 		var at: Vector3 = field.open_near(middle + Vector3.FORWARD.rotated(Vector3.UP, i * 2.4) * (4.0 + i * 0.4), 4.0 if i >= out.men.size() else 0.0)

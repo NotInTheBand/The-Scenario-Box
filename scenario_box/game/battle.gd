@@ -781,6 +781,8 @@ func _take_in() -> void:
 		var g := _new_group(n)
 		g.owner = "player" if _s.sides[side].led_by == "players" else "ai"
 		g["vehicles" if is_vehicle else "men"] = x[1]
+		if not is_vehicle:
+			g["kinds"] = x[1].map(func(m): return int(m.cls.kind))       # whom Gods Eye View brings back for the fallen
 		g.sent = true
 		_groups[n] = g
 		g.men_at_start = _men(n)

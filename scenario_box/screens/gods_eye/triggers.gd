@@ -1021,7 +1021,8 @@ func _refresh() -> void:
 func _refresh_why(n: String, e: Dictionary) -> void:
 	var why: VBoxContainer = _live[n].why
 	var lines := []
-	if e.get("state") in ["waiting", "resting"] and story != null:
+	# A time has its countdown above.
+	if e.get("state") in ["waiting", "resting"] and story != null and not _is_timer(e):
 		for c in story.why_not(n).slice(0, 8):
 			var text := str(c.text)
 			if c.get("have") is float or c.get("have") is int:

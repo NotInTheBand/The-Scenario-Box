@@ -267,6 +267,7 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 		"undo", "redo":
 			_number += 1
 			_for_good[_number] = true
+			_brings[_number] = message.m
 			said.emit(message.merged({"n": _number}))
 		"go":
 			said.emit(message)
@@ -311,6 +312,9 @@ func hear(message: Dictionary) -> void:
 			# What was just placed is chosen, so that the next right click sends it. Not while more of it is still in the hand.
 			var how: String = _brings.get(int(message.get("n", 0)), "")
 			_brings.erase(int(message.get("n", 0)))
+			# So is what an undo brought back, unless something else is chosen by now: Escape would leave the mode, and Delete do nothing.
+			if how in ["undo", "redo"] and not hand.chosen.is_empty():
+				how = ""
 			if how != "" and message.get("ok", false) and hand.held.is_empty() and message.get("made") is Array:
 				_made = message.made if how != "arrive" else message.made.slice(0, 1)      # the men, not what they ride in
 		"note":

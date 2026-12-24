@@ -98,7 +98,7 @@ Try both with `dev/screens/gods_eye.tscn`.
 | `arrive` | Men who ride in from the edge of the map (`by` truck, apc or ifv), get out at the place and are led like the others of their side. The vehicles drive back, or `stay`. An `order` with `queue` waits until the men are out, and `own` and `players` say who leads them then. Whatever else the host decides about them or the vehicles (`ENDS_RIDES` in `mode.gd`) ends the ride: they stop there, and whoever would have got them leads them |
 | `board` | Seats men in a vehicle at once |
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
-| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
+| `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names. They are chosen then, if nothing else is |
 
 `units.idle()` proposes whom to take away when the battle gets heavy: groups far from any enemy that have nothing to do, aren't led or seen by a player, have nobody with a name in them, and aren't named in the mission. An ordinary `remove` with these names does it.
 

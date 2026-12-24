@@ -424,10 +424,10 @@ func test_players_may_overrule() -> void:
 	var draft: Dictionary = quick.ready_one("fall_back", about)
 	draft["do"][0].to = [5, 5, 20]
 	var free: Dictionary = quick.action(draft, {"platoon": {"owner": "player"}})
-	same(free.event["do"].slice(0, 2), [{"owner": "platoon", "to": "story"}, {"may_lead": "platoon", "on": true}], "they may")
+	same(free.event["do"].slice(0, 1), [{"owner": "platoon", "to": "story", "lend": true}], "they may")
 	same(quick.draft_of(free.event)["do"].size(), 1, "and the host reads one step")
 	check(act(o, free).ok, "added")
-	same(quick.action(draft, {"platoon": {"owner": "player", "players": false}}).event["do"].size(), 2, "not if the host has locked them")
+	same(quick.action(draft, {"platoon": {"owner": "player", "players": false}}).event["do"].size(), 2, "the box of the host counts when it goes off")
 	var wave: Dictionary = quick.ready_one("wave", about)
 	wave["do"][0].merge({"at": [5, 5], "place": [9, 9, 20], "side": "west"}, true)
 	var made: Dictionary = quick.action(wave, {}, "", ["west"])
@@ -517,7 +517,7 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	did = act(o, quick.action(order, groups))
 	check(did.ok, "locked: %s" % did.get("why", ""))
 	o[1].run(0.5)
-	check(o[1].of("may_lead").any(func(m): return m.group == "platoon" and m.on == false), "the battle hears that they can't be led")
+	check(o[1].of("owner").any(func(m): return m.group == "platoon" and m.who == "story" and not m.get("lend", false)), "the battle hears that they aren't only on loan")
 	same([quick.draft_of(o[0].scenario().events[did.made[0]]).lead, quick.draft_of(o[0].scenario().events[did.made[0]]).do.size()], [false, 2], "and the draft still knows")
 
 

@@ -55,7 +55,7 @@ func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
 	if _log.size() >= MOST:
 		_log.pop_front()
 	_note_units()
-	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(),
+	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 
@@ -358,6 +358,15 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 					else:
 						made.groups[n]["waits"] = true
 						_moment(moments, e.t).append({"send": n})
+		"arrive":
+			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
+				for n in [e.made[1], e.made[0]]:
+					brought[n] = true
+					made.groups[n]["waits"] = true
+					_moment(moments, e.t).append({"send": n})
+				for step in e.get("steps", []).duplicate(true):
+					_name_points(made, step)
+					_moment(moments, e.t).append(step)
 		"order":
 			for n in who:
 				var step := {"order": n}

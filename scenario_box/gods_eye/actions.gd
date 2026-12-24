@@ -11,6 +11,7 @@ const MOST_SIZE := 5000          # values in one action, so that a pasted trigge
 ## "?" at the end of a kind: may be left out.
 const LIST := {
 	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?", "was": "data?"}},
+	"arrive": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "by": "name?", "from": "point?", "stay": "bool?", "owner": "owner?", "gone": "who?", "names": "who?", "were": "who?"}},
 	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?", "back": "data?"}},
 	"turn": {"part": "units", "may": "units", "with": {"who": "who", "facing": "number"}},
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},

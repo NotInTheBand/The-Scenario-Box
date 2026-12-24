@@ -215,10 +215,8 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 		# A group that a player or the AI leads takes no orders from a trigger before it is handed over.
 		var n = step.get("order", step.get("who") if step.has("use") else null)
 		if n is String and groups.get(n, {}).get("owner", "story") != "story" and not do.any(func(x): return x.get("owner") == n):
-			do.append({"owner": n, "to": "story"})
-			# Players may still overrule what a trigger tells their men, unless the host has said they can't lead them.
-			if groups[n].owner == "player" and groups[n].get("players", true) != false:
-				do.append({"may_lead": n, "on": lead})
+			# On loan: players may still overrule what a trigger tells their men, unless the host has said they can't lead them by then.
+			do.append({"owner": n, "to": "story"}.merged({"lend": true} if lead and groups[n].owner == "player" else {}))
 		do.append(step)
 
 
@@ -232,17 +230,16 @@ static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]
-		var whose = one.get("owner") if one.get("to") == "story" else one.get("may_lead")
+		var whose = one.get("owner") if one.get("to") == "story" else null
 		if whose is String and draft.do.slice(i + 1).any(func(x: Dictionary) -> bool: return x.get("order", x.get("who")) == whose):
-			if one.get("on") == false:
-				draft.lead = false
+			draft.lead = one.get("lend", false)
 			draft.do.remove_at(i)
 	for i in range(draft.do.size() - 1, -1, -1):
 		var ours := _in_our_words(draft.do, i, scenario)
 		if ours.is_empty():
 			continue
-		if ours.has("bring") and scenario.groups[draft.do[i].send].get("players") == false:
-			draft.lead = false
+		if ours.has("bring") and scenario.groups[draft.do[i].send].has("players"):
+			draft.lead = scenario.groups[draft.do[i].send].players
 		if ours.has("bring") and ours["do"] != "stop":
 			draft.do.remove_at(i + 1)
 		draft.do[i] = ours

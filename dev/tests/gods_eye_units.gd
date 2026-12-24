@@ -26,6 +26,8 @@ class Field:
 	func aboard(units: Array) -> Array: return units.filter(func(u): return u.carrier != null)
 	func value(_file: String, _list: String, n: String) -> int: return {"A": 1, "B": 2, "C": 3}[n]
 	func asked_as(number: int) -> int: return 1 if number == 4 else number        # 4 is what one side gets for "A"
+	func word_for(number: int) -> String: return "tank" if number in [1, 2, 4] else "truck"
+	func has_fog() -> bool: return false
 	func can_place(number: int) -> bool: return number != 5
 	func open_near(at: Vector3, _room := 0.0) -> Vector3: return at + Vector3(5, 0, 0) if at in walls else at
 	func is_open_ground(at: Vector3, _room := 0.0) -> bool: return not at in walls
@@ -131,7 +133,7 @@ func _fresh() -> void:
 	b.words_list = load("res://scenario_box/format/reader.gd").read_words("res://scenario_box/format/words.json")
 	b._s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}, "south": {"led_by": "story"}},
 		"seats": {"first": {"side": "west"}, "second": {"side": "west"}},
-		"unit_types": {"guard_x": {"unit": "rifles", "name": "@guard", "with": {}}, "pair": {"unit": "rifles", "name": "Pair", "with": {"men": ["rifleman", "medic"]}}},
+		"unit_types": {"guard_x": {"unit": "rifles", "says": "@guard", "men": 8, "vehicle": false, "with": {}}, "pair": {"unit": "rifles", "says": "Pair", "men": 2, "vehicle": false, "with": {}}},
 		"groups": {"alpha": {"side": "west", "units": ["rifles"]}, "red": {"side": "east", "units": ["tank"]}}}
 	b._groups = {"alpha": _group("west", 3), "red": _group("east", 1)}
 	units = load("res://scenario_box/gods_eye/units.gd").new()

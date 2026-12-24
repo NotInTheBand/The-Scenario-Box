@@ -1129,6 +1129,10 @@ The `do` of an order.
 | `apc` | Armoured carrier |
 | `ifv` | Infantry fighting vehicle |
 | `tank` | Tank |
+| `artillery` | Artillery |
+| `air_defence` | Air defence |
+| `gunship` | Attack helicopter |
+| `helicopter` | Transport helicopter |
 
 ### Unit types
 

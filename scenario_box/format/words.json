@@ -1370,7 +1370,11 @@
     "truck": {"vehicle": true, "says": "Truck"},
     "apc": {"vehicle": true, "says": "Armoured carrier"},
     "ifv": {"vehicle": true, "says": "Infantry fighting vehicle"},
-    "tank": {"vehicle": true, "says": "Tank"}
+    "tank": {"vehicle": true, "says": "Tank"},
+    "artillery": {"vehicle": true, "says": "Artillery"},
+    "air_defence": {"vehicle": true, "says": "Air defence"},
+    "gunship": {"vehicle": true, "says": "Attack helicopter"},
+    "helicopter": {"vehicle": true, "says": "Transport helicopter"}
   },
   "map": {
     "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",

@@ -1650,6 +1650,8 @@
   "eye.chosen.trigger.tip": "A trigger for these units",
   "eye.chosen.now": "Now: {what}",
   "eye.chosen.clear": "Clear the queue",
+  "eye.chosen.unqueue": "Leave out this order",
+  "eye.chosen.more_orders": "and {count} more",
   "eye.chosen.clear.tip": "They finish what they are doing and then stay",
   "eye.chosen.go": "Look there",
   "eye.chosen.go.tip": "The camera goes there (F)",

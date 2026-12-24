@@ -614,6 +614,14 @@ func _saving(button_: Callable) -> void:
 	_check("no Save if the battle can't be saved", button_.call("pause.save").x < 0)
 	screens._play.may_save = func() -> bool: return true
 	await open_again.call()
+	var usual := get_tree().root.content_scale_factor
+	get_tree().root.content_scale_factor = usual * 1.25
+	await open_again.call()
+	var all_there: Rect2 = screens._pause._bar.get_parent().get_global_rect()
+	_check("every button is there with everything a quarter larger, too: %d of %d wide" % [all_there.size.x, get_viewport().get_visible_rect().size.x], get_viewport().get_visible_rect().encloses(all_there))
+	await _shot("11m-pause-larger")
+	get_tree().root.content_scale_factor = usual
+	await open_again.call()
 	await _click(button_.call("pause.leave"))
 	_check("leaving says that nothing was saved", _reads(words["pause.leave_unsaved"]))
 	await _click(button_.call("pause.no"))

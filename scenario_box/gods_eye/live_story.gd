@@ -357,7 +357,7 @@ func _change(parts: Dictionary, steps: Array) -> String:
 		checked = next.duplicate()
 		checked["places"] = next.get("places", {}).merged(made[1])
 		for step in steps:                     # one that was there from the start and is gone may come once more
-			if step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
+			if step is Dictionary and step.get("send") is String and next.get("groups", {}).has(step.send) and not next.groups[step.send].get("waits", false):
 				checked["groups"] = checked["groups"].merged({step.send: next.groups[step.send].merged({"waits": true})}, true)
 		checked["events"] = next.get("events", {}).merged({NOW: {"when": {"after": "0:00"}, "do": made[0]}})
 	var reader = _reader_for(checked)

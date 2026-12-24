@@ -26,8 +26,7 @@ var below := 0.0:
 	set(value):
 		below = value
 		if is_instance_valid(_notice):
-			_notice.offset_top = NOTICE_TOP + below
-			_notice.offset_bottom = _notice.offset_top
+			_put_notice()
 
 var _root: Control
 var _bottom: VBoxContainer
@@ -444,13 +443,20 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = NOTICE_TOP + below
-	_notice.offset_bottom = _notice.offset_top
 	_notice.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
 	_notice.add_child(look.paragraph(text, 4, 15, look.INK, 500))
 	_root.add_child(_notice)
+	_put_notice()
+	_notice.resized.connect(_put_notice)
 	_appear(_notice)
 	look.leave(_notice, seconds * look.pace)
+
+
+# Below what else is at the top, but never out of the window.
+func _put_notice() -> void:
+	if is_instance_valid(_notice) and _notice.is_inside_tree():
+		_notice.offset_top = maxf(minf(NOTICE_TOP + below, _root.size.y - _notice.size.y - 8.0), 0.0)
+		_notice.offset_bottom = _notice.offset_top
 
 
 ## `goal`: goal, order (its place in the list), state, text, optional, have, need, unit.

@@ -149,13 +149,11 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"note":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
-	# How high long words are is only known once they have their width, and before that it's far too much.
-	var measure := func() -> void:
+	high = pane.get_combined_minimum_size().y + 10.0
+	# Only once it is laid out are its texts as wide as they will be, and so as high.
+	pane.resized.connect(func() -> void:
 		if _box == pane:
-			high = pane.get_combined_minimum_size().y + 10.0
-	pane.minimum_size_changed.connect(measure)
-	if small:
-		measure.call()
+			high = pane.size.y + 10.0)
 
 
 func _answers(into: Control, answers: Array) -> void:

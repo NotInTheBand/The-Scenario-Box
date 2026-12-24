@@ -1490,7 +1490,12 @@ func test_saving_at_any_moment() -> void:
 					break
 
 
-## Plays the example, saved and loaded through JSON at one moment if `at` isn't negative.
+func again_from_text(saved: Dictionary) -> Dictionary:
+	var saves = load(HOME + "format/saves.gd")
+	return saves.from_text(saves.to_text({"version": 0, "engine": saved})).engine
+
+
+## Plays the example, saved and loaded through a text at one moment if `at` isn't negative.
 func together(s: Dictionary, at: float) -> Array:
 	var p := Play.new()
 	p.e = load(HOME + "story/engine.gd").new()
@@ -1504,10 +1509,12 @@ func together(s: Dictionary, at: float) -> Array:
 		if i == 2800: p.f.places["column bridge"] = 4
 		if i == 3400: p.f.men("column", 4)
 		if at >= 0.0 and absf(t - at) < 0.001:
-			var saved: String = JSON.stringify(p.e.save())
+			# The way it goes in the game, see saves.gd.
+			var saved: Dictionary = again_from_text(p.e.save())
 			p.e = load(HOME + "story/engine.gd").new()
 			p.e.setup(s, p.f, {"seed": 99, "test": true})
-			p.e.load_state(JSON.parse_string(saved))
+			check(p.e.is_whole(saved), "a save is whole at %s" % at)
+			p.e.load_state(saved)
 		p.e.tick(0.05)
 		for m in p.e.for_game():
 			if not known.has(int(m.id)):
@@ -1698,8 +1705,9 @@ func test_sleeping_changes_nothing() -> void:
 				if dice.randi() % 300 == 0: p.f.people[["ben", "cat"][dice.randi() % 2]] = ["well", "wounded", "dead"][dice.randi() % 3]
 				if watching: p.f.tell()
 				if seed_ % 5 == 0 and i == 500:
-					var saved: String = JSON.stringify(p.e.save())
-					p.e.load_state(JSON.parse_string(saved))
+					var saved := again_from_text(p.e.save())
+					check(p.e.is_whole(saved), "a save is whole, dice %d" % seed_)
+					p.e.load_state(saved)
 				p.e.tick(0.05)
 				var before := p.game.size()
 				p.take()

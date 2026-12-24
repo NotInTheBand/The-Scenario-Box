@@ -65,6 +65,24 @@ func missing() -> Array:
 	return field.missing(NEEDS, {}, [])
 
 
+## Where each last had an enemy in sight, for saving.
+func seen() -> Dictionary:
+	var out := {}
+	for n in _lookers:
+		if not _lookers[n].last.is_empty():
+			out[n] = _lookers[n].last.duplicate()
+	return out
+
+
+## After loading, once the engine has asked. Everybody looks around at once, so that what they knew already is no news.
+func come_back(seen_: Dictionary) -> void:
+	for n in seen_:
+		if _lookers.has(n) and seen_[n] is Array and seen_[n].size() == 2 and seen_[n][0] is Vector3 and seen_[n][1] is float:
+			_lookers[n].last = seen_[n]
+	for n in _lookers:
+		_look(n)
+
+
 # --- Questions ---------------------------------------------------------------------------------
 
 func ask(list: Array) -> void:

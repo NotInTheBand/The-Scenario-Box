@@ -5,6 +5,7 @@ extends CanvasLayer
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" begins it anew) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   saved (battle time of a save one can go on from) or missing,
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor)
 
 signal chosen(what: String)
@@ -121,6 +122,8 @@ func _ready() -> void:
 		choices.push_front("next")
 	elif won:
 		choices = ["page", "again", "menu"]
+	if ending.has("saved"):
+		choices.push_front("saved")
 	if ending.get("together", false):
 		choices = ["lobby"]
 	elif ending.get("testing", false):
@@ -130,6 +133,8 @@ func _ready() -> void:
 		if choices[i] == "next":
 			var name := str(ending.next)
 			words = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"})
+		elif choices[i] == "saved":
+			words = look.say("end.saved", {time = look.clock(ending.saved)})
 		var made: Button = look.button(words, i == 0)
 		made.pressed.connect(func() -> void:
 			for b in _buttons:

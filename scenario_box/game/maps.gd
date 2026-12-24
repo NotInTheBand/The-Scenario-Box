@@ -290,8 +290,10 @@ func load_map(scenario: Dictionary, title: String, first := 0, second := 1, say 
 
 ## Before the map is loaded. "" if all is well, otherwise why it can't be.
 ## The game makes the land from the code and then waits for a moment. In that moment ours takes its place.
-func begin(scenario: Dictionary, say := Callable()) -> String:
-	end()
+## `ready` if `get_ready` was called in time, because somebody else loads the map.
+func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
+	if not ready:
+		end()
 	var map: Dictionary = scenario.get("map", {})
 	var sides = scenario.get("sides")
 	if not maker.is_drawn(map.get("country")):
@@ -304,13 +306,22 @@ func begin(scenario: Dictionary, say := Callable()) -> String:
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
 	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
+	if not ready:
+		get_ready()
+	field.tree.process_frame.connect(_look)
+	return ""
+
+
+## Before it is known whether the map that is loaded now is a drawn one. `end` puts it back.
+func get_ready() -> void:
+	end()
+	if not missing(true).is_empty():
+		return
 	var slices: GDScript = theirs("core/load_slices.gd")
 	_was = [slices.slice_us, theirs("modes/campaign_build.gd").slice_us]
 	# The shortest slices there are, so that the game does wait before it builds.
 	slices.slice_us = 1
 	theirs("world/front_stage.gd").front = null
-	field.tree.process_frame.connect(_look)
-	return ""
 
 
 func theirs(path: String) -> GDScript:

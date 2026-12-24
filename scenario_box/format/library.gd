@@ -8,6 +8,7 @@ var words_list := {}
 var language := "en"
 var progress_file := PROGRESS
 
+var saves: RefCounted            # saves.gd, for the battles saved in the middle
 var campaign_file := "user://scenario_box/campaigns.json"
 
 var _progress := {}
@@ -182,7 +183,18 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():
 		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+	var saved := saved_in(id_of(place.folder), n, reader)
+	if not saved.is_empty():
+		e["saved"] = saved
 	return e
+
+
+## The battle of this scenario that was saved in the middle: {time, changed}, or {}. `changed`: the scenario isn't the same any more.
+func saved_in(id: String, scenario: String, reader) -> Dictionary:
+	var note: Dictionary = saves.about(id, scenario) if saves != null else {}
+	if note.is_empty():
+		return {}
+	return {"time": note.clock, "changed": not saves.fits(note, reader.for_play(scenario, note.start.get("campaign", "")))}
 
 
 func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:

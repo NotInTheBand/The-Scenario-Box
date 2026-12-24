@@ -21,7 +21,8 @@ Every way through the player's half of the Box, step by step, for people who cha
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Whoever adds a scenario while the game runs only has to come back to the game's window: the page looks again by itself.
-5. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
+5. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
+6. If the player is in a lobby of ours, Scenarios leads back into it, not to the page.
 
 ## 2. Start
 
@@ -38,13 +39,15 @@ Without a briefing of its own a scenario starts straight away. With others the b
 1. Title, then goals at the right, talks at the bottom, notices at the top, names above people.
 2. A choice shows its answers, how long there is, and what counts if nobody answers.
 3. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. In a try from the editor the last one leads back there.
-4. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
-5. The game's own menu still leads to the main menu.
+4. Alone, the bar also has **Save**. Each scenario has one save, so it asks before it replaces one. Whoever leaves without having saved in this pause is asked whether they want that. A battle that was saved on the game's own page brings its story back, too, when it is loaded there.
+5. After **Continue** the battle stands still under the pause menu, with goals and talks as they were. **Start over** begins the whole mission anew. The save stays until it is replaced or deleted, also after a victory.
+6. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
+7. The game's own menu still leads to the main menu.
 
 ## 4. The end
 
 1. Won or lost, the text of the ending, goals, time and losses.
-2. Alone: Scenarios, Play again, Main menu. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
+2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.

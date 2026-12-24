@@ -18,6 +18,7 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 var _all := []
 var _words := []
 var _hint := {}
+var _widths := {}
 var _board := Control.new()
 
 
@@ -51,12 +52,16 @@ func put(list: Array, words := []) -> void:
 	for x in _all:
 		var box: Rect2 = symbols.group_box({}, TIGHT)
 		box.position += x.spot - Vector2(0, UP + box.size.y * 0.5)
+		# The number beside a sign and the name over it need their room as well.
+		var room := _room(x, box)
+		var left := room.position - box.position
 		for i in 12:
-			var hit := taken.find_custom(func(other: Rect2) -> bool: return other.grow(GAP).intersects(box))
+			var hit := taken.find_custom(func(other: Rect2) -> bool: return other.grow(GAP).intersects(room))
 			if hit < 0:
 				break
-			box.position.y = taken[hit].position.y - box.size.y - GAP - 0.5
-		taken.append(box)
+			room.position.y = taken[hit].position.y - room.size.y - GAP - 0.5
+			box.position.y = room.position.y - left.y
+		taken.append(room)
 		x["box"] = box
 	_board.queue_redraw()
 
@@ -79,6 +84,31 @@ func inside(box: Rect2) -> Array:
 	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center())).map(func(x: Dictionary) -> String: return x.id)
 
 
+func _is_named(x: Dictionary) -> bool:
+	return (x.get("chosen", false) or x.get("over", false) or x.get("named", false)) and str(x.get("text", "")) != ""
+
+
+func _room(x: Dictionary, box: Rect2) -> Rect2:
+	var out := box
+	if str(x.get("below", "")) != "":
+		out = out.grow_side(SIDE_LEFT, _wide(str(x.below), 11) + 5.0)
+	if _is_named(x):
+		var half := _wide(str(x.text), 13) * 0.5
+		var middle := box.get_center().x
+		out = out.merge(Rect2(middle - half, box.position.y - 19.0, half * 2.0, 19.0))
+	return out
+
+
+# Asked for every sign in every frame, and the words hardly ever change.
+func _wide(text: String, big: int) -> float:
+	var key := "%d %s" % [big, text]
+	if not _widths.has(key):
+		if _widths.size() > 500:
+			_widths.clear()
+		_widths[key] = look.font(600).get_string_size(look.plain(text, 80), HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	return _widths[key]
+
+
 func _draw() -> void:
 	for x in _words:
 		_write(x.spot, x.text, 12, 0.5)
@@ -96,7 +126,7 @@ func _draw() -> void:
 		symbols.group(_board, x.entry, box.get_center(), TIGHT, alpha)
 		if str(x.get("below", "")) != "":
 			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), 11, 1.0)
-		if x.get("chosen", false) or x.get("over", false) or x.get("named", false):
+		if _is_named(x):
 			_write(Vector2(box.get_center().x, box.position.y - 11.0), str(x.get("text", "")), 13, 0.5)
 	if frame.has_area():
 		_board.draw_rect(frame, Color(1, 1, 1, 0.12))

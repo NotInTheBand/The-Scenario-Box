@@ -59,6 +59,8 @@ var _fits := {}                  # what the units part says about the spot
 var _was_usec := 0
 var _here := {}                  # group -> [its men and vehicles, their middle], as of a moment ago
 var _here_old := 0.0
+var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
+var _signs_for := []
 var _ghosts: Node3D
 var _leaving: Camera3D           # still on its way back to the player's own picture. Everything else is theirs again already
 var _shadow := {}                # what the ghosts show in this frame
@@ -148,8 +150,9 @@ func open() -> String:
 	if not _kept.is_empty() and is_same(_kept_for, g.arena):
 		_eye.take(_kept)
 	else:
-		# It begins with the picture the player had, so that nobody has to find their way first.
-		_eye.look_like(was.at, clampf(was.wide, 20.0, 260.0), was.yaw, was.pitch)
+		# It begins with the picture the player had, so that nobody has to find their way first, and then
+		# steps back a little, because from up here one leads more than the few men beside one.
+		_eye.look_like(was.at, clampf(was.wide * 1.3, 60.0, 260.0), was.yaw, was.pitch)
 	if not _look.calm:
 		_eye.arrive(was, THERE)
 	_eye.make_current()
@@ -458,6 +461,7 @@ func _names(over: Dictionary) -> Dictionary:
 
 func _look_who_is_here() -> void:
 	_here_old = 0.0
+	_signs_now = []
 	_here = {}
 	for n in mode.battle.scenario().get("groups", {}):
 		var g: Dictionary = mode.battle.group_of(n)
@@ -755,7 +759,12 @@ func _draw() -> void:
 	var words := _draw_places()
 	_marks.rings(rings)
 	_marks.show_all()
-	_tags.put(_signs(), words)
+	# Where everybody is gets looked up less often than the picture is drawn, so the signs only then change.
+	var now := [_chosen.duplicate(), _over.get("who", "")]
+	if _signs_now.is_empty() or _signs_for != now:
+		_signs_now = _signs()
+		_signs_for = now
+	_tags.put(_signs_now, words)
 
 
 # Where somebody who is there already would stand.

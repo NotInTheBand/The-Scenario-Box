@@ -224,11 +224,11 @@ func hear(message: Dictionary) -> void:
 		"who_picks":
 			room.pick_by_host(message.by_host)
 		"ready_mark":
-			room.set_ready(message.on, message.get("eye", false))
+			room.set_ready(message.on, message.get("eye", false), message.get("to"))
 		"eye_parts":
 			room.want_eye(message.parts)
 		"eye_answer":
-			room.answer_eye(message.yes)
+			room.answer_eye(message.yes, message.get("to"))
 		"start_together":
 			var why: String = room.start()
 			if why != "":

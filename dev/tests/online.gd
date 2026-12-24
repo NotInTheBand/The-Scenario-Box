@@ -954,6 +954,40 @@ func test_mods() -> void:
 		is_true(s.read(x).is_empty(), "nonsense: %s" % [x])
 
 
+# Only game/lobby.gd's way out of a match, with a made-up connection.
+func test_the_connection_ends_with_the_match() -> void:
+	var net := GDScript.new()
+	net.source_code = "extends RefCounted\nstatic var session = null\nstatic var role := 0\nvar stops := 0\nfunc stop(_why := \"\") -> void:\n\tstops += 1\n\trole = 0\nstatic func is_host() -> bool: return role == 1\nstatic func is_client() -> bool: return role == 2\n"
+	net.reload()
+	var session = net.new()
+	net.set("session", session)
+	var lobby = part("game/lobby.gd").new()
+	lobby.field = MadeUpField.new()
+	lobby.field.net = net
+	for role in [1, 2]:
+		net.set("role", role)
+		session.stops = 0
+		lobby.end_match()
+		is_true(session.stops == 0 and net.get("role") == role, "a match that isn't ours is left alone")
+		lobby._connected = true
+		lobby.end_match()
+		is_true(session.stops == 1 and net.get("role") == 0, "ours is closed, also when the lobby is gone")
+		net.set("role", role)
+		lobby.end_match()
+		is_true(session.stops == 1, "and only once")
+	net.set("role", 0)
+	lobby._connected = true
+	lobby.end_match()
+	is_true(session.stops == 1 and not lobby._connected, "nothing is closed if the match never opened")
+	net.set("session", null)
+	lobby.free()
+
+
+class MadeUpField:
+	var net: GDScript
+	func script(_path: String) -> GDScript: return net
+
+
 func test_leaving() -> void:
 	var h := hosted()
 	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0)

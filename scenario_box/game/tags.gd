@@ -8,6 +8,7 @@ const SMALL := 11                # sizes of text, before what the player set
 const BIG := 13
 const FULL := Color(0.55, 0.85, 0.6)
 const LOW := Color(0.9, 0.25, 0.18)
+const MOST_AWAY := 5             # signs for what happens outside of the picture
 const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
 
 var camera: Camera3D
@@ -22,6 +23,7 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 var taken: Array[Rect2] = []      # the room that each sign takes, with its words
 
 var _all := []
+var _away := []                 # who has just lost somebody and isn't in the picture
 var _words := []
 var _hint := {}
 var _widths := {}
@@ -49,11 +51,13 @@ func put(list: Array, words := []) -> void:
 	for x in _words:
 		x["spot"] = camera.unproject_position(x.at)
 	var window := get_viewport().get_visible_rect()
+	_away = []
 	for x in list:
-		if camera.is_position_behind(x.at):
-			continue
-		var spot := camera.unproject_position(x.at)
-		if window.grow(40.0).has_point(spot):
+		var behind := camera.is_position_behind(x.at)
+		var spot := camera.unproject_position(x.at) if not behind else Vector2.INF
+		if x.get("hit", false) and (behind or not window.has_point(spot)) and _away.size() < MOST_AWAY:
+			_put_away(x, window, spot)
+		if not behind and window.grow(40.0).has_point(spot):
 			_all.append(x.merged({"spot": spot, "far": camera.global_position.distance_squared_to(x.at)}))
 	# The nearest keeps its place, the others make way upwards.
 	_all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
@@ -74,6 +78,28 @@ func put(list: Array, words := []) -> void:
 		taken.append(room)
 		x["box"] = box
 	_board.queue_redraw()
+
+
+# On an oval around the middle, so that no panel at the edge hides it.
+func _put_away(x: Dictionary, window: Rect2, spot: Vector2) -> void:
+	var there := camera.to_local(x.at)
+	var way := spot - window.get_center() if spot != Vector2.INF else Vector2(there.x, there.z)
+	way = (way / window.size).normalized() if way.length() > 0.01 else Vector2.DOWN
+	var at_ := window.get_center() + way * window.size * Vector2(0.23, 0.3)
+	# A few that lie in one direction stand beside each other.
+	for i in 8:
+		if _away.all(func(o: Dictionary) -> bool: return o.at.distance_to(at_) > 44.0 * _large):
+			break
+		at_ += way.orthogonal() * 46.0 * _large
+	_away.append({"id": x.id, "at": at_, "way": (way * window.size).normalized(), "entry": x.entry})
+
+
+## The group outside of the picture whose sign is under the mouse, or "".
+func away_at(mouse: Vector2) -> String:
+	for x in _away:
+		if x.at.distance_to(mouse) < 24.0 * _large:
+			return x.id
+	return ""
 
 
 ## Words beside the pointer, or "".
@@ -156,6 +182,15 @@ func _draw() -> void:
 			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), SMALL, 1.0)
 		if _is_named(x):
 			_write(Vector2(box.get_center().x, box.position.y - 11.0 * _large), str(x.get("text", "")), BIG, 0.5)
+	for x in _away:
+		var tip: Vector2 = x.at + x.way * 42.0 * _large
+		var side: Vector2 = x.way.orthogonal() * 15.0 * _large
+		_board.draw_circle(x.at, 24.0 * _large, Color(symbols.INK, 0.75), true, -1.0, true)
+		_board.draw_colored_polygon(PackedVector2Array([tip, x.at + x.way * 21.0 * _large + side, x.at + x.way * 21.0 * _large - side]), LOW)
+		_board.draw_arc(x.at, 24.0 * _large, 0.0, TAU, 40, LOW, 2.5, true)
+		_board.draw_set_transform(x.at, 0.0, Vector2(_large, _large))
+		symbols.group(_board, x.entry, Vector2.ZERO, TIGHT)
+		_board.draw_set_transform(Vector2.ZERO)
 	if frame.has_area():
 		_board.draw_rect(frame, Color(1, 1, 1, 0.12))
 		_board.draw_rect(frame, Color(1, 1, 1, 0.9), false, 1.5)

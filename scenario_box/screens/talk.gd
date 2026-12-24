@@ -503,6 +503,7 @@ func show_counter(counter: Dictionary) -> void:
 
 ## Something to call for. `offer`: call (its name), state ("ready", "rests", "busy" or "gone"), text, perhaps until and left.
 func show_call(offer: Dictionary) -> void:
+	offer = {"state": "busy"}.merged(offer, true)          # from another computer it may come without one
 	var name := str(offer.get("call", ""))
 	var usable := _ready_calls()
 	_pressed_at.erase(name)

@@ -260,10 +260,21 @@ func _side_title(side) -> String:
 
 ## A text of the scenario: one short line in quotes.
 func said(text) -> String:
-	var plain: String = mode.battle.words(text) if text is String else str(text)
-	for sign_ in ["\n", "\r", "\t", "\""]:
-		plain = plain.replace(sign_, " ")
-	return "\"%s\"" % plain.left(120).strip_edges()
+	return quoted(mode.battle.words(text) if text is String else str(text), 120)
+
+
+## On one line and in quotes, whatever it holds. Whatever may have a name from the scenario in it goes through here.
+static func quoted(text: String, most := 400) -> String:
+	return "\"%s\"" % plain(text).left(most).strip_edges()
+
+
+## Without anything that ends a line or a quote.
+static func plain(text: String) -> String:
+	var out := ""
+	for letter in text:
+		var c := letter.unicode_at(0)
+		out += " " if c < 32 or c in [0x7f, 0x85, 0x2028, 0x2029] else "'" if c in [0x22, 0x201c, 0x201d, 0x201e, 0x201f, 0xff02] else letter
+	return out
 
 
 # --- What is new -----------------------------------------------------------------------------------
@@ -366,7 +377,7 @@ func ground() -> RefCounted:
 		var plan := {"map": there.get("map", {})}
 		if c.is_master():                 # or the commander would hear of places that only the mission knows
 			plan["places"] = mode.battle.scenario().get("places", {})
-		_ground.setup(data, plan, there.get("survey", {}), func(t): return mode.battle.words(t))
+		_ground.setup(data, plan, there.get("survey", {}), func(t): return plain(mode.battle.words(t)))
 	return _ground
 
 

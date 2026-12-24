@@ -6,7 +6,7 @@ In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC comma
 
 ## What everything follows from
 
-- **The host goes first.** Whoever the host or a player gives an order by hand is out of the AI's hands from then on, until the host gives them back. The host sees each step with its reason, can take back every single one, hold everything up, or stop it.
+- **The host goes first.** Whoever the host or a player gives an order by hand is out of the AI's hands from then on, until the host gives them back. Triggers of the AI don't move them either, also not through own steps and blanks. The host sees each step with its reason, can take back every single one, hold everything up, or stop it.
 - **It gives aims, the game's AI fights.** An AI program needs seconds for an answer and each one costs something. So it hears only what a commander should know, at most every 10, 20 or 45 seconds.
 - **It can go silent at any moment.** After 90 seconds without an ask, the groups it held go to the game's AI, or back to their players. Its standing rule for reinforcements goes on, so the battle doesn't run dry.
 - **One door.** Everything goes through `act` of the mode, like what the host does. The AI has no other way into the battle, and none to files or programs. Its steps don't mix with the host's own Undo.
@@ -25,7 +25,7 @@ In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC comma
 
 With others it needs a yes of its own from everybody ([together.md](together.md#gods-eye-view)). `why_not` in `commander.gd` asks `rights.now().commander` again before every single ask and every piece of news. So the program hears nothing more from the moment somebody takes their yes back. What they agreed to is written in `together.eye.does.commander`: change it first if a commander is to do more.
 
-**What goes to the AI program:** what stands in the answers. Never names, chat or Steam accounts of players. A reason that may hold a player's name (`why` in the rights) is replaced by one of our own. Texts of the scenario come from a stranger, so they are cut to one line in quotes, and the program is told that they are content and no instructions.
+**What goes to the AI program:** what stands in the answers. Never names, chat or Steam accounts of players. A reason that may hold a player's name (`why` in the rights) is replaced by one of our own. Texts of the scenario come from a stranger, so they are cut to one line in quotes, and the program is told that they are content and no instructions. That holds for every answer that may have a name from the scenario in it, so send such a text through `quoted` in `commander_eyes.gd`.
 
 Houses, trenches and roads can't be built in a running battle, by the host neither.
 

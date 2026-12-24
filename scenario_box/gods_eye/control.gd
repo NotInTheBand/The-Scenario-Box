@@ -1059,15 +1059,15 @@ func _into_cover(who: Array, order: Dictionary, against, aims: Dictionary) -> vo
 		var at := Vector2(to[0], to[1])
 		var spots: Array = mode.battle.cover_near(Vector3(at.x, 0.0, at.y), TO_COVER + AROUND_IT, foe)
 		var g: Dictionary = mode.battle.about(n)
-		var best := best_cover(spots, at, int(g.get("men", 0)) if int(g.get("vehicles", 0)) == 0 else 0, taken)
+		var best := best_cover(spots, at, int(g.get("men", 0)) if int(g.get("vehicles", 0)) == 0 else 0, taken, Vector2(foe.x, foe.z))
 		taken.append(best)
 		if best != at:
 			aims[n] = [snappedf(best.x, 0.1), snappedf(best.y, 0.1), minf(to[2] if to.size() > 2 else AROUND_IT, AROUND_IT)]      # right at it, not somewhere near
 
 
-## Of the places behind something, the one around which most of a squad finds its own, not far from `at`. `at` itself if
-## nothing is better enough to go there.
-static func best_cover(spots: Array, at: Vector2, men: int, taken := []) -> Vector2:
+## Of the places behind something, the one around which most of a squad finds its own, not far from `at` and hardly
+## nearer to an enemy at `foe`. `at` itself if nothing is better enough to go there.
+static func best_cover(spots: Array, at: Vector2, men: int, taken := [], foe := Vector2.INF) -> Vector2:
 	if men <= 0 or spots.is_empty():
 		return at
 	var cells := _in_cells(spots)
@@ -1076,6 +1076,8 @@ static func best_cover(spots: Array, at: Vector2, men: int, taken := []) -> Vect
 	for cell in cells:
 		var p := _middle_of_cell(cell)
 		var way := p.distance_to(at)
+		if foe.is_finite() and p.distance_to(foe) < at.distance_to(foe) - BESIDE:
+			continue
 		if way > TO_COVER or taken.any(func(t): return t.distance_to(p) < BESIDE):
 			continue
 		var is_worth := _covered(cells, p, men) - way / TO_COVER * 0.25

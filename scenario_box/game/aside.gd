@@ -18,6 +18,8 @@ var _mouse_was := -1
 var _camera := {}
 var _fog = null
 var _fog_wait := 0.0
+var _roofs = null                # what opens houses over this player's own men
+var _roofs_for := -1             # whose men that were
 
 
 ## What a running battle needs and this version of the game doesn't have.
@@ -44,6 +46,8 @@ func begin(field_, live := false) -> void:
 			_hide(n)
 	_remember_camera(g)
 	_lift_fog(g)
+	_roofs = g.get("roof_view")
+	_open_roofs()
 
 
 ## Only keys and mouse, while the player looks at another window of ours. Picture, camera and fog stay theirs.
@@ -80,6 +84,7 @@ func keep(seconds: float) -> void:
 	if _fog != null and _fog_wait <= 0.0:
 		_fog_wait = 0.25
 		_show_everybody()
+		_open_roofs()
 
 
 ## At once, also when the battle or the whole game is already gone.
@@ -99,6 +104,10 @@ func end() -> void:
 		# It works out at once whom this player sees, so nobody shows for a moment who shouldn't.
 		_fog.set("_t", 1000.0)
 	_fog = null
+	if is_instance_valid(_roofs) and _roofs_for >= 0:
+		_roofs.set("watcher", _roofs_for)
+	_roofs_for = -1
+	_roofs = null
 	if is_instance_valid(g) and not _camera.is_empty() and is_instance_valid(g.get("_cam_pivot")):
 		g._cam_pivot.position = _camera.at
 		for n in ["_cam_zoom", "_zoom_to", "_cam_yaw"]:
@@ -202,6 +211,15 @@ func _lift_fog(g: Node) -> void:
 	if is_instance_valid(shroud) and "visible" in shroud:
 		_hold(shroud, func(on: bool) -> void: shroud.visible = on, shroud.visible, false)
 	_show_everybody()
+
+
+# The game takes the roof off a house in which men of this player are. It can do that for everybody's men, too, and somebody
+# who sees everything wants to see who is in there. A version of the game without it keeps its roofs on.
+func _open_roofs() -> void:
+	if not is_instance_valid(_roofs) or not _roofs.get("watcher") is int or _roofs.watcher < 0:
+		return
+	_roofs_for = _roofs.watcher
+	_roofs.set("watcher", -1)
 
 
 func _show_everybody() -> void:

@@ -388,6 +388,22 @@ func test_nasty_host() -> void:
 	is_true(odd.get("title") == "Brücke 橋 🌉", "every language gets through: %s" % str(odd))
 	is_true(letters_gd.read(("\u0001" + "[".repeat(100000)).to_utf8_buffer()) == {}, "deep nesting")
 	is_true(letters_gd.read(letters_gd.text({"m": "x", "a": "y".repeat(200000)})) == {}, "too long a message")
+	is_true(letters_gd.read(("\u0001" + '{"m":"x","a":"' + "]".repeat(900) + '","b":' + "[".repeat(900) + "]".repeat(900) + "}").to_utf8_buffer()) == {}, "deep nesting behind brackets in a text")
+	is_true(letters_gd.read(letters_gd.text({"m": "x", "a": "[[[[[[[[[[\\\"[[[[[[[[["})).get("a", "").length() == 21, "brackets in a text are only letters")
+	# A list with more in it than belongs there.
+	var more: Dictionary = p.duplicate(true); more["extra"] = "x".repeat(1000)
+	t = taker(); wire.call(t, letters_gd.text({"m": "offer", "parcel": more}))
+	is_true(t.state == "offered" and not t.parcel.has("extra"), "what doesn't belong in the list is left out")
+
+
+func test_own_pack_with_a_mistake() -> void:
+	var folder := big_pack(1, 5)
+	var path := folder + "/scenarios/bridge.json"
+	var s = JSON.parse_string(FileAccess.get_file_as_string(path)); s.groups.values()[0]["units"] = ["death_star"]
+	var f := FileAccess.open(path, FileAccess.WRITE); f.store_string(JSON.stringify(s)); f.close()
+	var p: Dictionary = parcel_gd.list_of(open_pack(folder), "bridge")
+	var t = taker(); t.hear(1, letters_gd.text({"m": "offer", "parcel": p}), func(): return {p.print: folder})
+	is_true(t.state == "offered", "a pack of one's own that the checker refuses isn't ready: " + t.state)
 
 
 func test_nasty_player() -> void:

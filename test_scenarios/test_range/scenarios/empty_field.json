@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "difficulty": "none",
   "title": "@empty.title",
   "about": "@empty.about",
   "minutes": 2,

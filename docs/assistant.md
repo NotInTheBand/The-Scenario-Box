@@ -11,6 +11,7 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 - **Wait**, in the bar over the map, refuses every change until the maker presses it again. **Stop** turns the assistant off.
 - The Box opens no port and no connection. What an assistant reads goes to its maker's company like everything else a person tells it. The button says so.
 - Every change can be undone, is checked before it counts, and isn't saved until the maker presses Save.
+- While the maker tries the mission in a battle, the assistant can go on working. It changes the mission in the editor, not the battle, and each change is kept in the safety copy at once.
 
 ## Connecting
 

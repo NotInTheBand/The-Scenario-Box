@@ -584,7 +584,7 @@ func _shown(bit: Dictionary) -> String:
 # What people read for a name in a sentence. The mission's own names come from the mode's picture.
 func _name_of(kind: String, value) -> String:
 	if value is String:
-		if value.begins_with(quick.NEAR):
+		if kind != "text" and value.begins_with(quick.NEAR):
 			return look.say("eye.trigger.near", {"who": kit.group_name(value.trim_prefix(quick.NEAR))})
 		if kit.picture.get("groups", {}).has(value):
 			return kit.group_name(value)
@@ -963,11 +963,11 @@ func _details(n: String, e: Dictionary) -> Control:
 	if e.get("by_host", false):
 		if _can_change(e.get("event", {})):
 			row.add_child(_press_button(look.say("eye.trigger.change"), look.say("eye.trigger.change.tip"), "change." + n, func() -> void:
-				draft = quick.draft_of(e.event, story.scenario() if story != null else {})
+				draft = quick.draft_of(e.event, story.scenario() if story != null else {}, float(kit.picture.get("time", 0.0)))
 				editing = n
 				_close_blank()))
 			row.add_child(_press_button(look.say("eye.trigger.copy"), look.say("eye.trigger.copy.tip"), "copy." + n, func() -> void:
-				_take(quick.draft_of(e.event, story.scenario() if story != null else {}))))
+				_take(quick.draft_of(e.event, story.scenario() if story != null else {}, float(kit.picture.get("time", 0.0))))))
 		row.add_child(_press_button(look.say("eye.trigger.away"), look.say("eye.trigger.away.tip"), "away." + n, act.call({"a": "trigger", "name": n, "event": null})))
 	return box
 

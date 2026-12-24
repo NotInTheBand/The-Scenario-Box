@@ -6,6 +6,7 @@ extends RefCounted
 
 const THEM := "$them"
 const NEAR := "near:"           # with a group behind it: wherever that group is then
+const TEXTS := ["card", "say", "from", "goal", "called", "text", "mark", "name"]      # what somebody writes is never a place
 const MOST := 40                 # units that get the same trigger at once
 ## What the word list of scenarios doesn't have, because there it takes several entries. Only drafts have these.
 const WORDS := {
@@ -223,7 +224,7 @@ static func _one(draft: Dictionary, groups: Dictionary, name: String, led: Array
 # A place that moves with a group is one of the scenario. Two of the same group share it.
 static func _near(entry: Dictionary, with: Dictionary) -> Dictionary:
 	for key in entry:
-		if entry[key] is String and entry[key].begins_with(NEAR):
+		if entry[key] is String and entry[key].begins_with(NEAR) and not key in TEXTS:
 			var n: String = "new_near_" + entry[key].trim_prefix(NEAR)
 			with.get_or_add("places", {})[n] = {"around": entry[key].trim_prefix(NEAR), "radius": 40}
 			entry[key] = n
@@ -265,13 +266,17 @@ static func _add(do: Array, step: Dictionary, with: Dictionary, groups: Dictiona
 
 # --- A draft of a trigger -------------------------------------------------------------------------
 
-## So that it can be changed. With `scenario`, what was made for it (units that come, a message, a goal) can be, too.
-static func draft_of(event: Dictionary, scenario := {}) -> Dictionary:
+## So that it can be changed. `now` is the time of the battle. With `scenario`, what was made for it (units that come, a message, a goal) can be, too.
+static func draft_of(event: Dictionary, scenario := {}, now := -1.0) -> Dictionary:
 	var draft := {"when": event.get("when", {}).duplicate(true), "do": event.get("do", []).duplicate(true), "again": event.get("repeat", {}).get("rest") if event.get("repeat") is Dictionary else null, "who": [], "lead": true}
 	if event.get("repeat") is Dictionary and event.repeat.has("most"):
 		draft["most"] = event.repeat.most
 	if draft.when == {"after": "0:00"} and not draft.do.is_empty() and draft.do[0].keys() == ["wait"]:
 		draft.when = {"in": draft.do.pop_front().wait}
+	# `_one` made a time of the battle out of "from now". A copy of it, or a change, counts from now again.
+	if now >= 0.0 and draft.again is String and draft.when.keys() == ["after"] and draft.when.after is String:
+		var left := ceili(_seconds(draft.when.after) - now)
+		draft.when = {"in": "%d:%02d" % [left / 60, left % 60] if left > 0 else draft.again}
 	# Without the steps that `_add` puts before an order. It does so again.
 	for i in range(draft.do.size() - 2, -1, -1):
 		var one: Dictionary = draft.do[i]

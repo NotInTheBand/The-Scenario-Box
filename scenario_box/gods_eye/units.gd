@@ -715,16 +715,17 @@ func act_remove(a: Dictionary) -> Dictionary:
 	if not gone.is_empty():
 		text += ". Undo can't bring back %s" % ("a vehicle of this kind" if gone.size() == 1 else "%d of the vehicles" % gone.size())
 	var undo := []
+	var whole := []
 	for n in by:
 		if by[n].all(func(u): return u in gone):
 			if _is_whole(n, by[n]):
-				_take_away(n)
+				whole.append(n)
 			else:
 				hand.remove(by[n])
 				_leave(battle._groups[n], by[n])
 		elif _is_whole(n, by[n]):
 			undo.append(_return_of(n))
-			_take_away(n)
+			whole.append(n)
 		else:
 			var g: Dictionary = battle._groups[n]
 			# They come back as a group of their own, joined to the old one.
@@ -738,6 +739,7 @@ func act_remove(a: Dictionary) -> Dictionary:
 			_split_off[some.name] = n
 			hand.remove(by[n])
 			_leave(g, by[n])
+	_take_away(whole)
 	return _yes(text, undo + seats if not undo.is_empty() else [])
 
 
@@ -753,12 +755,21 @@ func _seats(units: Array) -> Array:
 	return by.keys().map(func(car): return {"a": "board", "who": by[car], "vehicle": car})
 
 
-# The whole group, and its entry if the host made it and nothing in the story names it.
-func _take_away(n: String) -> void:
-	hand.let_strangers_out(_of(n))
-	mode.story.do([{"remove": n}])
-	if n.begins_with(OURS):
-		mode.story.take_out("groups", n)
+# Whole groups, and their entries if the host made them and nothing in the story names them. All at once, because each
+# change has the whole mission checked.
+func _take_away(names: Array) -> void:
+	if names.is_empty():
+		return
+	for n in names:
+		hand.let_strangers_out(_of(n))
+	mode.story.do(names.map(func(n): return {"remove": n}))
+	var ours := names.filter(func(n): return n.begins_with(OURS))
+	var out := {}
+	for n in ours:
+		out[n] = null
+	if not out.is_empty() and mode.story.add_all({"groups": out}) != "":
+		for n in ours:
+			mode.story.take_out("groups", n)
 
 
 # These no longer belong to a group. That isn't a loss.
@@ -838,7 +849,7 @@ func act_join(a: Dictionary) -> Dictionary:
 		for u in battle._units(names[0]):
 			if is_instance_valid(u):
 				u.set_meta(&"scenario_group", names[0])
-		_take_away(n)
+		_take_away([n])
 	if first.owner == "ai":
 		battle._give_to_ai(names[0], first.aim)
 	else:

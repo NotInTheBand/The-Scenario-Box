@@ -3,7 +3,7 @@ extends RefCounted
 ## Every action goes through `wrong` first. It looks at the shape only. Whether a group or an event is there, the part knows.
 ## docs/gods-eye.md explains them.
 
-const MOST_WHO := 200
+const MOST_WHO := 700            # more than can be on the field, because undo names every man
 const MOST_IN_MANY := 60
 const MOST_DEEP := 24
 const MOST_SIZE := 5000          # values in one action, so that a pasted trigger can't hold up the battle

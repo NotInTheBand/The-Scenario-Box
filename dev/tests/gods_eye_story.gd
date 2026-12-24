@@ -621,6 +621,12 @@ func test_waves_with_a_pause_and_an_end() -> void:
 		same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).most, 3, "and can be changed")
 
 
+func test_what_is_gone_has_no_name() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"half": "guards"}, "do": [{"send": "eye_group_30"}]}})
+	check(not did.ok and not did.why.contains("eye_"), did.get("why", ""))
+
+
 func test_goals_of_the_host_end_nothing() -> void:
 	var o := begun()
 	var quick: GDScript = part("gods_eye/quick.gd")

@@ -273,7 +273,21 @@ func _make_top() -> Control:
 	_play = parts.main_button(_say("top.play"), play_it)
 	_play.tooltip_text = _say("top.play_tip")
 	row.add_child(_play)
+	var fit := func() -> void: _fit_top.call_deferred(bar)
+	bar.resized.connect(fit)
+	bar.minimum_size_changed.connect(fit)
 	return bar
+
+
+# The words on the buttons change with what is going on. The name gives way, so that "Play it" and the panel on the right never
+# end up outside of a small window.
+func _fit_top(bar: Control) -> void:
+	if not bar.is_inside_tree():
+		return
+	var others := bar.get_combined_minimum_size().x - _title.custom_minimum_size.x
+	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, 300.0)
+	if wide != _title.custom_minimum_size.x:
+		_title.custom_minimum_size.x = wide
 
 
 func _make_left() -> Control:

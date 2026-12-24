@@ -1124,7 +1124,7 @@ Gives an order, which replaces the one before. The next step begins at once, unl
 | `give_up`? | time (usually `"3:00"`) | The longest wait with `and_wait`. |
 | `for`? | time (usually `"0:45"`) | For `search`: how long they look around. |
 | `rounds`? | number (1 to 100) | For `patrol`: how often. Left out: without end. |
-| `quiet`? | yes no (usually `false`) | Not built yet. For `hold` and `move`: hold their fire until an enemy is close or shoots at them. The armies here can't do this yet. |
+| `quiet`? | yes no (usually `false`) | For `hold`: once there, men lie in wait. They hold their fire until an enemy is about 20 m away or shoots at them. Vehicles fire as always. |
 
 ```json
 {"order": "column", "do": "attack", "place": "bridge"}

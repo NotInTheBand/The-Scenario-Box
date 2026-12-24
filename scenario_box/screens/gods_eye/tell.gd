@@ -94,7 +94,7 @@ func _fill_words() -> void:
 	if led.size() > 1:
 		for side in led:
 			who.append([side, kit.side_name(str(side))])
-	if seats.size() > 1:
+	if seats.values().filter(func(s: Dictionary) -> bool: return s.get("here", true)).size() > 1:
 		for s in seats:
 			if seats[s].get("here", true):
 				who.append([s, look.plain(seats[s].get("title", s), 24)])
@@ -245,7 +245,7 @@ func _fill_log(all) -> void:
 	_log.add_child(look.group(look.say("eye.log")))
 	now.reverse()
 	for x in now:
-		_log.add_child(look.paragraph("%s  %s" % [look.clock(float(x.get("t", 0.0))), look.plain(x.get("text", ""), 120)], 2, 13, look.SOFT))
+		_log.add_child(look.paragraph("%s  %s" % [look.clock(float(x.get("t", 0.0))), kit.told(str(x.get("text", "")))], 2, 13, look.SOFT))
 
 
 # What was built here can become a scenario of the host's own.

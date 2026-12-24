@@ -48,7 +48,7 @@ func fill(picture: Dictionary) -> void:
 		_built = []
 		return
 	var groups: Array = who.map(func(n: String) -> Dictionary: return all.get(n, {}))
-	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0]),
+	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0, int(g.get("men", 0)) < int(g.get("men_at_start", 0)), int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0))]),
 		picture.get("seats", {}), picture.get("rights", {}), picture.get("off", {})]
 	if now != _built:
 		_built = now.duplicate(true)
@@ -139,9 +139,11 @@ func _build_units(groups: Array) -> void:
 	_all.add_child(row)
 	var able: bool = kit.why_not("units") == ""
 	var hurt: bool = groups.any(func(g: Dictionary) -> bool: return int(g.get("hurt", 0)) > 0)
-	for one in [["go", go_there, true], ["copy", copy, able], ["heal", _heal, able and hurt], ["remove", remove, able]]:
+	var lost: bool = groups.any(func(g: Dictionary) -> bool: return int(g.get("men", 0)) < int(g.get("men_at_start", 0)) or int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0)))
+	for one in [["go", go_there, true], ["copy", copy, able], ["heal", _heal, able and hurt], ["refill", _refill, able and lost], ["remove", remove, able]]:
 		var b: Button = kit.button(look.say("eye.chosen." + one[0]), look.say("eye.chosen.%s.tip" % one[0]))
 		b.set_meta("id", one[0])
+		b.visible = one[0] != "refill" or kit.actions.has("refill")
 		b.disabled = not one[2]
 		b.pressed.connect(one[1])
 		row.add_child(b)
@@ -226,6 +228,10 @@ func _heal() -> void:
 	hand.act({"a": "heal", "who": hand.chosen.duplicate()})
 
 
+func _refill() -> void:
+	hand.act({"a": "refill", "who": hand.chosen.duplicate()})
+
+
 ## Players may lead them again if none may, or else none of them any more. Only on the side that players lead.
 func lock() -> void:
 	var groups: Array = hand.chosen.map(func(n: String) -> Dictionary: return kit.picture.get("groups", {}).get(n, {}))
@@ -241,7 +247,11 @@ func remove() -> void:
 	for n in hand.chosen:
 		men += int(kit.picture.get("groups", {}).get(n, {}).get("men", 0))
 	var go := func() -> void: hand.act({"a": "remove", "who": hand.chosen.duplicate()})
-	if (men > MANY_MEN or hand.chosen.size() > 3) and is_visible_in_tree():
+	# The mission may wait for something that these do, or for their end.
+	var needed: Array = hand.chosen.filter(func(n: String) -> bool: return kit.units != null and kit.units.has_method("is_needed") and kit.units.is_needed(n))
+	if not needed.is_empty() and is_visible_in_tree():
+		kit.sure(_remove, kit.look.say("eye.chosen.remove.needed"), go)
+	elif (men > MANY_MEN or hand.chosen.size() > 3) and is_visible_in_tree():
 		kit.sure(_remove, kit.look.say("eye.chosen.remove.sure", {"count": hand.chosen.size()}), go)
 	else:
 		go.call()

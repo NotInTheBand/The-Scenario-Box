@@ -92,6 +92,10 @@ class First extends PanelContainer:
 			elif _from.distance_to(Vector2(at[0], at[1])) > 40.0:
 				_tick("look")
 
+	# Everything but the way back, which takes this screen with it.
+	func nearly() -> bool:
+		return _did.size() == STEPS.size() - 1
+
 	func _tick(step: String) -> void:
 		if not _did.has(step):
 			_did[step] = true

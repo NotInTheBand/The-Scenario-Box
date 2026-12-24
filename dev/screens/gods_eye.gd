@@ -356,6 +356,10 @@ func _hostile() -> void:
 	stage.picture.goals["x"] = {"text": "Y".repeat(3000), "state": "open"}
 	for i in 200:
 		stage._add("many_%d" % i, "", ["rifles"], "east", Vector2(i % 20, i / 20.0) * 6.0)
+	var t := Time.get_ticks_usec()
+	for i in 10:
+		panel.hear({"m": "picture", "picture": stage.picture})
+	print("        a picture with %d groups takes %.1f ms" % [stage.picture.groups.size(), (Time.get_ticks_usec() - t) / 10000.0])
 	stage.tell()
 	await _press("tab.here")
 	_check("a long list ends somewhere", panel.desk.tabs.here._rows.size() <= 80 and panel.desk.tabs.here._more.visible)

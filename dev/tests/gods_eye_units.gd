@@ -67,6 +67,7 @@ class Land:
 
 class Battle:
 	var before_going := Callable()
+	var brings := Callable()
 	var field := Field.new()
 	var types := Types.new()
 	var land := Land.new()

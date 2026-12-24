@@ -891,8 +891,12 @@ func is_same_house(a: Vector2, b: Vector2) -> bool:
 
 ## How high a building of a scenario is, about.
 static func height_of(entry: Dictionary) -> float:
-	if int(entry.get("damage", 0)) >= 100:
+	# The walk view asks for whatever is in the file, also if it's damaged.
+	var kind := str(entry.get("kind"))
+	var damage = entry.get("damage")
+	var floors = entry.get("floors")
+	if (damage is float or damage is int) and damage >= 100:
 		return 1.5
-	if entry.get("kind") == "block":
-		return FLOOR * int(entry.get("floors", 5)) + 1.0
-	return 12.0 if entry.get("kind") == "church" else 6.0
+	if kind == "block":
+		return FLOOR * (clampi(int(floors), 1, 100) if floors is float or floors is int else 5) + 1.0
+	return 12.0 if kind == "church" else 6.0

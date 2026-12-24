@@ -62,6 +62,10 @@ def every_check():
             out.append(Check(f"dry runs of {pack.name}", script("scenario_box/box.gd", "dry", at), 2))
     for name, folder, rest, seconds in (("screens", "screens", [], 90), ("screens together", "screens", ["together.tscn"], 90), ("editor, first half", "editor", ["--", "--only=first_half"], 200), ("editor, second half", "editor", ["--", "--only=second_half"], 160)):
         out.append(Check(name, [GODOT, "--path", str(HOME / "dev" / folder), *rest], seconds, window=True))
+    # The hardest case: a small window, large text, strong contrast, and words 40% longer than the English ones.
+    hard = ["--resolution", "1280x720", "--", "--long", "--text=150", "--contrast", "--calm"]
+    for name, scene, seconds in (("screens, large and long", [], 90), ("screens together, large and long", ["together.tscn"], 90)):
+        out.append(Check(name, [GODOT, "--path", str(HOME / "dev/screens"), *scene, *hard], seconds, window=True))
     out.append(Check("world editor window", [sys.executable, str(HOME / "dev/world_editor.py")], 65, window=True))
     out.append(Check("download", [sys.executable, str(HOME / "pack.py"), "--try"], 5))
     return out

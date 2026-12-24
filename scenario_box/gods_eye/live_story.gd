@@ -95,6 +95,16 @@ func events_of_the_scenario() -> Dictionary:
 	return _raw.get("events", {}) if _is_ready() else {}
 
 
+## Those that a step can still send in: {name: what people read for it}.
+func waiting_groups() -> Dictionary:
+	var out := {}
+	if _is_ready():
+		for n in _raw.get("groups", {}):
+			if _raw.groups[n].get("waits", false) == true and _engine.is_waiting("groups", n):
+				out[n] = _called("group", n)
+	return out
+
+
 ## Everybody in the story, also those who belong to the whole pack: {name: {"name", "here"}}. `here`: a man on the field.
 func people() -> Dictionary:
 	var out := {}
@@ -461,6 +471,27 @@ func _is_ready() -> bool:
 	if battle.is_adopted():
 		_take_in()
 	return true
+
+
+## For a save of the battle: what was made for which trigger. The changes themselves are in the engine's own save.
+func save() -> Dictionary:
+	return {"brought": _brought.duplicate(true)}
+
+
+## A file can hold anything. What isn't there, or wasn't made from above, is passed over.
+func load_state(saved: Dictionary) -> void:
+	if not _is_ready() or not saved.get("brought") is Dictionary:
+		return
+	for n in saved.brought:
+		if not saved.brought[n] is Dictionary or not _raw.get("events", {}).has(n) or not str(n).begins_with("eye_"):
+			continue
+		for part in saved.brought[n]:
+			var names = saved.brought[n][part]
+			if not part in _engine_parts() or not names is Array:
+				continue
+			for x in names:
+				if x is String and x.begins_with("eye_") and _raw.get(part, {}).has(x) and not x in _brought.get_or_add(n, {}).get_or_add(part, []):
+					_brought[n][part].append(x)
 
 
 static func _with_changes(s: Dictionary, changes: Dictionary) -> Dictionary:

@@ -61,6 +61,7 @@ func _second_half() -> void:
 	await _unit_types()
 	await _posts_and_orders()
 	await _dry_run()
+	await _dry_calls()
 	await _rest_of_the_format()
 	# These begin other missions, so nothing that counts on this one comes after them.
 	await _beginnings()
@@ -2437,11 +2438,33 @@ func _named(name: String) -> Control:
 	return null
 
 
-func _answer_with(text: String) -> void:
-	for i in 20:
+var _answered := 0                   # the field that got the last answer
+
+## Presses what asks something. On a busy computer the page can still move under the mouse, and then a person presses again.
+func _push_question(text: String) -> void:
+	for i in 3:
+		if not await t.push(text):
+			await t._wait(0.2)
+			continue
+		if await _is_asked():
+			return
+		print("        pressed again: ", text)
+
+
+func _is_asked() -> bool:
+	for i in 40:
+		var focus: Control = t.get_viewport().gui_get_focus_owner()
+		if focus is LineEdit and focus.get_instance_id() != _answered:
+			return true
 		await t._wait(0.05)
-		if w._sheet != null and t.get_viewport().gui_get_focus_owner() is LineEdit:
-			break
+	return false
+
+
+func _answer_with(text: String) -> void:
+	if not await _is_asked():
+		ok("there is a question to answer with " + text, false)
+		return
+	_answered = t.get_viewport().gui_get_focus_owner().get_instance_id()
 	await t.key(KEY_A, true)
 	await t.write(text)
 	await t.key(KEY_ENTER)
@@ -2453,7 +2476,7 @@ func _roles() -> void:
 	await _in_the_mission()
 	await layer("seats")
 	ok("the roles are listed", sheet.visible and mission.ids("seats") == ["seats.first"])
-	await t.push(say("new.seats"))
+	await _push_question(say("new.seats"))
 	await t._wait(0.1)
 	await _answer_with("Scouts")
 	var id: String = desk.chosen[0]
@@ -2480,7 +2503,7 @@ func _roles() -> void:
 	ok("a button that is held down for long still works", w._sheet != null)
 	w._drop_sheet()
 	w.undo()
-	await t.push(say("seat.add_choice"))
+	await _push_question(say("seat.add_choice"))
 	await _answer_with("They bring")
 	await _answer_with("A medic")
 	await _answer_with("Engineers")
@@ -2488,7 +2511,7 @@ func _roles() -> void:
 	ok("three questions make a choice", choice.name == "They bring" and choice.of.keys() == ["a_medic", "engineers"] and edits.scenario.values[choice.value] == {"type": "word", "start": "a_medic", "of": ["a_medic", "engineers"]})
 	# The sheet is made anew after each change, and checked a moment later.
 	await t._wait(0.6)
-	await t.push(say("seat.add_answer"))
+	await _push_question(say("seat.add_answer"))
 	await _answer_with("Mortar")
 	ok("one more answer", edits.scenario.values[choice.value].of == ["a_medic", "engineers", "mortar"])
 	mission.set_picked_for("groups.reserve", choice.value, ["engineers"])
@@ -2568,7 +2591,7 @@ func _posts_and_orders() -> void:
 	await _in_the_mission()
 	await layer("posts")
 	desk.side = "east"
-	await t.push(say("new.posts"))
+	await _push_question(say("new.posts"))
 	await _answer_with("East command")
 	var id: String = desk.chosen[0]
 	for person in ["Commander Riker", "Dorn"]:
@@ -2976,6 +2999,36 @@ func _dry_run() -> void:
 	await t.key(KEY_ESCAPE)
 	w.tests.drop("riker_falls")
 	ok("a test that is deleted is gone from the pack", not FileAccess.file_exists(file))
+
+
+## What a player can call for has a button while it can be pressed, also a second time after its rest.
+func _dry_calls() -> void:
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s.events["smoke"] = {"name": "Smoke falls", "when": {"called": "Smoke on the bridge"}, "repeat": {"rest": "0:10", "most": 2}, "do": [{"card": "Smoke!"}]}
+	w.work_on(s, false)
+	await t._wait(0.6)
+	var errors: Array = w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+	ok("the mission with a call has no mistake %s" % [errors], errors.is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	var there := func() -> bool: return t.button("Smoke on the bridge") != null
+	dry.go_to(2.0)
+	ok("a call has a button", await _until(there))
+	await t.shot("70-dry-call")
+	await t.push("Smoke on the bridge")
+	ok("which sets off its trigger", await _until(func() -> bool: return "Smoke falls" in _titles()))
+	ok("and goes into the plan", dry.plan.then.size() == 1 and dry.plan.then[0].get("call") == "smoke")
+	ok("while it rests there is no button", await _until(func() -> bool: return not dry.is_working() and not there.call()))
+	dry.go_to(dry.run.t + 12.0)
+	ok("then it comes back", await _until(there))
+	await t.push("Smoke on the bridge")
+	ok("and works again", await _until(func() -> bool: return _titles().count("Smoke falls") == 2))
+	dry.go_to(dry.run.t + 15.0)
+	ok("after the last time it is gone for good", await _until(func() -> bool: return not dry.is_working() and dry._calls.is_empty()) and not there.call())
+	await t.key(KEY_ESCAPE)
 
 
 func await_next(dry: Control) -> bool:

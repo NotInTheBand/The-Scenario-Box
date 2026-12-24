@@ -950,7 +950,7 @@ func _as_action(n: String, step: Dictionary, queue: bool) -> Dictionary:
 	var out := {"a": "order", "who": [n]}.merged(step)
 	if step.get("place") is Array:
 		out.erase("place")
-		out["at"] = step.place
+		out["at"] = step.place.slice(0, 2)          # how near is near enough may stand behind it
 	if queue:
 		out["queue"] = true
 	return out

@@ -37,6 +37,8 @@ Windows: %APPDATA%\Godot\app_userdata\Defilade\scenario_box
 When something goes wrong
 -------------------------
 After an update of Defilade, parts may stop working until The Scenario Box gets an update, too.
+On the Scenarios page, press Options, then "Copy report", and paste it into your message. It has versions, your mods
+and what The Scenario Box did last. Nothing is sent by itself, and you can read it before you send it.
 Tell us at https://github.com/NotInTheBand/The-Scenario-Box/issues
 
 

@@ -1,0 +1,34 @@
+extends PanelContainer
+## One thing the player should know before they choose: the game stopped last time, or an update of Defilade has switched a
+## part of the Box off. With a report to copy, and gone with one click.
+
+signal copied
+signal hidden_by_player
+
+var look: RefCounted
+var text := ""
+
+var _copy: Button
+
+
+func _ready() -> void:
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back: StyleBoxFlat = look.box(Color(look.WARN, 0.08), 14, 8)
+	back.border_width_left = 2
+	back.border_color = look.WARN
+	add_theme_stylebox_override("panel", back)
+	var all: HBoxContainer = look.row(20)
+	add_child(all)
+	var words: Label = look.paragraph(text, 4, 15, look.INK)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	all.add_child(words)
+	_copy = look.button(look.say("care.copy"))
+	_copy.pressed.connect(func() -> void:
+		copied.emit()
+		_copy.text = look.say("care.copied").to_upper())
+	all.add_child(_copy)
+	var away: Button = look.button(look.say("care.hide"))
+	away.pressed.connect(func() -> void: hidden_by_player.emit())
+	all.add_child(away)
+	for b in [_copy, away]:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER

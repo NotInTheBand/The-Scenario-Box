@@ -38,6 +38,7 @@ const FILTERS := ["all", "new", "several", "mine"]
 var look: RefCounted
 var plan_script: GDScript
 var tips: RefCounted
+var notice: Control            # what the player should know first (notice.gd), or null
 var entries := []
 ## Shown instead of Play when nothing can be started at all, for example after an update of the game.
 var blocked := ""
@@ -83,6 +84,9 @@ func _ready() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(b)
 	all.add_child(look.gap(24))
+	if notice != null:
+		all.add_child(notice)
+		all.add_child(look.gap(20))
 	_blocked = look.column(16)
 	all.add_child(_blocked)
 	var why: PanelContainer = look.told(look.WARN)

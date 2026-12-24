@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "options", "notice"]
 
 ## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
 const LOOK_KEY := KEY_F5
@@ -42,6 +42,7 @@ var _sheet: CanvasLayer
 var _together: CanvasLayer
 var _manager: CanvasLayer
 var _options: CanvasLayer
+var _notice := ""             # what stands above the list on the page, "" for nothing
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _entries := []
@@ -83,6 +84,7 @@ func show_options() -> void:
 	_options.look = look
 	_options.settings = settings
 	_options.closed.connect(close_options)
+	_options.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	add_child(_options)
 
 
@@ -147,6 +149,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.tips = tips
 		_page.manager.connect(show_manager)
 		_page.options.connect(show_options)
+		_page.notice = _make_notice()
 		_page.entries = entries
 		_page._chosen_name = _last
 		_page.blocked = blocked
@@ -166,6 +169,26 @@ func show_page(entries: Array, blocked := "") -> void:
 	_page.entries = entries
 	_page.blocked = blocked
 	_page.fill()
+
+
+## Something the player should know, above the list on the page. It stays until they hide it. Say it before `show_page`.
+func tell_notice(text: String) -> void:
+	_notice = text
+
+
+func _make_notice() -> Control:
+	if _notice == "":
+		return null
+	var made: Control = _scripts.notice.new()
+	made.look = look
+	made.text = _notice
+	made.copied.connect(func() -> void: said.emit({m = "copy_report"}))
+	made.hidden_by_player.connect(func() -> void:
+		_notice = ""
+		made.hide()
+		_page.take_focus()
+		said.emit({m = "notice_hidden"}))
+	return made
 
 
 func close_page() -> void:

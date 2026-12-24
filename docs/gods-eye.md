@@ -41,6 +41,19 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
 - `many` is several as one step.
 
+## The screen
+
+`screens/gods_eye/` has one file for each panel. `panel.gd` is the door: `setup(mode, look)`, `show_message(message)` and the signal `said`. It builds everything on `opened` and takes it down on `closed`.
+
+- The view only says what the hand did (`clicked`, `boxed`, `dragged`). `hand.gd` decides what that means, from what is held and chosen.
+- Nothing is changed before the mode has answered. The panels show the picture, which comes four times a second, never what they hope for.
+- `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
+- Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
+- The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `panel.gd`, and the list under F1 is in `help.gd`.
+- Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+Try it with `dev/screens/gods_eye.tscn`.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.

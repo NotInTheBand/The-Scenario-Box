@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "unit_sheet", "first_steps", "dry_view", "dry_tests"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "first_steps", "dry_view", "dry_tests"]
 
 var look: RefCounted
 var window: CanvasLayer

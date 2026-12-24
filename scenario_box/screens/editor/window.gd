@@ -18,7 +18,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "goals", "values", "seats"]],
-		["group.around", ["briefing", "endings"]],
+		["group.around", ["briefing", "endings", "difficulty"]],
 		["group.made", ["unit_types"]],
 	],
 }
@@ -62,7 +62,7 @@ const SAID_HERE := {
 }
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "values": "values", "groups": "groups",
-	"briefing": "briefing", "endings": "endings", "lists": "groups"}
+	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -1007,7 +1007,7 @@ func _layer_row(which: String) -> Control:
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(name)
-	var count: int = desk.ids(which).size() if which != "briefing" else mission.briefing().size()
+	var count: int = mission.briefing().size() if which == "briefing" else (0 if which in mission.ALONE else desk.ids(which).size())
 	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
 	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
 	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1186,7 +1186,7 @@ func _fill_list() -> void:
 	var all: Array = []
 	if wanted == "":
 		all = desk.ids(desk.layer)
-		if desk.work == "mission" and not desk.layer in mission.ON_MAP and desk.layer != "briefing":
+		if desk.work == "mission" and not desk.layer in mission.ON_MAP and not desk.layer in mission.ALONE:
 			var new_one: Button = parts.button(_say("new." + desk.layer), new_entry.bind(desk.layer), "plus")
 			new_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
 			_list.add_child(new_one)
@@ -1202,7 +1202,7 @@ func _fill_list() -> void:
 		return
 	for id in all.slice(0, MOST_ROWS):
 		_list.add_child(_thing_row(id))
-	if all.is_empty() and desk.layer != "briefing":
+	if all.is_empty() and not desk.layer in mission.ALONE:
 		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else ("list.empty_story" if desk.has_sheet(desk.layer) or desk.layer == "people" else "list.empty")), 4, 13, look.FAINT), 8, 6))
 	elif all.size() > MOST_ROWS:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))

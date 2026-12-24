@@ -2246,6 +2246,7 @@ func _strange_mission() -> void:
 	edits.set_part(["briefing"], lines)
 	edits.set_part(["stages"], bad)
 	edits.set_part(["wiped_out"], [])
+	edits.set_part(["difficulty"], {"easy": {"ours": {"health": {}, "speed": "x", "none": null}, "theirs": 7}, "hard": {"ours": {"health": bad}}, "x": bad})
 	await t._wait(0.7)
 	for row in mission.PARTS:
 		await layer(row)
@@ -2277,7 +2278,10 @@ func _named(name: String) -> Control:
 
 
 func _answer_with(text: String) -> void:
-	await t._wait(0.05)
+	for i in 20:
+		await t._wait(0.05)
+		if t.get_viewport().gui_get_focus_owner() is LineEdit:
+			break
 	await t.key(KEY_A, true)
 	await t.write(text)
 	await t.key(KEY_ENTER)
@@ -2649,6 +2653,29 @@ func _rest_of_the_format() -> void:
 	desk.choose([word])
 	await t._wait(0.6)
 	ok("a word has its list %s" % [_wrong_with(word)], shows("south") and _wrong_with(word).is_empty())
+
+	# Easy, normal and hard.
+	await layer("difficulty")
+	ok("the usual levels are told in words", shows(sheet.now()._in_words(mission.level("easy"), mission.words.unit_types.fields)) and mission.level("easy").theirs.accuracy == 75 and not edits.scenario.has("difficulty"))
+	mission.set_level("hard", mission.level("hard"))
+	await t._wait(0.1)
+	var field: LineEdit = sheet.now().find_child("hard_theirs_health", true, false)
+	await t.click(field.get_global_rect().get_center())
+	await t.key(KEY_A, true)
+	await t.write("150")
+	await t.key(KEY_ENTER)
+	mission.set_in_level("hard", "theirs", "nerve", 100)
+	await t._wait(0.6)
+	ok("a level can have numbers of its own %s %s" % [edits.scenario.difficulty, _wrong_with("difficulty")], JSON.parse_string(JSON.stringify(edits.scenario.difficulty)) == {"hard": {"theirs": {"accuracy": 130.0, "reaction": 130.0, "health": 150.0}}} and _wrong_with("difficulty").is_empty())
+	await t.shot("76-difficulty")
+	mission.set_picked_for(some[1], "difficulty", ["normal", "hard"])
+	desk.take_layer("groups")
+	desk.choose([some[1]])
+	await t._wait(0.6)
+	ok("a group can be there on some levels only %s" % [_wrong_with(some[1])], shows("Normal, Hard") and _wrong_with(some[1]).is_empty())
+	await t.shot("77-group-on-levels")
+	mission.set_difficulty("none")
+	ok("or there is only normal", mission.has_one_level() and mission.choices_and_level() == mission.choices())
 	while JSON.stringify(edits.scenario) != was and edits.can_undo():
 		w.undo()
 	ok("all of it can be undone", JSON.stringify(edits.scenario) == was)

@@ -876,13 +876,16 @@ func _talk(e: Dictionary) -> void:
 
 ## For a group: it can be there only after a certain answer of a player.
 func _only_after(e: Dictionary) -> void:
-	for one in mission.choices():
+	for one in mission.choices_and_level():
 		var picked: Array = mission.picked_for(e, one.value)
-		var all := [["", say("group.always"), ""]]
+		var all := [[[], say("group.always"), ""]]
 		for word in one.of:
-			all.append([str(word), mission._called(one.of[word], str(word)), "", ""])
+			all.append([[str(word)], mission._called(one.of[word], str(word)), "", ""])
+		if one.value == "difficulty":
+			for some in [["easy", "normal"], ["normal", "hard"]]:
+				all.append([some, ", ".join(some.map(mission.level_name)), "", ""])
 		var shown := say("group.always") if picked.is_empty() else ", ".join(picked.map(func(word: Variant) -> String: return mission._called(one.of.get(word), str(word))))
-		_choose(say("group.only_if", {"what": one.name}), shown, picked.is_empty(), all, func(word: String) -> void: mission.set_picked_for(_id, one.value, [word] if word != "" else []))
+		_choose(say("group.only_if", {"what": one.name}), shown, picked.is_empty(), all, func(some: Array) -> void: mission.set_picked_for(_id, one.value, some))
 
 
 func _seat(e: Dictionary) -> void:

@@ -9,10 +9,11 @@ extends RefCounted
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "endings": ["endings"],
+	"briefing": [], "difficulty": [], "endings": ["endings"],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types", "briefing", "endings"]
+const SHEETS := ["triggers", "posts", "talks", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty"]
+const ALONE := ["briefing", "difficulty"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
@@ -752,6 +753,17 @@ func choices() -> Array:
 	return out
 
 
+## The same with the level of difficulty in front, unless there is only one.
+func choices_and_level() -> Array:
+	var levels: Dictionary = words.get("difficulty", {}).get("levels", {})
+	if levels.is_empty() or has_one_level() or led_by_players().size() > 1:
+		return choices()
+	var of := {}
+	for n in levels:
+		of[n] = {"name": level_name(n)}
+	return [{"seat": "", "key": "", "value": "difficulty", "name": say("layer.difficulty"), "of": of}] + choices()
+
+
 func _called(what: Variant, usual: String) -> String:
 	return look.plain(read(what.name), 60) if what is Dictionary and what.get("name") is String and what.name != "" else readable(usual)
 
@@ -896,6 +908,50 @@ func briefing() -> Array:
 
 func set_briefing(all: Array) -> void:
 	_as_one(say("do.change_one", {"what": say("layer.briefing")}), func() -> void: edits.set_part(["briefing"], all if not all.is_empty() else null))
+
+
+func has_one_level() -> bool:
+	return edits.scenario.get("difficulty") is String and edits.scenario.difficulty == "none"
+
+
+func level_name(level: String) -> String:
+	return str(words.get("difficulty", {}).get("levels", {}).get(level, {}).get("menu", readable(level)))
+
+
+func has_own_level(level: String) -> bool:
+	return edits.scenario.get("difficulty") is Dictionary and edits.scenario.difficulty.get(level) is Dictionary
+
+
+## What a level changes: what the maker says, or else the usual. As a copy.
+func level(name: String) -> Dictionary:
+	return (edits.scenario.difficulty[name] if has_own_level(name) else words.get("difficulty", {}).get("usual", {}).get(name, {})).duplicate(true)
+
+
+func set_difficulty(value: Variant) -> void:
+	_as_one(say("do.change_one", {"what": say("layer.difficulty")}), func() -> void: edits.set_part(["difficulty"], value))
+
+
+## With null it is the usual again.
+func set_level(name: String, changes: Variant) -> void:
+	var all: Dictionary = edits.scenario.difficulty.duplicate(true) if edits.scenario.get("difficulty") is Dictionary else {}
+	if changes == null:
+		all.erase(name)
+	else:
+		all[name] = changes
+	set_difficulty(all if not all.is_empty() else null)
+
+
+## `whose` is "ours" or "theirs". 100 percent changes nothing, so it isn't kept.
+func set_in_level(name: String, whose: String, field: String, percent: int) -> void:
+	var all := level(name)
+	if not all.get(whose) is Dictionary:
+		all[whose] = {}
+	all[whose].erase(field)
+	if percent != 100:
+		all[whose][field] = percent
+	if all[whose].is_empty():
+		all.erase(whose)
+	set_level(name, all)
 
 
 func stages() -> Array:

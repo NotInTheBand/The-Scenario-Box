@@ -881,7 +881,7 @@ func _fill_foot() -> void:
 		_foot.add_child(all)
 	if test != "":
 		_foot.add_child(parts.button("", _drop_test, "trash", _say("drop_test")))
-	var picks: Array = mission.choices()
+	var picks: Array = mission.choices_and_level()
 	if not picks.is_empty():
 		var b: Button = parts.button(_say("picks"), Callable(), "", _say("picks_tip"))
 		b.pressed.connect(func() -> void: _offer_picks(b.get_global_rect(), picks))
@@ -926,7 +926,7 @@ func _offer_picks(near: Rect2, picks: Array) -> void:
 	var all := []
 	for one in picks:
 		for word in one.of:
-			var ticked: bool = plan.chosen.get(one.value) == word
+			var ticked: bool = plan.chosen.get(one.value, "normal" if one.value == "difficulty" else null) == word
 			all.append([[one.value, str(word)], mission._called(one.of[word], str(word)), _say("picked") if ticked else "", one.name])
 	_choose(near, all, func(pick: Array) -> void:
 		plan.chosen[pick[0]] = pick[1]

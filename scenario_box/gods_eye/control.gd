@@ -94,7 +94,7 @@ func _do(steps: Array) -> String:
 	_waiting.append_array(steps)
 	for step in steps:
 		if step.has("owner"):
-			_changed.get_or_add(step.owner, {})["owner"] = step.to
+			_changed.get_or_add(step.owner, {}).merge({"owner": step.to, "order": {}}, true)      # whoever is handed over has no order any more
 		elif step.has("may_lead"):
 			_changed.get_or_add(step.may_lead, {})["players"] = step.on
 		elif step.has("order"):

@@ -35,6 +35,7 @@ signal remove(pack: String)
 signal go_back(pack: String)
 ## What our mod manager adds.
 signal manager
+signal options
 
 const LIST_WIDE := 400.0
 const FILTERS := ["all", "new", "several", "mine"]
@@ -85,7 +86,7 @@ func _ready() -> void:
 	all.add_child(look.label(look.say("page.title"), 36, look.INK, 700, 1))
 	all.add_child(look.gap(10))
 	_notice = look.row(16)
-	_notice.custom_minimum_size.y = 34
+	_notice.custom_minimum_size.y = look.px(34)
 	all.add_child(_notice)
 	show_notice(notice)
 	var middle: HBoxContainer = look.row(48)
@@ -120,10 +121,15 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(close)
 	foot.add_child(back)
-	var keys: Label = look.label(look.say("page.keys"), 13, look.FAINT, 500)
+	var keys: Label = look.paragraph(look.say("page.keys"), 2, 13, look.FAINT, 500)
 	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(keys)
+	# With large text the buttons need its room, and a word cut off after one letter helps nobody.
+	keys.resized.connect(func() -> void: keys.self_modulate.a = 1.0 if keys.size.x >= look.px(120) else 0.0)
+	var how: Button = look.button(look.say("page.options"))
+	how.pressed.connect(func() -> void: options.emit())
+	foot.add_child(how)
 	var ours: Button = look.button(look.say("page.manager"))
 	ours.pressed.connect(func() -> void: manager.emit())
 	foot.add_child(ours)
@@ -272,12 +278,7 @@ func _fill_chips() -> void:
 		_filter = "all"
 	_chips.visible = good.size() > 1
 	for f in good:
-		var made: Button = look.button(("✓  " if f == _filter else "") + look.say("filter." + f))
-		made.add_theme_font_size_override("font_size", 12)
-		var plain: StyleBox = look.box(Color(1, 1, 1, 0.16 if f == _filter else 0.06), 12, 7)
-		for state in ["normal", "pressed"]:
-			made.add_theme_stylebox_override(state, plain)
-		made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.2), 12, 7))
+		var made: Button = look.chip(look.say("filter." + f), f == _filter)
 		made.set_meta("filter", f)
 		made.pressed.connect(func() -> void:
 			_filter = f
@@ -304,7 +305,7 @@ func _show_nothing_found() -> void:
 func _row(entry: Dictionary, i: int, row: int) -> Button:
 	var made := Button.new()
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	made.custom_minimum_size.y = 62
+	made.custom_minimum_size.y = look.px(19) + look.px(13) + 30
 	made.clip_contents = true
 	made.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT))
 	made.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.05)))
@@ -552,7 +553,7 @@ func _version_line(entry: Dictionary) -> Control:
 		copy.flat = true
 		copy.text = look.say("version.copy")
 		copy.add_theme_font_override("font", look.font(520))
-		copy.add_theme_font_size_override("font_size", 14)
+		copy.add_theme_font_size_override("font_size", look.px(14))
 		copy.add_theme_color_override("font_color", look.SOFT)
 		copy.set_meta("id", "version.copy")
 		copy.pressed.connect(func() -> void:
@@ -627,8 +628,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The sheets about the manager and for adding lie over the page and have the keys.
-	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null or get_parent().get("_add") != null:
+	# A sheet that lies over the page has the keys.
+	if not visible or not event is InputEventKey or not event.pressed or ["_manager", "_add", "_options"].any(func(sheet): return get_parent().get(sheet) != null):
 		return
 	var used := true
 	if _search.has_focus():

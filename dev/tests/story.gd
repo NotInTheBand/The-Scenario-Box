@@ -1286,6 +1286,25 @@ func test_choices() -> void:
 	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat")
 
 
+func test_more_time_to_read() -> void:
+	var talk: Dictionary = ask()
+	var usual: Dictionary = play(talk).run(12).shown("line")[0]
+	var p := play(talk, {"pace": 2.0}).run(8)
+	same(p.shown("line")[0].seconds, usual.seconds * 2.0, "a line stays twice as long")
+	var a: Dictionary = p.shown("ask")[0]
+	same(snappedf(a.until - a.t, 0.1), 20.0, "and so does a question")
+	p.e.hear({"m": "pace", "times": 1.5}); p.run(1)
+	same(p.shown("ask")[0].until, a.until, "a question that is asked keeps its time")
+	for wrong in [0.0, -3, null, "x", 0.2]:
+		p = play(talk, {"pace": wrong}).run(12)
+		same(p.shown("line")[0].seconds, usual.seconds, "never less than the maker gave, with %s" % str(wrong))
+	p = play(talk, {"pace": 2.0}).run(3)
+	var saved: Dictionary = p.e.save()
+	p = play(talk)
+	p.e.load_state(saved); p.run(20)
+	same(p.shown("answered").size(), 1, "after loading, what the player wants now counts")
+
+
 func test_skipping() -> void:
 	var talk := {"talks": {"t": {"lines": [line("ann", 30.0), line("ann", 30.0)]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}}
 	var p := play(talk).run(3)

@@ -15,6 +15,7 @@ var library: RefCounted
 var online: Node           # playing together
 var store: RefCounted      # what came from other players
 var shelf: RefCounted      # what the player added from a file
+var settings: RefCounted   # what the player has set
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var words_list := {}
 
@@ -44,6 +45,7 @@ func _mod_init(the_api) -> void:
 	menu.opened.connect(_open_page)
 	screens.said.connect(_said)
 	screens.know_manager(manager.version, manager.PAGE, manager.tips)
+	_use_settings()
 	_connect_online()
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
@@ -89,7 +91,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/reader.gd", "format/checker.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd"]:
 		if _part(path) == null:
 			return false
@@ -103,6 +105,9 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	settings = _part("settings.gd").new()
+	settings.writer = _part("format/writer.gd")
+	settings.open()
 	store.parcels = _part("send/parcel.gd")
 	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
 	shelf = _part("share/shelf.gd").new()
@@ -116,8 +121,24 @@ func _load_parts() -> bool:
 	return words_list.size() > 1 and screens.setup(func(file): return _part("screens/" + file), words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
-		and editor.setup(_part, screens.look, words_list) \
+		and editor.setup(_part, _editor_look(), words_list) \
 		and online.setup(_part, battle, words_list, store, _reader_for, _packs_with, str(api.load_json("mod.json", {}).get("version", "?")))
+
+
+func _editor_look() -> RefCounted:
+	return screens.look.twin()
+
+
+func _use_settings() -> void:
+	screens.use_settings(settings)
+	settings.changed.connect(func(key: String) -> void:
+		if key == "reading":
+			battle.hear({"m": "pace", "times": _pace()}))
+
+
+# How much longer lines and questions stay than the maker thought.
+func _pace() -> float:
+	return settings.value("reading") / 100.0
 
 
 func _part(path: String) -> GDScript:
@@ -431,6 +452,7 @@ func _tell_waiting() -> void:
 
 func _open_editor() -> void:
 	screens.close_page()
+	screens.look.share(editor.look)
 	_was_online = api.is_online_mp()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
@@ -458,7 +480,7 @@ func _play_from_editor(message: Dictionary) -> void:
 	if why != "":
 		return editor.hear({"m": "played", "text": why})
 	_reader = message.reader
-	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true,
+	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(),
 		"seat": library.first_seat(_reader.scenarios[message.scenario])}
 	battle.hear(_playing)
 
@@ -498,6 +520,7 @@ func _start(message: Dictionary) -> void:
 	if _reader == null or not _reader.scenarios.has(message.scenario):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "This scenario can't be read any more."})
 	_playing = message.duplicate()
+	_playing["pace"] = _pace()
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)

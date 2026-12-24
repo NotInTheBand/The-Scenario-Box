@@ -819,7 +819,7 @@ func _with_spot(order: Dictionary) -> Dictionary:
 func after_put(who: Array) -> void:
 	for n in who:
 		if _about(str(n)).get("is") == "here":
-			mode.battle.go_on(n)
+			mode.battle.order_again(n)
 			if _ai.has(n) and _ai[n].kind == "here":
 				_ai[n].at = []
 
@@ -828,21 +828,37 @@ func save() -> Dictionary:
 	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock}.duplicate(true)
 
 
+## It may come from a file, which can hold anything. What doesn't have the right shape, or is about a group that isn't there,
+## is left out. The orders themselves are looked at by the checker, like any others, when their turn comes.
 func load_state(saved: Dictionary) -> void:
 	begin()
-	for part in [["_of", "of"], ["_ai", "ai"], ["_side", "side"], ["_by_hand", "by_hand"], ["_taken", "taken"]]:
-		if saved.get(part[1]) is Dictionary:
-			set(part[0], saved[part[1]].duplicate(true))
-	_clock = float(saved.get("clock", 0.0))
+	var s: Dictionary = mode.battle.scenario()
+	var groups: Dictionary = s.get("groups", {})
+	for part in [["_of", "of", groups, _is_plan], ["_ai", "ai", groups, _is_led], ["_side", "side", s.get("sides", {}), func(x): return x in ["goals", "enemies", "here"]],
+			["_by_hand", "by_hand", groups, func(x): return x is bool], ["_taken", "taken", groups, func(x): return x is Dictionary]]:
+		var had = saved.get(part[1])
+		for n in had if had is Dictionary else {}:
+			if part[2].has(n) and part[3].call(had[n]):
+				get(part[0])[n] = had[n].duplicate(true) if had[n] is Dictionary else had[n]
+	_clock = float(saved.clock) if saved.get("clock") is float else 0.0
 	for n in _of:
 		_of[n].id = int(_of[n].id)               # JSON has no whole numbers
 		_of[n].before = int(_of[n].before)
-		if _of[n].back == "player":
-			mode.battle.lend(n, true)
 	for n in _ai:
-		if _ai[n].was.owner == "player":
-			mode.battle.lend(n, true)
 		_ai[n].at = []                           # so that the AI hears its aim again
+
+
+static func _is_plan(x) -> bool:
+	return _has(x, {"now": [TYPE_DICTIONARY], "id": [TYPE_INT, TYPE_FLOAT], "before": [TYPE_INT, TYPE_FLOAT], "queue": [TYPE_ARRAY], "wait": [TYPE_FLOAT], "back": [TYPE_STRING]}) \
+		and x.queue.size() <= MOST_IN_QUEUE and x.queue.all(func(step): return _has(step, {"do": [TYPE_STRING]}) and (step["do"] != "wait" or _has(step, {"seconds": [TYPE_INT, TYPE_FLOAT]})))
+
+
+static func _is_led(x) -> bool:
+	return _has(x, {"kind": [TYPE_STRING], "at": [TYPE_ARRAY], "next": [TYPE_FLOAT], "was": [TYPE_DICTIONARY]}) and _has(x.was, {"owner": [TYPE_STRING], "order": [TYPE_DICTIONARY]})
+
+
+static func _has(x, kinds: Dictionary) -> bool:
+	return x is Dictionary and kinds.keys().all(func(key): return typeof(x.get(key)) in kinds[key])
 
 
 # --- Small things ------------------------------------------------------------------------------

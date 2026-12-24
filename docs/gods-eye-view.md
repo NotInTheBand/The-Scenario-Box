@@ -29,6 +29,8 @@ That's most of it. **F1** shows all keys.
 - **Pause** stops the battle, but only while you play alone.
 - **What can't be taken back** says so first: shells, explosions, and whatever the battle has done since.
 
+- You can save in the middle, as always, and your changes are in the save. After loading, Undo starts from there: it can't take back what came before the save.
+
 ## With two monitors
 
 Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. At first it also shows enemies whom your team doesn't see. Switch that off if you want to play fair.

@@ -826,7 +826,7 @@ func _draw_hand(rings: Array) -> void:
 	if action.get("a") == "place":
 		_shadow.team = mode.battle._teams.get(_side_in_hand(), 0)
 		var ahead: Vector2 = Vector2(0, -1).rotated(turned)
-		for spot in _formation(action.get("units", [])):
+		for spot in _ghosts.formation(action.get("units", []), mode.words_list.get("units", {}), mode.unit_types()):
 			rings.append([_marks.on_ground(at + spot[0].rotated(turned)), spot[1], colour])
 			wide = maxf(wide, spot[0].length())
 			if spot.size() > 2:
@@ -849,28 +849,6 @@ func _draw_hand(rings: Array) -> void:
 	var text := str(_hold.get("text", ""))
 	var note := str(_fits.get("note", ""))
 	_tags.hint(_mouse, why if not good and why != "" else (text + ". " + note if text != "" and note != "" else text + note), not good)
-
-
-# About how a group will stand: [[Vector2 from its middle, radius], ...]. Looking north.
-func _formation(units: Array) -> Array:
-	var men := 0
-	var out := []
-	for x in units:
-		if not x is String:
-			continue
-		var kind := _kind(x)
-		var about: Dictionary = mode.words_list.get("units", {}).get(kind, {})
-		if about.get("vehicle", false):
-			out.append([Vector2(out.size() * 9.0, 0.0), HULL, kind, str(_own(x).get("with", {}).get("model", "")).to_upper()])
-		else:
-			men += clampi(x.get_slice(":", 1).to_int(), 0, 40) if ":" in x else int(_own(x).get("men", about.get("men", 1)))
-	for v in out:
-		v[0].x -= (out.size() - 1) * 4.5
-	var hulls := out.size()
-	for i in mini(men, 120):
-		var row := i / 8
-		out.append([Vector2((i % 8 - (mini(8, men - row * 8) - 1) * 0.5) * 3.0, row * 4.0 + (7.0 if hulls > 0 else 0.0)), MAN])
-	return out
 
 
 func _own(unit: String) -> Dictionary:

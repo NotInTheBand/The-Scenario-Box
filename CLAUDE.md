@@ -123,6 +123,8 @@ What to know before changing them:
 
 - `docs/walk-view.md` says what the walk view does and which messages it knows. Keep it true.
 - `game/land.gd` is the only file that builds, digs or breaks something on the map. A new kind of thing needs a `_lay` and a `_take` function there, a check in `_wrong`, its names in `NEEDS`, and a test that builds it, takes it away and compares.
+- `ghosts.gd` shows men and vehicles that aren't there yet, for the walk view (through `troops.gd`) and Gods Eye View. They are pictures from the game's own models and never take part in anything. What a game update took away is left out without a word, because rings and signs say the same.
+- `screens/editor/view_3d.gd` is the flat map's twin in the walk view, for groups, areas and routes. What `hand.gd` or `_draw_arrows` needs from a view has to be in `map_view.gd` and `view_3d.gd` alike.
 - `lay` is for a start, `change` for the walk view. What can't be taken away on a standing map says `later`, never `there`.
 - `game/aside.gd` switches the game's own keys and screen off for the walk view and for Gods Eye View, and puts them back on every way out. So add there whatever else has to rest.
 - Not tried in the real game yet (December 2026): everything here.

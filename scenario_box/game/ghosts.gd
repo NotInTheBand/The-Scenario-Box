@@ -6,6 +6,8 @@ extends Node3D
 
 const MEN_NEEDS := {"ui/stance_ghosts.gd": ["use_faction", "show_spots", "hide_spots"]}
 const HULL_NEEDS := {"vehicles/vehicle.gd": ["visual_of"]}
+const MAN := 0.7                 # radius of a ring under a man, metres
+const HULL := 3.2
 const MOST_MEN := 48
 const MOST_HULLS := 8
 
@@ -33,6 +35,33 @@ func setup(field_) -> void:
 		if made is Node3D:
 			_men = made
 			add_child(made)
+
+
+## About how a group will stand: [[place from its middle, radius], ...], for a vehicle also its kind and model. Looking north.
+## `known`: the units of words.json, `own`: the scenario's own types.
+static func formation(units: Array, known: Dictionary, own: Dictionary) -> Array:
+	var men := 0
+	var out := []
+	for x in units:
+		if not x is String:
+			continue
+		var type = own.get(x.get_slice(":", 0), {})
+		type = type if type is Dictionary else {}
+		var kind := str(type.get("from", x)).get_slice(":", 0)
+		var about: Dictionary = known.get(kind, {})
+		if about.get("vehicle", false):
+			var with = type.get("with")
+			out.append([Vector2(out.size() * 9.0, 0.0), HULL, kind, str(with.get("model", "")).to_upper() if with is Dictionary else ""])
+		elif not about.is_empty():
+			var many = type.get("men", about.get("men", 1))
+			men += clampi(x.get_slice(":", 1).to_int(), 0, 40) if ":" in x else clampi(int(many) if many is float or many is int else 1, 0, 40)
+	for v in out:
+		v[0].x -= (out.size() - 1) * 4.5
+	var hulls := out.size()
+	for i in mini(men, 120):
+		var row := i / 8
+		out.append([Vector2((i % 8 - (mini(8, men - row * 8) - 1) * 0.5) * 3.0, row * 4.0 + (7.0 if hulls > 0 else 0.0)), MAN])
+	return out
 
 
 ## `men`: [[where, way it looks], ...], `hulls`: [[number, team, where, Basis], ...]. Empty lists take them away.

@@ -29,6 +29,9 @@ var _war
 var _teams_of: Callable
 var _eye_script: GDScript
 var _marks_script: GDScript
+var _troops_script: GDScript     # null where there is no game to show anybody, as in the World Editor program
+var _ghosts_script: GDScript
+var _troops: Node3D
 var _eye: Camera3D
 var _marks: MeshInstance3D
 var _run := 0
@@ -62,6 +65,9 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_eye_script = load_part.call("game/eye.gd")
 	_marks_script = load_part.call("game/marks.gd")
 	var aside_script = load_part.call("game/aside.gd")
+	if _field.has_method("hull_number"):
+		_troops_script = load_part.call("game/troops.gd")
+		_ghosts_script = load_part.call("game/ghosts.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	if not (_eye_script is GDScript and _marks_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript):
@@ -217,6 +223,15 @@ func _open_eyes(message: Dictionary) -> void:
 	_marks.map_data = map_data
 	add_child(_eye)
 	add_child(_marks)
+	if _troops_script != null and _ghosts_script != null:
+		_troops = _troops_script.new()
+		_troops.camera = _eye
+		_troops.field = _field
+		_troops.map_data = map_data
+		_troops.ground = land.ground_at
+		_troops.ghosts_script = _ghosts_script
+		_troops.teams = _teams
+		add_child(_troops)
 	_eye.cull_mask = g.camera.cull_mask
 	_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else Vector2.ZERO, float(message.get("facing", 0)))
 	_eye.make_current()
@@ -295,11 +310,12 @@ func _put_back() -> void:
 		g.camera.make_current()
 	if is_instance_valid(_stage):
 		_stage.end()
-	for x in [_eye, _marks]:
+	for x in [_eye, _marks, _troops]:
 		if is_instance_valid(x):
 			x.queue_free()
 	_eye = null
 	_marks = null
+	_troops = null
 	_aside.end()
 	land.give_back()
 
@@ -335,6 +351,8 @@ func _process(seconds: float) -> void:
 		_asked = 0.1
 		_see()
 	_draw()
+	if _troops != null:
+		_troops.show_groups(edits.scenario, seconds)
 	if _wait.is_empty() or _building or not _drag.is_empty():
 		return
 	_rest -= seconds

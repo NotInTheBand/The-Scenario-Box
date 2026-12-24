@@ -205,6 +205,9 @@ func _make_top() -> Control:
 	_saved = look.label("", 13, look.FAINT)
 	_saved.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_saved.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# It gives way first, or the last button would be pushed out of a small window.
+	_saved.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_saved.custom_minimum_size.x = 60
 	row.add_child(_saved)
 	var switch: HBoxContainer = look.row(0)
 	var pair := ButtonGroup.new()

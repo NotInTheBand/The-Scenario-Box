@@ -6,6 +6,7 @@ extends CanvasLayer
 ## battle and lets the mouse through. What a click there means is decided in hand.gd.
 
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, meanwhile, close
+signal takes_top(down_to: float)      # how far down the first steps reach, 0 without them
 
 const FILES := ["kit", "hand", "bring", "here", "chosen", "tell", "bar", "help"]
 const TABS := ["bring", "here", "triggers", "tell"]
@@ -44,6 +45,7 @@ var _did_undo: Button
 var _did_left := 0.0
 var _did_good := false
 var _help: Control
+var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
 var _first: Control                    # the first steps, for a host who is new here
 var _hidden := false
 var _number := 0
@@ -146,6 +148,8 @@ func _close() -> void:
 	_root = null
 	_why = null
 	_help = null
+	if _first != null:
+		takes_top.emit(0.0)
 	_first = null
 	chosen = null
 	bar = null
@@ -436,12 +440,14 @@ func _show_first() -> void:
 	_first.done.connect(func() -> void:
 		_first.queue_free()
 		_first = null
+		takes_top.emit(0.0)
 		if settings != null:
 			settings.put("eye_first_steps", false))
 	_first.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_first.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_first.offset_top = TOP + GAP
 	_root.add_child(_first)
+	takes_top.emit(_first.offset_top + _first.get_combined_minimum_size().y + GAP)
 
 
 # --- Keys --------------------------------------------------------------------------------------
@@ -476,6 +482,9 @@ func _after_click() -> void:
 func _key(event: InputEventKey) -> bool:
 	var ctrl := event.is_command_or_control_pressed()
 	var code := event.keycode
+	# A question of the story comes first, once the player answers it with the keys.
+	if keys_elsewhere.is_valid() and code in [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER] and keys_elsewhere.call():
+		return false
 	if code == KEY_ESCAPE:
 		if not event.echo:
 			step_back()

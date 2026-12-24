@@ -250,6 +250,11 @@ func close_ask() -> void:
 	_on = -1
 
 
+## The arrows, Enter and Escape belong to a question or a call right now.
+func has_keys() -> bool:
+	return _on >= 0 and not (_choices if not _choices.is_empty() else _ready_calls()).is_empty()
+
+
 func _stand_at(choice: int) -> void:
 	_on = choice
 	var all := _choices + _call_buttons.values()

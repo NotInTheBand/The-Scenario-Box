@@ -28,6 +28,8 @@ var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
 var eye_key := "F7"            # the key for Gods Eye View
+var _sign_high := 0.0          # room at the top for that sign
+var _top_taken := 0.0
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
 var _look_number := 0
@@ -271,8 +273,8 @@ func begin_scenario(play: Dictionary) -> void:
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
 	_eye.grown.connect(func(high: float) -> void:
-		if _talk != null:
-			_talk.below = high)
+		_sign_high = high
+		_keep_apart())
 	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
@@ -358,6 +360,22 @@ func _note_answer(message: Dictionary) -> void:
 	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
 	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
+
+
+## Somebody else takes the top of the window down to here, 0 if nobody.
+func make_room(down_to: float) -> void:
+	_top_taken = down_to
+	_keep_apart()
+
+
+func _keep_apart() -> void:
+	if _talk != null:
+		_talk.below = maxf(_sign_high, _top_taken - _talk.NOTICE_TOP)
+
+
+## The player is choosing an answer with the keys.
+func answers_with_keys() -> bool:
+	return _talk != null and _talk.has_keys()
 
 
 ## One line for the player over the battle, for a few seconds.

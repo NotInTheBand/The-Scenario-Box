@@ -28,6 +28,8 @@ var _page: CanvasLayer
 var _talk: CanvasLayer
 var _signs: CanvasLayer
 var eye_key := "F7"            # the key for Gods Eye View
+var _sign_high := 0.0          # room at the top for that sign
+var _top_taken := 0.0
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
 var _look_number := 0
@@ -270,6 +272,9 @@ func begin_scenario(play: Dictionary) -> void:
 	_eye.look = look
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
+	_eye.grown.connect(func(high: float) -> void:
+		_sign_high = high
+		_keep_apart())
 	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
@@ -357,6 +362,22 @@ func _note_answer(message: Dictionary) -> void:
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
 
 
+## Somebody else takes the top of the window down to here, 0 if nobody.
+func make_room(down_to: float) -> void:
+	_top_taken = down_to
+	_keep_apart()
+
+
+func _keep_apart() -> void:
+	if _talk != null:
+		_talk.below = maxf(_sign_high, _top_taken - _talk.NOTICE_TOP)
+
+
+## The player is choosing an answer with the keys.
+func answers_with_keys() -> bool:
+	return _talk != null and _talk.has_keys()
+
+
 ## One line for the player over the battle, for a few seconds.
 func tell(text: String) -> void:
 	if _talk != null:
@@ -431,7 +452,6 @@ func show(message: Dictionary) -> bool:
 		"look":
 			_look_there(message)
 		"trouble":
-			_talk.below = _eye.high
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
 			_eye.show_sign(message.get("on") == true)
@@ -565,7 +585,7 @@ func _goal_sign(message: Dictionary) -> void:
 		return
 	var id := ["goal", str(message.get("goal", ""))]
 	var at := _spot(message)
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	if message.get("state") == "open" and at != Vector3.INF and words != "":
 		_signs.put(id, words, look.GOLD, at, false, "open")
 	else:
@@ -574,7 +594,7 @@ func _goal_sign(message: Dictionary) -> void:
 
 # Words that stay on the map. They are also said once, because the place may be anywhere.
 func _mark(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
 	var at := _spot(message)
 	if _signs != null and at != Vector3.INF and words != "":
@@ -587,7 +607,7 @@ func _mark(message: Dictionary) -> void:
 
 
 func _look_there(message: Dictionary) -> void:
-	var words := _words(message.get("text", ""))
+	var words := _words(message.get("text", ""), message.get("with"))
 	var at := _spot(message)
 	if _signs == null or at == Vector3.INF:
 		if words != "":

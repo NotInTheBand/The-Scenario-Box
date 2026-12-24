@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _keys()
 	await _rights()
 	await _hostile()
+	await _question()
 	await _in_and_out()
 	print(stage.refused)
 	_check("every action has the shape that the mode wants", stage.refused.is_empty())
@@ -263,6 +264,16 @@ func _rights() -> void:
 	await _click(_group("alpha"))
 	await _shot("11-two-players")
 	_check("with two players one can say whose", _shows(words["eye.chosen.seat"]))
+	# The other player leads the other side.
+	_check("nobody plays there, so nobody can be given units", not panel.kit.is_led("east"))
+	stage.picture.seats.second.side = "east"
+	stage.tell()
+	panel.hand.choose(panel.kit.groups_of("east").slice(0, 1))
+	await _wait(0.1)
+	_check("an opponent's units can be handed over and locked, too", _button("lock") != null and panel.chosen.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(words["eye.owner.player"])))
+	stage.picture.seats.second.side = "west"
+	stage.tell()
+	panel.hand.choose([])
 
 
 # A stranger's scenario brings the names.
@@ -279,6 +290,40 @@ func _hostile() -> void:
 	var window: Rect2 = get_viewport().get_visible_rect()
 	_check("the way back and all orders are in the window", window.encloses(_button("back").get_global_rect()) and panel.bar._order_buttons.all(func(b) -> bool: return window.encloses(b.get_global_rect())))
 	_check("nothing pushes a panel out of the window", panel.chosen.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and panel._left.size.x < 420 * look.big)
+
+
+# A question of the story while the host is up here.
+func _question() -> void:
+	var screens: Node = _script("screens/screens.gd").new()
+	screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words)
+	add_child(screens)
+	move_child(screens, 0)
+	screens.use_settings(stage.settings)
+	panel.keys_elsewhere = screens.answers_with_keys
+	panel.takes_top.connect(screens.make_room)
+	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
+	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
+	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})
+	panel._show_first()
+	await _wait(0.1)
+	_check("words of the story stand below the first steps", not screens._talk._notice.get_global_rect().intersects(panel._first.get_global_rect()))
+	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
+	await _shot("12-question")
+	var answers := []
+	screens.said.connect(func(m: Dictionary) -> void: answers.append(m))
+	var before := closed
+	await _key(KEY_F6)
+	await _key(KEY_ESCAPE)
+	_check("Escape only leaves the question", closed == before and not screens.answers_with_keys())
+	await _key(KEY_F6)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_check("the arrows and Enter answer it", answers.size() == 1 and answers[0].get("choice") == 2)
+	panel._first.done.emit()
+	_check("without the first steps there is room again", screens._talk.below == 0.0)
+	screens.queue_free()
+	panel.keys_elsewhere = Callable()
+	panel.takes_top.disconnect(screens.make_room)
 
 
 func _in_and_out() -> void:

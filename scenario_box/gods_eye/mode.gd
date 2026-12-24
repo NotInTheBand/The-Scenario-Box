@@ -52,6 +52,8 @@ var _allowed := {}
 var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
+var _next_look := 0.0
+var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _touched := {}                        # groups the host changed by hand meanwhile
@@ -111,6 +113,20 @@ func _battle_ticked(time: float) -> void:
 			told.emit({"m": "hint", "key": key.call()})
 	if control != null and not off.has("control") and passed > 0.0:
 		control.tick(passed)
+		_look_for_a_no(passed)
+
+
+# Also while the mode is closed: whoever takes back their yes gets back what the host took from them. A moment later, because
+# somebody who comes into the battle may only be counted as agreed after a look or two.
+func _look_for_a_no(passed: float) -> void:
+	_next_look -= passed
+	if _next_look > 0.0 or not control.holds_something():
+		return
+	_next_look = 1.0
+	_without = _without + 1 if not _rights().on else 0
+	if _without >= 3:
+		_without = 0
+		control.give_all_back()
 
 
 # --- In and out --------------------------------------------------------------------------------
@@ -428,8 +444,7 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var made := []
 	var why := ""
 	var good := 0
-	for x in step.actions:
-		var done := _one(x)
+	for done in _one_by_one(step.actions):
 		if done.ok:
 			good += 1
 			made.append_array(done.get("made", []))
@@ -447,6 +462,23 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var all := {"ok": true, "why": why, "text": say % step.text, "made": made}
 	_diary({"a": which}, all)
 	return all
+
+
+# The answers of all of them. What only tells groups something goes in one go as far as it stands together.
+func _one_by_one(actions: Array) -> Array:
+	var out := []
+	var together := []
+	for x in actions + [null]:
+		if x != null and control != null and not off.has("control") and _actions.LIST[x.a].part == "control":
+			together.append(x)
+			continue
+		if not together.is_empty():
+			var now := together
+			out.append_array(control.at_once(func() -> Array: return now.map(_one)))
+			together = []
+		if x != null:
+			out.append(_one(x))
+	return out
 
 
 func _time(paused: bool) -> Dictionary:

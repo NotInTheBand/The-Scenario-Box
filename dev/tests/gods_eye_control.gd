@@ -70,7 +70,11 @@ class Battle extends Node:
 # Steps, done at once.
 class Story:
 	var battle
+	var asked := 0
+	var refuses := ""          # a group that can't do anything
 	func do(steps: Array) -> String:
+		asked += 1
+		if refuses != "" and steps.any(func(x): return x.get("order") == refuses): return "Not this one."
 		for step in steps:
 			for word in ["order", "owner", "may_lead"]:
 				if step.has(word):
@@ -334,6 +338,43 @@ func test_nobody_loses_by_it() -> void:
 		pass_time(40)
 		check(not b.e.ended(), "the AI has the last one" if i == 0 else "and so has the host")
 		if i == 0: act({"a": "side_ai", "side": "west", "on": false})
+
+
+func test_many_at_once() -> void:
+	mode.story.asked = 0
+	var got := act({"a": "order", "who": ["a", "c", "theirs", "told"], "do": "move", "at": [100, 0]})
+	same([got.ok, mode.story.asked], [true, 1], "one question for all of them")
+	same([b.owners.a, b.lent.get("a"), absf(b.orders.told.at[0] - 100.0) < 30.0], ["story", true, true], "as if one after the other")
+	undo(got)
+	same([b.owners.a, b.owners.told], ["player", "story"], "and back")
+	mode.story.refuses = "theirs"
+	got = act({"a": "order", "who": ["a", "theirs", "told"], "do": "move", "at": [50, 0]})
+	check(got.ok and got.text.begins_with("2 of 3 groups") and got.text.contains("Not this one."), "one that can't doesn't hold up the others: %s" % [got.get("text")])
+	same([absf(b.orders.a.at[0] - 50.0) < 30.0, c.about("theirs").owner], [true, "player"], "who can goes, who can't stays with their player")
+
+
+# Somebody took back their yes, so the host can't give anything back any more.
+func test_giving_all_back() -> void:
+	var before := [b.owners.a, b.owners.theirs, b.owners.told, b.owners.foe]
+	check(not c.holds_something(), "nothing yet")
+	act({"a": "players", "who": ["a", "c"], "on": false})
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	act({"a": "own", "who": ["foe"], "owner": "frozen"})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [200, 0], "queue": true})
+	act({"a": "side_ai", "side": "west", "on": true})
+	pass_time(1)
+	c.load_state(JSON.parse_string(JSON.stringify(c.save())))
+	check(c.holds_something(), "it is kept, also in a saved battle")
+	c.give_all_back()
+	pass_time(1)
+	same([b.owners.a, b.owners.theirs, b.owners.told], before.slice(0, 3), "led as before")
+	same([c.about("a").players, c.about("c").players, c.side("west").ai], [true, true, false], "players may lead them, and the AI has let go")
+	same(b.owners.foe, "frozen", "what no player led stays")
+	check(not c.holds_something(), "nothing is left")
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	undo(act({"a": "own", "who": ["a"], "owner": "ai"}))
+	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and not c.holds_something(), "what the host gave back by hand isn't kept in mind")
 
 
 func test_saving() -> void:

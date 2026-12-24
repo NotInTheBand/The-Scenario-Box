@@ -74,6 +74,11 @@ func own_side() -> String:
 	return str(picture.get("own_side", sides.keys()[0] if not sides.is_empty() else ""))
 
 
+## A side that players lead: the host's own, and with others also the one that somebody else leads.
+func is_led(side: String) -> bool:
+	return side == own_side() or picture.get("seats", {}).values().any(func(s: Dictionary) -> bool: return s.get("side") == side and s.get("here", true))
+
+
 func side_colour(side: String) -> Color:
 	return look.OURS if side == own_side() else look.THEIRS
 
@@ -197,7 +202,7 @@ class UnitSign extends Control:
 	var signs: RefCounted
 
 	func _draw() -> void:
-		var box := Rect2(Vector2.ONE, size - Vector2(2, 2))
+		var box := Rect2(Vector2.ONE, (size - Vector2(2, 2)).max(Vector2.ZERO))
 		draw_rect(box, Color(colour, 0.16))
 		signs.unit(self, kind, box, colour)
 		draw_rect(box, colour, false, 1.6)
@@ -280,7 +285,7 @@ class Tick extends Control:
 	var colour := Color.WHITE
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), colour, false, 1.6)
+		draw_rect(Rect2(Vector2.ONE, (size - Vector2(2, 2)).max(Vector2.ZERO)), colour, false, 1.6)
 		if on == null:
 			draw_line(size * Vector2(0.28, 0.5), size * Vector2(0.72, 0.5), colour, 2.2)
 		elif on:

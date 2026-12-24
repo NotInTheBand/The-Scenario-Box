@@ -39,6 +39,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 {"ok": false, "why": "in words for the host"}
 ```
 
+- Every step for the story makes it look through the whole scenario. So whoever tells many groups something does it inside `at_once` in `control.gd`, which hands over all steps together, also when something is taken back.
 - `undo` is a list of ordinary actions, in the order in which they have to be done. Doing them again answers with their own `undo`, and that is how "again" works. `null` for what can't be taken back.
 - `text` is what happened. It stands in the log and beside the undo button. An empty one leaves no trace.
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
@@ -136,7 +137,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
 - For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
 - `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
-- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+- Which key it is: what the player chose, or with "Any free" the first of F7, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. F6 is never one of them, because it answers questions of the story, also up here. A few seconds into a scenario a line names it once.
 
 ## A normal skirmish
 

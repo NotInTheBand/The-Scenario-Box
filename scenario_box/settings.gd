@@ -19,7 +19,7 @@ const KNOWN := {
 	"subtitles": {"first": true},
 	"eye_first_steps": {"first": true},                               # Gods Eye View still shows what to try first
 	"eye_favourites": {"first": [], "words": 24},                     # units that stand first there: at most this many short names
-	"eye_key": {"first": "auto", "of": ["auto", "F5", "F6", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
+	"eye_key": {"first": "auto", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
 }
 
 var file := FILE

@@ -11,13 +11,14 @@ const JUMP := 12.0           # metres. Whoever moves further at once didn't walk
 const WIDEST := 280.0
 const GAP := 3.0
 const POLE := 34.0           # how high the sign of a place stands above it
+const MOST_PLACES := 100     # signs at places. Then the oldest goes, or a host could fill the screens of others without end
 const INSIDE := Rect2(0.14, 0.18, 0.61, 0.52)     # part of the window in which a sign that leads somewhere stays, clear of the panels, ours and the game's
 
 var look: RefCounted
 ## ("person", name) -> [x, y, z], or null while there is nobody.
 var where: Callable
 
-var _signs := {}             # name, or [kind, name] of a place -> {"sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
+var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
 
 
 func _ready() -> void:
@@ -73,8 +74,13 @@ func restyle() -> void:
 ## A sign at a place: `id` is [kind, name]. The same one again only moves it. `leads`: when the place is outside of the
 ## window, the sign waits at its edge and points there. `mark` as in look.gd, `key` stands at its end.
 func put(id: Array, words: String, colour: Color, at: Vector3, leads := false, mark := "", key := "") -> void:
+	if _signs.has(id) and _signs[id].words != words:
+		take(id)
 	if not _signs.has(id):
-		_signs[id] = {"sign": _sign(words, colour, mark, key), "for": {}, "at": at, "lift": 0.0, "place": true, "leads": leads}
+		var there := _signs.keys().filter(func(n) -> bool: return _signs[n].has("place"))
+		if there.size() >= MOST_PLACES:
+			take(there[0])
+		_signs[id] = {"words": words, "sign": _sign(words, colour, mark, key), "for": {}, "at": at, "lift": 0.0, "place": true, "leads": leads}
 	_signs[id].at = at
 
 
@@ -113,6 +119,8 @@ func _process(seconds: float) -> void:
 				var free := get_viewport().get_visible_rect()
 				var half: Vector2 = s.sign.get_combined_minimum_size() * 0.5
 				free = Rect2(free.position + free.size * INSIDE.position, free.size * INSIDE.size).grow_individual(-half.x, -half.y, -half.x, -half.y)
+				# Words wider than the window: they stay in its middle.
+				free = Rect2(free.get_center() - free.size.max(Vector2.ZERO) * 0.5, free.size.max(Vector2.ZERO))
 				if behind or not free.has_point(there):
 					there = _at_edge(camera.global_transform.affine_inverse() * s.at, there, behind, free)
 					s.sign.points = there - free.get_center()

@@ -205,7 +205,7 @@ func _add_goal_line(written: String, writing: bool) -> void:
 	var add := func(_text := "") -> void:
 		var words: String = _new_goal.text.strip_edges()
 		if words != "":
-			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "kind": "story"}})
+			hand.act({"a": "goal", "goal": {"text": words, "side": _goal_side, "do": "story"}})
 			_new_goal.clear()
 			b.disabled = true
 	_new_goal.text_changed.connect(func(t: String) -> void: b.disabled = t.strip_edges() == "")

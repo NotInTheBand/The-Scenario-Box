@@ -681,7 +681,7 @@ func remove(units: Array) -> void:
 	_stage().hand.remove(there(units))
 
 
-## Leaves only what the player may lead in their selection.
+## Leaves only what the player may lead in their selection. True if they had chosen somebody and nobody is left.
 func only_select(may: Callable) -> bool:
 	var c = game().command
 	if not is_instance_valid(c):

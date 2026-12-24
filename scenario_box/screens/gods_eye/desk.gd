@@ -69,6 +69,8 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
+	if message.m == "close" and _first != null and _first.nearly():
+		_first.done.emit()
 	panel.say_on(message, self)
 
 
@@ -180,7 +182,7 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	var text := str(message.get("text", "") if good else message.get("why", message.get("text", "")))
 	if text == "":
 		return
-	_did_label.text = look.plain(text, 200)
+	_did_label.text = kit.told(text)
 	_did.mark = look.GOOD if good else look.WARN
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
@@ -294,8 +296,10 @@ func _input(event: InputEvent) -> void:
 		_after_click.call_deferred()
 	if not event is InputEventKey or not event.pressed:
 		return
+	# The key may be the one that takes all this away.
+	var window := get_viewport()
 	if _key(event):
-		get_viewport().set_input_as_handled()
+		window.set_input_as_handled()
 
 
 func _after_click() -> void:
@@ -310,7 +314,7 @@ func _key(event: InputEventKey) -> bool:
 	# Over the battle the game's own window hears this key (main.gd). This one it doesn't.
 	if flat and OS.get_keycode_string(code) == kit.key:
 		if not event.echo:
-			_say_on({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
+			_say_on.call_deferred({"m": "window", "on": false} if event.shift_pressed else {"m": "close"} if picture.get("inside", false) else {"m": "inside"})
 		return true
 	if code == KEY_ESCAPE:
 		if not event.echo:

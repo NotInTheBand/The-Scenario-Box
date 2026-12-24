@@ -101,7 +101,7 @@ func sign_of(kind: String) -> String:
 		var own = unit_types.get(kind)
 		if not own is Dictionary:
 			break
-		kind = str(own.get("mark", own.get("from", "")))
+		kind = str(own.get("mark", own.get("from", own.get("unit", ""))))
 	return kind
 
 
@@ -123,6 +123,10 @@ func kinds(side: String) -> Array:
 		for card in units.cards(side):
 			out.append({"unit": str(card.unit), "title": look.plain(card.get("title", kind_name(str(card.unit))), 40), "vehicle": card.get("vehicle", false),
 				"own": card.get("type", false), "off": str(card.get("off", ""))})
+		# An own type without a name would be called like what it is made from.
+		for one in out:
+			if one.own and out.any(func(o: Dictionary) -> bool: return o.unit != one.unit and o.title == one.title):
+				one["title"] = look.plain(one.unit.capitalize(), 40)
 		return out
 	for id in words_list.get("units", {}).keys() + unit_types.keys():
 		out.append({"unit": id, "title": kind_name(id), "vehicle": is_vehicle(id), "own": unit_types.has(id), "off": ""})
@@ -132,6 +136,14 @@ func kinds(side: String) -> Array:
 ## Several kinds that come together, such as a platoon: [{title, units}].
 func sets() -> Array:
 	return units.sets() if units != null and units.has_method("sets") else []
+
+
+## A line from the mode, with groups called as the host knows them and not by the names in the file.
+func told(text: String) -> String:
+	if text.contains("\""):
+		for n in picture.get("groups", {}):
+			text = text.replace("\"%s\"" % n, group_name(n))
+	return look.plain(text, 200)
 
 
 func group_name(name_: String) -> String:

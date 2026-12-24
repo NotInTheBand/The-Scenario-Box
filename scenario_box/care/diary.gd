@@ -31,7 +31,8 @@ func open() -> void:
 		stopped_in = _what_was_on(_lines_of(now))
 		# Kept until something goes wrong again, so that it can still be copied after a run that went well.
 		if stopped_in != "":
-			DirAccess.rename_absolute(now, folder.path_join("stopped.txt"))
+			# Copied, not renamed: Windows refuses that while a second copy of the game has it open.
+			DirAccess.copy_absolute(now, folder.path_join("stopped.txt"))
 	_file = FileAccess.open(now, FileAccess.WRITE)
 
 

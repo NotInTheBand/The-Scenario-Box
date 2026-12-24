@@ -42,6 +42,10 @@ func _ready() -> void:
 	_bar = look.row(10)
 	pane.add_child(_bar)
 	_fill_bar()
+	# The game's own options, open under this bar, can make the window smaller.
+	get_viewport().size_changed.connect(func() -> void:
+		if not _buttons().is_empty():      # it says that it's saving, and an answer follows
+			_fill_bar())
 
 
 func _fill_bar() -> void:

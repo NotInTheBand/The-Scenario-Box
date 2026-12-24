@@ -475,6 +475,7 @@ func _make_middle() -> Control:
 	foot.add_child(parts.padded(row, 12, 3, 8))
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
 	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
 	row.add_child(_hint)
@@ -1992,6 +1993,11 @@ func _show_where(p: Vector2) -> void:
 
 
 func _show_hint() -> void:
+	_fill_hint()
+	_hint.tooltip_text = _hint.text          # a small window or a long language cuts it
+
+
+func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
 		return

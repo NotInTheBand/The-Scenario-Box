@@ -1,0 +1,8 @@
+{
+  "scenario": "sallow_bridge",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "0:40",
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["too_late"] }
+}

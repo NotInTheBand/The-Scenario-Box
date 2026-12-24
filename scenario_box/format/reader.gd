@@ -240,6 +240,9 @@ static func _without(s: Dictionary, gone: Dictionary) -> void:
 static func fits(asked: Dictionary, values: Dictionary) -> bool:
 	var value = values.get(str(asked.get("value", "")))
 	if asked.has("equals"):
+		# A sum gives 3 and a file 3.0, and they are the same.
+		if (value is float or value is int) and (asked.equals is float or asked.equals is int):
+			return is_equal_approx(value, asked.equals)
 		return str(value) == str(asked.equals) if typeof(value) != typeof(asked.equals) else value == asked.equals
 	if asked.has("at_least") or asked.has("at_most"):
 		if not [asked.get("at_least", 0.0), asked.get("at_most", 0.0)].all(func(x): return x is float or x is int):

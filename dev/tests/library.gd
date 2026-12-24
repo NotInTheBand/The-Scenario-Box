@@ -296,6 +296,12 @@ func test_next_mission() -> void:
 
 
 ## Somebody who died doesn't come along, and the briefing knows what happened before.
+func test_a_number_is_the_same_however_it_is_written() -> void:
+	var fits: Callable = load(HOME + "format/reader.gd").fits
+	for pair in [[3, 3.0, true], [3.0, 3, true], [2, 3.0, false], ["left", "left", true], [true, true, true], [false, true, false]]:
+		same(fits.call({"value": "x", "equals": pair[1]}, {"x": pair[0]}), pair[2], "%s equals %s" % [str(pair[0]), str(pair[1])])
+
+
 func test_who_died_stays_dead() -> void:
 	var pack := copied(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge", "gone")
 	var file := pack + "/scenarios/long_way.json"

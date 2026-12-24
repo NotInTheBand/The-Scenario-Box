@@ -20,7 +20,7 @@ var patience := 200               # milliseconds that `entries` waits for checks
 var _progress := {}
 var _progress_is := "none"        # how the file was when it was read, see `own` in writer.gd
 var _campaign: RefCounted
-# folder -> what is known about the pack in it: {print, told, size, absent, is, first, used, job, entries}.
+# folder -> what is known about the pack in it: {print, fresh, told, size, absent, is, first, used, job, entries}.
 # "is": "waits", "now", "stopped" by the player, or "done". Only then anything of the pack may be used.
 var _known := {}
 var _ending := []                 # checks that were given up, and packs that were closed: they end by themselves
@@ -144,10 +144,10 @@ func _look_at(place: Dictionary) -> Dictionary:
 	_files_in(place.folder, 0, files, size)
 	var print_ := hash([files, absent])
 	var k: Dictionary = _known.get(place.folder, {})
-	if k.is_empty() or k.print != print_:
+	if k.is_empty() or k.print != print_ or not _is_same_inside(k):
 		if not k.is_empty():
 			_give_up(k)
-		k = {"print": print_, "told": 0, "size": size[0], "absent": absent, "is": "waits", "first": k.get("first", false), "used": 0, "job": null, "entries": null}
+		k = {"print": print_, "told": 0, "fresh": _just_written(files), "size": size[0], "absent": absent, "is": "waits", "first": k.get("first", false), "used": 0, "job": null, "entries": null}
 		_known[place.folder] = k
 	# In which language its entries are and which mods they lack. A pack that was closed has to be read again for that.
 	var told := hash([language, _installed, _translated(place.folder)])
@@ -159,6 +159,28 @@ func _look_at(place: Dictionary) -> Dictionary:
 		elif k.is == "done":
 			k.is = "waits"
 	return k
+
+
+# The time of a file counts whole seconds. One that was written just now may be written once more without a trace, so for those
+# what is in them counts as well, until they are older than that: {files, sum, until}, or {}.
+func _just_written(files: Array) -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	var fresh := files.filter(func(f): return f.size() == 3 and absi(f[2] - now) <= 2 and f[0].get_extension() == "json").map(func(f): return f[0])
+	return {"files": fresh, "sum": _sum_of(fresh), "until": now + 4} if not fresh.is_empty() else {}
+
+
+func _is_same_inside(k: Dictionary) -> bool:
+	if k.fresh.is_empty():
+		return true
+	if _sum_of(k.fresh.files) != k.fresh.sum:
+		return false
+	if Time.get_unix_time_from_system() > k.fresh.until:
+		k.fresh = {}
+	return true
+
+
+static func _sum_of(files: Array) -> int:
+	return hash(files.map(func(path): return FileAccess.get_md5(path)))
 
 
 # When the player's own translations of a pack were written.

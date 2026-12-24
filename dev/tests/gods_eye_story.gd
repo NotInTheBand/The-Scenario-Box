@@ -621,6 +621,32 @@ func test_waves_with_a_pause_and_an_end() -> void:
 		same(quick.draft_of(o[0].scenario().events[n], o[0].scenario()).most, 3, "and can be changed")
 
 
+func test_a_copy_of_a_wave_counts_from_now() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var did := act(o, quick.action({"when": {"in": "5:00"}, "do": [{"card": "Wave"}], "again": "1:00"}, {}, "", [], 60.0))
+	var event: Dictionary = o[0].scenario().events[did.made[0]]
+	same(event.when, {"after": "6:00"}, "a time of the battle")
+	same(quick.draft_of(event, {}, 90.0).when, {"in": "4:30"}, "what is left of it")
+	same(quick.draft_of(event, {}, 900.0).when, {"in": "1:00"}, "long since: its pause")
+	same(quick.draft_of(event).when, {"after": "6:00"}, "told as it is")
+
+
+func test_a_text_is_never_a_place() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var did := act(o, quick.action({"when": {"called": "near:guards"}, "do": [{"card": "near:guards"}, {"say": "near:guards"}, {"goal": "near:guards", "side": "west"}], "again": null}, {}))
+	check(did.ok, did.get("why", ""))
+	var event: Dictionary = o[0].scenario().events[did.made[0]]
+	same([event.when.called, event["do"][0].card], ["near:guards", "near:guards"], "what was written")
+
+
+func test_what_is_gone_has_no_name() -> void:
+	var o := begun()
+	var did := act(o, {"a": "trigger", "event": {"when": {"half": "guards"}, "do": [{"send": "eye_group_30"}]}})
+	check(not did.ok and not did.why.contains("eye_"), did.get("why", ""))
+
+
 func test_goals_of_the_host_end_nothing() -> void:
 	var o := begun()
 	var quick: GDScript = part("gods_eye/quick.gd")

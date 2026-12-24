@@ -24,6 +24,10 @@ class Normal extends RefCounted:
 	func only_shown() -> bool: return shown
 	func one_window(yes: bool) -> void: one = yes
 	func let_go() -> void: one = false
+	var said := []
+	func say(text: String) -> bool:
+		said.append(text)
+		return true
 	func open(number: int) -> void:
 		id = number
 		about = {"open": true, "here": true, "leads": true, "playing": false, "fits": true, "people": 3}
@@ -78,6 +82,7 @@ func _initialize() -> void:
 	alone()
 	asked()
 	on_the_way()
+	long_words()
 	nobody_asks()
 	not_for_us()
 	hostile()
@@ -112,6 +117,7 @@ func alone() -> void:
 	normal.runs = "skirmish"
 	check(s.is_here() and s.why() == "" and s.is_alone(), "alone it just works, and nobody is asked")
 	wait(4)
+	check(not s.tell("Hold") and normal.said.is_empty(), "words go nowhere else")
 	check(api.sent.is_empty() and s.look().place == "battle", "and nothing is sent")
 	normal.shown = true
 	check(s.is_here() and s.why() == s.WHY.second, "in a second program it says what to do")
@@ -147,6 +153,7 @@ func asked() -> void:
 	api.allowed = true
 	api.answer("on", 0, 0)
 	check(s.why() == "" and not s.is_alone(), "once the answer is turned round, it opens")
+	check(s.tell("Hold the bridge") and normal.said == ["Hold the bridge"], "what the host says reaches the others")
 	mode_.showed.emit(true)
 	mode_.showed.emit(false)
 	check(api.used == [true, false], "whoever asked hears when it is used, to tell the others")
@@ -184,6 +191,16 @@ func on_the_way() -> void:
 	normal.about.people = 1
 	api.se.online = true
 	check(s.why() == s.WHY.alone, "alone in a lobby: it says what to do")
+
+
+# A line of the game's chat has a limit.
+func long_words() -> void:
+	var cut: Callable = load(HOME + "game/normal.gd").lines
+	check(cut.call("Hold the\nbridge") == PackedStringArray(["Hold the bridge"]), "a short text is one line")
+	var long := "Hold the bridge until the last tank is across. ".repeat(6).strip_edges()
+	var out: PackedStringArray = cut.call(long)
+	check(out.size() == 3 and Array(out).all(func(l): return l.length() <= 120) and " ".join(out) == long, "a long one is cut between words, and nothing is lost")
+	check(cut.call("a".repeat(250)).size() == 3 and cut.call(" \n ").is_empty(), "one endless word, and nothing at all")
 
 
 func nobody_asks() -> void:

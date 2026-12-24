@@ -1177,7 +1177,7 @@
   "eye.goal.new": "Add goal",
   "eye.goal.new.hint": "A new goal",
   "eye.goal.new.tip": "The players of this side see it at once. You say when it's done.",
-  "eye.tell.only_box": "Only players with The Scenario Box see messages and goals.",
+  "eye.tell.only_box": "The others read your message in the game's chat. Only you see goals.",
   "eye.tell.late": "Hasn't reached yet: {who}.",
   "eye.log": "What you changed",
   "eye.others.heavy": "Others see it late",

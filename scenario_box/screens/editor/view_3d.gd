@@ -62,6 +62,18 @@ func input(event: InputEvent) -> bool:
 	return take.call(here)
 
 
+## Where the camera is and what it looks at, for the small map.
+func where() -> Dictionary:
+	if camera == null:
+		return {}
+	var from := Vector2(camera.global_position.x, camera.global_position.z)
+	var way := -camera.global_basis.z
+	var hit: Vector3 = _ground_on_ray.call(camera.global_position, way)
+	var ahead := Vector2(way.x, way.z).normalized() * 150.0
+	var at := Vector2(hit.x, hit.z) if hit != Vector3.INF and Vector2(hit.x, hit.z).distance_to(from) < 400.0 else from + ahead
+	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "from": [snappedf(from.x, 0.1), snappedf(from.y, 0.1)]}
+
+
 func _process(_seconds: float) -> void:
 	if is_visible_in_tree():
 		queue_redraw()          # the camera may have moved

@@ -113,7 +113,10 @@ func hear(message: Dictionary) -> void:
 			_leave()
 		"go":
 			if is_ == Is.OPEN and map_data.is_point(message.get("at")):
-				_eye.look(map_data.point(message.at))
+				if message.get("as_high", false) == true:
+					_eye.go(map_data.point(message.at))
+				else:
+					_eye.look(map_data.point(message.at))
 		"show":
 			if message.get("ids") is Array:
 				_changed(message.ids)

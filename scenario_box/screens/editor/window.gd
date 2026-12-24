@@ -120,6 +120,9 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+var _overview: Control           # overview.gd, the small map in the walk view
+var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
+var _with_overview: Button               # pressed while that is wanted
 var _panels: Button              # pressed while the panels are there
 var _fit: Button
 var _land_note: Control
@@ -325,6 +328,24 @@ func _make_middle() -> Control:
 	hand.look = look
 	hand.symbols = symbols
 
+	_overview = scripts.overview.new()
+	var small: Control = scripts.map_view.new()
+	small.look = look
+	small.symbols = symbols
+	small.map_data = desk.map_data
+	small.things = desk.things
+	_overview.setup(look, symbols, small, field_view.where)
+	_overview.visible = false
+	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
+	stage.add_child(_overview)
+	stage.resized.connect(func() -> void:
+		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
+		_overview.size = Vector2(wide, wide)
+		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
+		if _overview_wish == null:
+			_with_overview.set_pressed_no_signal(stage.size.x >= 800.0 and stage.size.y >= 450.0)
+			_show_field.call_deferred())
+
 	_side_box = parts.sheet("all")
 	_side_box.position = Vector2(12, 12)
 	stage.add_child(_side_box)
@@ -390,6 +411,10 @@ func _make_middle() -> Control:
 	row.add_child(grid)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
+	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
+		_overview_wish = on
+		_show_field(), _say("foot.overview_tip"))
+	row.add_child(_with_overview)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
@@ -608,6 +633,7 @@ func _process(seconds: float) -> void:
 		_things_dirty = false
 		_mark_chosen()
 		view.refresh()
+		_overview.refresh()
 		if not hand.busy() and not _is_pressing():
 			_fill_mission()
 			_fill_layers()
@@ -1693,6 +1719,7 @@ func _mark_chosen() -> void:
 		if mission.part_of(id) == "people":
 			view.chosen[mission.group_with(mission.name_of(id))] = true
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 
 
 func _chosen_changed() -> void:
@@ -2676,7 +2703,14 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
+	_with_overview.visible = mode == "walking"
+	_overview.map.survey = view.survey
+	_overview.map.half = view.half
+	_overview.map.work = desk.work
+	_overview.visible = mode == "walking" and _with_overview.button_pressed and desk.edits != null
+	_overview.refresh()
 	field_view.chosen = view.chosen
+	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
 
 

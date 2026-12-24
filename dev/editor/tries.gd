@@ -20,6 +20,7 @@ func run(part := "") -> void:
 			await look(0, 0, 1.6)
 		await call("_" + part)
 		return
+	await _moving_the_view()
 	await _draw_works()
 	await _choose_and_move()
 	await _bend_and_turn()
@@ -74,6 +75,15 @@ func look(x: float, z: float, zoom: float) -> void:
 	w.view.refresh()
 	w.view.go_to(Vector2(x, z))
 	await t._wait(0.05)
+
+
+func _moving_the_view() -> void:
+	var view = w.view
+	view.go_to(Vector2(0, 0))
+	await t._wait(0.1)
+	view.fit(Rect2(40, 20, 300, 200))
+	await t._wait(0.1)
+	ok("after a jump the land lies where the view says", view._land.position == Vector2.ZERO and view._drawn_at.centre == view.centre)
 
 
 func points(id: String) -> Array:
@@ -923,6 +933,77 @@ func _lost_land() -> void:
 
 # --- An assistant --------------------------------------------------------------------------------
 
+func shows(text: String) -> bool:
+	return w.find_children("*", "Control", true, false).any(func(c: Node) -> bool: return (c is Label or c is Button) and c.text == text and c.is_visible_in_tree())
+
+
+## Its marks on the map, the bar and the list. Leaves the mission as it was.
+func _marks_and_list(at: Vector2) -> void:
+	var before: String = JSON.stringify(edits.scenario)
+	desk.choose([])
+	var wish := "Put a second lookout north of the town. When it meets us, it falls back."
+	var tools: RefCounted = w.link.tools
+	await ask("change", {"what": "A second lookout", "wish": wish, "left": 2, "do": [
+		{"put": "places.hill", "as": {"at": [at.x - 60, at.y - 160], "radius": 30}},
+		{"put": "groups.scouts", "as": {"side": "east", "units": ["recon"], "at": "hill"}}]})
+	ok("what it did is marked as new", tools.marks == {"places.hill": "new", "groups.scouts": "new"} and w.helper_mark("groups.scouts") == say("help.mark_new"))
+	ok("a bar says that it is at work", w._helper_bar.visible and shows(say("help.count", {"done": 1, "all": 3})))
+	await ask("change", {"what": "It falls back", "wish": wish, "left": 1, "do": [
+		{"put": "events.falls_back", "as": {"when": {"notices": "scouts", "what": "west"}, "do": [{"order": "scouts", "do": "move", "place": "command_post"}]}},
+		{"set": "places.command_post", "to": {"radius": 28}}]})
+	ok("and changed is told from new", tools.marks.get("places.command_post") == "changed" and tools.marks.get("events.falls_back") == "new")
+	desk.choose([])
+	await t._wait(0.5)
+	ok("the list shows the wish and every change", shows("“%s”" % wish) and shows("A second lookout") and shows("It falls back"))
+	await look(at.x - 60, at.y - 60, 1.2)
+	await t.shot("assistant-marks")
+
+	await t.push(say("help.wait"))
+	var got := await ask("change", {"what": "x", "do": [{"drop": "places.camp"}]})
+	ok("Wait holds it back, and it hears why", got.get("ok") == false and got.text.contains("Wait") and edits.entry("places.camp") != null)
+	ok("looking still works", (await ask("look")).get("ok") == true)
+	await t.push(say("help.go_on"))
+	await ask("change", {"what": "The old outpost goes", "wish": wish, "do": [{"set": "groups.lookout", "to": {"at": "camp", "order": null}}, {"set": "events.alarm", "to": {"do.0.place": "camp"}}, {"drop": "places.outpost"}]})
+	ok("what is gone leaves its spot", tools.gone.has("places.outpost") and not tools.marks.has("places.outpost"))
+	await t._wait(0.3)
+	await t.shot("assistant-gone")
+	w.set_work("mission")
+	desk.take_layer("triggers")
+	await t._wait(0.6)
+	await t.shot("assistant-marks-lists")
+	desk.choose(["events.falls_back"])
+	await t._wait(0.4)
+	ok("an open trigger says that it is new", shows("Claude: " + say("help.mark_new")))
+	ok("the bar doesn't cover its head", not w._helper_bar.get_global_rect().intersects(w._mission_sheet._head.get_global_rect()))
+	await t.shot("assistant-marks-trigger")
+	desk.choose([])
+	w.set_work("map")
+
+	edits.change("places.hill", {"radius": 41})
+	ok("what the maker changes loses its mark", not tools.marks.has("places.hill"))
+	await t._wait(0.5)
+	await t.push(say("help.undo_all"))
+	await t._wait(0.2)
+	ok("Undo all takes the whole wish back, and leaves what the maker changed", edits.entry("places.outpost") != null and edits.entry("groups.scouts") == null and edits.entry("places.hill") != null and edits.entry("places.command_post").radius == 25)
+	ok("and takes the marks along", tools.marks.is_empty() and tools.gone.is_empty())
+	got = await ask("look")
+	ok("it hears of that", got.text.contains("took back") and got.text.contains("It falls back"))
+	w.undo()
+	ok("one undo brings all of it back", edits.entry("groups.scouts") != null and edits.entry("places.outpost") == null)
+	w.redo()
+	edits.remove(["places.hill"])
+
+	await ask("change", {"what": "A flag", "wish": "a flag", "do": [{"put": "places.flag", "as": {"at": [at.x, at.y + 200], "radius": 12}}]})
+	ok("the next wish has marks of its own", tools.marks == {"places.flag": "new"})
+	desk.choose([])
+	await t._wait(0.5)
+	await t.push(say("help.keep_all"))
+	await t._wait(0.3)
+	ok("Keep all only takes the marks away", tools.marks.is_empty() and edits.entry("places.flag") != null and not shows(say("help.keep_all")))
+	edits.remove(["places.flag"])
+	ok("the mission is as it was", JSON.stringify(edits.scenario) == before)
+
+
 ## Asks as a program beside the game would: a file goes in, a file comes out.
 func ask(tool: String, with := {}) -> Dictionary:
 	_asked += 1
@@ -1039,6 +1120,7 @@ func _assistant() -> void:
 	ok("changes for one wish belong together", two[0].request == two[1].request and two[0].left == 1 and two[1].wish == "somewhere far" and w.link.tools.made[0].request != two[0].request)
 	await ask("take_back")
 	await ask("take_back")
+	await _marks_and_list(at)
 	w.link.may_change = false
 	got = await ask("change", {"what": "x", "do": [{"drop": "places.camp"}]})
 	ok("it can be kept to looking", got.ok == false and got.text.contains("only look") and edits.entry("places.camp") != null and (await ask("look")).ok)

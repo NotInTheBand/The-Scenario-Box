@@ -31,6 +31,8 @@ var names_of: Callable
 var stale := false
 ## For small previews: no grid, no numbers.
 var plain := false
+## For a picture that shows both: neither is pale.
+var both := false
 ## What is being worked on: "map" or "mission". The other one is pale.
 var work := "map"
 ## Called with the sheet above the things, for the arrows that show what triggers do.
@@ -43,6 +45,7 @@ var _land: Control
 var _upon: Control
 var _mission: Control
 var _over: Control
+var _due := true                # it is drawn anew with the next picture
 var _drawn_at := {}
 
 
@@ -121,6 +124,7 @@ func whole() -> Rect2:
 ## Something changed: draw it all anew with the next picture.
 func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
+	_due = true
 	for sheet in [_land, _upon, _mission, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
@@ -145,7 +149,8 @@ func _shift() -> void:
 	if _land == null:
 		return
 	var by: Vector2 = (_drawn_at.get("centre", centre) - centre) * zoom
-	if _drawn_at.get("zoom", 0.0) != zoom or absf(by.x) > SPARE or absf(by.y) > SPARE:
+	# What is only about to be drawn will be drawn for the new middle already.
+	if _due or _drawn_at.get("zoom", 0.0) != zoom or absf(by.x) > SPARE or absf(by.y) > SPARE:
 		refresh()
 		return
 	_land.position = by
@@ -157,6 +162,7 @@ func _shift() -> void:
 # --- Drawing -------------------------------------------------------------------------------------
 
 func _draw_land() -> void:
+	_due = false
 	var area := Rect2(Vector2.ZERO, size).grow(SPARE)
 	var to := put()
 	_land.draw_rect(area, symbols.PAPER)
@@ -168,7 +174,7 @@ func _draw_land() -> void:
 			if thing[1] == "country.towns" or thing[1] == "country.plateaus":
 				late.append(thing)
 	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
-	if work == "mission":
+	if work == "mission" and not both:
 		_land.draw_rect(area, Color(symbols.PAPER, 0.4))
 	if not plain:
 		_grid(area, to)
@@ -179,7 +185,7 @@ func _draw_land() -> void:
 
 func _draw_things(mission: bool) -> void:
 	var sheet := _mission if mission else _upon
-	sheet.modulate.a = 1.0 if mission == (work == "mission") or plain else 0.42
+	sheet.modulate.a = 1.0 if mission == (work == "mission") or plain or both else 0.42
 	if mission and draw_arrows.is_valid() and not plain:
 		draw_arrows.call(sheet)
 	var to := put()

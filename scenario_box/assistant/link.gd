@@ -24,6 +24,7 @@ var folder := FOLDER
 var on := false
 var may_change := true           # or it may only look
 var last_ask := -1.0             # seconds since the start of the game
+var held := false                # the maker wants a moment without changes
 var why := ""
 
 var _reader: RefCounted
@@ -104,13 +105,24 @@ func turn_off() -> void:
 	for n in ["asks", "answers", "pictures"]:
 		_empty(n)
 	last_ask = -1.0
+	held = false
 	tools.pins = []
-	tools.fresh = {}
 	changed.emit()
 
 
 func _exit_tree() -> void:
 	turn_off()
+
+
+## Asks have come in lately, or it said that more changes follow.
+func is_working() -> bool:
+	if not on or last_ask < 0.0:
+		return false
+	var since := Time.get_ticks_msec() / 1000.0 - last_ask
+	return since < (MORE_COMES if not tools.made.is_empty() and tools.made[-1].left > 0 else JUST_NOW)
+
+const JUST_NOW := 15.0
+const MORE_COMES := 120.0
 
 
 # --- Asks and answers
@@ -172,14 +184,15 @@ func _take(file: String) -> void:
 		DirAccess.remove_absolute(from)
 		_answer(file, {"ok": false, "text": "Your person lets you only look at this mission. Nothing was changed. Tell them what you would do, or ask them to press \"Claude\" at the top and allow changes."})
 		return
-	if tool in ["change", "take_back", "show"] and window.hands_busy():
+	if tool in ["change", "take_back", "show"] and (held or window.hands_busy()):
 		if _waiting_since < 0.0:
 			_waiting_since = now
-		if now - _waiting_since < HANDS_BUSY:
+		if not held and now - _waiting_since < HANDS_BUSY:
 			return
 		_waiting_since = -1.0
 		DirAccess.remove_absolute(from)
-		_answer(file, {"ok": false, "text": "Your person is in the middle of drawing or answering something in the editor. Nothing was changed. Try again in a moment."})
+		_answer(file, {"ok": false, "text": "Your person pressed \"Wait\" and wants a moment without changes. Nothing was changed. Say what you would do next, and go on when they tell you to."} if held else
+			{"ok": false, "text": "Your person is in the middle of drawing or answering something in the editor. Nothing was changed. Try again in a moment."})
 		return
 	_waiting_since = -1.0
 	DirAccess.remove_absolute(from)

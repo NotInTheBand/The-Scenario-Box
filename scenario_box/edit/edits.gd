@@ -590,14 +590,35 @@ func steps() -> Array:
 ## Takes back one step and leaves all that came after it. This is a new step, so it can be undone as well.
 ## What was changed again since stays as it is: {"ids": what is back, "kept": what stayed}.
 func take_back(id: int) -> Dictionary:
+	return take_all_back([id])
+
+
+## Several steps at once, as one new step. Those that aren't there any more are left out.
+func take_all_back(some: Array) -> Dictionary:
 	finish()
 	why = ""
-	var at := _done.find_custom(func(step): return step.id == id)
-	if at < 0:
+	var there := _done.filter(func(step): return step.id in some)
+	if there.is_empty():
 		return _no("This step isn't there any more.", {})
-	var step: Dictionary = _done[at]
 	var kept := []
-	begin("Take back: %s" % step.text)
+	begin("Take back: %s" % there[-1].text + (" (+%d)" % (there.size() - 1) if there.size() > 1 else ""))
+	for step in _backwards(there):
+		_reverse(step, kept)
+	var ids := _ids_of(_open)
+	finish()
+	if ids.is_empty():
+		return _no("All of it was changed again since, so nothing was taken back.", {"ids": [], "kept": kept})
+	changed.emit(ids)
+	return {"ids": ids, "kept": kept}
+
+
+## Was this step made so long ago that nobody remembers how it was before?
+func is_forgotten(id: int) -> bool:
+	return id <= _base
+
+
+func _reverse(step: Dictionary, kept: Array) -> void:
+	var stayed := kept.size()
 	for i in range(step.touched.size() - 1, -1, -1):
 		var t: Dictionary = step.touched[i]
 		var now = _get_at(t.path)
@@ -614,15 +635,9 @@ func take_back(id: int) -> Dictionary:
 				index = o.was.find(t.path[-1])
 		_put_at(t.path, _own_copy(t.was), index)
 		_set_at(t.path, _own_copy(t.was), t.had)
-	var ids := _ids_of(_open)
-	if kept.is_empty():
+	if kept.size() == stayed:
 		for n in _backwards(step.get("names", [])):
 			_note_name(n[0], n[2], n[1])
-	finish()
-	if ids.is_empty():
-		return _no("All of it was changed again since, so nothing was taken back.", {"ids": [], "kept": kept})
-	changed.emit(ids)
-	return {"ids": ids, "kept": kept}
 
 
 func can_undo() -> bool:

@@ -155,6 +155,8 @@ var _alt := false
 var _helper: Button
 var _helper_panel: RefCounted
 var _marks: RefCounted
+var _helper_bar: PanelContainer
+var _helper_was := ""
 var _last_key := 99.0          # seconds since a key
 var _untouched := 0.0          # seconds since the maker last moved the mouse or pressed something
 
@@ -235,6 +237,7 @@ func _make_top() -> Control:
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
 	_dry_button = parts.toggle(_say("top.dry"), null, "", _say("top.dry_tip"))
+	_dry_button.add_theme_stylebox_override("normal", parts._frame(parts.LIT, parts.EDGE))
 	_dry_button.pressed.connect(dry_run)
 	row.add_child(_dry_button)
 	_play = parts.main_button(_say("top.play"), play_it)
@@ -334,6 +337,11 @@ func _make_middle() -> Control:
 	_helper_panel.box = parts.sheet("all")
 	_helper_panel.box.visible = false
 	stage.add_child(_helper_panel.box)
+
+	_helper_bar = parts.sheet("all")
+	_helper_bar.add_theme_stylebox_override("panel", parts._frame(Color(0.12, 0.1, 0.17), Color(_marks.ON_DARK, 0.6)))
+	_helper_bar.visible = false
+	stage.add_child(_helper_bar)
 
 	_toast = parts.sheet("all")
 	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
@@ -623,6 +631,7 @@ func _process(seconds: float) -> void:
 			if _tests_late:
 				_tests_late = false
 				tests.start_again()
+	_follow_helper(seconds)
 	dry.go_on(seconds)
 	if tests.go_on():
 		tests_changed()
@@ -737,6 +746,7 @@ func _save_now(then: Callable) -> void:
 	if files.save(desk.edits.scenario):
 		_mark_saved()
 		tests.save()
+		link.tools.keep_all()
 		if files.too_much != "":
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
@@ -1251,6 +1261,8 @@ func _dress_row(row: Button, id: String, deep: int) -> void:
 		left += 17
 	var about: String = mission.about(id)
 	var after: Label = look.label(about, 12, look.FAINT)
+	if helper_mark(id) != "":
+		after = look.label(helper_mark(id), 12, _marks.ON_DARK, 560)
 	var room := minf(after.get_combined_minimum_size().x * 1.05 + 2, 110.0)
 	after.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	after.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1372,7 +1384,10 @@ func arrows() -> Array:
 			break
 		var at := {}
 		var when: String = tell.plain(tell.condition(events[n].get("when"), "when"))
+		var before := _arrows.size()
 		_find_arrows(events[n].get("do"), at, when if when.length() <= TELL else mission.title("events." + str(n)), 0)
+		for i in range(before, _arrows.size()):
+			_arrows[i]["event"] = "events." + str(n)
 	return _arrows
 
 var _arrows := []
@@ -1399,23 +1414,27 @@ func _find_arrows(list: Variant, at: Dictionary, text: String, deep: int) -> voi
 
 
 # With many of them, only those of the chosen groups.
-func _draw_arrows(on: Control) -> void:
-	if mode == "dry":
+func _draw_arrows(on: Control, plan: Control = null) -> void:
+	if mode == "dry" and plan == null:
 		dry.draw_ways(on)
 		return
-	if desk.work != "mission" or desk.edits == null or desk.hidden.has("groups"):
+	if desk.edits == null or plan == null and (desk.work != "mission" or desk.hidden.has("groups")):
 		return
 	var all := arrows()
 	var few := all.filter(func(a: Dictionary) -> bool: return view.chosen.has(a.group))
 	if few.is_empty() and all.size() <= MOST_ARROWS:
 		few = all
-	var to_view: Transform2D = view.put()
+	if plan == null:
+		plan = view
+	var to_view: Transform2D = plan.put()
 	var told := {}
 	for a in few.slice(0, 40):
 		var line := PackedVector2Array([to_view * a.from])
 		for p in a.to:
 			line.append(to_view * p)
 		var colour: Color = symbols.side_colour(mission.side_of(a.group))
+		if link.tools.marks.has(a.event):
+			colour = _marks.ON_PAPER
 		var strong: bool = view.chosen.has(a.group)
 		colour.a = 0.95 if strong else 0.5
 		var first := line[0].direction_to(line[1])
@@ -1428,9 +1447,9 @@ func _draw_arrows(on: Control) -> void:
 		on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] + back.rotated(0.42) * 14.0, line[-1] + back.rotated(-0.42) * 14.0]), colour)
 		var middle := line[0].lerp(line[1], 0.5)
 		var spot := Vector2i(middle / 24.0)
-		if (strong or few.size() <= 6) and view.zoom > 0.4 and not told.has(spot):
+		if (strong or few.size() <= 6) and plan.zoom > 0.4 and not told.has(spot):
 			told[spot] = true
-			view.write(on, middle, a.text, 12, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), 560)
+			plan.write(on, middle, a.text, 12, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), 560)
 
 
 # --- Quick ways to a trigger ---------------------------------------------------------------------
@@ -1851,15 +1870,52 @@ func _open_helper() -> void:
 func _fill_helper() -> void:
 	if _helper == null:
 		return
-	_helper.text = _say("help.button_on" if link.on else "help.button")
-	_helper.add_theme_color_override("font_color", look.GOOD if link.on else look.INK)
+	_helper_panel.fill_button(_helper)
 	if not _is_pressing():
 		_helper_panel.fill()
+		_helper_panel.fill_bar(_helper_bar)
+		_place_helper_bar()
+		if _details != null and desk.edits != null and desk.chosen.is_empty() and not _is_writing():
+			_details.fill()
 	else:
 		_helper_late = true
 	view.refresh_over()
 
 var _helper_late := false
+
+
+## Over the map it lies at the top left, and at the bottom left over a sheet, whose head is at the top.
+func _place_helper_bar() -> void:
+	if not _helper_bar.visible:
+		_side_box.position.y = 12
+		_dry_note.position.y = 12
+		return
+	_helper_bar.reset_size()
+	var high: float = _helper_bar.get_parent().size.y
+	_helper_bar.position = Vector2(12, 12) if not _mission_sheet.visible else Vector2(12, high - _helper_bar.size.y - 12)
+	var below := 12 + (_helper_bar.size.y + 8 if not _mission_sheet.visible else 0.0)
+	_side_box.position.y = below
+	_dry_note.position.y = below
+
+
+# It may have stopped without a word, and the pointer moves.
+func _follow_helper(seconds: float) -> void:
+	if _marks.go_on(seconds):
+		view.refresh_over()
+	var now := "%s %s %s %s %s" % [link.on, link.is_working(), link.held, _mission_sheet.visible, _helper_bar.get_parent().size]
+	if now != _helper_was:
+		_helper_was = now
+		_fill_helper()
+
+
+func fill_helper_side(into: VBoxContainer) -> bool:
+	return _helper_panel.fill_side(into)
+
+
+## "new" or "changed", if an assistant did that and the maker hasn't looked at it yet.
+func helper_mark(id: String) -> String:
+	var how: String = link.tools.marks.get(id, "") if link != null and link.tools != null else ""
+	return _say("help.mark_" + how) if how != "" else ""
 
 
 ## Nothing may be changed while the maker is in the middle of something.
@@ -1897,7 +1953,11 @@ func helper_changed(ids: Array, what: String) -> void:
 	var area: Rect2 = link.tools.spots_of(ids)
 	if mode == "map" and _untouched > 4.0 and area.has_area() and not view.seen().intersects(area):
 		go_to_area(area)
-	toast("%s: %s" % [helper_name, what], 5.0)
+	if area.has_area():
+		_marks.point_at(area.get_center())
+	_things_dirty = true
+	if not _helper_bar.visible:
+		toast("%s: %s" % [helper_name, what], 5.0)
 	view.refresh_over()
 
 
@@ -1920,7 +1980,9 @@ func copy_of_view() -> Control:
 	made.half = view.half
 	made.things = desk.things
 	made.names_of = _name_on_map
-	made.draw_over = func(on: Control) -> void: _marks.draw(on, made)
+	made.both = true
+	made.draw_arrows = func(on: Control) -> void: _draw_arrows(on, made)
+	made.draw_over = func(on: Control) -> void: _marks.draw(on, made, false)
 	return made
 
 

@@ -7,6 +7,7 @@ extends RefCounted
 
 const MOST_CHANGES := 200
 const MOST_LINES := 220
+const MOST_MADE := 400
 const MOST_LETTERS := 60000
 const SMALL := {"version": 1, "title": 1, "about": 1, "minutes": 1}     # parts that every mission has
 
@@ -16,7 +17,9 @@ var load_part: Callable
 var guide := ""                 # assistant-guide.md
 
 var made := []                  # what the assistant did: [{"step", "what", "ids", "wish", "request", "left"}], the same request number for one wish
-var fresh := {}                 # ids of its last change, for the map
+var marks := {}                 # what it did for the wish under way and nobody has looked at yet: {id: "new" | "changed"}
+var gone := {}                  # and what it took out: {id: where it was}
+var newest := []                # ids of its last change
 var changing := false           # it is changing something right now
 var unseen := {}                # ids that the maker changed since the assistant looked
 var unfinished := {}            # ids of triggers whose script the maker is writing just now. Set by the window
@@ -24,6 +27,7 @@ var pins := []                  # [{"name", "at": Vector2, "when": seconds}]
 var clicked := {}               # {"at": Vector2, "when": seconds}
 var picture: Callable           # called with (area: Rect2), gives a path or "". Set by link.gd
 
+var _taken := []                # what the maker took back with a button, until the assistant hears of it
 var _wish := ""
 var _request := 0
 var _parts := {}                # name -> fields, for the parts with named entries
@@ -55,7 +59,8 @@ func map_data_script() -> Dictionary:
 ## A new mission is open: nothing of the last one counts any more.
 func begin() -> void:
 	made = []
-	fresh = {}
+	_taken = []
+	keep_all()
 	unseen = {}
 	pins = []
 	clicked = {}
@@ -70,7 +75,8 @@ func maker_changed(ids: Array) -> void:
 		# A whole part of named entries can't be read or changed at once, so its entries count.
 		for one in _table(edits.scenario.get(id)).keys().map(func(n: Variant) -> String: return "%s.%s" % [id, n]) if _parts.has(str(id)) else [str(id)]:
 			unseen[one] = true
-			fresh.erase(one)
+			marks.erase(one)
+			gone.erase(one)
 
 
 ## {"ok", "text"} and perhaps "picture", a path.
@@ -182,7 +188,8 @@ func _part_lines(out: Array, s: Dictionary, part: String, g: RefCounted) -> void
 
 # What the maker did since the last look. Whatever is told here in full counts as seen.
 func _maker() -> Array:
-	var out := []
+	var out := _taken
+	_taken = []
 	for one in made:
 		if not edits.has_step(one.step) and not one.get("told_gone", false):
 			one["told_gone"] = true
@@ -353,8 +360,16 @@ func _change(with: Dictionary) -> Dictionary:
 			before[_finding(f)] = true
 	changing = true
 	var wish: String = with.wish.strip_edges().left(400) if with.get("wish") is String else ""
+	var request := _request
 	if made.is_empty() or wish == "" or wish != _wish:
 		_request += 1
+	var there := _all_ids()
+	var spots := {}
+	for one in todo:
+		for id in _touched(one):
+			var spot: Rect2 = spots_of([id])
+			if spot.has_area():
+				spots[id] = spot.get_center()
 	_wish = wish
 	var held: Dictionary = window.desk.held_steps()
 	edits.begin("%s: %s" % [window.helper_name, what], "claude", _request)
@@ -389,10 +404,25 @@ func _change(with: Dictionary) -> Dictionary:
 	if edits.last_step() == last:
 		return _yes("It was like this already, so nothing changed.")
 	window.desk.follow_steps(held)
-	made.append({"step": edits.last_step(), "what": what, "ids": ids, "wish": wish, "request": _request, "left": clampi(int(_number(with.get("left"), 0.0)), 0, 99)})
-	fresh = {}
+	if request != _request:
+		keep_all()
+	var how := {}
+	var now := _all_ids()
 	for id in ids:
-		fresh[id] = true
+		if now.has(id):
+			how[id] = "changed" if there.has(id) else "new"
+			gone.erase(id)
+			if marks.get(id) != "new":
+				marks[id] = how[id]
+		elif there.has(id):
+			how[id] = "gone"
+			marks.erase(id)
+			if spots.has(id):
+				gone[id] = spots[id]
+	newest = ids
+	made.append({"step": edits.last_step(), "what": what, "ids": ids, "how": how, "wish": wish, "request": _request, "left": clampi(int(_number(with.get("left"), 0.0)), 0, 99)})
+	while made.size() > MOST_MADE:
+		made.pop_front()
 	window.helper_changed(ids, what)
 	var out := ["Done, as step %d: %s. Your person sees it now and can undo it. It isn't saved until they press Save." % [edits.last_step(), what]]
 	var outside := ids.filter(_is_outside)
@@ -404,6 +434,23 @@ func _change(with: Dictionary) -> Dictionary:
 		for f in left.slice(0, 25):
 			out.append("- " + _finding(f))
 	return _yes("\n".join(out))
+
+
+## The maker has seen it: the marks go, and nothing else changes.
+func keep_all() -> void:
+	marks = {}
+	gone = {}
+	newest = []
+
+
+func _all_ids() -> Dictionary:
+	var out := {}
+	for id in edits.ids():
+		out[id] = true
+	for part in _parts:
+		for n in _table(edits.scenario.get(part)):
+			out["%s.%s" % [part, n]] = true
+	return out
 
 
 ## A script becomes one "put" for each entry in it. What isn't in it stays as it is.
@@ -609,8 +656,10 @@ func _take_back(with: Dictionary) -> Dictionary:
 	return take_back(one)
 
 
-## Also for the button beside a change in the window.
-func take_back(one: Dictionary) -> Dictionary:
+## Also for the button beside a change in the window. Then the assistant hears of it the next time it looks.
+func take_back(one: Dictionary, by_person := false) -> Dictionary:
+	if by_person and edits.has_step(one.step):
+		_taken.append("Your person took back your step %d: %s" % [one.step, one.what])
 	changing = true
 	var kept := []
 	var good := true
@@ -630,7 +679,8 @@ func take_back(one: Dictionary) -> Dictionary:
 	one["gone"] = true
 	made.erase(one)
 	for id in one.ids:
-		fresh.erase(id)
+		marks.erase(id)
+		gone.erase(id)
 	var text := "Taken back: %s." % one.what
 	if not kept.is_empty():
 		text += " These were changed again since, so they stayed: %s." % ", ".join(kept)
@@ -638,6 +688,29 @@ func take_back(one: Dictionary) -> Dictionary:
 	if not errors.is_empty():
 		text += "\nWhat is wrong now:\n" + "\n".join(errors.slice(0, 20).map(func(f: Dictionary) -> String: return "- " + _finding(f)))
 	return _yes(text)
+
+
+## Everything that was done for one wish, as one step.
+func take_all_back(request: int) -> Dictionary:
+	var all := made.filter(func(m: Dictionary) -> bool: return m.request == request and edits.has_step(m.step))
+	if all.size() == 1:
+		return take_back(all[0], true)
+	changing = true
+	var held: Dictionary = window.desk.held_steps()
+	var back: Dictionary = edits.take_all_back(all.map(func(m: Dictionary) -> int: return m.step))
+	window.desk.follow_steps(held)
+	changing = false
+	_checked = {}
+	if back.get("ids", []).is_empty():
+		return _no(edits.why)
+	for one in all:
+		_taken.append("Your person took back your step %d: %s" % [one.step, one.what])
+		one["told_gone"] = true
+		one["gone"] = true
+		made.erase(one)
+	keep_all()
+	var kept: Array = back.kept
+	return _yes("Taken back: %d changes." % all.size() + (" These were changed again since, so they stayed: %s." % ", ".join(kept) if not kept.is_empty() else ""))
 
 
 # --- Trying and showing

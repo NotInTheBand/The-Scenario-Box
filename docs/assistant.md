@@ -8,6 +8,7 @@ A maker talks to an assistant such as Claude in their own words, and the mission
 
 - It is **off until the maker turns it on** with the button "Claude" at the top of the editor, and off again when the editor closes. The editor closes when a lobby or a match begins, so nothing can be changed in a battle.
 - "Only let it look" refuses every change.
+- **Wait**, in the bar over the map, refuses every change until the maker presses it again. **Stop** turns the assistant off.
 - The Box opens no port and no connection. What an assistant reads goes to its maker's company like everything else a person tells it. The button says so.
 - Every change can be undone, is checked before it counts, and isn't saved until the maker presses Save.
 
@@ -55,6 +56,16 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 
 The fields are in [`tools.json`](../scenario_box/assistant/tools.json), and only there.
 
+## What the maker sees
+
+- The button at the top says whether Claude can help, is working, or has made changes that nobody has looked at yet.
+- While it works, a bar over the map says what it is doing. If it told how many changes are `left`, the bar counts them.
+- What it made or changed has a violet frame on the map and "new" or "changed" in the lists. A cross marks where something was. A pointer goes to each change.
+- While nothing is chosen, the list on the right has the wish in the maker's own words and a line for each change, which shows it or takes it back. **Undo all** takes back the whole wish as one step, and leaves what the maker changed since. The assistant hears of that with its next `look`.
+- The marks go with **Keep all**, on saving, and when the next wish begins. What the maker changes themselves loses its mark. **Keep all** changes nothing else, because every change is in the mission already.
+
+Changes belong to one wish if they carry the same `wish`. Only what it does in one `change` is one step.
+
 ## When both work at the same time
 
 - There is one list of steps for undo. Each knows whether the maker or the assistant made it.
@@ -71,7 +82,7 @@ The fields are in [`tools.json`](../scenario_box/assistant/tools.json), and only
 | --- | --- |
 | `assistant/link.gd` | The folder: on and off, asks, answers, pictures, pins |
 | `assistant/tools.gd` | What each tool does. Changes go through `edit/edits.gd` |
-| `assistant/marks.gd`, `assistant/panel.gd` | What the maker sees of it |
+| `assistant/marks.gd`, `assistant/panel.gd` | What the maker sees of it: marks and pointer on the map; button, bar and lists |
 | `edit/ground.gd` | Questions about the land, from the plan |
 
 An ask is treated like a stranger's file. `tools.json`, `tools.gd` and `letterbox.md` say the same thing three times, so change them together. `godot --path dev/editor -- --only=assistant` tries all of it, and `-- --play --assistant=<folder>` opens the editor with its letterbox in a folder of your choice, for trying a real assistant.

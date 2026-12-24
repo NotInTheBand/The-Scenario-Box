@@ -37,6 +37,8 @@ func _fill_now() -> void:
 	_z = null
 	if desk.edits == null:
 		return
+	if window.fill_helper_side(_all):
+		return
 	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)

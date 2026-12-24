@@ -60,7 +60,7 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 ## 6. With Claude
 
-**Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in a list where it can be taken back alone.
+**Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in violet on the map and in a list, where it can be taken back alone or together with the rest of the wish. **Wait** holds Claude back for a moment.
 
 **Still open:** it needs a program outside the game, and for the Claude app a second download.
 

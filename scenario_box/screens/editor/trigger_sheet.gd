@@ -138,6 +138,10 @@ func _fill_head() -> void:
 	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	if e is Dictionary and window.helper_mark(id) != "":
+		var made: Label = look.label("%s: %s" % [window.helper_name, window.helper_mark(id)], 13, window._marks.ON_DARK, 560)
+		made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_head.add_child(made)
 	if e is Dictionary and mission.part_of(id) == "events":
 		var repeat: Variant = e.get("repeat")
 		var again: String = say("trigger.once")

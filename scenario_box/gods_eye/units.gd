@@ -1260,6 +1260,8 @@ func _take_away(names: Array) -> void:
 
 # These no longer belong to a group. That isn't a loss.
 func _leave(g: Dictionary, units: Array) -> void:
+	if g.get("quiet") == true:
+		field.lie_in_wait(units.filter(func(u): return is_instance_valid(u)), false)
 	for u in units:
 		var list: Array = g.men if u in g.men else g.vehicles
 		list.erase(u)

@@ -72,6 +72,8 @@ const VALUES := {
 
 ## For showing a place. Without them a scenario is played all the same, only less conveniently.
 const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
+## For lying in wait. Without them whoever should hold their fire holds the place like anybody else.
+const AMBUSH_NEEDS := {"ai/soldier_brain.gd": ["stance", "hold_here", "_sprung"], "units/soldier.gd": ["concealed"]}
 const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
 
 var get_game: Callable
@@ -753,6 +755,26 @@ func stay(units: Array) -> void:
 	for u in able(units):
 		if not is_man(u) and u.get("heli") == null:
 			u.stop()
+
+
+## Men who stand where they hold: they keep still and don't fire until an enemy is close or shoots at them. Then all of a squad
+## do. The game's own soldiers can do this, if somebody tells them. False if this version of the game can't.
+func lie_in_wait(units: Array, on: bool) -> bool:
+	var hidden := value("ai/soldier_brain.gd", "Stance", "AMBUSH")
+	var usual := value("ai/soldier_brain.gd", "Stance", "ATTACK_MOVE")
+	if not _can(AMBUSH_NEEDS) or hidden < 0 or usual < 0:
+		return false
+	for u in able(units).filter(is_man) if on else there(units).filter(is_man):      # whoever is down may get up again
+		if not is_instance_valid(u.brain):
+			continue
+		if on and not is_instance_valid(u.carrier):
+			u.brain.stance = hidden
+			u.brain.hold_here()
+		elif not on and u.brain.stance == hidden:
+			u.brain.stance = usual
+			u.brain._sprung = false
+			u.concealed = false
+	return true
 
 
 ## `how` is one of the names under Cmd in VALUES.

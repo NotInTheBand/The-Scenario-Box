@@ -327,7 +327,7 @@ func test_a_huge_mod_json_is_left_alone() -> void:
 	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(20000).map(func(i): return "mod_%d" % i)}))
 	same(lib.mod_in(to), {}, "a huge one")
 	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(1000).map(func(i): return "mod_%d" % i)}))
-	same(lib._needs(to).size(), 50, "mods it can need")
+	same(lib._shelf().card(to).needs.size(), 50, "mods it can need")
 
 
 ## A big pack is checked beside the game. Until that is done nothing of it can be seen or played, and the player needn't wait.
@@ -422,6 +422,48 @@ func test_not_every_pack_stays_open() -> void:
 	check(lib.entries(places, [], false).any(func(e): return e.pack == closed[0].folder and e.get("checking") == "now" and e.scenario != "" and not e.problems.is_empty()), "it is checked again, and its name stays")
 	lib.entries(places, [])
 	check(lib.checked(closed[0]) != null, "then it can be played")
+
+
+## The player changes the language while packs are open or closed, or a mod comes that one needs.
+func test_the_list_in_another_language() -> void:
+	var to := copied(PACKS[1], "speaks")
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(to + "/pack.json"))
+	pack.languages = ["en", "fr"]
+	put(to + "/pack.json", JSON.stringify(pack))
+	put(to + "/mod.json", JSON.stringify({"id": "speaks", "depends": ["scenario_box", "other"]}))
+	var lib := library()
+	var place := {"folder": to, "name": "Speaks"}
+	var n: String = pack.scenarios[0]
+	var title: String = JSON.parse_string(FileAccess.get_file_as_string("%s/scenarios/%s.json" % [to, n])).title
+	put(to + "/text/fr.json", JSON.stringify({title.trim_prefix("@"): "Le pont"}))
+	var says := func(installed := []) -> Array:
+		var e: Dictionary = lib.entries([place], installed).filter(func(x): return x.scenario == n)[0]
+		return [e.title, e.lacks]
+	var english: String = says.call()[0]
+	for closed in [false, true]:
+		for code in ["fr", "it"]:
+			if closed:
+				lib._give_up(lib._known[to])
+			lib.language = code
+			same(says.call()[0], "Le pont" if code == "fr" else english, "%s, %s" % [code, "closed" if closed else "open"])
+	lib._give_up(lib._known[to])
+	same(says.call(["other"])[1], [], "a mod that came meanwhile isn't missing any more")
+
+
+## A pack that is updated or removed in the game while it is being checked.
+func test_a_pack_is_let_go() -> void:
+	var to := copied(PACKS[1], "goes")
+	put(to + "/text/xx.json", "{\"x\": \"%s\"}" % "x".repeat(1900000))
+	var lib := library()
+	var place := {"folder": to, "name": "Goes"}
+	lib.want(place)
+	check(lib._known[to].is == "now", "it is being checked")
+	lib.let_go_of(to)
+	check(lib._ending.all(func(job): return job.is_done()) and not lib._known.has(to), "nobody reads in it any more")
+	DirAccess.rename_absolute(to, to + "_away")
+	same(lib.entries([place], []), [], "it is gone from the list")
+	DirAccess.rename_absolute(to + "_away", to)
+	check(lib.entries([place], []).all(func(e): return not e.has("checking")), "and comes back checked")
 
 
 func quick(folder: String, what: String) -> void:

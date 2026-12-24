@@ -499,6 +499,8 @@ func _say_leave(sure: bool) -> void:
 	for b in _all.find_children("*", "Button", true, false):
 		if b.get_meta("id", "") == "together.leave":
 			b.text = look.say("together.leave_sure" if sure else "together.leave").to_upper()
+		elif b.get_meta("id", "") in ["together.invite", "together.game_page"]:
+			b.visible = not sure           # the question is longer than its button was
 
 
 # --- A role in full, and the host's sheet ---------------------------------------------------------------------

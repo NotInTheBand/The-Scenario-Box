@@ -514,10 +514,10 @@ func _draw_over() -> void:
 	if _held.get("kind") == "wire":
 		var to: Vector2 = (_pointer - pan) / zoom
 		_over.draw_set_transform(pan, 0, Vector2(zoom, zoom))
-		_curve(_over, _held.from, to, false, sheet.look.GOLD)
+		_curve(_over, _held.from, to, false, sheet.look.ACCENT)
 		var on := _card_at(to)
 		if on != "" and on != _held.get("spot"):
-			_over.draw_rect(Rect2(_cards[on].at, _cards[on].size).grow(4), sheet.look.GOLD, false, 2.0)
+			_over.draw_rect(Rect2(_cards[on].at, _cards[on].size).grow(4), sheet.look.ACCENT, false, 2.0)
 		_over.draw_set_transform(Vector2.ZERO)
 	if _cards.size() < 15:
 		return
@@ -534,7 +534,7 @@ func _draw_over() -> void:
 		var lit: bool = spot in sheet.desk.spots or spot in sheet.desk.chosen and sheet.id == ""
 		_over.draw_rect(Rect2(from + _cards[spot].at * s, (_cards[spot].size * s).max(Vector2(2, 2))), Color(1.0, 0.5, 0.15) if lit else Color(1, 1, 1, 0.32))
 	var here := seen()
-	_over.draw_rect(Rect2(from + here.position * s, here.size * s).intersection(room), sheet.look.GOLD, false, 1.0)
+	_over.draw_rect(Rect2(from + here.position * s, here.size * s).intersection(room), sheet.look.ACCENT, false, 1.0)
 
 
 # --- Mouse ---------------------------------------------------------------------------------------

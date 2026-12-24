@@ -2,7 +2,6 @@ extends RefCounted
 ## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
 
 const MOST_MOD := 65536             # bytes of a mod.json
-const MOST_NEEDS := 50
 const NOT_CHECKED := "It hasn't been checked yet, so nothing of it is used."
 const LEVELS := ["easy", "normal", "hard"]
 const PROGRESS := "user://scenario_box/progress.json"
@@ -10,7 +9,8 @@ const MOST_KEPT := 4 * 1024 * 1024      # bytes of the .json files of all packs 
 
 var load_part: Callable          # "format/reader.gd" -> script
 var words_list := {}
-var language := "en"
+var language := "en"                 # or such as "pt_br"
+var translations: RefCounted         # language.gd, or null
 var progress_file := PROGRESS
 
 var campaign_file := "user://scenario_box/campaigns.json"
@@ -19,19 +19,22 @@ var patience := 200               # milliseconds that `entries` waits for checks
 var _progress := {}
 var _progress_is := "none"        # how the file was when it was read, see `own` in writer.gd
 var _campaign: RefCounted
-# folder -> what is known about the pack in it: {print, size, absent, is, first, used, job, entries}.
+# folder -> what is known about the pack in it: {print, told, size, absent, is, first, used, job, entries}.
 # "is": "waits", "now", "stopped" by the player, or "done". Only then anything of the pack may be used.
 var _known := {}
 var _ending := []                 # checks that were given up, and packs that were closed: they end by themselves
 var _rests := true                # nobody looks at the list
+var _installed := []              # what `entries` was told last
 
 
 ## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
-## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. `installed`: ids of the mods that run.
+## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. For one that the
+## player added in the game "added" ({"before"}, see share/shelf.gd). `installed`: ids of the mods that run.
 ## A pack that isn't checked yet has one entry with "checking" ("now", "waits" or "stopped") and a problem, so that nothing of it can be
 ## played. `tick` says when there is news, and then this is asked again.
 ## `wait`: whether it may take up to `patience`, for a list that is shown for the first time.
 func entries(folders: Array, installed: Array, wait := true) -> Array:
+	_installed = installed
 	_read_progress()
 	_rests = false
 	var there := folders.filter(func(place): return FileAccess.file_exists(place.folder.path_join("pack.json")))
@@ -135,9 +138,39 @@ func _look_at(place: Dictionary) -> Dictionary:
 	if k.is_empty() or k.print != print_:
 		if not k.is_empty():
 			_give_up(k)
-		k = {"print": print_, "size": size[0], "absent": absent, "is": "waits", "first": k.get("first", false), "used": 0, "job": null, "entries": null}
+		k = {"print": print_, "told": 0, "size": size[0], "absent": absent, "is": "waits", "first": k.get("first", false), "used": 0, "job": null, "entries": null}
 		_known[place.folder] = k
+	# In which language its entries are and which mods they lack. A pack that was closed has to be read again for that.
+	var told := hash([language, _installed, _translated(place.folder)])
+	if k.told != told:
+		k.told = told
+		if k.is == "done" and k.job != null:
+			if k.job.good:
+				_speak(k.job.reader)
+		elif k.is == "done":
+			k.is = "waits"
 	return k
+
+
+# When the player's own translations of a pack were written.
+func _translated(folder: String) -> Array:
+	if translations == null:
+		return []
+	return [language.get_slice("_", 0), language].map(func(code: String) -> int:
+		var path: String = translations.own.path_join(id_of(folder)).path_join(code + ".json")
+		return FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0)
+
+
+## Forgets a pack whose folder is about to be moved or deleted, and waits until its check has let go of the files: Windows doesn't move
+## a folder while a file in it is open. A check that was stopped ends within moments.
+func let_go_of(folder: String) -> void:
+	if _known.has(folder):
+		_give_up(_known[folder])
+		_known.erase(folder)
+	var until := Time.get_ticks_msec() + 1000
+	for job in _ending:
+		while job.folder == folder and not job.is_done() and Time.get_ticks_msec() < until:
+			OS.delay_msec(1)
 
 
 # Name, size and time of every file, never what is in them. The same limits as in reader.gd.
@@ -285,6 +318,8 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	if k.entries == null:
 		return [_broken(place, [], "").merged({"checking": k.is, "problems": [NOT_CHECKED]}, true)]
 	# The screens write into theirs why something didn't start.
+	for e in k.entries:
+		_where_from(e, place)
 	return k.entries.map(func(e): return e.duplicate() if k.is == "done" else e.merged({"checking": k.is, "problems": [NOT_CHECKED]}, true))
 
 
@@ -294,19 +329,24 @@ func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
 	if not job.good:
 		return [_broken(place, reader.found)]
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
-	var needs := _needs(place.folder)
+	var needs: Array = _shelf().card(place.folder).needs
+	var newer: String = load_part.call("share/versions.gd").newer_box(reader)
 	var lacks := needs.filter(func(id): return not id in installed)
 	var out := []
 	var broken: Array = reader.found.filter(func(f): return f.level == "error").map(func(f): return checker.scenario_of(f.file))
 	for n in reader.scenarios:
 		var s: Dictionary = reader.scenarios[n]
 		var problems: Array = checker.stops(n).map(_told)
+		if newer != "" and not problems.is_empty():
+			problems = [_too_old(newer)]
 		for id in lacks:
-			problems.append("It needs the mod \"%s\", which isn't there or is off." % id)
+			var page := page_number(reader, id)
+			problems.append("It needs the mod \"%s\", which isn't there or is off." % id if page <= 0 else "It needs the mod \"%s\", which isn't there or is off. Its page: %s" % [id, address(page)])
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
 		out.back()["lacks"] = lacks
+		out.back()["page"] = page_number(reader, id_of(place.folder))
 	var stands: Dictionary = campaign().where(id_of(place.folder), reader)
 	for n in stands:
 		for e in out:
@@ -328,8 +368,7 @@ static func _told(f: Dictionary) -> String:
 
 func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
-	if place.has("received"):
-		e["received"] = place.received
+	_where_from(e, place)
 	for kind in ["mine", "ours"]:
 		if place.get(kind, false):
 			e[kind] = true
@@ -353,9 +392,38 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:
 	var e := {"pack": place.folder, "scenario": scenario, "title": scenario if scenario != "" else place.get("title", place.name), "about": "", "group": place.name, "mods": [],
 		"problems": found.map(_told)}
-	if place.has("received"):
-		e["received"] = place.received
+	_where_from(e, place)
 	return e
+
+
+# Which version it is and by whom, and what can be done with it on the page.
+func _where_from(e: Dictionary, place: Dictionary) -> void:
+	for kind in ["received", "added"]:
+		if place.has(kind):
+			e[kind] = place[kind]
+	if not place.get("ours", false):
+		var card: Dictionary = _shelf().card(place.folder)
+		e["version"] = card.version
+		e["by"] = card.author
+
+
+func _shelf() -> GDScript:
+	return load_part.call("share/shelf.gd")
+
+
+func _too_old(newer: String) -> String:
+	return "It was made with The Scenario Box %s, and you have %s. Get the newest one, then it can be played." % [newer, words_list.get("box_version", "?")]
+
+
+## The number of a mod's page on Nexus Mods, as the maker of the pack wrote it down. 0 if they didn't.
+static func page_number(reader, id: String) -> int:
+	var pages = reader.pack.get("pages")
+	var n = pages.get(id) if pages is Dictionary else null
+	return int(n) if n is float and n == floorf(n) and n >= 1 and n <= 9999999 else 0
+
+
+static func address(page: int) -> String:
+	return "nexusmods.com/defilade/mods/%d" % page
 
 
 ## A pack is known by the name of its folder, which is the id of its mod.
@@ -409,14 +477,6 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 	return out
 
 
-# Other mods it builds on, from its mod.json.
-func _needs(folder: String) -> Array:
-	var mod := mod_in(folder)
-	if not mod.get("depends") is Array:
-		return []
-	return mod.depends.slice(0, MOST_NEEDS).filter(func(x): return x is String and x != "scenario_box")
-
-
 ## The mod.json in a folder, or {} if there is none, or none that can be used. It comes from a stranger like the rest of a pack.
 static func mod_in(folder: String) -> Dictionary:
 	var f := FileAccess.open(folder.path_join("mod.json"), FileAccess.READ)
@@ -426,9 +486,15 @@ static func mod_in(folder: String) -> Dictionary:
 	return json.data if json.parse(f.get_buffer(f.get_length()).get_string_from_utf8()) == OK and json.data is Dictionary else {}
 
 
+## Lets a reader speak the player's language, as far as its pack does.
 func _speak(reader) -> bool:
-	if language in reader.texts:
-		reader.language = language
+	reader.extra = {}
+	reader.language = reader.main_language()                     # it may have spoken another one before
+	for code in [language.get_slice("_", 0), language]:          # the closer one last, so that it counts
+		if code in reader.texts:
+			reader.language = code
+		if translations != null:
+			reader.extra.merge(translations.for_pack(id_of(reader.folder), code), true)
 	return true
 
 

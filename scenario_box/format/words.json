@@ -14,7 +14,7 @@
     "places": "A list of names of places: `[\"north\", \"south\"]`.",
     "path": "The name of a place that is a path.",
     "time": "Minutes and seconds in quotes: `\"2:30\"`, `\"0:05\"`. In the script, seconds: `150`. Or a sum in seconds: `\"=30 + 10 * wave\"`.",
-    "text": "What players read. `\"@bridge.title\"` is looked up in `text/en.json`.",
+    "text": "What players read. `\"@bridge.title\"` is looked up in `text/en.json`. During the battle, `{waves}` in it becomes the number of that value, and `{time_left:time}` minutes and seconds.",
     "number": "A number, or a sum such as `\"=waves + 1\"`.",
     "percent": "A number from 0 to 100.",
     "yes_no": "`true` or `false`, without quotes.",
@@ -27,6 +27,7 @@
     "talk": "The name of a talk.",
     "seat": "The name of a seat, from `seats`. Roles are seats, too.",
     "stage": "One of `stages`.",
+    "music": "The name of an entry in `music`, or `none`.",
     "ending": "`won`, `lost` or the name of one of `endings`.",
     "own_step": "The name of one of `own_steps`.",
     "condition": "One condition, `{ ... }`.",
@@ -213,6 +214,22 @@
       "sentence_not": "nobody plays {played}",
       "under": "Players",
       "menu": "A seat has a player"
+    },
+    "called": {
+      "takes": "text",
+      "may": {"to": "hearer"},
+      "says": "Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away.",
+      "fields": {
+        "called": "What stands on the button, such as `\"@well.smoke\"`.",
+        "to": "Who can press it. Left out: the players' side, and if people lead two sides, both."
+      },
+      "wakes": "Within a quarter of a second.",
+      "example": {"called": "@well.smoke"},
+      "mistakes": [{"wrong": "`called` in `wait_until` or `if`", "right": "An event of its own that begins with the call"}],
+      "sentence": "a player calls for {called}[, only for {to}]",
+      "sentence_not": "no player calls for {called}[, only for {to}]",
+      "under": "Players",
+      "menu": "A player calls for something"
     },
     "players": {
       "takes": "side",
@@ -415,16 +432,16 @@
       "menu": "Has been warned"
     },
     "low_ammo": {
-      "takes": "group",
-      "says": "The group has less than a quarter of its ammunition left.",
-      "fields": {"low_ammo": "The group."},
-      "wakes": "At most 2 seconds late.",
+      "takes": "who",
+      "lists": ["low_ammo"],
+      "says": "Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count.",
+      "fields": {"low_ammo": "A group, a side or a person. Of a side or list, one group is enough."},
+      "wakes": "Usually within a quarter of a second.",
       "example": {"low_ammo": "platoon"},
       "sentence": "{low_ammo} is running out of ammunition",
       "sentence_not": "{low_ammo} has enough ammunition",
       "under": "Groups",
-      "menu": "Is low on ammunition",
-      "soon": true
+      "menu": "Is low on ammunition"
     },
     "vacant": {
       "takes": "post",
@@ -449,6 +466,17 @@
       "sentence_not": "{by|anybody} doesn't hold {held}",
       "under": "People",
       "menu": "Post is held"
+    },
+    "ran_out": {
+      "takes": "value",
+      "says": "The countdown of this number has reached 0. Not true before a countdown has begun, and not any more once it begins anew.",
+      "fields": {"ran_out": "The number that counts down."},
+      "wakes": "Within a quarter of a second.",
+      "example": {"ran_out": "time_left"},
+      "sentence": "{ran_out} has run out",
+      "sentence_not": "{ran_out} hasn't run out",
+      "under": "Switches",
+      "menu": "Countdown has run out"
     },
     "is": {
       "takes": "sum",
@@ -509,6 +537,17 @@
       "sentence": "show the title {card}[ with {sub}][ for {for}][, only for {to}]",
       "under": "On the map",
       "menu": "Show a title"
+    },
+    "music": {
+      "takes": "music",
+      "may": {"fade": "time", "to": "hearer"},
+      "says": "Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait.",
+      "fields": {"music": "The name of the music, or `none` for silence.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody."},
+      "usual": {"fade": "0:02"},
+      "example": {"music": "attack", "fade": "0:04"},
+      "sentence": "play the music {music}[ within {fade}][, only for {to}]",
+      "under": "On the way",
+      "menu": "Play music"
     },
     "mark": {
       "takes": "text",
@@ -673,6 +712,53 @@
       "sentence": "the goal {fail} has failed",
       "under": "Goals",
       "menu": "Goal has failed"
+    },
+    "countdown": {
+      "takes": "value",
+      "may": {"for": "time", "on": "yes_no"},
+      "one_of": ["for", "on"],
+      "says": "A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen.",
+      "fields": {
+        "countdown": "The number, from `values`.",
+        "for": "Where it starts. Left out: at the number it has now.",
+        "on": "`false` stops it where it is, `true` lets it go on."
+      },
+      "usual": {"on": true},
+      "example": {"countdown": "time_left", "for": "5:00"},
+      "mistakes": [{"wrong": "Waiting for the number with `value` and `\"at_most\": 0`", "right": "`ran_out`. A number that starts at 0 would meet that before the countdown has begun"}],
+      "sentence": ["let {countdown} count down from {for}[, {on}]", "countdown {countdown}: {on}"],
+      "shown": {"on": {"true": "goes on", "false": "stands still"}},
+      "under": "Switches",
+      "menu": "Start or stop a countdown"
+    },
+    "show": {
+      "takes": "value",
+      "with": {"text": "text"},
+      "may": {"like": "number|time", "of": "number", "to": "hearer"},
+      "says": "Shows a number beside the goals until `hide`, and keeps it up to date.",
+      "fields": {
+        "show": "The number, from `values`.",
+        "text": "What stands beside it, such as `\"@well.time_left\"`.",
+        "like": "`number` (the usual) or `time`, for seconds as minutes and seconds.",
+        "of": "How much it can be at most, for \"3 of 12\".",
+        "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."
+      },
+      "usual": {"like": "number"},
+      "least": {"of": 1},
+      "most": {"of": 1000000},
+      "example": {"show": "time_left", "text": "@well.time_left", "like": "time"},
+      "sentence": "show {show} as {text}[ like a {like}][ of {of}][, only for {to}]",
+      "under": "On the map",
+      "menu": "Show a number or countdown"
+    },
+    "hide": {
+      "takes": "value",
+      "says": "Takes a number off the screen that `show` put there. It goes on counting.",
+      "fields": {"hide": "The number."},
+      "example": {"hide": "time_left"},
+      "sentence": "don't show {hide} any more",
+      "under": "On the map",
+      "menu": "Hide a number or countdown"
     },
     "set": {
       "takes": "value",
@@ -844,6 +930,24 @@
       "shown": {"how": {"no": "can be killed", "wounded_only": "can be wounded, but hardly killed", "full": "can't be hurt"}},
       "under": "Groups",
       "menu": "Protect a person"
+    },
+    "resupply": {
+      "takes": "who",
+      "says": "Their men get all their ammunition, grenades and smoke back, wherever they are. Not for vehicles.",
+      "fields": {"resupply": "A group, a side or a person."},
+      "example": {"resupply": "platoon"},
+      "sentence": "{resupply} gets new ammunition",
+      "under": "Groups",
+      "menu": "New ammunition"
+    },
+    "revive": {
+      "takes": "who",
+      "says": "Whoever of them lies badly wounded gets up again, as if a medic had helped. The dead stay dead.",
+      "fields": {"revive": "A group, a side or a person."},
+      "example": {"revive": "platoon"},
+      "sentence": "the wounded of {revive} get up again",
+      "under": "Groups",
+      "menu": "Help up the wounded"
     },
     "surrender": {
       "takes": "who",
@@ -1108,8 +1212,8 @@
           "kind": "person",
           "says": "Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `\"protected\": \"full\"`."
         },
-        "voice": {"kind": "text", "says": "Not used yet. The sound of a line stands in the line itself."},
-        "picture": {"kind": "text", "says": "A picture from `media/` for the talks. Goes before `face`."},
+        "voice": {"kind": "text", "says": "Not used yet. The recording of a line stands in the line itself."},
+        "picture": {"kind": "text", "says": "Their face in talks and in the briefing, such as `\"media/riker.png\"`: upright, 512 pixels high is enough. Goes before `face`."},
         "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
         "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group."},
         "temper": {"kind": "temper", "says": "What they are like in a fight. Left out: by chance."},
@@ -1167,6 +1271,18 @@
       "example": {
         "riker_spot": {"around": "riker", "radius": 30},
         "contact": {"seen_by": "lookout", "radius": 40}
+      }
+    },
+    "music": {
+      "about": "In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One plays at a time, and it gets softer while somebody speaks.",
+      "fields": {
+        "file": {"kind": "text", "says": "The sound file, such as `\"media/night.ogg\"`."},
+        "loudness": {"kind": "number", "says": "In percent. The player's own volume comes on top.", "least": 1, "most": 100, "usual": 100},
+        "once": {"kind": "yes_no", "says": "Ends when it is over. Otherwise it begins again.", "usual": false},
+        "for": {"kind": "ending", "says": "Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. An ending without music of its own takes that of `won` or `lost`."}
+      },
+      "example": {
+        "night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}
       }
     }
   },
@@ -1353,8 +1469,11 @@
     "blanks": 200,
     "steps_in_list": 200,
     "talks": 500,
+    "music": 20,
+    "voice_seconds": 180,
     "lines_in_talk": 100,
     "choices": 4,
+    "calls": 6,
     "own_step_depth": 8,
     "condition_depth": 12,
     "values": 300,

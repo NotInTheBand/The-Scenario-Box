@@ -20,6 +20,10 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 
 A pack that is copied into the `mods` folder while the game runs is meant to show up the next time the Scenarios page opens, and a changed one plays with its changes from its next start (not tried in the real game yet). A mod that a pack needs has to be running already.
 
+### Sharing it as a download
+
+The editor's **Share it** makes a .zip of it, which players add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
+
 ### Sending it to joining players
 
 A player who joins without the scenario is to get it from the host ([sending.md](sending.md), not in use yet). So everything a mission needs has to be inside these files.
@@ -31,7 +35,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 ## Rules for names, texts and times
 
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
-- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves.
+- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves. `languages` in `pack.json` names the files, the maker's own language first. Only that one has to be complete. See [translating.md](translating.md).
 - A time is minutes and seconds: `"2:30"`. Always battle time.
 - A position is `[x, z]` in metres from the middle of the map: `x` grows to the east, `z` to the south.
 
@@ -77,7 +81,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `format`, `version`, `title`, `about`, `minutes`, `tried_with`, `needs` | What it is. `needs` is `["fog"]` or `["bases"]` |
 | `map` | `{ "code": "...", "game": "0.1.261" }`, and perhaps trenches, buildings, craters and land of its own: see [map.md](map.md) |
 | `sides` | `"west": { "led_by": "players" }`. People can lead two sides: see [Players on both sides](#players-on-both-sides) |
-| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
+| `lists` | `"trucks": ["truck_1", "truck_2"]`: several groups under one name. `men`, `vehicles`, `gone`, `half`, `alive`, `shot_at`, `low_ammo`, `captured`, `notices` and `enters` ask about all of them as if they were one group, `each` goes through them, `nearest` picks one and `warn` tells them. Orders go to one group at a time. Of all that a list has in `notices`, those count that the one group sees that sees the most, because the game can't tell whether two groups see the same man |
 | `seats` | `"assault": { "side": "west", "name": "@seat.assault", "if_empty": "support" }`. `if_empty` is another seat, `"ai"` or `"leave_out"`. A seat is a role, and can say much more: see [Roles](#roles) |
 | `places` | `{ "at": [40, -120], "radius": 45 }` or `{ "path": [[40, 400], [38, 150]] }`. Two kinds move: `{ "around": "riker", "radius": 30 }` goes where a group or person goes, `{ "seen_by": "lookout", "radius": 40 }` is where that group last noticed an enemy. Nobody can start in one, and the briefing can't draw it. Only the editor shows the `name` of a place; players read the text of a `mark` |
 | `groups` | `side`, `units`, `at`, and perhaps `people`, `seat`, `owner`, `order`, `waits`, `rides` (a group they sit in at the start), `with` (only there if a player picked this, see [Roles](#roles)) |
@@ -92,6 +96,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
+| `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 
 ## Difficulty
 
@@ -199,6 +204,34 @@ A text that begins with `=` is a sum, wherever a number, a time (then in seconds
 - A number by itself is neither true nor false: write `waves > 0`.
 - Dividing by zero gives 0. No sum gives more than 1,000,000 or less than minus that.
 - `math.random` can't stand in a condition that is asked again and again (`when`, `wait_until`, `while`). Use `chance`, or throw the dice in a `let`.
+
+## Numbers and countdowns on the screen
+
+```json
+{ "countdown": "time_left", "for": "5:00" },
+{ "show": "time_left", "text": "@well.time_left", "like": "time" },
+{ "wait_until": { "ran_out": "time_left" } },
+{ "hide": "time_left" }
+```
+
+- `time_left` is a number in `values`. While it counts down, steps can change it with `add` and `set`: a minute more is `{ "add": "time_left", "by": 60 }`. After 0 it stays there until another `countdown` begins.
+- `show` keeps any number up to date on the screen, also one that nothing counts down, such as `{ "show": "saved", "text": "@well.saved", "of": 12 }`.
+- **Values in texts:** `"Wave {waves} is coming"` shows the number that `waves` has at that moment, and `{time_left:time}` writes seconds as minutes and seconds. That works in everything players read during the battle: titles, talks, questions, goals, words on the map and endings. A goal is brought up to date when the value changes, the others keep what they said. It has to be a number or a word from `values` or `remember`, not a result of a step.
+
+## What the player can call for
+
+```json
+"smoke": {
+  "when": { "all": [{ "called": "@well.smoke" }, { "alive": "mortar_team" }] },
+  "repeat": { "rest": "2:00", "most": 3 },
+  "do": [{ "smoke": "ridge", "for": "0:40" }]
+}
+```
+
+- `called` puts a button beside the goals. When a player presses it, the event runs.
+- Everything else comes from the event: `repeat` says how often and how soon again, `stage` and `off` when it is there at all. While something else in `when` isn't true, here because the mortar team is dead, the button can't be pressed.
+- With `"to"` only one seat or side has the button. In a match any of its players can press, and it counts for all of them.
+- It only stands in `when`, once in an event, not inside of `not` and not with `stays_true`. A scenario can have 6.
 
 ## Counting a group
 
@@ -308,9 +341,30 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
-- One person speaks at a time. A line stays for the length of its voice, or for text alone 1.5 seconds and 0.06 for each letter.
+- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
 - `asked` is a seat, or a side that votes. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
+
+## Sound and pictures
+
+Everything to hear and see lies in `media/`. None of it was tried in the real game yet (December 2026).
+
+```json
+"music": {
+  "night":  { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 },
+  "attack": { "file": "media/attack.ogg" },
+  "home":   { "file": "media/home.ogg", "for": "won", "once": true }
+}
+```
+
+- **Recordings:** `"voice": "media/taken_2.ogg"` in a line of a talk or of the briefing. A recording lasts at most 3 minutes. With `"by": "radio"` it sounds like a radio, so record it plainly. If somebody else says the line because its speaker is dead, only the text is there.
+- **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
+- **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
+- **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.
+- **Faces:** `"picture": "media/orlov.png"` for a person or a [role](#roles). The frame is a little higher than wide, and what sticks out is cut off. 512 pixels are enough: larger ones are made smaller, and more than 2048 isn't allowed.
+- **The text always counts.** Players may turn voices off, wait for the files, or not hear well. So never let somebody say something that isn't in the text.
+- **Files:** Ogg Vorbis (`.ogg`) with one or two channels, and `.png`. Audacity, for example, saves a sound as Ogg Vorbis. An Opus sound with the ending `.ogg` doesn't work. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
+- **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
 
 ## Dry runs
 
@@ -330,7 +384,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 }
 ```
 
-Nobody notices, shoots or gives up by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` and `{ "at": "3:10", "capture": "guards" }`.
+Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
 A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
 

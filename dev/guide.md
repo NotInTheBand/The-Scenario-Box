@@ -203,7 +203,7 @@ the_well/
 - The folder's name and `id` in `mod.json` are the same.
 - Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
-- **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated.
+- **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated: `translate <pack folder> <language>` (like `check`) makes `text/<language>.json` with empty texts to fill in, and `languages` in `pack.json` then names both, yours first.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
 - JSON has no comments. Any entry may have a `"note"` for yourself. Other people who get the scenario can read it.
 
@@ -408,6 +408,9 @@ A group is one or more units that you name and order together. Every group has o
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.
+- **A countdown on the screen** is a number in `values`: `{ "countdown": "time_left", "for": "5:00" }`, then `{ "show": "time_left", "text": "@well.time_left", "like": "time" }`, and an event with `{ "ran_out": "time_left" }`. See the recipe "Hold until the helicopters come".
+- **Values in texts:** `"Wave {waves} of 5"` in `text/en.json` shows the number that `waves` has. For seconds, `{time_left:time}`.
+- **The player calls for something** (smoke, help, a pickup): an event with `{ "called": "@well.smoke" }` in `when`. It becomes a button. `repeat` with `rest` and `most` limits it. See the recipe "The player calls for help".
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.
 - **Hand an attack over to the AI** when it has reached the fight: `{ "owner": "riders", "to": "ai", "place": "well" }`. It fights better than fixed orders. Keep `story` for marches, convoys and scenes.
 - **After an order they stay where they are** and defend themselves until the next one. So `move` needs no `hold` behind it. `hold` walks to the place as well, however far it is.
@@ -501,6 +504,8 @@ These go into the list `then`:
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.
 - `{ "at": "2:20", "shoot_at": "guards" }`.
 <!-- /with -->
+- `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
+- `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
 <!-- with: wounded -->
 - `{ "at": "3:00", "wound": "imre" }`.
 <!-- /with -->
@@ -595,7 +600,8 @@ These hold named entries, each with:
 | `goals` | `do`, `text`, `optional`, `after`, `waits`, `heard_by`, `side`, and what its kind needs |
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask` |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
-| `endings` | `result`, `title`, `text`, `side` |
+| `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
+| `music` | `file`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
 <!-- with: skill -->
@@ -611,6 +617,14 @@ These hold named entries, each with:
 - A line in a talk has `who`, `say`, `by`, and perhaps `look` (a place) and `voice` (such as `"media/riders_1.ogg"`).
 - `share` is `"any"`, `"half"` or `"all"`.
 - `heard_by` is a side or a seat. Without it, a goal is for its side and a talk for everybody.
+
+## Sound and faces
+
+You can't record anything, so only name files that the maker has. Every text has to work without sound.
+
+- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Faces:** `"picture": "media/riker.png"` for a person.
+- **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 
 ## Roles
 

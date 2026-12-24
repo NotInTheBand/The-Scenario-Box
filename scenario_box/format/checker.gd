@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -20,7 +20,8 @@ const PARTS := {
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
-	"endings": ["result", "title", "text", "side"],
+	"endings": ["result", "title", "text", "side", "voice"],
+	"music": ["file", "loudness", "once", "for"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -44,6 +45,7 @@ var found: Array:
 	get: return r.found
 
 var _maps                   # map_check.gd
+var _media                  # media.gd
 var _map_data               # map_data.gd
 var _pieces                 # pieces.gd
 var _time := RegEx.create_from_string(TIME)
@@ -68,6 +70,7 @@ var _ready_made := false    # whether the steps being read come with the Box
 var _turned := false        # inside of a "not"
 var _asked_again := false   # whether this condition is asked many times, so that dice in it would be thrown each time
 var _script                 # script.gd, which reads the sums
+var _versions               # share/versions.gd
 var _sums := {}             # sums that were read
 var _it := false            # whether "$it" means something here
 var _hidden := RegEx.create_from_string("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]")
@@ -81,12 +84,14 @@ var _seen := {}             # what events do: "send:column", "ended:won" ...
 func setup(reader, load_part: Callable) -> void:
 	r = reader
 	w = reader.words_list
+	_media = load_part.call("format/media.gd")
 	_maps = load_part.call("format/map_check.gd").new()
 	_map_data = load_part.call("format/map_data.gd").new()
 	_map_data.setup(w)
 	_maps.setup(_map_data)
 	_script = load_part.call("format/script.gd").new()
 	_script.setup(w)
+	_versions = load_part.call("share/versions.gd")
 	_pieces = load_part.call("format/pieces.gd").new()
 	_pieces.setup(reader, _maps, null)
 
@@ -100,15 +105,18 @@ func check() -> bool:
 	r.sums = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes"])
 	if r.pack.has("sending"):
 		_known("sending", r.pack.sending, _as_set(["yes", "no"]), "answer")
+	_sharing()
 	if r.files.has("mod.json"):
 		var mod = JSON.parse_string(r.bytes("mod.json").get_string_from_utf8())
 		var needs = mod.get("depends", []) if mod is Dictionary else []
+		_file = "mod.json"
 		if not needs is Array or not "scenario_box" in needs:
-			_file = "mod.json"
 			_say("warning", "depends", "It should say \"depends\": [\"scenario_box\"], so that players without the Box are told what is missing.")
+		if mod is Dictionary and mod.has("version") and not _versions.is_good(mod.version):
+			_say("warning", "version", "This should be numbers with dots, such as \"1.0\" or \"0.2.1\". Nobody can tell otherwise which of two versions is newer.")
 	else:
 		_file = "mod.json"
 		_say("warning", "", "This file is missing. Without it, the folder isn't found as a mod.")
@@ -136,8 +144,8 @@ func check() -> bool:
 		for f in _pieces.check(r.pieces[n]):
 			# Only the editor uses pieces, so a broken one doesn't stop anybody from playing.
 			_put_down("warning" if f.level == "error" else f.level, f)
-	_file = "text/%s.json" % r.language
-	for key in r.texts.get(r.language, {}):
+	_file = "text/%s.json" % r.main_language()
+	for key in r.texts.get(r.main_language(), {}):
 		if not _used.has(key):
 			_say("note", key, "Nothing uses this text.")
 	var named = r.pack.get("scenarios", [])
@@ -318,7 +326,7 @@ func _scenario(n: String) -> void:
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
-	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps"].map(_too_many).has(true):
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music"].map(_too_many).has(true):
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
@@ -363,6 +371,7 @@ func _scenario(n: String) -> void:
 	_groups()
 	_on_the_field()
 	_briefing()
+	_music()
 	_can_end()
 
 
@@ -735,6 +744,10 @@ func _endings() -> void:
 		for key in ["title", "text"]:
 			if e.has(key):
 				_text("%s.%s" % [at, key], e[key])
+		if e.has("voice"):
+			_voice(at + ".voice", e.voice)
+			if not e.has("text"):
+				_say("warning", at, "Somebody speaks here, but there is no \"text\" to read for those who play without sound.")
 	if _s.has("ends_by"):
 		_known("ends_by", _s.ends_by, {"goals": 1, "events": 1}, "way to end")
 	if _s.has("wiped_out"):
@@ -1109,11 +1122,55 @@ func _line(at: String, line) -> void:
 		_known(at + ".by", line.by, _as_set(HOW), "way to speak")
 	if line.has("look"):
 		_known(at + ".look", line.look, _part("places"), "place")
-	if line.has("voice") and not line.voice in r.absent:
-		if not r.has_file(line.voice, "ogg"):
-			_say("error", at + ".voice", "There is no sound file %s in this pack." % JSON.stringify(line.voice).left(80))
-		elif r.ogg_seconds(line.voice) <= 0.0:
-			_say("error", at + ".voice", "This isn't an Ogg Vorbis sound.")
+	if line.has("voice"):
+		_voice(at + ".voice", line.voice)
+
+
+## A recording of somebody who speaks. The line stays as long as it lasts, so it can't be endless.
+func _voice(at: String, file) -> void:
+	_sound(at, file)
+	var most: int = r.limit("voice_seconds", 180)
+	if file is String and r.ogg_seconds(file) > most:
+		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.ogg_seconds(file), most])
+
+
+func _sound(at: String, file) -> void:
+	if file in r.absent:
+		return
+	if not r.has_file(file, "ogg"):
+		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
+	elif r.ogg_seconds(file) <= 0.0:
+		_say("error", at, "This isn't an Ogg Vorbis sound.")
+	elif r.with_pieces:
+		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
+		var why: String = _media.why_no_sound(r.bytes(file))
+		if why != "":
+			_say("error", at, why)
+
+
+func _music() -> void:
+	var all := _part("music")
+	var moments := {}
+	for n in all:
+		var at := "music.%s" % n
+		var e := _entry(all, n)
+		if n == "none":
+			_say("error", at, "\"none\" means silence. Give this another name.")
+		_sound(at + ".file", e.get("file"))
+		var about: Dictionary = w.parts.music.fields
+		if e.has("loudness") and (not _is_number(e.loudness) or e.loudness < about.loudness.least or e.loudness > about.loudness.most):
+			_say("error", at + ".loudness", "This is a number from %d to %d." % [about.loudness.least, about.loudness.most])
+		if e.has("once"):
+			_yes_no(at + ".once", e.once)
+		for moment in (e["for"] if e.get("for") is Array else [e["for"]]) if e.has("for") else []:
+			if not _known(at + ".for", moment, _both_of({"briefing": 1, "battle": 1, "won": 1, "lost": 1}, _part("endings")), "moment"):
+				continue
+			if moments.has(moment):
+				_say("warning", at + ".for", "\"%s\" already plays then, so this isn't heard." % moments[moment])
+			else:
+				moments[moment] = n
+		if not e.has("for") and not _seen.has("music:" + n):
+			_say("warning", at, "Nothing ever plays this music.")
 
 
 func _briefing() -> void:
@@ -1240,6 +1297,7 @@ func _all_steps(steps) -> Array:
 func _events() -> void:
 	var events := _part("events")
 	var stages: Array = _s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []
+	var calls := 0
 	for n in events:
 		var at := "events.%s" % n
 		var e := _entry(events, n)
@@ -1250,8 +1308,17 @@ func _events() -> void:
 			_asked_again = true
 			_notice = false
 			_turned = false
+			_calls = []
+			_may_call = true
 			_condition(at + ".when", e.when, 0)
+			_may_call = false
 			_asked_again = false
+			if _calls.size() > 1:
+				_say("error", at + ".when", "An event can wait for only one call. Give each its own event.")
+			elif _calls.size() == 1:
+				calls += 1
+				if e.has("stays_true"):
+					_say("error", at, "A call is true only for a moment, so \"stays_true\" doesn't fit with \"called\".")
 		if e.has("stays_true"):
 			_a_time(at + ".stays_true", e.stays_true)
 		if e.has("stage"):
@@ -1278,10 +1345,15 @@ func _events() -> void:
 		_it = false
 		_caused = true
 		_blanks = {}
+	if calls > r.limit("calls", 6):
+		_say("error", "events", "%d events wait for a call. At most %d can." % [calls, r.limit("calls", 6)])
 	for i in range(1, stages.size()):
 		if not _seen.has("stage:%s" % str(stages[i])):
 			_say("warning", "stages", "No event ever goes to the stage \"%s\"." % str(stages[i]).left(60))
 
+
+var _calls := []                 # where the event that is looked at asks for a call
+var _may_call := false
 
 ## Whether these steps, or own steps they use, may wait without an end.
 func _waits_for_ever(steps) -> bool:
@@ -1580,6 +1652,12 @@ func _step(at: String, step) -> void:
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so nothing can be added." % value)
+	if word in ["countdown", "show"] and value is String and _all_values().has(value):
+		var number := _entry(_all_values(), value)
+		if not _is(number.get("type"), "number"):
+			_say("error", at, "\"%s\" isn't a number, so it can't be %s." % [value, "shown" if word == "show" else "counted down"])
+		elif word == "countdown" and (_is_number(number.get("least")) and number.least > 0 or _is_number(number.get("most")) and _is_time(step.get("for")) and number.most < _seconds(step["for"])):
+			_say("error", at, "\"%s\" can't hold this countdown. Its \"least\" and \"most\" have to leave room for everything from 0 to the start." % value)
 	if word == "pick_place" and not step.has("as"):
 		_say("error", at, "This step only picks a place. Say with \"as\" how the steps after it call the place.")
 	if word in ["nearest", "pick"] and not step.has("as"):
@@ -1692,7 +1770,7 @@ func _condition(at: String, c, deep: int) -> void:
 	if not _is_list_in(about, word, value):
 		_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
-	if word in ["notices", "shot_at", "captured", "wounded"] and value is String and not value.begins_with("$"):
+	if word in ["notices", "shot_at", "low_ammo", "captured", "wounded"] and value is String and not value.begins_with("$"):
 		_somebody[at] = value
 	if word == "notices":
 		_notices(at, c)
@@ -1700,6 +1778,14 @@ func _condition(at: String, c, deep: int) -> void:
 		var can = _part("posts")[value].get("held_by")
 		if can is Array and _people.has(c.by) and not c.by in can:
 			_say("error", at, "\"%s\" isn't in \"held_by\" of this post, so this never becomes true." % c.by)
+	if word == "called":
+		_calls.append(at)
+		if not _may_call:
+			_say("error", at, "\"called\" only stands in the \"when\" of an event. Write an event that begins with the call.")
+		elif _turned or at.contains(".not"):
+			_say("error", at, "\"called\" can't stand inside of \"not\", because then there is nothing to press.")
+	if word == "ran_out" and value is String:
+		_seen["ran_out?:" + value] = at
 	if word == "dead" and value is String:
 		_seen["dead?" + value] = at
 	if word in ["arrived", "gave_up"] and value is String:
@@ -1783,6 +1869,9 @@ func _can_end() -> void:
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")
+	for n in _all_values():
+		if _seen.has("ran_out?:" + n) and not _seen.has("countdown:" + n):
+			_say("warning", _seen["ran_out?:" + n], "No event ever lets \"%s\" count down, so it never runs out." % n)
 	for n in _part("talks"):
 		if not _seen.has("talk:" + n):
 			_say("note", "talks.%s" % n, "No event starts this talk.")
@@ -2027,6 +2116,8 @@ func _kind(at: String, kind: String, value) -> void:
 			_known(at, value, _all_values(), "value")
 		"ending":
 			_known(at, value, _both_of({"won": 1, "lost": 1}, _part("endings")), "ending")
+		"music":
+			_known(at, value, _both_of({"none": 1}, _part("music")), "music")
 		"stage":
 			_known(at, value, _names_of(["stages"]), "stage")
 		"person":
@@ -2116,10 +2207,45 @@ func _text(at: String, value) -> void:
 		var key: String = value.substr(1)
 		_used[key] = true
 		for lang in r.texts:
-			if not r.texts[lang].has(key):
-				_say("error" if lang == r.language else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], _near(key, r.texts[lang]))
+			# A player whose language isn't finished yet reads the maker's own instead. So that stops nobody.
+			if not r.texts[lang].has(key) or _is(r.texts[lang][key], ""):
+				_say("error" if lang == r.main_language() else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], "" if r.texts[lang].has(key) else _near(key, r.texts[lang]))
+			else:
+				_filled_in(at, r.texts[lang][key])
 	else:
+		_used["text:" + value] = true
 		_letters(at, value)
+		_filled_in(at, value)
+
+
+var _in_braces := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
+
+## The values between { and } in a text.
+func _filled_in(at: String, text) -> void:
+	if not text is String or not text.contains("{"):
+		return
+	var part := at.get_slice(".", 0).get_slice("[", 0)
+	for found in _in_braces.search_all(text.left(r.limit("text_letters", 600))):
+		var n: String = found.get_string(1)
+		var type = _entry(_all_values(), n).get("type")
+		if not part in ["events", "own_steps", "talks", "goals", "endings"]:
+			_say("warning", at, "\"%s\" stays as it is here. Values are only filled in during the battle." % found.get_string())
+		elif not _all_values().has(n):
+			_say("warning", at, "There is no value called \"%s\", so \"%s\" stays as it is." % [n, found.get_string()], _near(n, _all_values().keys()))
+		elif type is String and type == "switch":
+			_say("warning", at, "\"%s\" is a switch, and that says nothing in a text. Use a number or a word." % n)
+
+
+## Every text of the pack for whoever translates it: key -> what it says in the maker's language. After `check`.
+func texts_to_translate() -> Dictionary:
+	var own: Dictionary = r.texts.get(r.main_language(), {})
+	var out := {}
+	for key in own.keys() + _used.keys():
+		if key.begins_with("text:"):
+			out[key] = key.trim_prefix("text:")
+		elif own.get(key) is String:
+			out[key] = own[key]
+	return out
 
 
 func _letters(at: String, value) -> void:
@@ -2252,6 +2378,32 @@ func _format(data: Dictionary) -> void:
 		_say("error", "format", "This has to be \"format\": 1.")
 	elif f > 1:
 		_say("error", "format", "This file needs a newer Scenario Box.")
+
+
+# What only matters to those who share a pack or get it: the version of the Box it was made with, pages on Nexus Mods, and what is new.
+func _sharing() -> void:
+	if r.pack.has("needs_box") and not _versions.is_good(r.pack.needs_box):
+		_say("warning", "needs_box", "This should be the version of The Scenario Box it was made with, such as \"0.1\".")
+	var pages := _dict(r.pack, "pages", "pages")
+	for id in pages:
+		if not _is_whole(pages[id]) or pages[id] < 1 or pages[id] > 9999999:
+			_say("warning", "pages." + str(id), "This should be the number at the end of the mod's address on Nexus Mods.")
+	var changes := _dict(r.pack, "changes", "changes")
+	if changes.size() > 200:
+		_say("warning", "changes", "There are %d entries, and players only see those of 200." % changes.size())
+	for version in changes.keys().slice(0, 200):
+		if not _versions.is_good(version):
+			_say("warning", "changes." + str(version), "Each entry is called like the version, such as \"1.1\".")
+		# Never a reason not to play it.
+		var text = changes[version]
+		if not text is String or text == "":
+			_say("warning", "changes." + str(version), "Text is missing here.")
+		elif text.begins_with("@"):
+			_used[text.substr(1)] = true
+			if not r.texts.get(r.language, {}).has(text.substr(1)):
+				_say("warning", "changes." + str(version), "The text %s is not in text/%s.json." % [text.left(60), r.language])
+		elif text.length() > r.limit("text_letters", 600):
+			_say("warning", "changes." + str(version), "This text has %d letters, and players only see the first %d." % [text.length(), r.limit("text_letters", 600)])
 
 
 func _too_many(part: String) -> bool:

@@ -35,7 +35,7 @@ func _ready() -> void:
 			sheet.desk.chosen_changed.emit())
 	add_child(_scroll)
 	_mark = ColorRect.new()
-	_mark.color = sheet.look.GOLD
+	_mark.color = sheet.look.ACCENT
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.visible = false
 	add_child(_mark)
@@ -423,6 +423,8 @@ func _trigger_row(id: String) -> Control:
 	row.add_child(words)
 	var about: String = sheet.mission.about(id)
 	words.add_child(sheet.look.paragraph(sheet.mission.title(id) + (" (%s)" % about if about != "" else ""), 1, 15, sheet.look.INK if about == "" else sheet.look.SOFT, 600))
+	if sheet.window.helper_mark(id) != "":
+		words.add_child(sheet.look.label(sheet.window.helper_mark(id), 13, sheet.window._marks.ON_DARK, 560))
 	if sheet.mission.part_of(id) == "events":
 		words.add_child(sheet.look.paragraph(say("group.when_then", told), 2, 14, sheet.look.SOFT))
 	else:

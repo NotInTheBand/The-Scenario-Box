@@ -7,7 +7,7 @@ signal changed
 
 const STALLED := 20.0                # seconds without a piece until the rest is asked for again
 const MOST_TRIES := 4
-const MOST_PIXELS := 4096           # as in the reader
+const MOST_PIXELS := 2048           # as in the reader
 const OFFER_EVERY := 3.0             # seconds. Looking at an offer can mean reading every file and checking the scenario
 const TELL_EVERY := 32 * 1024
 const MOST_EARLY := 512 * 1024        # bytes that may come while the files before them are checked. A host sends less than that without an answer

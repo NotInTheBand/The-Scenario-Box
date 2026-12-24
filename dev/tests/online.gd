@@ -1036,6 +1036,9 @@ func test_story() -> void:
 	engine.clear()
 	h.hear(2, {"m": "answer", "do": "choice", "ask": 1.0, "choice": 2.0, "seat": "foe"}); h.hear(4, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
 	is_true(engine == [{"m": "answer", "ask": 1, "choice": 2, "seat": "right"}], "the host fills in the seat itself: %s" % [engine])
+	engine.clear(); h.hear(2, {"m": "answer", "do": "call", "call": "smoke", "seat": "foe"}); h.hear(4, {"m": "answer", "do": "call", "call": "smoke"}); h.hear(2, {"m": "answer", "do": "call", "call": ["x"]})
+	is_true(engine == [{"m": "call", "call": "smoke", "seat": "right"}], "also when a player calls for something: %s" % [engine])
+	engine.clear()
 	h.tick_host(0.1, 7.0, [3])
 	is_true(engine.back() == {"m": "seat", "seat": "right", "state": "empty"}, "somebody who leaves")
 	h.expected = ["left"]; h.tick_host(0.1, 31.0, [3])
@@ -1053,6 +1056,16 @@ func test_story_with_points() -> void:
 		is_true(s.clean({"m": kind, "spot": [12.5, 3.0, -40]}).get("spot") == [12.5, 3.0, -40], kind + ": where it stands goes along")
 		for spot in [[1, 2], [1, 2, "3"], [NAN, 0, 0], "ridge"]:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
+
+
+# A guest hears the same, from files of their own. Only names go over the line.
+func test_story_with_sound() -> void:
+	var s = a_story()
+	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	for x in [7, ["a"], {"a": 1}, null]:
+		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
+	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")
 
 
 func test_story_seats() -> void:
@@ -1121,3 +1134,5 @@ func test_story_from_strangers() -> void:
 	is_true(reached[0] == 4, "answer after answer doesn't crowd out what else the engine has to hear: %d" % reached[0])
 	h.tick_host(1.0, 5.0, [2]); h.hear(2, {"m": "answer", "do": "choice", "ask": 1, "choice": 1})
 	is_true(reached[0] == 5, "and later ones still count")
+	for k in 5000: h.hear(2, {"m": "answer", "do": "call", "call": "smoke"})
+	is_true(reached[0] == 8, "calls count towards the same limit: %d" % reached[0])

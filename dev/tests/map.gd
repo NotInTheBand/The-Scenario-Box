@@ -179,6 +179,20 @@ func ok_damaged(e) -> void:
 	e.undo()
 
 
+func test_a_value_in_texts_is_renamed() -> void:
+	var m := mission()
+	m.values = {"n": {"type": "number", "start": 0}}
+	m.events = {"x": {"when": {"ran_out": "n"}, "do": [{"card": "{n} of {n:time}, {m} n"}, {"show": "n", "text": "@a.{n}"}]}}
+	m.goals = {"g": {"do": "story", "text": "Wave {n}"}}
+	m.talks = {"t": {"lines": [{"who": "x", "say": "{n}!"}], "then_ask": {"text": "{n}?", "choices": [{"say": "to {n}"}]}}}
+	var e = opened(m)
+	e.mentions = load(HOME + "edit/mentions.gd").new()
+	e.mentions.setup(words, data)
+	same(e.rename("values.n", "waves"), "values.waves", "a value")
+	same(e.entry("events.x").do[0].card, "{waves} of {waves:time}, {m} n", "in a card")
+	same([e.entry("events.x").when, e.entry("events.x").do[1].show, e.entry("goals.g").text, e.entry("talks.t").lines[0].say, e.entry("talks.t").then_ask], [{"ran_out": "waves"}, "waves", "Wave {waves}", "{waves}!", {"text": "{waves}?", "choices": [{"say": "to {waves}"}]}], "everywhere else")
+
+
 func test_new_names_stay_clear() -> void:
 	var m := mission()
 	m.values = {"way": {"type": "word", "start": "guard"}}

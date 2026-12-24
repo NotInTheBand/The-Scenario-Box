@@ -15,7 +15,7 @@ const ROUNDS := 100             # of one repeat
 const WHILE_ROUNDS := 1000
 const WHILE_RESTS := 0.25       # seconds from the beginning of one round of a while to the next
 const MOST := 1000000.0         # no sum gives more, or less than minus this
-const TEXTS := ["note", "card", "mark", "sub", "text", "why", "say"]      # a text may begin with =, and isn't a sum then
+const TEXTS := ["note", "card", "mark", "sub", "text", "why", "say", "called"]      # a text may begin with =, and isn't a sum then
 const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "aside"]
 const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
 const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
@@ -27,6 +27,7 @@ const WIPED_OUT := 10.0
 const RETAKEN := 30.0
 const ALL_ASIDE := ["gone", "half", "alive", "men", "vehicles"]      # conditions that count, and take a list or a side as well
 const COUNTS := ["men", "vehicles", "men_at_start", "vehicles_at_start", "men_lost", "vehicles_lost"]       # what sums can count
+const TOLD := ["text", "sub", "say", "title", "why"]         # texts for players in messages to the screens
 const POINT := 30.0             # radius of a point that is no place, in metres
 
 var s := {}                     # the scenario
@@ -65,6 +66,9 @@ var _watched := {}              # "group us" -> its number in the list given to 
 var _watches := []              # number -> "group us"
 var _to_follow := 0         # what is left of FOLLOWS
 var _never_sleep := false       # for the tests, which compare both
+var _calls := {}               # event -> its condition "called"
+var _presume := false          # judge as if the player had just called
+var _names_told := {}          # text -> the values that stand in it
 var _on_side := {}              # side -> all of its groups
 var _comes_again := false       # whether any step sends a group again
 var _ours := {}                 # side -> its groups with a seat
@@ -92,6 +96,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_known = {}
 	_ours = {}
 	_on_side = {}
+	_names_told = s.get("told", {}).duplicate()
 	_comes_again = false
 	_sleeps = {}
 	_run_asks = {}
@@ -101,9 +106,11 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_lists = _part("lists")
 	_order_of_events = _part("events").keys()
 	_events_ = {}
+	_calls = {}
 	for n in _order_of_events:
 		var e: Dictionary = s.events[n]
 		_events_[n] = {"when": _with_paths(_ready(e.when, "")), "do": _ready_steps(e.do)}
+		_find_call(_events_[n].when, n)
 		_events_[n]["fixed"] = _is_fixed(_events_[n].when)
 		_events_[n]["rest"] = _time(e.repeat.rest) if e.get("repeat") != null else INF
 		_events_[n]["most"] = int(e.repeat.get("most", 1 << 40)) if e.get("repeat") != null else 1
@@ -120,7 +127,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_players = _led[0] if not _led.is_empty() else ""
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
-		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {}, "pace": 1.0}
+		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": []}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
@@ -276,9 +284,11 @@ func tick(seconds: float) -> void:
 	for message in _heard:
 		_take(message)
 	_heard.clear()
+	_count_down()
 	_talks()
 	_carry_on()
 	_look_around()
+	_told_again()
 	if test:
 		_expectations()
 
@@ -312,7 +322,13 @@ func picture() -> Array:
 	for n in _m.goals:
 		if _m.goals[n].state != "waits":
 			list.append(_goal_message(n))
+	for n in _m.counters:
+		list.append(_counter_message(n))
+	for n in _m.calls:
+		list.append(_m.calls[n].duplicate(true))
 	list.append_array(_m.marks.duplicate(true))
+	for playing in _m.music:
+		list.append(playing.merged({"fade": 1.0}, true))
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
@@ -407,6 +423,8 @@ func _take(message: Dictionary) -> void:
 			_set_pace(message.get("times"))
 		"answer":
 			_answer(message)
+		"call":
+			_call(message)
 		"skip":
 			var now = _m.speaking
 			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.values().count("player") <= 1:
@@ -454,6 +472,10 @@ func _begin() -> void:
 	_m.begun = true
 	if _m.stage != "":
 		_show({"m": "stage", "stage": _m.stage})
+	for n in _part("music"):
+		if music_for(s, n, "battle"):
+			_play_music(n, "everyone", 0.0)
+			break
 	for n in _m.groups:
 		if _m.groups[n]["is"] == "here":
 			_settle(n)
@@ -592,6 +614,7 @@ func _look_around() -> void:
 		_goals()
 		if _m.end != null:
 			return
+		_offer_calls()
 		_long_waits()
 		_posts()
 		_m.next = 1
@@ -609,6 +632,7 @@ func _look_around() -> void:
 		if not _never_sleep:
 			_awake[i] = 0
 		_look(_order_of_events[i])
+		_m.called.erase(_order_of_events[i])      # a call counts once, also if something else kept the event from running
 		var next := _next_time(_order_of_events[i])
 		if next <= _m.t:
 			_awake[i] = 1
@@ -1066,6 +1090,24 @@ func _step_card(_run, step) -> void:
 	_show(message)
 
 
+func _step_music(_run, step) -> void:
+	_play_music("" if step.music == "none" else step.music, step.get("to", "everyone"), _time(step.get("fade", "0:02")))
+
+
+## What plays now is kept for those who come later: one entry for everybody, and after it those for a side or a seat alone.
+func _play_music(n: String, to: String, fade: float) -> void:
+	var message := {"m": "music", "to": to, "music": n, "fade": fade}
+	_show(message)
+	_m.music = [] if to == "everyone" else _m.music.filter(func(x): return x.to != to)
+	_m.music.append(message)
+
+
+## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.
+static func music_for(scenario: Dictionary, n: String, moment: String) -> bool:
+	var when = scenario.music[n].get("for", [])
+	return moment in when if when is Array else when == moment
+
+
 func _step_mark(_run, step) -> void:
 	_m.number += 1
 	var message := {"m": "mark", "mark": _m.number, "text": step.mark, "ink": step.get("ink", "blue"), "to": step.get("to", _everybody())}
@@ -1229,6 +1271,14 @@ func _step_surrender(_run, step) -> void:
 	_order({"m": "surrender", "who": step.surrender})
 
 
+func _step_resupply(_run, step) -> void:
+	_order({"m": "resupply", "who": step.resupply})
+
+
+func _step_revive(_run, step) -> void:
+	_order({"m": "revive", "who": step.revive})
+
+
 func _step_start(_run, step) -> void:
 	if _m.goals[step.start].state == "waits":
 		_open(step.start)
@@ -1244,6 +1294,32 @@ func _step_fail(_run, step) -> void:
 
 func _step_set(_run, step) -> void:
 	_set_value(step.set, step.to)
+
+
+func _step_countdown(_run, step) -> void:
+	var n: String = step.countdown
+	if step.has("for"):
+		_set_value(n, roundi(_time(step["for"])))
+		_m.ran_out.erase(n)
+	if not step.get("on", true):
+		_m.falling.erase(n)
+	elif not _m.falling.has(n) or step.has("for"):
+		if _m.ran_out.has(n):
+			return                       # it is over, and only another one brings it back
+		_m.falling[n] = snappedf(_m.t + 1.0, 0.000001)
+		if _value(n) <= 0:
+			_run_out(n)
+	_wake("value " + n)
+
+
+func _step_show(_run, step) -> void:
+	_m.counters[step.show] = {"text": step.text, "to": step.get("to", _everybody()), "unit": "seconds" if step.get("like") == "time" else "count", "of": step.get("of"), "told": null}
+
+
+func _step_hide(_run, step) -> void:
+	if _m.counters.has(step.hide):
+		_show({"m": "counter", "to": _m.counters[step.hide].to, "counter": step.hide, "state": "gone"})
+		_m.counters.erase(step.hide)
 
 
 func _step_add(_run, step) -> void:
@@ -1381,6 +1457,12 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 			var now = _is_shot_at(n)
 			shot = now if shot == null or now == true else shot
 		return [shot == true, shot, true]
+	if c.has("low_ammo"):
+		var low = null
+		for n in _all_under(c.low_ammo):
+			var now = _is_low(n)
+			low = now if low == null or now == true else low
+		return [low == true, low, true]
 	if c.has("captured"):
 		var up = _has_given_up(c.captured) if not _is_many(c.captured) else _have_given_up(_all_under(c.captured))
 		return [up == true, up, true]
@@ -1396,6 +1478,8 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 		return [_m.groups[c.arrived].went == "done", _went(c.arrived), "done"]
 	if c.has("gave_up"):
 		return [_m.groups[c.gave_up].went == "failed", _went(c.gave_up), "failed"]
+	if c.has("called"):
+		return [_presume or _m.called.has(c.event), "called" if _m.called.has(c.event) else "not called", "called"]
 	if c.has("played"):
 		return [_m.seats[c.played] == "player", _m.seats[c.played], "player"]
 	if c.has("players"):
@@ -1412,6 +1496,8 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 		return [_m.goals[c.failed].state == "failed", _m.goals[c.failed].state, "failed"]
 	if c.has("said"):
 		return [_m.said.has(c.said), "over" if _m.said.has(c.said) else "not over", "over"]
+	if c.has("ran_out"):
+		return [_m.ran_out.has(c.ran_out), _value(c.ran_out), 0]
 	if c.has("value"):
 		var v = _value(c.value)
 		if c.has("equals"):
@@ -1424,6 +1510,8 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 	if c.has("is"):
 		return [_yes(c["is"]), c["is"], null]
 	if c.has("chance"):
+		if _presume:
+			return [c.chance > 0, null, null]     # whether they come is only known after the call
 		var thrown: Dictionary = dice.dice
 		var path: String = c.get("path", "")
 		if not thrown.has(path):
@@ -1537,9 +1625,9 @@ func _it(c: Dictionary, dice: Dictionary) -> String:
 			var there := _all_under(c[word]).filter(func(n): return _m.groups[n]["is"] == "here")
 			var one := _first_of(there, func(n): return _strength(n) > 0)
 			return one if one != "" else _first_of(there, func(_n): return true)
-	for word in ["shot_at", "captured", "wounded"]:
+	for word in ["shot_at", "low_ammo", "captured", "wounded"]:
 		if c.has(word) and _is_many(c[word]):
-			return _first_of(_all_under(c[word]), _is_shot_at if word == "shot_at" else _has_given_up)
+			return _first_of(_all_under(c[word]), _is_shot_at if word == "shot_at" else _is_low if word == "low_ammo" else _has_given_up)
 		if c.has(word):
 			return c[word] if _m.groups.has(c[word]) else _group_of(c[word])
 	return ""
@@ -1642,7 +1730,7 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 		if c.has("notices"):
 			for one in _questions(c):
 				about[_notice_key(one)] = true
-		for word in ["shot_at", "captured"]:
+		for word in ["shot_at", "low_ammo", "captured"]:
 			if c.has(word):
 				for n in _all_under(c[word]):
 					about["%s %s" % [word, n]] = true
@@ -1651,14 +1739,17 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 		for word in ["vacant", "held"]:
 			if c.has(word):
 				about["post %s" % c[word]] = true
+		if c.has("called"):
+			about["call %s" % c.event] = true
 		if c.has("played") or c.has("players"):
 			about["seats"] = true
 		if c.has("warned"):
 			about["warned %s" % c.warned] = true
 		if c.has("said"):
 			about["said %s" % c.said] = true
-		if c.has("value"):
-			about["value %s" % c.value] = true
+		for word in ["value", "ran_out"]:
+			if c.has(word):
+				about["value %s" % c[word]] = true
 		if c.has("since"):
 			about["event %s" % c.since] = true
 		for key in c:
@@ -1689,7 +1780,7 @@ static func _notice_key(c: Dictionary) -> String:
 
 
 static func _is_fact(key: String) -> bool:
-	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "captured"]
+	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "low_ammo", "captured"]
 
 
 static func _has_times(c) -> bool:
@@ -1911,7 +2002,7 @@ func _may_have_caused(when: Dictionary) -> Dictionary:
 		var c: Dictionary = open.pop_back()
 		for key in ["all", "any"]:
 			open.append_array(c.get(key, []))
-		for key in ["who", "gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned", "notices", "shot_at", "captured", "wounded"]:
+		for key in ["who", "gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned", "notices", "shot_at", "low_ammo", "captured", "wounded"]:
 			if c.get(key) is String:
 				for n in _all_under(c[key]) if not _is_somebody(c[key]) else [_group_of(c[key])]:
 					it[n] = true
@@ -1984,6 +2075,10 @@ func _noticed(c: Dictionary):
 
 func _is_shot_at(n: String):
 	return _ask_fact("shot_at " + n, func(): return null)
+
+
+func _is_low(n: String):
+	return _ask_fact("low_ammo " + n, func(): return null)
 
 
 func _has_given_up(n: String):
@@ -2181,6 +2276,151 @@ static func _nothing(v: Dictionary):
 	return false if v.get("type") == "switch" else 0
 
 
+func _count_down() -> void:
+	for n in _m.falling.keys():
+		while _m.falling.has(n) and _m.t >= _m.falling[n] - 0.002:
+			_m.falling[n] = snappedf(_m.falling[n] + 1.0, 0.000001)
+			_set_value(n, maxf(0.0, _value(n) - 1) if _value(n) is float else maxi(0, _value(n) - 1))
+			if _value(n) <= 0:
+				_run_out(n)
+
+
+func _run_out(n: String) -> void:
+	_m.falling.erase(n)
+	_m.ran_out[n] = true
+	_wake("value " + n)
+	_note("", "countdown", "\"%s\" has run out" % n)
+
+
+## Numbers on the screen, and goals with a value in their text, are told once more when they have changed.
+func _told_again() -> void:
+	for n in _m.counters:
+		var c: Dictionary = _m.counters[n]
+		var now := [_value(n), _values_in(c.text)]
+		if c.told == null or JSON.stringify(_whole(now)) != c.told:
+			c.told = JSON.stringify(_whole(now))
+			_show(_counter_message(n))
+	for n in _m.goals:
+		var g: Dictionary = _m.goals[n]
+		if g.state == "open" and g.has("with") and _values_in(s.goals[n].text) != g.with:
+			_show_goal(n)
+
+
+func _counter_message(n: String) -> Dictionary:
+	var c: Dictionary = _m.counters[n]
+	var message := {"m": "counter", "to": c.to, "counter": n, "text": c.text, "have": _value(n), "unit": c.unit, "state": "open"}
+	if c.of != null:
+		message["need"] = c.of
+	return _with_values(message)
+
+
+## The values whose names stand in a text between { and }, with what they are now.
+func _values_in(text) -> Dictionary:
+	if not text is String:
+		return {}
+	if not _names_told.has(text):
+		_names_told[text] = names_in(text)
+	var out := {}
+	for n in _names_told[text]:
+		if _value(n) != null:
+			out[n] = _value(n)
+	return out
+
+
+## The names in "Wave {waves}, {time_left:time} left".
+static func names_in(text: String) -> Array:
+	var out := {}
+	if text.contains("{"):
+		for found in _in_braces().search_all(text):
+			out[found.get_string(1)] = true
+	return out.keys()
+
+
+static func _in_braces() -> RegEx:
+	return RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
+
+
+## A text with its values filled in. `values` came with the message.
+static func filled(text: String, values: Dictionary) -> String:
+	for n in values:
+		var v = values[n]
+		var number: bool = v is int or v is float
+		text = text.replace("{%s:time}" % n, "%d:%02d" % [int(v) / 60, int(v) % 60] if number else str(v))
+		text = text.replace("{%s}" % n, str(int(v)) if number and v == floorf(v) else str(v))
+	return text
+
+
+## Adds the values that the texts of a message need, because only the engine knows them.
+func _with_values(message: Dictionary) -> Dictionary:
+	var with := {}
+	for key in TOLD:
+		if message.has(key):
+			with.merge(_values_in(message[key]))
+	for text in message.get("choices", []):
+		with.merge(_values_in(text))
+	if not with.is_empty():
+		message["with"] = with.merged(message.get("with", {}))
+	return message
+
+
+# --- Calls: what a player can ask for with a button
+
+func _find_call(c: Dictionary, event: String) -> void:
+	for word in ["all", "any"]:
+		for x in c.get(word, []):
+			_find_call(x, event)
+	if c.has("called"):
+		c["event"] = event
+		_calls[event] = c
+
+
+## Once a lap. The button is there while the event could still run, and can be pressed when only the call is missing.
+func _offer_calls() -> void:
+	for n in _calls:
+		var now := _offer(n)
+		if now.is_empty():
+			if _m.calls.has(n):
+				_show({"m": "call", "to": _m.calls[n].to, "call": n, "state": "gone"})
+				_m.calls.erase(n)
+		elif not _m.calls.has(n) or JSON.stringify(_whole(now)) != JSON.stringify(_whole(_m.calls[n])):
+			_m.calls[n] = now.duplicate(true)
+			_show(now)
+
+
+func _offer(n: String) -> Dictionary:
+	var state: Dictionary = _m.events[n]
+	var about: Dictionary = _events_[n]
+	if not state.on or _m.stopped != "" or state.runs >= about.most or s.events[n].get("stage", _m.stage) != _m.stage:
+		return {}
+	var c: Dictionary = _calls[n]
+	var out := {"m": "call", "to": c.get("to", _everybody()), "call": n, "text": c.called, "state": "ready"}
+	if s.events[n].get("repeat") != null and s.events[n].repeat.has("most"):
+		out["left"] = about.most - int(state.runs)
+	if state.runs > 0 and _m.t - state.last < about.rest - 0.001:
+		out.state = "rests"
+		out["until"] = snappedf(state.last + about.rest, 0.01)
+	elif state.runs > 0 and _is_under_way(n):
+		out.state = "busy"
+	else:
+		_presume = true
+		if not _judge(_when_of(n), {"dice": {}, "dice_at": 0.0})[0]:
+			out.state = "busy"
+		_presume = false
+	return _with_values(out)
+
+
+func _call(message: Dictionary) -> void:
+	var n = message.get("call")
+	var seat = message.get("seat")
+	if not n is String or not _m.calls.has(n) or _m.calls[n].state != "ready" or _m.called.has(n) or _m.seats.get(seat) != "player":
+		return
+	if not _m.calls[n].to in [seat, s.seats[seat].side, "everyone"]:
+		return
+	_m.called[n] = true
+	_note(n, "", "called by \"%s\"" % seat)
+	_wake("call " + n)
+
+
 # --- Goals and the end
 
 ## Whether people lead two sides, and so play against each other.
@@ -2351,12 +2591,15 @@ func _goal_message(n: String) -> Dictionary:
 	var p := _progress(n)
 	if p[0] >= 0:
 		message.merge({"have": p[0], "need": p[1], "unit": p[2]})
-	return message
+	return _with_values(message)
 
 
 func _show_goal(n: String) -> void:
 	_m.goals[n].shown = _as_one(_progress(n))
 	_m.goals[n].shown_at = _m.t
+	var with := _values_in(s.goals[n].text)
+	if not with.is_empty():
+		_m.goals[n]["with"] = with
 	_show(_goal_message(n))
 
 
@@ -2494,6 +2737,8 @@ func _what_can_happen() -> Dictionary:
 		return can
 	_ahead = PARTS_AHEAD
 	_walked.clear()
+	for n in _m.falling:
+		can["add " + n] = true
 	for run in _m.runs:
 		_add_steps(can, _events_[run.event].do, {}, true)
 	var before := -1
@@ -2572,6 +2817,8 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 		return c.all.all(func(x): return _may_be(can, x))
 	if c.has("any"):
 		return c.any.any(func(x): return _may_be(can, x))
+	if c.has("called"):
+		return _m.seats.values().has("player")
 	if c.has("chance"):                  # asking for real would throw the dice
 		return c.chance > 0
 	if c.has("not") or not _is_fixed(c) or _judge(c, {})[0]:
@@ -2583,7 +2830,7 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
 		if c.has(word):
 			return _all_under(c[word]).any(func(n): return _m.groups.has(n) and _may_be_there(can, n))
-	for word in ["notices", "shot_at", "captured"]:
+	for word in ["notices", "shot_at", "low_ammo", "captured"]:
 		if c.has(word):
 			return not _m.groups.has(c[word]) or _may_be_there(can, c[word])
 	if c.has("held") or c.has("vacant"):
@@ -2600,6 +2847,8 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 		return s.goals[c.failed].do != "story" or can.has("fail " + c.failed)
 	if c.has("said"):
 		return can.has("said " + c.said)
+	if c.has("ran_out"):
+		return _m.falling.has(c.ran_out) or can.has("countdown " + c.ran_out)
 	if c.has("value"):
 		return can.has("add " + c.value) or can.get("set " + c.value, []).any(func(to): return _would_do(c, to))
 	return true
@@ -2644,6 +2893,9 @@ func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool
 				return false
 		elif step.has("set"):
 			_add_value(can, step.set, step.to)
+		elif step.has("countdown"):
+			can["countdown " + step.countdown] = true
+			can["add " + step.countdown] = true
 		elif step.has("talk"):
 			can["said " + step.talk] = true
 			for choice in s.talks[step.talk].get("then_ask", {}).get("choices", []):
@@ -2742,6 +2994,13 @@ func _end(ending: String, result: String, why: String, side := "") -> void:
 		"goals": goals, "people": people, "remember": _m.remember.duplicate(true), "losses": _losses()}
 	if about.has("title") and shared:
 		message["title"] = about.title
+	var with := {}                       # the closing screen looks up the texts of goals and endings itself
+	for n in goals:
+		with.merge(_values_in(s.goals[n].text))
+	for one in s.get("endings", {}).values():
+		with.merge(_values_in(one.get("title")).merged(_values_in(one.get("text"))))
+	if not with.is_empty():
+		message["with"] = with
 	_m.orders = {}
 	_order({"m": "end", "result": result, "results": results, "ending": ending, "why": why})
 	_show(message)
@@ -2988,7 +3247,7 @@ func _show(message: Dictionary) -> void:
 	message["t"] = snappedf(_m.t, 0.01)
 	if not message.has("to"):
 		message["to"] = "everyone"
-	_screens.append(message.duplicate(true))
+	_screens.append(_with_values(message).duplicate(true))
 
 
 func _note(event: String, step: String, text: String) -> void:

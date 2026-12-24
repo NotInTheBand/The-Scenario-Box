@@ -60,7 +60,8 @@ func _ready() -> void:
 			continue
 		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
-	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new())}
+	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new()),
+		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new())}
 	_ready_to_fill = true
 
 
@@ -147,6 +148,10 @@ func _fill_head() -> void:
 	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	if e is Dictionary and window.helper_mark(id) != "":
+		var made: Label = look.label("%s: %s" % [window.helper_name, window.helper_mark(id)], 13, window._marks.ON_DARK, 560)
+		made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_head.add_child(made)
 	if e is Dictionary and mission.part_of(id) == "events":
 		var repeat: Variant = e.get("repeat")
 		var again: String = say("trigger.once")
@@ -154,13 +159,14 @@ func _fill_head() -> void:
 			again = say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again")
 		_tag(again)
 		_tag(say("trigger.off") if mission._yes(e.get("off")) else (say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}) if e.get("stage") is String else say("trigger.from_start")))
-	elif e == null:
+	elif e == null and not desk.layer in mission.ALONE:
 		_tag(str(many.size()))
 	_head.add_child(_spread())
 	if desk.layer != "triggers":
 		for one in now().tools():
 			_head.add_child(one)
-		_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
+		if not desk.layer in mission.ALONE:
+			_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
 		return
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
@@ -265,7 +271,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 		else:
 			mission.put_in(trigger, spot, value)
 		if and_next:
-			next_blank(step), not bit.field in must, window.blanks_for(bit.kind))
+			next_blank(step), not bit.field in must, window.blanks_for(bit.kind, bit.field, tell.about(word, part) if word != "" else {}), str(bit.field))
 
 
 func chip_rect(spot: String, chip: Variant = null) -> Rect2:

@@ -52,12 +52,12 @@ func button(text: String, press: Callable, sign := "", tip := "") -> Button:
 
 func main_button(text: String, press: Callable) -> Button:
 	var made := button(text, press)
-	var dark := Color(0.08, 0.075, 0.06)
+	var dark: Color = look.ON_ACCENT
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, dark)
-	made.add_theme_stylebox_override("normal", _frame(look.GOLD, look.GOLD))
-	made.add_theme_stylebox_override("hover", _frame(look.GOLD.lightened(0.2), look.GOLD))
-	made.add_theme_stylebox_override("pressed", _frame(look.GOLD.darkened(0.1), look.GOLD))
+	made.add_theme_stylebox_override("normal", _frame(look.ACCENT, look.ACCENT))
+	made.add_theme_stylebox_override("hover", _frame(look.ACCENT.lightened(0.2), look.ACCENT))
+	made.add_theme_stylebox_override("pressed", _frame(look.ACCENT.darkened(0.1), look.ACCENT))
 	made.add_theme_font_override("font", look.font(640))
 	return made
 
@@ -68,8 +68,8 @@ func toggle(text: String, group: ButtonGroup, sign := "", tip := "") -> Button:
 	made.toggle_mode = true
 	made.button_group = group
 	made.add_theme_stylebox_override("normal", _frame(Color.TRANSPARENT, Color.TRANSPARENT))
-	made.add_theme_stylebox_override("pressed", _frame(Color(look.GOLD, 0.16), Color(look.GOLD, 0.75)))
-	made.add_theme_stylebox_override("hover_pressed", _frame(Color(look.GOLD, 0.22), look.GOLD))
+	made.add_theme_stylebox_override("pressed", _frame(Color(look.ACCENT, 0.16), Color(look.ACCENT, 0.75)))
+	made.add_theme_stylebox_override("hover_pressed", _frame(Color(look.ACCENT, 0.22), look.ACCENT))
 	return made
 
 
@@ -88,7 +88,7 @@ func _dress(made: Button, text: String, tip: String) -> void:
 	made.add_theme_stylebox_override("hover", _frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("pressed", _frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("disabled", _frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("focus", _frame(Color.TRANSPARENT, look.GOLD))
+	made.add_theme_stylebox_override("focus", _frame(Color.TRANSPARENT, look.ACCENT))
 
 
 func _frame(fill: Color, edge: Color) -> StyleBoxFlat:
@@ -137,13 +137,13 @@ func field(text: String, done: Callable, hint := "", most := 80) -> LineEdit:
 	made.add_theme_font_size_override("font_size", 14)
 	made.add_theme_color_override("font_color", look.INK)
 	made.add_theme_color_override("font_placeholder_color", look.FAINT)
-	made.add_theme_color_override("caret_color", look.GOLD)
-	made.add_theme_color_override("selection_color", Color(look.GOLD, 0.3))
+	made.add_theme_color_override("caret_color", look.ACCENT)
+	made.add_theme_color_override("selection_color", Color(look.ACCENT, 0.3))
 	var normal: StyleBoxFlat = look.box(DEEP, 10, 5)
 	normal.set_border_width_all(1)
 	normal.border_color = EDGE
 	var lit: StyleBoxFlat = normal.duplicate()
-	lit.border_color = look.GOLD
+	lit.border_color = look.ACCENT
 	made.add_theme_stylebox_override("normal", normal)
 	made.add_theme_stylebox_override("focus", lit)
 	made.add_theme_stylebox_override("read_only", normal)
@@ -176,13 +176,13 @@ func area(text: String, done: Callable, hint := "", most := 300, lines := 3) -> 
 	made.add_theme_font_size_override("font_size", 14)
 	made.add_theme_color_override("font_color", look.INK)
 	made.add_theme_color_override("font_placeholder_color", look.FAINT)
-	made.add_theme_color_override("caret_color", look.GOLD)
-	made.add_theme_color_override("selection_color", Color(look.GOLD, 0.3))
+	made.add_theme_color_override("caret_color", look.ACCENT)
+	made.add_theme_color_override("selection_color", Color(look.ACCENT, 0.3))
 	var normal: StyleBoxFlat = look.box(DEEP, 10, 6)
 	normal.set_border_width_all(1)
 	normal.border_color = EDGE
 	var lit: StyleBoxFlat = normal.duplicate()
-	lit.border_color = look.GOLD
+	lit.border_color = look.ACCENT
 	made.add_theme_stylebox_override("normal", normal)
 	made.add_theme_stylebox_override("focus", lit)
 	made.set_meta("was", made.text)
@@ -397,6 +397,8 @@ class Sign extends Control:
 			"fit":
 				_line([[2, 6], [2, 2], [6, 2]]); _line([[12, 2], [16, 2], [16, 6]])
 				_line([[16, 12], [16, 16], [12, 16]]); _line([[6, 16], [2, 16], [2, 12]])
+			"edit":
+				_line([[3, 15], [4, 11], [12, 3], [15, 6], [7, 14], [3, 15]], 1.4)
 			"trash":
 				_line([[3, 5], [15, 5]]); _line([[7, 5], [7, 3], [11, 3], [11, 5]], 1.3)
 				_line([[4.6, 5], [5.4, 15.4], [12.6, 15.4], [13.4, 5]])

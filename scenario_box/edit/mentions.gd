@@ -3,7 +3,7 @@ extends RefCounted
 ## For renaming something everywhere, and for "what uses this?". What a word takes comes from words.json.
 ##
 ## of(scenario) gives [{"id": "events.alarm", "spot": "do.0.place", "to": "places.mill"}, ...]. `id` is the entry that names
-## something, or "briefing" or "lists" as a whole. A name inside a sum such as "=men(\"guard\") > 3" also has "from" and "letters", where it stands
+## something, or "briefing" or "lists" as a whole. A name inside a sum such as "=men(\"guard\") > 3" or a text such as "Wave {waves}" also has "from" and "letters", where it stands
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
@@ -11,19 +11,20 @@ const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "se
 const FIELDS := {
 	"seats": {"side": "side", "if_empty": "seat", "person": "person"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
-	"goals": {"after": "goal", "heard_by": "hearer", "side": "side", "place": "place", "group": "group_or_side", "person": "person"},
+	"goals": {"after": "goal", "heard_by": "hearer", "side": "side", "place": "place", "group": "group_or_side", "person": "person", "text": "text"},
 	"talks": {"heard_by": "hearer"},
-	"endings": {"side": "side"},
+	"endings": {"side": "side", "title": "text", "text": "text"},
 	"people": {"side": "side", "if_dead": "person", "class": "unit"},
 	"unit_types": {"from": "unit"},
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"places": {"around": "who", "seen_by": "group"},
+	"music": {"for": "ending"},
 }
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
-	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"]}
+	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"]}
 const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides"}
-const LINE := {"who": "person", "look": "place", "from": "place", "to": "place", "at": "place"}
+const LINE := {"who": "person", "say": "text", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
 
 var _w := {}
@@ -31,6 +32,7 @@ var _data                   # map_data.gd
 var _s := {}
 var _out := []
 var _id := ""
+var _in_text := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
 var _sum := RegEx.create_from_string("\"([a-z0-9_]*)\"|(?<![\\w.$])([a-z][a-z0-9_]*)(?!\\w|\\s*\\()")
 
 
@@ -95,9 +97,10 @@ func _lines(e: Dictionary) -> void:
 	for i in lines.size() if lines is Array else 0:
 		_fields(LINE, lines[i], "lines.%d" % i)
 	var ask = e.get("then_ask")
-	_fields({"asked": "hearer"}, ask, "then_ask")
+	_fields({"asked": "hearer", "text": "text"}, ask, "then_ask")
 	var choices = ask.get("choices") if ask is Dictionary else null
 	for i in choices.size() if choices is Array else 0:
+		_fields({"say": "text"}, choices[i], "then_ask.choices.%d" % i)
 		var sets = choices[i].get("set") if choices[i] is Dictionary else null
 		for v in sets if sets is Dictionary else {}:
 			_out.append({"id": _id, "spot": "then_ask.choices.%d.set.%s" % [i, v], "to": "values." + str(v), "key": true})
@@ -174,7 +177,10 @@ func _word(among: Dictionary, e: Dictionary, at: String, deep: int) -> void:
 
 
 func _see(kind: String, value: Variant, at: String, deep: int) -> void:
-	if deep >= MOST_DEEP or kind == "text":
+	if deep >= MOST_DEEP:
+		return
+	if kind == "text":
+		_look_in_text(value, at)
 		return
 	match kind:
 		"steps":
@@ -221,6 +227,15 @@ func _part_for(kind: String, name: String) -> String:
 	if "groups" in could and _s.get("lists") is Dictionary and _s.lists.has(name):
 		return "lists"
 	return could[0] if not could.is_empty() else ""
+
+
+## "Wave {waves}, {time_left:time} left" names two values. A text in `text/` ("@bridge.title") belongs to the whole pack, so what it names isn't seen here.
+func _look_in_text(text: Variant, at: String) -> void:
+	if not text is String or not text.contains("{"):
+		return
+	for found in _in_text.search_all(text.left(2000)):
+		if _data.layer_in(_s, "values").has(found.get_string(1)):
+			_out.append({"id": _id, "spot": at, "to": "values." + found.get_string(1), "from": found.get_start(1), "letters": found.get_string(1).length()})
 
 
 func _look_in_sum(text: String, at: String) -> void:

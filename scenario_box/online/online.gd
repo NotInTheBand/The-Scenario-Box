@@ -244,6 +244,10 @@ func choose(ask: int, choice: int) -> void:
 	story.choose(ask, choice)
 
 
+func call_for(what: String) -> void:
+	story.call_for(what)
+
+
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
 	story.end()

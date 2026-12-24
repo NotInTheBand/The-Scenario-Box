@@ -5,6 +5,7 @@ extends CanvasLayer
 ## The look of things (fading in and out) uses real time.
 
 signal answered(ask: int, choice: int)
+signal called(what: String)      # the name of a call
 signal skipped(talk: String, line: int)
 
 ## Free space below, for what the game itself shows there.
@@ -33,8 +34,17 @@ var _card: Control
 var _notice: PanelContainer
 var _goals_box: PanelContainer
 var _goals_list: VBoxContainer
+var _goals_title: Label
+var _counters_list: VBoxContainer
+var _counters := {}
+var _calls_box: VBoxContainer
+var _calls := {}              # name -> the message
+var _call_buttons := {}
+var _pressed_at := {}         # name -> when it was pressed, until the engine has answered
+var _counter_rows := {}
 var _goals := {}
 var _goal_rows := {}
+var _making_room := false
 
 
 func _ready() -> void:
@@ -51,9 +61,33 @@ func _ready() -> void:
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bottom.offset_top = -LIFT
 	_bottom.offset_bottom = -LIFT
-	_bottom.custom_minimum_size.x = WIDE
+	_bottom.custom_minimum_size.x = minf(WIDE * (1.0 + (look.big - 1.0) * 0.45), get_viewport().get_visible_rect().size.x - 40.0)
+	_bottom.minimum_size_changed.connect(func() -> void: _make_room.call_deferred())
 	_root.add_child(_bottom)
 	_add_goals_box()
+
+
+# A long line and a question together may be higher than the window. The answers have to stay in it, so the line gives
+# way: smaller letters first, then fewer lines. It can be read in full in the pause.
+func _make_room() -> void:
+	if _making_room:
+		return
+	_making_room = true
+	while is_inside_tree() and is_instance_valid(_line) and is_instance_valid(_ask):
+		var room := get_viewport().get_visible_rect().size.y - LIFT - 10.0
+		if _bottom.get_combined_minimum_size().y <= room:
+			break
+		if _line_words.get_theme_font_size("font_size") > 15:
+			_line_words.add_theme_font_size_override("font_size", 15)
+		elif _line_words.max_lines_visible > 2:
+			_line_words.max_lines_visible -= 1
+			_line_words.update_minimum_size()        # Godot doesn't do that by itself here
+		else:
+			break
+		# Only after that is it known how high everything has become.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_making_room = false
 
 
 func _add_goals_box() -> void:
@@ -68,9 +102,17 @@ func _add_goals_box() -> void:
 	_root.add_child(_goals_box)
 	var all: VBoxContainer = look.column(11)
 	_goals_box.add_child(all)
-	all.add_child(look.heading(look.say("goals.title")))
+	_counters_list = look.column(6)
+	_counters_list.hide()
+	all.add_child(_counters_list)
+	_goals_title = look.heading(look.say("goals.title"))
+	all.add_child(_goals_title)
 	_goals_list = look.column(10)
 	all.add_child(_goals_list)
+	_calls_box = look.column(6)
+	_calls_box.add_child(look.heading(look.say("calls.title")))
+	_calls_box.hide()
+	all.add_child(_calls_box)
 	# Grows by itself, but shrinks only when told to.
 	_goals_list.minimum_size_changed.connect(_goals_box.reset_size, CONNECT_DEFERRED)
 
@@ -79,6 +121,12 @@ func _add_goals_box() -> void:
 func restyle() -> void:
 	_drop(_goals_box)
 	_add_goals_box()
+	_counter_rows.clear()
+	for name in _counters:
+		show_counter(_counters[name])
+	_call_buttons.clear()
+	for name in _calls:
+		show_call(_calls[name])
 	_show_goals()
 
 
@@ -91,6 +139,10 @@ func clear() -> void:
 	_notice = null
 	_goals.clear()
 	_show_goals()
+	for name in _counters.keys():
+		show_counter({counter = name, state = "gone"})
+	for name in _calls.keys():
+		show_call({call = name, state = "gone"})
 
 
 func tick(battle_time: float) -> void:
@@ -103,9 +155,16 @@ func tick(battle_time: float) -> void:
 		var left := maxf(_ask_at.until - now, 0.0)
 		_ask_left.text = look.clock(left)
 		_ask.left = clampf(left / _ask_at.whole, 0.0, 1.0)
+	for name in _calls:
+		if now - _pressed_at.get(name, now) > 3.0:
+			_pressed_at.erase(name)          # it never arrived, so it can be pressed once more
+			_say_state(name)
+		elif _calls[name].state == "rests":
+			_say_state(name)
 
 
-## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too).
+## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too),
+## silent (true: its text stays away, because the player wants no subtitles and can hear it).
 func show_line(line: Dictionary) -> void:
 	end_line()
 	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1))}
@@ -151,10 +210,17 @@ func show_line(line: Dictionary) -> void:
 	_line_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_line_words.visible_ratio = 0.0 if _line_at.seconds > 0.0 and not look.calm else 1.0
 	both.add_child(_line_words)
+	_line_words.visible = not line.get("silent", false)
 	sheet.left_colour = Color(colour, 0.7)
 	_line = sheet
 	_bottom.add_child(_line)
 	_appear(_line)
+
+
+## The text after all, when the recording is over before the line is.
+func show_words() -> void:
+	if _line != null and now < _line_at.from + _line_at.seconds - 0.6:
+		_line_words.show()
 
 
 func end_line() -> void:
@@ -211,8 +277,10 @@ func close_ask() -> void:
 
 func _stand_at(choice: int) -> void:
 	_on = choice
-	for i in _choices.size():
-		_choices[i].add_theme_stylebox_override("normal", _choices[i].get_meta("lit" if i == _on else "usual"))
+	var all := _choices + _call_buttons.values()
+	var lit: Array = _choices if not _choices.is_empty() else _ready_calls()
+	for one in all:
+		one.add_theme_stylebox_override("normal", one.get_meta("lit" if _on >= 0 and _on == lit.find(one) else "usual"))
 
 
 # Nothing here has the focus, because the keys belong to the battle. Only after F6 the arrows, Enter and Escape are ours, until
@@ -220,12 +288,14 @@ func _stand_at(choice: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or get_parent().get("_pause") != null or get_parent().get("_options") != null:
 		return
-	var open: bool = _ask != null and not _ask_at.sent and not _choices.is_empty() and not _choices[0].disabled
+	var asked: bool = _ask != null and not _ask_at.sent and not _choices.is_empty() and not _choices[0].disabled
+	var among: Array = _choices if asked else _ready_calls() if _choices.is_empty() and _line == null else []
+	var open := not among.is_empty()
 	if event.keycode == KEY:
 		if event.echo:
 			return
 		if open:
-			_stand_at((_on + 1) % _choices.size())
+			_stand_at((_on + 1) % among.size())
 		elif _line != null:
 			skipped.emit(_line_at.talk, _line_at.line)
 		else:
@@ -233,12 +303,15 @@ func _input(event: InputEvent) -> void:
 	elif open and _on >= 0:
 		match event.keycode:
 			KEY_UP:
-				_stand_at(wrapi(_on - 1, 0, _choices.size()))
+				_stand_at(wrapi(_on - 1, 0, among.size()))
 			KEY_DOWN:
-				_stand_at(wrapi(_on + 1, 0, _choices.size()))
+				_stand_at(wrapi(_on + 1, 0, among.size()))
 			KEY_ENTER, KEY_KP_ENTER:
 				if not event.echo:
-					_choices[_on].pressed.emit()
+					var chosen: Button = among[mini(_on, among.size() - 1)]
+					if not asked:
+						_stand_at(-1)
+					chosen.pressed.emit()
 			KEY_ESCAPE:
 				_stand_at(-1)
 			_:
@@ -356,8 +429,96 @@ func show_goal(goal: Dictionary) -> void:
 		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
 
 
+## A number or countdown above the goals. `counter`: counter (its name), state, text, have, perhaps need, unit.
+func show_counter(counter: Dictionary) -> void:
+	var name := str(counter.get("counter", ""))
+	if counter.get("state") != "open":
+		if _counters.has(name):
+			_drop(_counter_rows[name])
+			_counters.erase(name)
+			_counter_rows.erase(name)
+	else:
+		_counters[name] = counter
+		if not _counter_rows.has(name):
+			var made: HBoxContainer = look.row(10)
+			var text: Label = look.paragraph("", 2, 15, look.INK, 560)
+			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			made.add_child(text)
+			made.add_child(look.label("", 20, look.GOLD, 680))
+			_counter_rows[name] = made
+			_counters_list.add_child(made)
+		var row: Control = _counter_rows[name]
+		var have := float(counter.get("have", 0))
+		var number: String = look.clock(maxf(have, 0.0)) if counter.get("unit") == "seconds" else str(int(have)) if have == floorf(have) else "%.1f" % have
+		row.get_child(0).text = str(counter.get("text", ""))
+		row.get_child(1).text = look.say("goals.count", {have = number, need = int(counter.need)}) if counter.has("need") else number
+	_show_boxes()
+
+
+## Something to call for. `offer`: call (its name), state ("ready", "rests", "busy" or "gone"), text, perhaps until and left.
+func show_call(offer: Dictionary) -> void:
+	var name := str(offer.get("call", ""))
+	var usable := _ready_calls()
+	_pressed_at.erase(name)
+	if offer.get("state") == "gone":
+		if _calls.has(name):
+			_drop(_call_buttons[name])
+			_calls.erase(name)
+			_call_buttons.erase(name)
+	else:
+		_calls[name] = offer
+		if not _call_buttons.has(name):
+			var made := _choice("", false, 2)
+			for state in ["hover", "pressed"]:
+				made.get_theme_stylebox(state).border_color = look.ACCENT
+			var status: Label = look.label("", 13, look.FAINT)
+			status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			made.get_child(0).add_child(status)
+			made.pressed.connect(func() -> void:
+				_pressed_at[name] = now
+				_say_state(name)
+				called.emit(name))
+			_call_buttons[name] = made
+			_calls_box.add_child(made)
+		_call_buttons[name].get_child(0).get_child(0).text = str(offer.get("text", ""))
+		_say_state(name)
+	if _choices.is_empty() and _ready_calls() != usable:
+		_stand_at(-1)
+	_show_boxes()
+
+
+func _say_state(name: String) -> void:
+	var offer: Dictionary = _calls[name]
+	var button: Button = _call_buttons[name]
+	var words := ""
+	if offer.state == "rests":
+		words = look.clock(maxf(float(offer.get("until", now)) - now, 0.0))
+	elif offer.state != "ready":
+		words = look.say("calls.busy")
+	elif offer.has("left"):
+		words = look.say("calls.left", {count = int(offer.left)})
+	var status: Label = button.get_child(0).get_child(1)
+	if status.text != words:
+		status.text = words
+	button.disabled = offer.state != "ready" or _pressed_at.has(name)
+	button.modulate.a = 0.6 if button.disabled else 1.0
+
+
+func _ready_calls() -> Array:
+	return _call_buttons.values().filter(func(b: Button) -> bool: return not b.disabled)
+
+
+func _show_boxes() -> void:
+	_counters_list.visible = not _counters.is_empty()
+	_goals_title.visible = not _goals.is_empty()
+	_goals_list.visible = not _goals.is_empty()
+	_calls_box.visible = not _calls.is_empty()
+	_goals_box.visible = not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
+	_goals_box.reset_size.call_deferred()
+
+
 func _show_goals() -> void:
-	_goals_box.visible = not _goals.is_empty()
+	_show_boxes()
 	for child in _goals_list.get_children():
 		_goals_list.remove_child(child)
 		child.queue_free()

@@ -20,6 +20,8 @@ func _ready() -> void:
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	# Our own copy of the words, read the way the mod will read them.
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	if options.has("long"):
+		words = _longer(words)
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(message: Dictionary) -> void: said.append(message))
@@ -51,7 +53,9 @@ func _ready() -> void:
 	await _wait(0.3)
 	await _menu_and_page()
 	await _from_others()
+	await _adding()
 	await _battle()
+	await _sounds()
 	await _signs()
 	if not options.has("text"):
 		await _options()
@@ -104,8 +108,7 @@ func _menu_and_page() -> void:
 	_check("normal at first", _shows(words["level.normal_help"]))
 	await _press("level.hard")
 	_check("a click makes it hard, for the next time too", screens._page.level == "hard" and screens.settings.value("difficulty") == "hard" and _shows(words["level.hard_help"]))
-	await _key(KEY_LEFT)
-	await _key(KEY_LEFT)
+	_button("level.easy").grab_focus()
 	await _key(KEY_ENTER)
 	_check("and the keys make it easy", screens.settings.value("difficulty") == "easy" and _shows(words["level.easy_help"]) and screens.page_is_open())
 	said.clear()
@@ -216,7 +219,7 @@ func _finding() -> void:
 	screens._last = []
 	screens.show_page(many)
 	await _wait(0.1)
-	_check("where a campaign goes on comes first, also if it was won before", screens._page._chosen == 1 and screens._page._at == 0 and _shows("The campaign goes on here") and _shows("Your campaign"))
+	_check("where a campaign goes on comes first, also if it was won before", screens._page._chosen == 1 and screens._page._at == 0 and _shows(words["state.campaign"]) and _shows(words["page.campaign"]))
 	await _shot("2e-page-campaign")
 	screens.close_page()
 	many[1].erase("campaign")
@@ -343,6 +346,31 @@ func _battle() -> void:
 	await _wait(2.6)
 	await _shot("7-line-near")
 	screens.show({m = "line_end", talk = "quiet", line = 1, cut = false})
+	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 95, unit = "seconds", with = {who = "Hale"}})
+	screens.show({m = "counter", counter = "saved", state = "open", text = "Wounded brought back", have = 3, need = 12, unit = "count"})
+	screens.show({m = "counter", counter = "left", state = "open", text = "They pull out, {who} says", have = 94, unit = "seconds", with = {who = "Hale"}})
+	_check("numbers stand above the goals and are kept up to date", screens._talk._counter_rows.values().map(func(row: Control) -> Array: return [row.get_child(0).text, row.get_child(1).text]) == [["They pull out, Hale says", "1:34"], ["Wounded brought back", "3 of 12"]])
+	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the {what}", left = 2, with = {what = "bridge"}})
+	screens.show({m = "call", call = "guns", state = "rests", text = "Mortars on the ridge", until = 290.0})
+	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
+	screens._talk.restyle()
+	said.clear()
+	await _wait(0.1)
+	await _click(screens._talk._call_buttons.guns.get_global_rect().get_center())
+	_check("what rests can't be called for", said.is_empty())
+	await _click(screens._talk._call_buttons.smoke.get_global_rect().get_center())
+	await _click(screens._talk._call_buttons.smoke.get_global_rect().get_center())
+	_check("a call is sent once", said == [{m = "call", call = "smoke", seat = "first"}])
+	screens.tick(screens._talk.now + 4.0)
+	_check("and can be pressed again when nothing came back", not screens._talk._call_buttons.smoke.disabled)
+	said.clear()
+	await _key(KEY_F6)
+	await _key(KEY_ENTER)
+	_check("F6 and Enter call, too", said == [{m = "call", call = "smoke", seat = "first"}])
+	screens.show({m = "call", call = "trucks", state = "gone"})
+	_check("what is gone leaves the list", screens._talk._call_buttons.keys() == ["smoke", "guns"])
+	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the bridge", left = 1})
+	_check("also after the player changed how text looks", screens._talk._counters_list.get_child_count() == 2)
 	screens.show({m = "goal", t = 200, goal = "take", state = "done"})
 	screens.show({m = "goal", t = 200, goal = "hold", state = "open", have = 24, need = 300, unit = "seconds"})
 	screens.tick(200.0)
@@ -486,6 +514,85 @@ func _pause(data: Dictionary) -> void:
 	theirs.queue_free()
 
 
+## Recordings, music and faces, with the files of The Test Range.
+func _sounds() -> void:
+	var media := _script("format/media.gd")
+	var files := box.path_join("../test_scenarios/test_range")
+	var channels := AudioServer.bus_count
+	var play := {
+		data = {title = "Can you hear me?", seats = {first = {side = "west"}}, music = {
+				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {file = "media/tense.ogg"}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+			briefing = [{say = "This is the only crossing for twenty kilometres.", who = "hale", voice = "media/low.ogg"}, {say = "And the farm?", who = "orlov", by = "radio", voice = "media/high.ogg"}, {say = "Leave it alone.", who = "hale"}],
+			endings = {won = {result = "won", text = "The convoy is across.", voice = "media/low.ogg"}}},
+		seat = "first", alone = true, plan = {}, units = {},
+		people = {hale = {name = "Capt. Hale", side = "west", picture = "media/low.png"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, picture = "media/high.png"}},
+		words = func(text: String) -> String: return text,
+		sound = func(file: String) -> AudioStream: return media.sound_from(FileAccess.get_file_as_bytes(files.path_join(file))),
+		picture = func(file: String) -> Texture2D: return ImageTexture.create_from_image(Image.load_from_file(files.path_join(file)))}
+	var sound: Node = screens.sound
+	screens.begin_scenario(play)
+	_check("no channels before there is something to hear", AudioServer.bus_count == channels)
+	screens.show({m = "loading", part = "placing"})
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + 3)
+	_check("the first line is the one being read", screens._briefing._heard == 0)
+	await _shot("25-briefing-aloud")
+	sound.line_over.emit()
+	_check("then the next", screens._briefing._heard == 1 and sound.is_talking())
+	sound.stop_line()
+	sound.line_over.emit()
+	_check("and silence after the last recording", screens._briefing._heard == -1 and not sound.is_talking())
+	screens._briefing._listen.pressed.emit()
+	_check("the button reads it once more", sound.is_talking())
+	screens._briefing._listen.pressed.emit()
+	_check("and stops it", not sound.is_talking())
+	screens._briefing._listen.pressed.emit()
+	await _key(KEY_ENTER)
+	_check("Begin ends both", not sound.is_talking() and sound.music_now() == "")
+	screens.tick(1.0)
+	var line := {m = "line", t = 1, talk = "a", line = 1, who = "orlov", say = "Two on the bridge, one asleep by the truck.", by = "radio", seconds = 9.0, voice = "media/low.ogg"}
+	screens.show({m = "music", music = "tense", fade = 0.0})
+	screens.show(line)
+	screens.tick(1.1)
+	await _wait(0.2)
+	_check("a line with a recording is heard and read", sound.is_talking() and screens._talk._line_words.visible)
+	_check("music steps back for it", sound._under < 1.0)
+	await _wait(0.4)
+	_check("it waits when the battle does", sound._voice.stream_paused and not sound._music.stream_paused)
+	screens.tick(1.2)
+	await _wait(0.1)
+	_check("and goes on with it", not sound._voice.stream_paused)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	_check("a skipped line falls silent", not sound.is_talking())
+	screens.show(line.merged({voice = "media/gone.ogg"}, true))
+	_check("without its file a line is only read", not sound.is_talking() and screens._talk._line_words.visible)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.settings.put("subtitles", false)
+	screens.settings.put("voices", 75)
+	screens.show(line)
+	_check("without subtitles its words stay away", sound.is_talking() and not screens._talk._line_words.visible)
+	await _shot("26-line-without-subtitles")
+	_check("but are kept under what was said", screens._said_so_far.size() == 3)
+	sound.stop_line()
+	sound.line_over.emit()
+	_check("and come back once it is over", screens._talk._line_words.visible)
+	screens.show(line)
+	screens.settings.put("voices", 0)
+	_check("whoever turns voices off in the middle of a line gets its words", screens._talk._line_words.visible)
+	screens.show(line)
+	_check("and those of the next", screens._talk._line_words.visible)
+	screens.settings.put("voices", 100)
+	screens.settings.put("subtitles", true)
+	screens.settings.put("music", 0)
+	_check("music can be off alone", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxMusic")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxVoices")))
+	screens.settings.put("music", 70)
+	screens.show({m = "end", result = "won", ending = "won", seconds = 60})
+	_check("the ending is read aloud, with its own music", sound.is_talking() and sound.music_now() == "media/calm.ogg")
+	screens.end_scenario()
+	_check("afterwards nothing of it is left", AudioServer.bus_count == channels and not sound.is_talking() and sound.music_now() == "")
+
+
 func _briefing(data: Dictionary) -> void:
 	data = data.duplicate(true)
 	data.minutes = 15
@@ -507,7 +614,7 @@ func _briefing(data: Dictionary) -> void:
 	await _shot("11h-briefing")
 	var seen: Array = screens._briefing.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	_check("the briefing waits for the player", said.is_empty() and _waits() == "")
-	_check("it says what they lead", "Rifle squad × 3, Machine gun team, Bridge guard" in seen)
+	_check("it says what they lead", "%s, Machine gun team, Bridge guard" % words["briefing.several"].format({count = 3, name = "Rifle squad"}) in seen)
 	_check("and their goals, but none that comes later", "Take the bridge" in seen and not "Take the ridge" in seen and not "Bring them home" in seen)
 	await _key(KEY_P)
 	await _key(KEY_DOWN)
@@ -623,6 +730,82 @@ func _from_others() -> void:
 	screens.close_page()
 
 
+# Adding a scenario from a file, and what the page shows of it afterwards.
+func _adding() -> void:
+	_backdrop("page")
+	var ours := _entries().slice(0, 4)
+	screens.show_page(ours)
+	said.clear()
+	await _press("page.add")
+	_check("the button asks for the sheet", said == [{m = "add_ask"}])
+	screens.show_add(["C:/mods/ford-0.1.zip"])
+	await _shot("18-add")
+	_check("what lies in the mods folder is offered first", _add_button("add.take_waiting").has_focus())
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("and looked at with one key", said == [{m = "add_look", paths = ["C:/mods/ford-0.1.zip"]}])
+	var pack := {id = "ford", name = "The Ford", author = "Ann", version = "1.1", titles = ["The Ford", "The Way Back"], problems = [], newer_box = "", lacks = ["winter"], change = "newer",
+		had = {version = "1.0", author = "Ann", place = "added"}, news = [{version = "1.1", text = "A second mission, and more time for the first one."}]}
+	screens.show_add([], {packs = [pack], wrong = []})
+	await _shot("19-add-update")
+	said.clear()
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_check("Enter updates, and only once", said == [{m = "add", chosen = [[0, false]]}])
+	pack.merge({change = "other", had = {version = "2.0", author = "Bob", place = "added"}, news = [], lacks = [], newer_box = "0.9", problems = ["x"]}, true)
+	screens.show_add([], {packs = [pack], wrong = []})
+	await _shot("20-add-another-maker")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("of two makers both are kept", said == [{m = "add", chosen = [[0, true]]}])
+	pack.merge({change = "older", had = {version = "2.0", author = "Ann", place = "added"}, newer_box = "", problems = []}, true)
+	screens.show_add([], {packs = [pack], wrong = []})
+	_check("an older one isn't the usual answer", _add_button("add.older") != null and _add_button("add.keep") != null)
+	pack.had.place = "mods"
+	screens.show_add([], {packs = [pack], wrong = []})
+	_check("and can't take the place of one in the mods folder", _add_button("add.older") == null)
+	var many := range(9).map(func(i: int) -> Dictionary: return pack.merged({name = "Mission %d [b]x[/b] " % i + "long ".repeat(30), author = "A\u202enn" + "n".repeat(80), change = ["new", "same", "older"][i % 3]}, true))
+	screens.show_add([], {packs = many, wrong = range(6).map(func(i: int) -> Dictionary: return {file = "holiday%d.zip" % i, why = "code", with = {file = "main.gd"}})})
+	await _shot("21-add-many")
+	_check("its buttons stay on the screen", screens._add._main.get_global_rect().end.y < get_viewport().get_visible_rect().size.y)
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("of several the new ones are added", said == [{m = "add", chosen = [[0, false], [3, false], [6, false]]}])
+	screens.show_add([], {packs = [], wrong = [{file = "winter.zip", why = "a_mod", with = {}}]})
+	await _shot("22-add-nothing")
+	for why in ["unreadable", "no_zip", "other_archive", "damaged", "locked", "links", "names", "method", "too_large", "too_many", "twice", "a_mod", "zip_in_zip", "no_scenario", "code", "file_name", "file_large", "no_id", "ours", "disk"]:
+		_check("there are words for \"%s\"" % why, words.has("add.why." + why))
+	await _key(KEY_ESCAPE)
+	_check("Esc closes the sheet and not the page", screens._add == null and screens.page_is_open())
+	var one := {pack = "user://scenario_box/added/ford", scenario = "ford", group = "The Ford", title = "The Ford", minutes = 12, players = [1, 3], about = "Three platoons, one shallow river.", plan = {id = "ford"},
+		version = "1.1", by = "Ann", page = 57, added = {before = "1.0"}}
+	screens.show_page(ours + [one])
+	screens.choose(one.pack, "ford")
+	screens.tell_page({text = "\"The Ford\" is version 1.1 now."})
+	await _shot("23-added")
+	_check("the foot stays in the window", _button("page.back").get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
+	said.clear()
+	await _wait(0.1)
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words["added.back"].format({version = "1.0"}).to_upper():
+			b.pressed.emit()
+	_check("going back is passed on", said == [{m = "go_back", pack = one.pack}])
+	said.clear()
+	await _press("added.remove")
+	await _shot("24-remove-asked")
+	_check("removing asks first", said.is_empty() and _shows(words["added.sure"]))
+	await _press("added.yes")
+	_check("then it is passed on", said == [{m = "remove_pack", pack = one.pack}])
+	screens.close_page()
+
+
+func _add_button(key: String) -> Button:
+	for b in screens._add.find_children("*", "Button", true, false):
+		if b.get_meta("id", "") == key:
+			return b
+	return null
+
+
 func _button(key: String) -> Button:
 	for b in screens._page.find_children("*", "Button", true, false):
 		if b.text == words[key].to_upper():
@@ -679,13 +862,20 @@ func _options() -> void:
 	_check("strong contrast", settings.value("contrast") and screens.look.INK == Color.WHITE)
 	await _shot("21-options-large")
 	_check("the sheet stays in the window", Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(sheet._middle.get_child(0).get_global_rect()))
-	await _key(KEY_DOWN)
+	for i in 5:
+		await _key(KEY_DOWN)
+	await _wait(0.1)
+	_check("a row further down comes into view", sheet._row_with_focus() == 6 and sheet._middle.get_child(0).get_global_rect().encloses(sheet._rows[6][0].get_global_rect()) and sheet._rows[6][0].get_global_rect().end.y < sheet._close.get_global_rect().position.y)
+	await _shot("21b-options-down")
+	for i in 4:
+		await _key(KEY_UP)
 	await _key(KEY_RIGHT)
 	_check("less motion", settings.value("calm") and screens.look.calm)
 	await _key(KEY_ESCAPE)
 	await _wait(0.1)
 	_check("Escape leads back to the page, where the same one is chosen", screens._options == null and screens.page_is_open() and screens._page._chosen == 4 and said.is_empty())
 	await _shot("22-page-large")
+	await _another_language()
 	screens.close_page()
 	_backdrop("battle")
 	screens.begin_scenario({data = {title = "The Crossing", seats = {first = {side = "west"}}, goals = {take = {text = "Take the bridge"}}}, seat = "first", alone = true, people = {hale = {name = "Capt. Hale", side = "west"}}})
@@ -727,6 +917,38 @@ func _options() -> void:
 	screens.pause(false)
 	screens.end_scenario()
 	DirAccess.remove_absolute(settings.file)
+
+
+# Somebody has put a translation into their folder. What main.gd does with the choice is done here by hand.
+func _another_language() -> void:
+	var language: RefCounted = _script("format/language.gd").new()
+	language.own = "user://screens_translations"
+	DirAccess.make_dir_recursive_absolute(language.own.path_join("box"))
+	var file: String = language.own.path_join("box/xx.json")
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify({"language.name": "Xish", "page.title": "Xenarios", "options.close": "Xone", "why.leave_first": "Xeave first."}))
+	language.setup(words.duplicate(), "")
+	screens.look.words = language.words
+	screens.look.language = language
+	var use := func(_key_: String) -> void: language.use(language.pick(screens.settings.value("language"), "en"))
+	screens.settings.changed.connect(use)
+	screens.show_options()
+	await _wait(0.1)
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	_check("another language, also on the sheet itself", screens.settings.value("language") == "xx" and screens._options._close.text == "XONE")
+	await _shot("22b-options-language")
+	_check("nor with one row more", Rect2(Vector2.ZERO, screens.get_viewport().get_visible_rect().size).encloses(screens._options._middle.get_child(0).get_global_rect()))
+	await _key(KEY_ESCAPE)
+	await _wait(0.1)
+	_check("and on the page behind it", _shows("Xenarios"))
+	screens.show({m = "problem", pack = "box_examples", scenario = "stand", text = "Leave the lobby or match first."})
+	await _wait(0.1)
+	_check("and what other parts say", _shows("Xeave first."))
+	screens.settings.put("language", "auto")
+	screens.settings.changed.disconnect(use)
+	screens.look.words = words
+	screens.look.language = null
+	DirAccess.remove_absolute(file)
 
 
 func _signs() -> void:
@@ -801,7 +1023,7 @@ func _places(camera: Camera3D) -> void:
 	screens._play.can_look = true
 	screens.tick(10.0)
 	screens.show({m = "goal", goal = "hold", state = "open", text = "Hold the bridge", have = 10, need = 300, unit = "seconds", spot = [4, 0.5, -22]})
-	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	screens.show({m = "mark", mark = 1, text = "{what} expected", with = {what = "Column"}, ink = "red", spot = [-24, 0, -40]})
 	screens.show({m = "look", text = "They come from here", spot = [140, 0, -30]})
 	screens.show({m = "look", spot = [2, 0, 300]})
 	screens.show({m = "goal", goal = "live", state = "open", text = "Keep Sgt. Orlov alive"})
@@ -823,7 +1045,7 @@ func _places(camera: Camera3D) -> void:
 	_check("F5 looks at the newest place, and then at the one before", said == [{m = "look_at", spot = [2.0, 0.0, 300.0]}, {m = "look_at", spot = [140.0, 0.0, -30.0]}])
 	screens.tick(10.0 + 21.0 * screens.look.pace)
 	screens.show({m = "goal", goal = "hold", state = "done", text = "Hold the bridge"})
-	screens.show({m = "mark", mark = 1, text = "Column expected", ink = "red", spot = [-24, 0, -40]})
+	screens.show({m = "mark", mark = 1, text = "{what} expected", with = {what = "Column"}, ink = "red", spot = [-24, 0, -40]})
 	await _wait(0.1)
 	_check("a done goal and an old place go, words on the map stay", _signs_seen() == ["Capt. Hale", "Column expected", "Sgt. Orlov"])
 	said.clear()
@@ -898,6 +1120,22 @@ func _entries() -> Array:
 	]
 
 
+# Every text 40% longer, as other languages are, with letters that English doesn't have.
+static func _longer(all: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in all:
+		var text: String = all[key]
+		var more := ""
+		while more.length() < text.length() * 0.4:
+			more += "ßäöéü "[more.length() % 6]
+		# What other parts say is found again by its English words, so those stay.
+		if key.begins_with("why.") or key.begins_with("unit."):
+			out[key] = text
+			continue
+		out[key] = text + " " + more.strip_edges() if text.length() > 1 else text
+	return out
+
+
 func _script(file: String) -> GDScript:
 	# Compiled from text, as DefiladeSE does it.
 	var made := GDScript.new()
@@ -953,9 +1191,27 @@ func _click(at: Vector2) -> void:
 
 func _shot(name: String) -> void:
 	await _wait(0.25)
+	var out := _outside(screens)
+	if not out.is_empty():
+		_check("%s: nothing sticks out of the window: %s" % [name, ", ".join(out)], false)
 	if options.has("shots"):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
+
+
+# The buttons and panels that reach past an edge of the window. What lies in something that scrolls may.
+static func _outside(all: Node) -> Array:
+	var window: Rect2 = all.get_viewport().get_visible_rect().grow(1.0)
+	var out := []
+	for part in all.find_children("*", "Control", true, false):
+		if not part.is_visible_in_tree() or not (part is Button or part is PanelContainer):
+			continue
+		var above: Node = part.get_parent()
+		while above != null and not above is ScrollContainer:
+			above = above.get_parent()
+		if above == null and not window.encloses(part.get_global_rect()):
+			out.append(part.text if part is Button else "a panel %s" % part.get_global_rect())
+	return out
 
 
 func _wait(seconds: float) -> void:

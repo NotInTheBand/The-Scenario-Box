@@ -23,7 +23,8 @@ To remove it, delete the folder. The game's own files are never changed.
 
 Scenarios from others
 ---------------------
-A scenario is a folder with a pack.json in it. Copy it into "mods", beside scenario_box.
+In the game, choose "Scenarios", then "Add a scenario", and pick the .zip you downloaded, or drop it onto the window.
+You update and remove it there, too. Or unpack it and copy its folder into "mods", beside scenario_box.
 It holds only text, sounds and pictures. If one comes with other files, such as .gd or .dll, it is more than a
 scenario: only use it if you trust who made it.
 
@@ -31,7 +32,8 @@ scenario: only use it if you trust who made it.
 Where your things are
 ---------------------
 Windows: %APPDATA%\Godot\app_userdata\Defilade\scenario_box
-"mine" holds the scenarios you built. Copy that folder somewhere safe now and then.
+"added" holds the scenarios you added in the game, "mine" those you built, and "shared" the files you made to share.
+Copy "mine" somewhere safe now and then.
 
 
 When something goes wrong

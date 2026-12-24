@@ -17,6 +17,7 @@ func begin(from: String, absent: Array, words_list: Dictionary, load_part: Calla
 	reader = load_part.call("format/reader.gd").new()
 	reader.words_list = words_list
 	reader.absent = absent
+	# `with_pieces` stays off: with it the checker looks through sounds in media.gd, which keeps tables for the whole Box.
 	# Everything that loads a script happens here. The other core only reads files and compares.
 	checker = load_part.call("format/checker.gd").new()
 	checker.setup(reader, load_part)

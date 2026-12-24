@@ -9,18 +9,19 @@ const NEEDS := {
 	"ai/squad.gd": ["struck_at", "field_order", "sent_alone", "alive"],
 	"ai/soldier_brain.gd": ["attack_man", "attack_hull", "clear_order", "squad"],
 	"ai/direct_control.gd": ["set_on"],
-	"vehicles/vehicle.gd": ["attack_man", "attack_hull", "cancel_orders"],
+	"vehicles/vehicle.gd": ["attack_man", "attack_hull", "cancel_orders", "has_orders", "dest"],
 	"core/squad_book.gd": ["form", "detach_hull"],
 	"core/net_game.gd": ["id_of"],
 }
 const NOTE := &"his_ms"          # when a player last told this man or vehicle something, on the computer's own clock
 const DONE_WITHIN := 12.0        # metres: a squad this close to where it was sent is there
-const MOST_IN_LIST := 2000       # numbers of units that somebody else may tell us to leave alone
 
 var works := true
 var field
 
-var _off := {}                   # number of a unit -> true: not to be chosen on this computer. Only for somebody who joined
+# Only for somebody who joined
+var _list := {}
+var _off := {}                   # number of a unit -> true: not to be chosen on this computer
 
 
 func setup(field_: RefCounted) -> void:
@@ -82,8 +83,15 @@ func last_word(units: Array) -> Dictionary:
 		var storm: bool = sq.cmd == field.value("ai/squad.gd", "Cmd", "ASSAULT")
 		if storm or sq.cmd == field.value("ai/squad.gd", "Cmd", "MOVE"):
 			if field.flat(sq.centre()).distance_to(field.flat(sq.cmd_at)) > DONE_WITHIN:
-				return {"do": "attack" if storm else "move", "place": [snappedf(sq.cmd_at.x, 0.1), snappedf(sq.cmd_at.z, 0.1)]}
+				return _order("attack" if storm else "move", sq.cmd_at)
+	for u in field.able(units):
+		if not field.is_man(u) and u.has_orders() and u.dest != Vector3.INF and field.flat(u.global_position).distance_to(field.flat(u.dest)) > DONE_WITHIN:
+			return _order("move", u.dest)
 	return {}
+
+
+static func _order(what: String, at: Vector3) -> Dictionary:
+	return {"do": what, "place": [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]}
 
 
 ## Takes away what a player told these men and vehicles one by one. What the group is to do is given again by whoever asks.
@@ -127,53 +135,20 @@ func number(u) -> int:
 	return int(net.id_of(u)) if net != null and is_instance_valid(net) and is_instance_valid(u) else 0
 
 
-## The numbers of these units, as short as possible: "12-19,30".
-func numbers(units: Array) -> String:
-	var all := {}
-	for u in field.able(units):
-		var i := number(u)
-		if i > 0:
-			all[i] = true
-	return shorten(all.keys())
-
-
-static func shorten(all: Array) -> String:
-	all.sort()
-	var out := PackedStringArray()
-	var i := 0
-	while i < all.size():
-		var last := i
-		while last + 1 < all.size() and all[last + 1] == all[last] + 1:
-			last += 1
-		out.append(str(all[i]) if last == i else "%d-%d" % [all[i], all[last]])
-		i = last + 1
-	return ",".join(out)
-
-
-## The other way round. It comes from another computer, so whatever isn't such a list is left out.
-static func spell_out(text: String) -> Dictionary:
-	var out := {}
-	for part in text.left(20000).split(",", false):
-		var ends := part.split("-")
-		if ends.size() > 2 or not ends[0].is_valid_int() or not ends[-1].is_valid_int():
-			continue
-		var from := int(ends[0])
-		var to := int(ends[-1])
-		if from <= 0 or to < from or to - from >= MOST_IN_LIST:
-			continue
-		for i in range(from, to + 1):
-			if out.size() >= MOST_IN_LIST:
-				return out
-			out[i] = true
+func numbers(units: Array) -> Array:
+	var out: Array = field.able(units).map(number).filter(func(i): return i > 0)
+	out.sort()
 	return out
 
 
-## For somebody who joined: the units that aren't theirs, as the host's `not_theirs` gave it. Empty texts let go of all.
+## For somebody who joined, every frame: takes the men and vehicles that aren't theirs out of what they have chosen.
+## The numbers come from the host, as `not_theirs` in battle.gd gave them.
 func keep_off(list: Dictionary) -> void:
-	_off = spell_out(str(list.get("men", ""))).merged(spell_out(str(list.get("vehicles", ""))))
-
-
-## Every frame on a joined computer.
-func step() -> void:
+	if not is_same(list, _list):
+		_list = list
+		_off = {}
+		for i in list.get("men", []) + list.get("vehicles", []):
+			_off[i] = true
+		works = missing().is_empty()
 	if works and not _off.is_empty():
 		field.only_select(func(u): return not _off.has(number(u)))

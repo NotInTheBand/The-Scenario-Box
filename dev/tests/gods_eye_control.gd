@@ -1,0 +1,311 @@
+extends SceneTree
+# Tests of gods_eye/control.gd: orders one after the other, the AI for a side, and who may lead. The battle is made up, the
+# story engine is the real one, so this shows that both understand each other.
+#   godot --headless --no-header --path . --script dev/tests/gods_eye_control.gd
+
+const HOME := "res://scenario_box/"
+
+var bad := 0
+var ran := 0
+
+
+# What the story engine asks about a battle. Everybody is well.
+class Facts:
+	func group(_n): return {"men": 8, "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
+	func inside(_n, _place): return 0
+	func side_inside(_n, _place): return 0
+	func person(_n): return "well"
+
+
+# Groups are where they were sent as soon as `arrive` says so.
+class Battle extends Node:
+	signal told(message)
+	signal player_ordered(group)
+	signal player_refused(group)
+	var e
+	var s: Dictionary
+	var at := {}               # group -> [x, z]
+	var orders := {}           # group -> the last message
+	var owners := {}
+	var lent := {}
+	var aims := {}
+	var words_of_players := {}
+	func scenario() -> Dictionary: return s
+	func words(text) -> String: return str(text)
+	func hand_on() -> void:
+		e.tick(0.0)
+		for m in e.for_game():
+			match m.m:
+				"order":
+					orders[m.group] = m
+					if m["do"] == "stop": e.hear({"m": "done", "id": m.id})
+				"owner":
+					owners[m.group] = m.who
+					if m.who == "player": lent.erase(m.group)
+					e.hear({"m": "done", "id": m.id})
+				_: e.hear({"m": "done", "id": m.id})
+		e.for_screens()
+	func arrive(n: String) -> void:
+		if orders[n].has("at"): at[n] = orders[n].at
+		e.hear({"m": "done", "id": orders[n].id})
+	func lend(n: String, on: bool) -> void: lent[n] = on
+	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
+	func seat_of(_n) -> String: return ""
+	func is_anothers(n: String) -> bool: return n == "theirs"
+	func aim_ai(n: String, to: Vector3) -> void: aims[n] = [to.x, to.z]
+	func middle_of(n: String) -> Vector3: return Vector3(at[n][0], 0, at[n][1]) if at.has(n) else Vector3.INF
+	func place_at(n: String) -> Vector3: return Vector3(s.places[n].at[0], 0, s.places[n].at[1])
+	func nearest_enemies(_n) -> Vector3: return Vector3(5000, 0, 0)
+	func go_on(_n) -> void: pass
+
+
+# Steps, done at once.
+class Story:
+	var battle
+	func do(steps: Array) -> String:
+		for step in steps:
+			for word in ["order", "owner", "may_lead"]:
+				if step.has(word):
+					if step.get("do") == "dance": return "Nobody can dance."
+					battle.e.call("_step_" + word, {"event": "", "stack": [{"fill": {}}]}, step)
+					break
+		battle.hand_on()
+		return ""
+
+
+class Mode extends Node:
+	signal told(message)
+	var battle
+	var story
+	var units
+	func engine(): return battle.e
+
+
+var b: Battle
+var c
+var mode: Mode
+var notes := []
+
+
+func _init() -> void:
+	for m in get_method_list():
+		if m.name.begins_with("test_"):
+			_new_battle()
+			call(m.name)
+			mode.free()
+			b.free()
+	print("%d checks, %d failed" % [ran, bad])
+	quit(mini(bad, 1))
+
+
+func check(good: bool, what: String) -> void:
+	ran += 1
+	if not good:
+		bad += 1
+		print("  FAIL: " + what)
+
+
+func same(a, wanted, what: String) -> void:
+	check(a == wanted, "%s: %s, and should be %s" % [what, a, wanted])
+
+
+func _new_battle() -> void:
+	b = Battle.new()
+	b.s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "story"}}, "seats": {"one": {"side": "west", "name": "One"}},
+		"places": {"hill": {"at": [300, 0], "radius": 50}, "mill": {"at": [0, 300], "radius": 50}},
+		"groups": {"a": {"side": "west", "units": ["rifles"], "at": [0, 0], "seat": "one"}, "c": {"side": "west", "units": ["rifles"], "at": [0, 5], "players": true},
+			"theirs": {"side": "west", "units": ["rifles"], "at": [0, 10], "seat": "one"}, "told": {"side": "west", "units": ["rifles"], "at": [9, 9], "order": {"do": "hold", "place": "mill"}},
+			"foe": {"side": "east", "units": ["rifles"], "at": [900, 0]}, "later": {"side": "west", "units": ["rifles"], "at": [0, 0], "waits": true}},
+		"people": {}, "values": {}, "goals": {"g": {"do": "take", "place": "hill", "text": "x"}, "h": {"do": "take", "place": "mill", "text": "y"}},
+		"talks": {}, "events": {}, "ends_by": "events", "sums": {}}
+	for n in b.s.groups: b.at[n] = b.s.groups[n].at
+	b.e = load(HOME + "story/engine.gd").new()
+	b.e.setup(b.s, Facts.new(), {})
+	b.e.hear({"m": "placed", "missing": []})
+	mode = Mode.new()
+	mode.battle = b
+	mode.story = Story.new()
+	mode.story.battle = b
+	b.e.tick(0.1)
+	b.hand_on()
+	c = load(HOME + "gods_eye/control.gd").new()
+	c.setup(mode)
+	notes = []
+	mode.told.connect(func(m): notes.append(m.text))
+
+
+func act(action: Dictionary) -> Dictionary:
+	var got: Dictionary = c.call("act_" + action.a, action)
+	check(JSON.parse_string(JSON.stringify(got)) != null, "plain data")
+	if got.ok:
+		for x in got.undo:
+			same(load(HOME + "gods_eye/actions.gd").wrong(x), "", "an action as any other: %s" % x)
+	return got
+
+
+func undo(got: Dictionary) -> void:
+	for x in got.undo:
+		var y := act(x)
+		check(y.ok, "undo of %s: %s" % [x, y.get("why", "")])
+
+
+func pass_time(seconds: float) -> void:
+	for i in ceili(seconds / 0.1):
+		b.e.tick(0.1)
+		b.hand_on()
+		c.tick(0.1)
+
+
+# --- Tests -------------------------------------------------------------------------------------
+
+func test_queue() -> void:
+	act({"a": "order", "who": ["c"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["c"], "do": "wait", "seconds": 2, "queue": true})
+	act({"a": "order", "who": ["c"], "do": "hold", "place": "hill", "queue": true})
+	same(c.about("c").queue.map(func(x): return x["do"]), ["wait", "hold"], "what comes next")
+	same(c.about("c").queue[1].to, [300.0, 0.0], "and where")
+	pass_time(1)
+	same(b.orders.c.at, [100.0, 0.0], "not before they are there")
+	b.arrive("c")
+	pass_time(1)
+	same(c.about("c").order["do"], "wait", "they wait")
+	pass_time(2)
+	same(b.orders.c["do"], "hold", "and go on")
+	b.arrive("c")
+	pass_time(1)
+	same(c.about("c").queue, [], "done")
+	same(notes, [], "nothing to say")
+
+
+func test_queue_behind_a_trigger() -> void:
+	act({"a": "order", "who": ["told"], "do": "attack", "place": "hill", "queue": true})
+	pass_time(1)
+	same(b.orders.told["do"], "hold", "first what the trigger said")
+	b.arrive("told")
+	pass_time(1)
+	same(b.orders.told["do"], "attack", "then the host's")
+	mode.story.do([{"order": "told", "do": "move", "place": "mill"}])
+	act({"a": "order", "who": ["told"], "do": "stop", "queue": true})
+	mode.story.do([{"order": "told", "do": "withdraw", "place": "mill"}])
+	pass_time(1)
+	same(c.about("told").queue, [], "a new word from a trigger ends the queue")
+	check(notes.size() == 1, "and the host hears of it: %s" % [notes])
+
+
+func test_a_failed_order() -> void:
+	act({"a": "order", "who": ["c"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["c"], "do": "move", "at": [200, 0], "queue": true})
+	b.e.hear({"m": "failed", "id": b.orders.c.id, "why": "stuck"})
+	pass_time(1)
+	same(b.orders.c.at, [200.0, 0.0], "the next one")
+	same(notes.size(), 1, "and the host is told")
+
+
+func test_a_player_takes_over() -> void:
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["a"], "do": "move", "at": [200, 0], "queue": true})
+	same([b.owners.a, b.lent.get("a")], ["story", true], "on loan")
+	b.e.hear({"m": "taken", "group": "a"})
+	b.player_ordered.emit("a")
+	pass_time(1)
+	same([c.about("a").owner, c.about("a").queue], ["player", []], "theirs, and nothing planned any more")
+	same(b.orders.a.at, [100.0, 0.0], "no other order came")
+	same(notes.size(), 1, "told once")
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	b.arrive("a")
+	pass_time(1)
+	same(b.owners.a, "player", "back by itself when it's done")
+	act({"a": "order", "who": ["a"], "do": "hold", "at": [100, 0]})
+	b.arrive("a")
+	pass_time(1)
+	same(b.owners.a, "story", "whoever holds a place goes on holding it")
+
+
+func test_undo() -> void:
+	b.words_of_players["a"] = {"do": "move", "place": [70.0, 0.0]}
+	undo(act({"a": "order", "who": ["a", "c", "told"], "do": "attack", "at": [100, 0]}))
+	same([b.owners.a, b.orders.a.at], ["player", [70.0, 0.0]], "the player's order")
+	same(b.orders.c["do"], "stop", "none before")
+	same([b.orders.told["do"], b.orders.told.place], ["hold", "mill"], "a trigger's")
+	act({"a": "order", "who": ["c"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["c"], "do": "move", "at": [200, 0], "queue": true})
+	undo(act({"a": "own", "who": ["c"], "owner": "ai"}))
+	same([b.owners.c, b.orders.c.at, c.about("c").queue.size()], ["story", [100.0, 0.0], 1], "with the queue")
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	undo(act({"a": "order", "who": ["a"], "do": "move", "at": [900, 0]}))
+	same([b.orders.a.at, b.lent.get("a"), c._of.a.lent], [[100.0, 0.0], true, true], "still on loan")
+	undo(act({"a": "players", "who": ["a", "c"], "on": false}))
+	same([c.about("a").players, c.about("c").players], [true, true], "the box")
+
+
+func test_the_box() -> void:
+	act({"a": "players", "who": ["a", "c"], "on": false})
+	same([c.about("a").players, c.about("c").players], [false, false], "nobody")
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	same(c.about("a").players, false, "not while the host leads it either")
+	b.player_refused.emit("a")
+	same(notes.size(), 1, "the host is told")
+	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.about("a").players, "giving it back opens it")
+
+
+func test_ai_for_a_side() -> void:
+	act({"a": "order", "who": ["c"], "do": "move", "at": [100, 0]})
+	var got := act({"a": "side_ai", "side": "west", "on": true})
+	same([b.owners.a, b.owners.c, b.owners.theirs, b.owners.told], ["ai", "story", "player", "story"], "only who may be led and has nothing from the host")
+	pass_time(2)
+	same(b.aims.get("a"), [300.0, 0.0], "to a goal")
+	same(c.about("a").ai_by, "side", "says why")
+	mode.battle.s.groups["eye_group_1"] = {"side": "west", "units": ["rifles"], "at": [0, 0]}
+	b.e._m.groups["eye_group_1"] = {"is": "here", "owner": "story", "place": "", "order": 0, "went": "", "aim": ""}
+	b.at["eye_group_1"] = [0, 0]
+	pass_time(3)
+	same([b.owners.eye_group_1, b.aims.get("eye_group_1")], ["ai", [0.0, 300.0]], "whoever comes later joins, and takes the other goal")
+	b.e.hear({"m": "taken", "group": "a"})
+	b.player_ordered.emit("a")
+	pass_time(7)
+	same(c.about("a").owner, "player", "whom a player took stays theirs")
+	undo(got)
+	same([b.owners.eye_group_1, c.side("west").ai], ["story", false], "off")
+	check(act({"a": "side_ai", "side": "east", "on": true, "aim": "enemies"}).ok, "the other side")
+	pass_time(2)
+	same([b.owners.foe, b.aims.foe], ["ai", [5000.0, 0.0]], "goes for the enemies")
+
+
+func test_saving() -> void:
+	act({"a": "order", "who": ["a"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["a"], "do": "move", "at": [200, 0], "queue": true})
+	act({"a": "side_ai", "side": "east", "on": true, "aim": "here"})
+	var before := str([c.about("a"), c.about("foe"), c.side("east")])
+	var saved = JSON.parse_string(JSON.stringify(c.save()))
+	c = load(HOME + "gods_eye/control.gd").new()
+	c.setup(mode)
+	b.lent = {}
+	c.load_state(saved)
+	same(str([c.about("a"), c.about("foe"), c.side("east")]), before, "the same as before")
+	same(b.lent.get("a"), true, "still on loan")
+	pass_time(1)
+	b.arrive("a")
+	pass_time(1)
+	same(b.orders.a.at, [200.0, 0.0], "and it goes on")
+
+
+func test_beside_each_other() -> void:
+	b.at = {"a": [0, 0], "c": [1, 1], "told": [2, 0], "foe": [900, 0], "theirs": [0, 9]}
+	act({"a": "order", "who": ["a", "c", "told"], "do": "move", "at": [500, 0]})
+	var to := ["a", "c", "told"].map(func(n): return Vector2(b.orders[n].at[0], b.orders[n].at[1]))
+	check(to[0].distance_to(to[1]) >= 11.9 and to[1].distance_to(to[2]) >= 11.9, "room for each: %s" % [to])
+	act({"a": "order", "who": ["a", "c"], "do": "move", "at": [500, 0], "together": true})
+	same(b.orders.a.at, b.orders.c.at, "unless they are to stand together")
+
+
+func test_what_makes_no_sense() -> void:
+	for a in [{"who": [], "do": "stop"}, {"who": ["later"], "do": "stop"}, {"who": ["x"], "do": "stop"}, {"who": ["a"], "do": "dance"}, {"who": ["a"], "do": "wait", "seconds": 5},
+			{"who": ["a"], "do": "wait", "seconds": INF, "queue": true}, {"who": ["a"], "do": "move", "at": [NAN, 0]}]:
+		var got: Dictionary = c.act_order({"a": "order"}.merged(a))
+		check(not got.ok and got.why != "", "%s: %s" % [a, got])
+	act({"a": "order", "who": ["c"], "do": "patrol", "place": "hill"})
+	check(not act({"a": "order", "who": ["c"], "do": "move", "at": [0, 0], "queue": true}).ok, "nothing after a patrol without end")
+	for i in 30:
+		act({"a": "order", "who": ["told"], "do": "move", "at": [i, 0], "queue": true})
+	same(c.about("told").queue.size(), 20, "a queue has an end")
+	check(not act({"a": "own", "who": ["foe"], "owner": "player"}).ok, "nobody plays on that side")

@@ -101,6 +101,8 @@ var scripts := {}
 var examples := []
 ## The folder of the mod.
 var home := ""
+## Where something of others lies over the window, as a Rect2, or nothing.
+var in_the_way := Callable()
 var pieces_folder := PIECES
 ## The letterbox to an assistant such as Claude. Off until the maker turns it on.
 var link: Node
@@ -114,6 +116,7 @@ var found := []
 
 var _root: Control
 var _title: Button
+var _room: Control                       # before the name, see _make_room
 var _saved: Label
 var _undo: Button
 var _redo: Button
@@ -164,6 +167,7 @@ var _cover: Control
 var _cover_text: Label
 var _wait_check := -1.0
 var _wait_survey := -1.0
+var _shown_code := ""                    # the map whose land is shown, or was asked for
 var _wait_look := 0.0
 var _since_kept := 0.0
 var _unkept := false
@@ -227,6 +231,9 @@ func _make_top() -> Control:
 	bar.add_child(parts.padded(row, 14, 9))
 	row.add_child(parts.button(_say("top.files"), _ask_leave.bind(show_start), "", _say("top.files_tip")))
 	row.add_child(look.gap(0, 4))
+	_room = look.gap(0, 0)
+	_room.visible = false
+	row.add_child(_room)
 	_title = parts.button("", _rename_scenario, "", _say("top.rename"))
 	_title.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 8, 5))
 	_title.add_theme_font_override("font", look.font(660))
@@ -287,9 +294,24 @@ func _fit_top(bar: Control) -> void:
 	if not bar.is_inside_tree():
 		return
 	var others := bar.get_combined_minimum_size().x - _title.custom_minimum_size.x
-	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, 300.0)
+	# With a button of others before it the name takes less, so that "Not saved yet" can still be read.
+	var most := 300.0 if not _room.visible else maxf(300.0 - _room.custom_minimum_size.x, 170.0)
+	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, most)
 	if wide != _title.custom_minimum_size.x:
 		_title.custom_minimum_size.x = wide
+
+
+# DefiladeSE's button lies above everything, and the player can move it. The name begins behind it if it would cover the name.
+func _make_room() -> void:
+	var over: Rect2 = in_the_way.call() if in_the_way.is_valid() else Rect2()
+	var bar: Rect2 = _title.get_parent().get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _title.get_parent().size)
+	var from: float = (_room if _room.visible else _title).get_global_transform_with_canvas().origin.x
+	var wide := 0.0
+	if over.has_area() and over.intersects(bar.grow(8.0)) and over.end.x > from and over.position.x < from + 300.0:
+		wide = ceilf(over.end.x - from)
+	if wide != _room.custom_minimum_size.x:
+		_room.custom_minimum_size.x = wide
+		_room.visible = wide > 0.0
 
 
 func _make_left() -> Control:
@@ -612,6 +634,8 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))
+	_shown_code = code
+	_wait_survey = -1.0
 	if code == "" or code.begins_with("NOT-CHOSEN"):
 		open_picker()
 	else:
@@ -706,12 +730,33 @@ func _changed(ids: Array) -> void:
 			view.stale = true
 		if str(id).begins_with("sides"):
 			symbols.sides = _sides_in_order()
+	_follow_map()
 	if _wait_survey == SURVEY_AFTER:
 		_fill_land_note.call_deferred()
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
+
+
+# Undo or an assistant can put another map in place. Its land and its size have to be shown then, or the maker works on the old one.
+func _follow_map() -> void:
+	var map := _table(desk.edits.scenario.get("map"))
+	var code := str(map.get("code", ""))
+	if code == _shown_code:
+		return
+	_shown_code = code
+	if code == "":
+		_ask += 1            # an answer about the map from before may still come
+		_wait_survey = -1.0
+		_late_survey = {}
+		return
+	_wait_survey = SURVEY_AFTER
+	view.stale = true
+	var half: float = desk.map_data.half_of(map)
+	if half > 0.0 and absf(half - view.half) > 5.0:
+		view.half = half
+		view.fit(view.whole(), 24.0)
 
 
 var _tests_late := false
@@ -781,6 +826,7 @@ func _process(seconds: float) -> void:
 		_wait_survey -= seconds
 		if _wait_survey < 0.0:
 			ask_survey()
+	_make_room()
 	_since_kept += seconds
 	if _unkept and _since_kept > KEEP_EVERY and not hand.busy():
 		keep()
@@ -2961,6 +3007,7 @@ func _take_map(code: String, survey: Dictionary) -> void:
 		desk.edits.set_part(["map", "country"], null)
 	# A mission that was made without a map, such as a half-finished one or an example, finds its place now.
 	var put: String = begin.put_on_map(survey, true) if is_first else ""
+	_shown_code = code
 	desk.edits.finish()
 	_take_survey(survey)
 	view.fit(view.whole(), 24.0)

@@ -123,9 +123,9 @@ func _place() -> void:
 
 func _choose_and_order() -> void:
 	panel.hand.choose([])
-	var count: int = stage.heard.size()
+	var before_it: int = stage.heard.size()
 	await _click(_spot(-5, 48), false, MOUSE_BUTTON_RIGHT)
-	_check("a right click with nobody chosen says what is missing", _shows("Click a unit first, then right click where it should go.") and stage.heard.slice(count).all(func(m): return m.m != "act"))
+	_check("a right click with nobody chosen says what is missing", _shows("Click a unit first, then right click where it should go.") and stage.heard.slice(before_it).all(func(m): return m.m != "act"))
 	await _click(_group("bravo"))
 	_check("a click chooses", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible)
 	await _click(_spot(-5, 48), false, MOUSE_BUTTON_RIGHT)

@@ -141,7 +141,7 @@ func _send(id: int, message: Dictionary) -> void:
 	var q: Array = _here[id].queue
 	if q.size() > 200:
 		# The picture says what there is, but not what has to go from the screen.
-		q.assign(q.filter(func(x): return x.show.m in ["answered", "line_end", "sign"]).slice(-50))
+		q.assign(q.filter(func(x): return x.show.m in ["answered", "line_end", "sign", "eye"] or x.show.get("state") == "gone").slice(-50))
 		_whole(id)
 	q.append(message)
 

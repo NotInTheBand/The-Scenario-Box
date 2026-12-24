@@ -105,6 +105,9 @@ func dress(message: Dictionary) -> Dictionary:
 		out = out.duplicate()
 		out["name"] = battle.words(now.people[who].get("name", who))
 		out["side"] = str(now.people[who].get("side", ""))
+	if message.get("m") == "end" and _used:              # also for somebody who comes in when it is over
+		out = out.duplicate()
+		out["helped"] = true
 	return out
 
 

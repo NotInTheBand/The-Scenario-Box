@@ -315,6 +315,8 @@ func act_place(a: Dictionary) -> Dictionary:
 		return spot
 	var name_: String = a.get("name", mode.new_name())
 	var entry := {"side": side, "units": _spelled(a.units), "at": spot.at, "waits": true, "owner": a.get("owner", _owner_for(side))}
+	if entry.owner == "player" and battle.scenario().sides[side].get("led_by") != "players":
+		entry.owner = _owner_for(side)          # nobody plays there
 	for x in ["facing", "players"]:
 		if a.has(x):
 			entry[x] = a[x]

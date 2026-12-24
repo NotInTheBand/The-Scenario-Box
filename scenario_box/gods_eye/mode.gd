@@ -259,7 +259,18 @@ func act(action: Dictionary) -> Dictionary:
 	_keep(done, _back)
 	if done.ok:
 		_forth = []
+		_note(action, done)
+	elif done.get("partly", false):
+		var worked := action.duplicate()
+		worked.actions = action.actions.slice(0, done.good)
+		_note(worked, done)
 	return done
+
+
+# For the diary and a scenario made of it: each step once and as a whole, and none that was taken back.
+func _note(action: Dictionary, done: Dictionary) -> void:
+	if keep != null and not off.has("keep"):
+		keep.did(action, done, battle.time())
 
 
 func _one(action: Dictionary) -> Dictionary:
@@ -275,8 +286,6 @@ func _one(action: Dictionary) -> Dictionary:
 		battle.nudge()
 		for x in action.get("who", []):
 			_touched[x] = true
-		if keep != null and not off.has("keep"):
-			keep.did(action, done, battle.time())
 	return done
 
 
@@ -297,7 +306,7 @@ func _many(action: Dictionary) -> Dictionary:
 			undo = done.undo + undo
 	if good == 0:
 		return _no(why)
-	return {"ok": why == "", "partly": why != "", "why": why, "made": made, "undo": undo, "text": action.get("text", "%d changes" % good)}
+	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "text": action.get("text", "%d changes" % good)}
 
 
 func _no(why: String) -> Dictionary:
@@ -320,11 +329,17 @@ func _keep(done: Dictionary, where: Array) -> void:
 
 
 func undo() -> Dictionary:
-	return _take_back(_back, _forth, "Taken back: %s")
+	var done := _take_back(_back, _forth, "Taken back: %s")
+	if done.ok:
+		_note({"a": "undo"}, done)
+	return done
 
 
 func redo() -> Dictionary:
-	return _take_back(_forth, _back, "Done again: %s")
+	var done := _take_back(_forth, _back, "Done again: %s")
+	if done.ok:
+		_note({"a": "redo"}, done)
+	return done
 
 
 # What takes something back is made of the same actions, and says itself how it is taken back in turn.
@@ -340,12 +355,14 @@ func _take_back(from: Array, to: Array, say: String) -> Dictionary:
 	from.pop_back()
 	_busy = true
 	var turned := []
+	var made := []
 	var why := ""
 	var good := 0
 	for x in step.actions:
 		var done := _one(x)
 		if done.ok:
 			good += 1
+			made.append_array(done.get("made", []))
 			if done.get("undo") is Array:
 				turned = done.undo + turned
 		else:
@@ -357,7 +374,7 @@ func _take_back(from: Array, to: Array, say: String) -> Dictionary:
 	if not turned.is_empty():
 		to.append({"text": step.text, "actions": turned})
 	_log.append({"t": battle.time(), "text": say % step.text})
-	return {"ok": true, "why": why, "text": say % step.text}
+	return {"ok": true, "why": why, "made": made, "text": say % step.text}
 
 
 func _time(paused: bool) -> Dictionary:

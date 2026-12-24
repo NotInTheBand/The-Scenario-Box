@@ -51,6 +51,13 @@ class Units extends RefCounted:
 	func act_kill(_a) -> Dictionary: return {"ok": true, "undo": null, "text": "Killed"}
 
 
+# Writes down what it hears.
+class Notes extends RefCounted:
+	var heard := []
+	func did(a: Dictionary, answer: Dictionary, _time: float) -> void:
+		heard.append("%s%s %d" % [a.a, a.actions.size() if a.has("actions") else "", answer.get("made", []).size()])
+
+
 # Leads the made-up groups, as far as `meanwhile` needs it.
 class Leads extends RefCounted:
 	var mode
@@ -151,6 +158,17 @@ func the_way() -> void:
 	check(done.ok and done.made.size() == 3 and battle.s.groups.size() == 3 and m.undo().ok and battle.s.groups.is_empty(), "several are one step")
 	done = m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
 	check(not done.ok and done.why == "Outside of the map." and battle.s.groups.size() == 1 and m.undo().ok and battle.s.groups.is_empty(), "what came before a failure can be taken back")
+	m.keep = Notes.new()
+	m.act(squad)
+	m.act({"a": "many", "actions": [squad, squad]})
+	m.act({"a": "many", "actions": [squad, squad.merged({"at": [999, 0]}, true), squad]})
+	m.act(squad.merged({"at": [999, 0]}, true))
+	m.undo()
+	m.redo()
+	for i in 3:
+		m.undo()
+	check(m.keep.heard == ["place 1", "many2 2", "many1 1", "undo 0", "redo 1", "undo 0", "undo 0", "undo 0"] and battle.s.groups.is_empty(), "the diary hears each step once: %s" % [m.keep.heard])
+	m.keep = null
 	n = m.act(squad).made[0]
 	battle.s.groups.erase(n)
 	check(not m.undo().ok and m.picture().undo == "", "what the battle took can't be taken back, and doesn't block the rest")

@@ -284,7 +284,7 @@ func _draw_orders(on: Control) -> void:
 		var colour: Color = _symbols.side_colour(g.get("side"))
 		var from: Vector2 = to * Vector2(g.at[0], g.at[-1])
 		for order in [g.get("order")] + (g.queue if g.get("queue") is Array else []):
-			var at = order.get("at") if order is Dictionary else null
+			var at = order.get("to", order.get("at")) if order is Dictionary else null
 			if at is String:
 				at = _shown.get("places", {}).get(at, {}).get("at")
 			if not at is Array or at.size() < 2:
@@ -294,6 +294,12 @@ func _draw_orders(on: Control) -> void:
 				on.draw_line(from, there, Color(colour, 0.85), 2.4, true)
 				_symbols.head(on, there, from.direction_to(there), colour, 13.0)
 			from = there
+		# Where the AI of its side sends it. Thinner, because it isn't an order of the host's.
+		if g.get("aim") is Array and g.aim.size() == 2:
+			var there: Vector2 = to * Vector2(g.aim[0], g.aim[1])
+			if from.distance_to(there) > 14.0:
+				on.draw_dashed_line(from, there, Color(colour, 0.7), 1.6, 7.0, true, true)
+				_symbols.head(on, there, from.direction_to(there), colour, 10.0)
 
 
 # What is in the hand, the frame being pulled, and where the camera of the 3D battle looks.

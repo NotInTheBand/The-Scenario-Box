@@ -413,7 +413,10 @@ func _numbered(n: String, e: Dictionary, says: String) -> String:
 			if other != n and _numbers[other][0] == same:
 				most = maxi(most, _numbers[other][1])
 		_numbers[n] = [same, most + 1]
-	return says if _numbers[n][1] == 1 else "%s %d" % [says, _numbers[n][1]]
+	if _numbers[n][1] == 1:
+		return says
+	# "Rifle squad and 3 more 2" and "Alpha 1 2" would be riddles.
+	return ("%s (%d)" if " and " in says or says.right(1).is_valid_int() else "%s %d") % [says, _numbers[n][1]]
 
 
 # --- Place, copy -------------------------------------------------------------------------------
@@ -550,7 +553,7 @@ func take_over(who: Array) -> Array:
 		var there: Array = ([men, cars] if ride else [cars]).filter(func(n): return not field.able(_of(n)).is_empty())
 		battle.engine().live_forget(cars)
 		mode.story.do(there.map(func(n): return {"order": n, "do": "stop"}) + there.map(func(n): return {"owner": n, "to": to}))
-		out.append([there, left, _afterwards.get(men, [])])
+		out.append([there, left, _afterwards.get(men, []), {"cars": cars, "there": there, "left": left.size(), "to": to}])
 		_afterwards.erase(men)
 	return out
 
@@ -562,8 +565,13 @@ static func _first(list: Array, what: Callable, good: Callable) -> String:
 	return ""
 
 
-## Whether this group sits in vehicles that bring it in, or is just getting out.
+## For the others: whether this group is still on its way in.
 func rides_in(n: String) -> bool:
+	return _still_rides(n)
+
+
+# Whether this group sits in vehicles that bring it in, or is just getting out.
+func _still_rides(n: String) -> bool:
 	if not _rides.values().any(func(x): return x[0] == n):
 		return false
 	return battle.engine().live_under_way().any(func(x): return x[0].slice(x[1]).any(func(step): return step.get("owner") == n))
@@ -593,7 +601,7 @@ func told_for_later(n: String) -> Array:
 ## action is about something else.
 func after_the_ride(a: Dictionary):
 	var by := _by_group(a.who)
-	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not rides_in(n)):
+	if _rides.is_empty() or by.is_empty() or by.keys().any(func(n): return not _is_whole(n, by[n]) or not _still_rides(n)):
 		return null
 	var undo := []
 	if a.a == "clear_queue":
@@ -630,7 +638,7 @@ func after_the_ride(a: Dictionary):
 
 func tick() -> void:
 	for n in _afterwards.keys():
-		if not rides_in(n):
+		if not _still_rides(n):
 			var all: Array = _afterwards[n]
 			_afterwards.erase(n)
 			# The first one at once: they are out, and whoever leads them now wouldn't wait for it.

@@ -10,6 +10,7 @@ const INSIDE := Color(0.075, 0.085, 0.1, 0.85)      # a shade lighter than the p
 const AROUND := [15, 30, 60, 120]            # metres
 const TIMES := ["0:05", "0:15", "0:30", "1:00", "2:00", "5:00", "10:00"]
 const AGAIN := [null, "0:10", "0:30", "1:00", "3:00"]
+const HOW_MANY := [null, 2, 3, 5, 10]
 const NUMBERS := [1, 2, 3, 5, 10, 20, 50]
 ## The usual conditions and steps (WHENS and THENS in quick.gd), as they stand on the screen.
 const WHEN_GROUPS := {"units": ["sees", "shot_at", "half", "gone", "arrived", "low_ammo"], "else": ["enters", "later", "dead", "called", "done"]}
@@ -313,7 +314,7 @@ func _submit() -> void:
 		return
 	_close_blank()
 	_waits = true
-	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing, _led())})
+	said.emit({"m": "act", "action": quick.action(draft, kit.picture.get("groups", {}), editing, _led(), float(kit.picture.get("time", 0.0)))})
 
 
 func _led() -> Array:
@@ -436,6 +437,10 @@ func _build_draft() -> void:
 		often.add_child(kit.choice(AGAIN.map(func(t) -> Array: return [t, look.say("eye.trigger.once") if t == null else look.say("eye.trigger.again", {"time": t})]), draft.again, func(t) -> void:
 			draft.again = t
 			fill(kit.picture)))
+		if draft.again != null:
+			often.add_child(kit.choice(HOW_MANY.map(func(n) -> Array: return [n, look.say("eye.trigger.most.any") if n == null else look.say("eye.trigger.most", {"count": n})]), draft.get("most"), func(n) -> void:
+				draft["most"] = n
+				fill(kit.picture)))
 		if draft.again != null and draft.do.any(func(step: Dictionary) -> bool: return step.has("bring") or step.has("send")):
 			often.add_child(look.paragraph(look.say("eye.trigger.again_units"), 3, 13, look.FAINT))
 		if quick.leads_players(draft, kit.picture.get("groups", {}), _led()):
@@ -1001,8 +1006,11 @@ func _refresh() -> void:
 		var text: String = look.say("eye.trigger.state." + state)
 		if state == "running" and float(e.get("left", 0.0)) > 0.0:
 			text = look.say("eye.trigger.state.running_left", {"time": look.clock(e.left)})
-		elif int(e.get("runs", 0)) > 0 and state in ["waiting", "resting"]:
-			text = look.say("eye.trigger.state.ran", {"state": text, "count": int(e.runs)})
+		elif state in ["waiting", "resting"]:
+			if float(e.get("left", 0.0)) > 0.0:
+				text = look.say("eye.trigger.state.waiting_left", {"time": look.clock(e.left)})
+			if int(e.get("runs", 0)) > 0:
+				text = look.say("eye.trigger.state.ran" if not e.has("most") else "eye.trigger.state.ran_of", {"state": text, "count": int(e.runs), "most": int(e.get("most", 0))})
 		var tone: Color = {"running": look.GOOD, "waiting": look.ACCENT, "resting": look.ACCENT, "off": look.WARN}.get(state, look.FAINT)
 		_live[n].state.text = "%s  ·  %s" % [text, look.plain(e.get("when" if _is_timer(e) else "then", ""), 120)]
 		_live[n].state.add_theme_color_override("font_color", tone)

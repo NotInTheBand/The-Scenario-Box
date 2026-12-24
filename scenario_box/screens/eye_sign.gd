@@ -140,7 +140,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		line.add_child(look.label(look.say("eye_sign.on_key" if _agreed else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
 		# Wider with large text, so that what is said meanwhile still has room below it.
-		pane.custom_minimum_size.x = 560 * (1.0 + (look.big - 1.0) * 0.6)
+		pane.custom_minimum_size.x = 560 * look.big
 		var all: VBoxContainer = look.column()
 		pane.add_child(all)
 		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))
@@ -149,13 +149,19 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"asked":
 				all.add_child(look.paragraph(look.say("eye_sign.ask_more" if eye.get("more", false) else "eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
-				# What they would add comes first. The rest is there for those who have only just come.
-				var parts: Array = eye.on.filter(func(p): return p == "commander") + eye.on.filter(func(p): return p != "commander")
-				room.list(look, all, parts if eye.get("more", false) else eye.on)
-				all.add_child(look.gap(6))
-				all.add_child(room.plays(look, eye, host))
-				all.add_child(look.gap(6))
-				all.add_child(look.paragraph(look.say("eye_sign.silence_more" if eye.get("more", false) else "eye_sign.silence"), 6, 13, look.FAINT))
+				var about := _what_scrolls(pane, all)
+				if eye.get("more", false):
+					# In full only what they would add, or the buttons end up below the window. The rest is there for those who
+					# have only just come.
+					room.list(look, about, ["commander"])
+					about.add_child(look.gap(4))
+					about.add_child(look.paragraph(look.say("eye_sign.as_before", {"host": host, "parts": ", ".join(eye.on.filter(func(p): return p != "commander").map(func(p): return look.say("together.eye.part." + p)))}), 6, 14, look.SOFT))
+				else:
+					room.list(look, about, eye.on)
+				about.add_child(look.gap(6))
+				about.add_child(room.plays(look, eye, host))
+				about.add_child(look.gap(6))
+				about.add_child(look.paragraph(look.say("eye_sign.silence_more" if eye.get("more", false) else "eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
 				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
@@ -176,6 +182,24 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 	pane.resized.connect(func() -> void:
 		if _box == pane:
 			high = pane.size.y + 10.0)
+
+
+# With large text all of it can be higher than the window. Then this part scrolls, so that the answers are always there.
+func _what_scrolls(pane: Control, into: Control) -> VBoxContainer:
+	var frame: ScrollContainer = look.scroll()
+	into.add_child(frame)
+	var inside: VBoxContainer = look.column()
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_child(inside)
+	var fit := func() -> void:
+		var others := pane.get_combined_minimum_size().y - frame.custom_minimum_size.y
+		var most: float = pane.get_viewport_rect().size.y - TOP - look.px(70) - others          # a message may come below it
+		frame.custom_minimum_size.y = minf(inside.get_combined_minimum_size().y, maxf(most, look.px(60)))
+		pane.reset_size()
+	inside.minimum_size_changed.connect(fit)
+	inside.resized.connect(fit)
+	pane.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+	return inside
 
 
 func _answers(into: Control, answers: Array) -> void:

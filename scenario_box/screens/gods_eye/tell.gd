@@ -69,7 +69,7 @@ func fill(picture: Dictionary) -> void:
 	var goals: Dictionary = picture.get("goals", {}) if picture.get("goals") is Dictionary else {}
 	var plain := {}
 	for g in goals:
-		plain[g] = [goals[g].get("text", g), goals[g].get("state", "")]
+		plain[g] = [goals[g].get("text", g), goals[g].get("state", ""), goals[g].get("ends", {})]
 	var held: Array = hand.held.get("steps", []) if hand.held.get("a") == "do" else []
 	var now := [picture.get("sides", {}).keys(), picture.get("seats", {}), plain, held, picture.get("rights", {}), picture.get("off", {})]
 	if now == _built:
@@ -169,15 +169,16 @@ func _fill_goals(goals: Dictionary) -> void:
 		if state in ["done", "failed"]:
 			row.add_child(look.label(look.say("eye.goal." + state), 13, look.GOOD if state == "done" else look.WARN))
 			continue
-		for step in (["finish", "fail"] if state == "open" else ["start"]):
+		for step: String in (["finish", "fail"] if state == "open" else ["start"]):
 			var b: Button = kit.button(look.say("eye.goal." + step), look.say("eye.goal.%s.tip" % step))
 			b.set_meta("id", "%s.%s" % [step, g])
+			var ends := str(goals[g][2].get(step, "")) if goals[g].size() > 2 else ""
 			var go := func() -> void: hand.act({"a": "do", "steps": [{step: g}]})
 			b.pressed.connect(func() -> void:
 				if step == "start":
 					go.call()
 				else:
-					kit.sure(b, look.say("eye.sure"), go))
+					kit.sure(b, look.say("eye.goal.ends." + ends if ends != "" else "eye.sure"), go))
 			row.add_child(b)
 	if can_add:
 		_add_goal_line(written, writing)

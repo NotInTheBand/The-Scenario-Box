@@ -31,6 +31,8 @@ var _to_lend := []
 var _still := []
 var _clock := 0.0
 var _look := 0.0
+var _sprung := {}   # group that lay in wait and has opened fire -> until when the host doesn't hear of it again
+var _look_at_ambushes := 0.0
 var _fell := {}     # group of the host's side -> {known, quiet}: how many had fallen when the host last heard of it
 var _watch := 0.0
 var _turn := 0       # which group of the AI gets its aim looked at next
@@ -49,6 +51,8 @@ func begin() -> void:
 	_side = {}
 	_by_hand = {}
 	_fell = {}
+	_sprung = {}
+	_look_at_ambushes = 0.0
 	_watch = 0.0
 	_taken = {}
 	_clock = 0.0
@@ -297,6 +301,7 @@ func _find_id(n: String) -> void:
 func tick(seconds: float) -> void:
 	_clock += seconds
 	_watch_over()
+	_watch_ambushes()
 	if _of.is_empty() and _ai.is_empty() and _side.is_empty():
 		return
 	_look -= seconds
@@ -307,6 +312,22 @@ func tick(seconds: float) -> void:
 	for n in _of.keys():
 		_go_on(n, passed)
 	_lead_sides()
+
+
+# Whoever lies in wait opens fire by themselves. The host reads it once, and again only if they had been quiet for a while.
+func _watch_ambushes() -> void:
+	if _clock < _look_at_ambushes or not mode.is_inside():
+		return
+	_look_at_ambushes = _clock + LOOK
+	var now: Dictionary = mode.battle.ambushes()
+	for n in now:
+		if now[n]:
+			if _clock >= _sprung.get(n, -INF):
+				mode.told.emit({"m": "note", "who": [n], "text": "\"%s\" has opened fire from where it lay in wait" % _title(n)})
+			_sprung[n] = _clock + QUIET
+	for n in _sprung.keys():
+		if not now.has(n):
+			_sprung.erase(n)
 
 
 # The host's own team fights on while they are up here. One line when a group of it loses men, so that nobody dies unnoticed.
@@ -761,8 +782,8 @@ func about(n: String) -> Dictionary:
 		order = {"do": "arrive"}
 	var ai_by: String = "" if now.owner != "ai" else "side" if _ai.has(n) else "host" if _by_hand.has(n) else ""
 	return {"owner": now.owner, "seat": mode.battle.seat_of(n), "players": _may_players(n, now) and _is_led_by_people(_side_of(n)), "order": _with_spot(order),
-		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else "On the way in. Hold Shift to say what they do afterwards",
-		"aim": _ai[n].at.duplicate() if ai_by == "side" else []}
+		"queue": (mine.get("queue", []) + (mode.units.told_for_later(n).map(_order_in) if mode.units != null else [])).map(_with_spot), "ai_by": ai_by, "why": _why(n, now, mine, ai_by) if not rides else mode.units.about_the_ride(n) + ". Hold Shift to order what comes afterwards",
+		"aim": _ai[n].at.duplicate() if ai_by == "side" else [], "sprung": mode.battle.has_sprung(n)}
 
 
 # Whether players may choose it: what the box says, or else whether it is theirs. A group on loan still is.
@@ -774,6 +795,11 @@ func _may_players(n: String, now: Dictionary) -> bool:
 
 func side(n: String) -> Dictionary:
 	return {"ai": _side.has(n), "aim": _side.get(n, "")}
+
+
+## Whether it still does what somebody told it from here, or waits for the next of it.
+func has_order(n: String) -> bool:
+	return _of.has(n)
 
 
 func is_ai(n: String) -> bool:
@@ -798,7 +824,10 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 	if now.owner == "player":
 		return "Waits for you, because players can't control it" if barred else "A player leads it"
 	if now.get("holds", {}).get("do") == "hold":
-		return "Lies in wait and holds its fire until an enemy is close" if now.holds.get("quiet") == true else "Is where it was told to stay"
+		if now.holds.get("quiet") != true:
+			return "Is where it was told to stay"
+		return "Has opened fire from where it lay in wait. Men in cover hide again once it's quiet" if mode.battle.has_sprung(n) \
+			else "Lies in wait and holds its fire until an enemy is close"
 	var ride: String = mode.units.about_the_ride(n) if mode.units != null and mode.units.has_method("about_the_ride") else ""
 	if ride != "":
 		return ride

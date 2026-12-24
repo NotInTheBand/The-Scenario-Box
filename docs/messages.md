@@ -194,7 +194,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. From the editor also `reader`: the open scenario, already checked, because it may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. `main.gd` adds `reader`: the pack as it was checked, so that nothing is read a second time. From the editor that is the open scenario, which may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
@@ -202,6 +202,8 @@ The engine has no part in these.
 | `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
 | `tips` | `on`: whether the player wants to see the lines about our mod manager ([manager.md](manager.md)) | | |
+| `check` | `pack`: check it now, after `check_not` | | |
+| `check_not` | `pack`: the player doesn't want to wait for its check. A start that waited for it is off | | |
 | `keep` | `pack`, `on`: a scenario that came from another player stays, or no longer | | The page is shown anew |
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |
 | `keep_work` | The host wants to keep what they changed in Gods Eye View as a scenario, offered on the closing screen | `kept` | `good`, and `text` in plain words: under which name, or why not |
@@ -228,7 +230,7 @@ While the game's own pause menu is open, the screens show a bar above it. `main.
 
 ## One battle, from start to end
 
-1. Screens `start` or `continue`. The game layer reads and checks the scenario, loads the map, places the groups.
+1. Screens `start` or `continue`. `main.gd` waits until the pack is checked and refuses a scenario with mistakes. The game layer loads the map and places the groups.
 2. It calls `setup`, tells the engine `placed` and the screens `ready`.
 3. Screens show the briefing, then `begin`.
 4. For each step of the battle: `hear` what happened, `tick`, then pass on `for_game` and `for_screens`.

@@ -7,7 +7,7 @@ How a maker turns a mission into a file, and how players add, update and remove 
 ## What a player does
 
 1. **Add a scenario** at the top of the Scenarios page, then choose the downloaded .zip, or drop one or more onto the game's window. A folder can be dropped as well. Nothing has to be unpacked and the game doesn't have to start again.
-2. The Box looks through all of it before it asks anything: name, maker, version, what is in it, and what has changed since the version that is here.
+2. The Box looks through all of it before it asks anything: name, maker, version, what is in it, and what has changed since the version that is here. A big one takes seconds. The game goes on meanwhile, and **Stop** gives it up.
 3. **Add** or **Update**. The page opens with that scenario chosen.
 
 Copying the unpacked folder into `mods` works as before. If a scenario lies there still packed, or one folder too deep, the page says so and offers to add it from there.
@@ -76,7 +76,7 @@ A version is numbers with dots: 0.9 comes before 0.10, 1.0 is the same as 1.0.0,
 - Only `.json`, `.ogg` and `.png` get in, besides `.txt`, `.md` and a licence. The same reader and checker look at it as at every other pack. Nothing goes through Godot's `load`.
 - Names and sizes are read before anything is unpacked. At most 2,000 files and 300 MB in a pack, 20 packs in one go. A file that unpacks to more than it said is damaged.
 - No links, no paths out of the folder, and no names that Windows treats in a special way.
-- Everything is unpacked into `adding/`, looked at there, and then moved in one step. If that fails, the old version comes back.
+- Everything is unpacked into `adding/`, looked at there on a processor core of its own (`format/check_job.gd`), and then moved in one step. If that fails, the old version comes back.
 - A new kind of file or a new limit needs a try in `dev/tests/share.gd`.
 
 `share/unzip.gd` reads .zip files itself, because Godot's own reader gives no sizes before it unpacks. Mod checks ask about a mod that unpacks data and also builds scripts from text, since that can hide a script. The Box does both, so **our mod manager asks a player about it once**. That is right, and the Box shouldn't be written so that the question goes away. The answer: what gets unpacked is only ever read as data.

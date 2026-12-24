@@ -150,6 +150,17 @@ func _pick() -> void:
 	await _key(KEY_DOWN)
 	_check("and one for several doesn't", not _shows(words["together.one_role"]))
 	await _shot("4-pick")
+	# More packs are checked while this is open.
+	var more := _entries()
+	more.insert(0, {"pack": "c", "scenario": "", "title": "Thirty Years", "about": "", "group": "Thirty Years", "problems": ["not yet"], "checking": "now"})
+	screens.renew_together(more.duplicate())
+	await _wait(0.1)
+	_check("one that is still being checked isn't called broken", _shows(words["together.still_one"]) and _shows(words["together.cant_one"]) and _button("row2") == null)
+	await _shot("4b-pick-checking")
+	more[0] = {"pack": "c", "scenario": "one", "title": "The First Winter", "about": "", "group": "Thirty Years", "seats": 2, "problems": []}
+	screens.renew_together(more.duplicate())
+	await _wait(0.1)
+	_check("then it is there, and what was picked stays picked", _button("row2") != null and not _shows(words["together.still_one"]) and _shows("The First Winter") and screens._together._picked == 2)
 	said.clear()
 	_press_on("together.open_now")
 	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone", "eye": false}])
@@ -318,6 +329,13 @@ func _guest() -> void:
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("8-guest-ready")
 	v = v.duplicate(true)
+	v.question = {"state": "checking", "why": "", "title": "The last truck", "version": "1.4", "host": "Mira", "data": 48000, "media": 6400000, "have": "", "needs": []}
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	said.clear()
+	_press_on("together.get_not")
+	_check("nobody has to wait for the check", _shows(words["together.question.checking"]) and said == [{"m": "get_not"}])
+	await _shot("7b-checking")
 	v.question = {"state": "missing", "why": "", "title": "The last truck", "version": "", "host": "Mira", "data": 0, "media": 0, "have": "", "needs": []}
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("9-guest-by-hand")

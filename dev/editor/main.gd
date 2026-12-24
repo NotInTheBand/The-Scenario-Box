@@ -216,6 +216,10 @@ func push(text: String) -> bool:
 		if above is ScrollContainer:
 			above.ensure_control_visible(found)
 			await _wait(0.05)
+			# And a bit more, because a bar can lie over the lower edge.
+			if is_instance_valid(found) and found.get_global_rect().end.y > above.get_global_rect().end.y - 60.0:
+				above.scroll_vertical += 60
+				await _wait(0.05)
 		if not is_instance_valid(found):
 			found = button(text)
 			if found == null:

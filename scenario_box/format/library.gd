@@ -15,7 +15,8 @@ var _campaign: RefCounted
 
 
 ## `folders`: where packs may be, with the name of the mod: [{"folder", "name"}]. For a pack that came from
-## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. `installed`: ids of the mods that run.
+## another player also "absent", its voices and pictures, which may be missing, "title", and "received" for the page. For one that the
+## player added in the game "added" ({"before"}, see share/shelf.gd). `installed`: ids of the mods that run.
 func entries(folders: Array, installed: Array) -> Array:
 	_read_progress()
 	var out := []
@@ -130,19 +131,23 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	checker.setup(reader, load_part)
 	checker.check()
 	# A mistake in one scenario doesn't stop the others. One outside of them stops the whole pack.
-	var needs := _needs(place.folder)
+	var needs: Array = _shelf().card(place.folder).needs
+	var newer: String = load_part.call("share/versions.gd").newer_box(reader)
 	var lacks := needs.filter(func(id): return not id in installed)
 	var out := []
 	var broken: Array = reader.found.filter(func(f): return f.level == "error").map(func(f): return checker.scenario_of(f.file))
 	for n in reader.scenarios:
 		var s: Dictionary = reader.scenarios[n]
 		var problems: Array = checker.stops(n).map(_told)
+		if newer != "" and not problems.is_empty():
+			problems = [_too_old(newer)]
 		for id in lacks:
-			problems.append("It needs the mod \"%s\", which isn't there or is off." % id)
+			problems.append("It needs the mod \"%s\", which isn't there or is off.%s" % [id, _page_of(reader, id)])
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
 		out.append(_entry(place, n, s, reader, problems, needs))
 		out.back()["lacks"] = lacks
+		out.back()["page"] = page_number(reader, id_of(place.folder))
 	var stands: Dictionary = campaign().where(id_of(place.folder), reader)
 	for n in stands:
 		for e in out:
@@ -164,8 +169,7 @@ static func _told(f: Dictionary) -> String:
 
 func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
-	if place.has("received"):
-		e["received"] = place.received
+	_where_from(e, place)
 	for kind in ["mine", "ours"]:
 		if place.get(kind, false):
 			e[kind] = true
@@ -188,9 +192,43 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:
 	var e := {"pack": place.folder, "scenario": scenario, "title": scenario if scenario != "" else place.get("title", place.name), "about": "", "group": place.name, "mods": [],
 		"problems": found.map(_told)}
-	if place.has("received"):
-		e["received"] = place.received
+	_where_from(e, place)
 	return e
+
+
+# Which version it is and by whom, and what can be done with it on the page.
+func _where_from(e: Dictionary, place: Dictionary) -> void:
+	for kind in ["received", "added"]:
+		if place.has(kind):
+			e[kind] = place[kind]
+	if not place.get("ours", false):
+		var card: Dictionary = _shelf().card(place.folder)
+		e["version"] = card.version
+		e["by"] = card.author
+
+
+func _shelf() -> GDScript:
+	return load_part.call("share/shelf.gd")
+
+
+func _too_old(newer: String) -> String:
+	return "It was made with The Scenario Box %s, and you have %s. Get the newest one, then it can be played." % [newer, words_list.get("box_version", "?")]
+
+
+## The number of a mod's page on Nexus Mods, as the maker of the pack wrote it down. 0 if they didn't.
+static func page_number(reader, id: String) -> int:
+	var pages = reader.pack.get("pages")
+	var n = pages.get(id) if pages is Dictionary else null
+	return int(n) if n is float and n == floorf(n) and n >= 1 and n <= 9999999 else 0
+
+
+func _page_of(reader, id: String) -> String:
+	var n := page_number(reader, id)
+	return " Its page: %s" % address(n) if n > 0 else ""
+
+
+static func address(page: int) -> String:
+	return "nexusmods.com/defilade/mods/%d" % page
 
 
 ## A pack is known by the name of its folder, which is the id of its mod.
@@ -242,14 +280,6 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 	for n in s.get("endings", {}):
 		out.append({"title": reader.words(s.endings[n].get("title", n)), "seen": n in seen})
 	return out
-
-
-# Other mods it builds on, from its mod.json.
-func _needs(folder: String) -> Array:
-	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json"))) if FileAccess.file_exists(folder.path_join("mod.json")) else null
-	if not mod is Dictionary or not mod.get("depends") is Array:
-		return []
-	return mod.depends.filter(func(x): return x is String and x != "scenario_box")
 
 
 func _speak(reader) -> bool:

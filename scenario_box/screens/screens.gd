@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "tips", "manager", "testing", "add"]
 
 var look: RefCounted
 ## The lines about our mod manager, and the sheet behind them.
@@ -31,6 +31,7 @@ var _skip_briefing := false   # who starts over has just read it
 var _sheet: CanvasLayer
 var _together: CanvasLayer
 var _manager: CanvasLayer
+var _add: CanvasLayer         # the sheet for adding a scenario
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _entries := []
@@ -107,6 +108,9 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.together.connect(func() -> void: said.emit({m = "together"}))
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
+		_page.add.connect(func() -> void: said.emit({m = "add_ask"}))
+		_page.remove.connect(func(pack: String) -> void: said.emit({m = "remove_pack", pack = pack}))
+		_page.go_back.connect(func(pack: String) -> void: said.emit({m = "go_back", pack = pack}))
 		_page.delete.connect(func(pack: String) -> void: said.emit({m = "delete", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "start", pack = pack, scenario = scenario}))
@@ -117,8 +121,46 @@ func show_page(entries: Array, blocked := "") -> void:
 	_page.fill()
 
 
+## One line at the top of the page, with a button that does something about it. See `notice` in page.gd.
+func tell_page(notice: Dictionary) -> void:
+	if _page != null:
+		_page.show_notice(notice)
+
+
+## The sheet for adding a scenario (add.gd). `found` is what was in the files, or {} to ask for some.
+func show_add(waiting: Array, found := {}) -> void:
+	if _page == null:
+		return
+	close_manager()
+	if _add == null:
+		_add = _scripts.add.new()
+		_add.look = look
+		_add.waiting = waiting
+		_add._found = found
+		_add.look_at.connect(func(paths: Array) -> void: said.emit({m = "add_look", paths = paths}))
+		_add.add.connect(func(chosen: Array) -> void: said.emit({m = "add", chosen = chosen}))
+		_add.closed.connect(func() -> void:
+			close_add()
+			if _page != null:
+				_page.take_focus())
+		add_child(_add)
+	if not found.is_empty():
+		_add.tell(found)
+
+
+func add_failed() -> void:
+	if _add != null:
+		_add.failed()
+
+
+func close_add() -> void:
+	_remove(_add)
+	_add = null
+
+
 func close_page() -> void:
 	close_manager()
+	close_add()
 	if _page != null and not _page._chosen_name.is_empty():
 		_last = _page._chosen_name
 	_remove(_page)
@@ -140,7 +182,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _sheet == null and _manager == null
+	return _page != null and _sheet == null and _manager == null and _add == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of

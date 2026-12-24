@@ -1439,6 +1439,56 @@ func _first_steps() -> void:
 	await t.push(say("share.folder"))
 	ok("sharing copies the way to the folder", w._toast_text.text == say("share.copied")
 		and (DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get().replace("\\", "/") == ProjectSettings.globalize_path(w.files.folder)))
+	await _share()
+
+
+## "Share it": the questions, the file, and a second version of it.
+func _share() -> void:
+	var id: String = w.files.folder.get_file()
+	edits.set_part(["about"], "Hold the ford until help comes.")
+	await t._wait(0.2)
+	await t.push(say("share.open"))
+	await t._wait(0.2)
+	ok("what wasn't saved is saved first", w.is_saved() and w._sheet != null)
+	await t.shot("share-1")
+	var share: RefCounted = w.share
+	await t.key(KEY_ENTER)
+	ok("without a maker it isn't made", share._warn.visible and not DirAccess.dir_exists_absolute(share.folder()))
+	await t.write("Ann")
+	share._fields.version.text = "soon"
+	await t.push(say("share.make"))
+	ok("a version is numbers", share._warn.text == say("share.why.version"))
+	share._fields.version.text = "0.1"
+	await t.push(say("share.make"))
+	await t._wait(0.1)
+	await t.shot("share-2")
+	var zip: String = share.folder().path_join(id + "-0.1.zip")
+	ok("the file is there, and the text for its page beside it", FileAccess.file_exists(zip) and FileAccess.get_file_as_string(zip.get_basename() + "-page.txt").contains("Hold the ford until help comes."))
+	await t.push(say("share.copy_path"))
+	ok("its path is copied", w._toast_text.text == say("share.copied"))
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("the pack says which Box it was made with", pack.has("needs_box") == (share.box_version != ""))
+	w._drop_sheet()
+	edits.set_part(["about"], "Hold the ford.")
+	w.share_it()
+	await t._wait(0.2)
+	ok("after a change the next number is there already, and the maker's name", share._fields.version.text == "0.2" and share._fields.author.text == "Ann" and share._fields.has("news"))
+	await t.shot("share-3")
+	share._fields.version.text = "0.1"
+	share._take()
+	ok("the old number isn't taken again", share._warn.visible and share._warn.text.contains("0.2"))
+	share._fields.version.text = "0.2"
+	share._fields.news.text = "Shorter."
+	share._take()
+	pack = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("what is new is in the file", FileAccess.file_exists(share.folder().path_join(id + "-0.2.zip")) and pack.changes == {"0.2": "Shorter."})
+	w._drop_sheet()
+	w.share_it()
+	await t._wait(0.1)
+	ok("without a change the number stays", share._fields.version.text == "0.2")
+	w._drop_sheet()
+	await t.key(KEY_S, true)
+	ok("saving still works afterwards", w.is_saved() and not w.files.is_changed_outside())
 
 
 ## The list of what comes next, followed from an empty mission to "Play it", and back from the battle.

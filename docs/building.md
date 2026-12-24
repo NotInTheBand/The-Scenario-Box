@@ -78,6 +78,8 @@ A try doesn't count as progress on the Scenarios page.
 
 ## 9. Share
 
-With nothing chosen on the mission side, **Share it** copies the path of the scenario's folder, to paste into the file manager. The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
+With nothing chosen on the mission side, **Share it** asks for name, maker, version and what is new, and makes one .zip with a text for Nexus Mods beside it. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
-**Still open:** making the zip is left to the maker, and author and description of the mod can only be written into the file.
+The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
+
+**Still open:** the maker has to make the page and its pictures themselves.

@@ -14,6 +14,9 @@ extends CanvasLayer
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   mine               the player made it, may be missing
+##   version, by        which version it is, and who made it. May be missing or ""
+##   page               the number of its page on Nexus Mods, 0 or missing if nobody knows
+##   added              {before}: the player added it here, so it can be removed here. `before`: the version it replaced, or ""
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
 signal play(pack: String, scenario: String)
@@ -25,6 +28,11 @@ signal together
 ## Only for what came from another player.
 signal keep(pack: String, yes: bool)
 signal delete(pack: String)
+## Add one from a file.
+signal add
+## Only for what was added that way.
+signal remove(pack: String)
+signal go_back(pack: String)
 ## What our mod manager adds.
 signal manager
 
@@ -38,7 +46,11 @@ var entries := []
 ## Shown instead of Play when nothing can be started at all, for example after an update of the game.
 var blocked := ""
 
+## What just happened, at the top of the page: {"text", "button", "does"}. `button` is a key and `does` what it is for, both may be missing.
+var notice := {}
+
 var _root: Control
+var _notice: HBoxContainer
 var _list: VBoxContainer
 var _tip: Control             # the line about our mod manager at the bottom
 var _detail: Control
@@ -71,7 +83,11 @@ func _ready() -> void:
 	all.offset_bottom = -34
 	_root.add_child(all)
 	all.add_child(look.label(look.say("page.title"), 36, look.INK, 700, 1))
-	all.add_child(look.gap(26))
+	all.add_child(look.gap(10))
+	_notice = look.row(16)
+	_notice.custom_minimum_size.y = 34
+	all.add_child(_notice)
+	show_notice(notice)
 	var middle: HBoxContainer = look.row(48)
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(middle)
@@ -111,6 +127,9 @@ func _ready() -> void:
 	var ours: Button = look.button(look.say("page.manager"))
 	ours.pressed.connect(func() -> void: manager.emit())
 	foot.add_child(ours)
+	var more: Button = look.button(look.say("page.add"))
+	more.pressed.connect(func() -> void: add.emit())
+	foot.add_child(more)
 	var others: Button = look.button(look.say("page.together"))
 	others.pressed.connect(func() -> void: together.emit())
 	foot.add_child(others)
@@ -118,6 +137,24 @@ func _ready() -> void:
 	own.pressed.connect(func() -> void: build.emit())
 	foot.add_child(own)
 	fill()
+
+
+func show_notice(what: Dictionary) -> void:
+	notice = what
+	if _notice == null:
+		return
+	for child in _notice.get_children():
+		_notice.remove_child(child)
+		child.queue_free()
+	if what.is_empty():
+		return
+	var text: Label = look.label(what.text, 15, look.INK, 520)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_notice.add_child(text)
+	if what.has("button"):
+		var does: Button = look.button(what.button)
+		does.pressed.connect(what.does)
+		_notice.add_child(does)
 
 
 ## Shows `entries` anew and keeps the chosen one. If it is gone, its neighbour, and at first the one played last if it
@@ -410,6 +447,8 @@ func _sheet(entry: Dictionary) -> Control:
 	halves.add_child(story)
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
 	story.add_child(look.label(look.facts(entry), 14, look.GOLD, 520))
+	if entry.get("version", "") != "" or entry.get("by", "") != "":
+		story.add_child(_version_line(entry))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
 
@@ -439,6 +478,11 @@ func _sheet(entry: Dictionary) -> Control:
 		var received: HBoxContainer = look.row(12)
 		under.add_child(received)
 		_add_received(received, entry)
+
+	if entry.get("added") is Dictionary:
+		var own: HBoxContainer = look.row(12)
+		under.add_child(own)
+		_add_removing(own, entry)
 
 	if not (entry.get("lacks", []) as Array).is_empty():
 		under.add_child(tips.line("needs"))
@@ -496,23 +540,58 @@ func _add_received(into: HBoxContainer, entry: Dictionary) -> void:
 		"received.delete", func() -> void: _ask_delete(into, entry))
 
 
+# "Version 1.1 by Ann", and where its page is.
+func _version_line(entry: Dictionary) -> Control:
+	var by: String = look.plain(entry.get("by", ""), 60)
+	var version: String = look.plain(entry.get("version", ""), 24)
+	var line: HBoxContainer = look.row(12)
+	line.add_child(look.label(look.say("version.by" if by != "" and version != "" else "version.only" if version != "" else "version.only_by", {version = version, name = by}), 14, look.FAINT, 480))
+	if int(entry.get("page", 0)) > 0:
+		var copy := Button.new()
+		copy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		copy.flat = true
+		copy.text = look.say("version.copy")
+		copy.add_theme_font_override("font", look.font(520))
+		copy.add_theme_font_size_override("font_size", 14)
+		copy.add_theme_color_override("font_color", look.SOFT)
+		copy.set_meta("id", "version.copy")
+		copy.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set("https://www.nexusmods.com/defilade/mods/%d" % int(entry.page))
+			copy.text = look.say("version.copied"))
+		line.add_child(copy)
+	return line
+
+
+func _add_removing(into: HBoxContainer, entry: Dictionary) -> void:
+	var before: String = look.plain(entry.added.get("before", ""), 24)
+	_fill_received(into, look.say("added.here"), "added.back" if before != "" else "", func() -> void: go_back.emit(entry.pack),
+		"added.remove", func() -> void: _ask_remove(into, entry), {version = before})
+
+
+func _ask_remove(into: HBoxContainer, entry: Dictionary) -> void:
+	var all := entries.filter(func(e: Dictionary) -> bool: return e.pack == entry.pack).size()
+	_fill_received(into, look.say("added.sure" if all < 2 else "added.sure_all", {count = all}), "added.yes", func() -> void: remove.emit(entry.pack),
+		"received.no", func() -> void: _add_removing(into, entry)).grab_focus()
+
+
 # In the same place, so that nothing else moves. "No" lies where "Delete" was, so a double click does no harm.
 func _ask_delete(into: HBoxContainer, entry: Dictionary) -> void:
 	_fill_received(into, look.say("received.sure"), "received.yes", func() -> void: delete.emit(entry.pack),
 		"received.no", func() -> void: _add_received(into, entry)).grab_focus()
 
 
-# Gives the second button.
-func _fill_received(into: HBoxContainer, words: String, one: String, does_one: Callable, two: String, does_two: Callable) -> Button:
+# Gives the second button. Without a key there is no first one.
+func _fill_received(into: HBoxContainer, words: String, one: String, does_one: Callable, two: String, does_two: Callable, values := {}) -> Button:
 	for child in into.get_children():
 		into.remove_child(child)
 		child.queue_free()
 	var text: Label = look.paragraph(words, 2, 14, look.SOFT)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	into.add_child(text)
-	var first: Button = look.button(look.say(one))
-	first.pressed.connect(does_one)
-	into.add_child(first)
+	if one != "":
+		var first: Button = look.button(look.say(one, values))
+		first.pressed.connect(does_one)
+		into.add_child(first)
 	var second: Button = look.button(look.say(two))
 	second.pressed.connect(does_two)
 	into.add_child(second)
@@ -524,6 +603,11 @@ func _show_empty() -> void:
 	_list.add_child(look.label(look.say("page.empty"), 19, look.INK, 560))
 	_list.add_child(look.gap(6))
 	_list.add_child(look.paragraph(look.say("page.empty_help"), 6, 15, look.SOFT))
+	_list.add_child(look.gap(14))
+	var more: Button = look.button(look.say("page.add"), true)
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	more.pressed.connect(func() -> void: add.emit())
+	_list.add_child(more)
 	_list.add_child(look.gap(14))
 	_list.add_child(tips.line("empty", true))
 	tips.rest(_tip, true)
@@ -543,8 +627,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The sheet about the manager lies over the page and has the keys.
-	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null:
+	# The sheets about the manager and for adding lie over the page and have the keys.
+	if not visible or not event is InputEventKey or not event.pressed or get_parent().get("_manager") != null or get_parent().get("_add") != null:
 		return
 	var used := true
 	if _search.has_focus():

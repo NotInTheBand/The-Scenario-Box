@@ -35,7 +35,7 @@ Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
-- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. `rename` is the only one that writes: it changes a name in a scenario and its dry runs. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
+- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. Two of them write: `rename` changes a name in a scenario and its dry runs, `pack` makes the .zip for others. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
 - `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `two_sides` the one with players on both sides, `roles` the one for roles and what is picked inside of them.
 
 ```
@@ -152,6 +152,15 @@ What to know before changing them:
 - What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
+
+## Sharing as a file
+
+- `docs/sharing.md` has what players and makers see, the folders, versions and limits. Keep it true. `share/shelf.gd` is the only file that changes `added`, `replaced` and `adding`, and it never touches the mods folder.
+- `throw_away` in `store.gd` deletes for both. The shelf hands it its own three folders, and it still refuses everything else and never follows a link.
+- `box_version` in the words list comes from `main.gd` or `box.gd`, not from the reader. A test that needs it sets it.
+- Our manager's check asks about the Box, because it unpacks files and compiles scripts from text. That is true, so don't write `unzip.gd` in a way that hides it. Every other question is a mistake of ours: look with the manager's `check_mods` example after a change.
+- A pack's progress is kept by its id, and lobbies compare the bytes of its `.json` files. So packing changes neither.
+- After a change run `dev/tests/share.gd`.
 
 ## Playing together
 

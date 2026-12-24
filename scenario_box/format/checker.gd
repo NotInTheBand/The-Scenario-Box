@@ -1641,6 +1641,8 @@ func _step(at: String, step) -> void:
 			_say("error", at + ".seat", "Only \"player\" goes with \"seat\".")
 		elif value is String and step.seat is String and _part("groups").has(value) and _part("seats").has(step.seat) and not _is(_entry(_part("seats"), step.seat).get("side"), _entry(_part("groups"), value).get("side")):
 			_say("error", at + ".seat", "This seat is on another side.")
+	if word == "owner" and _is(step.get("lend"), true) and _is(step.get("to"), "player"):
+		_say("error", at + ".lend", "\"lend\" is for handing a player's group to somebody else.")
 	if word == "event" and value is String and step.get("on") is bool and step.on:
 		_seen["turned_on:" + value] = at
 

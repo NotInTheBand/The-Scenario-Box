@@ -27,7 +27,8 @@ class Battle:
 	var shown := []
 	var lacks := ""
 	func engine(): return story
-	func live_source() -> Array: return [reader, "bridge"]
+	var called := "bridge"
+	func live_source() -> Array: return [reader, called]
 	func is_adopted() -> bool: return false
 	func live_lacks(_data) -> String: return lacks
 	func live_parts(more: Dictionary) -> void: parts.append(more)
@@ -85,18 +86,21 @@ func part(path: String): return load(HOME + path)
 
 
 ## [the story, the battle], a second after the start
-func begun() -> Array:
+func begun(pack := PACK, scenario := "bridge", seconds := 1.0) -> Array:
 	var b := Battle.new()
+	b.called = scenario
 	b.reader = part("format/reader.gd").new()
 	b.reader.words_list = words
-	b.reader.open(PACK)
+	b.reader.open(pack)
 	var checker = part("format/checker.gd").new()
 	checker.setup(b.reader, part)
 	checker.check()
 	b.story = part("story/engine.gd").new()
-	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	if not checker.stops(scenario).is_empty():
+		return []
+	b.story.setup(b.reader.for_play(scenario), b, {"seats": {"assault": "player"} if pack == PACK else {}})
 	b.story.hear({"m": "placed", "missing": []})
-	b.run(1)
+	b.run(seconds)
 	var story = part("gods_eye/live_story.gd").new()
 	story.start(part, b, words)
 	return [story, b]
@@ -474,3 +478,38 @@ func test_a_save_with_changes() -> void:
 		again[1].story.load_state(all)
 		again[1].run(3)
 	check(refused > 60, "%d of 150 refused" % refused)
+
+
+## What the host presses in every mission that comes with the Box, for every kind of group in it.
+func test_ready_made_ones_everywhere() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var here := ProjectSettings.globalize_path("res://")
+	var strange := RegEx.create_from_string("eye[_ ][a-z]+[_ ][0-9]|new_|\\$|@|-?[0-9.]+, -?[0-9]")
+	for pack in ["scenario_box/examples", "scenario_box/starters", "test_scenarios", "dev/tests"].map(func(x): return here.path_join(x)).reduce(func(all, x): return all + ([x] if FileAccess.file_exists(x.path_join("pack.json")) else Array(DirAccess.get_directories_at(x)).map(func(d): return x.path_join(d))), []):
+		if not FileAccess.file_exists(pack.path_join("pack.json")):
+			continue
+		for file in DirAccess.get_files_at(pack.path_join("scenarios")):
+			var o := begun(pack, file.get_basename(), 0.05)
+			if o.is_empty():
+				continue
+			var s: Dictionary = o[0].scenario()
+			for g in s.get("groups", {}).keys().slice(0, 4):
+				var own: String = s.groups[g].side
+				var others: String = "east" if own == "west" else "west"
+				for id in quick.READY:
+					# Nobody fights here, so some missions are over at once.
+					if o[1].of("end").size() > 0:
+						o = begun(pack, file.get_basename(), 0.05)
+					var draft: Dictionary = quick.ready_one(id, {"who": [g] if quick.READY[id].needs == "who" else [], "own": own, "others": others, "players": "west", "at": null})
+					for spot in quick.missing(draft):
+						var at: PackedStringArray = spot.split(".")
+						(draft.when if at[0] == "when" else draft.do[int(at[1])])[at[-1]] = {"called": "Flare %s %s" % [g, id], "say": "Hi", "goal": "Go"}.get(at[-1], [20, 30, 15])
+					var did := act(o, quick.action(draft, {g: {"owner": "player"}}, "", ["west"]))
+					check(did.ok, "%s/%s, %s for %s: %s" % [pack.get_file(), file, id, g, did.get("why", "")])
+					if did.ok:
+						var e: Dictionary = o[0].events()[did.made[0]]
+						check(strange.search(e.when + ": " + e.then) == null, e.when + ": " + e.then)
+						check(act(o, {"a": "run", "event": did.made[0]}).ok, "set off")
+						o[1].run(0.5)
+						if o[1].of("end").is_empty():
+							check(act(o, did.undo[0]).ok, "%s/%s, %s for %s: taken back" % [pack.get_file(), file, id, g])

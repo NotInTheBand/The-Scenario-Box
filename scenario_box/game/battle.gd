@@ -1423,6 +1423,19 @@ func is_lent(n: String) -> bool:
 	return _groups.has(n) and _groups[n].lent
 
 
+## Every group that lies in wait -> whether it has opened fire.
+func ambushes() -> Dictionary:
+	var out := {}
+	for n in _groups:
+		if _groups[n].quiet:
+			out[n] = has_sprung(n)
+	return out
+
+
+func has_sprung(n: String) -> bool:
+	return _groups.has(n) and _groups[n].quiet and field.has_sprung(_units(n))
+
+
 ## The host gave a player's group to somebody else. The battle isn't lost over that when it was their last one.
 func still_theirs(n: String) -> void:
 	_engine.hear({"m": "lent", "group": n})

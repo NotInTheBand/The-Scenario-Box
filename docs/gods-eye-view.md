@@ -18,13 +18,14 @@ That's most of it. **F1** shows all keys.
 
 ## Good to know
 
-- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out.
+- **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
 - **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
-- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them.
+- **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them. A line tells you when they open fire.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
 - **Who leads a unit:** you see it when you click one. Players' orders always go before yours. If you don't want that, tick **Players can't control this**.
 - **When something should happen by itself**, open **Triggers** on the left. There are ready ones: shells on whoever comes to a place, a wave later, a message later. Choose a unit first, and you get others: an ambush, falling back in time, a call for help, or somebody who replaces them. Two or three clicks are enough. **Make your own** has everything else.
+- **An AI commander:** under **Who's here**, press **Let an AI program command ...** at a side. Claude, ChatGPT for the desktop or another AI program on your PC then leads it the way you describe, brings in reinforcements if you let it, and keeps the battle going. You read what it did and why, take back what you don't like, and your own orders always go first. It needs the Claude helper, a separate download whose README has the steps. With others, everybody has to agree to that first. Not tried in the real game yet.
 - **Tell the players something** under **Story**: as a big title, or by radio with the name of whoever speaks.
 - **Pause** stops the battle, but only while you play alone.
 - **What can't be taken back** says so first: shells, explosions, and whatever the battle has done since.
@@ -32,7 +33,7 @@ That's most of it. **F1** shows all keys.
 
 ## With two monitors
 
-Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. At first it also shows enemies whom your team doesn't see. Switch that off if you want to play fair.
+Press **Shift+F7**, or **Map window** at the top. The same battle opens as a flat map in a window of its own, best on the second monitor. You can use it while you're up there, or keep it open while you lead your team: units move on it, and you can place, order and set triggers from there. While you lead your team, it shows only those enemies whom your team sees, so that you can play fair. Press "Shows what your team sees" at the top of the window, and it shows everybody.
 
 ## With others
 

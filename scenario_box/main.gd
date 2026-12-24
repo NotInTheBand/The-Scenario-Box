@@ -276,6 +276,7 @@ func _add_eye() -> void:
 	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online() and (eye.skirmish == null or eye.skirmish.is_alone())
 	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
 	eye.settings = settings
+	eye.home = api.mod_dir
 	eye.api = api
 	eye.key = _eye_key
 	add_child(eye)
@@ -285,6 +286,8 @@ func _add_eye() -> void:
 		return
 	if eye.rights != null:
 		eye.rights.online = online
+	if eye.commander != null:
+		eye.commander.asked.connect(screens.eye_asked)
 	battle.above = eye.save
 	eye.log_line.connect(_note)
 	online.watch(eye)

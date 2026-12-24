@@ -60,7 +60,7 @@ class Units extends RefCounted:
 # Writes down what it hears.
 class Notes extends RefCounted:
 	var heard := []
-	func did(a: Dictionary, answer: Dictionary, _time: float) -> void:
+	func did(a: Dictionary, answer: Dictionary, _time: float, _by := "") -> void:
 		heard.append("%s%s %d" % [a.a, a.actions.size() if a.has("actions") else "", answer.get("made", []).size()])
 
 

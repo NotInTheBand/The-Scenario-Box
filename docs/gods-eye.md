@@ -25,6 +25,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
+| `assistant/commander.gd` | An AI program that commands for the host ([commander.md](commander.md)). Its steps come with a name in `by`, so they don't go into the host's Undo, and `attend` keeps the mode on while it works, whatever the screens show |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
@@ -58,6 +59,8 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
 - An order put down on a unit is about that unit (`near`): attack and search hunt an enemy, hold stays with a friend.
 - Where the two panels would leave no room between them, only one is open (`_arrange` in `desk.gd`): whoever is chosen, or the left one after a press on a tab.
+- Groups with the same name on one side get a number (`called` in `units.gd`). Use that name in every line for the host, or nobody knows which one is meant.
+- `unqueue` takes one waiting order out, counted from the end of the queue, because the first ones may begin while the host still points at them.
 - "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
@@ -150,7 +153,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - **The queue** is ours, not the engine's. The next order goes out when the engine says that the last one has arrived. One that fails is passed over and the host is told. A trigger's new order ends the queue. `patrol` without an end lets nothing follow it. `wait` works only in a queue.
 - **Another unit instead of a point:** `order` with `near` (a group) and `attack`, `search`, `hold` or `move`. It makes the place `eye_near_<group>` around that group, and the game layer follows places that move. `hold` is following somebody for good.
 - **Patrol** with a point or a place goes there and back to where they stand now, without end unless `rounds` says so.
-- **Lying in wait** is `hold` with `quiet`: once there, men hold their fire until an enemy is about 20 m away or shoots at them. Then their whole squad fires. `hold` without a place means where each group holds or stands, which is what the panel's button uses. `lie_in_wait` in `field.gd` sets it on the men, and `_rise` in `battle.gd` takes it back with every new order, so nobody goes on holding their fire by accident.
+- **Lying in wait** is `hold` with `quiet`: once there, men hold their fire until an enemy is about 20 m away or shoots at them. Then their whole squad fires. `hold` without a place means where each group holds or stands, which is what the panel's button uses. `lie_in_wait` in `field.gd` sets it on the men, and `_rise` in `battle.gd` takes it back with every new order, so nobody goes on holding their fire by accident. `ambushes` in `battle.gd` says who has opened fire, which the host reads once and the panel shows. As far as we read, men in cover hide again by themselves when it is quiet, and those in the open go on firing at whoever they see. So the button offers `Lie in wait` anew then.
 - **A trigger of the host borrows** a player's group: `{"owner": n, "to": "story", "lend": true}`. The player's next order takes it back, unless the box says no at that moment. So never open the box in a trigger for this.
 - **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
 - **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host is giving orders by hand or has given to somebody, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.

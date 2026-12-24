@@ -363,8 +363,9 @@ func _make_middle() -> Control:
 	field_view.map_data = desk.map_data
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field_view.things = func() -> Array:
-		var land: bool = desk.work == "map"
-		return desk.things().filter(func(thing: Array) -> bool: return desk.is_land(thing[1]) if land else thing[1] in ["places", "groups"])
+		if desk.work == "map" and not desk.is_land(desk.layer):
+			return []
+		return desk.things().filter(func(thing: Array) -> bool: return desk.is_land(thing[1]) if desk.work == "map" else thing[1] in ["places", "groups"])
 	field_view.names_of = func(id: String) -> String:
 		return "" if _ground_follows and id.begins_with("country.towns") else _name_on_map(id)       # that ground has them already
 	field_view.draw_arrows = func(on: Control) -> void:
@@ -472,10 +473,10 @@ func _make_middle() -> Control:
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
 	foot.add_child(parts.padded(row, 12, 3, 8))
-	_hint = look.label("", 13, look.SOFT)
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
+	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
 	row.add_child(_hint)
 	_where = look.label("", 13, look.FAINT)
 	_where.custom_minimum_size.x = 110
@@ -732,6 +733,12 @@ func _process(seconds: float) -> void:
 		_late_survey = null
 		_waiting_survey = false
 		_take_survey(survey)
+	if _look_first >= 0.0:
+		_look_first -= seconds
+		if not _waiting_survey or _look_first < 0.0:
+			_walk_there()
+	if _copying and hand.placing.is_empty():
+		_copy_is_done()
 	if _again.visible:
 		var over: Control = _land_note if _land_note.visible else _side_box
 		_again.position = Vector2(12, over.position.y + over.size.y + 8.0 if over.visible else 12.0)
@@ -1099,7 +1106,7 @@ func _fill_top() -> void:
 	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode in ["loading", "dry"]
-	_dry_button.disabled = not open or not mode in ["map", "dry"]
+	_dry_button.disabled = not open or mode == "loading"
 	_dry_button.set_pressed_no_signal(mode == "dry")
 
 
@@ -1775,7 +1782,7 @@ func _fill_pieces() -> void:
 		words.add_child(look.label(_say("pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
 		row.pressed.connect(func() -> void:
-			hand.hold_copy(read.piece)
+			_hold_copy(read.piece)
 			_show_hint())
 		_list.add_child(row)
 	if all.is_empty():
@@ -1984,7 +1991,7 @@ func _show_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map" and (not in_field() or desk.tool.layer == "" and desk.chosen.is_empty() and hand.placing.is_empty()):
+	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
 		key = "hint.walking_land" if in_field() else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
@@ -2330,8 +2337,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_H and not event.shift_pressed and mode != "loading" and not _mission_sheet.visible:
 		show_panels(not _panels.button_pressed)
 		return true
-	if mode == "loading" or _mission_sheet.visible or mode == "walking" and not in_field():
+	if mode == "loading" or _mission_sheet.visible:
 		return false
+	if mode == "walking" and not in_field() and not (event.keycode in [KEY_M, KEY_X, KEY_V, KEY_F] or event.keycode >= KEY_1 and event.keycode <= KEY_9):
+		return false            # the rest is the walk view's own, see _key in walk.gd
 	if mode == "walking" and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -2474,7 +2483,7 @@ func paste() -> void:
 		desk.choose(_held)
 		duplicate_chosen(hand.view.to_map(hand.pointer) if desk.pointer_inside and not _mission_sheet.visible else Vector2.INF)
 		return
-	if mode != "map":
+	if not mode in ["map", "walking"]:
 		toast(_say("copy.not_here"))
 		return
 	var read: Dictionary = desk.pieces.from_text((DisplayServer.clipboard_get() if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD) else _copied).left(1024 * 1024))
@@ -2482,8 +2491,29 @@ func paste() -> void:
 		var why: Array = read.get("found", [])
 		toast(_say("copy.nothing") if why.is_empty() else _say("copy.wrong", {"why": why[0].text}))
 		return
-	hand.hold_copy(read.piece)
+	_hold_copy(read.piece)
 	_show_hint()
+
+
+## The copy lies in our own hand, in the walk view as well, until it is placed or let go of.
+func _hold_copy(piece: Dictionary) -> void:
+	if mode == "walking" and not _copying:
+		desk.take_tool("", "")
+		_copying = true
+		_show_field()
+		_tell_tool()
+	hand.hold_copy(piece)
+
+
+func _copy_is_done() -> void:
+	_copying = false
+	_show_field()
+	_tell_tool()
+	_show_hint()
+	if mode == "walking":
+		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
+
+var _copying := false            # a copy is in the hand in the walk view
 
 
 ## With `to`, the middle of the copies comes to lie there, or else a little beside the first ones.
@@ -2992,6 +3022,13 @@ func dry_run(test := "") -> void:
 	if mode == "dry" and test == "":
 		leave_dry_run()
 		return
+	if mode == "walking" and desk.edits != null and _sheet == null:
+		# It is played on the flat map, so that comes first.
+		_let_go()
+		hand.stop()
+		_dry_next = true
+		said.emit({"m": "back"})
+		return
 	if desk.edits == null or not mode in ["map", "dry"] or _sheet != null or _picker != null or _empty != null:
 		_fill_top()
 		return
@@ -3105,6 +3142,22 @@ func _start_walk() -> void:
 	_again.visible = false
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
+	# What isn't drawn follows what is: after a new river, the map's own roads lie elsewhere. The lines on the ground have to be
+	# where the roads are, and the game can't look at a map while it shows one.
+	if _wait_survey >= 0.0 or _waiting_survey:
+		if _wait_survey >= 0.0:
+			_wait_survey = -1.0
+			ask_survey()
+		_look_first = LOOK_FIRST
+		return
+	_walk_there()
+
+
+const LOOK_FIRST := 5.0          # seconds that the walk waits for the newest look of the map
+var _look_first := -1.0
+
+func _walk_there() -> void:
+	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
 	if _looked.get("centre") == view.centre:
@@ -3129,6 +3182,7 @@ func build_again() -> void:
 
 
 var _again_next := false
+var _dry_next := false
 var _ground_follows := false     # the World Editor program shows drawn land at once
 var _land_shown := ""            # the drawn land that the walk view was built from
 
@@ -3169,7 +3223,7 @@ func _show_field() -> void:
 
 
 func in_field() -> bool:
-	return mode == "walking" and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer))
+	return mode == "walking" and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer) or _copying)
 
 
 func _field_input(event: InputEvent) -> bool:
@@ -3236,6 +3290,8 @@ func hear(message: Dictionary) -> void:
 			_play_next = ""
 			var again := _again_next
 			_again_next = false
+			var dry_now := _dry_next
+			_dry_next = false
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
@@ -3244,10 +3300,12 @@ func hear(message: Dictionary) -> void:
 				_walk_next = _walk_next and _sheet == null
 			elif again:
 				_start_walk.call_deferred()
+			elif dry_now:
+				dry_run()
 		"problem":
 			if _picker != null:
 				_picker.hear(message)
-			elif mode == "loading":
+			elif mode == "loading" and _look_first < 0.0:
 				_set_mode("map")
 				ask_people(_say("walk.failed"), str(message.get("text", "")), [[_say("close"), Callable()]])
 			elif mode == "walking":

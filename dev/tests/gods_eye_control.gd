@@ -55,6 +55,9 @@ class Battle extends Node:
 		lent[n] = on
 		if on: still_theirs(n)
 	func is_lent(n: String) -> bool: return lent.get(n, false)
+	var sprung := {}           # group that lies in wait -> whether it fires
+	func ambushes() -> Dictionary: return sprung.duplicate()
+	func has_sprung(n: String) -> bool: return sprung.get(n, false)
 	func still_theirs(n: String) -> void: e.hear({"m": "lent", "group": n})
 	func last_word(n: String) -> Dictionary: return words_of_players.get(n, {})
 	var men := {}
@@ -484,6 +487,31 @@ func test_lying_in_wait() -> void:
 	same([b.orders.c.get("quiet"), b.orders.c.get("place"), b.orders.told.get("place")], [true, "eye_near_told", "mill"], "each where it holds")
 	undo(got)
 	same([b.orders.c.get("place"), b.orders.c.get("quiet") == true], ["eye_near_told", false], "and back")
+
+
+func test_an_ambush_opens_fire() -> void:
+	mode.inside = true
+	b.sprung = {"c": false}
+	pass_time(3)
+	same(notes, [], "they wait")
+	b.sprung.c = true
+	pass_time(3)
+	same(notes, ["\"c\" has opened fire from where it lay in wait"], "the host reads it")
+	for i in 10:
+		b.sprung.c = i % 2 == 0
+		pass_time(5)
+	same(notes.size(), 1, "once, while the fight goes on")
+	b.sprung.c = false
+	pass_time(40)
+	b.sprung.c = true
+	pass_time(1)
+	same(notes.size(), 2, "and again after a quiet while")
+	b.sprung = {}
+	mode.inside = false
+	pass_time(60)
+	b.sprung = {"c": true}
+	pass_time(3)
+	same(notes.size(), 2, "not while the host plays")
 
 
 func test_what_makes_no_sense() -> void:

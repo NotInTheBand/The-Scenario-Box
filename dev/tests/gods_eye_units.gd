@@ -254,3 +254,13 @@ func test_words_for_who_is_there() -> void:
 	same(units.words_for(was), ["rifles:2", "medic:1", "guard_x:1", "tank", "truck", "pair"], "the nearest words")
 	same(units.words_for({"men": [], "vehicles": [{"kind": 4}]}), ["tank"], "also for what one side gets of its own")
 	same(units._spelled(["truck:2", "rifles:60", "medic", "guard_x"]), ["truck", "truck", "rifles:40", "rifles:20", "medic", "guard_x"], "as a scenario has to spell it")
+
+
+func test_two_of_the_same_name() -> void:
+	for x in [["a", "rifles", null], ["b", "rifles", null], ["c", "", "Alpha 1"], ["d", "", "Alpha 1"]]:
+		mode.battle._s.groups[x[0]] = {"side": "east", "units": ["rifles", "mg"] if x[2] == null else ["rifles"]}
+		if x[2] != null:
+			mode.battle._s.groups[x[0]]["name"] = x[2]
+	var says := ["a", "b", "c", "d"].map(units.called)
+	check(says[0].ends_with("and 1 more") and says[1] == says[0] + " (2)", str(says))
+	same(says.slice(2), ["Alpha 1", "Alpha 1 (2)"], "a number beside a number")

@@ -2,6 +2,7 @@ extends VBoxContainer
 ## Who is in the battle: every group in a list, by side, with what it does. A click chooses it, a second one leads the camera there.
 
 signal said(message: Dictionary)
+signal wants_commander(side: String)      # the sheet for the AI commander
 
 const AIMS := ["goals", "enemies", "here"]
 const MOST := 80                       # rows. The search finds the rest
@@ -48,7 +49,7 @@ func fill(picture: Dictionary) -> void:
 				order.append(n)
 			else:
 				left_out += 1
-	var led: Array = [sides.map(func(s: String) -> Array: return [picture.sides[s].get("ai", false), picture.sides[s].get("aim", "")]), kit.why_not("control")]
+	var led: Array = [sides.map(func(s: String) -> Array: return [picture.sides[s].get("ai", false), picture.sides[s].get("aim", "")]), kit.why_not("control"), _command()]
 	if order != _order or led != _led:
 		_order = order
 		_led = led
@@ -113,7 +114,21 @@ func _led_by(side: String) -> Control:
 	if on:
 		made.add_child(kit.choice(AIMS.map(func(a: String) -> Array: return [a, look.say("eye.aim." + a), look.say("eye.aim.%s.tip" % a)]), str(now.get("aim", "goals")), func(to: String) -> void:
 			hand.act({"a": "side_ai", "side": side, "on": true, "aim": to})))
+	var command := _command()
+	if not command.is_empty():
+		var led: bool = command[0] and (command[1] == "master" or side in command[2])
+		var c: Button = kit.button(look.say("eye.commander.row." + (("silent" if command[4] else "here" if command[3] else "waiting") if led else "off")), look.say("eye.commander.row.tip"), led)
+		c.set_meta("id", "commander." + side)
+		c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		c.pressed.connect(func() -> void: wants_commander.emit(side))
+		made.add_child(c)
 	return made
+
+
+# What the rows say about an AI program that commands. [] where there is no such part.
+func _command() -> Array:
+	var now: Dictionary = kit.picture.get("commander", {})
+	return [] if now.is_empty() else [now.on, now.role, now.sides, now.heard, now.silent]
 
 
 func _refresh(n: String, g: Dictionary) -> void:

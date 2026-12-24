@@ -30,11 +30,12 @@ func missing() -> Array:
 # --- The diary -----------------------------------------------------------------------------------
 
 ## After every step that worked: what the host asked for, as a whole. For "undo" and "redo" `answer` is what came of it.
-func did(action: Dictionary, answer: Dictionary, time: float) -> void:
+## `by`: who did it, if it wasn't the host. Undo of the host passes over that.
+func did(action: Dictionary, answer: Dictionary, time: float, by := "") -> void:
 	var what := str(action.get("a", ""))
 	match what:
 		"undo", "redo":
-			var turned := _log.filter(func(e): return e.back and e.undone == (what == "redo"))
+			var turned := _log.filter(func(e): return e.back and e.by == "" and e.undone == (what == "redo"))
 			if not turned.is_empty():
 				var one: Dictionary = turned.back() if what == "undo" else turned.front()
 				one.undone = what == "undo"
@@ -42,20 +43,29 @@ func did(action: Dictionary, answer: Dictionary, time: float) -> void:
 					one.made = answer.made.duplicate()       # they may have come back under another name
 		"many":
 			# One step of undo, so one entry. Its parts are read when it is kept.
-			_add(action, answer, time)
+			_add(action, answer, time, by)
 		"keep", "time", "":
 			pass
 		_:
-			_add(action, answer, time)
+			_add(action, answer, time, by)
 
 
-func _add(action: Dictionary, answer: Dictionary, time: float) -> void:
+## Somebody else than the host took back what they had done.
+func took_back(action: Dictionary) -> void:
+	for i in range(_log.size() - 1, -1, -1):
+		if not _log[i].undone and _log[i].by != "" and _log[i].action == action:
+			_log[i].undone = true
+			return
+
+
+func _add(action: Dictionary, answer: Dictionary, time: float, by: String) -> void:
 	# Whoever does something new has given up on what was taken back.
-	_log = _log.filter(func(e): return not e.undone)
+	if by == "":
+		_log = _log.filter(func(e): return not e.undone)
 	if _log.size() >= MOST:
 		_log.pop_front()
 	_note_units()
-	_log.append({"t": time, "a": str(action.a), "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true),
+	_log.append({"t": time, "a": str(action.a), "by": by, "text": _large(str(answer.get("text", ""))), "action": action.duplicate(true), "made": answer.get("made", []).duplicate(), "steps": answer.get("steps", []).duplicate(true), "ended": answer.get("ended", []).duplicate(true),
 		"undone": false, "back": answer.get("undo") is Array and not answer.undo.is_empty()})
 
 
@@ -104,6 +114,8 @@ func load_state(saved: Dictionary) -> void:
 		and e.made.all(func(n): return n is String)).slice(-MOST).duplicate(true) if had is Array else []
 	for e in _log:
 		e.back = false             # nothing from before the save can be taken back
+		e["ended"] = e.ended.filter(func(x): return x is Dictionary and x.get("cars") is String and x.get("to") in ["player", "ai", "story"] \
+			and (x.get("left") is int or x.get("left") is float) and x.get("there") is Array and x.there.all(func(n): return n is String)) if e.get("ended") is Array else []
 
 
 # --- Keeping ---------------------------------------------------------------------------------------
@@ -318,7 +330,7 @@ static func from_the_start(raw: Dictionary, live: Dictionary, diary_: Array, lef
 	for e in diary_:
 		if not e.undone:
 			for action in e.action.get("actions", []) if e.a == "many" else [e.action]:
-				_replay(action, e, made, moments, chains, brought, skipped)
+				_replay(action, e.merged({"later": diary_}) if action.get("a") == "arrive" else e, made, moments, chains, brought, skipped)
 	for n in made.get("groups", {}):
 		if not brought.has(n):         # nobody noted when it came
 			made.groups[n].erase("waits")
@@ -399,6 +411,7 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 				for step in e.get("steps", []).duplicate(true):
 					_name_points(made, step)
 					steps.append(step)
+				_cut_short(steps, e, moments)
 				_event(made, e.t, steps)         # of its own, because it takes a while
 		"order":
 			for n in who:
@@ -535,6 +548,25 @@ static func _free(among: Dictionary, wanted: String) -> String:
 
 
 # A step or order in a file names its places. So a point that the host clicked becomes a place, one for each spot.
+# Somebody rides in, and later the host decided otherwise: the steps go no further than they came, and whoever was to lead them
+# in the end leads them from that moment on.
+static func _cut_short(steps: Array, arrived: Dictionary, moments: Dictionary) -> void:
+	for e in arrived.get("later", []):
+		if e.undone or e.t < arrived.t:
+			continue
+		for x in e.get("ended", []):
+			if x.cars != arrived.made[1]:
+				continue
+			steps.resize(clampi(steps.size() - int(x.left) + 1, 2, steps.size()))
+			for key in ["and_wait", "give_up"]:
+				steps.back().erase(key)
+			for n in x.there:
+				if e.a != "order" or not n in e.action.get("who", []):
+					_moment(moments, e.t).append({"order": n, "do": "stop"})
+				_moment(moments, e.t).append({"owner": n, "to": x.to})
+			return
+
+
 static func _name_points(made: Dictionary, step) -> void:
 	if not step is Dictionary:
 		return

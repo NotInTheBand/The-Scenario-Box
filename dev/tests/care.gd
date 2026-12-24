@@ -149,11 +149,12 @@ func test_what_others_put_there() -> void:
 
 func test_no_names_of_people() -> void:
 	var script = load("res://scenario_box/care/diary.gd")
-	var had := OS.get_environment("USERPROFILE")
-	OS.set_environment("USERPROFILE", "C:\\Users\\Some Body")
-	var text: String = script.without_names("A copy is in C:/Users/Some Body/x and c:\\users\\some body\\y and %s/z" % ProjectSettings.globalize_path("user://").trim_suffix("/"))
-	OS.set_environment("USERPROFILE", had)
-	check(text == "A copy is in <home>/x and <home>\\y and <the game's user folder>/z", text)
+	var user := ProjectSettings.globalize_path("user://").trim_suffix("/")
+	for given in [["A copy is in C:/Users/Some Body/x.json", "A copy is in <home>/x.json"], ["d:\\users\\somebody\\y", "<home>\\y"],
+			["/home/deck/.local/z and /Users/me/a", "<home>/.local/z and <home>/a"], [user + "/z", "<the game's user folder>/z"],
+			[user.replace("/", "\\") + "\\z", "<the game's user folder>\\z"], ["map.wall_3: no room at 12/40", "map.wall_3: no room at 12/40"]]:
+		var got: String = script.without_names(given[0])
+		check(got == given[1], got)
 
 
 func _made(code: String) -> GDScript:

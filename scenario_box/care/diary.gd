@@ -84,16 +84,13 @@ func report(facts: Array) -> String:
 	return without_names("\n".join(out))
 
 
-## Without the folders that name the person at the computer.
+## Without the folders that name the person at the computer: the user folder of the game, and every home folder.
 static func without_names(text: String) -> String:
-	var folders := [[ProjectSettings.globalize_path("user://").trim_suffix("/"), "<the game's user folder>"]]
-	for n in ["USERPROFILE", "HOME"]:
-		folders.append([OS.get_environment(n), "<home>"])
-	for f in folders:
-		if f[0].length() > 3:
-			for spelled in [f[0], f[0].replace("\\", "/"), f[0].replace("/", "\\")]:
-				text = text.replacen(spelled, f[1])
-	return text
+	var ours := ProjectSettings.globalize_path("user://").trim_suffix("/")
+	if ours.length() > 3:
+		text = text.replacen(ours, "<the game's user folder>").replacen(ours.replace("/", "\\"), "<the game's user folder>")
+	var home := RegEx.create_from_string("(?i)([a-z]:[/\\\\]users|/home|/users)[/\\\\][^/\\\\\\n]+")
+	return home.sub(text, "<home>", true)
 
 
 func _repeated() -> void:

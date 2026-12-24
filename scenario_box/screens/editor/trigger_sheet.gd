@@ -7,7 +7,7 @@ const BACK := Color(0.055, 0.066, 0.075)
 const VIEWS := ["lines", "nodes", "script"]
 const HEAD := 52.0
 ## The headings of the list of words, in the order in which most missions need them.
-const UNDER := ["Groups", "People", "People speak", "Places", "On the map", "Goals", "Talks", "Switches", "Time", "Together", "On the way"]
+const UNDER := ["Groups", "People", "People speak", "Places", "On the map", "Goals", "Players", "Talks", "Switches", "Time", "Together", "On the way"]
 
 var window: CanvasLayer
 var look: RefCounted:

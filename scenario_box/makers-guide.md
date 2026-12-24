@@ -70,7 +70,7 @@ Choose the side, choose a unit above the map, click. In a small window the units
 
 | A player | Whoever plays gives the orders. |
 | The game's AI | It fights for the area you name, in its own way. Good for attacks and for enemies who should be clever. |
-| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
+| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. With the order to hold a place, they also man the machine guns you built there for their side. |
 | Nobody, frozen | They stand still and notice nothing, until a trigger hands them to somebody. |
 
 ### How many

@@ -235,6 +235,10 @@ func _group_of(n: String) -> String:
 func _look(n: String) -> void:
 	var now := _now()
 	var known: Dictionary = _lookers[n].known
+	# The squad of a frozen group doesn't forget what it knew before, and nobody of them looks around.
+	if groups.get(_group_of(n), {}).get("owner", "") == "frozen":
+		known.clear()
+		return
 	var eyes := []
 	var squads := {}
 	var crewed := false

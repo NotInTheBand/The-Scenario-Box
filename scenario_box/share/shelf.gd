@@ -27,6 +27,13 @@ var home := HOME
 var ours := []
 
 var _waiting_known := {}            # path -> [when it was changed, whether it is a scenario]
+var _looked := {}                   # what `look_into` has found so far
+var _to_judge := []                 # packs of it that aren't checked yet
+var _job: RefCounted                # the check of the first of them
+var _ending := []                   # checks that nobody waits for any more. They end by themselves, and until then we keep them
+var _turn := 0
+var _from_mods := []
+var _installed := []
 
 
 # --- What is here
@@ -143,8 +150,24 @@ func _is_here(c: Dictionary) -> bool:
 
 # --- Looking at something new
 
-## What is in these files or folders, unpacked beside the others and checked: {"packs": [...], "wrong": [{"file", "why", "with"}]}.
-## `from_mods` as in `places`, `installed`: ids of the mods that run. Of each pack:
+## Unpacks what is in these files or folders beside the others and begins to check it, on a processor core of its own, because a big
+## one takes many seconds. `found` has the answer later. Whatever was looked at before is given up.
+## `from_mods` as in `places`, `installed`: ids of the mods that run.
+func look_into(paths: Array, from_mods: Array, installed: Array) -> void:
+	stop_looking()
+	_clear("adding")
+	# A check that was given up may still have files open there, so nothing of it stays in the way.
+	_turn += 1
+	while DirAccess.dir_exists_absolute("%s/adding/%d" % [home, _turn]):
+		_turn += 1
+	_from_mods = from_mods
+	_installed = installed
+	_looked = _unpacked(paths)
+	_to_judge = _looked.packs.duplicate()
+
+
+## To be called in every frame. Once everything is checked, and only that one time:
+##   {"packs": [...], "wrong": [{"file", "why", "with"}]}, before that {}. Of each pack:
 ##   id, name, author, version, titles     what it is
 ##   problems                              why some of it can't be played, as the page would say it
 ##   newer_box                             the version of the Box it was made with, if ours is older and that matters
@@ -152,8 +175,48 @@ func _is_here(c: Dictionary) -> bool:
 ##   change                                "new", "newer", "older", "same", "changed" (other files, same version) or "other" (another maker's, with the same id)
 ##   had                                   {"version", "author", "place"} of the one that is here, place is "added" or "mods"
 ##   news                                  [{"version", "text"}], what its maker says is new since then
+func found() -> Dictionary:
+	_ending = _ending.filter(func(job): return not job.is_done())
+	if _looked.is_empty():
+		return {}
+	while not _to_judge.is_empty():
+		if _job == null:
+			_job = load_part.call("format/check_job.gd").new()
+			_job.begin(_to_judge[0].folder, [], words_list, load_part)
+		if not _job.is_done():
+			return {}
+		_judge(_to_judge.pop_front(), _job)
+		_give_up()
+	var out := _looked
+	_looked = {}
+	return out
+
+
+## Nobody waits for the answer any more.
+func stop_looking() -> void:
+	_give_up()
+	_looked = {}
+	_to_judge = []
+
+
+func _give_up() -> void:
+	if _job != null:
+		_job.stop()
+		_ending.append(_job)
+		_job = null
+
+
+## Both in one, for whoever can wait.
 func look(paths: Array, from_mods: Array, installed: Array) -> Dictionary:
-	_clear("adding")
+	look_into(paths, from_mods, installed)
+	var out := found()
+	while out.is_empty():
+		OS.delay_msec(1)
+		out = found()
+	return out
+
+
+func _unpacked(paths: Array) -> Dictionary:
 	var out := {"packs": [], "wrong": []}
 	for path in paths.slice(0, MOST_PACKS):
 		var from := _open(str(path))
@@ -167,14 +230,13 @@ func look(paths: Array, from_mods: Array, installed: Array) -> Dictionary:
 			if out.packs.size() >= MOST_PACKS:
 				out.wrong.append(_wrong(path, "too_many"))
 				break
-			var pack := _stage(from, root, str(path), out.packs.size())
+			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, out.packs.size()])
 			if pack.has("why"):
 				out.wrong.append(_wrong(path, pack.why, pack.get("with", {})))
 				continue
 			if out.packs.any(func(p): return p.id == pack.id):
 				out.wrong.append(_wrong(path, "twice", {"name": pack.id}))
 				continue
-			_judge(pack, from_mods, installed)
 			out.packs.append(pack)
 		if from.has("zip"):
 			from.zip.close()
@@ -242,8 +304,8 @@ static func _what_else(names: Dictionary) -> String:
 	return "zip_in_zip" if names.keys().any(func(n): return n.get_extension().to_lower() in ["zip", "7z", "rar"]) else "no_scenario"
 
 
-# Writes one pack into adding/<number>/<id>. {"folder", "id", ...} or {"why", "with"}.
-func _stage(from: Dictionary, root: String, path: String, number: int) -> Dictionary:
+# Writes one pack into adding/<number>/<id>, with a number for each look and each pack in it. {"folder", "id", ...} or {"why", "with"}.
+func _stage(from: Dictionary, root: String, path: String, number: String) -> Dictionary:
 	var parcels = load_part.call("send/parcel.gd")
 	var reader = load_part.call("format/reader.gd")
 	var most := {"json": int(words_list.get("limits", {}).get("file_kb", 2048)) * 1024, "ogg": reader.MOST_OGG, "png": reader.MOST_PNG}
@@ -285,7 +347,7 @@ func _stage(from: Dictionary, root: String, path: String, number: int) -> Dictio
 		return {"why": "no_id"}
 	if id in ours or id == "scenario_box":
 		return {"why": "ours", "with": {"name": id}}
-	var to := "%s/adding/%d/%s" % [home, number, id]
+	var to := "%s/adding/%s/%s" % [home, number, id]
 	for short in take:
 		var raw = from.read.call(inside + short)
 		if raw == null or raw.size() != from.names[inside + short]:
@@ -309,22 +371,18 @@ static func _may_be_called(path: String, parcels) -> bool:
 	return true
 
 
-func _judge(pack: Dictionary, from_mods: Array, installed: Array) -> void:
+func _judge(pack: Dictionary, job: RefCounted) -> void:
 	var versions = load_part.call("share/versions.gd")
-	var reader = load_part.call("format/reader.gd").new()
-	reader.words_list = words_list
-	var checker = load_part.call("format/checker.gd").new()
+	var reader = job.reader
 	var problems := []
 	var titles := []
 	pack["newer_box"] = ""
-	if reader.open(pack.folder):
+	if job.good:
 		reader.language = language if language in reader.texts else reader.language
-		checker.setup(reader, load_part)
-		checker.check()
 		for n in reader.scenarios:
 			var title = reader.scenarios[n].get("title", n)
 			titles.append(reader.words(title) if title is String else n)
-			for f in checker.stops(n):
+			for f in job.checker.stops(n):
 				if not f in problems:
 					problems.append(f)
 	else:
@@ -333,10 +391,10 @@ func _judge(pack: Dictionary, from_mods: Array, installed: Array) -> void:
 		pack.newer_box = versions.newer_box(reader)
 	pack["titles"] = titles
 	pack["problems"] = problems.map(func(f): return "%s: %s" % [f.file, f.text])
-	pack["lacks"] = pack.needs.filter(func(id): return not id in installed)
+	pack["lacks"] = pack.needs.filter(func(id): return not id in _installed)
 	pack["change"] = "new"
 	pack["news"] = []
-	var old := _the_old_one(pack, from_mods)
+	var old := _the_old_one(pack, _from_mods)
 	if old.is_empty():
 		return
 	pack["had"] = {"version": old.version, "author": old.author, "place": old.place}

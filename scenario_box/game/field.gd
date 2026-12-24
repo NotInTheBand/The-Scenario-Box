@@ -85,6 +85,13 @@ const HEIGHT_NEEDS := {"world/terraces.gd": ["y_at"]}
 ## For lying in wait. Without them whoever should hold their fire holds the place like anybody else.
 const AMBUSH_NEEDS := {"ai/soldier_brain.gd": ["stance", "hold_here", "_sprung"], "units/soldier.gd": ["concealed"]}
 const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
+## For an attack from far away. Without them the men only walk there, and stop where they meet somebody.
+const ATTACK_NEEDS := {"ai/field_order.gd": ["give_attack", "let_squad_go"], "ai/squad.gd": ["field_order", "team"]}
+## For stopping somebody in the middle of a step.
+const HALT_NEEDS := {"units/soldier.gd": ["halt", "stop_aiming"]}
+## For manning the guns that a scenario has built. Without them these stay empty, unless a player sends somebody.
+const GUN_NEEDS := {"core/game.gd": ["nests"], "units/mg_nest.gd": ["manned", "order_to_man", "stand_down", "gunner", "walker", "team"], "units/soldier.gd": ["on_gun"]}
+const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
 
 var get_game: Callable
 var tree: SceneTree
@@ -641,6 +648,12 @@ func hold_still(units: Array, on: bool) -> void:
 		for i in all.size():
 			if led[i] != null:
 				all[i].player = led[i]
+	# Whoever was walking would go on to where they were told last.
+	if on and _can(HALT_NEEDS):
+		for u in able(here):
+			if is_man(u) and not is_instance_valid(u.carrier):
+				u.halt()
+				u.stop_aiming()
 
 
 ## Units that still exist, dead or not.
@@ -776,6 +789,31 @@ func stay(units: Array) -> void:
 			u.stop()
 
 
+## Sends somebody of these men to every gun of theirs around this place that nobody has.
+func man_guns(men: Array, at: Vector3, radius: float) -> void:
+	if not _can(GUN_NEEDS):
+		return
+	var free: Array = on_foot(able(men)).filter(func(m): return m.on_gun == null)
+	for gun in game().nests:
+		if free.is_empty():
+			return
+		if not is_instance_valid(gun) or gun.team != free[0].team or gun.manned() or is_instance_valid(gun.walker) or \
+				flat(gun.global_position).distance_to(flat(at)) > radius:
+			continue
+		free.sort_custom(func(a, b): return a.global_position.distance_squared_to(gun.global_position) < b.global_position.distance_squared_to(gun.global_position))
+		if gun.order_to_man(free[0], free[0].brain, true):
+			free.pop_front()
+
+
+## Whoever of these men stands at a gun lets go of it, or they would stay behind.
+func leave_guns(men: Array) -> void:
+	if not _can(GUN_NEEDS):
+		return
+	for gun in game().nests:
+		if is_instance_valid(gun) and is_instance_valid(gun.gunner) and gun.gunner in men:
+			gun.stand_down()
+
+
 ## Men who stand where they hold: they keep still and don't fire until an enemy is close or shoots at them. Then all of a squad
 ## do. The game's own soldiers can do this, if somebody tells them. False if this version of the game can't.
 func lie_in_wait(units: Array, on: bool) -> bool:
@@ -805,11 +843,13 @@ func go(units: Array, how: String, at: Vector3) -> void:
 			u.order_to(at)
 
 
-# Whoever storms from far away stops halfway, so they walk until they are close. They shoot back on the way.
+# Whoever storms from far away stops halfway, so they advance until they are close. An order to walk isn't enough for that:
+# with it they stop at the first enemy they meet and shoot it out there. The game's own order to attack goes on.
 func _send_squad(sq, how: String, at: Vector3) -> void:
 	_let_go_of(sq)
 	if how == "MOVE" or how == "ASSAULT" and not _close(sq, at):
-		sq.order_move(at)
+		if how == "MOVE" or not _advance(sq, at):
+			sq.order_move(at)
 		return
 	sq.waypoints.clear()
 	sq.breach = 0
@@ -825,23 +865,44 @@ func _send_squad(sq, how: String, at: Vector3) -> void:
 		m.clear_order(true)
 
 
+func _advance(sq, at: Vector3) -> bool:
+	if not _can(ATTACK_NEEDS):
+		return false
+	var given: Array = script("ai/field_order.gd").give_attack(game(), sq.team, sq.alive(), [sq], at)
+	for x in given:
+		x.set_meta(SENT_TO, at)
+	return not given.is_empty()
+
+
+## Whether this order to attack came from us and not from a player.
+static func is_our_attack(order) -> bool:
+	return is_instance_valid(order) and order.has_meta(SENT_TO)
+
+
+# Compares with where we sent them, because that isn't always exactly where they end up going.
+static func _advances(sq, at: Vector3) -> bool:
+	var order = sq.get("field_order")
+	return is_our_attack(order) and flat(order.get_meta(SENT_TO)).distance_to(flat(at)) < 1.0
+
+
 static func _close(sq, at: Vector3) -> bool:
 	return flat(sq.centre()).distance_to(flat(at)) <= CLOSE
 
 
-## Keeps an attack going: squads that walked storm once they are close, and with `again` also those whose storm is over.
+## Keeps an attack going: squads that advanced storm once they are close, and with `again` also those whose storm is over.
 ## `led` is true for a group with a player. Then only squads that are still on our order are touched.
 func press(units: Array, at: Vector3, again: bool, led: bool) -> void:
 	var storm := value("ai/squad.gd", "Cmd", "ASSAULT")
 	var walk := value("ai/squad.gd", "Cmd", "MOVE")
 	for sq in squads_of(able(units)):
-		var ours: bool = flat(sq.cmd_at).distance_to(flat(at)) < 1.0
+		var advances := _advances(sq, at)
+		var ours: bool = advances or flat(sq.cmd_at).distance_to(flat(at)) < 1.0
 		if sq.cmd == storm and ours or led and not ours:
 			continue
 		if sq.cmd == walk and ours:
 			if _close(sq, at):
 				_send_squad(sq, "ASSAULT", at)
-		elif again:
+		elif again and not advances:
 			_send_squad(sq, "ASSAULT", at)
 
 

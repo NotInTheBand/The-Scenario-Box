@@ -81,6 +81,7 @@ What to know before changing them:
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.
 - Remarks never push out a mistake: every file with an error keeps one in `found`, however full that is, because `stops` decides by it what the engine gets. `test_remarks_hide_no_mistakes` tries it.
 - In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took more than a minute before that.
+- Packs are checked on a core of their own (`check_job.gd`), and `library.gd` says which: `entries` lists them, those that aren't done with `checking`, `tick` in every frame goes on, `checked` gives the finished job or null. Until then nobody may use anything of a pack. So never read and check one in the middle of a frame again. The checker may touch only its reader, itself and the list of words, which it never changes. Its long loops ask `r.stopped`. Whoever moves or deletes a pack calls `let_go_of` first, because Windows doesn't move a folder with an open file in it.
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
 
@@ -116,6 +117,9 @@ What to know before changing them:
 - `game/people.gd` turns a man into a person of the story: name, skill, temper, protection, leading, sign. `game/supplies.gd` answers about ammunition, fills it up and helps up the wounded. All three files have `NEEDS` of their own. If something is missing, only scenarios that use it are refused.
 - `game/hand_of_host.gd` sets men and vehicles of a running battle down somewhere else, heals them, and brings a removed group back as it was. `gods_eye/units.gd` decides what the host may do with that, gives every answer in words, and says how to undo it. Both reach the battle only through the story engine's own words: a placed unit is a group of the scenario that waits and is sent. `battle.brought` lets such a group come back man by man instead of from its `units`.
 - Orders under way are followed one after the other, each with a time of its own (`look`), also within a limit per tick.
+- An attack from far away goes through `_advance` in `field.gd`, and storms once it is close. An order to walk isn't enough: with it men stop at the first enemy they meet (seen in the real game, December 2026). Our own order carries a mark, so that `reins.gd` doesn't take it for a player's word.
+- Whoever holds a place mans the guns there (`_gunners` in `battle.gd`), unless they lie in wait. `leave_guns` lets go of them with the next order.
+- Frozen men are stopped in the middle of a step, and `watch.gd` lets them notice nobody.
 - The game ends some orders by itself: a storm after a few seconds, a vehicle's drive for several reasons. `_press` in `battle.gd` gives them again. So never count on one order lasting until it is done.
 - The game's soldiers keep time by a clock of their own, not by battle time. Compare it only with itself.
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.

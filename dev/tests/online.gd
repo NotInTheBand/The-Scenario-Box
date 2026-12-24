@@ -448,6 +448,33 @@ func test_late_with_the_scenario() -> void:
 	is_true(g.said.back().get("m") == "play_guest" and g.said.back().scenario == "bridge" and no_line(g) and no_line(h), "who has it already comes into the running match, without a connection of ours")
 
 
+signal checked_now(outcome: String)
+
+# The check of a big pack takes a while, and the match may begin meanwhile.
+func test_a_long_check_before_a_match() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); g.room.taker.check = func(_folder, _scenario, _absent) -> String: return await checked_now
+	come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(10.0)
+	is_true(g.room.taker.state == "checking" and g.room.pack == "" and g.room.reader() == null and g.room.view().question.get("state") == "checking", "nothing of it is used before: %s" % [g.room.view().question])
+	is_true(person(h, "Bo").state == "checking", "the host sees that it is being checked: " + person(h, "Bo").state)
+	is_true(h.room.start() == "" and h.said.back().seats.is_empty(), "and doesn't wait for it")
+	meeting.state = "ready"; g.room.match_open(); pass_time(3.0)
+	is_true(g.said.is_empty(), "Bo doesn't go in before the check is done")
+	checked_now.emit(""); pass_time(2.0)
+	is_true(g.said.size() == 1 and g.said[0].m == "play_guest" and g.said[0].seat != "" and g.said[0].seat == h.room.seat_of(2), "then with the role that the host gave: %s" % [g.said])
+
+
+# The same for a pack that the player has already, without a connection of ours.
+func test_a_long_check_of_an_own_pack() -> void:
+	hosted()
+	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; g.lobby.api = null
+	g.room.taker.check = func(_folder, _scenario, _absent) -> String: return await checked_now
+	come_in(g, "Bo"); pass_time(3.0)
+	is_true(g.room.pack == "" and meeting.members[2].marks.sbx_state == "checking" and g.room.view().question.is_empty(), "not used before, and not called missing: %s" % [meeting.members[2].marks])
+	checked_now.emit(""); pass_time(1.0)
+	is_true(g.room.pack == "res://dev/tests/night_bridge" and g.room.scenario == "bridge" and meeting.members[2].marks.sbx_state == "ready", "used afterwards")
+
+
 func no_line(c: Computer) -> bool:
 	return c.steam.ends.is_empty() and c.steam.listens.is_empty() and c.steam.network_connection_status_changed.get_connections().is_empty()
 

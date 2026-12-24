@@ -1087,7 +1087,7 @@
     "hold": {
       "needs": ["place"],
       "may": ["spread", "quiet"],
-      "says": "Go to the place, stay there and fight from it.",
+      "says": "Go to the place, stay there and fight from it. They man a `gun_nest` of their side in it.",
       "sentence": "order {order} to hold {place}[, up to {spread} m around][, {quiet}]",
       "menu": "Hold"
     },
@@ -1356,7 +1356,7 @@
   },
   "protections": {
     "no": "Like any other soldier.",
-    "wounded_only": "Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them.",
+    "wounded_only": "Can be badly wounded, but doesn't die of it. An explosion right beside them can still kill them.",
     "full": "Nothing hurts them."
   },
   "skills": {

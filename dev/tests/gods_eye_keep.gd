@@ -119,7 +119,7 @@ func _state(more := {}) -> Dictionary:
 func test_from_the_start() -> void:
 	_place("eye_1", 4.0)
 	_place("eye_2", 203.4, {"order": {"do": "attack", "at": [40, -120], "radius": 45}})
-	_host(203.9, {"a": "say", "text": "They are coming!", "to": "west", "seconds": 6.0}, "Told west", [], null)
+	_host(203.9, {"a": "say", "text": "They are coming!", "to": "west", "how": "card", "seconds": 6.0}, "Told west", [], null)
 	_host(240.0, {"a": "order", "who": ["eye_2"], "do": "move", "at": [5.2, 7.7]}, "Go there")
 	_host(241.0, {"a": "order", "who": ["eye_2"], "do": "hold", "place": "bridge", "queue": true}, "Then hold")
 	_host(300.0, {"a": "do", "steps": [{"fire": [12, 13], "size": "small"}]}, "Shells", [], null)
@@ -136,6 +136,28 @@ func test_from_the_start() -> void:
 	check(chain.size() == 2 and chain[0].and_wait and chain[1].place == "bridge" and not chain[1].has("and_wait"), "a queue waits for each order: %s" % str(chain))
 	same(s.places[s.events.eye_05_00["do"][0].fire].at, [12, 13], "shells fall where they fell")
 	same(s.goals.keys(), reader.scenarios.bridge.goals.keys(), "the goals are as before")
+
+
+func test_who_leads_and_what_is_said() -> void:
+	_place("eye_1", 4.0, {"side": "west"})
+	_host(5.0, {"a": "players", "who": ["eye_1"], "on": false}, "Locked")
+	_place("eye_2", 60.0, {"side": "west"})
+	_host(61.0, {"a": "own", "who": ["eye_2"], "owner": "player"}, "The player leads them")
+	_host(70.0, {"a": "players", "who": ["eye_2"], "on": false}, "Locked")
+	_host(80.0, {"a": "say", "text": "Hold on!", "from": "Major Lind"}, "Told", [], null)
+	live["goals"]["eye_goal_1"] = {"do": "take", "place": "ridge", "text": "Take the ridge, too"}
+	_host(90.0, {"a": "goal", "goal": live.goals.eye_goal_1}, "New goal", ["eye_goal_1"])
+	_host(95.0, {"a": "side_ai", "side": "west", "on": true}, "The AI leads")
+	var made := _write("start")
+	same(made.left, ["the AI for a whole side"], "what can't be kept is named")
+	var s := _read(made)
+	check(s.groups.eye_1.players == false, "locked from the start")
+	same(s.events.eye_01_01["do"], [{"owner": "eye_2", "to": "player"}], "handed to the player")
+	same(s.events.eye_01_10["do"], [{"may_lead": "eye_2", "on": false}], "and locked later")
+	var talk: Dictionary = s.talks[s.events.eye_01_20["do"][0].talk]
+	check(talk.lines[0].say == "Hold on!" and s.people[talk.lines[0].who].name == "Major Lind", "by radio, with the name")
+	check(s.goals.eye_goal_1.waits, "the goal opens later")
+	same(s.events.eye_01_30["do"], [{"start": "eye_goal_1"}], "at its minute")
 
 
 func test_what_was_taken_back_stays_out() -> void:

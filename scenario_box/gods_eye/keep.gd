@@ -255,11 +255,12 @@ static func from_the_start(raw: Dictionary, live: Dictionary, diary_: Array, lef
 	return made
 
 
-# Groups, places and triggers that the maker's file doesn't have.
+# What the maker's file doesn't have.
 static func _take_new(made: Dictionary, raw: Dictionary, live: Dictionary) -> void:
-	for part in ["places", "groups", "events", "goals"]:
+	for part in ["places", "groups", "events", "goals", "talks", "people", "values"]:
 		for n in live.get(part, {}):
-			if not raw.get(part, {}).has(n):
+			# Every battle has values that no maker wrote, the difficulty for one.
+			if not raw.get(part, {}).has(n) and (part != "values" or n.begins_with("eye_")):
 				if not made.get(part) is Dictionary:
 					made[part] = {}
 				made[part][n] = live[part][n].duplicate(true)
@@ -309,20 +310,42 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 					c.steps = c.steps.slice(0, 1)
 		"own":
 			for n in who:
-				_moment(moments, e.t).append({"owner": n, "to": str(action.get("owner", "story"))})
+				var to := str(action.get("owner", "story"))
+				# Without a seat a group belongs to a player only if players may lead it.
+				if to == "player" and not made.groups[n].has("seat"):
+					made.groups[n]["players"] = true
+				_moment(moments, e.t).append({"owner": n, "to": to})
+		"players":
+			for n in who:
+				if e.t <= AT_ONCE:
+					made.groups[n]["players"] = action.on
+				else:
+					_moment(moments, e.t).append({"may_lead": n, "on": action.on})
 		"remove":
 			for n in who:
 				_moment(moments, e.t).append({"remove": n})
 		"do":
+			_take_with(made, action.get("with"))
 			for step in action.steps if action.get("steps") is Array else []:
 				step = step.duplicate(true)
 				_name_points(made, step)
 				_moment(moments, e.t).append(step)
 		"say":
+			if str(action.get("how", "line")) != "card":
+				_moment(moments, e.t).append({"talk": _radio(made, action)})
+				return
 			var card := {"card": str(action.get("text", "")), "to": str(action.get("to", "everyone"))}
 			if action.has("seconds"):
 				card["for"] = time_text(float(action.seconds))
 			_moment(moments, e.t).append(card)
+		"goal":
+			# It opens when the host made it, not at the beginning.
+			for n in e.made if e.t > AT_ONCE and action.get("goal") is Dictionary else []:
+				if made.get("goals", {}).has(n) and not made.goals[n].get("waits", false) and not made.goals[n].has("after"):
+					made.goals[n]["waits"] = true
+					_moment(moments, e.t).append({"start": n})
+		"run":
+			skipped["triggers set off by hand"] = true
 		"stop", "listen":
 			if made.get("events", {}).has(action.get("event")):
 				_moment(moments, e.t).append({"event": action.event, "on": action.a == "listen" and action.get("on", true) == true})
@@ -332,6 +355,33 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 			skipped["units moved by hand"] = true
 		"heal", "kill":
 			skipped["units healed or killed by hand"] = true
+		"refill", "board", "join":
+			skipped["units filled up, put into vehicles or joined by hand"] = true
+
+
+# The entries that a step brought along, as far as they aren't there.
+static func _take_with(made: Dictionary, with) -> void:
+	for part in with if with is Dictionary else {}:
+		for n in with[part] if with[part] is Dictionary else {}:
+			if with[part][n] is Dictionary and not made.get(part, {}).has(n):
+				if not made.get(part) is Dictionary:
+					made[part] = {}
+				made[part][n] = with[part][n].duplicate(true)
+
+
+# The talk for something the host said by radio. The battle made one, so it is among the new entries already.
+static func _radio(made: Dictionary, action: Dictionary) -> String:
+	var text := str(action.get("text", ""))
+	var to := str(action.get("to", "everyone"))
+	for n in made.get("talks", {}):
+		var t: Dictionary = made.talks[n]
+		if n.begins_with("eye_") and t.get("heard_by", "everyone") == to and t.lines.size() == 1 and str(t.lines[0].get("say", "")).strip_edges() == text.strip_edges():
+			return n
+	var who := _free(made.get("people", {}), "eye_person")
+	var talk := _free(made.get("talks", {}), "eye_talk")
+	var from := str(action.get("from", ""))
+	_take_with(made, {"people": {who: {"name": from if from != "" else "Command"}}, "talks": {talk: {"kind": "story", "heard_by": to, "lines": [{"who": who, "say": text, "by": "radio"}]}}})
+	return talk
 
 
 static func _moment(moments: Dictionary, t: float) -> Array:

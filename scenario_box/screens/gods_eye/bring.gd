@@ -294,4 +294,4 @@ func _take_first() -> void:
 func _mark() -> void:
 	var on: bool = hand.held.get("a") == "place"
 	for t in _tiles:
-		kit.look.choose_row(t[0], on and _is_held(t[1]))
+		kit.choose_row(t[0], on and _is_held(t[1]))

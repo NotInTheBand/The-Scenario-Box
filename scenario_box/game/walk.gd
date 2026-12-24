@@ -348,6 +348,7 @@ func _process(seconds: float) -> void:
 	if not _types():
 		_eye.hold_keys(seconds)
 	land.follow(_eye.aim(), clampf(_eye.position.distance_to(_marks.on_ground(_eye.aim())), 20.0, 120.0))
+	_aside.keep(seconds)
 	# Over a part of the window, the map has nothing to show under the mouse.
 	_inside = _inside and get_viewport().gui_get_hovered_control() == null
 	_asked -= seconds

@@ -79,7 +79,7 @@ func fill(all: VBoxContainer) -> void:
 		return
 	var now := next()
 	if not desk.chosen.is_empty():
-		all.add_child(look.label(_say("next.short", {"what": _say("next." + now)}), 13, look.GOLD))
+		all.add_child(look.label(_say("next.short", {"what": _say("next." + now)}), 13, look.ACCENT))
 		all.add_child(_button(now, false))
 	else:
 		all.add_child(look.heading(_say("next.title")))
@@ -125,7 +125,7 @@ func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 	var row: HBoxContainer = look.row(10)
 	var sign: Control = parts.Sign.new()
 	sign.kind = "good" if done else "open"
-	sign.colour = look.GOOD if done else (look.GOLD if is_next else look.FAINT)
+	sign.colour = look.GOOD if done else (look.ACCENT if is_next else look.FAINT)
 	sign.custom_minimum_size = Vector2(18, 18)
 	sign.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(sign)

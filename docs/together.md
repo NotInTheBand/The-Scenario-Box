@@ -89,7 +89,7 @@ With it the host changes the running battle from above ([gods-eye.md](gods-eye.m
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
 - **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off.
-- **A yes can be taken back** in the battle, with the same key. Then it is off at once, for everybody. Three seconds later everybody leads again what the host had taken from them, the AI lets go of the sides, and orders still waiting are off (`give_all_back` in `gods_eye/control.gd`). What already stands on the field stays, and so do triggers. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
+- **A yes can be taken back** in the battle: the key opens it, and with Shift it is taken back. The same card calls the host. Whoever took it back can give it again with the key, and the host needn't ask. Then it is off at once, for everybody. Three seconds later everybody leads again what the host had taken from them, the AI lets go of the sides, and orders still waiting are off (`give_all_back` in `gods_eye/control.gd`). What already stands on the field stays, and so do triggers. So that nobody is pestered, the host can ask three times in a battle at most, with two minutes between.
 - While the host is in it, everybody else sees a sign at the top, on both sides.
 - `rights.gd` answers from what is so at that moment, before each action, and never remembers a yes.
 
@@ -103,7 +103,7 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 | --- | --- | --- |
 | `mods` | both | `list`: id, name, version and code of each mod. Only once both agreed |
 | `story` | host | `show`: a message for the screens from [messages.md](messages.md) |
-| `answer` | player | `do`: `"here"`, `"choice"` with `ask` and `choice`, or `"call"` with `call`, the event. The host fills in the seat |
+| `answer` | player | `do`: `"here"`, `"choice"` with `ask` and `choice`, or `"call"` with `call`, the event. The host fills in the seat. Also `"host"` with `at`, `[x, z]`: the player asks the host to look, in a match with Gods Eye View ([gods-eye.md](gods-eye.md)) |
 
 `story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The only exception are 40 of each whose names begin with `eye_`, which the host adds in Gods Eye View. The host takes at most 4 answers a second from one player.
 

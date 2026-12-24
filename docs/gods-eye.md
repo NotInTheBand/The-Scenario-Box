@@ -20,12 +20,14 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
+| `gods_eye/quick.gd` | Triggers in a few clicks: the ready-made ones, and drafts with blanks |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
+| `screens/gods_eye/triggers.gd` | Its Triggers tab |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -54,6 +56,9 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
 - Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
 - The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `desk.gd`, and the list under F1 is in `help.gd`.
+- An order put down on a unit is about that unit (`near`): attack and search hunt an enemy, hold stays with a friend.
+- Where the two panels would leave no room between them, only one is open (`_arrange` in `desk.gd`): whoever is chosen, or the left one after a press on a tab.
+- "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
@@ -121,6 +126,18 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
 - A change among 200 triggers took 3 to 18 ms on a slow computer.
 
+- "Set off now" (`live_run`) of a trigger that only waits for a time ends that wait. Any other one begins at its first step.
+- What a save says about the host's changes goes through `check_saved` first, because anybody can write a save. It answers with what the engine may have, or why it gets nothing.
+
+### Triggers in a few clicks
+
+- `quick.gd` knows neither window nor battle. A **draft** is `when`, `do`, `again` (how often), `who` (the units it was begun with) and `lead`. A blank is `null`, and `missing` names those that are left. `action` makes the real action of it: one trigger, or one for each unit.
+- A draft has words that the scenario format doesn't have, because there they take several entries: `bring` (units, `send` and their order), `say` (a person, a talk and its step), `goal`, and `in` (a time from now). `draft_of` with the scenario turns them back, so that a message or a wave can be changed or copied later. A new word of this kind needs both ways, and its line in `test_what_was_made_for_a_trigger_can_be_changed`.
+- A trigger that tells a player's group something borrows it (`owner` with `lend`), so that the player's next order counts. With `lead` false it isn't on loan, and only the host gives it back.
+- What was made only for a trigger goes with it, and what a change leaves over goes at once. What has already come into the battle stays.
+- The panel never shows a name like `eye_place_3` or two numbers for a place. `_called` in `live_story.gd` says "Bridge", "a place near Bridge" or "the marked place". While somebody makes a trigger, the battlefield shows its places (message `spots`).
+- `dev/tests/gods_eye_story.gd` presses every ready-made one for every kind of group in every mission of this repository.
+
 ## Orders, and who leads whom
 
 `gods_eye/control.gd`. It says everything in steps of the story (`order`, `owner`, `may_lead`) through `mode.story.do`, so the engine always knows who leads a group.
@@ -166,7 +183,8 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 - `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
 - A hollow burst says that a group is being shot at.
-- Whoever loses somebody or is shot at outside of the picture gets a sign with an arrow, red for a loss and orange for shots, on an oval around the middle where no panel hides it. A click on it, or **B**, flies there, and B again goes on to the next fight.
+- Whoever comes from a scope, a unit's eyes or a drone leaves that first, by the game's own way out.
+- Whoever loses somebody or is shot at outside of the picture gets a sign with an arrow, red for a loss and orange for shots, on an oval around the middle where no panel hides it. A click on it, or **B**, flies there, and B again goes on to the next fight. Over empty ground, the nearest group has such a sign in white, unless something is about to be placed.
 - What is held or dragged is shown as see-through men and vehicles from the game's own models (`ghosts.gd`), with rings under them that say whether it fits.
 - The game's camera follows ours, because the game draws grass, snow and shadows around it.
 - Everything here costs something in every frame. With 450 men it was about 2.5 ms on a slow computer. So where everybody is gets looked up about 16 times a second (`_look_who_is_here`), and rings are drawn in one go (`rings` in `marks.gd`).
@@ -213,7 +231,13 @@ Only the host's computer runs the mode. As far as we know from reading, the game
 - **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
 - **The closing screen** says for everyone that the host changed the battle.
 
-Nothing goes the other way: a guest can only say `here` and answer a question, and no message leads to `act`. A guest who presses the key reads that only the host can use it.
+Nothing that a guest sends leads to `act`. They can say `here`, answer a question and call the host. A guest who presses the key in a match without the mode reads that only the host can use it.
+
+**Somebody calls the host.** A joined player who agreed presses the key twice, or once and then the button. The host reads who it is, with what they were looking at, and `Go there` moves the view. While the host leads their team, one line says so, and for 30 seconds the key leads straight there. The player reads that the host is having a look.
+
+- `online/gods_eye.gd` takes one call from a player in 20 seconds, whatever their Box sends, and only while everybody agrees. A point that makes no sense is left out. "No more calls" holds for this battle, and that player isn't told.
+- The mode says `called` (`who`, `name`, `role`, `at`, `key`). `others.calls` in the picture has those of the last minute with `ago`, and `others.muted` whom the host doesn't want to hear. The screen says `call_go` (`who`, and `stay` to put it away without going) and `call_mute` (`who`, `on`). `who` is a number for this lobby, never Steam's.
+- `screens/gods_eye/calls.gd` shows them.
 
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 

@@ -9,7 +9,7 @@ extends CanvasLayer
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -22,6 +22,7 @@ var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
 var second: Window                     # or null
+var _second_waits := false             # it hasn't shown the newest picture yet
 
 var _mode                              # gods_eye/mode.gd
 var _kit: RefCounted                   # the hand's. It always knows everything
@@ -72,6 +73,10 @@ func show_message(message: Dictionary) -> void:
 			# Once in each battle, for a host who may not know that this exists.
 			if hand == null:
 				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
+		"called":
+			# From above it stands with the rest of the picture (calls.gd).
+			if desk == null:
+				_say_line(look.say("eye.called.key", {"key": message.get("key", ""), "who": look.plain(message.get("name", ""), 60)}), look.ACCENT)
 		_:
 			if hand != null:
 				hear(message)
@@ -277,7 +282,12 @@ func hear(message: Dictionary) -> void:
 				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
 				_made = []
 			hand.see(picture)
-			_show_all()
+			# The map window waits for the next frame, so that no single one has the work of both.
+			_second_waits = second != null
+			if desk != null:
+				desk.show_picture(picture)
+			elif _second_waits:
+				_show_second_now()
 		"pointed":
 			hand.hear(message)
 			_look_whether_it_fits()
@@ -305,8 +315,18 @@ func _show_all() -> void:
 		return
 	if desk != null:
 		desk.show_picture(picture)
-	if second != null:
+	_show_second_now()
+
+
+func _show_second_now() -> void:
+	_second_waits = false
+	if second != null and not picture.is_empty():
 		second.show_picture(picture)
+
+
+func _process(_seconds: float) -> void:
+	if _second_waits:
+		_show_second_now()
 
 
 # The answer stands where the host is working.

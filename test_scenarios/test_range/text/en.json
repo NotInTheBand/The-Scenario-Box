@@ -17,5 +17,16 @@
   "own.done": "All three parts are over. Look at the report.",
   "hundreds.title": "Hundreds of Men",
   "hundreds.about": "About 300 men fight for five minutes with nobody playing. Shows the frame rate and the battle speed under load. Compare several runs, because no two are the same.",
-  "hundreds.done": "Five minutes are over. Look at the report."
+  "hundreds.done": "Five minutes are over. Look at the report.",
+  "sound.title": "Sound Check",
+  "sound.about": "One minute to listen. Two voices, one of them over the radio, and music that begins in the briefing, changes, stops and comes back at the end. The voices are made-up sounds without words.",
+  "sound.low": "Low Voice",
+  "sound.high": "High Voice",
+  "sound.brief.1": "You hear a low voice and soft music. The music gets quieter while I speak.",
+  "sound.brief.2": "Then a high voice, as if over a radio.",
+  "sound.brief.3": "This line has no recording. After it the briefing is silent, apart from the music.",
+  "sound.plain": "A low voice, plain. Open the pause menu now: I should stop, and go on afterwards.",
+  "sound.radio": "A high voice over the radio. The music has changed by now.",
+  "sound.silent": "This line has no recording, and the music has stopped.",
+  "sound.done": "That was everything. The high voice reads this aloud, and the first music plays once more."
 }

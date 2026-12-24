@@ -45,6 +45,7 @@ var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
 var _level_lost := false         # it should, but this version of the game doesn't allow it
+var speak: Callable              # lets a reader speak the player's language
 var reins                        # reins.gd: whether a player gave an order, and who may
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
@@ -225,6 +226,8 @@ func _check() -> bool:
 		_reader.absent = _start.get("absent", [])
 		var checker = load_part.call("format/checker.gd").new()
 		var good: bool = _reader.open(str(_start.get("pack", "")))
+		if good and speak.is_valid():
+			speak.call(_reader)
 		if good:
 			checker.setup(_reader, load_part)
 			checker.check()
@@ -1729,6 +1732,12 @@ func _let_go_of_engine() -> void:
 
 
 # Something went wrong after the map was on its way: back to the menu first, then say why.
+## Loading made no step for minutes, so something the game or we wait for never comes.
+func give_up_waiting() -> void:
+	if is_ == Is.LOADING:
+		_give_up("Loading stood still for minutes, so it was given up. Try it again. If it happens again, press Options and copy the report for us.")
+
+
 func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1

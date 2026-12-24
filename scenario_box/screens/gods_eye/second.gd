@@ -201,7 +201,7 @@ func _show_everything() -> void:
 	all = all.grow(50.0) if all != Rect2() else view.whole()
 	# Between the panels, which lie over the map.
 	var above: float = desk.TOP + 40.0
-	var below := 210.0 * _look.big
+	var below: float = 210.0 * _look.big
 	var room := Vector2(view.size.x - (desk._wide() + desk.GAP * 3.0) * 2.0, view.size.y - above - below).max(Vector2(200, 200))
 	view.zoom = clampf(minf(room.x / all.size.x, room.y / all.size.y), view.LEAST_ZOOM, 4.0)
 	view.refresh()

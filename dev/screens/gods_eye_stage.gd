@@ -12,6 +12,7 @@ var words_list := {}
 var load_part: Callable
 var settings: RefCounted
 var units = null
+var story: Story                       # says why triggers wait
 var key := func() -> String: return "F7"
 var signs: RefCounted
 var view = null
@@ -31,6 +32,11 @@ var _drag := ""
 var _mouse := Vector2.ZERO
 
 
+class Story extends RefCounted:
+	func why_not(_n: String) -> Array: return [{"text": "Alpha has lost half", "met": false, "have": 6, "need": 4}]
+	func scenario() -> Dictionary: return {}
+
+
 func land() -> Dictionary:
 	return {"survey": {"half": 260.0, "streets": [{"points": [[-120, 60], [-90, 40]], "width": 6}], "bridges": [{"at": [10, 2], "facing": 75}],
 		"houses": [{"at": [-95, 60], "size": [12, 9]}, {"at": [-110, 48], "size": [10, 10]}, {"at": [-78, 62], "size": [14, 9]}],
@@ -44,7 +50,9 @@ func unit_types() -> Dictionary:
 
 
 func _init() -> void:
-	picture = {"groups": {}, "events": {}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
+	story = Story.new()
+	picture = {"groups": {}, "events": {"opening": {"name": "The convoy comes", "when": "it has been 2:00 since the start", "then": "send in Convoy, order Convoy to go to Bridge", "on": true, "runs": 0, "running": false, "by_host": false, "state": "waiting", "why": "", "left": 0.0},
+		"alarm": {"name": "Alarm", "when": "West is in Bridge", "then": "show the title \"They know\"", "on": true, "runs": 1, "running": false, "by_host": false, "state": "done", "why": "", "left": 0.0}}, "places": {}, "goals": {"bridge": {"text": "Hold the bridge until the convoy is across", "state": "open"}, "crew": {"text": "Bring the crew home", "state": "done"}},
 		"sides": {"west": {"men": 0, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "own_side": "west", "inside": true, "window": false, "undo": "", "redo": "", "paused": false, "alone": true, "meanwhile": "go_on",
 		"rights": {"may": ["units", "control", "triggers", "effects", "messages"]}, "off": {}, "log": [], "time": 93.0, "limits": {"men": [0, 300, 400]},
 		"seats": {"assault": {"title": "Commander Riker", "side": "west", "here": true}}}
@@ -170,6 +178,28 @@ func _act(a: Dictionary, n: int) -> void:
 			_made += 1
 			picture.goals["eye_goal_%d" % _made] = {"text": a.goal.text, "state": "open"}
 			text = "New goal"
+		"trigger":
+			if a.event == null:
+				picture.events.erase(a.name)
+				text = "Taken away"
+			else:
+				_made += 1
+				var event_name: String = a.get("name", "eye_event_%d" % _made)
+				var tell_: RefCounted = load_part.call("story/tell.gd").new()
+				tell_.setup(words_list)
+				var says: Dictionary = tell_.event(a.event)
+				picture.events[event_name] = {"name": says.when, "when": says.when, "then": says.then, "on": true, "runs": 0, "running": false, "by_host": true, "state": "waiting", "why": "", "left": 0.0, "event": a.event}
+				text = "Trigger added"
+		"many":
+			for x in a.actions:
+				_act(x, -1)
+			text = a.text
+		"run":
+			picture.events[a.event].merge({"state": "running", "left": 12.0, "runs": 1}, true)
+			text = "Set off"
+		"stop", "listen":
+			picture.events[a.event].state = "waiting" if a.get("on", false) else "off"
+			text = "Turned on" if a.get("on", false) else "Turned off"
 		"undo":
 			if not _undo.is_empty():
 				picture.groups = _undo.pop_back()[0]

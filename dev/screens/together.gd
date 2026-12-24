@@ -335,6 +335,11 @@ func _guest() -> void:
 	screens.tell_together({"m": "out", "text": "The host has left, so the lobby is closed."})
 	await _wait(0.1)
 	_check("back in the list, with the reason", _shows("The host has left, so the lobby is closed.") and _button("together.open") != null)
+	screens.tell_together({"m": "note", "text": "This battle can't begin."})
+	screens.tell_together({"m": "room", "view": _view("host")})
+	await _wait(0.1)
+	_check("a reason stays when the lobby comes back by itself", _shows("This battle can't begin.") and _button("start") != null)
+	screens.tell_together({"m": "out", "text": ""})
 
 
 # Gods Eye View: the host switches it on, the others agree.

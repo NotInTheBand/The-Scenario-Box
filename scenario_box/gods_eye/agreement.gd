@@ -80,6 +80,11 @@ func read(mark: String) -> Array:
 	return known.filter(func(p): return p in parts)
 
 
+## The side the host plays for against others, as the question names it, or "".
+func side_in_question() -> String:
+	return lobby.mark("sbx_eye").left(MOST).get_slice(";", 2) if on() != [] and lobby.mark("sbx_eye").left(MOST).count(";") > 1 else ""
+
+
 ## "yes", "no", or "" while they haven't answered this question.
 func answer_of(id: int) -> String:
 	var question: String = lobby.mark("sbx_eye").left(MOST)

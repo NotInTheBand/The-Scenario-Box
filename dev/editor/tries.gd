@@ -2437,11 +2437,33 @@ func _named(name: String) -> Control:
 	return null
 
 
-func _answer_with(text: String) -> void:
-	for i in 20:
+var _answered := 0                   # the field that got the last answer
+
+## Presses what asks something. On a busy computer the page can still move under the mouse, and then a person presses again.
+func _push_question(text: String) -> void:
+	for i in 3:
+		if not await t.push(text):
+			await t._wait(0.2)
+			continue
+		if await _is_asked():
+			return
+		print("        pressed again: ", text)
+
+
+func _is_asked() -> bool:
+	for i in 40:
+		var focus: Control = t.get_viewport().gui_get_focus_owner()
+		if focus is LineEdit and focus.get_instance_id() != _answered:
+			return true
 		await t._wait(0.05)
-		if w._sheet != null and t.get_viewport().gui_get_focus_owner() is LineEdit:
-			break
+	return false
+
+
+func _answer_with(text: String) -> void:
+	if not await _is_asked():
+		ok("there is a question to answer with " + text, false)
+		return
+	_answered = t.get_viewport().gui_get_focus_owner().get_instance_id()
 	await t.key(KEY_A, true)
 	await t.write(text)
 	await t.key(KEY_ENTER)
@@ -2453,7 +2475,7 @@ func _roles() -> void:
 	await _in_the_mission()
 	await layer("seats")
 	ok("the roles are listed", sheet.visible and mission.ids("seats") == ["seats.first"])
-	await t.push(say("new.seats"))
+	await _push_question(say("new.seats"))
 	await t._wait(0.1)
 	await _answer_with("Scouts")
 	var id: String = desk.chosen[0]
@@ -2480,7 +2502,7 @@ func _roles() -> void:
 	ok("a button that is held down for long still works", w._sheet != null)
 	w._drop_sheet()
 	w.undo()
-	await t.push(say("seat.add_choice"))
+	await _push_question(say("seat.add_choice"))
 	await _answer_with("They bring")
 	await _answer_with("A medic")
 	await _answer_with("Engineers")
@@ -2488,7 +2510,7 @@ func _roles() -> void:
 	ok("three questions make a choice", choice.name == "They bring" and choice.of.keys() == ["a_medic", "engineers"] and edits.scenario.values[choice.value] == {"type": "word", "start": "a_medic", "of": ["a_medic", "engineers"]})
 	# The sheet is made anew after each change, and checked a moment later.
 	await t._wait(0.6)
-	await t.push(say("seat.add_answer"))
+	await _push_question(say("seat.add_answer"))
 	await _answer_with("Mortar")
 	ok("one more answer", edits.scenario.values[choice.value].of == ["a_medic", "engineers", "mortar"])
 	mission.set_picked_for("groups.reserve", choice.value, ["engineers"])
@@ -2568,7 +2590,7 @@ func _posts_and_orders() -> void:
 	await _in_the_mission()
 	await layer("posts")
 	desk.side = "east"
-	await t.push(say("new.posts"))
+	await _push_question(say("new.posts"))
 	await _answer_with("East command")
 	var id: String = desk.chosen[0]
 	for person in ["Commander Riker", "Dorn"]:

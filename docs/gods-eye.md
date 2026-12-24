@@ -150,7 +150,7 @@ story.why_not("eye_event_2")                  # each condition of a trigger, and
 - **A trigger of the host borrows** a player's group: `{"owner": n, "to": "story", "lend": true}`. The player's next order takes it back, unless the box says no at that moment. So never open the box in a trigger for this.
 - **Several groups to one point** get places beside each other, across the way they come. `together` turns that off.
 - **The AI for a side** (`side_ai`) takes the groups that a player leads on this side, those they may take over, and what the host placed, also what comes later. It leaves alone whom the host is giving orders by hand or has given to somebody, whom the scenario's story leads for itself, frozen ones, and what belongs to another player. Every 6 seconds it looks where each should go: `goals` (the open goals, each group the nearest that fewest go to), `enemies` or `here`. Switched off, everybody goes back to who had them, with their old order.
-- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`.
+- `about(group)` has all of it for the screen: `owner`, `seat`, `players`, `order` and `queue` with `to` (a point for a line on the map), `ai_by`, `aim` (where the AI of its side sends it) and `why`. Whoever has got to where they hold still has that order here (`holds` in `about_group`), because they stay there.
 - `own` with a `seat` gives a group to one player (the field `seat` of the step `owner`).
 - What the host should hear without having asked goes out as `{"m": "note", "text"}` through `mode.told`, perhaps with `who`: an order that came to nothing, a player who took a group over, and groups of the own side that lose people while the host is up here (each at most every 30 seconds).
 
@@ -225,6 +225,8 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 ## In a save
 
 A battle that was changed from above can be saved and goes on with all of it: units, triggers, goals, orders in a queue, sides led by the AI, and the list of what the host did. Steps back are the one thing that isn't kept. "Again" starts what the maker wrote. How it is stored is in `messages.md`, "A save".
+
+Whoever adds something that `battle.gd` or `control.gd` remembers of a group puts it into `_story` or `save`, too. After loading, the engine gives every order under way once more, and `_given` in `battle.gd` keeps those from being carried out twice: the engine would take the second for a new one that pushed out the first.
 
 ## With others
 

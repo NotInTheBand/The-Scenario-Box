@@ -132,8 +132,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"asked":
 				all.add_child(look.paragraph(look.say("eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
-				for p in eye.on:
-					all.add_child(look.paragraph("•  " + look.say("together.eye.does." + p), 6, 14, look.SOFT))
+				room.list(look, all, eye.on)
 				all.add_child(look.gap(6))
 				all.add_child(room.plays(look, eye, host))
 				all.add_child(look.gap(6))

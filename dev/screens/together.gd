@@ -357,6 +357,12 @@ func _eye() -> void:
 	await _wait(0.1)
 	_button("together.eye.open_with").button_pressed = true
 	await _shot("21-eye-open")
+	_check("one role is enough then", _shows(words["together.one_role_above"]) and not _shows(words["together.one_role"]))
+	screens._together.entries[1]["no_eye"] = true
+	_press_on("row1")
+	await _wait(0.1)
+	_check("a scenario whose maker doesn't want it says so here", _shows(words["together.eye.not_with_this"]))
+	_press_on("row0")
 	said.clear()
 	_press_on("together.open_now")
 	_check("a lobby with it from the start", said.size() == 1 and said[0].eye)
@@ -408,6 +414,11 @@ func _eye() -> void:
 	_press_on("ready")
 	_press_on("ready_without")
 	_check("ready with it or without it", said == [{"m": "ready_mark", "on": true, "eye": true}, {"m": "ready_mark", "on": true, "eye": false}])
+	v = v.duplicate(true)
+	v.eye.again = true
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("asked once more, and why", _shows(words["together.eye.again"]))
 	v = v.duplicate(true)
 	v.ready = true
 	v.eye.mine = "yes"

@@ -94,6 +94,11 @@ func answer_of(id: int) -> String:
 	return "yes" if said == "yes." + question else "no" if said == "no." + question else ""
 
 
+## Whether they have answered something here before that isn't what is asked now.
+func has_changed(id: int) -> bool:
+	return not on().is_empty() and answer_of(id) == "" and lobby.mark_of(id, "sbx_eye_ok") != ""
+
+
 ## The player at this computer answers what the lobby asks now.
 func answer(yes: bool) -> void:
 	var question: String = lobby.mark("sbx_eye").left(MOST)

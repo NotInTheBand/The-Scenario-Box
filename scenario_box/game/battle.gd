@@ -963,7 +963,7 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "aim", "seated", "sent"]:
+		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "lent", "aim", "seated", "sent"]:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
@@ -1173,7 +1173,8 @@ func _is_ours(story: Dictionary) -> bool:
 	var none := _new_group(_groups.keys()[0]) if not _groups.is_empty() else {}
 	for n in story.groups:
 		var g = story.groups[n]
-		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return none.has(x) and typeof(none[x]) == typeof(g[x])):
+		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return none.has(x) and typeof(none[x]) == typeof(g[x])) \
+				or not g.get("seat", "") in _s.get("seats", {}).keys() + [""]:
 			return false
 	for n in story.orders:
 		var o = story.orders[n]
@@ -1236,7 +1237,8 @@ func _process(seconds: float) -> void:
 # What the engine said since the last time, to the game and to the screens.
 func _hand_on() -> void:
 	for message in _engine.for_game():
-		_carry_out(message)
+		if not _given.erase(int(message.get("id", -1))):
+			_carry_out(message)
 	for message in _engine.for_screens():
 		_pass_on(message)
 

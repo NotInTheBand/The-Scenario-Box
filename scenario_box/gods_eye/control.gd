@@ -107,6 +107,8 @@ func _do(steps: Array) -> String:
 # How it is once the steps that wait are done.
 func _about(n: String) -> Dictionary:
 	var now: Dictionary = mode.engine().about_group(n)
+	if not now.get("holds", {}).is_empty():
+		now.order = now.holds
 	if _waiting != null and not now.is_empty():
 		now.merge(_changed.get(n, {}), true)
 	return now
@@ -750,6 +752,8 @@ func _why(n: String, now: Dictionary, mine: Dictionary, ai_by: String) -> String
 		return "Does what you told it" + {"player": ", and then goes back to its player", "ai": ", and then the AI leads it again"}.get(mine.back, "")
 	if now.owner == "player":
 		return "A player leads it"
+	if now.get("holds", {}).get("do") == "hold":
+		return "Is where it was told to stay"
 	if not now.order.is_empty():
 		return "Does what a trigger told it"
 	return "Has no order"

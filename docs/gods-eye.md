@@ -96,6 +96,8 @@ Try both with `dev/screens/gods_eye.tscn`.
 | `person` | Gives one man a `name`, so that triggers and goals can be about him. Of a group it is the first who can fight. Without a name he is nobody of the story again |
 | `kill`, `remove` | Removed units come back with undo, man by man, with their seats, wounds and names |
 
+`units.idle()` proposes whom to take away when the battle gets heavy: groups far from any enemy that have nothing to do, aren't led or seen by a player, have nobody with a name in them, and aren't named in the mission. An ordinary `remove` with these names does it.
+
 - `who` holds groups, `"#412"` for a man and `"#v7"` for a vehicle. Who comes back has a new number, and the old one still finds them.
 - **Read which vehicle came, never what was asked for.** A side may get its own of the kind. `field.asked_as` and `field.word_for` translate.
 - Every change of a group's entry goes through `mode.story`, which checks the whole mission each time. So do many at once.

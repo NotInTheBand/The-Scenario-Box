@@ -35,8 +35,13 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 2. On the right: more units, who leads it, whether it comes later, its first order.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
+5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
 
-**Still open:** a second player can't be added in the editor, and neither can roles, unit types of one's own or posts. All of them work in the file and through Claude.
+Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
+
+**Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
+
+**Still open:** a unit type can't be kept for other missions of one's own.
 
 ## 4. What it is about
 

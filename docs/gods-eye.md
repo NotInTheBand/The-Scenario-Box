@@ -161,7 +161,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 
 - `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Whatever else has to rest goes there. The walk view of the editor uses it, too.
-- `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes.
+- `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes. Coming back up, the view is where the host left it, unless they have gone elsewhere with their team since: then it begins there.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
 - A hollow burst says that a group is being shot at.
 - Whoever comes from a scope, a unit's eyes or a drone leaves that first, by the game's own way out.

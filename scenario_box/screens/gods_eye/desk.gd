@@ -8,6 +8,7 @@ const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}  
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
+const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
 
@@ -28,6 +29,8 @@ var _tab := "bring"
 var _tab_buttons := {}
 var _off: Label
 var _did: PanelContainer
+var _high: VBoxContainer                # under the top bar
+var _low: VBoxContainer                 # above the lower edge
 var _did_label: Label
 var _did_undo: Button
 var _did_left := 0.0
@@ -133,7 +136,16 @@ func _make_left() -> void:
 
 
 func _make_bottom() -> void:
+	_high = look.column(8)
+	_high.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_high.offset_left = _wide() + GAP * 2
+	_high.offset_right = -_wide() - GAP * 2
+	_high.offset_top = TOP + GAP
+	_high.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_high)
 	var low: VBoxContainer = look.column(8)
+	_low = low
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	low.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	low.offset_left = _wide() + GAP * 2
@@ -161,6 +173,12 @@ func _make_bottom() -> void:
 
 func _fit() -> void:
 	bar.fit(size.x, size.x - (_wide() + GAP * 2) * 2)
+	# In a low window what came of something stands at the top. With the orders and the hint it would cover the middle, where
+	# the host has just clicked.
+	var to: VBoxContainer = _high if size.y < LOW * look.big else _low
+	if _did.get_parent() != to:
+		_did.reparent(to, false)
+		to.move_child(_did, 0)
 
 
 # --- What there is -----------------------------------------------------------------------------

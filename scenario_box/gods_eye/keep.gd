@@ -535,6 +535,8 @@ static func from_now(raw: Dictionary, live: Dictionary, state: Dictionary, words
 			g.people.erase(p)
 		if now.men + now.vehicles == 0 or not now.at is Array:
 			g["waits"] = true
+			if g.get("units", []).is_empty() and g.get("people", []).is_empty():
+				g["units"] = ["rifles:1"]        # it had only people. If it comes again, it isn't one of them
 			continue
 		g.erase("waits")
 		g.erase("order")                 # what they were told belongs to the battle before

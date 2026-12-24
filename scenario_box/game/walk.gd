@@ -376,7 +376,7 @@ func _changed(ids: Array) -> void:
 		if map_data.split(id) != [] and id.get_slice(".", 0) in land.LAYERS:
 			_wait[id] = true
 			_rest = REST
-	_chosen = _chosen.filter(func(id): return edits.entry(id) != null)
+	_chosen = _chosen.filter(func(id): return edits.entry(id) is Dictionary)
 
 
 func _build() -> void:
@@ -440,7 +440,7 @@ func _see() -> void:
 func _thing_on(from: Vector3, way: Vector3, hit: Vector3) -> String:
 	var best := INF
 	var found := ""
-	for id in edits.ids("buildings"):
+	for id in _ids("buildings"):
 		var e: Dictionary = edits.entry(id)
 		var r: Rect2 = map_data.footprint(e)
 		var low: float = land.ground_at(r.get_center())
@@ -453,7 +453,7 @@ func _thing_on(from: Vector3, way: Vector3, hit: Vector3) -> String:
 	var p := Vector2(hit.x, hit.z)
 	var room := clampf(from.distance_to(hit) * 0.012, 0.3, 4.0)
 	for layer in ["works", "changes", "craters"]:
-		for id in edits.ids(layer):
+		for id in _ids(layer):
 			var d: float = map_data.distance_to(layer, edits.entry(id), p)
 			if d <= room and d < best:
 				best = d
@@ -558,7 +558,7 @@ func _key(event: InputEventKey) -> bool:
 # --- Choosing and dragging ---------------------------------------------------------------------
 
 func _grab(more: bool) -> void:
-	if _chosen.size() == 1 and edits.entry(_chosen[0]) != null and not _is_locked(_chosen[0]):
+	if _chosen.size() == 1 and edits.entry(_chosen[0]) is Dictionary and not _is_locked(_chosen[0]):
 		var layer: String = map_data.split(_chosen[0])[0]
 		var h: Dictionary = _marks.handle_at(_marks.handles(layer, edits.entry(_chosen[0])), _mouse)
 		if not h.is_empty():
@@ -647,7 +647,7 @@ func _end_frame() -> Rect2:
 func _choose_in(box: Rect2) -> void:
 	var found := []
 	for layer in ["works", "buildings", "changes", "craters"]:
-		for id in edits.ids(layer):
+		for id in _ids(layer):
 			var at: Vector3 = _marks.on_ground(map_data.middle_of(layer, edits.entry(id)))
 			if not id in _chosen and not _is_locked(id) and not _eye.is_position_behind(at) and box.has_point(_eye.unproject_position(at)):
 				found.append(id)
@@ -679,14 +679,19 @@ func _stop_drag() -> void:
 func _middle() -> Vector2:
 	var all := Rect2()
 	for id in _chosen:
-		if edits.entry(id) != null:
+		if edits.entry(id) is Dictionary:
 			var r: Rect2 = map_data.bounds_of(map_data.split(id)[0], edits.entry(id))
 			all = r if all == Rect2() else all.merge(r)
 	return all.get_center()
 
 
+# Without what a damaged file holds in their place.
+func _ids(layer: String) -> Array:
+	return edits.ids(layer).filter(func(id: String) -> bool: return edits.entry(id) is Dictionary)
+
+
 func _is_locked(id: String) -> bool:
-	return edits.entry(id).get("locked") is bool and edits.entry(id).locked
+	return edits.entry(id) is Dictionary and edits.entry(id).get("locked") is bool and edits.entry(id).locked
 
 
 func _say_if_not(good: bool) -> void:
@@ -766,7 +771,7 @@ func _add(e: Dictionary) -> void:
 # A building of the map itself gets a change, or the one it has is changed again.
 func _change_house() -> void:
 	var damage: int = int(_tool.fields.get("damage", 100))
-	for id in edits.ids("changes"):
+	for id in _ids("changes"):
 		var e: Dictionary = edits.entry(id)
 		if map_data.is_point(e.get("at")) and land.is_same_house(map_data.point(e.at), _at):
 			edits.change(id, {"damage": damage})
@@ -785,12 +790,12 @@ func _draw() -> void:
 	if _is_stage():
 		_marks.show_all()
 		return
-	if _over != "" and not _over in _chosen and edits.entry(_over) != null:
+	if _over != "" and not _over in _chosen and edits.entry(_over) is Dictionary:
 		_thing(_over, OVER)
 	for id in _chosen:
-		if edits.entry(id) != null:
+		if edits.entry(id) is Dictionary:
 			_thing(id, LOCKED if _is_locked(id) else CHOSEN)
-	if _chosen.size() == 1 and edits.entry(_chosen[0]) != null and not _is_locked(_chosen[0]):
+	if _chosen.size() == 1 and edits.entry(_chosen[0]) is Dictionary and not _is_locked(_chosen[0]):
 		for h in _marks.handles(map_data.split(_chosen[0])[0], edits.entry(_chosen[0])):
 			_marks.knob(h.at, {"point": 11.0, "new": 7.0, "turn": 11.0}[h.what], OVER if h.what == "new" else CHOSEN)
 	if not _tool.is_empty() and _inside and _at != Vector2.INF:

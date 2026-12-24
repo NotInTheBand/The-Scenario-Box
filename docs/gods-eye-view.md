@@ -19,7 +19,7 @@ That's most of it. **F1** shows all keys.
 ## Good to know
 
 - **More of the same:** hold Shift while you place, and the unit stays in your hand. Hold Shift with a right click, and the order comes after those they already have. That works for men who are still riding in, too: they go there once they are out. The ✕ beside a waiting order leaves out only that one.
-- **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead.
+- **Reinforcements on wheels:** tick **They ride in from the edge**. The men come by truck, get out where you clicked, and the truck drives back. Send the truck or its men somewhere else on the way, and they do that instead. Who leads them can be changed on the way, too: it counts once they are out.
 - **Which way they look:** hold the button when you place them, and pull to where they should look.
 - **An ambush:** choose men and press Lie in wait on the right. They stay where they are and hold their fire until an enemy is close or shoots at them. A line tells you when they open fire.
 - **Your own team meanwhile:** choose at the top whether it carries on with its last orders, is led by the computer, or holds its ground.
@@ -48,6 +48,7 @@ Press **Shift+F7**, or **Map window** at the top. The same battle opens as a fla
 - **Use who is already there** before you bring in more.
 - **Don't let troops appear in sight.** The pointer warns you when players are close by. Put them behind a hill or in a wood and let them walk.
 - **Decide beforehand how much you'll add**, and stop there. A fight that can't be won is no fun.
+- **Taking away everybody the players have** doesn't end the battle while you're above. Place somebody for them before you go back, or they lose after ten seconds.
 - **Leave what players have won.** Don't send new enemies into a village they have just cleared.
 - **Let them rest** after a hard fight.
 - **Don't aim at one player**, above all not at the one who plays best.

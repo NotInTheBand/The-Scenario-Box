@@ -2846,6 +2846,8 @@ func _is_wiped_out(side: String) -> bool:
 	if left.wiped < 0.0:
 		left.wiped = _m.t
 		left.quiet = _m.t
+	if facts != null and facts.has_method("may_yet_come") and facts.may_yet_come(side):
+		left.quiet = _m.t                  # the host is about to bring somebody
 	if (not _m.runs.is_empty() or _m.speaking != null or _m.ask != null) and _m.t - left.wiped < LAST_WORDS:
 		left.quiet = _m.t
 	return _m.t - left.quiet >= WIPED_OUT - 0.001
@@ -3526,6 +3528,14 @@ func live_forget(group: String) -> void:
 			_end_runs(n)
 
 
+## Other steps, as many as before, for what the host has under way with this group. Where it is in them stays.
+func live_change_now(group: String, change: Callable) -> void:
+	for n in _m.live.now.keys() if not _m.is_empty() else []:
+		if _is_under_way(n) and _m.live.now[n].any(func(step): return step.get("order") == group):
+			_m.live.now[n] = _m.live.now[n].map(change)
+			_events_[n] = _ready_now(_m.live.now[n])
+
+
 ## The steps of an event, now, whether it has come true or not. It counts as a run.
 func live_run(n: String) -> String:
 	var why := live_why_not(n)
@@ -3587,6 +3597,8 @@ func live_events() -> Array:
 	for n in _order_of_events:
 		var one := {"event": n, "live": _is_live("events", n), "on": _m.events[n].on, "runs": _m.events[n].runs, "running": under_way.has(n),
 			"used": _m.events[n].runs >= _events_[n].most, "why": _why_deaf(n)}
+		if under_way.has(n):
+			one["at_step"] = int(under_way[n].stack[0].pc) if not under_way[n].stack.is_empty() else 0
 		if under_way.has(n) and under_way[n].wait != null:
 			one["waits"] = under_way[n].wait["for"]
 			if under_way[n].wait.has("until"):

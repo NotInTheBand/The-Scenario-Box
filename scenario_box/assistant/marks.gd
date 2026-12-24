@@ -1,82 +1,74 @@
 extends RefCounted
-## Draws on the plan what an assistant and its person talk about: pins, what was changed last, groups and their first orders.
-## The groups are only here until the editor can place them itself.
+## Draws on the plan what an assistant and its person talk about: pins, what the assistant has just made or changed, and
+## where it is at work.
 
-const PIN := Color("7a3fa0")
+## Violet is the assistant's own colour: the first on the paper of the map, the second on the dark parts of the window.
+const ON_PAPER := Color("6a45d6")
+const ON_DARK := Color("b9a6ff")
+const PIN := Color("d9b765")
+const GOES := 0.3                # seconds that its pointer takes to the next spot
+const STAYS := 6.0
 
 var tools: RefCounted
 var look: RefCounted
 var symbols: RefCounted
 
+var _from := Vector2.ZERO
+var _to := Vector2.ZERO
+var _since := INF
 
-func draw(on: Control, view: Control) -> void:
+
+## The pointer goes to where something was changed.
+func point_at(p: Vector2) -> void:
+	_from = _where() if _since < STAYS else p
+	_to = p
+	_since = GOES if look.calm else 0.0
+
+
+## True as long as the pointer moves or goes away, so the map has to be drawn anew.
+func go_on(seconds: float) -> bool:
+	if _since > STAYS:
+		return false
+	var before := _since
+	_since += seconds
+	return before < GOES or _since > STAYS
+
+
+func _where() -> Vector2:
+	return _from.lerp(_to, smoothstep(0.0, 1.0, clampf(_since / GOES, 0.0, 1.0)))
+
+
+func draw(on: Control, view: Control, with_pointer := true) -> void:
 	if tools.edits == null:
 		return
 	var put: Transform2D = view.put()
-	for id in tools.fresh:
-		if tools._on_map(id) and tools._value(id) is Dictionary:
-			symbols.glow(on, tools.desk.layer_of(id), tools._value(id), put)
-	_groups(on, view, put)
+	var marked := {}
+	for id in tools.marks:
+		marked[id if not id.begins_with("people.") else tools.window.mission.group_with(id.trim_prefix("people."))] = true
+	if not marked.is_empty():
+		for thing in view.things.call():
+			if marked.has(thing[0]):
+				symbols.glow(on, thing[1], thing[2], put, ON_PAPER)
+	for id in tools.gone:
+		var at: Vector2 = put * tools.gone[id]
+		on.draw_line(at - Vector2(7, 7), at + Vector2(7, 7), ON_PAPER, 3.0, true)
+		on.draw_line(at - Vector2(7, -7), at + Vector2(7, -7), ON_PAPER, 3.0, true)
 	for pin in tools.pins:
 		var at: Vector2 = put * pin.at
 		on.draw_colored_polygon(PackedVector2Array([at, at + Vector2(-9, -20), at + Vector2(9, -20)]), PIN)
 		on.draw_circle(at + Vector2(0, -24), 12.0, PIN, true, -1, true)
+		on.draw_arc(at + Vector2(0, -24), 12.0, 0, TAU, 32, symbols.INK, 1.2, true)
 		var font: Font = look.font(700)
 		var wide := font.get_string_size(pin.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		on.draw_string(font, at + Vector2(-wide * 0.5, -19), pin.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+		on.draw_string(font, at + Vector2(-wide * 0.5, -19), pin.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, symbols.INK)
+	if with_pointer and _since < STAYS:
+		_pointer(on, put * _where())
 
 
-func _groups(on: Control, view: Control, put: Transform2D) -> void:
-	var s: Dictionary = tools.edits.scenario
-	var groups: Dictionary = tools._table(s.get("groups"))
-	var places: Dictionary = tools._table(s.get("places"))
-	var stacked := {}
-	for n in groups:
-		var g: Dictionary = tools._table(groups[n])
-		var stands = tools._table(groups.get(str(g.rides))).get("at") if g.has("rides") else g.get("at")
-		var place := str(stands)
-		var from: Dictionary = {"at": stands} if tools.map_data.is_point(stands) else tools._table(places.get(place))
-		if tools.map_data.points_of("places", from).is_empty():
-			continue
-		var middle: Vector2 = put * tools.map_data.middle_of("places", from)
-		var colour: Color = symbols.side_colour(g.get("side"))
-		_order(on, put, g, places, middle, colour)
-		var row: int = stacked.get(place, 0)
-		stacked[place] = row + 1
-		_flag(on, view, n, g, middle + Vector2(0, 20.0 + row * 22.0), colour)      # below the name of the place
-
-
-# A box with the usual cross for men, or a bar for vehicles.
-func _flag(on: Control, view: Control, n: String, g: Dictionary, at: Vector2, colour: Color) -> void:
-	var box := Rect2(at - Vector2(13, 9), Vector2(26, 18))
-	if tools.fresh.has("groups." + n):
-		on.draw_rect(box.grow(5.0), Color(symbols.CHOSEN, 0.55))
-	var later: bool = g.get("waits") is bool and g.waits
-	on.draw_rect(box, Color(symbols.PAPER, 0.55 if later else 0.95))
-	on.draw_rect(box, colour, false, 2.0)
-	var units: Array = tools._list(g.get("units"))
-	var rolls: bool = units.any(func(u: Variant) -> bool: return tools._table(tools._table(tools.words_list.get("units")).get(str(u).get_slice(":", 0))).get("vehicle", false))
-	if rolls:
-		on.draw_circle(box.get_center(), 5.0, colour, false, 1.6, true)
-	else:
-		on.draw_line(box.position, box.end, colour, 1.4, true)
-		on.draw_line(Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), colour, 1.4, true)
-	if view.zoom > 0.25:
-		var text: String = look.plain(n.replace("_", " ").capitalize(), 40) + (" (later)" if later else "")
-		var wide: float = look.font(560).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		view.write(on, at + Vector2(20 + wide * 0.5, 0), text, 12, colour)
-
-
-func _order(on: Control, put: Transform2D, g: Dictionary, places: Dictionary, from: Vector2, colour: Color) -> void:
-	var order: Dictionary = tools._table(g.get("order"))
-	var to: Dictionary = tools._table(places.get(str(order.get("along", order.get("place", "")))))
-	var line := PackedVector2Array([from])
-	for p in tools.map_data.points_of("places", to):
-		line.append(put * p)
-	if line.size() < 2 or line[-1].distance_to(from) < 24.0:
-		return
-	var faint := Color(colour, 0.6)
-	on.draw_polyline(line, faint, 2.0, true)
-	var ahead := (line[-1] - line[-2]).normalized()
-	if ahead != Vector2.ZERO:
-		on.draw_colored_polygon(PackedVector2Array([line[-1], line[-1] - ahead * 12 + ahead.orthogonal() * 6, line[-1] - ahead * 12 - ahead.orthogonal() * 6]), faint)
+func _pointer(on: Control, at: Vector2) -> void:
+	on.draw_colored_polygon(PackedVector2Array([at, at + Vector2(0, 19), at + Vector2(5, 14.5), at + Vector2(13, 14)]), ON_PAPER)
+	var font: Font = look.font(640)
+	var text: String = tools.window.helper_name
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	on.draw_rect(Rect2(at + Vector2(13, 17), Vector2(wide + 14, 21)), ON_PAPER)
+	on.draw_string(font, at + Vector2(20, 32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)

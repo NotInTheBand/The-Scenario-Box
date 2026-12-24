@@ -18,6 +18,7 @@ const FIELDS := {
 	"unit_types": {"from": "unit"},
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"places": {"around": "who", "seen_by": "group"},
+	"music": {"for": "ending"},
 }
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],

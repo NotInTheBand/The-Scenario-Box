@@ -29,7 +29,7 @@ const ALSO := {"T90M": "tank", "M1A2": "tank", "TANK": "tank", "APC": "truck", "
 const FLIES := ["HIND", "BLACKHAWK", "KA52"]
 
 const NEEDS := {
-	"core/match_config.gd": ["set_factions", "forget_sandbox_spawns", "set_sandbox_spawn", "sandbox_spawn", "sandbox_armies", "mapgen", "teams"],
+	"core/match_config.gd": ["set_factions", "forget_sandbox_spawns", "set_sandbox_spawn", "sandbox_spawn", "sandbox_armies", "mapgen", "teams", "mode", "map_seed", "auto_battle", "graphics", "fps_cap"],
 	"core/army.gd": ["total_men"],
 	"core/load_slices.gd": ["build"],
 	"core/squad_book.gd": ["form", "detach_hull"],
@@ -39,7 +39,7 @@ const NEEDS := {
 	"modes/sandbox_hand.gd": ["setup", "squad", "drop", "remove"],
 	"modes/sandbox_test.gd": ["set_guard", "reset"],
 	"ai/field_general.gd": ["setup_group", "idle_step", "storm_at"],
-	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints", "player"],
+	"ai/squad.gd": ["order_move", "alive", "centre", "cmd", "cmd_at", "objective", "waypoints", "player", "breach", "breach_at", "breach_into", "drill", "sent_alone"],
 	"ai/soldier_brain.gd": ["squad", "clear_order"],
 	"units/soldier.gd": ["team", "dead", "downed", "surrendered", "brain", "carrier"],
 	"vehicles/vehicle.gd": ["team", "dead", "bay", "crew", "order_to", "has_orders", "stop", "cancel_orders"],
@@ -61,6 +61,9 @@ const GAME_NEEDS := ["_show_loading", "_settle_first_frames", "_open_pause_menu"
 const TAKEN_NEEDS := {"core/squad_book.gd": ["make_whole"], "vehicles/vehicle.gd": ["setup", "player", "bay"], "ai/squad.gd": ["player", "objective", "members"]}
 const TAKEN_GAME_NEEDS := ["_spawn_squad", "_free_vehicle_spot", "remove_body", "spawn_helicopter"]
 const KEPT := &"scenario_kept"
+## What the game itself has to hold. Without one of these, an entry that isn't there would be set or read without a word.
+const GAME_HAS := ["sandbox", "arena", "tester_menu", "cfg", "hud", "command", "fog", "shroud", "player_team", "sim_time", "winner", "win_reason", "score",
+	"_menu_backdrop"]
 ## Values that are looked up by name, because their numbers can change with an update.
 const VALUES := {
 	"ai/squad.gd": {"Cmd": ["MOVE", "ASSAULT", "WITHDRAW"]},
@@ -75,6 +78,7 @@ var get_game: Callable
 var tree: SceneTree
 var factions := [0, 1]
 
+var used := {}            # path -> {name: true}: everything that `missing` was asked for, for care/health.gd
 var _scripts := {}
 var _has := {}            # what `_can` was asked: list of names -> whether they are all there
 var _generals := []
@@ -105,6 +109,7 @@ func script(path: String) -> GDScript:
 func missing(needs := NEEDS, values := VALUES, game_needs := GAME_NEEDS) -> Array:
 	var out := []
 	for path in needs:
+		used.get_or_add(path, {}).merge(_as_keys(needs[path]))
 		var s := script(path)
 		if s == null:
 			out.append(path)
@@ -122,9 +127,20 @@ func missing(needs := NEEDS, values := VALUES, game_needs := GAME_NEEDS) -> Arra
 				if script(path) != null and value(path, list, n) < 0:
 					out.append("%s: %s.%s" % [path, list, n])
 	var g := game()
+	used.get_or_add("core/game.gd", {}).merge(_as_keys(game_needs))
 	for n in game_needs:
 		if g == null or not g.has_method(n):
 			out.append("game: " + n)
+	for n in GAME_HAS if game_needs == GAME_NEEDS else []:
+		if g != null and not n in g:
+			out.append("game: " + n)
+	return out
+
+
+static func _as_keys(names: Array) -> Dictionary:
+	var out := {}
+	for n in names:
+		out[n] = true
 	return out
 
 

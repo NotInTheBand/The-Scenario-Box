@@ -21,6 +21,8 @@ func _ready() -> void:
 	shots = options.get("shots", "")
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
+	if "--long" in OS.get_cmdline_user_args():
+		words = load("res://main.gd")._longer(words)
 	screens = _script("screens/screens.gd").new()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
@@ -464,7 +466,10 @@ func _eye_in_battle() -> void:
 	_check("and gone afterwards", not _shows("Mira is using Gods Eye View"))
 	var asked := none.merged({"on": ["units", "messages"], "in_match": "asked", "plays": {"how": "against", "side": "east", "side_name": "East"}}, true)
 	screens.tell_eye(asked, false)
+	screens.tell(words["eye.not_yours"])
 	await _shot("27-eye-asked")
+	_check("what is said meanwhile stands below the question", apart.call())
+	_check("and right below it", screens._talk._notice.get_global_rect().position.y - screens._eye._box.get_global_rect().end.y < 20.0)
 	_nothing_cut()
 	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and _shows("Mira also plays for East") and get_viewport().gui_get_focus_owner() == null)
 	said.clear()
@@ -679,6 +684,9 @@ func _key(key: Key) -> void:
 
 func _shot(name_: String) -> void:
 	await _wait(0.35)
+	var out: Array = load("res://main.gd")._outside(screens)
+	if not out.is_empty():
+		_check("%s: nothing sticks out of the window: %s" % [name_, ", ".join(out)], false)
 	if shots != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shots.path_join("together-%s.png" % name_))

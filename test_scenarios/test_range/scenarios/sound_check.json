@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@sound.title",
+  "about": "@sound.about",
+  "minutes": 1,
+  "tried_with": [],
+  "needs": [],
+  "note": "Any open map will do. Nobody fights. The recordings are made-up sounds, so that nobody has to have a say in them.",
+  "map": { "code": "NOT-CHOSEN-YET", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
+  "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
+  "people": {
+    "low": { "name": "@sound.low", "side": "west", "picture": "media/low.png" },
+    "high": { "name": "@sound.high", "side": "west", "picture": "media/high.png" }
+  },
+  "places": { "west_end": { "at": [-300, 0], "radius": 15 } },
+  "groups": { "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" } },
+  "music": {
+    "calm": { "file": "media/calm.ogg", "for": ["briefing", "battle"], "loudness": 60 },
+    "tense": { "file": "media/tense.ogg", "loudness": 80 },
+    "last": { "file": "media/calm.ogg", "for": "won", "once": true }
+  },
+  "briefing": [
+    { "who": "low", "say": "@sound.brief.1", "voice": "media/low.ogg", "look": "west_end" },
+    { "who": "high", "say": "@sound.brief.2", "by": "radio", "voice": "media/high.ogg" },
+    { "who": "high", "say": "@sound.brief.3" }
+  ],
+  "talks": {
+    "plain": { "lines": [{ "who": "low", "say": "@sound.plain", "by": "near", "voice": "media/low.ogg" }] },
+    "radio": { "lines": [{ "who": "high", "say": "@sound.radio", "by": "radio", "voice": "media/high.ogg" }, { "who": "low", "say": "@sound.silent", "by": "near" }] }
+  },
+  "endings": { "won": { "text": "@sound.done", "voice": "media/high.ogg" } },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "listen": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "talk": "plain" },
+        { "wait": "0:02" },
+        { "music": "tense", "fade": "0:03" },
+        { "wait": "0:04" },
+        { "talk": "radio" },
+        { "music": "none", "fade": "0:03" },
+        { "wait": "0:05" },
+        { "end": "won" }
+      ]
+    }
+  }
+}

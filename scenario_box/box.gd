@@ -6,7 +6,11 @@ extends SceneTree
 #   godot --headless --no-header --script scenario_box/box.gd -- script <pack folder> [scenario [event]]
 #   godot --headless --no-header --script scenario_box/box.gd -- read <pack folder> <scenario> <text file> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- rename <pack folder> <scenario> <part.name> <new name>
-# Only "rename" changes files: the scenario and the dry runs that name this one.
+#   godot --headless --no-header --script scenario_box/box.gd -- pack <pack folder> <folder for the .zip>
+#   godot --headless --no-header --script scenario_box/box.gd -- translate <pack folder> <language> [file to write]
+# "rename" changes files: the scenario and the dry runs that name this one. "translate" makes text/<language>.json or
+# brings it up to date, and keeps what is translated already. It works for the folder of The Scenario Box itself, too.
+# "pack" writes a .zip and the text for its page. Nothing else writes.
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
@@ -17,13 +21,19 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read", "rename"]:
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read", "rename", "pack", "translate"]:
 		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]\n"
-			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>")
+			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>\n"
+			+ "  pack <pack folder> <folder for the .zip>\n  translate <pack folder> <language> [file]")
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
+	if plain[0] == "translate" and not FileAccess.file_exists(plain[1].path_join("pack.json")) and FileAccess.file_exists(plain[1].path_join("text/en.json")):
+		var ours = load(home + "/format/language.gd").read(plain[1].path_join("text/en.json"))
+		return _translate(home, plain[1], ours, "en", plain.slice(2))
 	var reader = load(home + "/format/reader.gd").new()
 	reader.words_list = reader.read_words(home + "/format/words.json")
+	var about = JSON.parse_string(FileAccess.get_file_as_string(home + "/mod.json"))
+	reader.words_list["box_version"] = str(about.get("version", "")) if about is Dictionary else ""
 	reader.with_pieces = true
 	var checker = load(home + "/format/checker.gd").new()
 	var good: bool = reader.open(plain[1])
@@ -42,8 +52,12 @@ func _run(args: PackedStringArray) -> int:
 		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
 	if plain[0] in ["script", "read"]:
 		return _script(home, reader, plain.slice(2), plain[0] == "read", as_json) if good else 1
+	if plain[0] == "translate":
+		return _translate(home, reader.folder, checker.texts_to_translate(), reader.main_language(), plain.slice(2)) if good else 1
 	if plain[0] == "rename":
 		return _rename(home, reader, plain.slice(2)) if good else 1
+	if plain[0] == "pack":
+		return _pack(home, reader, checker, plain[2] if plain.size() > 2 else "") if good else 1
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
@@ -166,6 +180,57 @@ func _rename(home: String, reader, args: Array) -> int:
 			return 2
 	print("%s is %s now. Mentions changed in the scenario: %d. Files changed: %s." % [old, to, how_often, ", ".join(changed.keys())])
 	return 0
+
+
+# The .zip for others, as "Share it" in the editor makes it. The version and the rest come from the files as they are.
+func _pack(home: String, reader, checker, to: String) -> int:
+	if to == "":
+		printerr("Name the folder for the .zip, too.")
+		return 2
+	var packer = load(home + "/share/packer.gd").new()
+	packer.load_part = func(path): return load(home + "/" + path)
+	var path: String = packer.make(reader, to)
+	if path == "":
+		printerr({"id": "The name of the folder isn't allowed: small letters, digits and _, beginning with a letter.", "mod": "There is no mod.json.",
+			"files": "There is a file in it that isn't allowed. \"check\" names it."}.get(packer.why, "It couldn't be written."))
+		return 2
+	var text := path.get_basename() + "-page.txt"
+	var f := FileAccess.open(text, FileAccess.WRITE)
+	if f != null:
+		f.store_string(packer.page_text(reader))
+	print("%s\n%s" % [path, text])
+	if checker.errors() > 0:
+		print("It has %d mistakes, so it can't all be played. \"check\" names them." % checker.errors())
+	return 0
+
+
+# A file with every text for somebody who translates. The original isn't in it, because it stands under the same names in text/.
+func _translate(home: String, folder: String, texts: Dictionary, from: String, args: Array) -> int:
+	var script = load(home + "/format/language.gd")
+	if args.is_empty() or not script.is_code(args[0]) or args[0] == from:
+		printerr("Name a language in small letters, such as de, fr or pt_br. The texts are written in \"%s\"." % from)
+		return 2
+	var path: String = args[1] if args.size() > 1 else folder.path_join("text/%s.json" % args[0])
+	var there := FileAccess.file_exists(path)
+	var theirs: Dictionary = script.read(path)
+	if there and theirs.is_empty() and FileAccess.get_file_as_string(path).strip_edges() != "{}":
+		printerr("%s can't be read, so nothing was changed. Is a comma or a quotation mark missing?" % path)
+		return 2
+	var made: Dictionary = script.sheet(texts, theirs)
+	var writer = load(home + "/format/writer.gd").new()
+	if not writer.save(path, made.texts):
+		printerr(writer.why)
+		return 2
+	print("%s: %d of %d texts are translated." % [path, texts.size() - made.open.size(), texts.size()])
+	for key in made.open.slice(0, 200):
+		print("  still empty  %s: %s" % [key, texts[key].replace("\n", " ").left(100)])
+	if made.open.size() > 200:
+		print("  and %d more" % (made.open.size() - 200))
+	for key in made.wrong:
+		print("  wrong        %s: what is in { } has to be the same as in \"%s\"" % [key, texts[key].left(100)])
+	for key in made.old:
+		print("  not used     %s" % key)
+	return 1 if not made.wrong.is_empty() else 0
 
 
 func _dry(home: String, reader, only: String, as_json: bool) -> int:

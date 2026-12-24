@@ -20,6 +20,10 @@ Only data: a pack with any other kind of file isn't played. JSON has no comments
 
 A pack that is copied into the `mods` folder while the game runs is meant to show up the next time the Scenarios page opens, and a changed one plays with its changes from its next start (not tried in the real game yet). A mod that a pack needs has to be running already.
 
+### Sharing it as a download
+
+The editor's **Share it** makes a .zip of it, which players add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
+
 ### Sending it to joining players
 
 A player who joins without the scenario is to get it from the host ([sending.md](sending.md), not in use yet). So everything a mission needs has to be inside these files.
@@ -31,7 +35,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 ## Rules for names, texts and times
 
 - Names are small letters, digits and `_`, and begin with a letter. A group, a side and a seat may not share a name.
-- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves.
+- A text is `"@bridge.title"`, looked up in `text/<language>.json`, or the words themselves. `languages` in `pack.json` names the files, the maker's own language first. Only that one has to be complete. See [translating.md](translating.md).
 - A time is minutes and seconds: `"2:30"`. Always battle time.
 - A position is `[x, z]` in metres from the middle of the map: `x` grows to the east, `z` to the south.
 
@@ -93,6 +97,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
+| `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 
 ## Difficulty
 
@@ -361,9 +366,30 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
-- One person speaks at a time. A line stays for the length of its voice, or for text alone 1.5 seconds and 0.06 for each letter.
+- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
 - `asked` is a seat, or a side that votes. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
+
+## Sound and pictures
+
+Everything to hear and see lies in `media/`. None of it was tried in the real game yet (December 2026).
+
+```json
+"music": {
+  "night":  { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 },
+  "attack": { "file": "media/attack.ogg" },
+  "home":   { "file": "media/home.ogg", "for": "won", "once": true }
+}
+```
+
+- **Recordings:** `"voice": "media/taken_2.ogg"` in a line of a talk or of the briefing. A recording lasts at most 3 minutes. With `"by": "radio"` it sounds like a radio, so record it plainly. If somebody else says the line because its speaker is dead, only the text is there.
+- **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
+- **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
+- **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.
+- **Faces:** `"picture": "media/orlov.png"` for a person or a [role](#roles). The frame is a little higher than wide, and what sticks out is cut off. 512 pixels are enough: larger ones are made smaller, and more than 2048 isn't allowed.
+- **The text always counts.** Players may turn voices off, wait for the files, or not hear well. So never let somebody say something that isn't in the text.
+- **Files:** Ogg Vorbis (`.ogg`) with one or two channels, and `.png`. Audacity, for example, saves a sound as Ogg Vorbis. An Opus sound with the ending `.ogg` doesn't work. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
+- **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
 
 ## Dry runs
 

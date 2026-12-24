@@ -332,9 +332,7 @@ func act_place(a: Dictionary) -> Dictionary:
 	var why := _send(name_, entry)
 	if why != "":
 		return _no(why)
-	var text := "%s placed" % title(a.units)
-	if n.men + n.vehicles > battle._units(name_).size():
-		text += ", but not all of them found room"
+	var text := "%s placed" % title(a.units) + _short(n.men + n.vehicles, name_)
 	var slow := _too_many({"men": 1, "vehicles": 1}, true)
 	return _yes(text + (". " + slow if slow != "" else ""), [{"a": "remove", "who": [name_]}], [name_])
 
@@ -406,7 +404,8 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var steps := arrival(cars_name, men_name, goal.at, from, owner, a.get("stay", false))
 	mode.story.do(steps)
 	var far := roundi(start.distance_to(aim) / 10.0) * 10
-	var answer := _yes("%s on the way by %s, %d m to go" % [title(a.units), title(cars), far], [a.merged({"gone": [men_name, cars_name]})], [men_name, cars_name])
+	var on_foot: int = field.on_foot(_of(men_name)).size()
+	var answer := _yes("%s on the way by %s, %d m to go" % [title(a.units), title(cars), far] + (". %d found no seat and follow on foot" % on_foot if on_foot > 0 else ""), [a.merged({"gone": [men_name, cars_name]})], [men_name, cars_name])
 	answer["steps"] = steps            # for a kept scenario
 	return answer
 
@@ -496,7 +495,7 @@ func _bring_back(a: Dictionary) -> Dictionary:
 		return _no("They are on the field already.")
 	var why := _too_many({"men": a.was.men.size(), "vehicles": a.was.vehicles.size()})
 	if why != "":
-		return _no(why)
+		return {"ok": false, "why": why, "later": true}
 	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
 	entry.erase("order")          # that was for the first time they came
 	entry.erase("rides")
@@ -515,7 +514,14 @@ func _bring_back(a: Dictionary) -> Dictionary:
 		var least := [battle._count(field.able(g.men + g.vehicles)), g.vehicles.size()]
 		g.men_at_start = maxi(least[0], int(a.was.get("start", [0, 0])[0]))
 		g.vehicles_at_start = maxi(least[1], int(a.was.get("start", [0, 0])[1])))
-	return _no(why) if why != "" else _yes("%s is back" % title(a.units), [{"a": "remove", "who": [n]}], [n])
+	if why != "":
+		return {"ok": false, "why": why, "later": true}
+	return _yes("%s back on the field" % title(a.units) + _short(a.was.men.size() + a.was.vehicles.size(), n), [{"a": "remove", "who": [n]}], [n])
+
+
+# What the host reads if the game had no room for some of them.
+func _short(wanted: int, n: String) -> String:
+	return ", but not all of them found room" if _of(n).size() < wanted else ""
 
 
 # The action that brings a group back.
@@ -545,6 +551,7 @@ func act_copy(a: Dictionary) -> Dictionary:
 	var made := []
 	var undo := []
 	var first := ""
+	var short := ""
 	for n in by:
 		var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART)
 		var entry: Dictionary = battle.scenario().groups[n]
@@ -562,7 +569,10 @@ func act_copy(a: Dictionary) -> Dictionary:
 		made.append_array(answer.made)
 		undo.append_array(answer.undo)
 		first = title(one.units)
-	return _yes("%s copied" % (first if by.size() == 1 else "%d groups" % by.size()), undo, made)
+		var men_and_more: Dictionary = count(one.units)
+		if short == "":
+			short = _short(one.was.men.size() + one.was.vehicles.size() if one.has("was") else men_and_more.men + men_and_more.vehicles, answer.made[0])
+	return _yes("%s copied" % (first if by.size() == 1 else "%d groups" % by.size()) + short, undo, made)
 
 
 func _copy_of_some(n: String, some: Array, one: Dictionary) -> Dictionary:

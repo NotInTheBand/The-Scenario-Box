@@ -53,6 +53,7 @@ func fill(all: VBoxContainer) -> void:
 		"goals": _goal(e)
 		"values": _value(e)
 		"talks": _talk(e)
+		"music": _music(e)
 		"seats": _seat(e)
 		"posts": _post(e)
 		"unit_types": _unit_type(e)
@@ -765,6 +766,49 @@ func _person(e: Dictionary) -> void:
 		if key in ["name", "side", "soldier", "class", "voice", "picture"] or field.get("soon", false):
 			continue
 		_field(key, str(field.get("kind", "text")), e.get(key), true, func(now: Variant) -> void: _change({key: now}), {"usual": {key: field.usual}} if field.has("usual") else {})
+	_face(e, say("person.picture"))
+	_note(e)
+	_happens()
+	_buttons()
+
+
+## A face from the pack, for a person or a role.
+func _face(e: Dictionary, text: String) -> void:
+	var sheet: Control = window._mission_sheet
+	var made: HBoxContainer = look.row(8)
+	if e.get("picture") is String:
+		made.add_child(sheet.media.face(e.picture))
+	var pick: Button = parts.button(look.plain(e.picture.get_file(), 48) if e.get("picture") is String else say("person.no_picture"), Callable())
+	pick.clip_text = true
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "png", e.get("picture"), func(now: Variant) -> void: _change({"picture": now})))
+	made.add_child(pick)
+	_pair(text, made)
+
+
+func _music(e: Dictionary) -> void:
+	var sheet: Control = window._mission_sheet
+	_heading(say("one.music"))
+	_short_name()
+	var pick: Button = parts.button(sheet.media._called(e.get("file")), Callable())
+	pick.clip_text = true
+	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "ogg", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
+	_pair(say("music.file"), pick)
+	var loud: Variant = e.get("loudness")
+	_all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
+	_yes_no(say("music.again"), not mission._yes(e.get("once")), func(on: bool) -> void: _change({"once": null if on else true}))
+	var when: VBoxContainer = look.column(2)
+	var now: Array = sheet.media.moments_of(e)
+	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
+		when.add_child(parts.check(sheet.media.moment_name(moment), moment in now, func(on: bool) -> void:
+			var all: Array = now.duplicate()
+			all.erase(moment)
+			if on:
+				all.append(moment)
+			_change({"for": null if all.is_empty() else (all[0] if all.size() == 1 else all)})))
+	_tall(say("music.begins"), when)
+	_all.add_child(look.paragraph(say("music.by_step"), 4, 13, look.FAINT))
 	_note(e)
 	_happens()
 	_buttons()
@@ -873,6 +917,10 @@ func _ending(e: Dictionary) -> void:
 		if mission.led_by_players().size() > 1:
 			_tall(say("ending.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
 	_tall(say("ending.text"), parts.area(mission.read(e.text) if e.get("text") is String else "", func(text: String) -> void: _change({"text": text if text != "" else null}), say("ending.text_hint"), 600, 5))
+	var voice: HBoxContainer = look.row(8)
+	voice.add_child(window._mission_sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change({"voice": now})))
+	voice.add_child(look.label(look.plain(e.voice.get_file(), 48) if e.get("voice") is String else say("talk.no_voice"), 14, look.SOFT))
+	_tall(say("ending.voice"), voice)
 	if not usual:
 		_all.add_child(look.paragraph(say("ending.about"), 5, 13, look.FAINT))
 	_note_free_buttons()
@@ -916,8 +964,7 @@ func _seat(e: Dictionary) -> void:
 	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now}), true))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
-	if e.get("picture") is String:
-		_all.add_child(parts.pair(say("seat.picture"), look.label(look.plain(e.picture.get_file(), 24), 14, look.INK)))
+	_face(e, say("seat.picture"))
 	var seats := [["", say("seat.empty_other")], ["ai", say("seat.empty_ai")], ["leave_out", say("seat.empty_out")]]
 	for id in mission.ids("seats"):
 		if id != _id and parts.same(mission.entry(id).get("side"), side):

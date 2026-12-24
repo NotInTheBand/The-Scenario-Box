@@ -72,7 +72,7 @@ func _small(key: String, pressed: Callable) -> Button:
 	made.flat = true
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	made.add_theme_font_override("font", look.font(560))
-	made.add_theme_font_size_override("font_size", 14)
+	made.add_theme_font_size_override("font_size", look.px(14))
 	for state in ["font_color", "font_focus_color", "font_pressed_color"]:
 		made.add_theme_color_override(state, BLUE if key == "tip.more" else look.FAINT)
 	made.add_theme_color_override("font_hover_color", look.INK)

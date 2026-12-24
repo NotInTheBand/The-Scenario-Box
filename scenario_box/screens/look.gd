@@ -5,21 +5,39 @@ extends RefCounted
 ## is drawn by us. Text from a scenario only ever goes into a Label made here: never into
 ## a RichTextLabel, whose tags can load files.
 
-const INK := Color(0.94, 0.95, 0.96)
-const SOFT := Color(0.76, 0.79, 0.82)
-const FAINT := Color(0.58, 0.62, 0.66)
-const GOLD := Color(0.88, 0.74, 0.46)
-const OURS := Color(0.55, 0.72, 0.98)
-const THEIRS := Color(0.95, 0.5, 0.44)
-const GOOD := Color(0.55, 0.8, 0.6)
-const WARN := Color(0.95, 0.66, 0.36)
-const LINE := Color(1, 1, 1, 0.12)
-const GLASS := Color(0.03, 0.038, 0.046, 0.9)
+## Variables, because a player can ask for more contrast: `follow` sets them.
+var INK := Color(0.94, 0.95, 0.96)
+var SOFT := Color(0.76, 0.79, 0.82)
+var FAINT := Color(0.58, 0.62, 0.66)
+var GOLD := Color(0.88, 0.74, 0.46)
+## Whatever can be pressed or is chosen, and the words on it.
+var ACCENT := Color(0.435, 0.69, 1.0)
+var ON_ACCENT := Color(0.03, 0.05, 0.08)
+var OURS := Color(0.55, 0.72, 0.98)
+var THEIRS := Color(0.95, 0.5, 0.44)
+var GOOD := Color(0.55, 0.8, 0.6)
+var WARN := Color(0.95, 0.66, 0.36)
+var LINE := Color(1, 1, 1, 0.12)
+var GLASS := Color(0.03, 0.038, 0.046, 0.9)
+
+const STRONG := {
+	"INK": Color.WHITE, "SOFT": Color(0.93, 0.95, 0.97), "FAINT": Color(0.82, 0.85, 0.88), "GOLD": Color(1.0, 0.86, 0.5),
+	"ACCENT": Color(0.6, 0.82, 1.0), "ON_ACCENT": Color.BLACK, "OURS": Color(0.68, 0.84, 1.0), "THEIRS": Color(1.0, 0.68, 0.6),
+	"GOOD": Color(0.66, 0.95, 0.72), "WARN": Color(1.0, 0.78, 0.45), "LINE": Color(1, 1, 1, 0.45), "GLASS": Color(0, 0, 0, 0.98),
+}
 
 ## Sizes are for a window 900 high. The game scales its interface to the real one.
 const EDGE := 72.0
 
 var words := {}
+## How large the player wants text, 1 for normal. Every size goes through `px`.
+var big := 1.0
+## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
+var calm := false
+var strong := false
+## How much longer the player wants to have for reading, 1 for normal.
+var pace := 1.0
+var _usual := {}
 var _base: Font
 var _fonts := {}
 var _tag := {}
@@ -28,6 +46,53 @@ var _tag := {}
 func _init() -> void:
 	var ts := TextServerManager.get_primary_interface()
 	_tag = {weight = ts.name_to_tag("wght"), size = ts.name_to_tag("opsz")}
+	for colour in STRONG:
+		_usual[colour] = get(colour)
+
+
+## Takes over what the player has set (settings.gd). What is on the screen already has to be built anew.
+func follow(settings: RefCounted) -> void:
+	big = settings.value("text_size") / 100.0
+	calm = settings.value("calm")
+	pace = settings.value("reading") / 100.0
+	strong = settings.value("contrast")
+	for colour in STRONG:
+		set(colour, STRONG[colour] if strong else _usual[colour])
+
+
+## Another one with the same words, for the editor: its panels are made for the usual size of text.
+func twin() -> RefCounted:
+	var made = get_script().new()
+	made.words = words
+	return made
+
+
+## Before the twin's screens open: the font may have come since.
+func share(other: RefCounted) -> void:
+	other.use_font(_base)
+
+
+## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.
+func px(size: float) -> int:
+	return roundi(size + minf(size, 24.0) * (big - 1.0))
+
+
+## Shows something, at once if the player wants no motion.
+func appear(what: CanvasItem, seconds := 0.18) -> void:
+	if calm:
+		what.modulate.a = 1.0
+		return
+	what.modulate.a = 0.0
+	what.create_tween().tween_property(what, "modulate:a", 1.0, seconds)
+
+
+## Hides something after `wait` seconds.
+func leave(what: CanvasItem, wait: float, seconds := 0.6) -> void:
+	var away := what.create_tween()
+	away.tween_interval(maxf(wait, 0.01))
+	if not calm:
+		away.tween_property(what, "modulate:a", 0.0, seconds)
+	away.tween_callback(what.hide)
 
 
 ## Takes the font of one of the game's own controls. Without one, a system font is used.
@@ -83,7 +148,7 @@ func label(text: Variant, size := 15, colour := INK, weight := 450, spacing := 0
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	made.text = plain(text)
 	made.add_theme_font_override("font", font(weight, spacing))
-	made.add_theme_font_size_override("font_size", size)
+	made.add_theme_font_size_override("font_size", px(size))
 	made.add_theme_color_override("font_color", colour)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return made
@@ -152,7 +217,7 @@ func button(text: String, main := false) -> Button:
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	made.text = text.to_upper()
 	made.add_theme_font_override("font", font(650 if main else 580, 1))
-	made.add_theme_font_size_override("font_size", 15)
+	made.add_theme_font_size_override("font_size", px(15))
 	var dark := Color(0.08, 0.075, 0.06)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, dark if main else INK)
@@ -163,7 +228,7 @@ func button(text: String, main := false) -> Button:
 	var off := box(Color(1, 1, 1, 0.04), 24, 12)
 	for b in [plain_box, lit, off]:
 		b.set_border_width_all(1)
-		b.border_color = Color(1, 1, 1, 0.14)
+		b.border_color = LINE if strong else Color(1, 1, 1, 0.14)
 	made.add_theme_stylebox_override("normal", plain_box)
 	made.add_theme_stylebox_override("hover", lit)
 	made.add_theme_stylebox_override("pressed", lit)
@@ -177,6 +242,20 @@ func button(text: String, main := false) -> Button:
 	return made
 
 
+## A small button for one of several choices. The chosen one has a tick, so nobody has to tell it by its colour.
+func chip(text: String, on: bool) -> Button:
+	var made := button(("✓  " if on else "") + text)
+	made.add_theme_font_size_override("font_size", px(12))
+	var usual := box(Color(1, 1, 1, 0.16 if on else 0.06), 12, 7)
+	for state in ["normal", "pressed"]:
+		made.add_theme_stylebox_override(state, usual)
+	made.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.2), 12, 7))
+	if strong:
+		usual.set_border_width_all(2 if on else 1)
+		usual.border_color = INK if on else LINE
+	return made
+
+
 ## A line to write in.
 func field(hint: String, most: int) -> LineEdit:
 	var made := LineEdit.new()
@@ -185,7 +264,7 @@ func field(hint: String, most: int) -> LineEdit:
 	made.max_length = most
 	made.context_menu_enabled = false
 	made.add_theme_font_override("font", font())
-	made.add_theme_font_size_override("font_size", 16)
+	made.add_theme_font_size_override("font_size", px(16))
 	made.add_theme_color_override("font_color", INK)
 	made.add_theme_color_override("font_placeholder_color", FAINT)
 	made.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.06), 14, 11))
@@ -197,10 +276,11 @@ func field(hint: String, most: int) -> LineEdit:
 
 
 ## A dark sheet with one cut corner. `mark` colours the short line at its top.
-func pane(padding := 20.0, mark := Color.TRANSPARENT, fill := GLASS) -> PanelContainer:
+func pane(padding := 20.0, mark := Color.TRANSPARENT, fill := Color.TRANSPARENT) -> PanelContainer:
 	var made := Pane.new()
 	made.mark = mark
-	made.fill = fill
+	made.fill = GLASS if fill == Color.TRANSPARENT else Color(fill, 1.0) if strong else fill
+	made.edge = LINE if strong else made.edge
 	var empty := StyleBoxEmpty.new()
 	empty.set_content_margin_all(padding)
 	made.add_theme_stylebox_override("panel", empty)
@@ -214,6 +294,7 @@ class Pane extends PanelContainer:
 			mark = value
 			queue_redraw()
 	var fill := Color.BLACK
+	var edge := Color(1, 1, 1, 0.13)
 	## A thin line along the lower edge, from 1 (full) to 0. Shows how much time is left.
 	var left := 0.0:
 		set(value):
@@ -230,7 +311,7 @@ class Pane extends PanelContainer:
 		var shape := PackedVector2Array([Vector2.ZERO, Vector2(w - cut, 0), Vector2(w, cut), Vector2(w, h), Vector2(0, h)])
 		draw_colored_polygon(shape, fill)
 		shape.append(Vector2.ZERO)
-		draw_polyline(shape, Color(1, 1, 1, 0.13), 1.0, true)
+		draw_polyline(shape, edge, 1.0, true)
 		if mark.a > 0.0:
 			draw_rect(Rect2(0, 0, 44, 2), mark)
 		if left > 0.0:
@@ -242,7 +323,7 @@ func mark(kind: String, colour: Color, side := 16.0) -> Control:
 	var made := Mark.new()
 	made.kind = kind
 	made.colour = colour
-	made.custom_minimum_size = Vector2(side, side)
+	made.custom_minimum_size = Vector2(px(side), px(side))
 	made.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return made

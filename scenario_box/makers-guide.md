@@ -79,6 +79,8 @@ Fewer than you think. One squad and a machine gun against six men in a village i
 
 ### Where they go first
 
+Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D.
+
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
 ### Coming later

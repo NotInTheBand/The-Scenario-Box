@@ -170,7 +170,7 @@ What to know before changing them:
 - `_written` in `battle.gd` stays as the maker wrote it. In the engine, what was taken out stays in `s`, because steps and orders under way may name it; `scenario()` has only what is there.
 - Whatever `setup` in the engine works out from the scenario has to be worked out in `_live_ready` too, or a change during a battle doesn't count.
 - While the mode is closed it takes no key but its own and costs nothing.
-- Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means. A new key goes into `panel.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
+- Its screen is in `screens/gods_eye/`, and only `hand.gd` there decides what a click means, for the 3D view and for the map window (`second.gd`). A new key goes into `desk.gd` and into the list in `help.gd`. Try it with `godot --path dev/screens gods_eye.tscn -- --try`, also with `--text=150 --contrast --calm` and in a small window.
 - What the others in a match have to hear goes through `online/gods_eye.gd`. Their files don't have what the host added, so a message about it has to carry everything the screen needs.
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
 - After a change run `dev/tests/gods_eye.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).

@@ -885,7 +885,7 @@ func _only_after(e: Dictionary) -> void:
 			for some in [["easy", "normal"], ["normal", "hard"]]:
 				all.append([some, ", ".join(some.map(mission.level_name)), "", ""])
 		var shown := say("group.always") if picked.is_empty() else ", ".join(picked.map(func(word: Variant) -> String: return mission._called(one.of.get(word), str(word))))
-		_choose(say("group.only_if", {"what": one.name}), shown, picked.is_empty(), all, func(some: Array) -> void: mission.set_picked_for(_id, one.value, some))
+		_choose(one.name if one.value == "difficulty" else say("group.only_if", {"what": one.name}), shown, picked.is_empty(), all, func(some: Array) -> void: mission.set_picked_for(_id, one.value, some))
 
 
 func _seat(e: Dictionary) -> void:

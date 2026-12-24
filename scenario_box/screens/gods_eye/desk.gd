@@ -210,6 +210,14 @@ func _place_did() -> void:
 			to.move_child(_did, 0)
 
 
+# One line where it fits, or else several.
+func _fit_did() -> void:
+	var most: float = size.x + _low.offset_right - _low.offset_left - 28.0 - (_did_undo.get_combined_minimum_size().x + 12.0 if _did_undo.visible else 0.0)
+	var need := _did_label.get_theme_font("font").get_string_size(_did_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _did_label.get_theme_font_size("font_size")).x + 4.0
+	_did_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if need > most else TextServer.AUTOWRAP_OFF
+	_did_label.custom_minimum_size.x = maxf(most, 80.0) if need > most else 0.0
+
+
 # Where both panels would leave no room between them, only one is open: whoever is chosen, or the left one again after a
 # press on one of its tabs. Then nothing but these tabs is left of it.
 func _arrange() -> void:
@@ -241,6 +249,7 @@ func _arrange() -> void:
 	_high.offset_right = -right
 	bar.fit(size.x, size.x - left - right)
 	_place_did()
+	_fit_did()
 
 
 # --- What there is -----------------------------------------------------------------------------
@@ -274,6 +283,7 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	_did_good = good and not for_good
 	_did_undo.visible = _can_undo()
 	_did_left = DID * look.pace * (1.0 if good else 1.8)
+	_fit_did()
 	_did.reset_size()
 	_did.show()
 
@@ -634,6 +644,8 @@ func find() -> void:
 	hide_panels(false)
 	if not _tab in ["bring", "here"]:
 		open_tab("bring")
+	_left_first = true
+	_arrange()
 	if tabs[_tab].visible:
 		tabs[_tab].search.grab_focus()
 		tabs[_tab].search.select_all()

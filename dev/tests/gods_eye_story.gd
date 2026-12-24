@@ -534,6 +534,23 @@ func test_what_was_made_for_a_trigger_can_be_changed() -> void:
 	same([quick.draft_of(o[0].scenario().events[did.made[0]]).lead, quick.draft_of(o[0].scenario().events[did.made[0]]).do.size()], [false, 2], "and the draft still knows")
 
 
+func test_orders_about_units_that_move() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var before: int = o[0].scenario().places.size()
+	var draft := {"when": {"half": "guards"}, "do": [{"order": "guards", "do": "attack", "place": quick.NEAR + "platoon"}, {"fire": quick.NEAR + "platoon", "size": "small"},
+		{"bring": "rifles", "side": "east", "at": [5, 5], "do": "attack", "place": "$where_they_are"}], "again": null}
+	var did := act(o, quick.action(draft, {}))
+	check(did.ok, "added: %s" % did.get("why", ""))
+	var all: Dictionary = o[0].scenario()
+	same(all.places.size(), before + 2, "one place for each group they go to")
+	same(all.places[all.events[did.made[0]]["do"][0].place].around, "platoon", "it moves with them")
+	check(o[0].events()[did.made[0]].then.contains("where"), o[0].events()[did.made[0]].then)
+	var back: Dictionary = quick.draft_of(all.events[did.made[0]], all)
+	same([back.do[0].place, back.do[1].fire, back.do[2].place], [quick.NEAR + "platoon", quick.NEAR + "platoon", "$where_they_are"], "and can be changed")
+	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok and o[0].scenario().places.size() == before, "nothing is left")
+
+
 func test_another_when_leaves_no_step_without_its_place() -> void:
 	var quick: GDScript = part("gods_eye/quick.gd")
 	var draft: Dictionary = quick.ready_one("help", {"who": ["guards"], "own": "east", "others": "west", "players": "west"})

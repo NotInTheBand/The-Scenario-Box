@@ -1132,6 +1132,7 @@ Hands the group to the story, the AI, its player, or freezes it. Does nothing if
 | `to` | owner | `story`, `ai`, `player` or `frozen`. |
 | `place`? | place | For the AI: what it should take. |
 | `seat`? | seat | For `player`: whose it is from now on. Usually the `seat` of the group. |
+| `lend`? | yes no | Not for `player`: whoever led it may take it back with an order. |
 
 ```json
 {"owner": "column", "to": "ai", "place": "bridge"}

@@ -565,7 +565,7 @@ func _settle(n: String) -> void:
 		_command(n, g.order)
 
 
-func _own(n: String, who: String, place = "", seat := "") -> void:
+func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
 	_m.groups[n].owner = who
 	_m.groups[n]["aim"] = place
 	if who == "player":
@@ -576,6 +576,9 @@ func _own(n: String, who: String, place = "", seat := "") -> void:
 		_put_place(message, place)
 	if seat != "":
 		message["seat"] = seat
+	if lend:                               # its player may take it back with an order
+		_m.groups[n]["lent"] = true
+		message["lent"] = true
 	_order(message)
 
 
@@ -1242,7 +1245,8 @@ func _step_owner(run, step) -> void:
 			_m.groups[step.owner]["seat"] = step.seat
 		_give_to_player(step.owner)
 	else:
-		_own(step.owner, step.to, step.get("place", ""))
+		var lend: bool = step.get("lend", false) and _m.groups[step.owner].owner == "player"
+		_own(step.owner, step.to, step.get("place", ""), "", lend)
 
 
 func _step_may_lead(run, step) -> void:

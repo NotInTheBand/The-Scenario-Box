@@ -1475,6 +1475,12 @@ func test_owner_with_a_seat() -> void:
 	change.events.e.do = [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]
 	p = play(change, {"seats": {"one": "player", "two": "player"}}).run(3)
 	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("seat")], ["player", null], "nobody's in particular")
+	change = {"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "us", "to": "story", "lend": true}, {"order": "us", "do": "move", "place": "hill"}]}}}
+	p = play(change).run(3)
+	same([p.orders("owner")[-1].who, p.orders("owner")[-1].get("lent")], ["story", true], "on loan")
+	p.e.hear({"m": "taken", "group": "us"})
+	p.run(1)
+	same([p.e.about_group("us").owner, p.e._m.groups.us.has("lent")], ["player", false], "and taken back")
 
 
 func test_goals() -> void:

@@ -1,5 +1,5 @@
 extends SceneTree
-## From above, men who look small are animated less often, shadows reach as far as one sees, and everything is put back
+## From above, men are animated less often if the player wants it, shadows reach as far as one sees, and everything is put back
 ## (game/spare.gd). Needs nothing from the game: a few men stand in for its own.
 
 const HOME := "res://scenario_box/"
@@ -103,6 +103,9 @@ func _initialize() -> void:
 				most[0] = maxi(most[0], g.soldiers.filter(func(m): return m._pose_due).size())
 				for m in g.soldiers: m.serve()
 	var often := func(of: Array) -> float: return of.reduce(func(s, m): return s + m.animated, 0) / float(of.size())
+	run.call(80)
+	_check("every man in every step, unless the player chose otherwise", spare.fewer == spare.Fewer.NONE and g.soldiers.all(func(m): return m.animated == 80))
+	spare.fewer = spare.Fewer.MANY
 	run.call(16)
 	run.call(80)
 	_check("the nearest in every step: %.1f of 80" % often.call(all[0]), often.call(all[0]) == 80.0)
@@ -113,12 +116,12 @@ func _initialize() -> void:
 	run.call(80, 3)
 	_check("when the game has no time in most steps, nobody is forgotten: at most %d steps" % g.soldiers.map(func(m): return m.longest).max(), g.soldiers.all(func(m): return m.longest <= 12))
 
-	spare.smooth = true
+	spare.fewer = spare.Fewer.SMALL
 	run.call(16)
 	run.call(80)
-	_check("all men smooth: large ones in every step, the small as in the game's own picture: %.1f, %.1f, %.1f" % [often.call(all[1]), often.call(all[2]), often.call(all[3])],
+	_check("only small ones: large ones in every step, small in every second, tiny in every fourth: %.1f, %.1f, %.1f" % [often.call(all[1]), often.call(all[2]), often.call(all[3])],
 		often.call(all[1]) == 80.0 and absf(often.call(all[2]) - 40.0) < 1.5 and absf(often.call(all[3]) - 20.0) < 1.5)
-	spare.smooth = false
+	spare.fewer = spare.Fewer.MANY
 
 	var thrower: Man = all[3][0]
 	var posed: Man = all[3][1]

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Keeps Gods Eye View quick. From above there can be hundreds of men in the picture, most of them a few pixels tall, and
-## animating each of them in every step is the largest part of what the view costs. So whoever is small moves his limbs less
-## often, and shadows reach as far as one sees, not further. Nothing here changes the battle: where a man is, sees and shoots
-## goes on as always. `end` puts everything back.
+## animating each of them in every step seems to be the largest part of what the view costs. Shadows reach as far as one sees,
+## not further. Men move as always, unless the player has chosen fewer movements: then whoever is small moves his limbs less
+## often. Nothing here changes the battle: where a man is, sees and shoots goes on as always. `end` puts everything back.
 
 const MEN_NEEDS := {"core/game.gd": ["soldiers"], "units/soldier.gd": ["_anim_on", "_anim_deferred", "_anim_phase", "_pose_due", "_pose_accum", "frame_posed", "throwing"]}
 const SUN_NEEDS := {"core/game.gd": ["_sun", "_sun_dist", "_sun_dist_set", "_shadow_distance", "_apply_sun_bias"]}
@@ -11,13 +11,16 @@ const TALL := 1.8                # metres of a man
 ## Men who look smaller than this many pixels are animated in every second step, or every fourth.
 const SMALL := 7.5
 const TINY := 3.8
-## So many of the nearest men are animated in every step, whatever their number. Beyond them, men count as one size smaller, unless the player wants all of them smooth.
+## So many of the nearest men are animated in every step, whatever their number. Beyond them, men count as one size smaller, but only with MANY.
 const NEAREST := 90
 const LOWEST := 480.0             # pixels of the window from top to bottom that count at least
 const LEAST_SHADOW := 120.0      # metres
 const STEP := 1.15               # shadows change their reach in steps, or their edges would crawl while the camera moves
 
-var smooth := false              # the player's setting: everybody large enough to see is animated in every step
+## NONE: every man moves as always. SMALL: only those who look small move less often. MANY: also larger ones beyond the
+## nearest, which can be seen. Visible movements never go without the player's word, so NONE holds until they choose.
+enum Fewer {NONE, SMALL, MANY}
+var fewer := Fewer.NONE
 var men_on := false              # whether this version of the game has what it takes
 var sun_on := false
 
@@ -85,6 +88,9 @@ func _men() -> void:
 		return
 	_tick = tick
 	_turn += 1
+	if fewer == Fewer.NONE:
+		_near = INF
+		return
 	var g = _field.game()
 	if not is_instance_valid(g):
 		return
@@ -104,7 +110,7 @@ func _men() -> void:
 		if not is_due(m._pose_accum / step, every(one / sqrt(away), crowd), _turn + int(m._anim_phase)):
 			m._pose_due = false
 	_near = INF
-	if not smooth and all.size() > NEAREST:
+	if fewer == Fewer.MANY and all.size() > NEAREST:
 		all.sort()
 		_near = all[NEAREST - 1]
 

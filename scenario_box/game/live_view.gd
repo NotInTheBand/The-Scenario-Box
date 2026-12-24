@@ -420,7 +420,7 @@ func _process(_seconds: float) -> void:
 	var away: float = _eye.distance()
 	_land.follow(_eye.aim(), clampf(away * 1.4, 30.0, 78.0 if away < 70.0 else 170.0), rad_to_deg(_eye.rotation.y))
 	_land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
-	_spare.smooth = mode.settings != null and mode.settings.value("eye_smooth") == true
+	_spare.fewer = _spare.Fewer.MANY if mode.settings != null and mode.settings.value("eye_fewer") == true else _spare.Fewer.NONE
 	_spare.look()
 	if _blind:
 		_mouse = get_viewport().get_visible_rect().get_center()

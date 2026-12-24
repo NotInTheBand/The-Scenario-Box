@@ -15,7 +15,7 @@ const ROWS := [
 	{"key": "calm", "of": [false, true]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
 	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},
-	{"key": "eye_smooth", "of": [false, true]},
+	{"key": "eye_fewer", "of": [false, true]},
 	{"key": "subtitles", "of": [true, false]},
 	{"key": "voices", "of": [0, 25, 50, 75, 100]},
 	{"key": "music", "of": [0, 25, 50, 70, 100]},

@@ -1,0 +1,237 @@
+extends PanelContainer
+## What is known about the chosen ones and what can be done with them: who leads them, whether players may, copy, heal, remove.
+## It is only there while something is chosen.
+
+signal said(message: Dictionary)
+signal when_something(who: Array)      # the host wants a trigger for these
+
+const OWNERS := ["player", "ai", "story", "frozen"]
+const MANY_MEN := 24                   # removing more than this asks first
+
+var kit: RefCounted
+var hand: RefCounted
+var away := false                      # the host hides the panels
+
+var _all: VBoxContainer
+var _built := []
+var _strength: Label
+var _doing: VBoxContainer
+var _was := []
+var _seen: Control
+var _remove: Button
+
+
+func _ready() -> void:
+	var none := StyleBoxEmpty.new()
+	add_theme_stylebox_override("panel", none)
+	var sheet: PanelContainer = kit.sheet(kit.look.ACCENT)
+	sheet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	add_child(sheet)
+	var scroll: ScrollContainer = kit.look.scroll()
+	sheet.add_child(scroll)
+	_all = kit.look.column(9)
+	_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_all)
+	# As high as what is in it, and no higher than the window. Below it the battle can be seen and clicked.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fit := func() -> void: scroll.custom_minimum_size.y = minf(_all.get_combined_minimum_size().y, size.y - 28.0)
+	_all.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+	resized.connect(fit, CONNECT_DEFERRED)
+	hide()
+
+
+func fill(picture: Dictionary) -> void:
+	var all: Dictionary = picture.get("groups", {})
+	var who: Array = hand.chosen
+	visible = not who.is_empty() and not away
+	if not visible:
+		_built = []
+		return
+	var groups: Array = who.map(func(n: String) -> Dictionary: return all.get(n, {}))
+	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0]),
+		picture.get("seats", {}), picture.get("rights", {}), picture.get("off", {})]
+	if now != _built:
+		_built = now.duplicate(true)
+		_was = []
+		_build(groups)
+	_refresh(groups)
+
+
+# The value all of them have, or null.
+static func shared(groups: Array, key: String, otherwise = null):
+	var first = groups[0].get(key, otherwise)
+	return first if groups.all(func(g: Dictionary) -> bool: return g.get(key, otherwise) == first) else null
+
+
+func _build(groups: Array) -> void:
+	var look: RefCounted = kit.look
+	var who: Array = hand.chosen
+	kit.clear(_all)
+	var side = shared(groups, "side")
+	var head: HBoxContainer = look.row(10)
+	_all.add_child(head)
+	var title: String = kit.group_name(who[0]) if who.size() == 1 else look.say("eye.chosen.groups", {"count": who.size()})
+	if who[0].begins_with("#") and who.size() == 1:
+		title = look.say("eye.chosen.one_man")
+	head.add_child(kit.unit_sign(kit.kind_of(groups[0].get("units")) if who.size() == 1 else "", kit.side_colour(str(side)) if side != null else look.SOFT, 22))
+	head.add_child(look.paragraph(title, 2, 18, look.INK, 640))
+	_strength = look.paragraph("", 3, 14, look.SOFT)
+	_all.add_child(_strength)
+	_seen = look.told(look.WARN)
+	_seen.add_child(look.paragraph(look.say("eye.chosen.seen"), 3, 13, look.INK))
+	_all.add_child(_seen)
+	if side == null and hand.chosen_sides().size() > 1:
+		var only: HFlowContainer = look.flow(4)
+		_all.add_child(look.label(look.say("eye.chosen.both_sides"), 13, look.WARN))
+		_all.add_child(only)
+		for s in hand.chosen_sides():
+			var b: Button = kit.button(look.say("eye.chosen.only", {"side": kit.side_name(s)}))
+			b.set_meta("id", "only." + s)
+			b.pressed.connect(func() -> void: hand.choose(hand.chosen.filter(func(n: String) -> bool: return kit.picture.groups.get(n, {}).get("side") == s)))
+			only.add_child(b)
+	_all.add_child(look.rule())
+	_doing = look.column(4)
+	_all.add_child(_doing)
+	_build_control(groups, side)
+	_build_units(groups)
+
+
+func _build_control(groups: Array, side) -> void:
+	var look: RefCounted = kit.look
+	_all.add_child(look.rule())
+	var why: String = kit.why_not("control")
+	if why != "":
+		return _all.add_child(look.paragraph(why, 4, 13, look.FAINT))
+	_all.add_child(look.heading(look.say("eye.chosen.led_by")))
+	var owners := OWNERS.filter(func(o: String) -> bool: return o != "player" or side == kit.own_side())
+	_all.add_child(kit.choice(owners.map(func(o: String) -> Array: return [o, look.say("eye.owner." + o), look.say("eye.owner.%s.tip" % o)]), shared(groups, "owner", "story"), func(to: String) -> void:
+		hand.act({"a": "own", "who": hand.chosen.duplicate(), "owner": to})))
+	if side == kit.own_side():
+		_build_seats(groups, str(side))
+		var may = shared(groups, "players", true)
+		var b: Button = kit.check(look.say("eye.chosen.locked"), null if may == null else not may, look.say("eye.chosen.locked.tip"))
+		b.set_meta("id", "lock")
+		b.pressed.connect(lock)
+		_all.add_child(b)
+	if kit.has_triggers and kit.why_not("triggers") == "":
+		var b: Button = kit.button(look.say("eye.chosen.trigger"), look.say("eye.chosen.trigger.tip"))
+		b.set_meta("id", "trigger")
+		b.pressed.connect(func() -> void: when_something.emit(hand.chosen.duplicate()))
+		_all.add_child(b)
+
+
+# To whom among several players. Alone there is nothing to choose.
+func _build_seats(groups: Array, side: String) -> void:
+	var look: RefCounted = kit.look
+	var seats: Dictionary = kit.picture.get("seats", {})
+	var here: Array = seats.keys().filter(func(s: String) -> bool: return seats[s].get("side") == side and seats[s].get("here", true))
+	if here.size() < 2:
+		return
+	_all.add_child(look.label(look.say("eye.chosen.seat"), 13, look.FAINT))
+	_all.add_child(kit.choice(here.map(func(s: String) -> Array: return [s, look.plain(seats[s].get("title", s), 24)]), shared(groups, "seat"), func(to: String) -> void:
+		hand.act({"a": "own", "who": hand.chosen.duplicate(), "owner": "player", "seat": to})))
+
+
+func _build_units(groups: Array) -> void:
+	var look: RefCounted = kit.look
+	_all.add_child(look.rule())
+	var row: HFlowContainer = look.flow(5)
+	_all.add_child(row)
+	var able: bool = kit.why_not("units") == ""
+	var hurt: bool = groups.any(func(g: Dictionary) -> bool: return int(g.get("hurt", 0)) > 0)
+	for one in [["go", go_there, true], ["copy", copy, able], ["heal", _heal, able and hurt], ["remove", remove, able]]:
+		var b: Button = kit.button(look.say("eye.chosen." + one[0]), look.say("eye.chosen.%s.tip" % one[0]))
+		b.set_meta("id", one[0])
+		b.disabled = not one[2]
+		b.pressed.connect(one[1])
+		row.add_child(b)
+		if one[0] == "remove":
+			_remove = b
+	if hand.chosen.size() > 1 and able and hand.chosen_sides().size() == 1:
+		var b: Button = kit.button(look.say("eye.chosen.join"), look.say("eye.chosen.join.tip"))
+		b.set_meta("id", "join")
+		b.pressed.connect(func() -> void: hand.act({"a": "join", "who": hand.chosen.duplicate()}))
+		row.add_child(b)
+
+
+# What changes all the time in a battle. It only changes words, so nothing under the mouse is ever built anew.
+func _refresh(groups: Array) -> void:
+	var look: RefCounted = kit.look
+	var men := 0
+	var vehicles := 0
+	var hurt := 0
+	for g in groups:
+		men += int(g.get("men", 0))
+		vehicles += int(g.get("vehicles", 0))
+		hurt += int(g.get("hurt", 0))
+	var facts := PackedStringArray()
+	if groups.size() == 1:
+		facts.append(kit.side_name(str(groups[0].get("side", ""))))
+		if kit.strength(groups[0]) != "":
+			facts.append(kit.strength(groups[0]))
+	else:
+		facts.append(kit.count("men", men, men))
+		if vehicles > 0:
+			facts.append(kit.count("vehicles", vehicles, vehicles))
+	if hurt > 0:
+		facts.append(look.say("eye.hurt", {"count": hurt}))
+	_strength.text = " · ".join(facts)
+	_seen.visible = groups.any(func(g: Dictionary) -> bool: return g.get("seen", false))
+	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner")])
+	if now == _was:
+		return
+	_was = now.duplicate(true)
+	kit.clear(_doing)
+	if groups.size() > 1:
+		var what := {}
+		for g in groups:
+			what[kit.doing(g)] = int(what.get(kit.doing(g), 0)) + 1
+		for text in what:
+			_doing.add_child(look.paragraph("%d × %s" % [what[text], text], 2, 14, look.INK))
+	else:
+		_doing.add_child(look.paragraph(look.say("eye.chosen.now", {"what": kit.doing(groups[0].merged({"queue": []}, true))}), 2, 14, look.INK, 560))
+		var queue = groups[0].get("queue", [])
+		for i in mini(queue.size(), 6) if queue is Array else 0:
+			_doing.add_child(look.label("%d.  %s" % [i + 1, kit.order_name(queue[i])], 13, look.SOFT))
+	if groups.any(func(g: Dictionary) -> bool: return g.get("queue") is Array and not g.queue.is_empty()):
+		var b: Button = kit.button(look.say("eye.chosen.clear"), look.say("eye.chosen.clear.tip"))
+		b.set_meta("id", "clear")
+		b.pressed.connect(func() -> void: hand.act({"a": "clear_queue", "who": hand.chosen.duplicate()}))
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_doing.add_child(b)
+
+
+# --- What the keys do as well ---
+
+func go_there() -> void:
+	said.emit({"m": "go", "who": hand.chosen.duplicate()})
+
+
+func copy() -> void:
+	if kit.why_not("units") == "":
+		hand.take({"a": "copy", "who": hand.chosen.duplicate()})
+
+
+func _heal() -> void:
+	hand.act({"a": "heal", "who": hand.chosen.duplicate()})
+
+
+## Players may lead them again if none may, or else none of them any more. Only on the side that players lead.
+func lock() -> void:
+	var groups: Array = hand.chosen.map(func(n: String) -> Dictionary: return kit.picture.get("groups", {}).get(n, {}))
+	if kit.why_not("control") == "" and hand.chosen_sides() == [kit.own_side()]:
+		hand.act({"a": "players", "who": hand.chosen.duplicate(), "on": shared(groups, "players", true) == false})
+
+
+## Few are gone at once, because undo brings them back. Many ask first: a slip shouldn't empty half the battlefield.
+func remove() -> void:
+	if kit.why_not("units") != "":
+		return
+	var men := 0
+	for n in hand.chosen:
+		men += int(kit.picture.get("groups", {}).get(n, {}).get("men", 0))
+	var go := func() -> void: hand.act({"a": "remove", "who": hand.chosen.duplicate()})
+	if (men > MANY_MEN or hand.chosen.size() > 3) and is_visible_in_tree():
+		kit.sure(_remove, kit.look.say("eye.chosen.remove.sure", {"count": hand.chosen.size()}), go)
+	else:
+		go.call()

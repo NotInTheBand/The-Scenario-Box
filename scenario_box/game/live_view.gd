@@ -68,6 +68,7 @@ var _fell := {}                  # group -> how many it had lost at the last loo
 var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
 var _went := {"who": null, "when": -100000}
 var _echo := {}                  # the spot of the last right click
+var _gone := {}                  # group -> where the last of them fell
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -179,6 +180,7 @@ func open() -> String:
 	_was_usec = Time.get_ticks_usec()
 	_fell = {}
 	_hit = {}
+	_gone = {}
 	_look_who_is_here()
 	_sleep(false)
 	return ""
@@ -480,6 +482,7 @@ func _names(over: Dictionary) -> Dictionary:
 func _look_who_is_here() -> void:
 	_here_old = 0.0
 	_signs_now = []
+	var before := _here
 	_here = {}
 	for n in mode.battle.scenario().get("groups", {}):
 		var g: Dictionary = mode.battle.group_of(n)
@@ -503,7 +506,11 @@ func _look_who_is_here() -> void:
 		var began := int(g.get("men_at_start", 0)) + int(g.get("vehicles_at_start", 0))
 		if began - alive > _fell.get(n, began - alive):
 			_hit[n] = Time.get_ticks_msec()
+			if alive == 0 and before.has(n):
+				_gone[n] = before[n].at
 		_fell[n] = began - alive
+		if alive > 0:
+			_gone.erase(n)
 		if not units.is_empty():
 			_here[n] = {"units": units, "men": men, "at": at / units.size(), "left": clampf(float(alive) / began, 0.0, 1.0) if began > 0 else 1.0}
 
@@ -629,9 +636,13 @@ func _button(event: InputEventMouseButton) -> void:
 				_release(event)
 
 
+func _go_to_group(n: String) -> void:
+	_go({"who": n} if _here.has(n) else {"at": _data(mode.field.flat(_gone.get(n, Vector3.ZERO)))})
+
+
 ## Where somebody has just been lost. Again and again, it goes through the others.
 func to_the_fight() -> bool:
-	var there: Array = _hit.keys().filter(func(n: String) -> bool: return _here.has(n))
+	var there: Array = _hit.keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
 	if there.is_empty():
 		return false
 	there.sort_custom(func(a: String, b: String) -> bool: return _hit[a] > _hit[b])
@@ -639,7 +650,7 @@ func to_the_fight() -> bool:
 	there = there.filter(func(n: String) -> bool: return n == there[0] or now - _hit[n] < RECENT)
 	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
 	_fight = {"who": there[next], "when": now}
-	_go({"who": there[next]})
+	_go_to_group(there[next])
 	return true
 
 
@@ -647,7 +658,7 @@ func _press(event: InputEventMouseButton) -> void:
 	var far: String = _tags.away_at(_mouse)
 	if far != "":
 		_fight = {"who": far, "when": Time.get_ticks_msec()}
-		_go({"who": far})
+		_go_to_group(far)
 		return
 	_drag = {"what": "frame", "from": _mouse, "at": _at, "moved": false, "double": event.double_click, "over": _over}
 	if not _hold.is_empty():
@@ -957,15 +968,17 @@ func _draw_places() -> Array:
 func _signs() -> Array:
 	var out := []
 	var scenario: Dictionary = mode.battle.scenario()
-	for n in _here:
+	var now := Time.get_ticks_msec()
+	for n in _here.keys() + _gone.keys().filter(func(x: String) -> bool: return now - _hit.get(x, -HIT) < HIT and scenario.groups.has(x)):
 		var g: Dictionary = mode.battle.group_of(n)
 		var e: Dictionary = scenario.groups.get(n, {})
 		var list: Array = e.get("units", [])
 		var title := str(mode.battle.words(e.get("name", "")))
-		var men: int = _here[n].men
-		var at: Vector3 = _here[n].at + Vector3.UP * 2.2
-		out.append({"id": n, "at": at, "below": str(men) if men > 0 else "", "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"left": _here[n].left, "hit": Time.get_ticks_msec() - _hit.get(n, -HIT) < HIT, "text": title if title != "" else _title(list),
+		var gone: bool = not _here.has(n)
+		var men: int = 0 if gone else _here[n].men
+		var at: Vector3 = (_gone[n] if gone else _here[n].at) + Vector3.UP * 2.2
+		out.append({"id": n, "at": at, "below": str(men) if men > 0 or gone else "", "gone": gone, "pale": gone, "chosen": n in _chosen, "over": _over.get("who", "") == n,
+			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "text": title if title != "" else _title(list),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
 

@@ -2268,6 +2268,8 @@ func test_back_to_the_old_order() -> void:
 	var orders := p.orders("order").filter(func(m): return m.group == "us")
 	same(orders.map(func(m): return m["do"]), ["patrol", "search", "patrol"], "the patrol goes on, once")
 	same([orders[2].along, orders[2].rounds, orders[1].seconds, orders[2].id > orders[1].id], ["way", 2, 45.0, true], "as it was, with a new number")
+	p = play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"order": "us", "do": "patrol", "place": "hill"}]}}}).run(3)
+	same([p.orders("order").back().get("place"), p.orders("order").back().has("along")], ["hill", false], "a patrol to a place and back")
 
 
 func test_the_nearest_group() -> void:

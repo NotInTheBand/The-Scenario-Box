@@ -112,7 +112,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |
 | `unload` | Everyone is out, except a man who drives because the crew is dead |
 | `search` | They were there and looked around for `seconds` (45), or they have an enemy in sight |
-| `patrol` | They walked `along` there and back `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
+| `patrol` | They walked `along`, or to `at` or `place` and back to where they were, `rounds` times. Without `rounds`, or with 0, never. It begins at the nearest point |
 
 An order with `along` begins at the stretch of the path that the group is nearest to, so the same order given again after a `stop` goes on from there.
 
@@ -134,6 +134,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
 | `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
 | `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
+| `lent` | `group` | The host of Gods Eye View gave a player's group to the AI or leads it for a while. As long as it lives, the battle isn't lost for want of anybody to lead. Over as soon as the group is a player's again |
 
 Deaths aren't reported one by one. The engine sees them in `facts`.
 

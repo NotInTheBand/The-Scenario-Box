@@ -1,6 +1,8 @@
 extends RefCounted
 ## What the parts of the Gods Eye View screen share: small buttons, sheets, the sign of a unit, and how things are called.
 
+const NEAR := "eye_near_"            # begins the name of a place that goes along with a unit (gods_eye/control.gd)
+
 var look: RefCounted
 var words_list := {}
 var unit_types := {}
@@ -187,8 +189,11 @@ func order_name(order) -> String:
 	if what == "wait":
 		return look.say("eye.wait", {"seconds": int(order.get("seconds", 0))})
 	var says := str(words_list.get("orders", {}).get(what, {}).get("menu", what))
-	# Where to, if that place has a name.
+	# Where to, if that place has a name, or whom it is about.
 	var where = order.get("place", order.get("along"))
+	var near = order.get("near", where.trim_prefix(NEAR) if where is String and where.begins_with(NEAR) else "")
+	if near is String and picture.get("groups", {}).has(near):
+		return look.say("eye.order_to", {"what": says, "place": group_name(near)})
 	if where is String and where != "" and not where.begins_with("eye_"):
 		says = look.say("eye.order_to", {"what": says, "place": look.plain(where.capitalize(), 40)})
 	return says

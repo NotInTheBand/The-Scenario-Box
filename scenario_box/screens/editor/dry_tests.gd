@@ -91,7 +91,7 @@ func begin_run(reader: RefCounted, plan: Dictionary) -> RefCounted:
 	var run = window.scripts["story/dry_run.gd"].new()
 	var usual: Variant = reader.scenarios[files.check_name()].get("minutes", 30)
 	plan = plan.merged({"minutes": minf(MOST_MINUTES, float(plan.get("minutes", usual * 2)))}, true)
-	run.begin(window.scripts["story/engine.gd"].new(), reader.for_play(files.check_name()), plan, files.words_list, reader.words)
+	run.begin(window.scripts["story/engine.gd"].new(), reader.for_play(files.check_name(), "", run.before(plan)), plan, files.words_list, reader.words)
 	return run
 
 

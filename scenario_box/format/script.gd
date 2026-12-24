@@ -15,8 +15,8 @@ const STEP_NAMES := {"end": "end_battle", "event": "switch_event"}
 const FIELD_NAMES := {"for": "seconds", "repeat": "again", "do": "action"}
 # What the function of an event gets: run = function(e) ... e.who
 const CAUSE := {"who": "it", "seen": "seen", "seen_at": "seen_at"}
-const COUNTED := ["men", "vehicles", "notices"]
-const IN_SUMS := COUNTED + ["men_at_start", "vehicles_at_start"]      # those at the start have no condition of their own
+const COUNTED := ["men", "vehicles", "notices", "players"]
+const IN_SUMS := COUNTED + ["men_at_start", "vehicles_at_start", "men_lost", "vehicles_lost"]      # these have no condition of their own
 const MATH := {"min": 2, "max": 2, "floor": 1, "abs": 1, "random": 2}
 const COMPARE := ["==", "~=", "<", "<=", ">", ">="]
 const POWER := {"or": 1, "and": 2, "==": 3, "~=": 3, "<": 3, "<=": 3, ">": 3, ">=": 3, "+": 5, "-": 5, "*": 6, "/": 6, "%": 6}
@@ -63,7 +63,7 @@ func setup(the_words: Dictionary) -> void:
 
 ## The values and own steps of the rest of the mission, for a script that holds only a part of it, such as one event.
 func know(mission: Dictionary, remembered := []) -> void:
-	_known_values = remembered.duplicate()
+	_known_values = remembered + ["difficulty"]
 	_known_functions = {}
 	_known_types = {}
 	for n in words.get("ready", {}).get("own_steps", {}):
@@ -225,6 +225,9 @@ func _split(text: String) -> bool:
 			if v[0] in "0123456789":
 				tok.k = "number"
 				tok.v = v.to_float() if v.contains(".") or v.contains("e") or v.contains("E") else (v.to_int() if v.length() < 18 else v.to_float())
+				if not is_finite(tok.v):
+					_say(line, "This number is too large.", "The largest that makes sense here is a thousand million.", tok.at, at)
+					return false
 			else:
 				tok.k = "name" if v[0] == "_" or v[0].to_lower() != v[0].to_upper() else "op"
 				tok.v = v
@@ -603,6 +606,11 @@ func _read_params(step: Dictionary) -> void:
 		step["note"] = "\n".join(rest)
 
 
+# Where a group or a side can stand, a blank is a group, unless its maker says otherwise.
+static func _one_kind(kind: String) -> String:
+	return "group" if kind == "group_or_side" else kind
+
+
 func _type_from_use(list: Array, blank: String) -> String:
 	for x in list:
 		if not x is Dictionary:
@@ -618,10 +626,10 @@ func _type_from_use(list: Array, blank: String) -> String:
 				var about: Dictionary = words[part][w]
 				var fields: Dictionary = about.get("with", {}).merged(about.get("may", {}))
 				if x[w] is String and x[w] == "$" + blank:
-					return str(about.takes)
+					return _one_kind(str(about.takes))
 				for f in fields:
 					if x.get(f) is String and x[f] == "$" + blank:
-						return str(fields[f])
+						return _one_kind(str(fields[f]))
 		for v in x.values():
 			var inner: Array = v if v is Array else ([v] if v is Dictionary else [])
 			var got := _type_from_use(inner, blank)
@@ -996,7 +1004,7 @@ func _how(w: String, about: Dictionary) -> String:
 
 # The first of the things that may be left out can stand without its name, too: order("column", "attack", "bridge").
 func _first_may(w: String, about: Dictionary) -> Array:
-	return [] if w in ["men", "vehicles", "value"] else about.get("may", {}).keys().slice(0, 1)
+	return [] if w in ["men", "vehicles", "players", "value"] else about.get("may", {}).keys().slice(0, 1)
 
 
 # One letter too many, missing or wrong, or two that changed places.
@@ -1163,7 +1171,7 @@ func _sum_text(e: Dictionary, around: int) -> String:
 	if e.k == "call" and _word_of("steps", e.f) == "" and _word_of("conditions", e.f) == "":
 		_wrong("There is nothing called %s." % e.f, "The words are in words.md." if _nearest(e.f, "steps") == "" else "Did you mean %s?" % _nearest(e.f, "steps"), e.line)
 		return ""
-	_wrong("%s can't be part of a sum." % (e.f if e.k == "call" else "This"), "Sums know numbers, values, men(...), vehicles(...), men_at_start(...), vehicles_at_start(...), notices(...), math.min, math.max, math.floor, math.abs and math.random(from, to).", e.get("line", 0))
+	_wrong("%s can't be part of a sum." % (e.f if e.k == "call" else "This"), "Sums know numbers, values, men(...), vehicles(...), men_at_start(...), vehicles_at_start(...), men_lost(...), vehicles_lost(...), players(...), notices(...), math.min, math.max, math.floor, math.abs and math.random(from, to).", e.get("line", 0))
 	return ""
 
 

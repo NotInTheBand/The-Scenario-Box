@@ -9,6 +9,7 @@ const LIMITS := {"men": [300, 600], "vehicles": [30, 60]}
 const OURS := "eye_"               # how the names of everything begin that the host made
 const NO_STORY := "The part that changes the running story is missing."
 const LATER := &"scenario_later"  # on somebody who came for a fallen one
+const FAR_FROM_IT := 250.0         # metres to the nearest enemy, from which a group isn't in any fight
 const CARRIERS := ["truck", "apc", "ifv"]
 const A_LOAD := 8                  # men in one of these, a little less than the largest hold
 const SAFE_WAY_IN := 250.0         # metres between the enemy and where reinforcements come in
@@ -234,6 +235,54 @@ func _too_many(more: Dictionary, warn := false) -> String:
 	return ""
 
 
+## Whom nobody would miss when the battle gets heavy: {"who": [groups, the farthest from any enemy first], "men", "vehicles"}. They
+## are far from every fight, have nothing to do, aren't led by a player and can't be seen by one, and nothing in the mission
+## names them. It only proposes. An ordinary `remove` with these names takes them away, and undo brings them back.
+func idle() -> Dictionary:
+	var out := {"who": [], "men": 0, "vehicles": 0}
+	var there := {}
+	for n in battle._groups:
+		var on: Array = field.able(battle._units(n))
+		if not on.is_empty():
+			there[n] = field.average(on)
+	var players := []
+	for n in there:
+		if _is_a_players(n):
+			players.append_array(battle._groups[n].men + battle._groups[n].vehicles)
+	var far := {}
+	for n in there:
+		var g: Dictionary = battle._groups[n]
+		# What the mission leads itself has a reason, even if nobody can tell it from outside.
+		if _is_a_players(n) or g.owner == "story" and not n.begins_with(OURS) or battle._orders.has(n) or _rides_along(n) or not _named(n).is_empty():
+			continue
+		if mode.control != null and not mode.control.about(n).get("queue", []).is_empty():
+			continue
+		var near := INF
+		for other in there:
+			if battle._groups[other].side != g.side:
+				near = minf(near, there[other].distance_to(there[n]))
+		if near >= FAR_FROM_IT and not is_needed(n) and not hand.seen_from(players, there[n]):
+			far[n] = near
+	out.who = far.keys()
+	out.who.sort_custom(func(a, b): return far[a] > far[b])
+	for n in out.who:
+		for u in _of(n):
+			out["men" if field.is_man(u) else "vehicles"] += 1
+	return out
+
+
+func _is_a_players(n: String) -> bool:
+	return battle._groups[n].owner == "player" or mode.control != null and mode.control.about(n).get("players", false) == true
+
+
+# Whether men of this group sit in a vehicle of another one, or the other way round.
+func _rides_along(n: String) -> bool:
+	return _of(n).any(func(u):
+		if field.is_man(u):
+			return is_instance_valid(u.carrier) and str(u.carrier.get_meta(&"scenario_group", "")) != n
+		return field.riders(u).any(func(m): return str(m.get_meta(&"scenario_group", "")) != n))
+
+
 ## For the ghost under the mouse, up to 10 times a second: whether these can stand there. `at` is where they would really stand.
 func fits(units, side: String, at: Array) -> Dictionary:
 	var n := count(units)
@@ -332,9 +381,7 @@ func act_place(a: Dictionary) -> Dictionary:
 	var why := _send(name_, entry)
 	if why != "":
 		return _no(why)
-	var text := "%s placed" % title(a.units)
-	if n.men + n.vehicles > battle._units(name_).size():
-		text += ", but not all of them found room"
+	var text := "%s placed" % title(a.units) + _short(n.men + n.vehicles, name_)
 	var slow := _too_many({"men": 1, "vehicles": 1}, true)
 	return _yes(text + (". " + slow if slow != "" else ""), [{"a": "remove", "who": [name_]}], [name_])
 
@@ -406,7 +453,8 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var steps := arrival(cars_name, men_name, goal.at, from, owner, a.get("stay", false))
 	mode.story.do(steps)
 	var far := roundi(start.distance_to(aim) / 10.0) * 10
-	var answer := _yes("%s on the way by %s, %d m to go" % [title(a.units), title(cars), far], [a.merged({"gone": [men_name, cars_name]})], [men_name, cars_name])
+	var on_foot: int = field.on_foot(_of(men_name)).size()
+	var answer := _yes("%s on the way by %s, %d m to go" % [title(a.units), title(cars), far] + (". %d found no seat and follow on foot" % on_foot if on_foot > 0 else ""), [a.merged({"gone": [men_name, cars_name]})], [men_name, cars_name])
 	answer["steps"] = steps            # for a kept scenario
 	return answer
 
@@ -459,16 +507,20 @@ func _owner_for(side: String) -> String:
 	return "story"
 
 
-# Where a scenario has seats, the player's groups belong to one of them. Without a word from the host that is their own
-# seat, or somebody's on that side.
+# Where a scenario has seats, the player's groups belong to one of them.
 func _seat(entry: Dictionary, wanted: String) -> void:
+	var seat := seat_for(entry.side, wanted) if entry.owner == "player" else ""
+	if seat != "":
+		entry["seat"] = seat
+
+
+## Whose a group of this side becomes: the player's that is wanted, or else the host's own, or somebody's on that side. "" for nobody's.
+func seat_for(side: String, wanted := "") -> String:
 	var seats: Dictionary = battle.scenario().get("seats", {})
-	if entry.owner != "player" or seats.is_empty():
-		return
 	for n in [wanted, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
-		if seats.has(n) and seats[n].side == entry.side:
-			entry["seat"] = n
-			return
+		if seats.has(n) and seats[n].side == side:
+			return n
+	return ""
 
 
 # "" or why not. Afterwards they are on the field, or nothing is left of the try.
@@ -496,13 +548,15 @@ func _bring_back(a: Dictionary) -> Dictionary:
 		return _no("They are on the field already.")
 	var why := _too_many({"men": a.was.men.size(), "vehicles": a.was.vehicles.size()})
 	if why != "":
-		return _no(why)
+		return {"ok": false, "why": why, "later": true}
 	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
 	entry.erase("order")          # that was for the first time they came
 	entry.erase("rides")
 	entry.merge({"side": a.side, "units": _spelled(a.units), "at": a.at, "waits": true, "owner": a.get("owner", "story")}, true)
 	if a.has("players"):
 		entry["players"] = a.players
+	if a.has("people"):
+		entry["people"] = a.people
 	_seat(entry, str(a.get("seat", "")))
 	why = _send(n, entry, func(g: Dictionary) -> void:
 		for x in hand.bring_back(a.was, g.team, battle.scenario().get("unit_types", {})):
@@ -510,10 +564,19 @@ func _bring_back(a: Dictionary) -> Dictionary:
 			if x[1].has("person"):
 				battle._people[x[1].person] = x[0]
 				battle.people.enter(x[1].person)
+				if x[1].has("skill"):              # the host may have changed what the mission says
+					battle.types.set_skill(x[0], x[1].skill)
 		var least := [battle._count(field.able(g.men + g.vehicles)), g.vehicles.size()]
 		g.men_at_start = maxi(least[0], int(a.was.get("start", [0, 0])[0]))
 		g.vehicles_at_start = maxi(least[1], int(a.was.get("start", [0, 0])[1])))
-	return _no(why) if why != "" else _yes("%s is back" % title(a.units), [{"a": "remove", "who": [n]}], [n])
+	if why != "":
+		return {"ok": false, "why": why, "later": true}
+	return _yes("%s back on the field" % title(a.units) + _short(a.was.men.size() + a.was.vehicles.size(), n), [{"a": "remove", "who": [n]}], [n])
+
+
+# What the host reads if the game had no room for some of them.
+func _short(wanted: int, n: String) -> String:
+	return ", but not all of them found room" if _of(n).size() < wanted else ""
 
 
 # The action that brings a group back.
@@ -528,6 +591,8 @@ func _return_of(n: String) -> Dictionary:
 		out.units = words_for(was)
 	if battle.scenario().groups[n].has("players"):
 		out["players"] = battle.scenario().groups[n].players
+	if not _named(n).is_empty():
+		out["people"] = _named(n)
 	if battle.scenario().groups[n].has("seat"):
 		out["seat"] = battle.scenario().groups[n].seat
 	return out
@@ -543,6 +608,7 @@ func act_copy(a: Dictionary) -> Dictionary:
 	var made := []
 	var undo := []
 	var first := ""
+	var short := ""
 	for n in by:
 		var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART)
 		var entry: Dictionary = battle.scenario().groups[n]
@@ -560,7 +626,10 @@ func act_copy(a: Dictionary) -> Dictionary:
 		made.append_array(answer.made)
 		undo.append_array(answer.undo)
 		first = title(one.units)
-	return _yes("%s copied" % (first if by.size() == 1 else "%d groups" % by.size()), undo, made)
+		var men_and_more: Dictionary = count(one.units)
+		if short == "":
+			short = _short(one.was.men.size() + one.was.vehicles.size() if one.has("was") else men_and_more.men + men_and_more.vehicles, answer.made[0])
+	return _yes("%s copied" % (first if by.size() == 1 else "%d groups" % by.size()) + short, undo, made)
 
 
 func _copy_of_some(n: String, some: Array, one: Dictionary) -> Dictionary:
@@ -666,7 +735,7 @@ func _set_down(places: Dictionary, by: Dictionary, text: String) -> Dictionary:
 	var back := {}
 	var middle: Vector3 = field.average(places.keys())
 	for u in places:
-		back[hand.number(u)] = [snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1), roundi(hand.facing(u)) % 360]
+		back[hand.number(u)] = _stood(u)
 	hand.put(places)
 	for n in by:
 		_go_on(n, _is_whole(n, by[n]))
@@ -675,9 +744,18 @@ func _set_down(places: Dictionary, by: Dictionary, text: String) -> Dictionary:
 	return _yes(text, [{"a": "put", "who": back.keys(), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "back": back}])
 
 
-# What they were doing goes on from the new place. Without an order they stay there.
+# For undo: where he is and where he looks. Whoever rides is where his vehicle is.
+func _stood(u) -> Array:
+	var at: Vector3 = (u.carrier if field.is_man(u) and is_instance_valid(u.carrier) else u).global_position
+	return [snappedf(at.x, 0.1), snappedf(at.z, 0.1), roundi(hand.facing(u)) % 360]
+
+
+# What they were doing goes on from the new place. Without an order they stay there. If only some were moved, the others
+# aren't asked out of their vehicle for it.
 func _go_on(n: String, whole: bool) -> void:
 	battle._were.erase(n)
+	if not whole and not field.aboard(battle._units(n)).is_empty():
+		return
 	if battle._orders.has(n):
 		var o: Dictionary = battle._orders[n]
 		o.since = battle._clock
@@ -803,8 +881,7 @@ func act_board(a: Dictionary) -> Dictionary:
 		return _yes("They are in already", [])
 	var back := {}
 	for m in men:
-		var from: Vector3 = (m.carrier if is_instance_valid(m.carrier) else m).global_position
-		back[hand.number(m)] = [snappedf(from.x, 0.1), snappedf(from.z, 0.1), roundi(hand.facing(m)) % 360]
+		back[hand.number(m)] = _stood(m)
 	var sat := _seats(men)             # in another vehicle until now
 	hand.let_out(men)
 	field.board(men, into, true)
@@ -948,9 +1025,6 @@ func act_remove(a: Dictionary) -> Dictionary:
 	if mode.story == null:
 		return _no(NO_STORY)
 	var by := _by_group(a.who)
-	for n in by:
-		if not _is_whole(n, by[n]) and by[n].any(func(u): return battle._people.find_key(u) != null):
-			return _no("Somebody with a name is among them. Take away the whole group, or leave them.")
 	var seats := _seats(things(a.who))
 	var text := "%s taken away" % _names(by)
 	if by.keys().any(func(n): return _is_whole(n, by[n]) and is_needed(n)):
@@ -973,6 +1047,14 @@ func act_remove(a: Dictionary) -> Dictionary:
 			whole.append(n)
 			if mode.control != null:
 				led.append_array(mode.control.as_before(n))
+		elif by[n].any(func(u): return battle._people.find_key(u) != null):
+			# Whoever has a name goes with a group of his own, so that the story knows where he belongs.
+			var apart := act_split({"who": by[n].map(func(u): return hand.number(u))})
+			if not apart.ok:
+				return apart
+			undo.append(_return_of(apart.made[0]))
+			undo.append({"a": "join", "who": [n, apart.made[0]]})
+			whole.append(apart.made[0])
 		else:
 			var g: Dictionary = battle._groups[n]
 			# They come back as a group of their own, joined to the old one.
@@ -1041,13 +1123,16 @@ func act_split(a: Dictionary) -> Dictionary:
 	var some: Array = by[old]
 	if _is_whole(old, some):
 		return _no("That is the whole group.")
-	if some.any(func(u): return battle._people.find_key(u) != null):
-		return _no("Somebody with a name is among them, and stays with this group.")
 	var g: Dictionary = battle._groups[old]
 	var n: String = a.get("name", mode.new_name())
 	var middle: Vector3 = field.average(some)
-	var entry := {"side": g.side, "units": words_for(hand.what_is_left(some, {}, _type_name)), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "waits": true,
-		"owner": g.owner if g.owner != "" else "story"}
+	# One of the mission's groups that went into another is itself again.
+	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+	for x in ["order", "rides", "people"]:
+		entry.erase(x)
+	var itself: bool = not entry.is_empty()
+	entry.merge({"side": g.side, "units": words_for(hand.what_is_left(some, {}, _type_name)), "at": [snappedf(middle.x, 0.1), snappedf(middle.z, 0.1)], "waits": true,
+		"owner": g.owner if g.owner != "" else "story"}, true)
 	if _joined.has(n):                  # they were a group before, and are one again
 		entry.units = _joined[n]
 		var all: Array = battle.scenario().groups[old].get("units", []).duplicate()
@@ -1061,11 +1146,18 @@ func act_split(a: Dictionary) -> Dictionary:
 		_split_off[n] = old
 	_units_then.erase(n)
 	for x in ["players", "seat"]:
-		if battle.scenario().groups[old].has(x):
+		if battle.scenario().groups[old].has(x) and not itself:
 			entry[x] = battle.scenario().groups[old][x]
 	_seat(entry, str(entry.get("seat", "")))
+	var named := _named(old).filter(func(p): return battle._people[p] in some)
+	if not named.is_empty():
+		var why_not := _give_people(old, "", named)
+		if why_not != "":
+			return _no(why_not)
+		entry["people"] = named
 	var why := _send(n, entry, func(new: Dictionary) -> void: _move_over(some, g, new))
 	if why != "":
+		_give_people("", old, named)
 		return _no(why)
 	if g.owner == "ai":
 		battle._give_to_ai(old, g.aim)
@@ -1087,8 +1179,6 @@ func act_join(a: Dictionary) -> Dictionary:
 	for n in names.slice(1):
 		if battle._groups[n].side != first.side:
 			return _no("They are on different sides.")
-		if not battle.scenario().groups[n].get("people", []).is_empty():
-			return _no("Somebody with a name leads their own group. Choose that one first.")
 	var undo := []
 	for n in names.slice(1):
 		if _split_off.get(n) == names[0]:       # they are in its "units" anyway
@@ -1099,6 +1189,7 @@ func act_join(a: Dictionary) -> Dictionary:
 		undo.append({"a": "split", "name": n, "who": _of(n).map(func(u): return hand.number(u))})
 		if mode.control != null:
 			undo.append_array(mode.control.as_before(n))
+		_give_people(n, names[0], _named(n))
 		_move_over(battle._units(n).duplicate(), battle._groups[n], first)
 		for u in battle._units(names[0]):
 			if is_instance_valid(u):
@@ -1107,7 +1198,7 @@ func act_join(a: Dictionary) -> Dictionary:
 	if first.owner == "ai":
 		battle._give_to_ai(names[0], first.aim)
 	else:
-		_go_on(names[0], true)
+		_go_on(names[0], field.aboard(battle._units(names[0])).is_empty())
 	return _yes("%d groups are one now" % names.size(), undo, [names[0]])
 
 
@@ -1116,6 +1207,26 @@ func _write_units(n: String, list: Array) -> void:
 	var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
 	entry["units"] = list
 	mode.story.add("groups", n, entry)
+
+
+# People of the story in a group who are on the field.
+func _named(n: String) -> Array:
+	return battle.scenario().groups[n].get("people", []).filter(func(p): return is_instance_valid(battle._people.get(p)))
+
+
+# People of the story go from one group into another. "" for none of them. "" or why not.
+func _give_people(from: String, to: String, who: Array) -> String:
+	if who.is_empty():
+		return ""
+	var parts := {}
+	for n in [from, to]:
+		if n != "":
+			var entry: Dictionary = mode.story.scenario().get("groups", {}).get(n, {}).duplicate(true)
+			entry["people"] = entry.get("people", []).filter(func(p): return not p in who) + (who if n == to else [])
+			if entry.people.is_empty():
+				entry.erase("people")
+			parts[n] = entry
+	return mode.story.add_all({"groups": parts})
 
 
 # From one group into another, with squads of their own.

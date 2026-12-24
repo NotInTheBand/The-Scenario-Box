@@ -11,6 +11,7 @@ const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
 const MOST_BACK := 200                    # steps that can be taken back
 const MOST_LOG := 60
+const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd"}
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
@@ -20,7 +21,9 @@ var battle: Node                          # game/battle.gd
 var field: RefCounted
 var load_part: Callable
 var words_list := {}
-var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy"}, from online/gods_eye.gd
+var others := func(_units: int) -> Dictionary: return {}   # {"here", "late", "heavy", "calls", "muted"}, from online/gods_eye.gd
+var take_call := func(_who: int) -> Dictionary: return {}      # from there, too: a player's call that the host looks after now
+var mute := func(_who: int, _on: bool) -> void: pass
 var alone := func() -> bool: return true  # nobody else is in this battle
 var units
 var control
@@ -53,9 +56,13 @@ var _paused := false                      # by us
 var _busy := false
 var _ticked := 0.0
 var _next_look := 0.0
+var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
 var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
+var _looked_at := {}                      # group -> what the picture says about it
+var _to_look_at := []                     # groups whose turn is still to come
+var _kinds := []
 var _touched := {}                        # groups the host changed by hand meanwhile
 
 
@@ -198,7 +205,27 @@ func _go_in() -> String:
 	if is_processing():                    # from the window. Otherwise "opened" says it
 		told.emit({"m": "inside", "on": true})
 		_next_picture = 0.0
+	if not _call.is_empty() and battle.time() <= _call.until and battle.time() > _call.until - CALL_LEADS - 1.0:      # and not one of the battle before
+		_go_to_call(_call.who, false, _call.at)
+	_call = {}
 	return ""
+
+
+## A player asks the host to look. Whoever is up here reads it with the rest, and otherwise the key leads there for a while.
+func hear_call(message: Dictionary) -> void:
+	if battle.is_ != battle.Is.RUNNING:
+		return
+	_call = {} if _inside else {"who": message.who, "at": message.get("at", []), "until": battle.time() + CALL_LEADS}
+	told.emit(message.merged({"key": key.call()}))
+	_next_picture = 0.0
+
+
+# `at`: where to, if the call has left the list meanwhile.
+func _go_to_call(who: int, stay := false, at := []) -> void:
+	at = take_call.call(who).get("at", at)
+	if not at.is_empty() and not stay:
+		_tell_view({"m": "go", "at": at})
+	_next_picture = 0.0
 
 
 # Back to leading the team, at once.
@@ -237,6 +264,9 @@ func close(why := "") -> void:
 	set_process(false)
 	if _inside:
 		_go_out()
+	# Whoever closes it from the map's own window: that window can't say any more that it is gone.
+	if view != null and view.has_method("hands_off"):
+		view.hands_off(false)
 	_window = false
 	_chosen = []
 	showed.emit(false)
@@ -315,16 +345,17 @@ func _cover(how: String) -> void:
 		return
 	var side: String = own_side.call()
 	if how == "":
-		for x in _covered:
-			_covered_do(x)
+		var back := _covered
 		_covered = []
+		control.at_once(func() -> Array: return back.map(_covered_do))
 	elif how == "ai" and side != "" and not control.side(side).ai:
 		_covered = _covered_do({"a": "side_ai", "side": side, "on": true})
 	elif how == "hold" and side != "":
-		for n in battle.scenario().get("groups", {}):
+		var who: Array = battle.scenario().get("groups", {}).keys().filter(func(n: String) -> bool:
 			var g: Dictionary = battle.about(n)
-			if not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0:
-				_covered.append_array(_covered_do({"a": "order", "who": [n], "do": "stop"}))
+			return not g.is_empty() and g.side == side and g.owner == "player" and g.men + g.vehicles > 0 and not _touched.has(n))
+		if not who.is_empty():
+			_covered = _covered_do({"a": "order", "who": who, "do": "stop"})
 	battle.nudge()
 
 
@@ -463,16 +494,25 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 	var made := []
 	var why := ""
 	var good := 0
-	for done in _one_by_one(step.actions):
+	var rest := []                    # what may work in a moment, and what builds on it
+	var answers := _one_by_one(step.actions)
+	for i in answers.size():
+		var done: Dictionary = answers[i]
+		if not done.ok and (done.get("later", false) or not rest.is_empty()):
+			rest.append(step.actions[i])
 		if done.ok:
 			good += 1
 			made.append_array(done.get("made", []))
 			if done.get("undo") is Array:
 				turned = done.undo + turned
 		else:
-			why = done.why            # the battle went on, and some of it may be gone
+			why = done.why if why == "" else why      # the battle went on, and some of it may be gone
 	_busy = false
 	_next_picture = 0.0
+	if not rest.is_empty() and not step.get("tried", false):
+		from.append({"text": step.text, "actions": rest, "tried": true})
+		if good == 0:
+			return _no("%s Make room and try it again." % why)
 	if good == 0:
 		return _no("That can't be taken back any more. " + why if is_same(from, _back) else why)
 	if not turned.is_empty():
@@ -552,6 +592,11 @@ func hear(message: Dictionary) -> void:
 				_go_in()
 		"window":
 			_set_window(message.get("on", false) == true)
+		"call_go":
+			_go_to_call(int(message.get("who", -1)), message.get("stay", false) == true)
+		"call_mute":
+			mute.call(int(message.get("who", -1)), message.get("on", true) == true)
+			_next_picture = 0.0
 		"chosen":
 			_chosen = message.get("who", [])
 			_tell_view(message)
@@ -596,23 +641,54 @@ func _process(seconds: float) -> void:
 		_allowed = _rights()
 		if not _allowed.on:
 			return close(str(_allowed.get("why", "")))
+		if not _allowed.get("alone", false):
+			_pause(false)                  # somebody came in
+	_look_at_some(seconds)
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
-		_tell_picture()
+		_tell_picture(false)
 
 
-func _tell_picture() -> void:
+# In a big battle, looking at every group takes several milliseconds. So each frame looks at a few of them, and the next
+# picture is made from that. After something was changed, all of them are looked at once.
+func _look_at_some(seconds: float) -> void:
+	var all: Dictionary = battle.scenario().get("groups", {})
+	if _to_look_at.is_empty():
+		_to_look_at = all.keys()
+	for i in ceili(all.size() * seconds / PICTURE_EVERY):
+		if _to_look_at.is_empty():
+			return
+		var n: String = _to_look_at.pop_back()
+		if all.has(n):
+			_looked_at[n] = _about(n)
+
+
+func _about(n: String) -> Dictionary:
+	var g: Dictionary = battle.about(n)
+	if g.is_empty():
+		return g
+	if control != null and not off.has("control"):
+		g.merge(control.about(n), true)
+	if units != null and not off.has("units"):
+		g.merge(units.about(n), true)
+	g["by_host"] = n.begins_with("eye_")
+	return g
+
+
+func _tell_picture(anew := true) -> void:
 	_next_picture = PICTURE_EVERY
-	var message := {"m": "picture", "picture": picture()}
+	var message := {"m": "picture", "picture": picture(anew)}
 	told.emit(message)
 	_tell_view(message)
 
 
 # --- What there is -----------------------------------------------------------------------------
 
-## Everything the screen shows, as plain data.
-func picture() -> Dictionary:
+## Everything the screen shows, as plain data. Without `anew`, groups are as they were within the last quarter of a second.
+func picture(anew := true) -> Dictionary:
 	var s: Dictionary = battle.scenario()
+	if anew:
+		_looked_at = {}
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
 		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
@@ -622,21 +698,20 @@ func picture() -> Dictionary:
 	for side in s.get("sides", {}):
 		out.sides[side] = {"men": 0, "vehicles": 0, "ai": false, "led_by": s.sides[side].get("led_by", "ai")}
 	for n in s.get("groups", {}):
-		var g: Dictionary = battle.about(n)
+		if not _looked_at.has(n):
+			_looked_at[n] = _about(n)
+		var g: Dictionary = _looked_at[n]
 		if g.is_empty():
 			continue
-		if control != null and not off.has("control"):
-			g.merge(control.about(n), true)
-		if units != null and not off.has("units"):
-			g.merge(units.about(n), true)
-		g["by_host"] = n.begins_with("eye_")
 		out.groups[n] = g
 		if out.sides.has(g.side):
 			out.sides[g.side].men += g.men
 			out.sides[g.side].vehicles += g.vehicles
 	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
 	if units != null and not off.has("units"):
-		out.kinds = units.kinds()
+		if anew or _kinds.is_empty():
+			_kinds = units.kinds()
+		out.kinds = _kinds
 		out.limits = units.limits()
 	if control != null and not off.has("control"):
 		for side in out.sides:

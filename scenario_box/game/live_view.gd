@@ -14,6 +14,7 @@ const HERE := 0.06               # seconds between two looks at where everybody 
 const AGAIN := 6000              # pressed again within this time, it goes on to the next fight
 const TWICE := 1500
 const ECHO := 600
+const FIRE := 2000                # the same for being shot at
 const RECENT := 30000            # that long a loss counts as a fight that goes on
 const HIT := 4000                # milliseconds for which a sign shows that its group has lost somebody
 const PULL := 1.5                # metres to pull before a thing in hand gets a direction
@@ -69,6 +70,8 @@ var _fell := {}                  # group -> how many it had lost at the last loo
 var _fight := {"who": "", "when": -100000}      # where `to_the_fight` went last
 var _went := {"who": null, "when": -100000}
 var _echo := {}                  # the spot of the last right click
+var _gone := {}                  # group -> where the last of them fell
+var _fire := {}                  # group -> when somebody in it was last shot at
 var _hit := {}                   # group -> when it last lost somebody
 var _signs_now := []             # what the signs say, until `_here` or what is chosen changes
 var _signs_for := []
@@ -180,6 +183,8 @@ func open() -> String:
 	_was_usec = Time.get_ticks_usec()
 	_fell = {}
 	_hit = {}
+	_fire = {}
+	_gone = {}
 	_look_who_is_here()
 	_sleep(false)
 	return ""
@@ -384,9 +389,13 @@ func _process(_seconds: float) -> void:
 	_here_old += seconds
 	if _here_old > HERE:
 		_look_who_is_here()
-	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META)
-	_eye.fly(seconds, _eye.KEYS.keys().filter(Input.is_physical_key_pressed) if free else [], Input.is_key_pressed(KEY_SHIFT))
-	_land.follow(_eye.aim(), clampf(_eye.distance(), 20.0, 120.0))
+	var free: bool = _keys and not _hands_off and get_viewport().gui_get_focus_owner() == null
+	if free:
+		_eye.hold_keys(seconds)
+	else:
+		_eye.fly(seconds, [], false)
+	# The game draws shots and hits only where its own camera sees them. So that one looks wider than ours.
+	_land.follow(_eye.aim(), clampf(_eye.distance() * 1.4, 30.0, 170.0))
 	_inside = _inside and (not _drag.is_empty() or get_viewport().gui_get_hovered_control() == null)
 	_asked -= seconds
 	if _asked <= 0.0:
@@ -483,6 +492,7 @@ func _names(over: Dictionary) -> Dictionary:
 func _look_who_is_here() -> void:
 	_here_old = 0.0
 	_signs_now = []
+	var before := _here
 	_here = {}
 	for n in mode.battle.scenario().get("groups", {}):
 		var g: Dictionary = mode.battle.group_of(n)
@@ -497,6 +507,9 @@ func _look_who_is_here() -> void:
 				units.append(u)
 				at += u.global_position
 		men = units.size()
+		# One man is enough, and they are asked no further then.
+		if units.any(func(u) -> bool: return u.has_method(&"under_fire") and u.under_fire()):
+			_fire[n] = Time.get_ticks_msec()
 		for v in g.get("vehicles", []):
 			if is_instance_valid(v) and not v.dead and not v.is_queued_for_deletion():
 				units.append(v)
@@ -506,7 +519,11 @@ func _look_who_is_here() -> void:
 		var began := int(g.get("men_at_start", 0)) + int(g.get("vehicles_at_start", 0))
 		if began - alive > _fell.get(n, began - alive):
 			_hit[n] = Time.get_ticks_msec()
+			if alive == 0 and before.has(n):
+				_gone[n] = before[n].at
 		_fell[n] = began - alive
+		if alive > 0:
+			_gone.erase(n)
 		if not units.is_empty():
 			_here[n] = {"units": units, "men": men, "at": at / units.size(), "left": clampf(float(alive) / began, 0.0, 1.0) if began > 0 else 1.0}
 
@@ -600,7 +617,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _keys and event.pressed and not event.echo and event.keycode == KEY_B and event.get_modifiers_mask() == 0:
 		if not to_the_fight():
 			return
-	elif not (event is InputEventKey and _keys and event.physical_keycode in _eye.KEYS and not event.ctrl_pressed and not event.alt_pressed):
+	elif not (event is InputEventKey and _keys and _eye.is_mine(event)):
 		return
 	get_viewport().set_input_as_handled()
 
@@ -632,17 +649,22 @@ func _button(event: InputEventMouseButton) -> void:
 				_release(event)
 
 
+func _go_to_group(n: String) -> void:
+	_go({"who": n} if _here.has(n) else {"at": _data(mode.field.flat(_gone.get(n, Vector3.ZERO)))})
+
+
 ## Where somebody has just been lost. Again and again, it goes through the others.
 func to_the_fight() -> bool:
-	var there: Array = _hit.keys().filter(func(n: String) -> bool: return _here.has(n))
+	var last := _fire.merged(_hit, true)          # where somebody fell counts more than where shots fall
+	var there: Array = (_hit if not _hit.is_empty() else _fire).keys().filter(func(n: String) -> bool: return _here.has(n) or _gone.has(n))
 	if there.is_empty():
 		return false
-	there.sort_custom(func(a: String, b: String) -> bool: return _hit[a] > _hit[b])
+	there.sort_custom(func(a: String, b: String) -> bool: return last[a] > last[b])
 	var now := Time.get_ticks_msec()
-	there = there.filter(func(n: String) -> bool: return n == there[0] or now - _hit[n] < RECENT)
+	there = there.filter(func(n: String) -> bool: return n == there[0] or now - last[n] < RECENT)
 	var next: int = (there.find(_fight.who) + 1) % there.size() if now - _fight.when < AGAIN else 0
 	_fight = {"who": there[next], "when": now}
-	_go({"who": there[next]})
+	_go_to_group(there[next])
 	return true
 
 
@@ -650,7 +672,7 @@ func _press(event: InputEventMouseButton) -> void:
 	var far: String = _tags.away_at(_mouse)
 	if far != "":
 		_fight = {"who": far, "when": Time.get_ticks_msec()}
-		_go({"who": far})
+		_go_to_group(far)
 		return
 	_drag = {"what": "frame", "from": _mouse, "at": _at, "moved": false, "double": event.double_click, "over": _over}
 	if not _hold.is_empty():
@@ -793,6 +815,8 @@ func _draw() -> void:
 	var chosen := _things(_chosen)
 	for u in chosen:
 		rings.append([u.global_position, _wide(u), CHOSEN])
+	if _over.has("node") and not is_instance_valid(_over.node):
+		_over = {}                       # gone since we last looked
 	if _drag.is_empty() and not _is_chosen(_over):
 		for u in ([_over.node] if _over.has("node") and _group_of(_over.node) == "" else _things([_over.who]) if _over.get("who", "") != "" else []):
 			if is_instance_valid(u):
@@ -800,7 +824,7 @@ func _draw() -> void:
 	# Also of the group under the pointer, so that one look at an enemy tells where it is going.
 	for n in _chosen + ([_over.who] if _over.get("who", "") != "" and not _over.who in _chosen else []):
 		if _picture.get("groups", {}).has(n):
-			_way_of(_picture.groups[n])
+			_way_of(n, _picture.groups[n])
 	if _drag.get("what", "") == "move" and _drag.moved and not chosen.is_empty():
 		var by := _goal() - _middle()
 		for u in chosen:
@@ -831,6 +855,7 @@ func _draw() -> void:
 	if _signs_now.is_empty() or _signs_for != now:
 		_signs_now = _signs()
 		_signs_for = now
+	_tags.quiet = _hold.is_empty()
 	_tags.put(_signs_now, words)
 
 
@@ -848,10 +873,11 @@ func _wide(u) -> float:
 
 
 # Where a group is going, one leg after the other.
-func _way_of(g: Dictionary) -> void:
-	if not g.get("at") is Array:
+func _way_of(n: String, g: Dictionary) -> void:
+	if not _here.has(n) and not g.get("at") is Array:
 		return
-	var from: Vector2 = _land.map_data.point(g.at)
+	# The list of groups comes a few times a second, and they walk on meanwhile.
+	var from: Vector2 = mode.field.flat(_here[n].at) if _here.has(n) else _land.map_data.point(g.at)
 	if g.get("aim") is Array and g.aim.size() == 2:       # where the AI of its side sends it
 		_marks.arrow(PackedVector2Array([from, _land.map_data.point(g.aim)]), FIGHTS, 2.0)
 	var orders: Array = [g.get("order", {})] + (g.queue if g.get("queue") is Array else [])
@@ -881,7 +907,7 @@ func _points_of(o: Dictionary) -> PackedVector2Array:
 				return all
 			return PackedVector2Array([data.middle_of("places", _picture.places[to])])
 		if _picture.get("groups", {}).get(to) is Dictionary and data.is_point(_picture.groups[to].get("at")):
-			return PackedVector2Array([data.point(_picture.groups[to].at)])
+			return PackedVector2Array([mode.field.flat(_here[to].at) if _here.has(to) else data.point(_picture.groups[to].at)])
 	return PackedVector2Array()
 
 
@@ -967,15 +993,17 @@ func _draw_places() -> Array:
 func _signs() -> Array:
 	var out := []
 	var scenario: Dictionary = mode.battle.scenario()
-	for n in _here:
+	var now := Time.get_ticks_msec()
+	for n in _here.keys() + _gone.keys().filter(func(x: String) -> bool: return now - _hit.get(x, -HIT) < HIT and scenario.groups.has(x)):
 		var g: Dictionary = mode.battle.group_of(n)
 		var e: Dictionary = scenario.groups.get(n, {})
 		var list: Array = e.get("units", [])
 		var title := str(mode.battle.words(e.get("name", "")))
-		var men: int = _here[n].men
-		var at: Vector3 = _here[n].at + Vector3.UP * 2.2
-		out.append({"id": n, "at": at, "below": str(men) if men > 0 else "", "chosen": n in _chosen, "over": _over.get("who", "") == n,
-			"left": _here[n].left, "hit": Time.get_ticks_msec() - _hit.get(n, -HIT) < HIT, "text": title if title != "" else _title(list),
+		var gone: bool = not _here.has(n)
+		var men: int = 0 if gone else _here[n].men
+		var at: Vector3 = (_gone[n] if gone else _here[n].at) + Vector3.UP * 2.2
+		out.append({"id": n, "at": at, "below": str(men) if men > 0 or gone else "", "gone": gone, "pale": gone, "chosen": n in _chosen, "over": _over.get("who", "") == n,
+			"left": 0.0 if gone else _here[n].left, "hit": now - _hit.get(n, -HIT) < HIT, "fire": now - _fire.get(n, -FIRE) < FIRE, "text": title if title != "" else _title(list),
 			"entry": {"side": g.get("side", ""), "kind": _kind(str(list[0])) if not list.is_empty() else "", "star": not e.get("people", []).is_empty()}})
 	return out
 

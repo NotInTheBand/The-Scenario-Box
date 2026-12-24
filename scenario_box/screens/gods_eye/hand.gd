@@ -107,6 +107,8 @@ func _clicked(m: Dictionary) -> void:
 	elif right:
 		if not chosen.is_empty():
 			_order_by_click(m)
+		else:
+			note.emit(kit.look.say("eye.need_chosen"))
 	else:
 		_choose_by_click(m)
 
@@ -150,8 +152,18 @@ func order_at(m: Dictionary) -> Dictionary:
 			if int(there.get("vehicles", 0)) > 0 and _has_men():
 				return {"do": "ride", "vehicle": who[0]}
 		elif sides.size() == 1:
-			return {"do": "attack", "at": at, "radius": REACH}
+			return {"do": "attack", "near": who[0]}
 	return {"do": "move", "at": at}
+
+
+# Whom an order is about that is put down on a unit: an enemy to hunt, or a friend to stay with. "" if it's about the place.
+func _on_unit(what: String, m: Dictionary, whose: Array) -> String:
+	var on := names(m.get("who"))
+	var all: Dictionary = picture.get("groups", {})
+	if on.is_empty() or not all.has(on[0]) or on[0] in whose:
+		return ""
+	var friends: bool = whose.any(func(n) -> bool: return all.get(n, {}).get("side") == all[on[0]].get("side"))
+	return on[0] if what == "hold" and friends or what in ["attack", "search"] and not friends else ""
 
 
 func chosen_sides() -> Array:
@@ -203,16 +215,21 @@ func _put_down(m: Dictionary) -> void:
 	if held.get("a") == "order" and held.get("do") == "ride":
 		var who := names(m.get("who"))
 		if who.is_empty() or int(picture.get("groups", {}).get(who[0], {}).get("vehicles", 0)) == 0:
-			return note.emit(kit.look.say("eye.need_vehicle"))
-		action = _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
+			note.emit(kit.look.say("eye.need_vehicle"))
+			return
+		action = {"a": "board", "who": held.who.duplicate(), "vehicle": who[0]} if held.get("now", false) else _order({"do": "ride", "vehicle": who[0]}, held.who, shift)
 	elif not at is Array:
 		return                         # past the edge of the map
 	elif held.get("a") == "order":
 		var order := held.duplicate(true)
 		for key in ["a", "who"]:
 			order.erase(key)
-		order["at"] = at
-		if order.do in ["attack", "search", "hold"]:
+		var on := _on_unit(order.do, m, held.who)
+		if on != "":
+			order["near"] = on             # goes along with them, wherever they go
+		else:
+			order["at"] = at
+		if on == "" and order.do in ["attack", "search", "hold"]:
 			order["radius"] = REACH
 		action = _order(order, held.who, shift)
 	elif held.get("a") == "do":
@@ -222,6 +239,8 @@ func _put_down(m: Dictionary) -> void:
 		action = held.merged({"at": at}, true)
 		if held.get("a") == "place" and m.has("facing"):
 			action["facing"] = m.facing       # the mouse was pulled that way before it was let go
+		if action.has("rides"):
+			action = {"a": "arrive", "units": held.units, "side": held.side, "owner": held.owner, "at": at}
 	# The hand is empty before anybody answers, because whoever is brought in is chosen then.
 	if not shift:
 		take({})

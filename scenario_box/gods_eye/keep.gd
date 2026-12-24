@@ -114,6 +114,8 @@ func act_keep(action: Dictionary) -> Dictionary:
 	var live: Dictionary = mode.story.scenario() if mode.story != null else {}
 	if live.is_empty():
 		live = battle._engine.s
+	# What a campaign remembers is known only to the running story.
+	live["remember"] = battle._engine.s.get("remember", {}).duplicate(true)
 	var made := write(battle._reader, str(battle._start.get("scenario", "")), live, state_of(battle), how, str(action.get("title", "")), battle.load_part, battle.words_list)
 	if made.why != "":
 		return {"ok": false, "why": made.why}
@@ -201,7 +203,7 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 	if state.has("skirmish") and state.skirmish.code == "":
 		left.append("the map, because it is one of the game's own. Choose one in the editor")
 	if _without_media(made):
-		left.append("voices and pictures")
+		left.append("voices, music and pictures")
 	made = _mended(files, made, left)
 	var wrong: Array = files.to_play(made).wrong
 	if not wrong.is_empty():
@@ -227,13 +229,37 @@ static func _own_scenario(raw: Dictionary, about: Dictionary) -> Dictionary:
 # A copy has no sound and no picture files.
 static func _without_media(made: Dictionary) -> bool:
 	var had := false
-	for t in made.get("talks", {}).values():
-		for line in t.get("lines", []):
-			had = line.erase("voice") or had
-	for part in ["people", "seats"]:
-		for x in made.get(part, {}).values():
-			had = x.erase("picture") or had
+	for part in ["talks", "people", "seats", "briefing", "endings"]:
+		had = _mute(made.get(part)) or had
+	if made.erase("music"):
+		had = true
+		for part in ["events", "own_steps"]:
+			_silence(made.get(part))
 	return had
+
+
+static func _mute(x) -> bool:
+	var had := false
+	if x is Dictionary:
+		for key in ["voice", "picture"]:
+			if x.get(key) is String and x[key].get_extension() in ["ogg", "png"]:      # a person's "voice" is a word
+				x.erase(key)
+				had = true
+	if x is Array or x is Dictionary:
+		for one in x if x is Array else x.values():
+			had = _mute(one) or had
+	return had
+
+
+# Takes out the steps that play music, wherever they stand.
+static func _silence(x) -> void:
+	if x is Array:
+		for i in range(x.size() - 1, -1, -1):
+			if x[i] is Dictionary and x[i].has("music"):
+				x.remove_at(i)
+	if x is Array or x is Dictionary:
+		for one in x if x is Array else x.values():
+			_silence(one)
 
 
 # What the checker refuses goes, one entry after the other: an event about somebody who is dead, for example.
@@ -360,13 +386,14 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						_moment(moments, e.t).append({"send": n})
 		"arrive":
 			if e.made.size() == 2 and e.made.all(func(n): return made.get("groups", {}).has(n)):
-				for n in [e.made[1], e.made[0]]:
+				var steps := [{"send": e.made[1]}, {"send": e.made[0]}]
+				for n in e.made:
 					brought[n] = true
 					made.groups[n]["waits"] = true
-					_moment(moments, e.t).append({"send": n})
 				for step in e.get("steps", []).duplicate(true):
 					_name_points(made, step)
-					_moment(moments, e.t).append(step)
+					steps.append(step)
+				_event(made, e.t, steps)         # of its own, because it takes a while
 		"order":
 			for n in who:
 				var step := {"order": n}
@@ -375,6 +402,8 @@ static func _replay(action: Dictionary, e: Dictionary, made: Dictionary, moments
 						step[key] = action[key]
 				if str(step.get("do", "")) == "wait":
 					step = {"wait": time_text(float(action.get("seconds", 10.0)))}
+				if action.has("near"):
+					step["place"] = "eye_near_" + str(action.near)
 				_name_points(made, step)
 				var before: Array = chains.filter(func(c): return c.group == n)
 				if action.get("queue", false) == true and not before.is_empty():
@@ -631,6 +660,21 @@ static func _shift(when, state: Dictionary) -> void:
 	when.after = time_text(maxf(1.0, from + seconds - state.get("time", 0.0)))
 
 
+# How many men a unit has and whether it is a vehicle, also for a type of the scenario's own, which is made from another.
+static func _about_unit(word: String, words: Dictionary, types: Dictionary) -> Dictionary:
+	var men := 0
+	for i in types.size() + 1:
+		if not types.get(word) is Dictionary:
+			break
+		if men == 0 and types[word].get("men") is Array:
+			men = types[word].men.size()
+		word = str(types[word].get("from", ""))
+	var about: Dictionary = words.get("units", {}).get(word, {}).duplicate()
+	if men > 0:
+		about["men"] = men
+	return about
+
+
 ## The units of a group with so many men and vehicles left. Nobody knows which squad a fallen man belonged to, so all of them
 ## shrink alike, and the last ones go first.
 static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, types: Dictionary) -> Array:
@@ -638,7 +682,7 @@ static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, typ
 	var all := 0
 	for u in units:
 		var word := str(u).get_slice(":", 0)
-		var about: Dictionary = types.get(word, words.get("units", {}).get(word, {}))
+		var about := _about_unit(word, words, types)
 		var count := int(str(u).get_slice(":", 1)) if str(u).contains(":") else 0
 		if about.get("vehicle", false):
 			list.append({"word": word, "vehicle": true, "count": maxi(1, count)})

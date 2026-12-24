@@ -28,7 +28,7 @@ Publishing a release, or anything on Nexus Mods, needs the user's yes each time.
 - `claude_helper/`: the small Node program that connects the Claude app with the open editor. It is a download of its own (the user's decision, December 2026), because no program file may be in `scenario_box/`. Its own `pack.py` makes the download, and the one in the main folder calls it.
 - `world_editor/`: the same editor as a program of its own, without the game. Read `docs/world-editor.md` before changing it. It runs `scenario_box/screens/editor` and `game/walk.gd` unchanged, so whoever gives those a new message, or lets `walk.gd` ask the game something new, adds the answer in `stand_in.gd` or `view/`. `format/atlas.gd` keeps copies of the game's maps for it on the player's PC: never commit or share one. After a change run `dev/tests/world_editor.gd` and `dev/world_editor.py`. Its own `pack.py` makes the downloads, which the one in the main folder doesn't.
 - `docs/`: what several parts have to agree on. `building.md` goes through the editor as a maker does and marks where they still get stuck. `map.md` is the map of a scenario and what the map editor's parts say to each other. `messages.md` fixes what story engine, game layer and screens say to each other, `format.md` and `words.md` the scenario file.
-- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first four are in `test_range/`.
+- `test_scenarios/`: The Test Range, small scenarios for mod developers, each putting a mod into one situation. The first five are in `test_range/`.
 - `scenario_box/examples/`: the missions that come with the mod. Nobody has played them. After a change, run the checker and every file in `dry/`. `last_truck` is the campaign *Hold Your Fire* (it keeps the folder name of its oldest mission, because tests and tries use it); after a change there, also run `dev/tests/campaign.gd`. It draws its own land, and so do `side_by_side` and `face_to_face`. The other packs still need a map.
 - `scenario_box/starters/`: five half-finished missions for "New scenario", without a map. The page doesn't list them. They have to pass the checker and their dry runs, and each needs an entry in `edit/lands.json` with what its places want from the land (town, crossing, road, cover, open).
 - `scenario_box/edit/fit.gd`: puts a mission on a map it wasn't made for. It knows no window and no game, and gives the same result every time. After a change to it, the starters or `lands.json` run `dev/tests/fit.gd`.
@@ -40,7 +40,7 @@ Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
-- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. `rename` is the only one that writes: it changes a name in a scenario and its dry runs. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
+- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. Three of them write: `rename` changes a name in a scenario and its dry runs, `pack` makes the .zip for others, and `translate` a file for translators. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
 - `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `two_sides` the one with players on both sides, `roles` the one for roles and what is picked inside of them.
 
 ```
@@ -82,6 +82,13 @@ What to know before changing them:
 - In the checker, don't join or copy lists of names for every step (`_names_of` keeps them), and look at an own step once (`_in_own`). `test_hostile_packs_are_quick` has files that took more than a minute before that.
 - The page checks every pack when it opens, also a stranger's. So a new part of a scenario needs a limit, and its name in the list in `_scenario` that stops the check when there are too many.
 - Players' mod managers look for code that hides what it does. Letters put together from numbers (`char`, `String.chr`) and paths built with `+` look like that, so write them plainly. Our own manager makes no exception for us.
+
+## Updates of the game, crashes and reports
+
+- `docs/release.md` is the one list of what is missing for a release. Tick a point there in the pull request that finishes it, and only for what was seen to work.
+- `docs/after-an-update.md` says what happens after an update of Defilade and what we do then. Keep it true.
+- `care/health.gd` asks the `NEEDS` lists of the parts in `game/`. A new part with a list needs its line in `_asks`, a name in `PARTS` and `care.part.<name>` in `text/en.json`. What `field.gd` uses of the game object itself is in `GAME_HAS`.
+- `care/diary.gd` keeps notes for the report that players copy. In `main.gd`, log with `_note` and `_note_error`, never with `api.log_...`. No names of players and no texts from lobbies in there.
 
 ## Maps
 
@@ -139,8 +146,11 @@ What to know before changing them:
 - The page remembers what was chosen in `_last` in `screens.gd`, also for "Open a lobby". `main.gd` looks for new packs when the window gets the focus back, but only while the page is in front.
 - In `page.gd` a row isn't an entry: the scenario played last has two rows, and search and filters leave some out. `_at` is the row, `_chosen` the place in `entries`, `_shown` leads from one to the other. `choose(i)` takes an entry and makes it visible.
 - `look.gd` holds colours, type and shapes, and what all pages are made of: `head`, `page_column`, `shade`, `empty`, `list_row`, `chip`, `told`, `scroll`, `keys`. Build a new screen from these, never from a stylebox of its own. `ACCENT` is for what can be pressed or is chosen, `GOLD` only for goals and victory, `WARN` for what is wrong. Make every label with `look.label` or `look.paragraph`, which keep text from scenarios harmless and untranslated.
+- `format/media.gd` is the only one that turns a pack's `.ogg` and `.png` into something to play or show. Godot's own reader believes what a sound says about itself: a tiny one can ask for a huge amount of memory (tried in 4.7.1). So `why_no_sound` looks through each file first, in our own code. Never hand bytes from a pack to the engine without it.
+- `sound.gd` plays recordings and music on channels of its own, behind all of the game's, and takes them away in `let_go`. Never change one of the game's. It knows no scenario: which file and when is in `screens.gd`. A line lasts as long as its recording, and the host decides that, so nobody waits for a sound to end.
 - `settings.gd` holds everything a player can set, for all parts: a line in `KNOWN`, a row in `ROWS` in `options.gd`, and its words. `look.follow` takes over what concerns the look.
-- **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`.
+- **Every screen has to work at 150% text, with strong contrast, without motion and without a mouse.** So: sizes of text, and heights that hold text, through `look.px`; colours from `look`, never as numbers and never as the only sign of something; `look.appear` and `look.leave` instead of fading by hand; room for words 40% longer than the English ones. Run `dev/screens` once with `--text=150 --contrast --calm`. With `--long` as well, and `dev/screens` names whatever sticks out of the window.
+- **Languages:** every word of ours stands in `text/en.json`. `format/language.gd` puts a translation over it key by key, and whatever is wrong in one is shown in English. Parts without a window go on speaking and logging English: their sentences stand in `en.json` as `why.*`, letter by letter, and `look.again` turns them round on the screen. After changing such a sentence run `dev/tests/language.gd`. `docs/translating.md` is for translators, keep it true. `dev/screens` with `--long` shows whether longer words fit.
 - The editor has a `look` of its own (`twin`), which doesn't follow the settings.
 - `signs.gd` puts names above people, and signs at places: open goals, words on the map (`mark`) and `look`, which points there from the edge of the window. Where a place is comes along as `spot` from `battle.gd`, because joined players don't know the places. It lies on layer -1, behind everything the game shows on the screen, and only a `sign` for this player's side, seat or everyone counts.
 - `briefing.gd` shows the briefing over the battlefield that already stands, and keeps every key from the game meanwhile. What a sketch may show comes from `plan_of` in `format/library.gd`: only places that players know before the battle, so that it gives no ambush away.
@@ -152,7 +162,7 @@ What to know before changing them:
 - `game/main_menu.gd` copies the look of the game's own button and borrows its font, so no file of the game is named or shipped.
 - The scripts are compiled from text, one by one. So no `class_name` and no `preload` of our own files: `setup` hands them out.
 - The editor (`screens/editor/`): `editor.gd` is its door, `desk.gd` holds what is chosen and does the changes, `hand.gd` the mouse, `window.gd` the panels, `map_view.gd` and `symbols.gd` the drawing, `files.gd` the maker's own packs in `user://scenario_box/mine`. Everything is changed through the shared `edits`. Land comes from the map's code until its layer is taken over (`desk.own`). After a change, run `dev/editor`; its README lists the parts.
-- The editor's mission side (the switch Map | Mission): `mission.gd` makes every change of a trigger, group, person, talk, goal or value, through `edits`. `mission_details.gd` is the panel on the right, `sheets.gd` the lists of talks, goals, posts and values, `role_sheet.gd` and `unit_sheet.gd` the sheets for a player role and for a unit type of one's own, `trigger_sheet.gd` the frame around one trigger, `blank.gd` the coloured blanks and the searchable list.
+- The editor's mission side (the switch Map | Mission): `mission.gd` makes every change of a trigger, group, person, talk, goal or value, through `edits`. `mission_details.gd` is the panel on the right, `sheets.gd` the lists of talks, goals, posts and values, `role_sheet.gd` and `unit_sheet.gd` the sheets for a player role and for a unit type of one's own, `briefing_sheet.gd` the briefing, `difficulty_sheet.gd` what easy and hard change, `trigger_sheet.gd` the frame around one trigger, `blank.gd` the coloured blanks and the searchable list.
 - A trigger is stored once and shown three ways: `trigger_lines.gd`, `trigger_nodes.gd` and `trigger_script.gd` only read it and change it through `mission.gd`. So none of them may keep anything of its own, apart from script text with a mistake in it, which changes nothing until it's right. If the trigger was changed elsewhere meanwhile, `_take_over` asks instead of writing over it. Where a node lies is in `desk` in the scenario, and `_put_moved` lets it follow its step.
 - Sentences, blanks and their kinds all come from `words.json` through `story/tell.gd`. A new word needs nothing in the editor, unless it brings a new kind of value (`blank.gd`).
 - Arrows on the map, lines between triggers (`story/links.gd`) and "used by" are worked out from the triggers each time, never saved.
@@ -161,6 +171,8 @@ What to know before changing them:
 - The editor never saves over a file by itself. What isn't saved goes to `user://scenario_box/autosave`, also when the window has to go (`put_away`). A scenario without a file has a safety copy of its own (`new_<time>_<number>.json`), with the people and words of the pack it was copied from. A safety copy goes only once its work is saved, taken back, or given up by the maker and something else is open.
 - `_nothing_lost` and `_kept_safe` in `dev/editor/tries.gd` try the ways in which a maker's work could vanish. A script with a mistake in it isn't in the scenario, so it goes into the safety copy beside it (`scripts`), and `is_saved` is false while there is one. Add to it whenever something new can close, replace or empty what is open.
 - `files.gd` writes only through `_write`, which refuses every path outside the maker's own pack. Names for files come from what the reader accepted, never from a raw `pack.json`. `_too_much` refuses files that would make the window stand still.
+- The dry run (`dry_view.gd`, mode `dry`) plays `story/dry_run.gd` bit by bit. All that the maker lets happen goes into `plan`, which has the shape of a file in `dry/`, so going back means playing it anew. Nothing in it changes the mission. `dry_run.gd` puts what it tells a player's words for into `seen`, for the window, beside `told`, whose lines belong to `box.gd` and assistants.
+- `dry_tests.gd` holds the saved ones in memory. They follow new names at once (`renamed` in `edits.gd`, also on undo) and their files on saving. Only its `drop` deletes a file, and only in the maker's own pack.
 - "Play it" hands `main.gd` what is open, and the editor is only hidden during that battle, never closed (`step_aside`), so that undo and view stay. Every way out of the battle has to go through `_back_to_editor`. A battle with `test` in its start writes no progress.
 - `begin.gd` is the "New scenario" sheet, `guided.gd` the guided first mission. The guide works out its step from the scenario each time and changes nothing itself. If a button it points to moves, change it there; `guided` in `dev/editor` presses only what the ring shows. While it is on, `first_steps.gd` stays away.
 - `first_steps.gd` works out the list of what comes next from the scenario each time. Nothing of it is saved in the scenario.
@@ -193,6 +205,15 @@ What to know before changing them:
 - What the checker finds missing among `reader.absent` is no error: voices may come later or not at all.
 - `store.gd` deletes only inside `incoming` and `received`, and never follows a link. Keep it so.
 - After a change run `dev/tests/send.gd`.
+
+## Sharing as a file
+
+- `docs/sharing.md` has what players and makers see, the folders, versions and limits. Keep it true. `share/shelf.gd` is the only file that changes `added`, `replaced` and `adding`, and it never touches the mods folder.
+- `throw_away` in `store.gd` deletes for both. The shelf hands it its own three folders, and it still refuses everything else and never follows a link.
+- `box_version` in the words list comes from `main.gd` or `box.gd`, not from the reader. A test that needs it sets it.
+- Our manager's check asks about the Box, because it unpacks files and compiles scripts from text. That is true, so don't write `unzip.gd` in a way that hides it. Every other question is a mistake of ours: look with the manager's `check_mods` example after a change.
+- A pack's progress is kept by its id, and lobbies compare the bytes of its `.json` files. So packing changes neither.
+- After a change run `dev/tests/share.gd`.
 
 ## Gods Eye View
 

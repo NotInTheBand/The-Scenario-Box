@@ -250,6 +250,24 @@ func test_from_now_on() -> void:
 	check(not s.has("briefing"), "no briefing about the beginning")
 
 
+# A copy has no files beside it. The checker would refuse whatever still names one.
+func test_without_recordings_and_music() -> void:
+	var raw: Dictionary = reader.scenarios.bridge
+	raw["music"] = {"night": {"file": "media/night.ogg", "for": "battle"}}
+	raw["endings"] = raw.get("endings", {}).merged({"quiet": {"result": "won", "text": "Quiet.", "voice": "media/quiet.ogg"}})
+	raw.events.opening["do"].append({"if": {"after": "0:01"}, "then": [{"music": "night"}, {"card": "On"}]})
+	raw.events.opening["do"].append({"music": "none"})
+	live = reader.for_play("bridge")
+	for how in ["start", "now"]:
+		_host(5.0, {"a": "say"}, "Told", [], null)
+		var made := _write(how, _state())
+		check("voices, music and pictures" in made.left, "%s: named: %s" % [how, made.left])
+		var s := _read(made)
+		check(not JSON.stringify(s).contains("media/") and not s.has("music") and not JSON.stringify(s).contains("\"music\""), how + ": nothing names a file any more")
+		if how == "start":
+			check(JSON.stringify(s.events.opening).contains("\"card\":\"On\""), "only the music is gone")
+
+
 func test_every_pack_can_be_kept() -> void:
 	for pack in ["res://dev/tests/night_bridge", "res://dev/tests/waves", "res://dev/tests/lookout", "res://dev/tests/roles", "res://dev/tests/two_sides"] \
 			+ Array(DirAccess.get_directories_at(HOME + "examples")).map(func(n): return HOME + "examples/" + n):
@@ -286,4 +304,6 @@ func test_units_shrink() -> void:
 	same(shrunk.call(["rifles", "rifles"], 1, 0, words, {}), ["rifles:1"], "one")
 	same(shrunk.call(["snipers"], 1, 0, words, {}), ["snipers:2"], "a sniper never comes alone")
 	same(shrunk.call(["truck", "rifles"], 0, 1, words, {}), ["truck"], "only the truck")
+	var own := {"guard": {"from": "rifles", "men": ["rifleman", "gunner", "rifleman"]}, "elite": {"from": "guard"}, "big_truck": {"from": "truck"}}
+	same(shrunk.call(["guard", "elite", "big_truck"], 6, 1, words, own), ["guard:3", "elite:3", "big_truck"], "the scenario's own types, also one made from another")
 	same(shrunk.call(["truck"], 2, 0, words, {}), ["rifles:2"], "a crew without a truck")

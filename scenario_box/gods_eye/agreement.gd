@@ -4,7 +4,8 @@ extends RefCounted
 ## game/lobby.gd. docs/together.md, "Gods Eye View", has the marks.
 ##
 ## An answer belongs to one question. With another scenario, or once the host has switched on something else, it doesn't
-## count any more, and everybody is asked anew. So nobody has ever agreed to something they haven't read.
+## count any more, and everybody is asked anew. The same once the host plays for a side against others, who had agreed to
+## somebody who only leads from above. So nobody has ever agreed to something they haven't read.
 
 const MOST := 300                    # letters of a mark that are read
 const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
@@ -18,8 +19,11 @@ var refused_by := []                 # why it is off in this match: names, for t
 
 var _wanted := []                    # what the host has switched on, also while a scenario forbids some of it
 var _of := ""                        # the scenario
+var _plays := ""                     # the side the host plays for, if there is somebody else's
+var _told := ""                      # the one that the question names
 var _count := 0                      # rises with every question
 var _wait := 0.0
+var _given_up := false               # it was on in this battle, until somebody took back their yes
 var _asked := 0                      # how often in this battle
 
 
@@ -49,11 +53,20 @@ func want(parts: Array) -> void:
 		_ask()
 
 
+## The host: which side they play for, "" for none or if there is only one. Before the match. Whoever agreed to somebody on
+## this side has agreed to nobody on it, too, so only a new side is a new question.
+func plays_for(side: String) -> void:
+	_plays = side
+	if side != "" and side != _told and not on().is_empty():
+		_ask()
+
+
 func _ask() -> void:
+	_told = _plays
 	var parts := may.filter(func(p): return p in _wanted)
 	if not parts.is_empty():
 		_count += 1
-	lobby.set_mark("sbx_eye", "%d.%s;%s" % [_count, _of, ",".join(parts)] if not parts.is_empty() else "")
+	lobby.set_mark("sbx_eye", "%d.%s;%s;%s" % [_count, _of, ",".join(parts), _told] if not parts.is_empty() else "")
 
 
 # --- For everybody ---------------------------------------------------------------------------------------
@@ -68,6 +81,11 @@ func read(mark: String) -> Array:
 	return known.filter(func(p): return p in parts)
 
 
+## The side the host plays for against others, as the question names it, or "".
+func side_in_question() -> String:
+	return lobby.mark("sbx_eye").left(MOST).get_slice(";", 2) if on() != [] and lobby.mark("sbx_eye").left(MOST).count(";") > 1 else ""
+
+
 ## "yes", "no", or "" while they haven't answered this question.
 func answer_of(id: int) -> String:
 	var question: String = lobby.mark("sbx_eye").left(MOST)
@@ -75,6 +93,11 @@ func answer_of(id: int) -> String:
 		return ""
 	var said: String = lobby.mark_of(id, "sbx_eye_ok")
 	return "yes" if said == "yes." + question else "no" if said == "no." + question else ""
+
+
+## Whether they have answered something here before that isn't what is asked now.
+func has_changed(id: int) -> bool:
+	return not on().is_empty() and answer_of(id) == "" and lobby.mark_of(id, "sbx_eye_ok") != ""
 
 
 ## The player at this computer answers what the lobby asks now.
@@ -101,10 +124,12 @@ func settle(going: Dictionary) -> void:
 	refused_by = going.keys().filter(func(id): return answer_of(id) != "yes").map(func(id): return going[id])
 	_wait = 0.0
 	_asked = 0
+	_given_up = false
 	lobby.set_mark("sbx_eye_on", "" if on().is_empty() else "1" if refused_by.is_empty() else "0")
 
 
 func end_match() -> void:
+	_given_up = false
 	refused_by = []
 	lobby.set_mark("sbx_eye_on", "")
 
@@ -123,6 +148,7 @@ func ask_now(parts: Array) -> String:
 		return "They have only just been asked. Try again in a while."
 	_wait = AGAIN
 	_asked += 1
+	_given_up = false
 	_wanted = may.filter(func(p): return p in parts)
 	if _wanted.is_empty():
 		_wanted = may.duplicate()
@@ -138,11 +164,17 @@ func tick(seconds: float) -> void:
 ## Looks at the answers during the battle: to what was asked in it, and whether somebody has taken back their yes. `here`:
 ## {id: name} of the others in it.
 func look(here: Dictionary) -> void:
+	# Whoever took it back may give it again by themselves. It is the same question, and they have read it.
+	if in_match() == "off" and _given_up and here.keys().all(func(id): return answer_of(id) == "yes"):
+		_given_up = false
+		refused_by = []
+		lobby.set_mark("sbx_eye_on", "1")
 	if not in_match() in ["asked", "on"]:
 		return
 	var no := here.keys().filter(func(id): return answer_of(id) == "no")
 	if not no.is_empty():
 		_wait = maxf(_wait, AGAIN) if in_match() == "on" else _wait
+		_given_up = in_match() == "on"
 		refused_by = no.map(func(id): return here[id])
 		lobby.set_mark("sbx_eye_on", "0")
 	elif in_match() == "on":

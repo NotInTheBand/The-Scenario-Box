@@ -9,7 +9,7 @@ extends CanvasLayer
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -22,6 +22,7 @@ var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
 var second: Window                     # or null
+var _second_waits := false             # it hasn't shown the newest picture yet
 
 var _mode                              # gods_eye/mode.gd
 var _kit: RefCounted                   # the hand's. It always knows everything
@@ -30,6 +31,7 @@ var _why: Control                      # one line after it closed, or didn't ope
 var spots := []                       # places of a trigger that is being made
 var _memory := {}                      # what the host used last, for the next time in this game
 var _number := 0
+var _land := {}
 var _for_good := {}                    # the numbers of such actions that are under way
 var _brings := {}                      # the numbers of actions that bring somebody in
 var _made := []                        # and whom they brought, until the picture has them
@@ -71,6 +73,10 @@ func show_message(message: Dictionary) -> void:
 			# Once in each battle, for a host who may not know that this exists.
 			if hand == null:
 				_say_line(look.say("eye.hint.key", {"key": message.get("key", "")}), look.ACCENT)
+		"called":
+			# From above it stands with the rest of the picture (calls.gd).
+			if desk == null:
+				_say_line(look.say("eye.called.key", {"key": message.get("key", ""), "who": look.plain(message.get("name", ""), 60)}), look.ACCENT)
 		_:
 			if hand != null:
 				hear(message)
@@ -81,7 +87,7 @@ func _open(inside: bool, window: bool) -> void:
 	_close()
 	if _scripts.is_empty():
 		return
-	_kit = _make_kit()
+	_kit = make_kit()
 	hand = _scripts.hand.new()
 	hand.kit = _kit
 	hand.said.connect(say_on)
@@ -95,7 +101,7 @@ func _open(inside: bool, window: bool) -> void:
 	_show_second(window)
 
 
-func _make_kit() -> RefCounted:
+func make_kit() -> RefCounted:
 	var made: RefCounted = _scripts.kit.new()
 	made.look = look
 	made.words_list = _mode.words_list
@@ -108,17 +114,29 @@ func _make_kit() -> RefCounted:
 	return made
 
 
+## What the land looks like. It is worked out once in a battle, when a map is first shown, and that can take a moment.
+func land() -> Dictionary:
+	if _land.is_empty() and _mode.has_method("land"):
+		_land = _mode.land()
+	return _land
+
+
 ## A desk for one of the windows. Whoever asks for it puts it in its place.
 func make_desk(flat: bool) -> Control:
 	var made: Control = _scripts.desk.new()
 	made.panel = self
 	made.flat = flat
 	made.look = look
-	made.kit = _make_kit()
+	made.kit = make_kit()
 	made.hand = hand
 	made._scripts = _scripts
 	made._memory = _memory
 	return made
+
+
+## Where the camera of the 3D view is and what it looks at, or {}.
+func where() -> Dictionary:
+	return _mode.view.where() if _mode.view != null and _mode.view.has_method("where") else {}
 
 
 ## What the triggers need besides what every panel gets.
@@ -127,7 +145,7 @@ func dress_triggers(made: Control) -> void:
 	made.tell = load_part.call("story/tell.gd").new()
 	made.story = _mode.get("story")
 	made.memory = _memory
-	made.looks_at = func() -> Dictionary: return _mode.view.where() if _mode.view != null and _mode.view.has_method("where") else {}
+	made.looks_at = where
 
 
 func _show_desk(on: bool) -> void:
@@ -142,6 +160,7 @@ func _show_desk(on: bool) -> void:
 	else:
 		# What was held for the 3D view isn't meant for a click after coming back.
 		hand.take({})
+		desk.leave()
 		remove_child(desk)
 		desk.queue_free()
 		desk = null
@@ -176,6 +195,7 @@ func _close() -> void:
 	_for_good = {}
 	_brings = {}
 	_made = []
+	_land = {}
 	_by = null
 	# These two hold each other.
 	hand.kit = null
@@ -262,7 +282,12 @@ func hear(message: Dictionary) -> void:
 				hand.choose(_made.filter(func(n) -> bool: return picture.get("groups", {}).has(n)))
 				_made = []
 			hand.see(picture)
-			_show_all()
+			# The map window waits for the next frame, so that no single one has the work of both.
+			_second_waits = second != null
+			if desk != null:
+				desk.show_picture(picture)
+			elif _second_waits:
+				_show_second_now()
 		"pointed":
 			hand.hear(message)
 			_look_whether_it_fits()
@@ -290,8 +315,18 @@ func _show_all() -> void:
 		return
 	if desk != null:
 		desk.show_picture(picture)
-	if second != null:
+	_show_second_now()
+
+
+func _show_second_now() -> void:
+	_second_waits = false
+	if second != null and not picture.is_empty():
 		second.show_picture(picture)
+
+
+func _process(_seconds: float) -> void:
+	if _second_waits:
+		_show_second_now()
 
 
 # The answer stands where the host is working.

@@ -14,6 +14,7 @@ var search: LineEdit
 
 var side := ""
 var times := 1
+var rides := false                     # men come in vehicles from the edge of the map
 var leads := "player"                  # who leads what comes
 var memory := {}                       # outlives this screen: recent, times, leads
 var _recent := []
@@ -27,6 +28,7 @@ var _tiles := []                       # [button, units]
 func _ready() -> void:
 	_recent = memory.get("recent", [])
 	times = memory.get("times", 1)
+	rides = memory.get("rides", false)
 	leads = memory.get("leads", "player")
 	add_theme_constant_override("separation", 10)
 	var look: RefCounted = kit.look
@@ -70,10 +72,19 @@ func _choices() -> void:
 		side = to
 		_again()))
 	_more.add_child(look.rule())
-	_more.add_child(_named(look.say("eye.bring.times"), kit.choice(TIMES.map(func(n: int) -> Array: return [n, "×%d" % n]), times, func(to: int) -> void:
+	var how: HFlowContainer = kit.choice(TIMES.map(func(n: int) -> Array: return [n, "×%d" % n]), times, func(to: int) -> void:
 		times = to
 		memory["times"] = to
-		_again())))
+		_again())
+	_more.add_child(_named(look.say("eye.bring.times"), how))
+	if kit.actions.has("arrive"):
+		var b: Button = kit.button(look.say("eye.bring.rides"), look.say("eye.bring.rides.tip"), rides)
+		b.set_meta("id", "rides")
+		b.pressed.connect(func() -> void:
+			rides = not rides
+			memory["rides"] = rides
+			_again())
+		how.add_child(b)
 	_more.add_child(_named(look.say("eye.bring.leads"), kit.choice(_leaders(), _leader(), func(to: String) -> void:
 		leads = to
 		memory["leads"] = to
@@ -239,7 +250,9 @@ func _take(units: Array) -> void:
 	for i in times:
 		several.append_array(units)
 	var action := {"a": "place", "units": several, "side": side, "owner": _leader()}
-	if hand.held.has("facing"):
+	if rides and units.all(func(u: String) -> bool: return not kit.is_vehicle(u)):
+		action["rides"] = true          # the hand makes "arrive" of it, once it is known where
+	elif hand.held.has("facing"):
 		action["facing"] = hand.held.facing
 	hand.take(action)
 	if units.size() == 1:
@@ -281,4 +294,4 @@ func _take_first() -> void:
 func _mark() -> void:
 	var on: bool = hand.held.get("a") == "place"
 	for t in _tiles:
-		kit.look.choose_row(t[0], on and _is_held(t[1]))
+		kit.choose_row(t[0], on and _is_held(t[1]))

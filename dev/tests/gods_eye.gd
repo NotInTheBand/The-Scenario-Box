@@ -64,6 +64,7 @@ class Leads extends RefCounted:
 	var mode
 	var ai := false
 	var orders := {}
+	func at_once(what: Callable): return what.call()
 	func tick(_s) -> void: pass
 	func about(_n) -> Dictionary: return {}
 	func side(_s) -> Dictionary: return {"ai": ai}
@@ -127,6 +128,11 @@ class Skirmish extends RefCounted:
 	var no := "Not everybody has agreed."
 	func is_here() -> bool: return here
 	func why() -> String: return no
+
+
+class View extends Node:
+	var away := false
+	func hands_off(on: bool) -> void: away = on
 
 
 class Mode extends RefCounted:
@@ -251,6 +257,13 @@ func the_way() -> void:
 	m.open()
 	battle.told.emit({"m": "end"})
 	check(not m.is_open(), "it closes with the battle")
+	m.view = View.new()
+	m.beside(true)
+	m.view.hands_off(true)
+	m.close()
+	check(not m.view.away, "the end gives the game its keys back, also from the map's own window")
+	m.view.free()
+	m.view = null
 	var control := Leads.new()
 	m.control = control
 	m.own_side = func(): return "west"

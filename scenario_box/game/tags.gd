@@ -9,6 +9,7 @@ const BIG := 13
 const FULL := Color(0.55, 0.85, 0.6)
 const LOW := Color(0.9, 0.25, 0.18)
 const MOST_AWAY := 5             # signs for what happens outside of the picture
+const FIRE := Color(0.95, 0.55, 0.12)
 const TIGHT := 0.5               # as `zoom` in symbols.gd: how large the box is
 
 var camera: Camera3D
@@ -23,7 +24,8 @@ var frame := Rect2():            # the rectangle that is being drawn, or none
 var taken: Array[Rect2] = []      # the room that each sign takes, with its words
 
 var _all := []
-var _away := []                 # who has just lost somebody and isn't in the picture
+var quiet := true                 # nothing hangs at the pointer that wants to be put down
+var _away := []                 # who isn't in the picture and has just lost somebody, is shot at, or is the nearest to empty ground
 var _words := []
 var _hint := {}
 var _widths := {}
@@ -42,7 +44,7 @@ func _init() -> void:
 
 
 ## `list`: [{"id", "entry": as symbols.gd draws a group, "at": Vector3, "text", "below", "chosen", "over", "pale",
-## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody}]. Every frame.
+## "left": how much of the group is left, 0 to 1, "hit": it has just lost somebody, "fire": it is shot at, "gone": nobody is left, so it can't be clicked}]. Every frame.
 ## `words`: [{"at": Vector3, "text"}], names on the ground.
 func put(list: Array, words := []) -> void:
 	_large = look.big
@@ -52,13 +54,25 @@ func put(list: Array, words := []) -> void:
 		x["spot"] = camera.unproject_position(x.at)
 	var window := get_viewport().get_visible_rect()
 	_away = []
+	var outside := []
 	for x in list:
 		var behind := camera.is_position_behind(x.at)
 		var spot := camera.unproject_position(x.at) if not behind else Vector2.INF
-		if x.get("hit", false) and (behind or not window.has_point(spot)) and _away.size() < MOST_AWAY:
-			_put_away(x, window, spot)
+		if (x.get("hit", false) or x.get("fire", false)) and (behind or not window.has_point(spot)):
+			outside.append([x, spot])
 		if not behind and window.grow(40.0).has_point(spot):
 			_all.append(x.merged({"spot": spot, "far": camera.global_position.distance_squared_to(x.at)}))
+	# Empty ground all around: whoever is nearest shows the way, so that nobody has to search for the battle.
+	if quiet and _all.is_empty() and outside.is_empty():
+		var near := {}
+		for x in list:
+			if not x.get("gone", false) and (near.is_empty() or camera.global_position.distance_squared_to(x.at) < camera.global_position.distance_squared_to(near.at)):
+				near = x
+		if not near.is_empty():
+			outside.append([near, camera.unproject_position(near.at) if not camera.is_position_behind(near.at) else Vector2.INF])
+	outside.sort_custom(func(a: Array, b: Array) -> bool: return a[0].get("hit", false) and not b[0].get("hit", false))
+	for o in outside.slice(0, MOST_AWAY):
+		_put_away(o[0], window, o[1])
 	# The nearest keeps its place, the others make way upwards.
 	_all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
 	taken = []
@@ -91,7 +105,7 @@ func _put_away(x: Dictionary, window: Rect2, spot: Vector2) -> void:
 		if _away.all(func(o: Dictionary) -> bool: return o.at.distance_to(at_) > 44.0 * _large):
 			break
 		at_ += way.orthogonal() * 46.0 * _large
-	_away.append({"id": x.id, "at": at_, "way": (way * window.size).normalized(), "entry": x.entry})
+	_away.append({"id": x.id, "at": at_, "way": (way * window.size).normalized(), "colour": LOW if x.get("hit", false) else FIRE if x.get("fire", false) else symbols.PAPER, "entry": x.entry})
 
 
 ## The group outside of the picture whose sign is under the mouse, or "".
@@ -110,14 +124,14 @@ func hint(at: Vector2, text: String, bad := false) -> void:
 ## The id of the sign under the mouse, or "".
 func at(mouse: Vector2) -> String:
 	for x in _all:
-		if x.box.grow(2.0).has_point(mouse):
+		if x.box.grow(2.0).has_point(mouse) and not x.get("gone", false):
 			return x.id
 	return ""
 
 
 ## The ids of all signs in a frame.
 func inside(box: Rect2) -> Array:
-	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center())).map(func(x: Dictionary) -> String: return x.id)
+	return _all.filter(func(x: Dictionary) -> bool: return box.has_point(x.box.get_center()) and not x.get("gone", false)).map(func(x: Dictionary) -> String: return x.id)
 
 
 func _is_named(x: Dictionary) -> bool:
@@ -169,15 +183,16 @@ func _draw() -> void:
 			var bar := Rect2(box.position.x, box.end.y + 1.0, box.size.x, 4.0 * _large)
 			_board.draw_rect(bar.grow(1.0), Color(symbols.INK, 0.85))
 			_board.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), LOW if left < 0.4 else FULL)
-		if x.get("hit", false):
-			# A burst at the corner, so that it doesn't hang on a colour alone.
+		if x.get("hit", false) or x.get("fire", false):
+			# A burst at the corner, full for a loss and hollow for shots, so that it doesn't hang on a colour alone.
 			var corner := box.position + Vector2(1.0, 1.0)
 			var points := PackedVector2Array()
 			for k in 16:
 				points.append(corner + Vector2.from_angle(TAU * k / 16.0) * (9.0 if k % 2 == 0 else 4.0) * _large)
-			_board.draw_colored_polygon(points, LOW)
+			var lost: bool = x.get("hit", false)
+			_board.draw_colored_polygon(points, LOW if lost else symbols.PAPER)
 			points.append(points[0])
-			_board.draw_polyline(points, Color.WHITE, 1.5, true)
+			_board.draw_polyline(points, Color.WHITE if lost else FIRE, 1.5 if lost else 2.0, true)
 		if str(x.get("below", "")) != "":
 			_write(Vector2(box.position.x - 3.0, box.get_center().y), str(x.below), SMALL, 1.0)
 		if _is_named(x):
@@ -186,8 +201,8 @@ func _draw() -> void:
 		var tip: Vector2 = x.at + x.way * 42.0 * _large
 		var side: Vector2 = x.way.orthogonal() * 15.0 * _large
 		_board.draw_circle(x.at, 24.0 * _large, Color(symbols.INK, 0.75), true, -1.0, true)
-		_board.draw_colored_polygon(PackedVector2Array([tip, x.at + x.way * 21.0 * _large + side, x.at + x.way * 21.0 * _large - side]), LOW)
-		_board.draw_arc(x.at, 24.0 * _large, 0.0, TAU, 40, LOW, 2.5, true)
+		_board.draw_colored_polygon(PackedVector2Array([tip, x.at + x.way * 21.0 * _large + side, x.at + x.way * 21.0 * _large - side]), x.colour)
+		_board.draw_arc(x.at, 24.0 * _large, 0.0, TAU, 40, x.colour, 2.5, true)
 		_board.draw_set_transform(x.at, 0.0, Vector2(_large, _large))
 		symbols.group(_board, x.entry, Vector2.ZERO, TIGHT)
 		_board.draw_set_transform(Vector2.ZERO)

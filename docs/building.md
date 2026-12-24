@@ -34,7 +34,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, ruins and craters, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
-4. **Walk through it** builds the map in the game in about half a minute. Esc leads back.
+4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes and triggers. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
 
@@ -49,6 +49,10 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
+
+**One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
+
+An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one.
 
 **Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
 
@@ -69,9 +73,13 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 **Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 
+A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
+
+**Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
+
 ## 6. With Claude
 
-**Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in a list where it can be taken back alone.
+**Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in violet on the map and in a list, where it can be taken back alone or together with the rest of the wish. **Wait** holds Claude back for a moment.
 
 **Still open:** it needs a program outside the game, and for the Claude app a second download.
 
@@ -79,7 +87,9 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
 
-**Still open:** what triggers do can be tried without a battle (a dry run), but only by Claude and with the command in [`box.gd`](../scenario_box/box.gd), not in the window.
+**Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
+
+**Still open:** a dry run knows no ground, no fire and no time that a way really takes. It shows whether the story holds together, not whether the fight is fair.
 
 ## 8. Play and save
 
@@ -94,6 +104,8 @@ A try doesn't count as progress on the Scenarios page.
 
 ## 9. Share
 
-With nothing chosen on the mission side, **Share it** copies the path of the scenario's folder, to paste into the file manager. The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. It is a finished mod with only data in it. They zip it and send it, and the other person unpacks it into `mods`. In a lobby nobody has to do that, because the host sends it ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one into `mod.json`.
+With nothing chosen on the mission side, **Share it** asks for name, maker, version and what is new, and makes one .zip with a text for Nexus Mods beside it. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
-**Still open:** making the zip is left to the maker, and author and description of the mod can only be written into the file.
+The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
+
+**Still open:** the maker has to make the page and its pictures themselves.

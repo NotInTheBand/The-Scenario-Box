@@ -326,7 +326,7 @@ func test_a_huge_mod_json_is_left_alone() -> void:
 	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(20000).map(func(i): return "mod_%d" % i)}))
 	same(lib.mod_in(to), {}, "a huge one")
 	put(to + "/mod.json", JSON.stringify({"id": "x", "depends": range(1000).map(func(i): return "mod_%d" % i)}))
-	same(lib._needs(to).size(), 50, "mods it can need")
+	same(lib._shelf().card(to).needs.size(), 50, "mods it can need")
 
 
 func quick(folder: String, what: String) -> void:

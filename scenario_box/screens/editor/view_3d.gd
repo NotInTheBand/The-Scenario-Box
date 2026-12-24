@@ -62,6 +62,18 @@ func input(event: InputEvent) -> bool:
 	return take.call(here)
 
 
+## Where the camera is and what it looks at, for the small map.
+func where() -> Dictionary:
+	if camera == null:
+		return {}
+	var from := Vector2(camera.global_position.x, camera.global_position.z)
+	var way := -camera.global_basis.z
+	var hit: Vector3 = _ground_on_ray.call(camera.global_position, way)
+	var ahead := Vector2(way.x, way.z).normalized() * 150.0
+	var at := Vector2(hit.x, hit.z) if hit != Vector3.INF and Vector2(hit.x, hit.z).distance_to(from) < 400.0 else from + ahead
+	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "from": [snappedf(from.x, 0.1), snappedf(from.y, 0.1)]}
+
+
 func _process(_seconds: float) -> void:
 	if is_visible_in_tree():
 		queue_redraw()          # the camera may have moved
@@ -170,6 +182,9 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		points[i] += by
 	if layer == "groups":
 		var at := to_screen(points[0])
+		# Beside the camera a spot comes out millions of pixels away, where nothing can be drawn any more.
+		if not _is_ahead(points[0]) or not Rect2(Vector2.ZERO, size).grow(300.0).has_point(at):
+			return
 		symbols.group(on, entry, at - Vector2(0, UP), 0.5, alpha)
 		on.draw_line(at - Vector2(0, UP - 11.0), at, Color(symbols.INK, 0.6 * alpha), 1.4, true)
 		if map_data._is_number(entry.get("facing")):

@@ -10,7 +10,6 @@ signal said(message: Dictionary)
 const LEAST := Vector2i(900, 600)
 const TITLE_BAR := 32                  # pixels that have to stay on a monitor, or nobody could move the window back
 const PULL := 6.0                      # pixels. Less is a click
-const EXTRA := ["craters", "changes", "buildings", "works"]      # what a scenario puts on the land, from bottom to top
 const FLY := 700.0                     # pixels a second with W A S D
 const FLY_KEYS := {KEY_W: Vector2.UP, KEY_UP: Vector2.UP, KEY_S: Vector2.DOWN, KEY_DOWN: Vector2.DOWN, KEY_A: Vector2.LEFT, KEY_LEFT: Vector2.LEFT, KEY_D: Vector2.RIGHT, KEY_RIGHT: Vector2.RIGHT}
 
@@ -20,10 +19,8 @@ var desk: Control
 var view: Control                      # map_view.gd of the editor
 
 var _look: RefCounted
+var _ground: RefCounted                # ground.gd
 var _symbols: RefCounted
-var _map_data: RefCounted
-var _land := []                        # [[id, layer, entry], ...], once for the whole battle
-var _units := []
 var _drawn := {}                       # what of the picture is on the map now
 var _shown := {}                       # the picture as this window shows it
 var _everyone = null                   # also those the own side doesn't see. null: as usual
@@ -134,17 +131,10 @@ static func _far(s: Rect2i, home: Rect2i) -> int:
 # --- The map -----------------------------------------------------------------------------------
 
 func _make_map() -> void:
-	_map_data = panel.load_part.call("format/map_data.gd").new()
-	_map_data.setup(eye.words_list)
-	_symbols = panel.load_part.call("screens/editor/symbols.gd").new()
-	_symbols.map_data = _map_data
-	view = panel.load_part.call("screens/editor/map_view.gd").new()
-	view.look = _look
-	view.symbols = _symbols
-	view.map_data = _map_data
-	view.work = "mission"
-	view.half = 560.0
-	view.things = func() -> Array: return _land + _units
+	_ground = panel._scripts.ground.new()
+	_ground.setup(panel.make_kit(), panel.load_part)
+	_symbols = _ground.symbols
+	view = _ground.view
 	view.names_of = _name_of
 	view.draw_arrows = _draw_orders
 	view.draw_over = _draw_over
@@ -171,33 +161,15 @@ func _name_of(id: String) -> String:
 
 # What the land looks like. It is worked out once, when the window opens, and that can take a moment.
 func _look_at_land() -> void:
-	var there: Dictionary = eye.land() if eye.has_method("land") else {}
-	var survey: Dictionary = there.get("survey", {})
-	var map: Dictionary = there.get("map", {})
-	view.survey = survey
-	view.half = _map_data.half_of(map, survey) if not survey.is_empty() else view.half
-	var country: Dictionary = survey.get("country", {})
-	_land = []
-	for part in ["plateaus", "woods", "towns", "rivers", "roads"]:
-		_add_land("country." + part, country.get(part, {}))
-	for layer in EXTRA:
-		_add_land(layer, _map_data.layer_in({"map": map}, layer))
-	if survey.is_empty():
+	if not _ground.take_land(panel.land()):
 		desk.tell_did({"ok": false, "why": _look.say("eye.window.no_land")})
-	view.refresh()
 	_show_everything()
-
-
-func _add_land(layer: String, entries) -> void:
-	for n in entries if entries is Dictionary else {}:
-		if entries[n] is Dictionary and not _map_data.points_of(layer, entries[n]).is_empty():
-			_land.append([layer + "." + n, layer, entries[n]])
 
 
 # At first where the men are, not the whole land.
 func _show_everything() -> void:
 	var all := Rect2()
-	for u in _units:
+	for u in _ground.units:
 		if u[1] == "groups":
 			var one := Rect2(Vector2(u[2].at[0], u[2].at[1]), Vector2.ZERO)
 			all = one if all == Rect2() else all.merge(one)
@@ -228,21 +200,9 @@ func show_picture(now: Dictionary) -> void:
 	var knows: bool = now.get("groups", {}).values().any(func(g: Dictionary) -> bool: return g.has("seen"))
 	_see.visible = knows
 	_see.text = _look.say("eye.window.everyone" if _sees_all() else "eye.window.seen")
-	var own: String = desk.kit.own_side()
-	_symbols.sides = [own] + now.get("sides", {}).keys().filter(func(s: String) -> bool: return s != own)
-	_units = []
-	for n in now.get("places", {}) if now.get("places") is Dictionary else {}:
-		if now.places[n] is Dictionary and now.places[n].get("says") != "" and not _map_data.points_of("places", now.places[n]).is_empty():
-			_units.append(["places." + n, "places", now.places[n]])
-	for n in _shown.get("groups", {}):
-		var g: Dictionary = _shown.groups[n]
-		if g.get("at") is Array and g.at.size() >= 2:
-			var units: Array = g.get("units", []) if g.get("units") is Array else []
-			_units.append(["groups." + n, "groups", {"at": [g.at[0], g.at[-1]], "side": g.get("side", ""), "kind": desk.kit.sign_of(desk.kit.kind_of(units)), "more": units.size() - 1, "facing": g.get("facing")}])
-	view.chosen = {}
-	for n in panel.hand.chosen:
-		view.chosen["groups." + n] = true
-	var drawn := {"units": _units, "chosen": view.chosen, "orders": panel.hand.chosen.map(func(n: String) -> Array: return [_shown.groups.get(n, {}).get("order"), _shown.groups.get(n, {}).get("queue")])}
+	_ground.kit.picture = _shown
+	_ground.take_units(_shown, panel.hand.chosen)
+	var drawn := {"units": _ground.units, "chosen": view.chosen, "orders": panel.hand.chosen.map(func(n: String) -> Array: return [_shown.groups.get(n, {}).get("order"), _shown.groups.get(n, {}).get("queue")])}
 	if drawn != _drawn:
 		_drawn = drawn
 		view.refresh_units()
@@ -284,7 +244,7 @@ func _draw_orders(on: Control) -> void:
 		var colour: Color = _symbols.side_colour(g.get("side"))
 		var from: Vector2 = to * Vector2(g.at[0], g.at[-1])
 		for order in [g.get("order")] + (g.queue if g.get("queue") is Array else []):
-			var at = order.get("at") if order is Dictionary else null
+			var at = order.get("to", order.get("at")) if order is Dictionary else null
 			if at is String:
 				at = _shown.get("places", {}).get(at, {}).get("at")
 			if not at is Array or at.size() < 2:
@@ -294,6 +254,12 @@ func _draw_orders(on: Control) -> void:
 				on.draw_line(from, there, Color(colour, 0.85), 2.4, true)
 				_symbols.head(on, there, from.direction_to(there), colour, 13.0)
 			from = there
+		# Where the AI of its side sends it. Thinner, because it isn't an order of the host's.
+		if g.get("aim") is Array and g.aim.size() == 2:
+			var there: Vector2 = to * Vector2(g.aim[0], g.aim[1])
+			if from.distance_to(there) > 14.0:
+				on.draw_dashed_line(from, there, Color(colour, 0.7), 1.6, 7.0, true, true)
+				_symbols.head(on, there, from.direction_to(there), colour, 10.0)
 
 
 # What is in the hand, the frame being pulled, and where the camera of the 3D battle looks.
@@ -336,15 +302,20 @@ func _draw_over(on: Control) -> void:
 
 # --- The mouse ---------------------------------------------------------------------------------
 
+# Where signs lie over each other, the one whose middle is nearest.
 func _group_at(p: Vector2) -> String:
-	for i in range(_units.size() - 1, -1, -1):
-		var u: Array = _units[i]
+	var best := ""
+	var near := INF
+	for i in range(_ground.units.size() - 1, -1, -1):
+		var u: Array = _ground.units[i]
 		if u[1] == "groups":
 			var box: Rect2 = _symbols.group_box(u[2], view.zoom)
 			box.position += view.to_screen(Vector2(u[2].at[0], u[2].at[1]))
-			if box.grow(2.0).has_point(p):
-				return u[0].trim_prefix("groups.")
-	return ""
+			var far := box.get_center().distance_to(p)
+			if far < near and box.grow(2.0).has_point(p):
+				near = far
+				best = u[0].trim_prefix("groups.")
+	return best
 
 
 func _pulled_to(from: Vector2) -> float:
@@ -429,7 +400,7 @@ func _let_go(event: InputEventMouseButton) -> void:
 		_tell("dragged", event, {"who": panel.hand.chosen.duplicate(), "done": true})
 	else:
 		var box := Rect2(from, event.position - from).abs()
-		_tell("boxed", event, {"who": _units.filter(func(u: Array) -> bool: return u[1] == "groups" and box.has_point(view.to_screen(Vector2(u[2].at[0], u[2].at[1])))).map(func(u: Array) -> String: return u[0].trim_prefix("groups."))})
+		_tell("boxed", event, {"who": _ground.units.filter(func(u: Array) -> bool: return u[1] == "groups" and box.has_point(view.to_screen(Vector2(u[2].at[0], u[2].at[1])))).map(func(u: Array) -> String: return u[0].trim_prefix("groups."))})
 	_moved = false
 
 

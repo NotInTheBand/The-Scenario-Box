@@ -138,7 +138,7 @@ func _type(id: String, e: Dictionary) -> void:
 func _row(id: String, e: Dictionary, f: String, about: Dictionary, before: Variant, ready: Dictionary) -> void:
 	var own: bool = e.has(f)
 	var box := PanelContainer.new()
-	var style: StyleBoxFlat = look.box(Color(look.GOLD, 0.1) if own else Color(1, 1, 1, 0.025), 12, 5)
+	var style: StyleBoxFlat = look.box(Color(look.ACCENT, 0.1) if own else Color(1, 1, 1, 0.025), 12, 5)
 	style.set_corner_radius_all(4)
 	box.add_theme_stylebox_override("panel", style)
 	box.tooltip_text = str(about.get("says", ""))

@@ -266,7 +266,7 @@ func _fill_strip() -> void:
 		ring.mouse_filter = MOUSE_FILTER_IGNORE
 		var box: StyleBoxFlat = look.box(Color.TRANSPARENT)
 		box.set_border_width_all(2 if i == at else 1)
-		box.border_color = look.GOLD if i == at else parts.EDGE
+		box.border_color = look.ACCENT if i == at else parts.EDGE
 		ring.add_theme_stylebox_override("panel", box)
 		small.add_child(ring)
 		small.pressed.connect(show_one.bind(i))

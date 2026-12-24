@@ -90,6 +90,11 @@ func scenario() -> Dictionary:
 	return _raw.duplicate(true) if _is_ready() else {}
 
 
+## Another one after every change, so that others can tell with `is_same` whether what they worked out still holds.
+func state() -> Dictionary:
+	return _raw
+
+
 ## Only to read: {name: event}, without a copy of everything.
 func events_of_the_scenario() -> Dictionary:
 	return _raw.get("events", {}) if _is_ready() else {}

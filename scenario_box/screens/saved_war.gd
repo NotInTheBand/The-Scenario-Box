@@ -15,7 +15,7 @@ var _words: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pane = look.pane(16)
+	_pane = look.told(look.WARN)
 	add_child(_pane)
 	_line = look.row(20)
 	_pane.add_child(_line)
@@ -42,5 +42,6 @@ func _say(what: String, tone: Color) -> void:
 	_words = look.paragraph(what, 5, 15, look.INK)
 	_line.add_child(_words)
 	_line.move_child(_words, 0)
-	_pane.mark = tone
-	_pane.fill = Color(tone, 0.08)
+	var back: StyleBoxFlat = _pane.get_theme_stylebox("panel")
+	back.border_color = tone
+	back.bg_color = Color(tone, 0.09)

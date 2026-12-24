@@ -5,7 +5,7 @@ extends RefCounted
 const STEP := 0.1
 const HEARD := 9.0         # seconds until they forget what a warning told them
 const UNDER_FIRE := 3.0
-const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at"]
+const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low"]
 
 var s := {}
 var units := {}
@@ -23,10 +23,12 @@ var _follows := {}          # group -> the moving place it holds
 var _watch := []            # what the engine wants to be told about
 var _watched_last := []
 var told := []              # {t, text}
+var _low := {}              # who is short of ammunition
 var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
 var _last_note = null
+var _brought := []          # names of the values that the plan says are remembered from before
 
 
 ## Checks the shape of a dry run. A list of what is wrong, empty if it can be played.
@@ -39,14 +41,14 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	var s_: Dictionary = scenarios[plan.scenario]
 	var people: Dictionary = everybody.merged(s_.get("people", {}))
 	for key in plan:
-		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "then", "answers", "expect", "note"]:
+		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "remember", "gone", "then", "answers", "expect", "note"]:
 			wrong.append("\"%s\" isn't known here." % str(key))
 	if plan.has("travel") and not is_time.call(plan.travel):
 		wrong.append("\"travel\" is a time, like \"0:30\".")
 	for key in ["minutes", "seed"]:
 		if plan.has(key) and not (plan[key] is float or plan[key] is int):
 			wrong.append("\"%s\" is a number." % key)
-	for key in ["answers", "expect", "seats", "chosen"]:
+	for key in ["answers", "expect", "seats", "chosen", "remember"]:
 		if plan.has(key) and not plan[key] is Dictionary:
 			wrong.append("\"%s\" has entries with names, inside { }." % key)
 			return wrong
@@ -55,11 +57,19 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		for choice in seat.choices.values() if seat is Dictionary and seat.get("choices") is Dictionary else []:
 			if choice is Dictionary and choice.get("of") is Dictionary:
 				offered[choice.get("value")] = choice.of
+	if not (s_.get("difficulty") is String and s_.difficulty == "none"):
+		offered["difficulty"] = {"easy": 1, "normal": 1, "hard": 1}
 	for n in plan.get("chosen", {}):
 		if not offered.has(n):
 			wrong.append("chosen: no role lets anybody pick \"%s\"." % str(n))
 		elif not plan.chosen[n] is String or not offered[n].has(plan.chosen[n]):
 			wrong.append("chosen: \"%s\" can be \"%s\"." % [n, "\" or \"".join(offered[n].keys())])
+	if not plan.get("gone", []) is Array:
+		wrong.append("\"gone\" is a list of people.")
+	else:
+		for p in plan.get("gone", []):
+			if not people.has(p):
+				wrong.append("gone: There is no person called \"%s\" in this scenario." % str(p))
 	if not plan.get("then", []) is Array:
 		return wrong + ["\"then\" is a list."]
 	for i in plan.get("then", []).size():
@@ -78,7 +88,10 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		if words[0] in ["die", "wound"]:
 			if not people.has(x[words[0]]):
 				wrong.append(at + "There is no person called \"%s\" in this scenario." % str(x[words[0]]))
-		elif words[0] in ["capture", "shoot_at"]:
+		elif words[0] == "call":
+			if not JSON.stringify(s_.get("events", {}).get(x.call, {}).get("when")).contains("\"called\""):
+				wrong.append(at + "There is no event called \"%s\" that waits for a call." % str(x.call))
+		elif words[0] in ["capture", "shoot_at", "run_low"]:
 			if not people.has(x[words[0]]) and not s_.get("groups", {}).has(x[words[0]]):
 				wrong.append(at + "There is no group or person called \"%s\"." % str(x[words[0]]))
 			if x.has("for") and not is_time.call(x["for"]):
@@ -103,10 +116,12 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append("answers: the answer to \"%s\" is a number, from 1." % str(n))
 	var expect: Dictionary = plan.get("expect", {})
 	for key in expect:
-		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "note"]:
+		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "remember", "note"]:
 			wrong.append("expect: \"%s\" isn't known here." % str(key))
 	if expect.has("winner") and not (expect.winner is String and (expect.winner == "nobody" or s_.get("sides", {}).has(expect.winner))):
 		wrong.append("expect: \"winner\" is a side, or \"nobody\".")
+	if expect.has("remember") and not expect.remember is Dictionary:
+		wrong.append("expect: \"remember\" has entries with names, inside { }.")
 	if expect.has("within") and not is_time.call(expect.within):
 		wrong.append("expect: \"within\" is a time.")
 	for key in ["ran", "never", "done", "failed"]:
@@ -120,10 +135,19 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	return wrong
 
 
+## What the missions before left behind, for `for_play` in the reader.
+static func before(plan: Dictionary) -> Dictionary:
+	var gone := {}
+	for p in plan.get("gone", []):
+		gone[p] = "gone"
+	return {"remember": plan.get("remember", {}), "gone": gone}
+
+
 ## Plays it. `words` turns "@key" into text. Gives the engine's report, with what was told and what didn't come true.
 func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictionary, words: Callable) -> Dictionary:
 	s = scenario
 	engine = new_engine
+	_brought = plan.get("remember", {}).keys()
 	units = scenario.get("unit_types", {}).merged(words_list.get("units", {}), true)
 	for p in s.get("people", {}):
 		var how = "full" if s.people[p].get("if_dead") == "protected" else s.people[p].get("protected", "no")
@@ -137,7 +161,7 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 	if seats.is_empty():
 		for n in s.get("seats", {}):
 			seats[n] = "player"
-	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "test": true})
+	engine.setup(s, self, {"seed": plan.get("seed", 1), "seats": seats, "chosen": plan.get("chosen", {}), "remember": plan.get("remember", {}), "test": true})
 	engine.hear({"m": "placed", "missing": []})
 	var then: Array = plan.get("then", []).duplicate()
 	then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
@@ -191,6 +215,8 @@ func watched(i: int):
 			return side_inside(q.who, q.place) if s.sides.has(q.who) and not s.groups.has(q.who) else inside(q.who, q.place)
 		"shot_at":
 			return [q.who, _group_of(q.who)].any(func(n): return _shot.get(n, -1.0) > t)
+		"low_ammo":
+			return [q.who, _group_of(q.who)].any(func(n): return _low.has(n))
 		"captured":
 			return captured.has(q.who)
 		"notices":
@@ -294,8 +320,8 @@ func _middle(place: String):
 	return p.at if p.has("at") else p.path[-1]
 
 
-func _place(n: String) -> void:
-	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", ""), "at": _spot(s.groups[n].get("at", ""), true)}
+func _place(n: String, there = null) -> void:
+	var g := {"men": 0, "vehicles": 0, "in": s.groups[n].get("rides", "") if there == null else "", "at": there if there != null else _spot(s.groups[n].get("at", ""), true)}
 	for u in s.groups[n].units:
 		var unit: Dictionary = units.get(u.get_slice(":", 0), {})
 		if unit.get("vehicle", false):
@@ -325,6 +351,11 @@ func _where(n: String) -> Array:
 
 
 func _happens(x: Dictionary) -> void:
+	if x.has("call"):
+		_tell("(the player calls: %s)" % x.call)
+		for seat in s.get("seats", {}):
+			engine.hear({"m": "call", "call": x.call, "seat": seat})
+		return
 	_fought = _fought or not x.has("put")
 	if x.has("die"):
 		if protected.has(x.die):
@@ -340,6 +371,10 @@ func _happens(x: Dictionary) -> void:
 		return
 	if x.has("capture"):
 		_gives_up(x.capture)
+		return
+	if x.has("run_low"):
+		_low[x.run_low] = true
+		_tell("(%s is running out of ammunition)" % x.run_low)
 		return
 	if x.has("shoot_at"):
 		_shot[x.shoot_at] = t + _seconds(x.get("for", "0:00")) + UNDER_FIRE
@@ -459,13 +494,19 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_due.append(d)
 			return
 		"send":
-			_place(n)
-			_tell("%s comes onto the field" % n)
+			var there = message.get("at", _middle(message.place) if message.has("place") else null)
+			captured.erase(n)
+			_shot.erase(n)
+			_follows.erase(n)
+			_place(n, there)
+			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""])
 		"remove":
 			groups.erase(n)
 			_tell("%s leaves the field" % n)
 		"owner":
 			_tell("%s is led by: %s" % [n, message.who])
+		"may_lead":
+			_tell("Players may give %s orders: %s" % [n, "yes" if message.on else "no"])
 		"warn":
 			var knows := _noticed.filter(func(x): return x.who == message.from and x.until > t and message.about in [x.what, s.groups[x.what].side] + s.groups[x.what].get("people", []))
 			for x in knows:
@@ -482,6 +523,18 @@ func _ordered(message: Dictionary, travel: float) -> void:
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't on the field." % message.who})
 				return
 			_falls(message.who, dead, "dies")
+		"resupply":
+			_tell("%s gets new ammunition" % message.who)
+			for one in _low.keys():
+				if message.who in [one, _group_of(one), s.groups.get(one, s.groups.get(_group_of(one), {})).get("side")]:
+					_low.erase(one)
+		"revive":
+			var up := wounded.keys().filter(func(p): return message.who in [p, _group_of(p), s.groups.get(_group_of(p), {}).get("side")])
+			_tell("%s: the wounded get up%s" % [message.who, " (%s)" % ", ".join(up) if not up.is_empty() else ""])
+			for p in up:
+				wounded.erase(p)
+				if groups.has(_group_of(p)):
+					groups[_group_of(p)].men += 1
 		"surrender":
 			if not _gives_up(message.who):
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" can't do that now." % message.who})
@@ -578,7 +631,8 @@ func _enemies_at(n: String, place: String) -> bool:
 
 # --- What a player would see
 
-func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
+func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
+	var words := func(text) -> String: return engine.filled(look_up.call(text), m.get("with", {}))
 	match m.m:
 		"stage":
 			_tell("Stage: %s" % m.stage)
@@ -598,6 +652,17 @@ func _show(m: Dictionary, answers: Dictionary, words: Callable) -> void:
 			if not now in _shown:
 				_shown.append(now)
 				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)])
+		"counter":
+			var now := [m.counter, m.state]
+			_shown = _shown.filter(func(x): return x[0] != m.counter or x[1] == m.state)
+			if not now in _shown:
+				_shown.append(now)
+				_tell("NUMBER%s %s" % [_for_whom(m), "%s: %s" % [words.call(m.text), str(m.have)] if m.state == "open" else m.counter + " isn't shown any more"])
+		"call":
+			var now := ["call " + m.call, m.state]
+			if m.state in ["ready", "gone"] and not now in _shown:
+				_shown.append(now)
+				_tell("CALL%s  %s" % [_for_whom(m), words.call(m.text) if m.state == "ready" else m.call + " is gone"])
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)])
 		"look":
@@ -643,6 +708,9 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 		wrong.append("It should end with \"%s\", but %s." % [expect.ending, "it ended with \"%s\"" % report.ending if report.ended else "it hasn't ended"])
 	if expect.has("winner") and (not report.ended or report.winner != ("" if expect.winner == "nobody" else expect.winner)):
 		wrong.append("\"%s\" should have won, but %s." % [expect.winner, "it hasn't ended" if not report.ended else "it was " + (report.winner if report.winner != "" else "nobody")])
+	for n in expect.get("remember", {}):
+		if not report.remember.has(n) or not _is_same(report.remember[n], expect.remember[n]):
+			wrong.append("\"%s\" should be remembered as %s, and is: %s." % [n, str(expect.remember[n]), str(report.remember.get(n))])
 	for n in expect.get("ran", []):
 		if report.events.get(n, 0) == 0:
 			wrong.append("The event \"%s\" should have run. %s" % [n, _why(n)])
@@ -658,9 +726,17 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 	for x in report.expected:
 		if x.result == "failed":
 			wrong.append("In the event \"%s\" this was expected and didn't happen: %s" % [x.event, JSON.stringify(x.what)])
+	for n in _brought:
+		if not report.remember.has(n):
+			wrong.append("remember: No campaign with this scenario remembers \"%s\"." % n)
 	if report.stopped != "":
 		wrong.append(report.stopped)
 	return wrong
+
+
+# A number is the same whether it was written 3 or 3.0.
+static func _is_same(a, b) -> bool:
+	return is_equal_approx(a, b) if (a is float or a is int) and (b is float or b is int) else typeof(a) == typeof(b) and a == b
 
 
 func _why(n: String) -> String:

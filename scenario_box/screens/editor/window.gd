@@ -524,7 +524,16 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	if copy:
 		files.make_copy()
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
+	if not kept.is_empty():
+		_take_scripts(files.kept_file())
 	return true
+
+
+# What the maker had begun to write as a script, from a safety copy.
+func _take_scripts(file: String) -> void:
+	var ids: Array = _mission_sheet.take_unfinished(files.kept_scripts(file))
+	if not ids.is_empty():
+		toast(_say("script.back", {"what": mission.title(ids[0]) if ids[0] != "" else _say("script.whole")}), 10.0)
 
 
 func make_new() -> void:
@@ -622,13 +631,17 @@ func _is_pressing() -> bool:
 
 ## Is everything in the file? A new scenario, a copy and work that was only kept aren't, even without a change.
 func is_saved() -> bool:
-	return desk.edits == null or (desk.edits.is_saved() and not _never_saved)
+	return desk.edits == null or (_is_mission_saved() and _mission_sheet.unfinished().is_empty())
+
+
+func _is_mission_saved() -> bool:
+	return desk.edits.is_saved() and not _never_saved
 
 
 func _mark_saved() -> void:
 	desk.edits.mark_saved()
 	_never_saved = false
-	_unkept = false
+	_unkept = not is_saved()     # an unfinished script isn't in the file
 
 
 func keep() -> void:
@@ -637,9 +650,16 @@ func keep() -> void:
 	if is_saved():
 		# Everything was taken back. An older copy would be offered as newer work.
 		files.drop_kept()
-	elif not files.keep(desk.edits.scenario):
-		toast(_say("keep.failed"))
+	elif files.keep(desk.edits.scenario, _mission_sheet.unfinished()):
+		_keep_failed = false
+	else:
+		_unkept = true           # tried again after a while, and never called kept
+		if not _keep_failed:
+			toast(_say("keep.failed"), 8.0)
+		_keep_failed = true
 	_fill_top()
+
+var _keep_failed := false
 
 
 func check() -> void:
@@ -667,8 +687,16 @@ static func _errors_in(list: Array) -> int:
 
 ## The triggers whose script the maker is still writing: {"events.x": true}.
 func hands_off(ids: Dictionary) -> void:
+	if not ids.is_empty() or _is_script_open:
+		_unkept = true
+	if _is_script_open == ids.is_empty():
+		_is_script_open = not ids.is_empty()
+		_fill_top()
 	if link != null and link.get("tools") != null and link.tools.get("unfinished") is Dictionary:
 		link.tools.unfinished = ids
+
+
+var _is_script_open := false
 
 
 ## The window goes away. What isn't saved is kept, also what still stands in an open field.
@@ -697,6 +725,8 @@ func save(then := Callable()) -> void:
 func _save_now(then: Callable) -> void:
 	if files.save(desk.edits.scenario):
 		_mark_saved()
+		if not is_saved():
+			keep()               # a script with a mistake isn't in the file
 		if files.too_much != "":
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
@@ -838,7 +868,7 @@ func stop_picking() -> bool:
 
 
 func _picked(at: Vector2) -> void:
-	var rows: Array = {"place": ["areas"], "path": ["routes"], "group": ["groups"], "groups": ["groups"], "who": ["groups"], "person": ["groups"]}.get(_pick.kind, [])
+	var rows: Array = {"place": ["areas"], "path": ["routes"], "group": ["groups"], "group_or_side": ["groups"], "who": ["groups"], "person": ["groups"]}.get(_pick.kind, [])
 	var p: Vector2 = hand.view.to_map(at)
 	var before: String = desk.layer
 	desk.layer = rows[0]
@@ -869,7 +899,7 @@ func _fill_top() -> void:
 	var open: bool = edits != null
 	_title.text = look.plain(files.words(edits.scenario.get("title", "")), 60) if open else ""
 	_title.disabled = not open
-	_saved.text = "" if not open else _say("saved.yes" if is_saved() else ("saved.kept" if not _unkept else "saved.no"))
+	_saved.text = "" if not open else _say("saved.yes" if is_saved() else ("saved.script" if _is_mission_saved() else ("saved.kept" if not _unkept else "saved.no")))
 	_undo.disabled = not open or not edits.can_undo()
 	_redo.disabled = not open or not edits.can_redo()
 	_undo.tooltip_text = _say("top.undo", {"what": edits.undo_text()}) if open and edits.can_undo() else _say("top.nothing_to_undo")
@@ -1379,10 +1409,10 @@ func blanks_for(kind: String) -> Array:
 	var out := []
 	if mission.part_of(desk.chosen[0]) == "own_steps":
 		for n in e.blanks if e.get("blanks") is Dictionary else {}:
-			if str(e.blanks[n]) == kind or kind in ["who", "groups"] and str(e.blanks[n]) == "group" or kind == "anything":
+			if str(e.blanks[n]) == kind or kind in ["who", "groups", "group_or_side"] and str(e.blanks[n]) == "group" or kind == "anything":
 				out.append(["$" + str(n), str(n).replace("_", " "), _say("blank.of_step")])
 	elif mission.part_of(desk.chosen[0]) == "events" and _asks(e.get("when"), "notices", 0):
-		if kind in ["who", "group"]:
+		if kind in ["who", "group", "group_or_side"]:
 			out.append(["$seen", tell.value_text("group", "$seen"), ""])
 		elif kind == "place":
 			out.append(["$seen_at", tell.value_text("place", "$seen_at"), ""])
@@ -2326,7 +2356,7 @@ func _ask_leave(then: Callable) -> void:
 	if desk.edits == null or is_saved():
 		then.call()
 		return
-	ask_people(_say("leave.title"), _say("leave.text"), [
+	ask_people(_say("leave.title"), _say("leave.text" if _mission_sheet.unfinished().is_empty() else "leave.text_script"), [
 		[_say("top.save"), save.bind(then)],
 		[_say("leave.drop"), func() -> void:
 			_dropping = files.kept_file()
@@ -2369,6 +2399,7 @@ func show_start() -> void:
 	var out: Button = parts.button(_say("start.leave"), func() -> void:
 		if desk.edits != null and _dropping != "":
 			_drop_changes()
+			_mission_sheet.forget()
 			_mark_saved()
 		closed.emit())
 	out.custom_minimum_size.y = 42
@@ -2395,7 +2426,8 @@ func _fill_lost(into: Control, lost: Array) -> void:
 		var b: Button = parts.button(_say("start.kept", {"what": look.plain(one.title, 40)}), func() -> void:
 			var scenario: Dictionary = files.take_kept(one.file)
 			if not scenario.is_empty():
-				work_on(scenario, false))
+				work_on(scenario, false)
+				_take_scripts(one.file))
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true

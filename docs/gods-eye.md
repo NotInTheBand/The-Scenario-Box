@@ -21,9 +21,12 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
+| `gods_eye/skirmish.gd` | Whether a normal skirmish may be changed |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
+| `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `screens/gods_eye/panel.gd` | The screen |
+| `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
 
@@ -40,6 +43,40 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - `text` is what happened. It stands in the log and beside the undo button. An empty one leaves no trace.
 - A part doesn't call `act` for its own work. It uses the functions of the others: `mode.story.do(steps)`, and `mode.battle.nudge()` to have it carried out at once.
 - `many` is several as one step.
+
+## The screen
+
+`screens/gods_eye/` has one file for each panel. `panel.gd` is the door: `setup(mode, look)`, `show_message(message)` and the signal `said`. It builds everything on `opened` and takes it down on `closed`.
+
+- The view only says what the hand did (`clicked`, `boxed`, `dragged`). `hand.gd` decides what that means, from what is held and chosen.
+- Nothing is changed before the mode has answered. The panels show the picture, which comes four times a second, never what they hope for.
+- `kit.gd` has what all panels share: buttons, sides, kinds of units, names, and why something can't be done.
+- Whatever can't be taken back (`FOR_GOOD`, removing goals) asks for a second press or offers no Undo.
+- The camera has W A S D, the arrows, Q, E and Shift, and hears them only while nothing in the panels has the focus. All other keys belong to `panel.gd`, and the list under F1 is in `help.gd`.
+- Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+Try it with `dev/screens/gods_eye.tscn`.
+
+## Changing the running story
+
+`mode.story` is `live_story.gd`. Each function answers `""` or why not, in words for the host. A mistake changes nothing.
+
+```
+story.add("groups", "eye_group_1", {...})     # an entry as in a scenario. A group needs "waits": true, and the step "send" brings it
+story.take_out("events", "eye_event_2")       # refused while something else names it
+story.add_all({"groups": {"eye_group_1": {...}}, "events": {"eye_event_2": null}})     # all or none
+story.do([{"send": "eye_group_1"}], {"places": {...}})     # steps, once and now. The second is what they need besides
+story.scenario()                              # the whole scenario as a file, with everything the host added
+story.used_by("groups", "eye_group_1")        # who names it, in words
+story.why_not("eye_event_2")                  # each condition of a trigger, and how far it is
+```
+
+- Parts that can change: `groups`, `places`, `events`, `goals`, `talks`, `people`, `values`. `sides`, `seats`, the map and the endings stay.
+- Wherever a place is asked for, a point `[x, z]` or `[x, z, radius]` will do. In a trigger it becomes a place with a name, which goes when the trigger goes.
+- What is on its way isn't disturbed. An event that comes back exactly as it was keeps what it has done, so taking back and doing again changes nothing.
+- A trigger of the host that asks too much is turned off by itself. It never stops the mission.
+- Players who joined don't have entries the host added. So the messages for the screens carry a point or a text in their place.
+- A change among 200 triggers took 3 to 18 ms on a slow computer.
 
 ## The 3D view
 
@@ -67,6 +104,29 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 
 `dev/tests/gods_eye_view.gd` tries it with a made-up battle.
 
+## In, out and in between
+
+| | `is_open()` | `is_inside()` | The main screen | Changes |
+| --- | --- | --- | --- | --- |
+| Playing | no | no | the player's team | no |
+| Inside | yes | yes | the battle in 3D, from above | yes |
+| Beside | yes | no | the player's team | through the map in its own window |
+
+- The 3D view is the heart of the mode. The flat map is an extra, for people with a second monitor.
+- The key goes in and out. With Shift it opens or closes the map's window, also while playing. With that window open, going out leads to "beside", and closing the window there ends the mode.
+- The screen hears `opened` (`inside`, `window`), `inside` (`on`), `window` (`on`) and `closed` (`why`). It may say `window` (`on`), `inside` and `close` (one step out, or with `all` out of the mode).
+- For the others in a match both count as Gods Eye View: they see the same sign, and it needs the same yes.
+- `meanwhile` only holds while the host is inside, because beside they lead their team themselves.
+- Which key it is: what the player chose, or with "Any free" the first of F7, F6, Home, Insert, F10 and F5 that no other mod has registered with DefiladeSE. A few seconds into a scenario a line names it once.
+
+## A normal skirmish
+
+`battle.adopt()` takes over a skirmish that the Box didn't start: a scenario with two sides and nothing else, in which every squad and vehicle becomes a group (`was_1`, ...). It goes on as it was, its own rules end it, and `release()` lets go. `skirmish.gd` decides whether that may be.
+
+- Units come and go by the game's own way there, because the tools of our own battles don't exist.
+- The game's own general goes on leading its sides. A group that the host or a trigger tells something is kept away from it (`keep_from_general`) until it is handed back.
+- It is refused where the window only shows a battle that runs elsewhere.
+
 ## In a battle
 
 - The battle goes on. Alone, the host can pause it from here (`time`), and changes still work.
@@ -75,4 +135,17 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - A win with it counts, but never beats an earlier best time.
 - `begin()` of a part is called when a battle is ready, `control.tick(seconds)` for every step of the battle, also while the mode is closed.
 
-`dev/tests/gods_eye.gd` tries the door with a made-up battle.
+## With others
+
+Only the host's computer runs the mode. As far as we know from reading, the game itself brings placed, moved, healed and removed units, orders and explosions to everybody, so none of that is sent a second time. `online/gods_eye.gd` sends the rest, through `online/story.gd` like the story:
+
+- **That it is in use** (`eye`): when the host goes in or out, and from the first change on that the battle was changed. Whoever comes in later hears it too.
+- **Whose groups a player can't lead now** (`reins`), as the numbers the game gave the men and vehicles. It goes to one player, only when it has changed, and the newest list replaces one that still waits. The host's computer decides; the list only keeps a guest from giving orders that wouldn't count.
+- **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
+- **The closing screen** says for everyone that the host changed the battle.
+
+Nothing goes the other way: a guest can only say `here` and answer a question, and no message leads to `act`. A guest who presses the key reads that only the host can use it.
+
+`mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
+
+`dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).

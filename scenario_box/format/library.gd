@@ -1,6 +1,9 @@
 extends RefCounted
 ## Finds the scenarios there are, says what the Scenarios page shows about each, and keeps the player's progress.
 
+const MOST_MOD := 65536             # bytes of a mod.json
+const MOST_NEEDS := 50
+const LEVELS := ["easy", "normal", "hard"]
 const PROGRESS := "user://scenario_box/progress.json"
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -11,6 +14,7 @@ var progress_file := PROGRESS
 var campaign_file := "user://scenario_box/campaigns.json"
 
 var _progress := {}
+var _progress_is := "none"        # how the file was when it was read, see `own` in writer.gd
 var _campaign: RefCounted
 
 
@@ -39,13 +43,16 @@ func began(id: String, scenario: String) -> bool:
 
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
+## `level`: the difficulty, or "" if the scenario has only one.
 ## `helped`: Gods Eye View was used. Such a win counts, but never beats an earlier time.
-func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, helped := false) -> bool:
+func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "", helped := false) -> bool:
 	return _change(id, scenario, func(p: Dictionary) -> void:
 		p.times = int(p.times) + 1
 		if not ending in p.endings:
 			p.endings.append(ending)
 		if won:
+			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
+				p["level"] = level
 			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
 			p.won = true)
 
@@ -71,16 +78,17 @@ func record(id: String, scenario: String, reader, ending: String, won: bool, sec
 	return out
 
 
-## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, remember}. Empty if there is none.
+## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, mission, remember} and perhaps "gone". Empty if there is none.
 ## In a campaign the maker says where each ending leads. Otherwise it is the next one in the list that isn't won, from the
 ## same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
-func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array) -> Dictionary:
-	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember)
+func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array, people := {}) -> Dictionary:
+	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember, people)
 	if not step.is_empty():
 		if step.to in ["end", "retry"]:
 			return {}
 		var scenario: String = campaign().scenario_of(reader, step.campaign, step.to)
-		return {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
+		var out := {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
+		return out.merged({"gone": step.gone}) if step.has("gone") else out
 	if not won:
 		return {}
 	var at := -1
@@ -117,7 +125,7 @@ func _change(id: String, scenario: String, how: Callable) -> bool:
 	how.call(p)
 	_progress[key] = p
 	# The writer swaps the file only when the new one is whole, so a full disk doesn't cost what was there.
-	return load_part.call("format/writer.gd").new().save(progress_file, _progress)
+	return load_part.call("format/writer.gd").new().save_own(progress_file, _progress, _progress_is)
 
 
 func _pack(place: Dictionary, installed: Array) -> Array:
@@ -181,8 +189,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	e["seats"] = s.get("seats", {}).size()
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	e["levels"] = reader.levels(s).keys()
 	if not p.is_empty():
-		e["progress"] = {"won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 	return e
 
 
@@ -247,10 +256,19 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 
 # Other mods it builds on, from its mod.json.
 func _needs(folder: String) -> Array:
-	var mod = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json"))) if FileAccess.file_exists(folder.path_join("mod.json")) else null
-	if not mod is Dictionary or not mod.get("depends") is Array:
+	var mod := mod_in(folder)
+	if not mod.get("depends") is Array:
 		return []
-	return mod.depends.filter(func(x): return x is String and x != "scenario_box")
+	return mod.depends.slice(0, MOST_NEEDS).filter(func(x): return x is String and x != "scenario_box")
+
+
+## The mod.json in a folder, or {} if there is none, or none that can be used. It comes from a stranger like the rest of a pack.
+static func mod_in(folder: String) -> Dictionary:
+	var f := FileAccess.open(folder.path_join("mod.json"), FileAccess.READ)
+	if f == null or f.get_length() > MOST_MOD:
+		return {}
+	var json := JSON.new()
+	return json.data if json.parse(f.get_buffer(f.get_length()).get_string_from_utf8()) == OK and json.data is Dictionary else {}
 
 
 func _speak(reader) -> bool:
@@ -260,10 +278,10 @@ func _speak(reader) -> bool:
 
 
 func _read_progress() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(progress_file)) if FileAccess.file_exists(progress_file) else null
+	var was: Dictionary = load_part.call("format/writer.gd").own(progress_file)
 	_progress = {}
-	if data is Dictionary:
-		for k in data:
-			var p = data[k]
-			if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
-				_progress[k] = p
+	_progress_is = was.state
+	for k in was.data:
+		var p = was.data[k]
+		if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
+			_progress[k] = p

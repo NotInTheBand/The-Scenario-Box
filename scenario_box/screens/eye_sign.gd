@@ -1,0 +1,200 @@
+extends CanvasLayer
+## Gods Eye View over a battle with others: the sign that the host uses it, for everybody, and the question whether they may,
+## if the host only thinks of it once the battle runs. The mode's own screen is somewhere else (screens/gods_eye/).
+##
+## One place at the top, below what the game shows there. It never takes the focus, because the keys belong to the battle:
+## only the key for Gods Eye View is ours, and only while something is asked.
+
+signal said(message: Dictionary)
+
+const TOP := 108.0
+const STAY := 10.0                   # seconds for what only has to be read
+
+var look: RefCounted
+var key_name := "F7"                 # the key for Gods Eye View
+var host := ""                       # name
+var high := 0.0                      # how much room it takes, for what is shown below it
+
+var _root: Control
+var _box: Control
+var _on := false                     # the host is up there
+var _state := ""                     # what is asked or said: "", "asked", "offer", "waiting", "note"
+var _turn := 0
+var _agreed := false                 # this player has said yes, and the match has it
+
+
+func _ready() -> void:
+	layer = 13
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+
+## The host has gone up, or has come back.
+func show_sign(on: bool) -> void:
+	_on = on
+	if _state == "":
+		_fill()
+
+
+## `eye`: as in the view of the lobby (room.gd). What to do about it depends on who sits here.
+func news(eye: Dictionary, is_host: bool) -> void:
+	if is_host:
+		if _state == "waiting" and eye.in_match != "asked":
+			_say(look.say("eye_sign.all_agree", {"key": key_name}) if eye.in_match == "on" else look.say("eye_sign.not_all"), look.GOOD if eye.in_match == "on" else look.WARN)
+		return
+	_agreed = eye.in_match == "on" and eye.mine == "yes"
+	if _state == "mine" and not _agreed:
+		_state = ""
+		_fill()
+	if eye.in_match == "asked" and eye.mine == "":
+		if _state != "asked":
+			_state = "asked"
+			_fill(eye.on)
+	elif _state == "asked":
+		_state = ""
+		_fill()
+
+
+## The host pressed the key, but nobody was asked in the lobby.
+func offer(why: String) -> void:
+	_state = "offer"
+	_fill([], why)
+	_end_after(STAY * 2.0)
+
+
+## What came of asking: "" or why not.
+func asked(why: String) -> void:
+	if why != "":
+		_say(why, look.WARN)
+		return
+	_state = "waiting"
+	_fill()
+
+
+func _say(text: String, tone: Color) -> void:
+	_state = "note"
+	_fill([], text, tone)
+	_end_after(STAY)
+
+
+func _end_after(seconds: float) -> void:
+	_turn += 1
+	var mine := _turn
+	get_tree().create_timer(seconds * look.pace).timeout.connect(func() -> void:
+		if is_inside_tree() and mine == _turn and _state in ["note", "offer", "mine"]:
+			_state = ""
+			_fill())
+
+
+func _fill(parts := [], text := "", tone := Color.TRANSPARENT) -> void:
+	if _box != null:
+		_root.remove_child(_box)
+		_box.queue_free()
+		_box = null
+	if not _state in ["offer", "note", "mine"]:
+		_turn += 1
+	high = 0.0
+	if _state == "" and not _on:
+		return
+	var small := _state == ""
+	var pane: PanelContainer = look.pane(9 if small else 18, look.ACCENT if tone.a == 0.0 else tone, Color(look.GLASS, 0.8))
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pane.offset_top = TOP
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE if small else Control.MOUSE_FILTER_STOP
+	_box = pane
+	_root.add_child(pane)
+	if small:
+		var line: HBoxContainer = look.row(10)
+		pane.add_child(line)
+		var eye := Eye.new()
+		eye.tone = look.ACCENT
+		eye.custom_minimum_size = Vector2(look.px(24), look.px(16))
+		eye.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(eye)
+		line.add_child(look.label(look.say("eye_sign.on", {"host": host}), 14, look.INK, 560))
+	else:
+		pane.custom_minimum_size.x = 560
+		var all: VBoxContainer = look.column()
+		pane.add_child(all)
+		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))
+		all.add_child(look.gap(4))
+		match _state:
+			"asked":
+				all.add_child(look.paragraph(look.say("eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
+				all.add_child(look.gap(4))
+				for p in parts:
+					all.add_child(look.paragraph("•  " + look.say("together.eye.does." + p), 6, 14, look.SOFT))
+				all.add_child(look.gap(6))
+				all.add_child(look.paragraph(look.say("eye_sign.silence"), 6, 13, look.FAINT))
+				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+			"mine":
+				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
+				_answers(all, [["eye_keep", look.say("eye_sign.keep", {"key": key_name}), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+			"offer":
+				all.add_child(look.paragraph(text, 6, 15, look.INK))
+				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]])
+			"waiting":
+				all.add_child(look.paragraph(look.say("eye_sign.waiting"), 6, 15, look.INK))
+			"note":
+				all.add_child(look.paragraph(text, 6, 15, look.INK))
+	look.appear(pane)
+	high = pane.get_combined_minimum_size().y + 10.0
+
+
+func _answers(into: Control, answers: Array) -> void:
+	into.add_child(look.gap(10))
+	var line: HFlowContainer = look.flow(10)
+	into.add_child(line)
+	for a in answers:
+		var made: Button = look.button(a[1], a[0] != "eye_no")
+		made.set_meta("id", a[0])
+		made.focus_mode = Control.FOCUS_NONE
+		made.pressed.connect(_answer.bind(a[2]))
+		line.add_child(made)
+
+
+func _answer(message: Dictionary) -> void:
+	var before := _state
+	_state = ""
+	_fill()
+	if message.is_empty():
+		return
+	said.emit(message)
+	if before == "mine":
+		_agreed = false
+		_say(look.say("eye_sign.taken_back", {"host": host}), look.INK)
+
+
+func _input(event: InputEvent) -> void:
+	if not _state in ["asked", "offer", "mine"] and not _agreed or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != key_name:
+		return
+	if get_parent().get("_pause") != null or get_parent().get("_options") != null:
+		return
+	if _state == "offer" and event.shift_pressed:
+		return
+	get_viewport().set_input_as_handled()
+	if not _state in ["asked", "offer", "mine"]:
+		_state = "mine"
+		_fill()
+		_end_after(STAY * 2.0)
+	elif _state == "mine":
+		_answer({"m": "eye_answer", "yes": false} if event.shift_pressed else {})
+	else:
+		_answer({"m": "eye_ask"} if _state == "offer" else {"m": "eye_answer", "yes": not event.shift_pressed})
+
+
+class Eye extends Control:
+	var tone := Color.WHITE
+
+	func _draw() -> void:
+		var points := PackedVector2Array()
+		for i in 25:
+			var way := i / 12.0
+			var across := way if way <= 1.0 else 2.0 - way
+			points.append(Vector2(across * size.x, size.y * 0.5 + sin(across * PI) * size.y * (-0.45 if way <= 1.0 else 0.45)))
+		draw_polyline(points, tone, 1.8, true)
+		draw_circle(size * 0.5, size.y * 0.24, tone, true, -1, true)

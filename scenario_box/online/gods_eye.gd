@@ -84,6 +84,11 @@ func tick_host(seconds: float, here: Dictionary) -> void:
 			_told[id] = message
 
 
+## Who may lead what isn't what it was. Several changes at once make one list.
+func look_soon() -> void:
+	_next = minf(_next, 0.1)
+
+
 ## What the others don't have in their file is put into the message itself: where a place is, and who speaks.
 func dress(message: Dictionary) -> Dictionary:
 	var out := message

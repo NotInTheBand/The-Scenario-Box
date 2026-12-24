@@ -599,7 +599,7 @@ func show(message: Dictionary) -> bool:
 		"eye":
 			_eye.show_sign(message.get("on") == true)
 		"eye_heard":
-			tell(look.say("eye_sign.heard", {"host": host_name()}))
+			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
 		"end":
 			_eye.hide()
 			_end(message)

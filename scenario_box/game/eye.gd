@@ -36,8 +36,11 @@ func _init() -> void:
 	far = 1800.0
 
 
-## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction.
-func look(at: Vector2, facing := NAN, away := 45.0) -> void:
+## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction, and `lean`, as from `leans`.
+func look(at: Vector2, facing := NAN, away := 45.0, lean := NAN) -> void:
+	if not is_nan(lean):
+		_pitch = deg_to_rad(clampf(lean, TOP, -5.0))
+		_pitch_to = _pitch
 	if not is_nan(facing):
 		_yaw = -deg_to_rad(facing)
 		_yaw_to = _yaw
@@ -170,6 +173,11 @@ func from_above() -> void:
 	_with = Callable()
 	_pitch_to = deg_to_rad(TOP)
 	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## How far it leans down, in degrees. For `tilt`.
+func leans() -> int:
+	return roundi(rad_to_deg(_pitch_to))
 
 
 func is_from_above() -> bool:

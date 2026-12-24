@@ -2598,6 +2598,7 @@ func play_it() -> void:
 # Back from the battle, or it never began.
 func _played(message: Dictionary) -> void:
 	if str(message.get("text", "")) != "":
+		_walk_next = false
 		ask_people(_say("play.failed"), str(message.text), [[_say("close"), Callable()]])
 		return
 	played = true
@@ -2610,9 +2611,18 @@ func _played(message: Dictionary) -> void:
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
 	refresh_all()
 	toast(text, 10.0)
+	if _walk_next:
+		_walk_next = false
+		_told_after = text
+		_start_walk()
 
 ## "Play it" was pressed in the walk view.
 var _play_next := false
+
+## The battle began there, so it leads back there, with this said once more.
+var _walk_next := false
+var _told_after := ""
+var _looked := {}                # what the walk view showed when it was left
 
 ## Was it tried since it was opened?
 var played := false
@@ -2639,7 +2649,11 @@ func _start_walk() -> void:
 	_built = {}
 	_set_mode("loading")
 	_cover_text.text = _say("walk.loading")
-	said.emit({"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0})
+	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
+	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
+	if _looked.get("centre") == view.centre:
+		message.merge(_looked.picture, true)
+	said.emit(message)
 
 
 func _set_mode(now: String) -> void:
@@ -2701,6 +2715,9 @@ func hear(message: Dictionary) -> void:
 		"walking":
 			_set_mode("walking")
 			_tell_tool()
+			if _told_after != "":
+				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
+				_told_after = ""
 			said.emit({"m": "chosen", "ids": desk.chosen.duplicate() if desk.work == "map" else []})
 			_show_field()
 		"built":
@@ -2720,6 +2737,10 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
+				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				for n in ["away", "tilt"]:
+					if message.has(n):
+						_looked.picture[n] = message[n]
 			desk.forget()
 			refresh_all()
 			var play_now := _play_next
@@ -2727,7 +2748,9 @@ func hear(message: Dictionary) -> void:
 			if str(message.get("warning", "")) != "":
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now:
+				_walk_next = true
 				play_it()
+				_walk_next = _walk_next and _sheet == null
 		"problem":
 			if _picker != null:
 				_picker.hear(message)

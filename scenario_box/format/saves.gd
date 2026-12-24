@@ -118,7 +118,7 @@ func fits(note: Dictionary, s: Dictionary) -> bool:
 ## Beside a battle that was just saved. False if it couldn't be written.
 func write_note(id: String, story: Dictionary) -> bool:
 	return load_part.call("format/writer.gd").new().save(folder.path_join(slot(id, story.start.scenario) + ".json"),
-		{"version": VERSION, "start": story.start, "print": story["print"], "clock": story.clock, "made": Time.get_unix_time_from_system()})
+		{"version": VERSION, "start": story.start, "print": story["print"], "clock": float(story.engine.get("t", story.clock)), "made": Time.get_unix_time_from_system()})
 
 
 func forget_note(id: String, scenario: String) -> void:

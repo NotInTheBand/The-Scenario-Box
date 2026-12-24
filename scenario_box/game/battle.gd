@@ -83,6 +83,7 @@ var _told := {}                  # group -> {at, was}: when it was last looked a
 var _heard_last := -1              # the group that was looked at last
 var _seats := []                 # who came or went before the engine was there
 var _clock := 0.0
+var _time := 0.0                   # of the story: since this battle began
 var _look := 0.0
 var _begun := false
 var _paused := false
@@ -447,11 +448,13 @@ func _engine_start() -> Dictionary:
 	return out
 
 
-## Battle time, and what an empty screen has to show now, for somebody who joins.
+## Battle time, which is the story's. The game's own clock (`_clock`) goes on when a battle begins again, and is far along when
+## a skirmish is taken over, so never hand that out.
 func time() -> float:
-	return _clock if is_ == Is.RUNNING else 0.0
+	return _time if is_ == Is.RUNNING else 0.0
 
 
+## What an empty screen has to show now, for somebody who joins.
 func picture() -> Array:
 	return _engine.picture().map(_with_spot) if _engine != null else []
 
@@ -462,6 +465,7 @@ func _begin() -> void:
 		return
 	_begun = true
 	_clock = field.clock()
+	_time = 0.0
 	is_ = Is.RUNNING
 	if _level_lost:
 		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
@@ -764,6 +768,7 @@ func adopt() -> String:
 	_adopted = true
 	field.wipe(&"scenario_group")          # of a scenario in which this battle was saved, if its story didn't come along
 	_clock = field.clock()
+	_time = 0.0
 	is_ = Is.RUNNING
 	# It begins before anybody is in it, or everybody would get their leader anew and the game's own AI would lose its soldiers.
 	_engine.tick(0.0)
@@ -939,7 +944,7 @@ func save() -> void:
 	_saving = false
 	if why != "":
 		log_line.emit(why)
-	told.emit({"m": "saved", "good": why == "", "text": why, "clock": _clock})
+	told.emit({"m": "saved", "good": why == "", "text": why, "clock": time()})
 
 
 # Lays the story beside the battle, as it is now, and marks who is who. The game saves both together, so they always fit.
@@ -1131,6 +1136,7 @@ func _take_over(story: Dictionary) -> String:
 		_groups[n].merge(story.groups[n], true)
 		_groups[n].general = field.general_of(n)
 	_clock = minf(story.clock, field.clock())
+	_time = float(story.engine.get("t", _clock))
 	_were = story.were
 	_shells = story.shells
 	_orders = story.orders
@@ -1166,13 +1172,13 @@ func _take_over(story: Dictionary) -> String:
 	_begun = true
 	_paused = get_tree().paused
 	is_ = Is.RUNNING
-	told.emit({"m": "continued", "clock": _clock, "said": story.said, "above": story.get("above", {})})
+	told.emit({"m": "continued", "clock": time(), "said": story.said, "above": story.get("above", {})})
 	for p in _people:
 		if is_instance_valid(_people[p]) and not _people[p].dead:
 			people.come_back(p, story.people[p])
 	for message in engine.picture():
 		_pass_on(message)
-	ticked.emit(_clock)
+	ticked.emit(time())
 	return ""
 
 
@@ -1256,10 +1262,11 @@ func _process(seconds: float) -> void:
 	noticing.tick(passed)
 	people.tick(passed)
 	while passed > 0.0 and is_ == Is.RUNNING:
+		_time += minf(passed, MOST_STEP)
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
 		_hand_on()
-	ticked.emit(now)
+	ticked.emit(_time)
 
 
 # What the engine said since the last time, to the game and to the screens.

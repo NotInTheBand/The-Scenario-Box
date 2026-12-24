@@ -63,7 +63,7 @@ func setup(the_words: Dictionary) -> void:
 
 ## The values and own steps of the rest of the mission, for a script that holds only a part of it, such as one event.
 func know(mission: Dictionary, remembered := []) -> void:
-	_known_values = remembered.duplicate()
+	_known_values = remembered + ["difficulty"]
 	_known_functions = {}
 	_known_types = {}
 	for n in words.get("ready", {}).get("own_steps", {}):

@@ -34,6 +34,8 @@ var maps                         # maps.gd: new maps, what a map looks like, and
 var land                         # land.gd: what the scenario changes on its map
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
+var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
+var _level_lost := false         # it should, but this version of the game doesn't allow it
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -228,6 +230,13 @@ func _check() -> bool:
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 			_problem("This scenario has unit types of its own, and this version of Defilade has changed, so The Scenario Box can't make them. An update of the mod is needed.")
 			return false
+	_level = _s.levels.get(load_part.call("story/engine.gd").chosen_in(_s, _picked()).get("difficulty"), {})
+	_level_lost = false
+	if not _level.is_empty() and not types.missing().is_empty():
+		# The battle can still be played, only as easy or hard as usual.
+		log_line.emit("Missing in this version of the game, so the difficulty doesn't change anybody: " + ", ".join(types.missing()))
+		_level = {}
+		_level_lost = true
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
@@ -362,6 +371,8 @@ func _begin() -> void:
 	_begun = true
 	_clock = field.clock()
 	is_ = Is.RUNNING
+	if _level_lost:
+		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
 
 
 # --- Groups ------------------------------------------------------------------------------------
@@ -433,6 +444,9 @@ func _place(n: String) -> bool:
 		elif not free.is_empty():
 			_people[person] = free.pop_front()
 			people.enter(person)
+	var changes: Dictionary = _level.get("ours" if g.team == 0 else "theirs", {})
+	if not changes.is_empty():
+		types.harder(_units(n), changes)
 	g.sent = true
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()

@@ -1297,6 +1297,23 @@
     "unit_types": 60,
     "men_in_type": 12
   },
+  "difficulty": {
+    "about": "The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `\"difficulty\": \"none\"` leaves only that one, and so do players on both sides.",
+    "levels": {
+      "easy": { "menu": "Easy", "says": "Our side takes more, and the enemy shoots worse and reacts later" },
+      "normal": { "menu": "Normal", "says": "The battle as its maker built it" },
+      "hard": { "menu": "Hard", "says": "The enemy shoots better, reacts faster and holds out longer" }
+    },
+    "usual": {
+      "easy": { "ours": { "health": 130, "nerve": 130 }, "theirs": { "accuracy": 75, "reaction": 75 } },
+      "hard": { "theirs": { "accuracy": 130, "reaction": 130, "nerve": 120 } }
+    },
+    "example": { "easy": { "ours": { "health": 150 } }, "hard": { "theirs": { "accuracy": 140, "health": 120 } } },
+    "mistakes": [
+      "A value of your own can't be called `difficulty`, and no step can change it.",
+      "`\"hard\": {}` changes nobody. That is right if only groups and events differ, with `\"with\": { \"difficulty\": \"hard\" }` and `{ \"value\": \"difficulty\", \"equals\": \"hard\" }`."
+    ]
+  },
   "unit_types": {
     "about": "What an entry under `unit_types` can change about the unit it is made from. `for` says whether men, vehicles or both can have it. A `percent` is measured against the normal unit: 100 changes nothing, 200 is twice as much. What isn't written stays as in `from`.",
     "example": { "from": "rifles", "name": "Commander", "men": ["marksman"], "skill": "veteran", "health": 150 },

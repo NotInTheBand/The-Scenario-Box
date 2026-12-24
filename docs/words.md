@@ -1525,6 +1525,21 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 
+## Difficulty
+
+The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `"difficulty": "none"` leaves only that one, and so do players on both sides.
+
+| Level | Meaning | What it changes by itself |
+| --- | --- | --- |
+| `easy` | Our side takes more, and the enemy shoots worse and reacts later | `{"ours": {"health": 130, "nerve": 130}, "theirs": {"accuracy": 75, "reaction": 75}}` |
+| `normal` | The battle as its maker built it | Nothing, ever |
+| `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
+
+An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}}`
+
+- A value of your own can't be called `difficulty`, and no step can change it.
+- `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
+
 ## Short lists
 
 - **Protection of a person:** `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. A direct hit by a big blast may still kill them. `full`: Nothing hurts them.

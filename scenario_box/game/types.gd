@@ -108,6 +108,16 @@ func give(units: Array, type: Dictionary) -> void:
 			sq.set_meta(&"unit_figure", StringName(MARKS.get(type.with.mark, type.with.mark)))
 
 
+## What the difficulty changes, on top of their type and of what a person brings along. Only percentages.
+func harder(units: Array, with: Dictionary) -> void:
+	for u in field.there(units):
+		if field.is_man(u):
+			_then(u, with)
+		else:
+			u.hp *= _times(with.get("health", 100))
+			u.kit_pace *= _times(with.get("speed", 100))
+
+
 ## A person who is made from a type. `enter` turns the man into the person, with a skill and a temper of their own.
 ## That has to come after the type's skill, and before everything that counts from it.
 func give_person(man, type: Dictionary, enter: Callable) -> void:

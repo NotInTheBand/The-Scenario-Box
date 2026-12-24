@@ -7,7 +7,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d$"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -35,6 +35,7 @@ const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
 const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_COMPARED := 200000
+const ONLY_PICKED := "The player picks the difficulty before the battle, and it can't change afterwards."
 const HOW := ["radio", "near", "shout", "thought"]
 
 var r                       # the reader
@@ -390,7 +391,8 @@ func _sides_and_seats() -> void:
 		_say("error", "sides", "At most two sides can be led by \"players\".")
 	if sides.size() > 3:
 		_say("error", "sides", "There can be at most 3 sides.")
-	_choices = {}
+	_choices = {"difficulty": w.difficulty.levels}
+	_difficulty()
 	var seats := _part("seats")
 	if seats.is_empty():
 		_say("error", "seats", "There is no seat, so nobody could play.")
@@ -415,6 +417,35 @@ func _sides_and_seats() -> void:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
+
+
+## What each level changes, for our side and for theirs.
+func _difficulty() -> void:
+	if not _s.has("difficulty") or _is(_s.difficulty, "none"):
+		return
+	if not _s.difficulty is Dictionary:
+		_say("error", "difficulty", "This is \"none\", or says what a level changes, as in %s." % JSON.stringify(w.difficulty.example))
+		return
+	if _against():
+		_say("warning", "difficulty", "People lead both sides, so there is only one level and this does nothing.")
+	for level in _s.difficulty:
+		var at := "difficulty.%s" % str(level).left(60)
+		if _is(level, "normal"):
+			_say("error", at, "Normal is the battle as you made it, so nothing can be changed here.")
+			continue
+		if not _known("difficulty", level, w.difficulty.usual, "level"):
+			continue
+		var changes := _entry(_s.difficulty, level, at)
+		_unknown(at, changes, ["ours", "theirs"])
+		for whose in ["ours", "theirs"]:
+			var fields := _dict(changes, whose, "%s.%s" % [at, whose])
+			for f in fields:
+				var spot := "%s.%s.%s" % [at, whose, str(f).left(60)]
+				if not w.unit_types.fields.get(f, {}).get("type", "") == "percent":
+					var may: Array = w.unit_types.fields.keys().filter(func(x): return w.unit_types.fields[x].type == "percent")
+					_say("error", spot, "A level can only change \"%s\"." % "\", \"".join(may), _near(str(f), may))
+				else:
+					_type_field(spot, fields[f], f, {"vehicle": false})
 
 
 ## Whether people lead two sides, and so play against each other.
@@ -650,6 +681,8 @@ func _values(values: Dictionary, part: String) -> void:
 		var at := "%s.%s" % [part, n]
 		if not r.is_name(n):
 			_say("error", at, "\"%s\" isn't a name." % str(n).left(60))
+		if _is(n, "difficulty"):
+			_say("error", at, "This name is taken: \"difficulty\" is the level that the player has picked. Every scenario has it. Give yours another name.")
 		var v := _entry(values, n, at)
 		match v.get("type"):
 			"switch":
@@ -1034,7 +1067,9 @@ func _talk(at: String, t: Dictionary) -> void:
 			_yes_no(at, c.otherwise)
 			otherwise += int(c.otherwise is bool and c.otherwise)
 		for v in _dict(c, "set", at):
-			if _known("%s.choices[%d].set" % [at, i], v, _all_values(), "value"):
+			if _is(v, "difficulty"):
+				_say("error", at, ONLY_PICKED)
+			elif _known("%s.choices[%d].set" % [at, i], v, _all_values(), "value"):
 				_fits(at, v, c["set"][v])
 				_seen["set:" + v] = at
 	if otherwise != 1:
@@ -1424,7 +1459,9 @@ func _step(at: String, step) -> void:
 		_seen_by_both(at, step, "to")
 	if word == "end" and value is String:
 		_whose_ending(at, step, value)
-	if word in ["set", "add"] and value is String and _all_values().has(value):
+	if word in ["set", "add"] and _is(value, "difficulty"):
+		_say("error", at, ONLY_PICKED)
+	elif word in ["set", "add"] and value is String and _all_values().has(value):
 		if word == "set" and step.has("to"):
 			_fits(at, value, step.to)
 		elif word == "add" and not _is(_entry(_all_values(), value).get("type"), "number"):
@@ -2126,7 +2163,7 @@ func _once(at: String, text: String) -> void:
 
 
 func _all_values() -> Dictionary:
-	return _both_of(_part("values"), _remember)
+	return _both_of(_part("values"), _remember).merged({"difficulty": r.difficulty_value()}, true)
 
 
 func _both_of(a: Dictionary, b: Dictionary) -> Dictionary:

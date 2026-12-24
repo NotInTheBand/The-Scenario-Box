@@ -34,6 +34,7 @@ var box_version := ""
 var role := ""                        # "", host, guest
 var pack := ""                        # folder of the scenario on this computer, "" until it is here
 var scenario := ""
+var level := "normal"                 # the difficulty, which the host picks
 var running := false                  # this computer is in the match, or on its way
 
 var _reader
@@ -112,7 +113,7 @@ func _marks() -> Dictionary:
 		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": level, "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
 
 ## lobby.entered leads here.
@@ -548,6 +549,19 @@ func cast_do(d: Dictionary) -> String:
 
 
 ## The host: whether only they give out roles.
+## The host: how difficult the match will be.
+func set_level(to: String) -> void:
+	if role == "host" and not running and to in _levels():
+		level = to
+		lobby.set_mark("sbx_level", level)
+		_next = 0.0
+
+
+## The levels of the scenario in this lobby. Empty if it has only one, or isn't here yet.
+func _levels() -> Array:
+	return _reader.levels(_reader.scenarios[scenario]).keys() if _reader != null and _reader.scenarios.has(scenario) else []
+
+
 func pick_by_host(yes: bool) -> void:
 	if role == "host" and not running:
 		cast.by_host = yes
@@ -603,7 +617,7 @@ func start() -> String:
 		return why
 	running = true
 	notes.begin_host()
-	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen()})
+	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level})})
 	return ""
 
 
@@ -696,6 +710,9 @@ func view() -> Dictionary:
 		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": _number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
 			"full": full[r.side], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}))
 	out.by_host = cast.by_host
+	out.levels = _levels()
+	var now: String = level if role == "host" else lobby.mark("sbx_level")
+	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())
 	out.given = _given.map(_role_name)
 	if role == "guest":

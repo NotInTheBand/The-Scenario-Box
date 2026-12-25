@@ -129,7 +129,7 @@ What a map looks like without building it, as plain data in the same words: `cod
 
 ### How the flat map looks
 
-The small maps on the editor's first page (`little_map.gd`) are drawn by the same `map_view.gd`, once each and only when they come into sight.
+The small maps on the editor's first page (`little_map.gd`) are drawn by the same `map_view.gd`, once each and only when they come into sight. The same picture lies below the sketch on the Scenarios page and in the briefing (`plan.gd`), darker, and without starting places and works, which players mustn't know yet. It shows what the maker drew, and what the game made if this PC has a copy of the map. Without either, the sketch keeps its made-up height lines.
 
 Three looks, chosen below the map (`land_look.gd`). **Defilade's map**, the first one, draws the land as the small maps in the game do: the ground of the season with height lines, dark roads, solid woods and rivers, hatched high ground, pale plots with dark houses, a triangle for each starting place. Everything is drawn anew from the entries and the survey, so it is sharp at every zoom and shows a change at once. The season comes from the first letter of the map's code. The height lines come from `relief`; without it, as on land made in the World Editor, the ground is plain. They are only the shading of the game's own map: nothing in a battle stands higher there. **Drawing** is a drawing on paper, with a disc for every town (`game_look` in `symbols.gd` tells the two apart).
 

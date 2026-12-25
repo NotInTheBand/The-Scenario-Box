@@ -106,6 +106,32 @@ func test_everything_lands_on_the_map() -> void:
 	check(missed <= 1, "hardly a spot without good ground, but there are %d" % missed)
 
 
+func test_nobody_lands_in_a_lake() -> void:
+	var wet := 0
+	for i in MAPS:
+		var survey := _survey(i)
+		var half: float = data.half_of({}, survey)
+		# Lakes all over the map, drawn by the maker: the map itself was made without them.
+		var lakes := {}
+		for k in 9:
+			var at := Vector2(k % 3 - 1, k / 3 - 1) * half * 0.55
+			lakes["lake_%d" % k] = {"kind": "marsh" if k % 2 else "lake", "points": [[at.x, at.y], [at.x + 60.0, at.y + 30.0]], "width": 110.0}
+		for file in starters:
+			var scenario: Dictionary = starters[file].duplicate(true)
+			var map: Dictionary = scenario.get("map", {}) if scenario.get("map") is Dictionary else {}
+			map["country"] = {"lakes": lakes}
+			scenario["map"] = map
+			var result := _fit(scenario, survey)
+			check(not result.get("entries", {}).is_empty(), "%s finds a place on map %d with lakes" % [file, i])
+			for id in result.get("entries", {}):
+				var e: Dictionary = result.entries[id]
+				if id.begins_with("groups.") and not result.missed.has(id):
+					for lake in lakes.values():
+						if data.distance_to("country.lakes", lake, data.point(e.at)) <= 0.0:
+							wet += 1
+	check(wet == 0, "nobody stands in a lake, but %d do" % wet)
+
+
 func test_same_map_same_place_and_nothing_changed() -> void:
 	for file in starters:
 		var scenario: Dictionary = starters[file].duplicate(true)

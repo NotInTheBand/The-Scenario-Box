@@ -355,6 +355,7 @@
   "map.foot.grid_tip": "Neue Punkte liegen auf vollen 5 Metern. Mit Alt ist es umgekehrt.",
   "map.foot.fit": "Ganze Karte zeigen",
   "map.foot.overview": "Übersicht",
+  "map.foot.overview_back": "Strg+K, dann „Übersicht“, holt sie zurück.",
   "map.foot.overview_tip": "Die ganze Karte in klein. Klick oder zieh darauf, um hinzufliegen.",
   "map.foot.on_foot": "Zu Fuß",
   "map.foot.on_foot_tip": "Stellt dich auf den Boden, an die Maus oder an das Gewählte, und zeigt, was ein Soldat dort sieht. Gehen mit W A S D. Q kniet und legt sich hin, E steht auf. Die Taste B tut dasselbe.",

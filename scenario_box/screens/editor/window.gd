@@ -476,18 +476,23 @@ func _make_middle() -> Control:
 	small.symbols = symbols
 	small.map_data = desk.map_data
 	small.things = desk.things
-	_overview.setup(look, symbols, small, field_view.where)
+	_overview.setup(look, symbols, small, func() -> Dictionary: return field_view.where() if is_in_3d() else {"seen": view.seen().intersection(view.whole())})
 	small.left_out = desk.hidden
 	small.houses = view.houses
 	ground.small = small
 	_overview.visible = false
-	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
+	_overview.go.connect(func(p: Vector2) -> void:
+		if is_in_3d():
+			said.emit({"m": "go", "at": _pair(p), "as_high": true})
+		else:
+			view.go_to(p))
+	_overview.closed.connect(func() -> void:
+		show_overview(false)
+		toast(_say("foot.overview_back")))
 	stage.add_child(_overview)
 	stage.resized.connect(func() -> void:
 		_fit_foot.call_deferred()
-		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
-		_overview.size = Vector2(wide, wide)
-		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
+		_place_overview()
 		if _overview_wish == null:
 			_with_overview.set_pressed_no_signal(stage.size.x >= 800.0 and stage.size.y >= 450.0)
 			_show_field.call_deferred())
@@ -927,6 +932,8 @@ func _process(seconds: float) -> void:
 	# Asked for, not waited for: a key that is let go while another window is in front never says so.
 	if _before != null and not Input.is_key_pressed(KEY_O) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		show_before(false)
+	if not is_in_3d() and not hand.busy() and _overview.visible != (_with_overview.button_pressed and desk.edits != null and _is_close()):
+		_place_overview()
 	if in_field():
 		desk.pointer_inside = get_viewport().gui_get_hovered_control() == null       # over our own panels nothing is placed
 	if _again.visible:
@@ -936,7 +943,8 @@ func _process(seconds: float) -> void:
 		_things_dirty = false
 		_mark_chosen()
 		view.refresh()
-		_overview.refresh()
+		if is_in_3d() or not hand.busy():
+			_overview.refresh()
 		if not hand.busy() and not _is_pressing():
 			_fill_mission()
 			_fill_layers()
@@ -949,6 +957,7 @@ func _process(seconds: float) -> void:
 		_fill_helper()
 	elif _list_late and not hand.busy() and not _is_pressing():
 		_list_late = false
+		_overview.refresh()
 		_fill_mission()
 		_fill_layers()
 		_fill_list()
@@ -3457,6 +3466,7 @@ func _take_survey(survey: Dictionary) -> void:
 	view.stale = false
 	desk.forget()
 	_ask_picture()
+	_place_overview()
 	refresh_all()
 	if before <= 0.0 and view.half > 0.0:
 		view.fit(view.whole(), 24.0)
@@ -3714,14 +3724,33 @@ func _show_field() -> void:
 	_on_foot.visible = is_in_3d()
 	_fit_foot()
 	_again.visible = _again.visible and mode == "walking"
-	_overview.map.survey = view.survey
-	_overview.map.half = view.half
-	_overview.map.work = desk.work
-	_overview.visible = is_in_3d() and _with_overview.button_pressed and desk.edits != null
-	_overview.refresh()
+	_place_overview()
 	field_view.chosen = view.chosen
 	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
+
+
+# On the flat map it is only there while less than a third of the map is in the picture.
+func _place_overview() -> void:
+	_overview.map.survey = view.survey
+	_overview.map.half = view.half
+	_overview.map.work = desk.work
+	var stage: Vector2 = view.get_parent().size
+	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (1.0 if is_in_3d() else 0.7)
+	_overview.size = Vector2(wide, wide)
+	_overview.position = Vector2(stage.x - wide - 12.0, 12.0)
+	_overview.visible = _with_overview.button_pressed and desk.edits != null and (is_in_3d() or _is_close())
+	_overview.refresh()
+
+
+func _is_close() -> bool:
+	return (mode == "map" or flat) and view.half > 0.0 and view.seen().intersection(view.whole()).get_area() < view.whole().get_area() * 0.3
+
+
+func show_overview(on: bool) -> void:
+	_overview_wish = on
+	_with_overview.set_pressed_no_signal(on)
+	_show_field()
 
 
 # In a small window, or with longer words, what is needed least makes room. Otherwise the row would push "Play it" out of the window.

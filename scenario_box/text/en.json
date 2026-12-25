@@ -351,6 +351,8 @@
   "map.foot.fit": "Show the whole map",
   "map.foot.overview": "Overview",
   "map.foot.overview_tip": "The whole map, small. Click or pull on it to fly there.",
+  "map.foot.on_foot": "On foot",
+  "map.foot.on_foot_tip": "Stands on the ground where the mouse is, or at what is chosen, and looks with a soldier's eyes. Walk with W A S D. Q kneels and lies down, E gets up. The B key does the same.",
   "map.foot.like_game": "As in battle",
   "map.foot.like_game_tip": "Looks at the ground the way players will. The Home key does the same.",
   "map.foot.panels": "Panels",

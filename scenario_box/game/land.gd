@@ -888,6 +888,25 @@ func ground_at(p: Vector2) -> float:
 	return field.script("world/terraces.gd").y_at(_in_3d(p))
 
 
+## What a man stands on there: the ground, or the floor of a trench.
+func floor_at(p: Vector2) -> float:
+	var trench = field.game().get("trench")
+	var deep := 0.0
+	if is_instance_valid(trench) and trench.has_method("floor_y"):
+		deep = minf(trench.floor_y(_in_3d(p)), 0.0)
+	return ground_at(p) + deep
+
+
+## The floor of the trench beside this point. A trench isn't dug exactly along the line that was drawn.
+func into_trench(p: Vector2) -> Vector2:
+	for far in [0.0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.6]:
+		for i in 12 if far > 0.0 else 1:
+			var there: Vector2 = p + Vector2.from_angle(TAU * i / 12.0) * far
+			if floor_at(there) < ground_at(there) - 0.5:
+				return there
+	return p
+
+
 ## Where a ray meets the ground, or INF.
 func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
 	var hill: Vector3 = field.script("world/terraces.gd").ray_ground(from, way)

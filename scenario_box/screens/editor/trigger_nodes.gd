@@ -34,6 +34,7 @@ var _held := {}                    # what the mouse holds: {"kind": "pan"|"card"
 var _pointer := Vector2.ZERO
 var _told := ""
 var _too_many := false             # the trigger has more steps than are drawn
+var _of: RefCounted              # the mission they belong to
 var _cameras := {}                 # where the maker looked in each trigger
 
 
@@ -87,6 +88,12 @@ func fill() -> void:
 	if size.x < 10.0:
 		fill.call_deferred()
 		return
+	# Another mission has triggers with the same names, but not in the same places.
+	if _of != sheet.window.desk.edits:
+		_of = sheet.window.desk.edits
+		_cameras = {}
+		_closed = {}
+		_shown = "-"
 	var fresh: bool = _shown != sheet.id
 	if fresh and _shown != "-":
 		_cameras[_shown] = [pan, zoom]

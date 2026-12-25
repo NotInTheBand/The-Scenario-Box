@@ -47,6 +47,7 @@ var _carried := {}               # ids of buildings that were only moved: shown 
 var _rest := 0.0
 var _building := false
 
+var _theirs := Vector3.ZERO      # how the game's own camera stood
 var _look := {}                  # what the right button holds
 var _mouse := Vector2.ZERO
 
@@ -74,6 +75,15 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new())
+	var surface_script = load_part.call("game/surface.gd")
+	var country_script = load_part.call("game/country.gd")
+	if "surface" in land and surface_script is GDScript and country_script is GDScript:          # the World Editor's land has none
+		land.surface = surface_script.new()
+		land.surface.field = _field
+		land.surface.map_data = map_data
+		land.surface.height = land.ground_at
+		land.surface.country = country_script.new()
+		land.surface.country.setup(_field.script)
 	return true
 
 
@@ -115,6 +125,12 @@ func hear(message: Dictionary) -> void:
 					_eye.go(map_data.point(message.at))
 				else:
 					_eye.look(map_data.point(message.at))
+		"lens":
+			if is_ == Is.OPEN:
+				if _theirs.x < deg_to_rad(-15.0):
+					_eye.like_the_game(message.get("game") == true, _theirs.y, _theirs.x)
+				else:
+					_eye.like_the_game(message.get("game") == true)
 		"show":
 			if message.get("ids") is Array:
 				_changed(message.ids)
@@ -133,7 +149,7 @@ func _show_flat(message: Dictionary) -> void:
 		_above.end()
 		var tall := float(message.get("tall", 40.0))
 		_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim(), NAN,
-			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0))
+			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0 / _eye.lens()))
 	if _troops != null:
 		_troops.visible = true
 	if land.has_method("follow_anew"):
@@ -224,6 +240,7 @@ static func _sides(scenario: Dictionary) -> Dictionary:
 
 func _open_eyes(message: Dictionary) -> void:
 	var g: Node = _field.game()
+	_theirs = g.camera.global_rotation
 	_eye = _eye_script.new()
 	_eye.half = g.arena.half
 	_eye.ground = land.ground_at
@@ -255,7 +272,7 @@ func _leave() -> void:
 	_run += 1
 	_let_go_of_camera()
 	_above.end()
-	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance()), "tilt": _eye.leans()}
+	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance() * _eye.lens()), "tilt": _eye.leans()}
 	_put_back()
 	_field.leave()
 	await _wait_for_menu()
@@ -325,6 +342,8 @@ func _put_back() -> void:
 	_above.end()
 	_aside.end()
 	land.see_as_before()
+	if land.get("surface") != null:
+		land.surface.let_go()
 	land.give_back()
 
 
@@ -360,8 +379,10 @@ func _process(seconds: float) -> void:
 	if not _types():
 		_eye.hold_keys(seconds)
 	var aim: Vector2 = _eye.aim()
-	land.follow(aim, clampf(_eye.position.distance_to(Vector3(aim.x, land.ground_at(aim), aim.y)), 20.0, 120.0))
+	land.follow(aim, clampf(_eye.position.distance_to(Vector3(aim.x, land.ground_at(aim), aim.y)) * _eye.lens(), 20.0, 120.0))
 	land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
+	if land.get("surface") != null:
+		land.surface.tick(seconds)
 	_aside.keep(seconds)
 	if _troops != null:
 		_troops.show_groups(edits.scenario, seconds)

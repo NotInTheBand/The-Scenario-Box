@@ -93,12 +93,21 @@ func land_built(land_: Callable) -> void:
 	_plan.map_data = map_data
 	_plan.ground = _land.ground_at
 	camera.get_parent().add_child(_plan)
-	_plan.built(land.call())
+	var things: Array = land.call()
+	if _land.get("surface") != null:
+		_land.surface.begin(things)
+	_plan.built(things)
 
 
 func land_changed() -> void:
 	if is_instance_valid(_plan):
-		_plan.show_land(land.call())
+		var things: Array = land.call()
+		_plan.show_land(things, _land.surface.show(things) if _land.get("surface") != null else [])
+
+
+## Whether the ground itself shows everything that is drawn, so that no see-through shape is left.
+func ground_shows_all() -> bool:
+	return is_instance_valid(_plan) and _plan.is_empty()
 
 
 ## Where the camera is and what it looks at, for the small map.

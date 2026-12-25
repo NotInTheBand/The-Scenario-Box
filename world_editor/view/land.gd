@@ -105,6 +105,17 @@ func _take_houses(all: Variant) -> void:
 	scenery.without(spots)
 
 
+## As in game/land.gd: which things aren't what this map says any more, or are missing.
+func unlike(map: Dictionary) -> Array:
+	var now := {}
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				now[layer + "." + str(n)] = map[layer][n]
+	return _entries.keys().filter(func(id: String) -> bool: return not now.get(id) is Dictionary) \
+			+ now.keys().filter(func(id: String) -> bool: return now[id] is Dictionary and _entries.get(id) != now[id])
+
+
 ## As in game/land.gd. Here building anew costs nothing.
 func carry(id: String, entry: Variant) -> String:
 	if not id.begins_with("buildings.") or not entry is Dictionary or not _parts.has(id):

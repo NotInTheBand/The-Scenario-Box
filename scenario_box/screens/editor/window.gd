@@ -184,6 +184,7 @@ var _left_side: Control
 var _dry_note: Control
 var _layers: VBoxContainer
 var _layer_rows := {}
+var _folded_groups := {}         # headings of the rows whose rows are out of the way
 var _list: VBoxContainer
 var _list_kind := "things"
 var _find: LineEdit
@@ -1504,11 +1505,38 @@ func _fill_layers() -> void:
 	if desk.edits == null:
 		return
 	for group in GROUPS[desk.work]:
-		var title: HBoxContainer = look.row(0)
-		title.add_child(parts.padded(look.heading(_say(group[0])), 8, 8, 8, 4))
-		_layers.add_child(title)
+		# The guided first mission points at rows, so all of them are there meanwhile.
+		var folded: bool = _folded_groups.has(group[0]) and not guided.on
+		_layers.add_child(_group_heading(group[0], folded))
 		for which in group[1]:
-			_layers.add_child(_layer_row(which))
+			if not folded or which == desk.layer:
+				_layers.add_child(_layer_row(which))
+
+
+# A click folds its rows away, for more room in the list below. The row at work stays.
+func _group_heading(group: String, folded: bool) -> Control:
+	var made := Button.new()
+	made.focus_mode = Control.FOCUS_NONE
+	made.tooltip_text = _say("layers.unfold" if folded else "layers.fold")
+	for state in ["normal", "hover", "pressed"]:
+		made.add_theme_stylebox_override(state, look.box(Color(1, 1, 1, 0.0 if state == "normal" else 0.05), 8, 2))
+	var inside: HBoxContainer = look.row(0)
+	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 8
+	inside.offset_right = -4
+	made.add_child(inside)
+	var title: Label = look.heading(_say(group))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inside.add_child(title)
+	made.custom_minimum_size.y = title.get_minimum_size().y + 12.0
+	var press := func() -> void:
+		if not _folded_groups.erase(group):
+			_folded_groups[group] = true
+		_fill_layers.call_deferred()
+	inside.add_child(_small("right" if folded else "down", false, press, _say("layers.unfold" if folded else "layers.fold")))
+	made.pressed.connect(press)
+	return made
 
 
 func _layer_row(which: String) -> Control:
@@ -2395,22 +2423,39 @@ func remove_chosen() -> void:
 # The player's own pieces first, then those that come with the Box.
 func _fill_pieces() -> void:
 	var own: Array = desk.pieces.list(pieces_folder)
-	if own.is_empty():
-		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 6))
 	_fill_piece_rows(own)
+	var ready := _ready_pieces()
 	_list.add_child(parts.padded(look.heading(_say("pieces.ready"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one.get("land", false)))
+	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return one.get("land", false)))
+	if own.is_empty():
+		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 12))
+
+
+func _ready_pieces() -> Array:
 	var ready: Array = desk.pieces.list(home.path_join("pieces"))
-	var land := []
 	for one in ready:
 		var key: String = "map.piece." + one.file.get_file().get_basename()
 		if look.words.has(key):
 			one.name = look.say(key)
 			one.about = look.say(key + ".about")
-		if one.get("land", false):
-			land.append(one)
-	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one in land))
-	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
-	_fill_piece_rows(land)
+	return ready
+
+
+## Every piece that can be placed: the player's own, then those that come with the Box.
+func all_pieces() -> Array:
+	return (desk.pieces.list(pieces_folder) + _ready_pieces()).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+
+
+## Takes the piece in this file into the hand, so that the next click places it.
+func hold_piece(file: String) -> void:
+	var read: Dictionary = desk.pieces.read(file)
+	if not read.get("piece") is Dictionary or read.piece.is_empty():
+		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
+		return
+	hand.hold_copy(read.piece)
+	_show_hint()
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -3400,6 +3445,7 @@ func save_piece() -> void:
 
 func _open_menu(at: Vector2, p: Vector2) -> void:
 	_close_menu()
+	_toast_left = minf(_toast_left, 0.2)      # it would lie on the menu
 	_menu = parts.sheet("all")
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
@@ -3430,6 +3476,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			if other and mission.part_of(there) == "groups":
 				_offer_seats(add, there)
 			_offer_orders(add, p)
+		# A player's group takes no orders here, so a click beside it is about the ground.
+		if there == "" and any and not desk.is_outside(p) and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups" and mission.leader(mission.entry(id)) == "player"):
+			any = false
 		if other:
 			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
 			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))
@@ -3467,7 +3516,6 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.pin", "P", link.pin.bind(p))
 	if desk.work == "map":
 		add.call("menu.paste", "Ctrl+V", paste)
-	add.call("menu.measure", "N", measure.bind(p))
 	if not any:
 		if not desk.is_outside(p):
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
@@ -3476,6 +3524,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.place_here", "", func() -> void:
 			desk.choose([])
 			_open_menu(at, p))
+	add.call("menu.measure", "N", measure.bind(p))
 	var here: Array = desk.things_here(p, 9.0 / hand.view.zoom).filter(func(id: String) -> bool: return not id in desk.chosen)
 	if not here.is_empty():
 		var over: Label = look.heading(_say("menu.here"))

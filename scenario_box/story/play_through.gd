@@ -23,6 +23,7 @@ var _still := 0.0           # since when nothing new has happened
 var _leads_to := {}         # goal -> the events that finish it
 var _starts := {}           # goal -> the events that start it
 var _sets := {}             # switch or counter -> the events that change it
+var _topples := {}          # place -> the events that bring its buildings down
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
 
@@ -99,6 +100,8 @@ func _look_through(event: String, steps: Variant) -> void:
 		for word in ["set", "add"]:
 			if steps.get(word) is String:
 				_note(_sets, steps[word], event)
+		if steps.get("collapse") is String:
+			_note(_topples, steps.collapse, event)
 		if steps.get("fail") is String:
 			_hurts[event] = true
 		if steps.has("end"):
@@ -194,6 +197,12 @@ func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
 			return _unless_done({pair[1]: c[pair[0]]}) if _is_there(group) and not _is_ours(group) else {}
 	if c.has("notices"):
 		return _first(_under(c.notices).filter(_is_there).map(func(who: String) -> Callable: return _notice.bind(who, c.get("what", c.get("who", "")))))
+	if c.has("ruined"):
+		# By the mission's own charge if it has one, and otherwise by the guns of whoever gets there.
+		if _topples.has(c.ruined):
+			return _first(_topples[c.ruined].map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
+		var out := _bring([], c.ruined, side, true, false)
+		return out if not out.is_empty() else _unless_done({"ruin": c.ruined}) if _anybody_at(c.ruined) else {}
 	for pair in [["shot_at", "shoot_at"], ["low_ammo", "run_low"]]:
 		if c.has(pair[0]):
 			for who in _under(c[pair[0]]):
@@ -231,6 +240,10 @@ func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool) -
 			if not out.is_empty():
 				return out
 	return {}
+
+
+func _anybody_at(place: Variant) -> bool:
+	return _run.groups.keys().any(func(n: String) -> bool: return _is_ours(n) and _run.inside(n, place) > 0)
 
 
 func _goes_to(n: String, to: String) -> bool:

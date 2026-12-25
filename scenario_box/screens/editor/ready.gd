@@ -367,10 +367,12 @@ func _make_rescue() -> void:
 		{"owner": group, "to": "player", "seat": mission.first_seat(side)}, {"finish": free}, {"start": bring}])
 
 
-# The button is there while they are in the place. The goal is reached once it has gone up.
+# The button is there while they are in the place. The goal is reached once the buildings there are down, whoever did it, and
+# where none stand once it has gone up.
 func _make_charge() -> void:
 	var what := {"what": mission.title("places." + values.place)}
 	var side: String = values.who if values.who in desk.symbols.sides else mission.side_of("groups." + str(values.who))
+	var falls: bool = desk.has_building("places." + values.place)
 	var goal := {"do": "story", "text": say("charge.goal", what)}
 	if mission.led_by_players().size() > 1:
 		goal["side"] = side
@@ -380,7 +382,9 @@ func _make_charge() -> void:
 		return
 	_trigger(goal.text, {"all": [{"enters": values.place, "who": values.who}, {"called": say("charge.call", what)}]}, [
 		{"countdown": left, "for": values.time}, {"show": left, "text": say("charge.left"), "like": "time"}, {"wait_until": {"ran_out": left}},
-		{"hide": left}, {"explode": values.place, "size": "large"}, {"finish": made}])
+		{"hide": left}, {"explode": values.place, "size": "large"}, {"collapse": values.place} if falls else {"finish": made}])
+	if falls:
+		_trigger(say("charge.down", what), {"ruined": values.place}, [{"finish": made}])
 
 
 func _make_all_gone() -> void:

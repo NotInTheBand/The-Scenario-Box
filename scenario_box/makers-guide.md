@@ -52,7 +52,7 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
-The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. Those height lines are only shading, soldiers there stand on flat ground. Hills that you draw yourself are real, and have lines and shade of their own. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
+The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is a plateau, triangles are starting places. Those height lines are only shading, soldiers there stand on flat ground. Hills that you draw yourself are real, and have lines and shade of their own. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
 
 **Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
@@ -61,7 +61,7 @@ The map looks as Defilade's own maps do: thin grey lines are its height lines, h
 
 You don't have to change the map at all. Most good missions use it as it is.
 
-The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, lakes, fords, woods, fields, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, lakes, fords, woods, fields, plateaus and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
@@ -69,7 +69,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - A river can get wider or narrower on its way: choose it and set its width at its end. The arrows on it show which end that is.
 - Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right.
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
-- High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
+- A plateau is something else: high ground with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
@@ -85,6 +85,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
 - To change all things of one kind, choose one and press Ctrl+Shift+A, or right click it: every tree or every wreck is chosen then, and the panel on the right changes all of them at once. Ctrl+L puts what is chosen on a straight line with even gaps.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard, but also land: a ridge with a pass, a valley, a pond with a marsh, farmland and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
+- A click on a heading on the left, such as The land, folds its rows away, so that the list below has more room. Ctrl+K finds every tool, unit and piece by name, wherever you are.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Hills, fields, roads and trees change at once. Inside a town a road goes over into the town's own streets, so its line is faint there. While the row Hills is chosen, height lines lie on the slopes, one for every 2 metres. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
 - Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. While you work on hills there, height lines show how high they are. Tab again leads back to 3D at the same spot.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
@@ -169,7 +170,9 @@ The quick way: choose a group, a person or an area on the map, press T, choose w
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
 
-For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
+A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
+
+For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
 To free a whole group, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home.
 

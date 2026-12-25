@@ -692,6 +692,11 @@ func kind_name(which: String, kind: String) -> String:
 	return called("kind." + (kind if kind != "" and map_data.kinds(which).has(kind) else which), str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which))))
 
 
+## What else makers may type when they look for this kind in a list.
+func other_words(which: String, kind: String) -> String:
+	return str(look.words.get("map.also.%s%s" % [which.trim_prefix("country."), "." + kind if kind != "" else ""], ""))
+
+
 ## A name out of the list of words, in the maker's language if somebody has translated it.
 func called(key: String, otherwise: String) -> String:
 	return say(key) if look.words.has("map." + key) else otherwise
@@ -776,6 +781,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 
 var _ground_known := false       # `street.check` has looked at the map as it is now
 const MOST_IN_HAND := 60
+const AROUND_ONE := 25.0          # metres, an area no larger than this belongs to the building in it
 var _ground_without := []        # [ids, step]: `street.check` has looked at the map without these
 var ground_says := Callable()    # called with (layer, entry), gives why the standing map has no room for it. "" on the flat map
 var _planned := []               # [what was asked, the answer]
@@ -835,6 +841,12 @@ func trouble_with(which: String, new: Dictionary) -> String:
 		return ""
 	_know_ground()
 	return street.check.trouble(which, new)
+
+
+## Whether something stands in this area that can come down.
+func has_building(area: String) -> bool:
+	_know_ground()
+	return entry(area) is Dictionary and street.check.has_building(entry(area))
 
 
 ## What the tool would build along this line, or in the area between its first and last point.
@@ -1104,6 +1116,26 @@ func towns_without_area(middle: Vector2) -> Array:
 func area_on_town(id: String) -> String:
 	var town: Dictionary = entry(id)
 	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
+
+
+## The building at `p`, one of the maker's own or of the map, or {}.
+func building_at(p: Vector2) -> Dictionary:
+	for id in ids("buildings"):
+		if map_data.is_point(entry(id).get("at")) and map_data.footprint(entry(id)).grow(1.0).has_point(p):
+			return entry(id)
+	return house_at(p)
+
+
+## An area just around this building, the one that is there or a new one. Gives its id, "" with `edits.why` when there is no more room.
+func area_on_building(building: Dictionary) -> String:
+	var box: Rect2 = map_data.footprint(building)
+	for id in mission.ids("areas"):
+		if map_data.is_point(entry(id).get("at")) and map_data.width_of("places", entry(id)) <= AROUND_ONE * 2.0 and box.has_point(map_data.point(entry(id).at)):
+			return id
+	var kind: String = kind_name("buildings", str(building.get("kind", "house")))
+	var town := town_at(box.get_center())
+	var called: String = kind if town == "" else say("one.in_town", {"what": kind, "town": town})
+	return mission.add("places", {"name": called, "at": [snappedf(box.get_center().x, 0.5), snappedf(box.get_center().y, 0.5)], "radius": clampi(ceili(box.size.length() * 0.5) + 1, 6, int(AROUND_ONE))}, called)
 
 
 ## The name of the town, village or farm here, or "".

@@ -195,6 +195,7 @@ func _bale(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	if not _is_free(Rect2(p - Vector2(0.7, 0.7), Vector2(1.4, 1.4))):
 		return NO_ROOM
 	var at := Vector3(p.x, height.call(p), p.y)
+	at.y = _under(p, Vector2(1.4, 1.4), height).x
 	_add(b, at, Vector3(1.4, 1.45, 1.4), {"sight": false})
 	_keep(b, entry, [at])
 	return ""
@@ -387,15 +388,17 @@ func _car(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	b.solid.append(made.box)
 	b.nodes = [made.node, made.upper].filter(is_instance_valid)
 	b.rect = made.rect
-	# The game's own cars all stand on the plain. On high ground this one goes up, with what stops bullets.
+	# The game's own cars all stand on the plain. On high ground this one goes up, with what stops bullets, and leans with a slope.
 	var y: float = height.call(p)
-	if absf(y) > 0.02:
+	var under := _under(p, size, height)
+	if absf(y) > 0.02 or under.y - under.x > 0.02:
+		var lean := _leaning(p, size, height)
 		for n: Node3D in b.nodes:
-			n.position.y += y
+			n.transform = Transform3D(lean, Vector3(p.x, y, p.y)) * Transform3D(Basis.IDENTITY, -Vector3(p.x, 0.0, p.y)) * n.transform
 		var hull: Vector3 = arena.boxes[made.box].size
 		arena.remove_box(made.box)
 		b.solid = []
-		if _add(b, Vector3(p.x, y, p.y), hull, {}) < 0:
+		if _add(b, Vector3(p.x, under.x, p.y), hull + Vector3(0.0, y - under.x, 0.0), {}) < 0:
 			take(b)
 			return "The game couldn't put this here."
 	return ""
@@ -429,11 +432,16 @@ func _wall(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 			var size := Vector2(absf(way.x), absf(way.y)) * piece + Vector2(thick, thick) * (Vector2(absf(way.y), absf(way.x)) if square else Vector2.ONE)
 			if not _is_free(Rect2(p - size * 0.5, size)):
 				continue
-			var y: float = height.call(p)
-			var id := _add(b, Vector3(p.x, y, p.y), Vector3(size.x, tall, size.y), {"rammable": true})
+			# On a slope each piece goes up with the ground, and what is solid reaches down to its lower end.
+			var ends := Vector2(height.call(p - way * piece * 0.5), height.call(p + way * piece * 0.5))
+			var y := (ends.x + ends.y) * 0.5
+			var low := minf(ends.x, ends.y)
+			var id := _add(b, Vector3(p.x, low, p.y), Vector3(size.x, tall + y - low, size.y), {"rammable": true})
 			if id < 0:
 				continue
-			var seen: MeshInstance3D = arena.add_decor(Vector3(p.x, y + tall * 0.5, p.y), Vector3(piece + (thick if stone else 0.02), tall, thick), look, Basis(Vector3.UP, -way.angle()))
+			var turned := Basis(Vector3.UP, -way.angle())
+			turned.x.y = (ends.y - ends.x) / piece
+			var seen: MeshInstance3D = arena.add_decor(Vector3(p.x, y + tall * 0.5, p.y), Vector3(piece + (thick if stone else 0.02), tall, thick), look, turned)
 			arena.attach_skin(id, seen, Vector3.ZERO)
 			b.nodes.append(seen)
 	if b.solid.is_empty():
@@ -449,7 +457,7 @@ func _crates(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	var size := Vector2(2.1, 1.1)
 	if not _is_free(Rect2(p - size * 0.5, size)):
 		return NO_ROOM
-	var at := Vector3(p.x, height.call(p), p.y)
+	var at := Vector3(p.x, _under(p, size, height).x, p.y)
 	var id := _add(b, at, Vector3(size.x, 1.15, size.y), {"rammable": true})
 	if id < 0:
 		return NO_ROOM
@@ -464,6 +472,23 @@ func _crates(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 
 
 # --- Small helpers
+
+# How low and how high the ground is under something of this size.
+static func _under(p: Vector2, size: Vector2, height: Callable) -> Vector2:
+	var out := Vector2(height.call(p), height.call(p))
+	for corner in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		var y: float = height.call(p + corner * size)
+		out = Vector2(minf(out.x, y), maxf(out.y, y))
+	return out
+
+
+# How something of this size leans on the ground there.
+static func _leaning(p: Vector2, size: Vector2, height: Callable) -> Basis:
+	var x := Vector2(size.x * 0.5, 0.0)
+	var z := Vector2(0.0, size.y * 0.5)
+	var up := Vector3((height.call(p - x) - height.call(p + x)) / size.x, 1.0, (height.call(p - z) - height.call(p + z)) / size.y).normalized()
+	return Basis(Quaternion(Vector3.UP, up))
+
 
 static func _dice(entry: Dictionary) -> RandomNumberGenerator:
 	var dice := RandomNumberGenerator.new()

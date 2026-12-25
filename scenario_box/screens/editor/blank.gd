@@ -202,8 +202,13 @@ func _foot(text: String, press: Callable) -> void:
 	_find.get_parent().get_node("Foot").add_child(parts.button(text, press))
 
 
+# Every word has to turn up somewhere, in any order: "order group" finds "Give an order" by what stands below it. `one[5]`
+# has other words for the same thing.
 func _fits(one: Array, wanted: String) -> bool:
-	return wanted == "" or str(one[1]).to_lower().contains(wanted) or one.size() > 2 and str(one[2]).to_lower().contains(wanted)
+	if wanted == "":
+		return true
+	var all := (" ".join([str(one[1]), str(one[2]) if one.size() > 2 else "", str(one[5]) if one.size() > 5 else ""])).to_lower()
+	return all.contains(wanted) or Array(wanted.split(" ", false)).all(func(word: String) -> bool: return all.contains(word))
 
 
 func _fill() -> void:
@@ -243,7 +248,13 @@ func _fill() -> void:
 
 static func _worth(one: Array, wanted: String) -> int:
 	var text := str(one[1]).to_lower()
-	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else 2))
+	# Several words: those that begin a word of the name count most, then other words for the same thing, then what is said about it.
+	if wanted.contains(" ") and one[0] != null and not text.contains(wanted):
+		var worth := 2
+		for word in wanted.split(" ", false):
+			worth += 0 if (" " + text).contains(" " + word) else (1 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + word) else 2)
+		return mini(worth, 8)
+	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else (2 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + wanted) else 3)))
 
 
 func _show_row(row: Control) -> void:
@@ -351,12 +362,26 @@ func _make_new(kind: String) -> void:
 	var then := _done
 	var called := _find.text
 	close()
+	if kind == "talk":
+		_new_talk(called, then)
+		return
 	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)
 	else:
 		then.call(mission.name_of(id))
+
+
+# A talk begins with what is said, and the first words are its name. The other lines are written under Talks.
+func _new_talk(begun: String, then: Callable) -> void:
+	window.ask_for_text(say("talk.first_line"), begun, say("ok"), func(text: String) -> void:
+		var people: Array = mission.options("person")
+		var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": people[0][0] if not people.is_empty() else null, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
+		if id == "":
+			window.toast(window.desk.edits.why)
+		else:
+			then.call(mission.name_of(id)))
 
 
 # --- Writing -------------------------------------------------------------------------------------

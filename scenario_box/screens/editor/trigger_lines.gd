@@ -65,7 +65,8 @@ func room() -> float:
 
 
 func fill() -> void:
-	if size.x < 10.0:
+	# The window can change its size while this lies behind the map, and the trigger may be gone by then.
+	if size.x < 10.0 or sheet.id != "" and sheet.mission.entry(sheet.id) == null:
 		return
 	var before := _scroll.scroll_vertical if _shown == sheet.id else 0
 	_shown = sheet.id

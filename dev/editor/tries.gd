@@ -258,6 +258,9 @@ func _bend_and_turn() -> void:
 
 
 func _houses_of_the_map() -> void:
+	print("--- houses that the map has by itself")
+	var work: String = desk.work
+	w.set_work("map")
 	await escape(2)
 	await layer("works")
 	var first: Dictionary = desk.survey.houses[3]
@@ -309,6 +312,7 @@ func _houses_of_the_map() -> void:
 	var guess: Dictionary = desk.houses.as_own(yard)
 	ok("a house in a yard is smaller than the yard, and near the street", guess.size[0] <= 13.6 and guess.size[1] <= 11.5 and guess.at[1] > 5 and desk.map_data.footprint(yard).encloses(desk.map_data.footprint(guess)))
 	await escape(2)
+	w.set_work(work)
 
 
 func _buildings_and_craters() -> void:

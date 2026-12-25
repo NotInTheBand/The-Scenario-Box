@@ -468,7 +468,13 @@ func time() -> float:
 
 
 func picture() -> Array:
-	return _engine.picture().map(_with_spot) if _engine != null else []
+	if _engine == null:
+		return []
+	var all: Array = _engine.picture().map(_with_spot)
+	var fell: Dictionary = land.fallen()
+	if not fell.is_empty():
+		all.append({"m": "ruins", "fell": JSON.stringify(fell)})     # for land.gd on the other computers, not for a screen
+	return all
 
 
 func _begin() -> void:

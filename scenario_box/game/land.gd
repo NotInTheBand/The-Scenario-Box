@@ -48,6 +48,8 @@ const NEEDS := {
 ## What only looking around needs.
 const LOOK_NEEDS := {"world/terraces.gd": ["y_at", "ray_ground"], "core/game.gd": ["camera", "look_at_ground", "set_showcase_view", "_cam_yaw"]}
 const GAME_NEEDS := ["rebuild_terrain", "rebuild_terrain_owed", "_collapse_building"]
+## What else only a match with others needs. Without it, those who join don't see changed houses.
+const MATCH_NEEDS := {"core/net_works.gd": ["of", "quiet"], "world/panel_block.gd": ["chunk_index", "cell"]}
 const VALUES := {
 	"world/front_works.gd": {"Kind": ["FIRE", "COMMS", "SAP", "PIT", "DUGOUT"]},
 	"world/building_frame.gd": {"State": ["FALLEN"]},
@@ -58,6 +60,7 @@ var map_data                     # format/map_data.gd
 var houses                       # houses.gd: takes the map's own away
 
 var _teams := {}                 # side -> team
+var _match_ = null               # whether MATCH_NEEDS are there, null until somebody asks
 var _arena                       # the ground that `_built` belongs to
 var _built := {}                 # id -> {entry, state, why} and what came of it, see the _lay_... functions
 var _followed := Vector3.INF     # where the game's camera was sent last: x, z and how wide
@@ -97,10 +100,11 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 	for layer in LAYERS:
 		if map.get(layer) is Dictionary:
 			for n in map[layer]:
-				all.append([layer + "." + n, map[layer][n]])
+				all.append([layer + "." + n, map[layer][n], all.size()])
 	if all.is_empty():
 		return []
-	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
+	# The same order on every computer, also where some of it is left out: the game knows its houses by number.
+	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b) or _turn_of(a) == _turn_of(b) and a[2] < b[2])
 	var out := []
 	var arena = _arena
 	for i in all.size():
@@ -124,6 +128,74 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 			if not _stands(arena):
 				return out
 	await settle()
+	return out
+
+
+## The part of a map that every computer in a match builds for itself, because the game sends only what men dig and what falls.
+## Always in the same order, so that a house has the same number everywhere.
+static func for_guest(map: Dictionary) -> Dictionary:
+	var out := {}
+	for layer in ["changes", "buildings"]:
+		if map.get(layer) is Dictionary:
+			out[layer] = map[layer]
+	return out
+
+
+## The buildings we put up that aren't as they were built, for somebody who joins later: id -> floors left in each section
+## of a block, or [] if it's down.
+func fallen() -> Dictionary:
+	var out := {}
+	if not _stands(_arena):
+		return out
+	for id in _built:
+		var b: Dictionary = _built[id]
+		if not id.begins_with("buildings.") or b.state != "there" or b.get("house") == null:
+			continue
+		var block = b.house.get("block")
+		if typeof(block) == TYPE_OBJECT and is_instance_valid(block):
+			var left := _floors_of(block)
+			if left != b.get("left", []):
+				out[id] = left
+		elif b.house.fallen and not b.fell:
+			out[id] = []
+	return out
+
+
+## What `fallen` said on the host's computer.
+func let_fall(all: Dictionary) -> void:
+	if not _stands(_arena):
+		return
+	var some := false
+	_open()                             # without dust and noise: it happened long ago
+	for id in all:
+		var b: Dictionary = _built.get(id, {})
+		if b.get("state") != "there" or b.get("house") == null or not all[id] is Array:
+			continue
+		var block = b.house.get("block")
+		if typeof(block) == TYPE_OBJECT and is_instance_valid(block):
+			var now := _floors_of(block)
+			for s in mini(now.size(), all[id].size()):
+				if (all[id][s] is int or all[id][s] is float) and int(all[id][s]) < now[s]:
+					block.damage.fall_now(s, maxi(0, int(all[id][s])))
+					some = true
+		elif not b.house.fallen:
+			_bring_down(b.index, 100, 1)
+			some = true
+	_close()
+	if some:
+		settle()
+
+
+# How many floors still stand in each section, from the ground up.
+func _floors_of(block) -> Array:
+	if not _knows_matches():
+		return []
+	var out := []
+	for s in block.layout.sections.size():
+		var k := 0
+		while k < block.storeys and block.cell[block.chunk_index(s, k)] != 0:
+			k += 1
+		out.append(k)
 	return out
 
 
@@ -703,6 +775,8 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	b.nodes = _new_in(arena, before)
 	b.house = arena.buildings[b.index]
 	b.fell = b.house.fallen
+	if kind == "block" and typeof(b.house.get("block")) == TYPE_OBJECT and is_instance_valid(b.house.block):
+		b.left = _floors_of(b.house.block)
 
 
 # A map has about 20,000 nodes. Looking each of them up in a list took two seconds for every house (real game, December 2026).
@@ -822,6 +896,22 @@ func _ruin(b: Dictionary, entry: Dictionary) -> void:
 func _bring_down(i: int, damage: int, seed_: int) -> void:
 	if i < 0 or damage <= 0:
 		return
+	# Every computer in a match does this for itself (for_guest), so the game mustn't tell the others once more.
+	var works = field.script("core/net_works.gd").of(field.game()) if _knows_matches() else null
+	if works != null:
+		works.quiet += 1
+	_ruin_now(i, damage, seed_)
+	if works != null:
+		works.quiet -= 1
+
+
+func _knows_matches() -> bool:
+	if _match_ == null:
+		_match_ = field.missing(MATCH_NEEDS, {}, []).is_empty()
+	return _match_
+
+
+func _ruin_now(i: int, damage: int, seed_: int) -> void:
 	var g: Node = field.game()
 	for block in g.arena.blocks:
 		if is_same(block.building, g.arena.buildings[i]):

@@ -121,7 +121,7 @@ func survey_of(map: Dictionary) -> Dictionary:
 # No "houses": the checks would believe that there are none.
 func _all_drawn(map: Dictionary, country: Dictionary) -> Dictionary:
 	var half: float = map_data.half_of(map)
-	if half <= 0.0 or not LAYERS.all(func(n: String) -> bool: return country.get(n) is Dictionary):
+	if half <= 0.0 or not LAYERS.all(func(n: String) -> bool: return n == "hills" or country.get(n) is Dictionary):
 		return {}
 	return {"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
 		"bridges": own_land.bridges(country), "problems": []}

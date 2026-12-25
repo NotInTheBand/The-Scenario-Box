@@ -39,6 +39,7 @@ var asks_later := true          # so that the window can show that it is waiting
 
 var _waiting := {}              # kind of question -> the newest one
 var _answering := false
+var _no_hills := Callable()
 var _drawn := {}                # what is to be drawn while a battle is loaded
 var _was := []                  # what is switched while a drawn map is loaded, as it was before
 var _left_out := []             # what of a drawn map is too much or too far away
@@ -54,9 +55,12 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 	maker.setup(field.script)
 	var hills = load_part.call("game/hills.gd")
 	var relief = load_part.call("format/relief.gd")
-	if hills is GDScript and relief is GDScript and _lost(hills.NEEDS, hills.PARTS).is_empty():
+	if hills is GDScript and relief is GDScript:
+		_no_hills = _lost.bind(hills.NEEDS, hills.PARTS)
+	if hills is GDScript and relief is GDScript and missing_hills().is_empty():
 		maker.hills = hills.new()
-		maker.hills.setup(field.script)
+		var woods: bool = _lost(hills.WOODS_NEED, {}).is_empty()
+		maker.hills.setup(field.script, field.game if woods else Callable())
 		maker.relief = relief
 	return true
 
@@ -69,6 +73,11 @@ func _ready() -> void:
 ## a code does without all of this.
 func missing(to_build := false) -> Array:
 	return _lost(maker.NEEDS, maker.PARTS) + (field.missing(NEEDS, {}, []) if to_build else [])
+
+
+## The same for hills. Without them the rest of a drawn map is built all the same.
+func missing_hills() -> Array:
+	return _no_hills.call() if _no_hills.is_valid() else []
 
 
 func _lost(needs: Dictionary, parts: Dictionary) -> Array:
@@ -377,6 +386,16 @@ func _look() -> void:
 
 
 ## After the map is loaded, or when it can't be. True if the drawn land is what was built.
+## Other hills on the map that stands, see `remake` in hills.gd. `survey` is what the land looks like.
+func shape(map: Dictionary, survey: Dictionary) -> String:
+	var arena = field.game().get("arena") if field.game() != null else null
+	if not is_instance_valid(arena):
+		return ""
+	if maker == null or maker.hills == null:
+		return "This version of Defilade can't have hills with smooth sides, so they are left out."
+	return "" if await maker.hills.remake(arena, map_data.relief_of(map, survey)) else maker.hills.why
+
+
 func end() -> bool:
 	var good := _drawn.is_empty()
 	_drawn = {}

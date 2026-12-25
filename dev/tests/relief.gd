@@ -10,7 +10,7 @@ var relief: GDScript = load(HOME + "format/relief.gd")
 
 func _init() -> void:
 	quit(2)
-	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_checks"]:
+	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_checks", "_told"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
@@ -130,3 +130,21 @@ func _checks() -> void:
 	_ok("a new one is complete", say.call({"a": data.fresh("country.hills", "hill", Vector2(100, 100))}).is_empty())
 	_ok("it can be asked for the height", data.relief_of({"code": "W1-A", "country": {"hills": {"a": _hill([[0, 0]])}}}).at(Vector2.ZERO) > 11.0
 		and data.relief_of({"code": "W1-A"}) == null)
+
+
+func _told() -> void:
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json")))
+	data.relief = relief
+	var house := {"at": [0, 0], "size": [10, 10], "kind": "house"}
+	var survey := {"half": 560.0, "country": {}, "houses": [house]}
+	var map := {"code": "W1-A", "country": {"hills": {"a": _hill([[0, 0]])}}}
+	_ok("a house of the map keeps its ground flat", data.relief_of(map, survey).at(Vector2.ZERO) == 0.0)
+	map.changes = {"x": {"at": [1, 1], "gone": true}}
+	_ok("and none once it is gone", data.relief_of(map, survey).at(Vector2.ZERO) > 11.0)
+	var ground = load(HOME + "edit/ground.gd").new()
+	ground.setup(data, {"map": map}, {})
+	_ok("whoever asks hears that it is a hill", "on a hill, 12 m high" in ground.around(Vector2.ZERO, 50.0)[0])
+	var seen: Dictionary = ground.line(Vector2(-200, 0), Vector2(200, 0))
+	_ok("and that nobody sees through it", not seen.clear and seen.far > 100.0 and seen.far < 205.0 and "hill" in seen.why)
+	_ok("but past it", ground.line(Vector2(-200, 200), Vector2(200, 200)).clear)

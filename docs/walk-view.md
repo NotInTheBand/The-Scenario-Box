@@ -26,7 +26,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
-| `walk` | `at`, `facing`, `away`?, `tilt`? | Build the map of `edits.scenario` and go there. How far away and how steep, as `left` gave them |
+| `walk` | `at`, `facing`, `away`?, `tilt`?, `survey` | Build the map of `edits.scenario` and go there. How far away and how steep, as `left` gave them |
 | `go` | `at`, `as_high`? | Move the camera. `as_high`: fly, and keep the distance |
 | `tool` | `layer`, `kind`, `fields` | What the next click places. An empty `layer` puts the tool down |
 | `chosen` | `ids` | These are chosen now |

@@ -42,6 +42,8 @@ var _middle_at := Vector2.INF
 var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _rest := 0.0
+var _hills_wait := false         # hills have changed. They are the one part of the land that a standing map can follow
+var _survey := {}                # what the land of this map looks like, from the window
 var _building := false
 
 var _tool := {}                  # {"layer", "kind", "fields"}, or {} for choosing
@@ -155,6 +157,8 @@ func start(message: Dictionary) -> void:
 	if why != "":
 		return _problem(why)
 	is_ = Is.LOADING
+	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
+	_hills_wait = false
 	_run += 1
 	var run := _run
 	var scenario: Dictionary = edits.scenario
@@ -366,7 +370,7 @@ func _process(seconds: float) -> void:
 	_draw()
 	if _troops != null:
 		_troops.show_groups(edits.scenario, seconds)
-	if _wait.is_empty() or _building or not _drag.is_empty():
+	if (_wait.is_empty() and not _hills_wait) or _building or not _drag.is_empty():
 		return
 	_rest -= seconds
 	if _rest <= 0.0:
@@ -377,6 +381,9 @@ func _changed(ids: Array) -> void:
 	if is_ == Is.IDLE:
 		return
 	for id in ids:
+		if id.begins_with("country.hills") and _survey.has("country") and _maps.has_method("shape"):
+			_hills_wait = true
+			_rest = REST
 		if map_data.split(id) != [] and id.get_slice(".", 0) in land.LAYERS:
 			_wait[id] = true
 			_rest = REST
@@ -386,10 +393,21 @@ func _changed(ids: Array) -> void:
 func _build() -> void:
 	_building = true
 	var run := _run
+	if _hills_wait:
+		_hills_wait = false
+		var wrong: String = await _maps.shape(edits.scenario.map, _survey)
+		if run != _run:
+			_building = false
+			return
+		if wrong != "":
+			_problem(wrong)
 	var todo := {}
 	for id in _wait:
 		todo[id] = edits.entry(id)
 	_wait.clear()
+	if todo.is_empty():
+		_building = false
+		return
 	_teams = _teams_of.call(_sides(edits.scenario))
 	var all: Array = await land.change(todo, _teams)
 	_building = false

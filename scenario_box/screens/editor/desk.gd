@@ -119,8 +119,8 @@ static func is_land(which: String) -> bool:
 
 ## Is this layer of the land drawn by hand? Otherwise it comes from the map's code.
 func is_drawn(which: String) -> bool:
-	if not is_land(which):
-		return true
+	if not is_land(which) or which == "country.hills":
+		return true         # no code makes hills
 	var country = edits.scenario.get("map", {}).get("country")
 	return country is Dictionary and country.get(which.substr(LAND.length())) is Dictionary
 
@@ -622,10 +622,6 @@ func own(which: String) -> bool:
 	if is_drawn(which) or is_mission(which):
 		return true
 	var n := which.substr(LAND.length())
-	if n == "hills":
-		# No code has any, so there is nothing to lose and nothing to tell.
-		edits.take_over(which, {"country": {n: {}}})
-		return true
 	if not code_land.has(n) and str(edits.scenario.get("map", {}).get("code", "")) != "":
 		edits.why = ""
 		tell(say("hint.land_unknown"))

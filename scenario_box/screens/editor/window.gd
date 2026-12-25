@@ -1432,7 +1432,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.is_land(which) and not _side_box.visible
+	_land_note.visible = desk.is_land(which) and which != "country.hills" and not _side_box.visible
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
@@ -2167,6 +2167,8 @@ func _name_on_map(id: String) -> String:
 	if desk.layer_of(id) == "country.starts":
 		return str(entry.get("side", "")).replace("_", " ").capitalize()
 	if desk.layer_of(id) == "country.hills":
+		if desk.chosen == [id]:
+			return ""       # its arrow says how high it is
 		# How high it really gets, because it gives way to houses and roads.
 		var high := roundi(hills.height(desk.map_data.middle_of("country.hills", entry)))
 		return "%d m" % high if high > 0 and entry.get("kind") != "hollow" else ""
@@ -3340,7 +3342,7 @@ var _look_first := -1.0
 func _walk_there() -> void:
 	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
-	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0}
+	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
 	if _looked.get("centre") == view.centre:
 		message.merge(_looked.picture, true)
 	else:

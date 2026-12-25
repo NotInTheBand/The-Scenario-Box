@@ -341,7 +341,7 @@ func add_point(id: String, i: int, p: Vector2) -> bool:
 
 func remove_point(id: String, i: int) -> bool:
 	var e = entry(id)
-	var least := 3 if e != null and e.has("outline") else 2
+	var least := 3 if e != null and e.has("outline") else int(_data.about(_data.split(id)[0], e).get("least_points", 2)) if e != null else 2
 	for key in _data.LINES:
 		if e != null and e.get(key) is Array and e[key].size() <= least:
 			return _no("It needs at least %d points. Delete the whole thing instead." % least, false)
@@ -771,7 +771,8 @@ func _movable(some: Array) -> Array:
 func _may_add(layer: String) -> bool:
 	if not layer in _data.layers() + _data.SCENARIO_LAYERS:
 		return _no("There is no layer called \"%s\"." % layer, false)
-	if _is_country(layer) and not _data.is_drawn(_map(), layer):
+	# No map code makes hills, so there is nothing to take over.
+	if _is_country(layer) and layer != "country.hills" and not _data.is_drawn(_map(), layer):
 		return _no("%s still come from the map code. Take them over first." % _data.about(layer).get("many", layer), false)
 	return true
 

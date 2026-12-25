@@ -117,6 +117,20 @@ func is_near(p: Vector2, room := 0.0) -> bool:
 	return _away[int(spot.y) * width + int(spot.x)] + inside.distance_to(p) <= room + CELL * 0.5
 
 
+## The spot between two others that stands highest in the way of whoever looks from the first to the second.
+func crest(a: Vector2, b: Vector2, eyes := 1.6) -> Vector2:
+	var n := maxi(1, ceili(a.distance_to(b) / CELL))
+	var best := -INF
+	var out := a
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		var rise := (at(p) - at(a) - eyes) * n / i
+		if rise > best:
+			best = rise
+			out = p
+	return out
+
+
 ## Whether the straight line between two spots runs into a hill. `eyes` is how high both ends are above their ground.
 func hides(a: Vector2, b: Vector2, eyes := 1.6) -> bool:
 	if width == 0:
@@ -206,13 +220,20 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	for s in survey.get("streets", []) if survey.get("streets") is Array else []:
 		if s is Dictionary:
 			_near_line(_points(s.get("points")), (clampf(s.width, 0.0, 40.0) * 0.5 if _is_number(s.get("width")) else 3.0) + AROUND.street, out)
+	var gone := []              # houses of the map that the maker took away
+	for e in own.changes.values() if own.get("changes") is Dictionary else []:
+		if e is Dictionary and e.get("gone") == true:
+			gone.append_array(Array(_points([e.get("at")])))
 	for list in [survey.get("houses"), survey.get("gardens"), own.buildings.values() if own.get("buildings") is Dictionary else null]:
 		for h in list if list is Array else []:
 			if h is Dictionary:
 				var size := _points([h.get("size")])
 				if _is_number(h.get("sections")):
 					size = PackedVector2Array([Vector2(clampf(h.sections, 1.0, 8.0) * 15.0, 12.0)])
-				_near_line(_points([h.get("at")]), (minf(size[0].length() * 0.5, 80.0) if not size.is_empty() else 8.0) + AROUND.house, out)
+				var at := _points([h.get("at")])
+				if is_same(list, survey.get("houses")) and gone.size() <= 2000 and not at.is_empty() and gone.any(func(p: Vector2) -> bool: return p.distance_to(at[0]) < 3.0):
+					continue
+				_near_line(at, (minf(size[0].length() * 0.5, 80.0) if not size.is_empty() else 8.0) + AROUND.house, out)
 	for e in own.works.values() if own.get("works") is Dictionary else []:
 		if e is Dictionary:
 			_near_line(_points(e.points if e.get("points") is Array else [e.get("at")]), AROUND.work, out)

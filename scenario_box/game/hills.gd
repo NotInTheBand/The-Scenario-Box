@@ -3,15 +3,23 @@ extends RefCounted
 ## The game asks one object how high the land is at a spot. Where hills are drawn, that object is ours: it
 ## answers for the plateaus as before and adds the hills. `raise` then builds the ground that is seen, walked on
 ## and shot at. How high it is anywhere is the work of `format/relief.gd`.
-## Nothing the game puts on a map by itself stands on a hill: it keeps off, as it does with plateaus.
+## What the game puts on a map by itself keeps off a hill, as it does with plateaus. Only woods grow over it.
 
 const NEEDS := {
 	"world/terrace_set.gd": ["terraces", "ramps", "localize", "build_raster_over", "y_at", "level_at", "ramp_at", "ramp_near", "rock_near", "face_runs",
 		"_r", "_px", "_lo", "_c", "_cpx", "_mark_coarse"],
-	"world/terraces.gd": ["cur", "on", "ground_mat", "body"],
-	"world/arena.gd": ["terraces", "ground_material", "bind_deck_fields"],
+	"world/terraces.gd": ["cur", "on", "ground_mat", "body", "rock", "adopt", "build"],
+	"world/arena.gd": ["terraces", "half", "ground_material", "bind_deck_fields"],
 }
 const PARTS := {"world/terrace_set.gd": ["Terrace", "Ramp", "CELL", "B_RAMP"]}
+
+## Without these the hills stay bare.
+const WOODS_NEED := {
+	"world/terrain_props.gd": ["_placed", "_standing"],
+	"world/arena.gd": ["growth", "boxes", "plan"],
+	"world/farm_plan.gd": ["woods", "front_point"],
+	"world/front_nature.gd:Wood": ["rect", "gap"],
+}
 
 const PIECE := 24               # squares along one side of a piece of ground
 const SINK := 0.06              # how far the edge of a hill goes into the plain, so that the two don't flicker
@@ -21,6 +29,10 @@ var middle := Vector2.ZERO      # where the middle of the map lies for us
 var spare := -1                 # the number of the plateau that is only there because the game wants one
 var is_built := false           # until then nothing asks for slopes
 var _slope
+var ground := Callable()        # () -> the arena, while woods may grow on hills
+var _growing                    # what plants them
+var _lifted := {}               # kind of plant -> how many of them stand at their height already
+var _trunks := 0
 
 
 func hill(p: Vector2) -> float:
@@ -36,6 +48,7 @@ func localize(o: Vector2) -> TerraceSet:
 	c.relief = relief
 	c.middle = middle - o
 	c.spare = spare
+	c.ground = ground
 	for key in get_meta_list():
 		c.set_meta(key, get_meta(key))
 	return c
@@ -76,11 +89,56 @@ func ramp_near(p: Vector2, pad: float) -> bool:
 
 
 func rock_near(p: Vector2, pad := 0.0) -> bool:
+	if not is_built and ground.is_valid() and hill(p) > 0.0 and _is_wood(p):
+		return super(p, pad)
 	return relief.is_near(p - middle, pad) or super(p, pad)
 
 
 func face_runs() -> Array:
 	return super().filter(func(r): return r[1] != spare)
+
+
+## True while the woods are planted, for a spot inside of one. Each plant is put down at height 0 right after this
+## question, so whatever was put down since the last one is lifted here. That needs no frame in between, and so it comes out
+## the same on every computer.
+func _is_wood(p: Vector2) -> bool:
+	var arena = ground.call()
+	if not is_instance_valid(arena) or not is_instance_valid(arena.growth) or arena.plan == null or arena.plan.farm == null:
+		return false
+	if not is_same(_growing, arena.growth):
+		_growing = arena.growth
+		_lifted = {}
+		_trunks = 0
+	lift(arena)
+	var there: Vector2 = p + arena.plan.farm.front_point(Vector2.ZERO)
+	for wood in arena.plan.farm.woods:
+		if wood.rect.has_point(there) and wood.gap(there) < 0.0:
+			return true
+	return false
+
+
+func lift(arena) -> void:
+	for kind in _growing._placed:
+		var rows: Array = _growing._placed[kind]
+		for i in range(_lifted.get(kind, 0), rows.size()):
+			var at: Transform3D = rows[i]
+			at.origin.y += hill(Vector2(at.origin.x, at.origin.z))
+			rows[i] = at
+		_lifted[kind] = rows.size()
+	for i in range(_trunks, _growing._standing.size()):
+		var tree: Dictionary = _growing._standing[i]
+		var up := hill(Vector2(tree.at.x, tree.at.z))
+		if up <= 0.0:
+			continue
+		tree.at.y += up
+		var box = arena.boxes[tree.box] if tree.box >= 0 and tree.box < arena.boxes.size() else {}
+		if box.has("center"):
+			box.center.y += up
+		if is_instance_valid(tree.get("shape")):
+			tree.shape.position.y += up
+		elif is_instance_valid(box.get("body")):
+			box.body.position.y += up
+	_trunks = _growing._standing.size()
 
 
 ## What the game gets when it asks which way up lies at a spot on a hill: a wide one.
@@ -97,10 +155,19 @@ var theirs: Callable            # path -> the game's script, as in country.gd
 var why := ""
 
 var _script: GDScript
+var _game_of := Callable()
+var _pieces := []               # the nodes of the ground that was built
 
 
-func setup(get_script_of: Callable) -> void:
+## `game_of` is () -> the game if woods can grow on hills.
+func setup(get_script_of: Callable, game_of := Callable()) -> void:
 	theirs = get_script_of
+	_game_of = game_of
+
+
+func arena():
+	var game = _game_of.call()
+	return game.get("arena") if is_instance_valid(game) else null
 
 
 ## The object with the plateaus of `plain` (null if there are none) and the hills of `relief`. `middle` is where
@@ -117,6 +184,9 @@ func with_hills(plain, relief, middle: Vector2):
 	var out = _script.new()
 	out.relief = relief
 	out.middle = middle
+	if _game_of.is_valid():
+		# Never a lambda: the game may keep this object until it closes, and one of those crashed Godot then.
+		out.ground = arena
 	if plain != null:
 		for n in ["terraces", "ramps", "passes", "ridges", "sites", "tracks", "hamlets", "shut"]:
 			out.get(n).assign(plain.get(n))
@@ -144,6 +214,7 @@ func raise(arena) -> int:
 	if where == null or not is_instance_valid(where) or land == null or not "relief" in land or land.is_built:
 		return 0
 	land.is_built = true
+	_pieces.clear()
 	var relief = land.relief
 	var paint: Material = where.ground_mat
 	if paint == null:
@@ -208,4 +279,43 @@ func _piece(where: Node3D, relief, middle: Vector2, x0: int, k0: int, paint: Mat
 	var shape := CollisionShape3D.new()
 	shape.shape = solid
 	where.body.add_child(shape)
+	_pieces.append_array([seen, shape])
+	return true
+
+
+## Other hills on a map that already stands, for the walk view. `relief` is null if there are none any more.
+## What the game put on the map stays where it is, so trees may end up inside of a new hill until the map is built again.
+## False if it can't be done, and `why` says so.
+func remake(arena, relief) -> bool:
+	var kind = theirs.call("world/terraces.gd")
+	var land = kind.cur
+	if land != null and "relief" in land:
+		if relief == null:
+			relief = land.relief.get_script().new()
+		land.relief = relief
+	elif relief == null:
+		return true
+	else:
+		land = with_hills(land, relief, Vector2.ZERO)
+		if land == null:
+			return false
+	for piece in _pieces:
+		if is_instance_valid(piece):
+			piece.free()
+	_pieces.clear()
+	land.is_built = false
+	if land != kind.cur:
+		kind.adopt(land, arena.half)
+	else:
+		land.build_raster_over(Vector2.ONE * -(arena.half + 6.0), (arena.half + 6.0) * 2.0)
+	var where = arena.get("terraces")
+	if where == null or not is_instance_valid(where):
+		where = kind.new()
+		arena.terraces = where
+		arena.add_child(where)
+		await where.build(arena)
+		if not is_instance_valid(arena):
+			return false
+	where.rock = land
+	raise(arena)
 	return true

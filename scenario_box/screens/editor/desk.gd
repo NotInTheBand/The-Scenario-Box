@@ -23,6 +23,13 @@ var look: RefCounted
 var map_data: RefCounted
 var edits: RefCounted
 var pieces: RefCounted
+## The houses the map has by itself: map_houses.gd.
+var houses: RefCounted
+var street: RefCounted           # edit/street.gd: many buildings at once
+## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
+var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false}
+## What the tool for the map's own houses does to them: "damage" or "gone".
+var to_house := "damage"
 var symbols: RefCounted
 ## What is in the mission: groups, areas, triggers and so on.
 var mission: RefCounted
@@ -84,6 +91,8 @@ static func name_of(id: String) -> String:
 
 ## The row on the left that shows it. For the map's own things that's their layer.
 func row_of(id: String) -> String:
+	if houses.is_one(id):
+		return "buildings"
 	var row: String = mission.row_of(id)
 	return row if row != "" else layer_of(id)
 
@@ -127,6 +136,8 @@ func _surveyed(which: String) -> Dictionary:
 
 
 func take_survey(now: Dictionary) -> void:
+	_ground_known = false
+	_planned = []
 	if now.get("code") != survey.get("code"):
 		code_land = {}
 	survey = now
@@ -139,6 +150,8 @@ func take_survey(now: Dictionary) -> void:
 func entry(id: String) -> Variant:
 	if mission.part_of(id) != "":
 		return mission.entry(id)
+	if houses.is_one(id):
+		return houses.entry(id)
 	var found = edits.entry(id)
 	if found == null:
 		found = _surveyed(layer_of(id)).get(name_of(id))
@@ -179,6 +192,11 @@ func things() -> Array:
 	return _things
 
 
+## The chosen houses of the map, for the ring around them. They aren't among `things`, because the land shows them already.
+func chosen_houses() -> Array:
+	return chosen.filter(houses.is_one).map(func(id: String) -> Array: return [id, houses.ROW, entry(id)]) if work == "map" else []
+
+
 ## All of the land as in `things`, also what is hidden.
 func land() -> Array:
 	var out := []
@@ -193,6 +211,9 @@ func land() -> Array:
 ## Call this after every change, before anything is drawn.
 func forget() -> void:
 	_things_known = false
+	_ground_known = false
+	_planned = []
+	houses.forget()
 	chosen = chosen.filter(func(id: String) -> bool: return entry(id) != null)
 	if spots.any(func(spot: String) -> bool: return chosen.size() != 1 or mission.at_spot(entry(chosen[0]), spot) == null):
 		spots = []
@@ -267,6 +288,8 @@ func thing_at(p: Vector2, room: float) -> String:
 				return thing[0]
 			if found == "":
 				found = thing[0]
+	if found == "" and not is_land(layer) and not hidden.has("buildings") and not locked.has("buildings"):
+		found = houses.at(p)
 	return found
 
 
@@ -316,10 +339,10 @@ func is_outside(p: Vector2) -> bool:
 
 
 func house_at(p: Vector2) -> Dictionary:
-	for house in survey.get("houses", []):
-		if map_data.footprint(house).grow(2.0).has_point(p):
-			return house
-	return {}
+	var found: String = houses.at(p)
+	if found == "":
+		found = houses.at(p, 2.0)
+	return houses.entry(found) if found != "" else {}
 
 
 # --- Choosing ------------------------------------------------------------------------------------
@@ -360,7 +383,17 @@ func choose_in(area: Rect2, before: Array) -> void:
 			continue
 		if not thing[0] in now and area.encloses(map_data.bounds_of(thing[1], thing[2])):
 			now.append(thing[0])
+	if has_houses_in_hand():
+		for id in houses.inside(area):
+			if not id in now:
+				now.append(id)
 	choose(now)
+
+
+## Whether a frame and a pull take the houses of the map along. While other things are in hand only a click does, or every
+## frame drawn around trenches in a village would take the village, too.
+func has_houses_in_hand() -> bool:
+	return work == "map" and layer in ["buildings", "changes"] and not hidden.has("buildings") and not locked.has("buildings")
 
 
 ## Of the land, a frame only takes what is of the layer in hand. Otherwise every frame would find a wood.
@@ -384,7 +417,7 @@ func chosen_locked() -> bool:
 	return chosen.any(is_locked)
 
 
-## What can be taken elsewhere. A ruin stays with its building, because that comes from the map.
+## What can be taken elsewhere. The mark on a house of the map that is gone or in ruins stays where that house was.
 func movable() -> Array:
 	return chosen.filter(func(id: String) -> bool: return layer_of(id) != "changes")
 
@@ -467,6 +500,8 @@ func title_of(id: String) -> String:
 	var found = entry(id)
 	if found is Dictionary and found.get("name") is String and found.name != "":
 		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
+	if houses.is_one(id):
+		return say("one.of_map", {"what": kind_name("buildings", str(found.get("kind", "house")))})
 	return look.plain(name_of(id).replace("_", " ").capitalize(), 60)
 
 
@@ -477,6 +512,10 @@ func tool_shape() -> String:
 		"groups": return "spot"
 		"areas": return "circle"
 		"routes": return "line"
+		"changes": return "frame"
+		"buildings":
+			if many.way != "one":
+				return "line" if many.way == "street" else "frame"
 	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
 
 
@@ -505,6 +544,78 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
 	return made
+
+
+# --- Many houses at once -------------------------------------------------------------------------
+
+var _ground_known := false       # `street.check` has looked at the map as it is now
+var _planned := []               # [what was asked, the answer]
+var _look_of := randi_range(1, 999999)
+
+
+func plans_many() -> bool:
+	return tool.layer == "buildings" and many.way != "one"
+
+
+## What the tool would build along this line, or in the area between its first and last point.
+func plan(line: PackedVector2Array) -> Array:
+	if line.size() < 2:
+		return []
+	var most: int = int(map_data.limits.get("buildings", 200)) - edits.ids("buildings").size()
+	var ask := [line, tool.kind, many.duplicate(), _look_of, most]
+	if not _planned.is_empty() and _planned[0] == ask:
+		return _planned[1]
+	if not _ground_known:
+		_ground_known = true
+		street.check.check(edits.scenario, survey)
+	var how := {"kind": tool.kind, "mixed": many.mixed, "sides": many.sides, "gap": many.gap, "seed": _look_of, "most": most}
+	var out: Array = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
+	_planned = [ask, out]
+	return out
+
+
+## All of them, as one step.
+func add_many(line: PackedVector2Array) -> void:
+	var all := plan(line)
+	if all.is_empty():
+		if has_room("buildings"):
+			edits.why = ""
+			tell(say("hint.no_ground"))
+		return
+	edits.begin(say("do.add_many", {"count": all.size()}))
+	var made := []
+	for house in all:
+		var id: String = edits.add("buildings", house)
+		if id == "":
+			tell(edits.why)
+			break
+		made.append(id)
+	edits.finish()
+	_look_of = randi_range(1, 999999)
+	choose(made)
+	if all.size() + edits.ids("buildings").size() - made.size() >= int(map_data.limits.get("buildings", 200)):
+		has_room("buildings")
+	else:
+		tell(say("hint.added_many", {"count": made.size()}))
+
+
+## The tool for the map's houses over a whole area. It takes the maker's own as well.
+func change_houses_in(area: Rect2) -> void:
+	var of_map: Array = houses.inside(area)
+	var own_ones: Array = edits.ids("buildings").filter(func(id: String) -> bool: return area.encloses(map_data.footprint(entry(id))) and not is_locked(id))
+	if of_map.is_empty() and own_ones.is_empty():
+		tell(say("hint.no_house"))
+		return
+	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": of_map.size() + own_ones.size()}))
+	var made := _change_houses(of_map, {"gone": true} if to_house == "gone" else {"damage": 100})
+	if to_house == "gone":
+		edits.remove(own_ones)
+	else:
+		for id in own_ones:
+			edits.change(id, {"damage": 100})
+	edits.finish()
+	if made.size() == of_map.size():
+		tell(say("hint.houses_gone" if to_house == "gone" else "hint.houses_ruined", {"count": of_map.size() + own_ones.size()}))
 
 
 ## Says so and gives false when a layer can't hold that much more.
@@ -576,22 +687,57 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
 
 
-func change_house(house: Dictionary) -> void:
-	for id in edits.ids("changes"):
-		if map_data.middle_of("changes", edits.entry(id)).distance_to(Vector2(house.at[0], house.at[1])) < 2.0:
-			choose([id])
+## A click with the tool that ruins houses.
+func change_house_at(p: Vector2) -> void:
+	var there: String = houses.change_at(p)
+	if there != "":
+		if to_house == "gone" and entry(there).get("gone") != true:
+			edits.change(there, {"gone": true, "damage": null})
+	else:
+		var house := house_at(p)
+		if house.is_empty():
+			tell(say("hint.no_house"))
 			return
+		there = _change_house(house, {"gone": true} if to_house == "gone" else {"damage": 100})
+	if there != "":
+		choose([there])
+
+
+func _change_house(house: Dictionary, how: Dictionary) -> String:
 	if not has_room("changes"):
-		return
-	var was := {}
-	for key in ["kind", "size", "sections", "facing", "floors"]:
-		if house.has(key):
-			was[key] = house[key]
-	var id: String = edits.add("changes", {"at": house.at.duplicate(), "damage": 100, "was": was})
+		return ""
+	var change := {"at": house.at.duplicate(), "was": houses.was(house)}
+	change.merge(how)
+	var id: String = edits.add("changes", change)
 	if id == "":
 		tell(edits.why)
-	else:
-		choose([id])
+	return id
+
+
+## The houses of the map among these are gone or in ruins from now on. Gives the ids of the marks.
+func _change_houses(some: Array, how: Dictionary) -> Array:
+	var out := []
+	for id in some:
+		var house: Variant = entry(id)
+		var made := _change_house(house, how) if house is Dictionary else ""
+		if made == "":
+			break
+		out.append(made)
+	return out
+
+
+## A house of the map can't be changed there. So the old one goes, and one of the maker's own stands in its place. "" if there
+## is no room for more.
+func _own_house(id: String) -> String:
+	var house: Dictionary = entry(id)
+	if not has_room("buildings") or not has_room("changes"):
+		return ""
+	var made: String = edits.add("buildings", houses.as_own(house))
+	if made == "":
+		tell(edits.why)
+		return ""
+	_change_house(house, {"gone": true})
+	return made
 
 
 # --- Changing ------------------------------------------------------------------------------------
@@ -627,8 +773,27 @@ func is_all_drawn() -> bool:
 
 
 func own_chosen() -> void:
+	_now_called = {}
+	var now := []
 	for id in chosen:
-		own(layer_of(id))
+		if not houses.is_one(id):
+			own(layer_of(id))
+			now.append(id)
+			continue
+		var made := _own_house(id)
+		if made != "":
+			_now_called[id] = made
+			now.append(made)
+	if not _now_called.is_empty() or now.size() < chosen.size():
+		chosen = now
+		chosen_changed.emit()
+
+var _now_called := {}
+
+
+## The id that something has since `own_chosen`: a house of the map is one of the maker's own then.
+func now_called(id: String) -> String:
+	return _now_called.get(id, id)
 
 
 ## A group that stands in a place, or beside others, gets a point of its own before it is moved. So nothing jumps.
@@ -667,13 +832,37 @@ func do(text: String, how: Callable) -> void:
 
 
 func set_fields(fields: Dictionary, only := "") -> void:
+	if fields.keys() == ["damage"] and chosen.any(houses.is_one):
+		_set_damage(fields.damage)
+		return
 	do(say("do.change"), func(all: Array) -> void:
 		for id in all:
 			if only == "" or layer_of(id) == only:
 				edits.change(id, fields))
 
 
+# Houses of the map stay what they are and only get the damage. The maker's own have it as a field.
+func _set_damage(damage: Variant) -> void:
+	if chosen_locked():
+		tell(say("hint.locked"))
+		return
+	var of_map := chosen.filter(houses.is_one)
+	var others := chosen.filter(func(id: String) -> bool: return not houses.is_one(id))
+	edits.begin(say("do.change"))
+	for id in others:
+		edits.change(id, {"damage": damage})
+	if float(damage) > 0.0:
+		others.append_array(_change_houses(of_map, {"damage": damage}))
+	else:
+		others.append_array(of_map)
+	edits.finish()
+	choose(others)
+
+
 func remove() -> void:
+	if chosen.any(houses.is_one):
+		_remove_with_houses()
+		return
 	if work == "mission":
 		if chosen_locked():
 			tell(say("hint.locked"))
@@ -681,6 +870,24 @@ func remove() -> void:
 			mission.remove(chosen)
 		return
 	do(say("do.remove", {"count": chosen.size()}), func(all: Array) -> void: edits.remove(all))
+
+
+func _remove_with_houses() -> void:
+	if chosen_locked():
+		tell(say("hint.locked"))
+		return
+	var of_map := chosen.filter(houses.is_one)
+	var others := chosen.filter(func(id: String) -> bool: return not houses.is_one(id))
+	edits.begin(say("do.remove", {"count": chosen.size()}))
+	for id in others:
+		own(layer_of(id))
+	if not others.is_empty():
+		edits.remove(others)
+	var gone := _change_houses(of_map, {"gone": true})
+	edits.finish()
+	choose([])
+	if gone.size() == of_map.size():
+		tell(say("hint.house_gone" if gone.size() == 1 else "hint.houses_gone", {"count": gone.size()}))
 
 
 func turn(degrees: float) -> void:
@@ -819,7 +1026,14 @@ func copy() -> Dictionary:
 	var map: Dictionary = edits.scenario.get("map", {}).duplicate()
 	map["country"] = code_land.duplicate()
 	map.country.merge(edits.scenario.map.country if edits.scenario.map.get("country") is Dictionary else {}, true)
-	return make_edits.call({"map": map, "sides": edits.scenario.get("sides", {})}).copy(chosen)
+	var some := chosen.duplicate()
+	if chosen.any(houses.is_one):
+		map["buildings"] = map.buildings.duplicate() if map.get("buildings") is Dictionary else {}
+		for i in some.size():
+			if houses.is_one(some[i]):
+				map.buildings[name_of(some[i])] = houses.as_own(entry(some[i]))
+				some[i] = "buildings." + name_of(some[i])
+	return make_edits.call({"map": map, "sides": edits.scenario.get("sides", {})}).copy(some)
 
 
 func sides_for_piece() -> Dictionary:

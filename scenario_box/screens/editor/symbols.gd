@@ -37,6 +37,8 @@ var game_look := true
 var season := 1
 var _trees := {}
 var _relief := {}                      # what was worked out from the last few surveys
+## A house of a survey -> the building that most likely stands on its plot.
+var own_house := Callable()
 var _shapes := {}
 var _triangles := {}             # of a filled outline: hash -> [its points, the triangles]
 var _hatch: ImageTexture
@@ -89,6 +91,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"works": _work(on, entry, line, s, alpha)
 		"buildings": _building(on, entry, put, alpha)
 		"changes": _change(on, entry, put, alpha)
+		"houses": pass              # one of the map that is chosen. It is drawn with the land
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
@@ -283,9 +286,10 @@ func _start(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: flo
 	on.draw_colored_polygon(PackedVector2Array([at + Vector2(1, -26), at + Vector2(20, -21), at + Vector2(1, -14)]), colour)
 
 
-func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, fade := 1.0) -> void:
+## `houses_`: only these of its houses, because others may be gone. All without it.
+func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, fade := 1.0, houses_: Variant = null) -> void:
 	var s := put.get_scale().x
-	var houses := _list(survey_.get("houses")).filter(func(h: Dictionary) -> bool: return is_point(h.get("at")) and seen.has_point(Vector2(h.at[0], h.at[1])))
+	var houses := _list(houses_ if houses_ is Array else survey_.get("houses")).filter(func(h: Dictionary) -> bool: return is_point(h.get("at")) and seen.has_point(Vector2(h.at[0], h.at[1])))
 	if game_look:
 		var open := Color(GROUND[season].lightened(0.4), fade)
 		for ground in _list(survey_.get("grounds")):
@@ -321,6 +325,11 @@ func roof_of(house: Dictionary) -> Rect2:
 	var plot: Rect2 = map_data.footprint(house)
 	if house.get("kind") == "block":
 		return plot
+	if own_house.is_valid():
+		var key := ["house", house.hash()]
+		if not _shapes.has(key):
+			_shapes[key] = map_data.footprint(own_house.call(house))
+		return _shapes[key]
 	var size := plot.size.min(Vector2(12, 9))
 	return Rect2(plot.get_center() - size * 0.5, size)
 
@@ -585,6 +594,11 @@ func stood(entry: Dictionary) -> Dictionary:
 func _change(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) -> void:
 	var box: Rect2 = put * map_data.footprint(stood(entry))
 	box = box.grow(maxf(0.0, 4.0 - minf(box.size.x, box.size.y) * 0.5))
+	if entry.get("gone") is bool and entry.gone:
+		on.draw_rect(box.grow(1.0), Color(paper(), alpha))
+		var round_it := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
+		_dashes(on, round_it, Color(INK, 0.55 * alpha), 1.3, 5.0, 4.0)
+		return
 	var damage := _number(entry.get("damage"), 100.0)
 	on.draw_rect(box, Color(paper().darkened(0.12), alpha))
 	_rubble(on, box, maxf(damage, 30.0), Color(RED, 0.9 * alpha))

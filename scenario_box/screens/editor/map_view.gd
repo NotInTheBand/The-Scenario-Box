@@ -44,6 +44,7 @@ var draw_arrows: Callable
 var on_ground := false
 var live := false
 var picture: Texture2D
+var houses := Callable()        # the houses of the map that are still there. Without it, all of the survey
 var left_out := {}               # layers that aren't to be seen
 var picture_land := {}           # the drawn land that the picture shows, as "country" in a survey. {} if nobody knows
 var marked := ""
@@ -226,7 +227,7 @@ func _draw_land() -> void:
 	else:
 		for thing in land:
 			_draw_one(_land, thing, to)
-	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
+	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0, houses.call() if houses.is_valid() and not stale else null)
 	if work == "mission" and not both:
 		_land.draw_rect(area, Color(symbols.paper(), 0.4))
 	if not plain:

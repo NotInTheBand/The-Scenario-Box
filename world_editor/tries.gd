@@ -190,8 +190,22 @@ func _view() -> void:
 	var before: int = land.scenery.get_instance_id()
 	edits.change("country.towns.town_1", {"radius": 90})
 	ok("land that changes is built again", await until(func() -> bool: return land.scenery.get_instance_id() != before) and land._parts.size() == 4)
+	before = land.scenery.get_instance_id()
 	edits.undo()
-	await wait(0.5)
+	await until(func() -> bool: return land.scenery.get_instance_id() != before)
+	await wait(1.0)
+	# With the first entry of a layer the whole land is built again, which would forget these made-up houses.
+	edits.add("changes", {"at": [200, 200], "gone": true})
+	await wait(2.0)
+	# Two houses, as if this map had been seen in the game.
+	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
+	land.scenery.without([])
+	edits.add("changes", {"at": [11, 9], "gone": true})
+	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
+	edits.undo()
+	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
+	edits.undo()
+	await wait(1.0)
 	var people: int = land._people.get_instance_id()
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))

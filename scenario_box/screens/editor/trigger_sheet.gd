@@ -168,7 +168,7 @@ func _fill_head() -> void:
 		for one in now().tools():
 			_head.add_child(one)
 		if not desk.layer in mission.ALONE:
-			_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
+			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
 		return
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
@@ -340,7 +340,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 			continue
 		if not one.under in under:
 			under.append(one.under)
-		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under])
+		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
 	if part == "steps":
 		for n in mission.all_of("own_steps"):
 			if "own_steps." + str(n) != id:

@@ -83,6 +83,8 @@ Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the 
 
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
+Hold Shift with the right mouse button to add the next place, and the next. The map numbers them. A trigger named after the group keeps the way, so open that one to change an order or put a talk in between.
+
 ### Coming later
 
 Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
@@ -117,7 +119,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Keep alive | A person or a group must not die. |
 | Decided by the story | Only a trigger finishes it or lets it fail. |
 
-A new goal begins as decided by a trigger. Choose another kind on the right, unless you want to do that yourself.
+The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 
 - One or two goals at a time are enough. Open the next one when the first is done, with Only after.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
@@ -130,7 +132,7 @@ A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
-The quick way: choose a group on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 

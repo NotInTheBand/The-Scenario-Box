@@ -10,6 +10,7 @@ signal tool_changed
 signal seen_changed
 signal told(text: String)
 signal menu_wanted(at: Vector2, p: Vector2)
+signal order_wanted(p: Vector2)
 signal pointer_at(p: Vector2)
 
 const MOST_RAMPS := 12           # as map_check.gd has it
@@ -256,6 +257,19 @@ func thing_at(p: Vector2, room: float) -> String:
 				return thing[0]
 			if found == "":
 				found = thing[0]
+	return found
+
+
+## The smallest area of the mission around a point, or "".
+func area_at(p: Vector2) -> String:
+	var found := ""
+	var best := INF
+	for thing in things() if work == "mission" else []:
+		if mission.row_of(thing[0]) == "areas" and not is_locked(thing[0]):
+			var wide: float = map_data.width_of("places", thing[2])
+			if wide < best and p.distance_to(map_data.point(thing[2].at)) <= wide * 0.5:
+				found = thing[0]
+				best = wide
 	return found
 
 

@@ -202,8 +202,13 @@ func _foot(text: String, press: Callable) -> void:
 	_find.get_parent().get_node("Foot").add_child(parts.button(text, press))
 
 
+# Every word has to turn up somewhere, in any order: "order group" finds "Give an order" by what stands below it. `one[5]`
+# has other words for the same thing.
 func _fits(one: Array, wanted: String) -> bool:
-	return wanted == "" or str(one[1]).to_lower().contains(wanted) or one.size() > 2 and str(one[2]).to_lower().contains(wanted)
+	if wanted == "":
+		return true
+	var all := (" ".join([str(one[1]), str(one[2]) if one.size() > 2 else "", str(one[5]) if one.size() > 5 else ""])).to_lower()
+	return all.contains(wanted) or Array(wanted.split(" ", false)).all(func(word: String) -> bool: return all.contains(word))
 
 
 func _fill() -> void:
@@ -243,7 +248,13 @@ func _fill() -> void:
 
 static func _worth(one: Array, wanted: String) -> int:
 	var text := str(one[1]).to_lower()
-	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else 2))
+	# Several words: those that begin a word of the name count most, then other words for the same thing, then what is said about it.
+	if wanted.contains(" ") and one[0] != null and not text.contains(wanted):
+		var worth := 2
+		for word in wanted.split(" ", false):
+			worth += 0 if (" " + text).contains(" " + word) else (1 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + word) else 2)
+		return mini(worth, 8)
+	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else (2 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + wanted) else 3)))
 
 
 func _show_row(row: Control) -> void:

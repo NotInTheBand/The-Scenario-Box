@@ -498,8 +498,21 @@ func _happens() -> void:
 		_all.add_child(row)
 	if seen.size() > HAPPENS:
 		_all.add_child(look.label(say("group.more", {"count": seen.size() - HAPPENS}), 13, look.FAINT))
-	if mission.part_of(_id) in ["groups", "people"]:
-		_all.add_child(parts.button(say("group.when"), func() -> void: window.when_this(_all.get_global_rect()), "plus", "T"))
+	var goals: Array = mission.used_by(_id).map(func(one: Dictionary) -> String: return one.id).filter(func(one: String) -> bool: return mission.part_of(one) == "goals")
+	if not goals.is_empty():
+		_heading(say("goal.with_it"))
+		for goal in goals.slice(0, HAPPENS):
+			var to: Button = parts.button(mission.title(goal), window.choose_thing.bind(goal))
+			to.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_all.add_child(to)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if window.quick.can_happen(_id):
+		row.add_child(parts.button(say("group.when"), func() -> void: window.quick.when_this(_all.get_global_rect()), "plus", "T"))
+	if window.quick.can_be_goal(_id):
+		row.add_child(parts.button(say("group.goal"), func() -> void: window.quick.ask_goal(_all.get_global_rect(), _id), "plus", "G"))
+	_all.add_child(row)
 
 
 func _buttons() -> void:

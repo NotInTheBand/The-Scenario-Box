@@ -290,6 +290,11 @@ func _release(event: InputEventMouseButton) -> void:
 					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id)))
 				else:
 					desk.choose_in(area, _band_before)
+			elif _band_before.is_empty():
+				# A press inside an area could have been the beginning of a frame. It wasn't, so it means the area.
+				var area_here: String = desk.area_at(_from_map)
+				if area_here != "":
+					desk.choose([area_here])
 		"move", "point", "turn":
 			desk.edits.finish()
 		"press":
@@ -325,6 +330,8 @@ func _right(event: InputEventMouseButton) -> void:
 		stop()
 	elif desk.tool.layer != "":
 		desk.take_tool("", "")
+	elif doing == "" and event.shift_pressed and desk.work == "mission" and not desk.chosen.is_empty() and desk.chosen.all(func(one: String) -> bool: return desk.row_of(one) == "groups"):
+		desk.order_wanted.emit(view.to_map(event.position))
 	elif doing == "":
 		var at: Vector2 = view.to_map(event.position)
 		var id := thing_under(event.position)

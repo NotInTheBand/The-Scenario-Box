@@ -48,6 +48,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
+6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other.
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
@@ -61,16 +62,17 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 ## 4. What it is about
 
-1. **Goals**, New goal, what to do (take, hold, reach, destroy, survive, keep alive), then where or whom.
-2. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
-
-**Still open:** a new goal begins as "A trigger decides", which is the hardest kind.
+1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays.
+2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
+3. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 
-The quick way is on the map: choose a group, press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
+The quick way: choose a group, a person or an area on the map, or a goal, a talk or a switch in its list. Press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
 
-The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger.
+The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".
+
+Esc leads from an open trigger to the list of all, and from there back to the map.
 
 **Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 

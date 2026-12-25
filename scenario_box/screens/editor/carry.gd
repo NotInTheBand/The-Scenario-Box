@@ -151,11 +151,11 @@ func put(what: Dictionary, to: Vector2) -> Array:
 			if not desk.edits.scenario.get(part) is Dictionary:
 				desk.edits.set_part([part], {})
 			for n in entries:
-				desk.edits.set_part([part, n], entries[n]))
-	for id in again:
-		var called: Variant = small.entry(ids[id]).get("name") if small.entry(ids[id]) is Dictionary else null
-		if called is String and mission.entry(id).get("name") == called:
-			mission.change(ids[id], {"name": mission.say("mission.copy_of", {"what": called}).left(48)})
+				desk.edits.set_part([part, n], entries[n])
+		for id in again:
+			var called: Variant = small.entry(ids[id]).get("name") if small.entry(ids[id]) is Dictionary else null
+			if called is String and mission.entry(id).get("name") == called:
+				mission.change(ids[id], {"name": mission.say("mission.copy_of", {"what": called}).left(48)}))
 	return what.chosen.map(func(id: String) -> String: return ids.get(id, "")).filter(func(id: String) -> bool: return id != "")
 
 

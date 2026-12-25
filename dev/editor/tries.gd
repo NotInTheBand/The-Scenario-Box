@@ -4843,3 +4843,70 @@ func _handbook() -> void:
 	await escape()
 	ok("and leaves the first page as it was", w._empty != null and not book.is_open())
 	await t.shot("89-first-page")
+
+
+## Clicks, pulls and keys at random, for `seconds`, on both halves of the work. Another one each time with SEED=2 and so on.
+## Mistakes in the scripts count as everywhere, and undo has to lead back to where it began.
+func _at_random(seconds := 60.0) -> void:
+	var number := maxi(1, int(OS.get_environment("SEED")))
+	seed(number)
+	await escape(3)
+	edits.finish()
+	var before := JSON.stringify(edits.scenario, "", true)
+	var had: int = edits._done.size()
+	var last := []
+	var until := Time.get_ticks_msec() + seconds * 1000.0
+	while Time.get_ticks_msec() < until and t.catcher.errors.is_empty():
+		last.append(await _something())
+		if last.size() > 6:
+			last.pop_front()
+		if w._sheet != null:
+			w._drop_sheet()
+	if not t.catcher.errors.is_empty():
+		print("        the last things done: ", last)
+	await escape(4)
+	edits.finish()
+	var steps: int = edits._done.size() - had
+	while edits._done.size() > had and not edits.undo().is_empty():
+		pass
+	ok("undo leads back over %d steps, seed %d" % [steps, number], steps > 5 and JSON.stringify(edits.scenario, "", true) == before)
+
+
+func _something() -> String:
+	var spot := func() -> Vector2: return w.view.get_global_rect().position + Vector2(randf_range(20, w.view.size.x - 20), randf_range(80, w.view.size.y - 20))
+	if randf() < 0.05:
+		w.set_work("mission" if desk.work == "map" else "map")
+	if randf() < 0.05:
+		w.view.zoom_by([0.5, 2.0].pick_random(), w.view.size * 0.5)
+		w.view.go_to(Vector2(randf_range(-300, 300), randf_range(-300, 300)))
+	var way := [spot.call()]
+	for i in randi_range(1, 6):
+		way.append(way[0] + Vector2(randf_range(-200, 200), randf_range(-200, 200)))
+	var dice := randi() % 14
+	if dice < 2:
+		desk.take_layer((desk.map_data.layers() if desk.work == "map" else ["groups", "areas", "routes"]).pick_random())
+		return "layer " + desk.layer
+	if dice < 5:
+		await t.key(KEY_1 + randi() % 8)
+		await t.drag(way)
+		await t.click(spot.call())
+		return "tool %s: %s" % [desk.tool, way]
+	if dice < 7:
+		await t.click(way[0], MOUSE_BUTTON_LEFT, randf() < 0.2)
+		return "click at %s" % way[0]
+	if dice < 9:
+		await t.drag(way)
+		return "pull along %s" % [way]
+	if dice < 10:
+		await t.click(way[0], MOUSE_BUTTON_RIGHT)
+		var rows: Array = w._menu.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled) if w._menu != null else []
+		if rows.is_empty() or randf() < 0.5:
+			return "right click at %s" % way[0]
+		var row: Button = rows.pick_random()
+		var text := row.text
+		await t.click(row.get_global_rect().get_center())
+		return "right click at %s, then %s" % [way[0], text]
+	var ctrl := dice == 13
+	var press: Key = ([KEY_Z, KEY_Z, KEY_Y, KEY_C, KEY_V, KEY_D, KEY_A] if ctrl else [KEY_DELETE, KEY_R, KEY_ENTER, KEY_M, KEY_X, KEY_N, KEY_L, KEY_O, KEY_BACKSPACE, KEY_LEFT, KEY_UP, KEY_V, KEY_F]).pick_random()
+	await t.key(press, ctrl)
+	return ("Ctrl+" if ctrl else "") + OS.get_keycode_string(press)

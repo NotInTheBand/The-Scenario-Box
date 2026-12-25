@@ -147,8 +147,10 @@ var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
 var _panels: Button              # pressed while the panels are there
+var _again_text: Label
 var _again: Control              # there while the walk view shows other land than what is drawn
 var _fit: Button
+var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
 var _hint: Label
 var _where: Label
@@ -436,9 +438,9 @@ func _make_middle() -> Control:
 	_again.visible = false
 	var again_row: HBoxContainer = look.row(12)
 	_again.add_child(parts.padded(again_row, 12, 6, 6))
-	var again_text: Label = look.label(_say("walk.land_later"), 13, look.INK)
-	again_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	again_row.add_child(again_text)
+	_again_text = look.label(_say("walk.land_later"), 13, look.INK)
+	_again_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	again_row.add_child(_again_text)
 	again_row.add_child(parts.button(_say("walk.build_again"), build_again, "", _say("walk.build_again_tip")))
 	stage.add_child(_again)
 
@@ -525,6 +527,8 @@ func _make_middle() -> Control:
 		_overview_wish = on
 		_show_field(), _say("foot.overview_tip"))
 	row.add_child(_with_overview)
+	_like_game = _switch(_say("foot.like_game"), false, func(on: bool) -> void: said.emit({"m": "lens", "game": on}), _say("foot.like_game_tip"))
+	row.add_child(_like_game)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
@@ -743,6 +747,7 @@ func _changed(ids: Array) -> void:
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
 			field_view.land_changed()
+			_again_text.text = _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
 
@@ -2425,6 +2430,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.clear_pins()
 			else:
 				link.pin(view.to_map(hand.pointer))
+		KEY_HOME when mode == "walking":
+			_like_game.button_pressed = not _like_game.button_pressed
 		KEY_F when mode == "walking":
 			if not desk.chosen.is_empty():
 				look_at_thing(desk.chosen[0])
@@ -3269,6 +3276,7 @@ func _show_field() -> void:
 	hand.view = field_view if on else view
 	field_view.visible = on
 	_with_overview.visible = mode == "walking"
+	_like_game.visible = mode == "walking"
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
@@ -3314,6 +3322,7 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"walking":
 			_ground_follows = message.get("follows") == true
+			_like_game.set_pressed_no_signal(false)
 			if not _ground_follows:
 				field_view.land_built(desk.land)
 			_set_mode("walking")

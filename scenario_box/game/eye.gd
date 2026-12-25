@@ -28,6 +28,7 @@ var _with_was := Vector3.INF
 var _plain: Environment          # what the game shows everything with, and the same with haze
 var _hazy: Environment
 var _trip := {}                  # on the way between the game's picture and ours: from, to, gone, long, done
+var _like_game := false          # looks through the narrow lens all the time
 
 
 func _init() -> void:
@@ -127,6 +128,7 @@ func _travel(seconds: float) -> void:
 	var now := {"at": from.at.lerp(to.at, k), "wide": from.wide * pow(to.wide / from.wide, k), "yaw": lerp_angle(from.yaw, to.yaw, k),
 		"pitch": lerpf(from.pitch, to.pitch, k), "fov": lerpf(from.fov, to.fov, k)}
 	_trip["now"] = now
+	_like_game = false
 	fov = now.fov
 	var away: float = now.wide * 0.5 / tan(deg_to_rad(now.fov * 0.5))
 	near = clampf(away * 0.01, 0.1, 5.0)
@@ -173,10 +175,44 @@ func facing() -> int:
 ## Straight down on what is in the middle of the picture. North stays where it was.
 func from_above() -> void:
 	var at := aim()
-	var away := clampf(distance(), 60.0, high - LOW)
+	var away := clampf(distance(), 60.0, _top() - LOW)
 	_with = Callable()
 	_pitch_to = deg_to_rad(TOP)
 	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## Looks as the game itself does: from far away through a narrow lens, so that nothing gets smaller towards the back, at the angle
+## that players have. Off, it looks as before. What is in the middle stays there, just as large.
+func like_the_game(on: bool, yaw := deg_to_rad(45.0), pitch := deg_to_rad(-35.0)) -> void:
+	if on == is_like_the_game():
+		return
+	var at := aim()
+	var wide := distance() * lens()
+	_stop_trip()
+	_with = Callable()
+	_like_game = on
+	fov = FLAT if on else WIDE
+	far = 4000.0 if on else 1800.0
+	if on:
+		_yaw_to = yaw
+		_pitch_to = clampf(pitch, deg_to_rad(TOP), deg_to_rad(-15.0))
+	_to = _inside(_on_ground(at) - _way(true) * wide / lens())
+	# The lens changes at once, so the distance has to as well, or the picture would jump.
+	position = _inside(_on_ground(at) - _way() * wide / lens())
+
+
+func is_like_the_game() -> bool:
+	return _like_game
+
+
+## How much of the usual width the lens takes in: 1, or about 0.3 when it looks like the game.
+func lens() -> float:
+	return tan(deg_to_rad(FLAT * 0.5)) / tan(deg_to_rad(WIDE * 0.5)) if _like_game else 1.0
+
+
+# Through the narrow lens it has to be higher up to see as much.
+func _top() -> float:
+	return high / lens()
 
 
 ## How far it leans down, in degrees. For `tilt`.
@@ -218,7 +254,7 @@ func aim() -> Vector2:
 
 ## How far away that point is.
 func distance() -> float:
-	return clampf(position.distance_to(_on_ground(aim())), 8.0, high * 2.0)
+	return clampf(position.distance_to(_on_ground(aim())), 8.0, _top() * 2.0)
 
 
 ## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
@@ -253,7 +289,7 @@ func fly(seconds: float, keys: Array, fast: bool) -> void:
 		_stop_trip()                 # whoever moves already has seen enough of the way
 	if way != Vector3.ZERO:
 		# The higher, the faster: from far up, a map is crossed in seconds.
-		var speed := clampf(_above(position) * 0.9, 8.0, 160.0) * (3.0 if fast else 1.0)
+		var speed := clampf(_above(position) * 0.9 * lens(), 8.0, 160.0) * (3.0 if fast else 1.0)
 		_with = Callable() if Vector2(way.x, way.z) != Vector2.ZERO else _with
 		_to = _inside(_to + way.normalized().rotated(Vector3.UP, _yaw) * speed * seconds)
 	if _with.is_valid():
@@ -296,7 +332,7 @@ func around(moved: Vector2) -> void:
 
 ## Towards a point, or away from it.
 func nearer(to: Vector3, by: float) -> void:
-	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0) * -by)
+	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0 / lens()) * -by)
 
 
 ## The hand pulls the ground: what was under the mouse at `from` comes to `to`. Both on the screen.
@@ -308,7 +344,7 @@ func pull(from: Vector2, to: Vector2) -> void:
 		return
 	_with = Callable()
 	# Near the horizon a finger's breadth is half a map.
-	var by: Vector3 = (a - b).limit_length(maxf(distance(), 20.0) * 0.5)
+	var by: Vector3 = (a - b).limit_length(maxf(distance() * lens(), 20.0) * 0.5)
 	_to = _inside(_to + by)
 	position = _inside(position + by)
 
@@ -353,10 +389,10 @@ func _air() -> void:
 
 
 func _inside(p: Vector3) -> Vector3:
-	var most := half + EDGE
+	var most := half + EDGE / lens()
 	p.x = clampf(p.x, -most, most)
 	p.z = clampf(p.z, -most, most)
-	p.y = clampf(p.y, _height(Vector2(p.x, p.z)) + LOW, high)
+	p.y = clampf(p.y, _height(Vector2(p.x, p.z)) + LOW, _top())
 	return p
 
 

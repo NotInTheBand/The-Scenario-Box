@@ -29,6 +29,7 @@ func setup(look_: RefCounted, symbols_: RefCounted, map_: Control, where_: Calla
 	where = where_
 	map = map_
 	map.plain = true
+	map.small = true
 	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map.draw_over = _draw_camera
 	add_child(map)

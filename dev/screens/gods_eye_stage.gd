@@ -45,7 +45,7 @@ func land() -> Dictionary:
 		"houses": [{"at": [-95, 60], "size": [12, 9]}, {"at": [-110, 48], "size": [10, 10]}, {"at": [-78, 62], "size": [14, 9]}],
 		"country": {"roads": {"road": {"points": [[-260, 76], [-200, 60], [200, -50], [260, -66]], "width": 7}}, "rivers": {"river": {"points": [[20, -260], [15, -130], [4, -20], [24, 40], [10, 130], [14, 260]], "width": 12}},
 			"woods": {"wood": {"outline": [[60, 40], [120, 30], [140, 90], [80, 110]], "density": 70}}, "towns": {"mill": {"at": [-95, 55], "radius": 40, "kind": "town", "name": "Mill"}}}},
-		"map": {"works": {"line": {"kind": "trench", "points": [[40, -30], [60, -10], [56, 20]]}}}}
+		"map": {"country": {"fords": {"ford": {"at": [12, 90], "width": 30}}, "hills": {"hill": {"kind": "hill", "points": [[-60, -120]], "width": 120, "height": 14}}, "lakes": {"lake": {"kind": "lake", "points": [[130, -140]], "width": 80}}}, "works": {"line": {"kind": "trench", "points": [[40, -30], [60, -10], [56, 20]]}}}}
 
 
 func unit_types() -> Dictionary:

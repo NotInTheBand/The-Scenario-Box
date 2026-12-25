@@ -116,6 +116,18 @@ func _fell_trees() -> void:
 	scenery.fell(outlines, boxes)
 
 
+## As in game/land.gd: what doesn't stand here as this map says.
+func unlike(map: Dictionary) -> Array:
+	var said := {}
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				if map[layer][n] is Dictionary:
+					said[layer + "." + str(n)] = map[layer][n]
+	return _entries.keys().filter(func(id: String) -> bool: return not said.has(id)) \
+		+ said.keys().filter(func(id: String) -> bool: return _entries.get(id) != said[id])
+
+
 # Houses of the map that the scenario takes away. All sorts of things may be among the entries.
 func _take_houses(all: Variant) -> void:
 	var spots := []
@@ -123,17 +135,6 @@ func _take_houses(all: Variant) -> void:
 		if e is Dictionary and e.get("gone") is bool and e.gone and map_data.is_point(e.get("at")):
 			spots.append(map_data.point(e.at))
 	scenery.without(spots)
-
-
-## As in game/land.gd: which things aren't what this map says any more, or are missing.
-func unlike(map: Dictionary) -> Array:
-	var now := {}
-	for layer in LAYERS:
-		if map.get(layer) is Dictionary:
-			for n in map[layer]:
-				now[layer + "." + str(n)] = map[layer][n]
-	return _entries.keys().filter(func(id: String) -> bool: return not now.get(id) is Dictionary) \
-			+ now.keys().filter(func(id: String) -> bool: return now[id] is Dictionary and _entries.get(id) != now[id])
 
 
 ## As in game/land.gd. Here building anew costs nothing.
@@ -163,7 +164,7 @@ func _take(id: String) -> void:
 
 func _put(id: String, entry: Dictionary) -> Dictionary:
 	var parts: Array = map_data.split(id)
-	_entries[id] = entry
+	_entries[id] = entry.duplicate(true)
 	var s := Shapes.new()
 	s.ground = ground_at
 	match parts[0]:

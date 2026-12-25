@@ -328,6 +328,20 @@ func _box_of(entry: Dictionary, high := NAN) -> AABB:
 	return AABB(Vector3(r.position.x, _land.ground_at(r.get_center()), r.position.y), Vector3(r.size.x, _land.height_of(entry) if is_nan(high) else high, r.size.y))
 
 
+## Where the roof of a building is pulled up or down, or INF if it isn't in the picture.
+func roof_of(entry: Dictionary) -> Vector2:
+	var box := _box_of(entry)
+	var at := Vector3(box.get_center().x, box.end.y + 0.5, box.get_center().z)
+	return _at_screen(at) if camera != null and box.has_volume() and not camera.is_position_behind(at) else Vector2.INF
+
+
+## How many pixels one floor more is, there.
+func floor_on_screen(entry: Dictionary) -> float:
+	var box := _box_of(entry)
+	var at := Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	return maxf(_at_screen(at).y - _at_screen(at + Vector3.UP * _land.FLOOR).y, 6.0)
+
+
 static func _on_box(box: AABB, from: Vector3, way: Vector3) -> Vector3:
 	var hit: Variant = box.intersects_ray(from, way) if box.has_volume() else null
 	return hit if hit != null else Vector3.INF

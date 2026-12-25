@@ -1286,4 +1286,4 @@ static func height_of(entry: Dictionary) -> float:
 		return 1.5
 	if kind == "block":
 		return FLOOR * (clampi(int(floors), 1, 100) if floors is float or floors is int else 5) + 1.0
-	return 12.0 if kind == "church" else 6.0
+	return 12.0 if kind == "church" else 6.0 + (FLOOR if (floors is float or floors is int) and floors >= 2 else 0.0)

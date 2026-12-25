@@ -966,6 +966,23 @@ func resize(id: String, was: Dictionary, side_: int, p: Vector2, free := false) 
 	edits.change(id, change)
 
 
+## Whether a building can have more than one number of floors.
+func can_grow(id: String) -> bool:
+	if layer_of(id) != "buildings" or not entry(id) is Dictionary:
+		return false
+	var floors: Dictionary = map_data.fields_of("buildings", entry(id)).get("floors", {})
+	return float(floors.get("most", 1)) > float(floors.get("least", 1))
+
+
+## So many floors more than it had (`was`), as far as its kind goes.
+func grow(id: String, was: Dictionary, by: int) -> void:
+	var floors: Dictionary = map_data.fields_of("buildings", was).get("floors", {})
+	var had := int(map_data._number(was.get("floors"), floors.get("usual", 1)))
+	var now := clampi(had + by, int(floors.get("least", 1)), int(floors.get("most", 1)))
+	if now != int(map_data._number(entry(id).get("floors"), floors.get("usual", 1))):
+		edits.change(id, {"floors": now})
+
+
 ## Which of [along the front, depth] this side changes.
 func _part_of_size(building: Dictionary, side_: int) -> int:
 	return int((side_ < 2) == (roundi(map_data.facing_of(building) / 90.0) % 2 != 0))
@@ -977,6 +994,10 @@ func size_in_words(id: String, side_ := 1) -> String:
 	var fields: Dictionary = map_data.fields_of(layer_of(id), found)
 	if found.has("radius"):
 		return _with_limit("%s m" % map_data._neat(found.radius), [[found.radius, fields.get("radius", {})]])
+	if side_ == 4:
+		var floors: Dictionary = fields.get("floors", {})
+		var now: float = map_data._number(found.get("floors"), floors.get("usual", 1))
+		return _with_limit("%s: %d" % [floors.get("text", "Floors"), int(now)], [[now, floors]])
 	var size: Vector2 = map_data.size_of(found)
 	var limits := []
 	if found.has("sections"):

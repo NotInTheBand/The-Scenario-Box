@@ -60,6 +60,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
+- In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 

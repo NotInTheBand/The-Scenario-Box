@@ -96,6 +96,18 @@ func change(entries: Dictionary, _teams: Dictionary) -> Array:
 	return out
 
 
+## As in game/land.gd: what doesn't stand here as this map says.
+func unlike(map: Dictionary) -> Array:
+	var said := {}
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				if map[layer][n] is Dictionary:
+					said[layer + "." + str(n)] = map[layer][n]
+	return _entries.keys().filter(func(id: String) -> bool: return not said.has(id)) \
+		+ said.keys().filter(func(id: String) -> bool: return _entries.get(id) != said[id])
+
+
 # Houses of the map that the scenario takes away. All sorts of things may be among the entries.
 func _take_houses(all: Variant) -> void:
 	var spots := []
@@ -143,7 +155,7 @@ func _take(id: String) -> void:
 
 func _put(id: String, entry: Dictionary) -> Dictionary:
 	var parts: Array = map_data.split(id)
-	_entries[id] = entry
+	_entries[id] = entry.duplicate(true)
 	var s := Shapes.new()
 	s.ground = ground_at
 	match parts[0]:

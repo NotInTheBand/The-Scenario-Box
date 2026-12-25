@@ -23,6 +23,7 @@ func _init() -> void:
 	_half_done()
 	_too_much()
 	_missing()
+	_handed_over()
 	print("All good." if bad == 0 else "%d failed." % bad)
 	quit(mini(bad, 1))
 
@@ -159,3 +160,61 @@ func _missing() -> void:
 	m.hear({"m": "survey", "ask": 7, "map": {}})
 	_check("a question is always answered", heard.size() == 1 and heard[0].m == "problem" and heard[0].ask == 7)
 	m.free()
+
+
+## What stands in for the parts that `begin` in game/maps.gd asks for.
+class Stand:
+	extends RefCounted
+	var tree: SceneTree
+	var parts := {}
+
+	func _made(text: String) -> GDScript:
+		var s := GDScript.new()
+		s.source_code = text
+		s.reload()
+		return s
+
+	func script(path: String) -> GDScript:
+		if not parts.has(path):
+			var text: String = {
+				"world/map_gen.gd": "static func from_code(_c):\n\treturn new()\nfunc code():\n\treturn 'W3-ABC'\nconst Settings = 1\n",
+				"core/load_slices.gd": "static var slice_us := 5\n",
+				"modes/campaign_build.gd": "static var slice_us := 7\n",
+				"world/front_stage.gd": "static var front = 1\n",
+			}.get(path, "")
+			parts[path] = _made(text) if text != "" else null
+		return parts[path]
+
+	func missing(_needs: Variant, _values: Variant, _game: Variant) -> Array:
+		return []
+
+	func game() -> Node:
+		return null
+
+
+## Drawn land has to be there still when the game comes to build it. It once was not: the plain map was built, and nobody was told.
+func _handed_over() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/format/words.json"))
+	var data: RefCounted = load("res://scenario_box/format/map_data.gd").new()
+	data.setup(words)
+	var map := {"code": "W3-ABC", "country": {"hills": {"a": {"points": [[0, 0]], "width": 100, "height": 10}}, "roads": {"b": {"points": [[0, 0], [90, 0]]}},
+		"fields": {"c": {"kind": "green", "outline": [[0, 0], [50, 0], [50, 50]]}}}}
+	for early in [false, true]:
+		var part: Node = maps.new()
+		var stand := Stand.new()
+		stand.tree = self
+		part.maker = land.new()
+		part.field = stand
+		part.map_data = data
+		if early:
+			part.get_ready()
+		var how := "made ready before" if early else "all at once"
+		_check("a drawn map can be begun, " + how, part.begin({"map": map, "sides": {}}, Callable(), early) == "")
+		_check("and what is drawn waits for the game, " + how, part._drawn.size() == 3 and part._drawn.has("hills") and part._to_lay.has("c"))
+		_check("and the game waits for it, " + how, stand.script("core/load_slices.gd").slice_us == 1 and stand.script("world/front_stage.gd").front == null)
+		_check("not built means not good, " + how, not part.end())
+		_check("and everything is as before, " + how, stand.script("core/load_slices.gd").slice_us == 5 and stand.script("modes/campaign_build.gd").slice_us == 7 and not process_frame.is_connected(part._look))
+		part.free()
+	# Without the part for heights, hills on a standing map came to nothing without a word.
+	var told := FileAccess.get_file_as_string("res://scenario_box/game/battle.gd")
+	_check("a battle's map data knows heights and fords", "map_data.relief = load_part" in told and "map_data.fords = load_part" in told)

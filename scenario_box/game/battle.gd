@@ -154,6 +154,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	people.told = told.emit
 	var map_data = data_script.new()
 	map_data.setup(words_list)
+	map_data.relief = load_part.call("format/relief.gd")
+	map_data.fords = load_part.call("format/fords.gd")
 	land = land_script.new()
 	land.setup(field, map_data, houses_script.new(), props_script.new())
 	reins = reins_script.new()

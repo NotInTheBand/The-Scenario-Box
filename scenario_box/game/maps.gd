@@ -369,11 +369,12 @@ func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
 	var s = theirs("world/map_gen.gd").from_code(str(map.get("code", "")))
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
+	# First, because it forgets what was drawn before.
+	if not ready:
+		get_ready()
 	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
 	_to_lay = _drawn.get("fields", {})
 	maker.own = map
-	if not ready:
-		get_ready()
 	field.tree.process_frame.connect(_look)
 	return ""
 
@@ -425,7 +426,7 @@ func shape(map: Dictionary, survey: Dictionary) -> String:
 	var arena = field.game().get("arena") if field.game() != null else null
 	if not is_instance_valid(arena):
 		return ""
-	if maker == null or maker.hills == null:
+	if maker == null or maker.hills == null or map_data.relief == null:
 		return "This version of Defilade can't have hills with smooth sides, so they are left out."
 	return "" if await maker.hills.remake(arena, map_data.relief_of(map, survey)) else maker.hills.why
 

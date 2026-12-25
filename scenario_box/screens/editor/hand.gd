@@ -313,7 +313,8 @@ func _release(event: InputEventMouseButton) -> void:
 	match doing:
 		"band":
 			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))
-			if _house != "" and _from.distance_to(event.position) <= HAND_HELD:
+			var on_a_house := _house != "" and _from.distance_to(event.position) <= HAND_HELD
+			if on_a_house:
 				desk.choose([_house])
 			_house = ""
 			if _from.distance_to(event.position) > HAND_HELD:
@@ -325,7 +326,7 @@ func _release(event: InputEventMouseButton) -> void:
 					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id) and desk.is_framed(desk.layer_of(id))))
 				else:
 					desk.choose_in(area, _band_before)
-			elif _band_before.is_empty():
+			elif _band_before.is_empty() and not on_a_house:
 				# A press inside an area could have been the beginning of a frame. It wasn't, so it means the area.
 				var area_here: String = desk.area_at(_from_map)
 				if area_here != "":

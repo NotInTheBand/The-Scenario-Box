@@ -186,6 +186,8 @@ var _panels: Button              # pressed while the panels are there
 var _again_text: Label
 var _again: Control              # there while the walk view shows other land than what is drawn
 var _fit: Button
+var _views: Control              # how to look at the ground in the walk view, over the foot of the window
+var _views_open: Button          # pressed while that is there
 var _on_foot: Button                      # pressed while it stands on the ground there
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
@@ -563,17 +565,53 @@ func _make_middle() -> Control:
 	row.add_child(grid)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
-	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
-		_overview_wish = on
-		_show_field(), _say("foot.overview_tip"))
-	row.add_child(_with_overview)
-	_like_game = _switch(_say("foot.like_game"), false, func(on: bool) -> void: said.emit({"m": "lens", "game": on}), _say("foot.like_game_tip"))
-	row.add_child(_like_game)
-	_on_foot = _switch(_say("foot.on_foot"), false, stand, _say("foot.on_foot_tip"))
-	row.add_child(_on_foot)
+	_views_open = _switch(_say("foot.views"), false, func(on: bool) -> void: _views.visible = on and in_field(), _say("foot.views_tip"))
+	row.add_child(_views_open)
+	_make_views(stage)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
+
+
+# In a small window the foot has no room for all of them beside the hint.
+func _make_views(stage: Control) -> void:
+	_views = parts.sheet("all")
+	_views.visible = false
+	var all: VBoxContainer = look.column(4)
+	_views.add_child(parts.padded(all, 6, 6))
+	_with_overview = _view_row(all, "overview", "", func(on: bool) -> void:
+		_overview_wish = on
+		_show_field())
+	_with_overview.set_pressed_no_signal(true)
+	_like_game = _view_row(all, "like_game", _say("foot.home"), func(on: bool) -> void: said.emit({"m": "lens", "game": on}))
+	_on_foot = _view_row(all, "on_foot", "B", stand)
+	stage.add_child(_views)
+	_views.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_views.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_views.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_views.offset_left = -8
+	_views.offset_right = -8
+	_views.offset_top = -8
+	_views.offset_bottom = -8
+
+
+func _view_row(all: Control, key: String, press: String, done: Callable) -> Button:
+	var made := _switch(_say("foot." + key), false, done, _say("foot.%s_tip" % key))
+	made.custom_minimum_size = Vector2(210, 30)
+	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var hint: Label = look.label(press, 12, look.FAINT)
+	hint.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hint.grow_vertical = Control.GROW_DIRECTION_BOTH
+	hint.offset_right = -10
+	made.add_child(hint)
+	all.add_child(made)
+	return made
+
+
+func _close_views() -> void:
+	_views.visible = false
+	_views_open.set_pressed_no_signal(false)
 
 
 ## In the 3D view: on the ground with the eyes of a soldier, at what is chosen, else under the mouse or in the middle.
@@ -2641,6 +2679,8 @@ func _let_go() -> void:
 func _escape() -> void:
 	if _menu != null:
 		_close_menu()
+	elif _views.visible:
+		_close_views()
 	elif stop_picking():
 		pass
 	elif _helper_panel.box.visible and hand.doing == "" and desk.tool.layer == "":
@@ -3552,9 +3592,9 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
-	_with_overview.visible = mode == "walking"
-	_like_game.visible = mode == "walking"
-	_on_foot.visible = mode == "walking"
+	_views_open.visible = on
+	if not on:
+		_close_views()
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
@@ -3575,6 +3615,7 @@ func _field_input(event: InputEvent) -> bool:
 		return false
 	if event is InputEventMouseButton and event.pressed:
 		_close_menu()
+		_close_views()
 		_let_go()
 		if not _pick.is_empty() and event.button_index == MOUSE_BUTTON_LEFT:
 			_picked(event.position)

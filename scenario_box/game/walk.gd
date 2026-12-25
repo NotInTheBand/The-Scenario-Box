@@ -346,7 +346,7 @@ func _process(seconds: float) -> void:
 		land.surface.tick(seconds)
 	_aside.keep(seconds)
 	if _troops != null:
-		_troops.show_groups(edits.scenario, seconds)
+		_troops.show_groups(edits.scenario, seconds, _stage.in_hand if _is_stage() and _stage.get("in_hand") is Array else [])
 	if _building:
 		return
 	_pause -= seconds

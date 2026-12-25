@@ -2999,6 +2999,8 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
 		for one in [["menu.go_then", "move"], ["menu.hold_then", "hold"], ["menu.attack_then", "attack"]]:
 			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] else "", _then_order.bind(some, one[1], p, true))
+		if some.all(quick.can_go_round):
+			add.call("menu.go_round", "", _go_round.bind(some))
 	if there.route != "":
 		add.call("menu.walk_route", "", _first_order.bind(some, "move", {"along": there.route}))
 		add.call("menu.patrol_route", "", _first_order.bind(some, "patrol", {"along": there.route}))
@@ -3051,6 +3053,9 @@ func order_next(p: Vector2) -> void:
 
 func _then_order(some: Array, word: String, p: Vector2, to_area := false) -> void:
 	var there := _under(p)
+	if there.area != "" and some.all(func(id: String) -> bool: return quick.can_go_round(id) and quick.way_of(id)[0].place == there.area):
+		_go_round(some)
+		return
 	var why := [""]
 	mission._as_one(_say("do.order"), func() -> void:
 		var where := {"along": there.route} if there.route != "" and there.area == "" and not to_area and word in ["move", "withdraw"] else {}
@@ -3066,6 +3071,11 @@ func _then_order(some: Array, word: String, p: Vector2, to_area := false) -> voi
 		why[0] = quick.then_order(some, word, where))
 	if why[0] != "":
 		toast(why[0])
+
+
+func _go_round(some: Array) -> void:
+	quick.go_round(some)
+	toast(_say("order.round_now", {"who": desk.title_of(some[0])}))
 
 
 func _first_order(some: Array, word: String, where: Dictionary) -> void:

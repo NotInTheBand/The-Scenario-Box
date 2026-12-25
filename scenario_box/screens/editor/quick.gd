@@ -9,6 +9,7 @@ const HOLD := "5:00"
 const SURVIVE := "10:00"
 const PACE := 1.2                  # metres in a second that men make under way, with stops
 const PATIENCE := 180              # seconds that an order may take in any case
+const REST := "0:02"               # between two rounds of a way that begins again
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -404,7 +405,43 @@ func why_no_order(some: Array) -> String:
 		return not way.is_empty() and str(way[-1].do) == "patrol" and not way[-1].has("rounds"))
 	if not stuck.is_empty():
 		return say("order.no_end", {"who": desk.title_of(stuck[0])})
+	var round_: Array = some.filter(goes_round)
+	if not round_.is_empty():
+		return say("order.goes_round", {"who": desk.title_of(round_[0])})
 	return ""
+
+
+## Whether a group begins its way anew at the end.
+func goes_round(id: String) -> bool:
+	var chain := chain_of(id)
+	return chain != "" and mission.entry(chain).get("repeat") is Dictionary
+
+
+## With two places or more, whoever walks from one to the next can begin again. It needs a first order that names a place.
+func can_go_round(id: String) -> bool:
+	var way := way_of(id)
+	return way.size() > 1 and chain_of(id) != "" and not goes_round(id) and way[0].get("place") is String and not way.any(func(order: Dictionary) -> bool: return str(order.do) in ["patrol", "ride", "unload", "stop"])
+
+
+## From the last place back to the first, and so on for as long as the battle lasts.
+func go_round(some: Array) -> void:
+	mission._as_one(say("do.order"), func() -> void:
+		for id in some.filter(can_go_round):
+			var first: Dictionary = way_of(id)[0].duplicate(true)
+			if way_of(id)[-1].get("place") != first.place:
+				then_order([id], first.do, {"place": first.place})
+			mission.change(chain_of(id), {"repeat": {"rest": REST}}))
+
+
+## The way ends at its last place again.
+func go_once(id: String) -> void:
+	var chain := chain_of(id)
+	var steps: Array = mission.entry(chain).do.duplicate(true)
+	if steps.size() > 1 and steps[-1].get("place") == way_of(id)[0].get("place"):
+		steps.pop_back()
+		steps[-1].erase("and_wait")
+		steps[-1].erase("give_up")
+	mission.change(chain, {"repeat": null, "do": steps})
 
 
 ## One more order for each of these groups, after all they have. The first one is their first order. "" or why not.

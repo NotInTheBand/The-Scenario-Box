@@ -49,7 +49,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
-6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other.
+6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other. Shift and a right click on the first place closes the way, and they go round and round (also a check under "First order").
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
@@ -92,6 +92,8 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
+
+**A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 

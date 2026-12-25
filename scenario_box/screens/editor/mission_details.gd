@@ -424,6 +424,14 @@ func _group(e: Dictionary) -> void:
 		_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
 		if does is String:
 			_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
+		if window.quick.goes_round(_id) or window.quick.can_go_round(_id):
+			var round_: Button = parts.check(say("group.round"), window.quick.goes_round(_id), func(on: bool) -> void:
+				if on:
+					window.quick.go_round([_id])
+				else:
+					window.quick.go_once(_id))
+			round_.tooltip_text = say("group.round_tip")
+			_all.add_child(round_)
 	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	var people: Array = e.people if e.get("people") is Array else []
 	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))

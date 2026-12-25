@@ -11,10 +11,12 @@ const ALL := {
 	"help": {"group": ["group", null], "groups": ["groups", null]},
 	"chance": {"groups": ["groups", null], "place": ["place", null], "time": ["time", "5:00"]},
 	"clock": {"time": ["time", "10:00"], "ending": ["ending", "lost"]},
+	"rescue": {"who": ["who", "player"], "person": ["person", null], "place": ["place", null]},
 	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
 	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
 	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
 }
+const REACH := 12                  # metres in which somebody is found
 const HIDE := 20                   # metres around a group that lies in wait
 const BEGIN := "0:20"
 
@@ -36,6 +38,7 @@ var _from := []                    # what was chosen when it was opened
 var _on_map := false
 var _sentence: Control
 var _go: Button
+var wrong := ""                    # why nothing could be made
 
 
 func say(key: String, with := {}) -> String:
@@ -48,7 +51,9 @@ func is_open() -> bool:
 
 ## Those with a blank that this group or area can fill.
 func fit_for(id: String) -> Array:
-	var kinds: Array = ["groups", "group"] if mission.part_of(id) == "groups" else ["place"]
+	var kinds: Array = ["groups", "group"] if mission.part_of(id) == "groups" else (["person"] if mission.part_of(id) == "people" else ["place"])
+	if mission.part_of(id) == "groups" and mission.entry(id).get("people") is Array and not mission.entry(id).people.is_empty():
+		kinds.append("person")
 	return ALL.keys().filter(func(name: String) -> bool: return ALL[name].values().any(func(blank: Array) -> bool: return blank[0] in kinds))
 
 
@@ -65,10 +70,12 @@ func _begin(name: String) -> void:
 	values = {}
 	var groups: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "groups").map(mission.name_of)
 	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
-	if not name in ["help", "all_gone"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
+	if not name in ["help", "all_gone", "rescue"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
 		groups = groups if ALL[name].has("group") else []
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
+	for n in groups if people.is_empty() else []:
+		people += mission.entry("groups." + n).people if mission.entry("groups." + n).get("people") is Array else []
 	if areas.is_empty() and mission.ids("areas").size() == 1:
 		areas = [mission.name_of(mission.ids("areas")[0])]
 	if people.is_empty() and mission.ids("people").size() == 1:
@@ -232,17 +239,17 @@ func make() -> void:
 	if values.values().has(null):
 		return
 	var before: int = mission.ids("triggers").size()
-	var wrong := [""]
+	wrong = ""
 	mission._as_one(say(which), func() -> void:
 		for n in values.get("groups", []):
 			if mission.entry("groups." + str(n)) == null:
-				wrong[0] = look.say("map.blank.nothing")
+				wrong = look.say("map.blank.nothing")
 				return
 		call("_make_" + which))
 	window._drop_sheet()
 	var made: int = mission.ids("triggers").size() - before
-	if wrong[0] != "" or made <= 0:
-		window.toast(wrong[0] if wrong[0] != "" else desk.edits.why)
+	if wrong != "" or made <= 0:
+		window.toast(wrong if wrong != "" else desk.edits.why)
 		return
 	if not _on_map:
 		desk.choose([])
@@ -333,6 +340,30 @@ func _make_clock() -> void:
 
 func _make_exit() -> void:
 	_trigger(say("exit"), {"enters": values.place, "who": values.who}, [{"end": values.ending}])
+
+
+# Whoever is rescued stands still and can't be hurt until somebody comes. Then a player leads them.
+func _make_rescue() -> void:
+	var group: String = mission.name_of(mission.group_with(values.person))
+	if group == "":
+		wrong = say("rescue.no_group", {"who": mission.title("people." + values.person)})
+		return
+	var side: String = values.who if values.who in desk.symbols.sides else mission.side_of("groups." + str(values.who))
+	# Not "somebody of the side", because whoever waits there is one of them.
+	var some: Array = mission.ids("groups").map(mission.name_of).filter(func(n: String) -> bool: return n != group and mission.side_of("groups." + n) == side and mission.leader(mission.entry("groups." + n)) == "player") if side == values.who else [values.who]
+	if some.is_empty():
+		wrong = say("rescue.nobody")
+		return
+	var who: String = mission.title("people." + values.person)
+	var near: String = mission.name_of(mission.add("places", {"around": values.person, "radius": REACH}, say("rescue.near", {"who": who})))
+	mission.change("people." + values.person, {"soldier": true, "side": side, "protected": "full"})
+	mission.change("groups." + group, {"side": side, "owner": "frozen", "seat": null, "order": null})
+	var free: String = mission.name_of(mission.add("goals", {"do": "story", "side": side, "text": say("rescue.free", {"who": who})}, "free " + who))
+	var bring: String = mission.name_of(mission.add("goals", {"do": "reach", "side": side, "group": group, "place": values.place, "share": "all", "waits": true, "text": look.say("map.goal.as.bring", {"who": who, "what": mission.title("places." + values.place)})}, "bring " + who))
+	mission.add("goals", {"do": "keep_alive", "side": side, "person": values.person, "text": look.say("map.goal.as.keep_alive", {"what": who})}, who + " lives")
+	var comes: Array = some.map(func(n: String) -> Dictionary: return {"enters": near, "who": n})
+	_trigger(say("rescue.free", {"who": who}), comes[0] if comes.size() == 1 else {"any": comes}, [{"protect": values.person, "how": "no"},
+		{"owner": group, "to": "player", "seat": mission.first_seat(side)}, {"finish": free}, {"start": bring}])
 
 
 func _make_all_gone() -> void:

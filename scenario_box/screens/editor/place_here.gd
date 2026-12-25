@@ -43,7 +43,7 @@ func _still_there(one: Array) -> bool:
 
 
 func _all_of_side(side: String) -> Array:
-	return desk.kinds("groups").map(func(kind: String) -> Array: return [["groups", kind, side], desk.kind_name("groups", kind), _side(side), "", null, ""])
+	return [[["person", "", side], say("here.person"), _side(side), "", null, say("any.also.person")]] + desk.kinds("groups").map(func(kind: String) -> Array: return [["groups", kind, side], desk.kind_name("groups", kind), _side(side), "", null, ""])
 
 
 func _all_for_map() -> Array:
@@ -58,7 +58,23 @@ func _all_for_map() -> Array:
 
 
 func _list(near: Rect2, all: Array, p: Vector2) -> void:
-	window.blank.choose_from(near, all, say("here.search"), func(one: Array) -> void: _put(one, p))
+	window.blank.choose_from(near, all, say("here.search"), func(one: Array) -> void: _ask_name(one[2], p) if one[0] == "person" else _put(one, p))
+
+
+# A prisoner, an officer, somebody to meet: one man with a name, in a group of his own that is called like him.
+func _ask_name(side: String, p: Vector2) -> void:
+	window.ask_for_text(say("here.person_name"), "", say("ok"), func(called: String) -> void:
+		mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
+			var group := _put(["groups", "rifles", side], p)
+			if group == "":
+				return
+			var person: String = mission.add("people", {"name": called, "side": side, "soldier": true}, called)
+			if person == "":
+				window.toast(desk.edits.why)
+				return
+			mission.change(group, {"units": ["rifles:1"], "people": [mission.name_of(person)]})
+			desk.choose([mission.call_it(group, called)]))
+		_last.pop_front())
 
 
 ## Places it there and chooses it. What takes more than one click begins there, and goes on with the mouse.
@@ -69,12 +85,16 @@ func _put(one: Array, p: Vector2) -> String:
 	if desk.tool_shape() in ["line", "area"]:
 		window.hand.draft.append(p)
 		return ""
-	desk.edits.begin(say("do.add", {"what": desk.kind_name(one[0], one[1])}))
+	# Somebody with a name is more than the group, and all of it is one step.
+	var inside: bool = desk.edits.is_under_way()
+	if not inside:
+		desk.edits.begin(say("do.add", {"what": desk.kind_name(one[0], one[1])}))
 	var id: String = desk.add_with_tool(p)
-	if id == "":
-		desk.edits.cancel()
-	else:
-		desk.edits.finish()
+	if not inside:
+		if id == "":
+			desk.edits.cancel()
+		else:
+			desk.edits.finish()
 	desk.take_tool("", "")
 	desk.side = side
 	if id == "":

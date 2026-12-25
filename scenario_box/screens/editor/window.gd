@@ -3344,6 +3344,8 @@ func play_it(level := "normal", from := {}) -> void:
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
 	_dry_back = {"plan": dry.plan.duplicate(true), "test": dry.test, "time": dry.run.t} if mode == "dry" and not from.is_empty() else {}
+	if not from.is_empty():
+		_walk_next = false
 	leave_dry_run()
 	_let_go()
 	_put_down()

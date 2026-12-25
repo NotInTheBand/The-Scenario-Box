@@ -173,6 +173,51 @@ func leader(e: Dictionary) -> String:
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
 
 
+## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in
+## words what else has changed, "" for nothing.
+func lead_side(side: String, by: String) -> String:
+	var told := []
+	var was: Array = led_by_players()
+	_as_one(say("mission.led_by"), func() -> void:
+		edits.set_part(["sides", side, "led_by"], by)
+		var now: Array = led_by_players()
+		if side in now and not side in was:
+			var seat := first_seat(side)
+			if seat == "":
+				seat = name_of(add("seats", {"name": say("new.seat_name"), "side": side}, title("sides." + side)))
+			if seat == "":
+				return
+			# Those that triggers order stay with the triggers.
+			var free: Array = ids("groups").filter(func(id: String) -> bool:
+				var e: Dictionary = entry(id)
+				return side_of(id) == side and not e.has("owner") and not e.has("seat") and not e.has("order") and not used_by(id).any(func(one: Dictionary) -> bool: return part_of(one.id) in ["events", "own_steps"]))
+			for id in free:
+				change(id, {"seat": seat})
+			told.append(say("mission.now_players", {"side": title("sides." + side), "role": title("seats." + seat), "count": free.size()}))
+			if was.size() == 1:
+				var some: Array = ids("goals").filter(func(id: String) -> bool: return not entry(id).has("side"))
+				for id in some:
+					change(id, {"side": was[0]})
+				if not some.is_empty():
+					told.append(say("mission.goals_of", {"side": title("sides." + str(was[0]))}))
+		elif side in was and not side in now:
+			for id in ids("groups"):
+				if side_of(id) == side:
+					change(id, {"seat": null, "owner": null if same_text(entry(id).get("owner"), "player") else entry(id).get("owner")})
+			var lost: Array = ids("goals").filter(func(id: String) -> bool: return same_text(entry(id).get("side"), side))
+			for id in lost + ids("seats").filter(func(id: String) -> bool: return same_text(entry(id).get("side"), side)):
+				edits.set_part([part_of(id), name_of(id)], null)
+			if now.size() == 1:
+				for id in ids("goals"):
+					change(id, {"side": null})
+			told.append(say("mission.no_players", {"side": title("sides." + side), "count": lost.size()})))
+	return " ".join(told)
+
+
+static func same_text(a: Variant, b: String) -> bool:
+	return a is String and a == b
+
+
 ## The first player who can lead groups of this side, or "" if none can.
 func first_seat(side: String) -> String:
 	for n in all_of("seats"):

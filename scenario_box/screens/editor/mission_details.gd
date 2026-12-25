@@ -227,7 +227,10 @@ func _mission() -> void:
 			called.custom_minimum_size.x = ROOM
 			called.size_flags_horizontal = Control.SIZE_SHRINK_END
 			_all.add_child(parts.pair(say("mission.side_called", {"side": mission.readable(str(n))}), called))
-		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void: desk.edits.set_part(["sides", n, "led_by"], now), true))
+		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void:
+			var told: String = mission.lead_side(str(n), now)
+			if told != "":
+				window.toast(told, 8.0), true))
 	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
@@ -1021,6 +1024,14 @@ func _goal(e: Dictionary) -> void:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change({key: now}), known)
 	if mission.led_by_players().size() > 1:
 		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+		for other in mission.led_by_players():
+			if e.get("side") is String and other != e.side and not mission.ids("goals").any(func(id: String) -> bool: return _same_goal(e, mission.entry(id), other)):
+				_all.add_child(parts.button(say("goal.for_other", {"side": mission.title("sides." + other)}), func() -> void:
+					var made: Dictionary = e.duplicate(true)
+					made["side"] = other
+					var id: String = mission.add("goals", made, mission.read(str(e.get("text", ""))))
+					if id != "":
+						desk.choose([id]), "plus"))
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
@@ -1028,6 +1039,13 @@ func _goal(e: Dictionary) -> void:
 	_note(e)
 	_happens()
 	_buttons()
+
+
+# The same task for another side: everything but whose it is and how it is worded.
+func _same_goal(one: Dictionary, two: Dictionary, side: String) -> bool:
+	if not mission.same_text(two.get("side"), side):
+		return false
+	return ["do", "place", "group", "person"].all(func(key: String) -> bool: return parts.same(one.get(key), two.get(key)))
 
 
 func _value(e: Dictionary) -> void:

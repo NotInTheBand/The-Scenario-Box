@@ -79,6 +79,7 @@ func _second_half() -> void:
 	await _rescue()
 	await _right_there()
 	await _answers()
+	await _against_each_other()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
@@ -3425,6 +3426,43 @@ func _answers() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
 	ok("another line is written there, and Enter begins the next", mission.entry("talks.dont_shoot_let_us").lines.size() == 3 and mission.entry("talks.dont_shoot_let_us").lines[1].say == "Hold your fire!")
+	await escape(3)
+
+
+## A side goes from the game's AI to a player and back, with all that has to follow.
+func _against_each_other() -> void:
+	print("--- two people against each other")
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Against", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"first": {"side": "west", "name": "First"}},
+		"map": edits.scenario.map.duplicate(true), "places": {"town": {"at": [0, 0], "radius": 30, "name": "Town"}}, "goals": {"town": {"do": "hold", "place": "town", "for": "3:00", "text": "Hold the town"}},
+		"groups": {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [-100, 0]}, "guards": {"units": ["rifles"], "side": "east", "at": [100, 0]},
+			"frozen": {"units": ["rifles"], "side": "east", "owner": "frozen", "at": [140, 0]}, "sent": {"units": ["rifles"], "side": "east", "waits": true, "at": [160, 0]}},
+		"events": {"later": {"when": {"after": "1:00"}, "do": [{"send": "sent"}]}}}, false)
+	await t._wait(0.4)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.3)
+	var before := JSON.stringify(edits.scenario)
+	w.toast(mission.lead_side("east", "players"))
+	await t._wait(0.3)
+	var seat: String = mission.first_seat("east")
+	ok("a player for the other side gets a role, and the groups that nobody else leads", seat != "" and mission.entry("groups.guards").seat == seat and not mission.entry("groups.frozen").has("seat") and not mission.entry("groups.sent").has("seat"))
+	ok("the goal stays with whom it was for", mission.entry("goals.town").side == "west")
+	ok("and it can be played at once", w.files.to_play(edits.scenario).wrong.is_empty())
+	desk.choose(["goals.town"])
+	await t._wait(0.2)
+	await t.push(say("goal.for_other", {"side": "East"}))
+	await t._wait(0.2)
+	ok("the same goal for the other side is one click", mission.ids("goals").size() == 2 and mission.entry(desk.chosen[0]).side == "east" and mission.entry(desk.chosen[0]).place == "town" and t.button(say("goal.for_other", {"side": "West"})) == null)
+	await t.shot("42-against")
+	mission.lead_side("east", "ai")
+	ok("back to the AI, nothing of the player stays", JSON.stringify(edits.scenario) == before or mission.ids("goals").size() == 1 and mission.first_seat("east") == "" and not mission.entry("groups.guards").has("seat") and not mission.entry("goals.town").has("side"))
+	ok("and it can be played", w.files.to_play(edits.scenario).wrong.is_empty())
+	edits.undo()
+	edits.undo()
+	edits.undo()
+	ok("each of these is one step", JSON.stringify(edits.scenario) == before)
 	await escape(3)
 
 

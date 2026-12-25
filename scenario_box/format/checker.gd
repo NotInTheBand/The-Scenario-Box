@@ -960,7 +960,8 @@ func _groups() -> void:
 		var who := _entry(_people, p)
 		if _seen.has("dead?" + p) and not where.has(p):
 			_say("warning", _seen["dead?" + p], "\"%s\" isn't in any group here, so this never becomes true." % p)
-		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead"):
+		var lives: bool = (_is(who.get("protected"), "full") or _is(who.get("protected"), "wounded_only")) and not _seen.has("protect:" + p)
+		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead") and not lives:
 			_say("warning", _seen["speaks:" + p], "\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out." % p)
 
 

@@ -83,6 +83,7 @@ func _second_half() -> void:
 	await _wave_after_wave()
 	await _campaign()
 	await _a_rescue()
+	await _mended()
 	await _goal_after_goal()
 	await _long_mission()
 	await _change_of_mind()
@@ -4948,3 +4949,57 @@ func _goal_after_goal() -> void:
 	mission.change("goals.take", {"after": mission.name_of(hold)})
 	await t._wait(0.2)
 	ok("two that wait for each other don't hang it", w._mission_sheet._sheets._depth("goals.take") == 1)
+
+
+## What mends a problem with one click: each way takes away exactly the problem it stands under.
+func _mended() -> void:
+	print("--- mended with one click")
+	w.work_on(w.files.fresh("Mended"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	desk.take_layer("groups")
+	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
+	mission.add("people", {"name": "Riker", "side": "east", "soldier": true}, "riker")
+	mission.add("groups", {"name": "Squad", "side": "west", "owner": "ai", "units": ["rifles"], "at": [-100, 0], "people": ["riker"], "colour": "red"}, "squad")
+	mission.add("groups", {"name": "Late", "side": "east", "units": ["rifles"], "at": [100, 0], "waits": true}, "late")
+	mission.add("groups", {"name": "Early", "side": "east", "units": ["rifles"], "at": [100, 50]}, "early")
+	mission.add("goals", {"do": "destroy", "group": "early", "text": "Destroy them", "waits": true}, "destroy")
+	mission.add("endings", {"result": "won", "title": "Traded"}, "traded")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "riker", "say": "Here they come."}]}, "come")
+	mission.add("talks", {"kind": "story", "lines": []}, "empty")
+	mission.add("events", {"name": "Send", "when": {"after": "0:30"}, "do": [{"send": "early"}, {"talk": "come"}], "off": true}, "send")
+	var shown := {}
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	for f in w.found:
+		for way in w.mend.ways(f):
+			shown[way[0]] = f.raw
+	print("   ", shown.keys())
+	await t.shot("54-mended")
+	var wanted := [say("mend.there_at_once"), say("mend.comes_later"), say("mend.goal_at_once"), say("mend.delete"), say("mend.turn_on"), say("mend.cannot_die", {"who": "Riker"}), say("mend.change_side", {"who": "Riker", "side": "West"}),
+		say("mend.take_out"), say("mend.lead_them", {"side": "West"}), say("mend.first_line")]
+	for text in wanted:
+		ok("there is a way: " + text, shown.has(text))
+		var before: int = w.found.size()
+		var raw := str(shown.get(text, ""))
+		var ways: Array = []
+		for f in w.found:
+			if f.get("raw", "") == raw:
+				ways += w.mend.ways(f).filter(func(way: Array) -> bool: return way[0] == text)
+		if ways.is_empty():
+			continue
+		ways[0][1].call()
+		w._wait_check = 0.0
+		await t._wait(0.45)
+		ok("and it mends it", not w.found.any(func(f: Dictionary) -> bool: return f.get("raw", "") == raw))
+		if text == say("mend.there_at_once"):
+			edits.undo()
+			w._wait_check = 0.0
+			await t._wait(0.45)
+			ok("in one step", w.found.size() == before)
+	var again: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("waits, but no event ever sends"))
+	w.mend.ways(again[0])[1][1].call()
+	w._wait_check = 0.0
+	await t._wait(0.45)
+	ok("a trigger for those who wait, whole from the start", desk.chosen.size() == 1 and mission.entry(desk.chosen[0]).do == [{"send": "late"}] and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("no event ever sends")))

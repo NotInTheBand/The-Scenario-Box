@@ -34,6 +34,7 @@ func _mission_found() -> Array:
 		if way.size() > 1:
 			made["id"] = way[0] + "." + way[1]
 			made["spot"] = ".".join(way.slice(2))
+		made["raw"] = str(f.text)
 		made["text"] = _in_our_words(str(f.text), true)
 		out.append(made)
 	return out
@@ -114,6 +115,7 @@ var quick: RefCounted
 var ready_made: RefCounted
 var same_for: RefCounted
 var last_try: RefCounted
+var mend: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -640,6 +642,8 @@ func _make_right() -> Control:
 	same_for.window = self
 	last_try = scripts.last_try.new()
 	last_try.window = self
+	mend = scripts.mend.new()
+	mend.window = self
 	anything = scripts.anything.new()
 	anything.window = self
 	anything.desk = desk
@@ -2161,6 +2165,25 @@ func _problem_row(f: Dictionary) -> Control:
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
+	var ways: Array = mend.ways(f) if desk.work == "mission" else []
+	if not ways.is_empty():
+		var some := HFlowContainer.new()
+		some.add_theme_constant_override("h_separation", 6)
+		some.add_theme_constant_override("v_separation", 4)
+		for way in ways:
+			var press: Button = parts.button(way[0], way[1])
+			press.add_theme_font_size_override("font_size", look.px(13))
+			for state in ["normal", "hover", "pressed", "focus"]:
+				var small: StyleBoxFlat = press.get_theme_stylebox(state).duplicate()
+				small.set_content_margin(SIDE_TOP, 2)
+				small.set_content_margin(SIDE_BOTTOM, 2)
+				small.set_content_margin(SIDE_LEFT, 8)
+				small.set_content_margin(SIDE_RIGHT, 8)
+				press.add_theme_stylebox_override(state, small)
+			press.custom_minimum_size.y = 0
+			some.add_child(press)
+		words.add_child(look.gap(2))
+		words.add_child(some)
 	if id != "" or f.get("at") is Array or _row_for(f) != "" or f.has("test"):
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))

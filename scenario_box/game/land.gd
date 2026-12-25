@@ -253,7 +253,8 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 			_owed.erase(b)
 		elif not b.too_many and await _stand_again(b):
 			_owed.erase(b)
-			like[b.id] = true
+			if not b.like.has("look"):
+				like[b.id] = true         # a house of a village is the same again, so there is nothing to say
 		if not _stands(arena):
 			_close_after(arena)
 			return out
@@ -869,12 +870,12 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 
 
 # `small` is how wide and deep one of the many small houses is, seen from its front, or nothing. False if the ground is gone.
-func _put_up(kind: String, r: Rect2, front: Vector2, floors: int, seed_: int, small: Vector2) -> bool:
+func _put_up(kind: String, r: Rect2, front: Vector2, floors: int, seed_: int, small: Vector2, look := {}) -> bool:
 	var arena = field.game().arena
 	if kind == "block":
 		return await _finished(arena.raise_block.bind(r, floors, seed_, front.x + front.y > 0.0), arena)
 	if small != Vector2.ZERO:
-		arena.next_house_look = {"vhouse": _small_house(front, small, seed_)}
+		arena.next_house_look = {"vhouse": look if not look.is_empty() else _small_house(front, small, seed_)}
 	if not await _finished(arena._spawn_building.bind(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn"), arena):
 		return false
 	arena.next_house_look = {}
@@ -883,7 +884,8 @@ func _put_up(kind: String, r: Rect2, front: Vector2, floors: int, seed_: int, sm
 
 # --- A house of the map that comes back ---
 
-# What has to be known to put up a house like this one, or {} if the game has no way to. Its yard and its colours don't come back.
+# What has to be known to put up a house like this one, or {} if the game has no way to. A small house of a village
+# comes back exactly, others with other colours.
 func _like(house, was: Dictionary) -> Dictionary:
 	if typeof(house.hall) == TYPE_OBJECT:
 		return {}
@@ -908,6 +910,7 @@ func _like(house, was: Dictionary) -> Dictionary:
 				out.seed = block.layout.seed
 	if out.kind == "house" and house.get("is_vhouse") == true:
 		out.small = r.size if absf(out.front.y) > 0.5 else Vector2(r.size.y, r.size.x)
+		out.merge(houses.as_made(house), true)
 	return out
 
 
@@ -934,10 +937,11 @@ func _stand_again(b: Dictionary) -> bool:
 		if _is_in_way(arena.boxes[i], like.rect):
 			arena.remove_box(i)
 	var many: int = arena.buildings.size()
-	if not await _put_up(like.kind, like.rect, like.front, like.floors, like.seed, like.small):
+	if not await _put_up(like.kind, like.rect, like.front, like.floors, like.seed, like.small, like.get("look", {})):
 		return false
 	if arena.buildings.size() == many:
 		return false
+	houses.yard_back(b.get("yard", []))
 	_plants_anew(arena, like.rect.grow(1.0))
 	return true
 
@@ -1106,6 +1110,7 @@ func _ruin(b: Dictionary, entry: Dictionary) -> void:
 		b.fell = true
 		_remember(b, entry, house, was)
 		houses.take(house, yard if not (entry.get("keep_yard") is bool and entry.keep_yard) else Rect2())
+		b.yard = houses.last_yard
 		b.lift = func(_b): return false   # only a map that is built anew has it again
 		return
 	var damage := int(entry.get("damage", 100))

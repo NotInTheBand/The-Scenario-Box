@@ -54,7 +54,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | `loading` | `part`: `"map"`, `"works"`; `share` | |
 | `walking` | `half`, `follows` | Ready. `follows`: the ground shows drawn land at once, as in the World Editor program |
 | `foot` | `on` | The camera went on foot or left it by itself |
-| `built` | `id`, `state`, `why`, `like`? | `there`, `later` (only after the map is built again) or `refused`. `like`: a house of the map was taken back, and one much like it stands there until the map is built again |
+| `built` | `id`, `state`, `why`, `like`? | `there`, `later` (only after the map is built again) or `refused`. `like`: a house of the map was taken back, and one much like it stands there until the map is built again. Not said for a small house of a village, which comes back as it was |
 | `problem` | `text` | In words for the maker |
 | `left` | `at`, `facing`, `away`, `tilt`, `warning`? | Gone, and everything is switched back |
 

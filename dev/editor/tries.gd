@@ -4230,6 +4230,40 @@ func _right_there() -> void:
 	await escape(2)
 	w.set_work("mission")
 
+	# A building is something to make goals and triggers with, and pieces are found by their name.
+	await t._wait(0.2)
+	var spot := at + Vector2(200, 100)
+	edits.add("buildings", {"at": [spot.x, spot.y], "size": [12, 9], "facing": 0, "kind": "farm", "floors": 1}, "lone_farm")
+	await escape(2)
+	desk.choose([])
+	var kind: String = desk.kind_name("buildings", "farm")
+	var areas: int = mission.ids("areas").size()
+	await t.click(on(spot.x, spot.y), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	await t.shot("40-at-a-building")
+	await t.push(say("here.goal_building", {"what": kind}))
+	await t._wait(0.1)
+	await t.write("destroy the buildings")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var made: Array = mission.ids("areas").filter(func(id: String) -> bool: return mission.title(id).begins_with(kind))
+	ok("a goal with a building gets an area just around it", mission.ids("areas").size() == areas + 1 and made.size() == 1 and mission.entry(mission.ids("triggers")[-1]).get("when") == {"ruined": mission.name_of(made[0])})
+	desk.choose([])
+	await t.click(on(spot.x + 1, spot.y + 1), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	var offered: bool = await t.push(say("menu.when"))      # the click means the area now, which lies on top
+	await t._wait(0.1)
+	ok("the same area serves its triggers", offered and mission.ids("areas").size() == areas + 1 and w.blank.is_open())
+	await escape(2)
+	w.anything.open()
+	await t._wait(0.1)
+	await t.write("strongpoint")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("Ctrl+K puts a piece into the hand", desk.work == "map" and not w.hand.placing.is_empty())
+	await escape(2)
+	w.set_work("mission")
+
 
 ## A question, what follows from each answer, and an ending of its own, without leaving the triggers.
 func _answers() -> void:

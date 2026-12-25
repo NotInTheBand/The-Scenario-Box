@@ -2360,22 +2360,39 @@ func remove_chosen() -> void:
 # The player's own pieces first, then those that come with the Box.
 func _fill_pieces() -> void:
 	var own: Array = desk.pieces.list(pieces_folder)
-	if own.is_empty():
-		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 6))
 	_fill_piece_rows(own)
+	var ready := _ready_pieces()
 	_list.add_child(parts.padded(look.heading(_say("pieces.ready"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one.get("land", false)))
+	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return one.get("land", false)))
+	if own.is_empty():
+		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 12))
+
+
+func _ready_pieces() -> Array:
 	var ready: Array = desk.pieces.list(home.path_join("pieces"))
-	var land := []
 	for one in ready:
 		var key: String = "map.piece." + one.file.get_file().get_basename()
 		if look.words.has(key):
 			one.name = look.say(key)
 			one.about = look.say(key + ".about")
-		if one.get("land", false):
-			land.append(one)
-	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one in land))
-	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
-	_fill_piece_rows(land)
+	return ready
+
+
+## Every piece that can be placed: the player's own, then those that come with the Box.
+func all_pieces() -> Array:
+	return (desk.pieces.list(pieces_folder) + _ready_pieces()).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+
+
+## Takes the piece in this file into the hand, so that the next click places it.
+func hold_piece(file: String) -> void:
+	var read: Dictionary = desk.pieces.read(file)
+	if not read.get("piece") is Dictionary or read.piece.is_empty():
+		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
+		return
+	hand.hold_copy(read.piece)
+	_show_hint()
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -3415,7 +3432,6 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.pin", "P", link.pin.bind(p))
 	if desk.work == "map":
 		add.call("menu.paste", "Ctrl+V", paste)
-	add.call("menu.measure", "N", measure.bind(p))
 	if not any:
 		if not desk.is_outside(p):
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
@@ -3424,6 +3440,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.place_here", "", func() -> void:
 			desk.choose([])
 			_open_menu(at, p))
+	add.call("menu.measure", "N", measure.bind(p))
 	var here: Array = desk.things_here(p, 9.0 / hand.view.zoom).filter(func(id: String) -> bool: return not id in desk.chosen)
 	if not here.is_empty():
 		var over: Label = look.heading(_say("menu.here"))

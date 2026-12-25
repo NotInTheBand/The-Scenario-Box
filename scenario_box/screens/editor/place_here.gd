@@ -24,11 +24,26 @@ func offer(add: Callable, near: Rect2, p: Vector2) -> void:
 			add.call(say("here.again", {"what": desk.kind_name(one[0], one[1]), "side": _side(one[2])}), "", _put.bind(one, p))
 	for side in desk.symbols.sides:
 		add.call(say("here.units", {"side": _side(side)}), "", _list.bind(near, _all_of_side(side), p))
+	var building: Dictionary = desk.building_at(p)
+	if not building.is_empty():
+		var what := {"what": desk.kind_name("buildings", str(building.get("kind", "house")))}
+		add.call(say("here.goal_building", what), "", _with_area.bind(building, func(id: String) -> void: window.quick.ask_goal(near, id)))
+		add.call(say("here.when_building", what), "", _with_area.bind(building, func(id: String) -> void:
+			desk.choose([id])
+			window.quick.when_this(near)))
 	add.call(say("here.area"), "", _put.bind(["areas", "", desk.side], p))
 	add.call(say("here.goal"), "", func() -> void:
 		var id: String = _put(["areas", "", desk.side], p)
 		if id != "":
 			window.quick.ask_goal(near, id))
+
+
+func _with_area(building: Dictionary, go_on: Callable) -> void:
+	var id: String = desk.area_on_building(building)
+	if id == "":
+		window.toast(desk.edits.why)
+	else:
+		go_on.call(id)
 
 
 func _side(side: String) -> String:
@@ -54,11 +69,19 @@ func _all_for_map() -> Array:
 				continue        # needs a house under it, and a right click on one has that
 			for kind in desk.kinds(row):
 				out.append([[row, kind, desk.side], desk.kind_name(row, kind), say("layer." + row), say("layer." + row), null, say("any.also.place")])
+	for one in window.all_pieces():
+		out.append([["piece", one.file, desk.side], one.name, say("list.pieces"), say("list.pieces"), null, say("any.also.place") + " " + str(one.get("about", ""))])
 	return out
 
 
 func _list(near: Rect2, all: Array, p: Vector2) -> void:
-	window.blank.choose_from(near, all, say("here.search"), func(one: Array) -> void: _ask_name(one[2], p) if one[0] == "person" else _put(one, p))
+	window.blank.choose_from(near, all, say("here.search"), func(one: Array) -> void:
+		if one[0] == "person":
+			_ask_name(one[2], p)
+		elif one[0] == "piece":
+			window.hold_piece(one[1])
+		else:
+			_put(one, p))
 
 
 # A prisoner, an officer, somebody to meet: one man with a name, in a group of his own that is called like him.

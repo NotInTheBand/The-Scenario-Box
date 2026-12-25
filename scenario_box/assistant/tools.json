@@ -247,6 +247,10 @@
             "type": "string",
             "description": "How long an order takes, such as \"0:30\"."
           },
+          "through": {
+            "type": "boolean",
+            "description": "true plays the players' part as well, the straight way from goal to goal, and tells whether the mission can be won and what never ran. Use it when a mission is finished."
+          },
           "seed": {
             "type": "number"
           }

@@ -1,6 +1,6 @@
 extends Control
-## A trigger as sentences: one line for each condition and step, with a chip for every blank. Without a chosen trigger, all
-## of them with one line each. What a line does is in `trigger_sheet.gd`.
+## A trigger as sentences: one line for each condition and step, with a chip for every blank. Without an open trigger, all
+## of them (`trigger_all.gd`). What a line does is in `trigger_sheet.gd`.
 
 const DEEP := 26.0
 const NUMBER := 27.0
@@ -18,6 +18,7 @@ var _drop := {}                    # where it would go
 var _mark: ColorRect
 var _map: Control
 var _shown := ""
+var _every: RefCounted             # all triggers, while none is open
 
 
 func say(key: String, values := {}) -> String:
@@ -76,7 +77,10 @@ func fill() -> void:
 	_all.custom_minimum_size.x = room()
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if sheet.id == "":
-		_every_trigger()
+		if _every == null:
+			_every = sheet.window.scripts.trigger_all.new()
+			_every.lines = self
+		_every.fill(_all)
 	else:
 		var e: Dictionary = sheet.mission.entry(sheet.id)
 		if e.get("note") is String:
@@ -176,6 +180,17 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 	row.add_child(words)
 	var high: float = words.size.y + LINE_ROOM * 2
 	var bad := Color.TRANSPARENT
+	var talk: String = sheet.first_words(spot) if can_choose else ""
+	if talk != "":
+		var said: Label = sheet.look.label(talk, 13, sheet.look.FAINT)
+		said.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		said.clip_text = true
+		said.tooltip_text = sheet.first_words(spot, 12)
+		said.mouse_filter = Control.MOUSE_FILTER_PASS
+		said.position = Vector2(at + 4, high - 5)
+		said.size = Vector2(minf(wide, 720), 20)
+		row.add_child(said)
+		high += 20
 	if can_choose:
 		for f in sheet.problems_at(spot).slice(0, 2):
 			var why: Label = sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN)
@@ -381,63 +396,3 @@ func _fill_map() -> void:
 	_map.add_child(note)
 	add_child(_map)
 	plan.fit(area.grow(maxf(0.0, 60.0 - area.size.length() * 0.3)), 24.0)
-
-
-# --- All of them ---------------------------------------------------------------------------------
-
-func _every_trigger() -> void:
-	var all: Array = sheet.mission.ids("triggers")
-	if all.is_empty():
-		_all.add_child(sheet.look.paragraph(say("triggers.none"), 4, 16, sheet.look.SOFT))
-		_all.add_child(sheet.look.gap(6))
-		var first := _add_button("new.triggers", func(_b: Button) -> void: sheet.window.new_entry("triggers"))
-		_all.add_child(first)
-		return
-	var by := {}
-	for id in all:
-		var folder: String = sheet.mission.folder(id)
-		if not by.has(folder):
-			by[folder] = []
-		by[folder].append(id)
-	var names: Array = by.keys()
-	names.sort_custom(func(a: String, b: String) -> bool: return b == "" and a != "")
-	var left := 200
-	for n in names:
-		if names.size() > 1:
-			_all.add_child(sheet.parts.padded(sheet.look.heading(n if n != "" else say("list.no_folder")), 6, 12, 0, 4))
-		for id in by[n].slice(0, maxi(left, 0)):
-			_all.add_child(_trigger_row(id))
-			left -= 1
-	if left < 0 or all.size() > 200:
-		_all.add_child(sheet.look.label(say("list.more", {"count": all.size() - 200}), 14, sheet.look.FAINT))
-
-
-func _trigger_row(id: String) -> Control:
-	var e: Dictionary = sheet.mission.entry(id)
-	var told: Dictionary = sheet.tell.event(e)
-	var row := PanelContainer.new()
-	var plain: StyleBoxFlat = sheet.look.box(Color.TRANSPARENT, 8, 6)
-	var lit: StyleBoxFlat = sheet.look.box(Color(1, 1, 1, 0.06), 8, 6)
-	row.add_theme_stylebox_override("panel", plain)
-	row.custom_minimum_size.x = room()
-	var words: VBoxContainer = sheet.look.column(1)
-	row.add_child(words)
-	var about: String = sheet.mission.about(id)
-	words.add_child(sheet.look.paragraph(sheet.mission.title(id) + (" (%s)" % about if about != "" else ""), 1, 15, sheet.look.INK if about == "" else sheet.look.SOFT, 600))
-	if sheet.window.helper_mark(id) != "":
-		words.add_child(sheet.look.label(sheet.window.helper_mark(id), 13, sheet.window._marks.ON_DARK, 560))
-	if sheet.mission.part_of(id) == "events":
-		words.add_child(sheet.look.paragraph(say("group.when_then", told), 2, 14, sheet.look.SOFT))
-	else:
-		words.add_child(sheet.look.paragraph(told.then, 2, 14, sheet.look.SOFT))
-	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 1):
-		words.add_child(sheet.look.paragraph(f.text, 1, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
-	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
-	row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", plain))
-	row.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			sheet.desk.choose.call_deferred([id])
-			if event.button_index == MOUSE_BUTTON_RIGHT:
-				sheet.window.open_entry_menu.call_deferred(row.get_global_transform() * event.position))
-	return row

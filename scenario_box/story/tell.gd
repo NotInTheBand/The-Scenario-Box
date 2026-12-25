@@ -261,7 +261,7 @@ func value_text(kind: String, value: Variant) -> String:
 	if value is Array and value.size() == 2 and value.all(func(n: Variant) -> bool: return n is float or n is int):
 		return "%d, %d" % [roundi(value[0]), roundi(value[1])]
 	if value is Array:
-		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place"}.get(kind, kind), one)))
+		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place", "persons": "person"}.get(kind, kind), one)))
 	if value is Dictionary:
 		if value.get("of") is String:
 			return "all of " + value_text("side", value.of)

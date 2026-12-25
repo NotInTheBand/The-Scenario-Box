@@ -1178,7 +1178,15 @@
       "sentence": "keep {person|}{group|} alive",
       "menu": "Keep alive"
     },
-    "story": {"says": "Only `finish` and `fail` decide.", "sentence": "decided by the story", "menu": "Decided by the story"}
+    "story": {
+      "may": {"unless_failed": "yes_no"},
+      "says": "Only `finish` and `fail` decide.",
+      "fields": {"unless_failed": "`true`: it counts as done when the battle ends, unless `fail` has come first. For what players mustn't do or lose: stay unseen, lose no truck."},
+      "usual": {"unless_failed": false},
+      "sentence": "decided by the story[, {unless_failed}]",
+      "shown": {"unless_failed": {"true": "done at the end unless it has failed", "false": "open until then"}},
+      "menu": "Decided by the story"
+    }
   },
   "sums": {
     "about": "A text that begins with `=` can stand wherever a number, a time or true/false is expected. In the script it is written without quotes and `=`.",

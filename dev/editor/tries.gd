@@ -404,7 +404,7 @@ func _alike_and_in_line() -> void:
 	var all: Array = desk.chosen.duplicate()
 	all.sort()
 	ok("all trees that aren't locked are chosen: %s" % [all], all == ["props.a", "props.c", "props.d"])
-	t.key(KEY_L)
+	t.key(KEY_L, true)
 	await t._wait(0.1)
 	var trees: Dictionary = edits.scenario.map.props
 	ok("and stand on one line with even gaps: %s" % [trees.c.at], trees.a.at == [-40, 330] and trees.d.at == [20, 330] and trees.c.at == [-10, 330])
@@ -412,7 +412,7 @@ func _alike_and_in_line() -> void:
 	ok("in one step", edits.scenario.map.props.c.at == [-28, 326])
 	desk.choose(["props.a", "props.c"])
 	var steps: int = edits._done.size()
-	t.key(KEY_L)
+	t.key(KEY_L, true)
 	await t._wait(0.1)
 	ok("two alone have no line", edits._done.size() == steps)
 

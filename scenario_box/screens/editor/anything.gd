@@ -53,7 +53,7 @@ func _to_do() -> Array:
 			add.call(say("menu.mirror"), "M", desk.mirror)
 			add.call(say("menu.piece"), "", window.save_piece)
 			if desk.can_line_up():
-				add.call(say("menu.line_up"), "L", desk.line_up, say("any.also.line_up"))
+				add.call(say("menu.line_up"), "Ctrl+L", desk.line_up, say("any.also.line_up"))
 			if desk.can_choose_alike():
 				add.call(say("menu.alike"), "Ctrl+Shift+A", desk.choose_alike, say("any.also.alike"))
 		add.call(say("menu.remove"), say("key.delete"), window.remove_chosen, say("any.also.remove"))

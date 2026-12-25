@@ -2587,6 +2587,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				show_panels(true)
 				_find.grab_focus()
 			KEY_G: _group()
+			KEY_L: desk.line_up()
 			_: return false
 		return true
 	match event.keycode:
@@ -2635,7 +2636,6 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			else:
 				hand.mirror_copy()
 		KEY_X: desk.swap_facing()
-		KEY_L: desk.line_up()
 		KEY_V: desk.take_tool("", "")
 		KEY_P:
 			if not link.on or not desk.pointer_inside:
@@ -2895,7 +2895,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		if desk.chosen.size() > 1:
 			add.call("menu.group", "Ctrl+G", _group, free)
 		if desk.movable().size() > 2:
-			add.call("menu.line_up", "L", desk.line_up, free)
+			add.call("menu.line_up", "Ctrl+L", desk.line_up, free)
 		if desk.can_choose_alike():
 			add.call("menu.alike", "Ctrl+Shift+A", desk.choose_alike)
 		add.call("menu.piece", "", save_piece)

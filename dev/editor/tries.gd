@@ -34,6 +34,7 @@ func run(part := "") -> void:
 	await _copies_and_pieces()
 	await _land()
 	await _layers_and_details()
+	await _looks()
 	await _undo_everything()
 	await _problems()
 	await _files()
@@ -441,6 +442,26 @@ func _layers_and_details() -> void:
 	w._find.text = ""
 	w._fill_list()
 	await escape(2)
+
+
+## The two looks of the land, and the lines of heights that come with a map of the game.
+func _looks() -> void:
+	ok("the land looks as on Defilade's maps at first", w.symbols.game_look and not w.symbols._relief_in(desk.survey).lines.is_empty())
+	await t.shot("look-game")
+	await t.push(say("foot.look"))
+	ok("one press makes it a drawing", not w.symbols.game_look and t.game.heard.back() == "map_look")
+	await t.shot("look-drawing")
+	await t.push(say("foot.look"))
+	ok("and another one brings it back", w.symbols.game_look)
+	for strange in [null, 5, "", "AAAA", "A".repeat(50000)]:
+		ok("no heights in %s" % str(strange).left(6), w.symbols._relief_in({"relief": strange}).is_empty())
+	# A ring around a hill, a line that leaves the map, and a level that only just is there.
+	var hill := PackedByteArray()
+	for i in 100:
+		hill.append(int(250.0 - 40.0 * Vector2(i % 10 - 4.5, i / 10 - 4.5).length()) if i % 10 < 9 else 0)
+	var lines: Array = w.symbols.height_lines(hill, 10)
+	ok("height lines are whole", lines.size() >= 4 and lines.all(func(l: Array) -> bool: return l[0].size() > 1 and Rect2(-1.01, -1.01, 2.02, 2.02).encloses(l[1])))
+	ok("a hill has a ring around it", lines.any(func(l: Array) -> bool: return l[0].size() > 4 and l[0][0] == l[0][-1]))
 
 
 func _undo_everything() -> void:

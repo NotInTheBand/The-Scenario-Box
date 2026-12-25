@@ -52,6 +52,8 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
+The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. The switch "Defilade's map" below the map changes to a plain drawing and back.
+
 ## Changing the map
 <!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
 
@@ -62,6 +64,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. It lies there see-through at first, and red where something is to go. Build it again makes it real.
+- Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 

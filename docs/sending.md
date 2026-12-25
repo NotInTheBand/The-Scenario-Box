@@ -53,8 +53,9 @@ All are text, and everything read from them is checked.
 
 ## Who does what
 
-`online/room.gd` does all of it: marks, who may talk, offers, seats and the way into the match. [together.md](together.md) says how. Two things to keep when changing it:
+`online/room.gd` does all of it: marks, who may talk, offers, seats and the way into the match. [together.md](together.md) says how. What to keep when changing it:
 
 - `taker.check` reads files and runs the checker on a core of its own (`format/check_job.gd`), and answers some frames later. Meanwhile the state is `checking`: nothing of the scenario is used, pieces that come wait in `_early`, and the player can say "Not now". Whatever makes the answer useless calls `_forget_check`.
+- A yes belongs to the offer that was on the screen (`to`, its print). If the host changes it in that moment, the player is asked again.
 - A check still costs time. So the taker looks at an offer only every 3 seconds, and only at the newest.
 - `store.clean_up` gets the key of the scenario in use, and never runs during a match.

@@ -36,6 +36,12 @@ func open() -> void:
 	_file = FileAccess.open(now, FileAccess.WRITE)
 
 
+## The same line for DefiladeSE's log, whose view understands tags. Titles and names in it can come from strangers, so nothing
+## in it may be a tag or begin a line of its own.
+static func for_log(text: String) -> String:
+	return text.replace("[", "(").replace("]", ")").replace("\r", " ").replace("\n", " ")
+
+
 func note(text: String) -> void:
 	text = text.replace("\n", " ").left(LONGEST)
 	if text == _before:

@@ -494,6 +494,21 @@ func _as_one(text: String, how: Callable) -> void:
 		edits.finish()
 
 
+## All names that something new of this part can't have, as keys.
+func taken(part: String) -> Dictionary:
+	var used := all_of(part).duplicate()
+	if part == "endings":
+		used.merge({"won": true, "lost": true})
+	# A group, a side and a seat may not share a name.
+	if part in ONE_NAME:
+		used["everyone"] = true
+		for other in ONE_NAME:
+			used.merge(all_of(other))
+	elif part == "unit_types":
+		used.merge(all_units())
+	return used
+
+
 ## "Bridge is taken!" becomes bridge_is_taken.
 static func as_name(called: String, usual: String) -> String:
 	var base := ""
@@ -526,16 +541,7 @@ func call_it(id: String, text: String) -> String:
 
 func free_name(part: String, called: String) -> String:
 	var base := as_name(called, ONES.get(part, part.trim_suffix("s")))
-	# A group, a side and a seat may not share a name.
-	var used := all_of(part).duplicate()
-	if part == "endings":
-		used.merge({"won": true, "lost": true})
-	if part in ONE_NAME:
-		used["everyone"] = true
-		for other in ONE_NAME:
-			used.merge(all_of(other))
-	elif part == "unit_types":
-		used.merge(all_units())
+	var used := taken(part)
 	var name := base
 	var i := 2
 	while used.has(name):

@@ -4080,6 +4080,18 @@ func _carried() -> void:
 	ok("nothing is wrong with what came", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and ids.any(func(id: String) -> bool: return str(f.where).begins_with(id))))
 	edits.undo()
 	ok("one step for undo", _same(edits.scenario, here))
+	# Names in a file that the editor itself wouldn't give. Looking for a free one has to come to an end.
+	for odd in ["guard_", "a__b", "g".repeat(41)]:
+		edits.set_part(["groups", odd], {"side": "west", "units": ["rifles"], "at": [30, 30]})
+		var again: Dictionary = edits.scenario.duplicate(true)
+		desk.choose(["groups." + odd])
+		var more: Array = carry.put(carry.read(carry.text_of(desk.chosen)), Vector2(60, 60))
+		ok("a second one of \"%s\"" % odd.left(12), more.size() == 1 and more[0] != "groups." + odd and desk.map_data.point(mission.entry(more[0]).at) == Vector2(60, 60))
+		edits.undo()
+		ok("and back in one step", _same(edits.scenario, again))
+		edits.set_part(["groups", odd], null)
+	ok("no name has a line break at its end", carry.read(JSON.stringify({"scenario_box_mission": 1, "chosen": ["groups.a\n"], "stands": {}, "parts": {"groups": {"a\n": {"side": "west", "units": ["rifles"], "at": [0, 0]}}}})).get("parts", {}).is_empty())
+	here = edits.scenario.duplicate(true)
 	for bad in ["", "{}", "{\"scenario_box_mission\": 1}", "[1, 2]", text.replace("\"guard\"", "\"../guard\""), text.replace("\"parts\"", "\"part\""),
 			JSON.stringify({"scenario_box_mission": 1, "chosen": ["groups.a", 5, "sides.west", "groups.b"], "stands": {"a": "x"}, "parts": {"groups": {"a": {"at": [1], "people": 7, "side": 3, "seat": {}, "units": "x"}, "b": 4}, "places": {"p": {"path": [1, [2, 3], "x"], "at": {}}}, "events": 3}})]:
 		var what: Dictionary = carry.read(bad)

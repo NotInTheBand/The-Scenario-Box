@@ -151,7 +151,7 @@ static func _in_word(letter: String) -> bool:
 
 func _name_for(name: String, other: String) -> String:
 	var out := with_name(name, mission.name_of(of), other)
-	return out if out != name else (name.left(47 - other.length()) + "_" + other).left(48)
+	return mission.as_name(out if out != name else name.left(maxi(39 - other.length(), 8)) + "_" + other, "copy")
 
 
 # The new triggers for one of the others. A mission of its own does the renaming, because everything that names something follows.

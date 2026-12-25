@@ -49,7 +49,7 @@ When `walk.gd` calls something new, it needs an answer here too.
 
 ## Trying it
 
-`self_check.gd` is in the download and looks whether the program works on a PC, without anybody at the mouse. Its top says how to start it.
+`self_check.gd` is in the download and looks whether the program works on a PC, without anybody at the mouse. It also draws a hill, a lake and a street, puts a ready-made farm down, looks from straight above and plays the mission through. Its top says how to start it.
 
 ```
 godot --headless --no-header --path . --script dev/tests/world_editor.gd        # copies, folders, land and answers

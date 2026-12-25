@@ -1339,6 +1339,26 @@ func test_once_repeat_and_rest() -> void:
 	same([p.ran("once"), p.ran("often"), p.ran("twice")], [1, 5, 2], "runs")
 
 
+# An area that goes along with somebody always has them in it. "West is near Ben" asks for others of West.
+func test_who_goes_along_with_an_area_doesnt_come_near() -> void:
+	for around in ["us", "ben"]:
+		for watching in [false, true]:
+			var p := play({"places": {"near": {"around": around, "radius": 30}}, "groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one", "people": ["ben"]}},
+				"events": {"side": {"when": {"enters": "near", "who": "west"}, "do": [{"owner": "$it", "to": "ai"}]}, "self": {"when": {"enters": "near", "who": "us"}, "do": []}, "enemy": {"when": {"enters": "near", "who": "east"}, "do": []}},
+				"goals": {"meet": {"do": "reach", "place": "near", "text": "x"}}}, {}, watching)
+			var put_in := func(group: String, side: String, own: int, all: int) -> void:
+				p.f.places["%s near" % group] = own
+				p.f.places["%s near" % side] = all
+				if watching: p.f.tell()
+			put_in.call("us", "west", 10, 10)
+			p.run(2)
+			same([p.ran("side"), p.ran("self"), p.ran("enemy"), p.e.report().goals.meet], [0, 1, 0, "open"], "only they themselves are there: %s" % around)
+			put_in.call("more", "west", 1, 11)
+			p.run(2)
+			same([p.ran("side"), p.e.report().goals.meet], [1, "done"], "another group of theirs comes: %s" % around)
+			same(p.orders("owner")[-1].group, "more", "and it is the one that came")
+
+
 func test_stays_true_is_not_wait() -> void:
 	var see := {"enters": "hill", "who": "us"}
 	var p := play({"events": {
@@ -2401,6 +2421,39 @@ const WRONG_NOTICING := [      # where in the scenario, what to put there, and a
 	["people.hale", {"name": "Hale", "side": "west", "skill": "green"}, "Only somebody with"],
 	["people.riker", {"name": "Riker", "side": "east", "soldier": true, "sign": "nevr"}, "nevr"],
 ]
+
+
+func test_advice_about_who_leads_and_who_lives() -> void:
+	var o := opened(LOOKOUT)
+	var clean: Dictionary = o[0].scenarios.lookout
+	var says := func(change: Callable, part: String) -> bool:
+		var s := clean.duplicate(true)
+		change.call(s)
+		o[0].scenarios.lookout = s
+		o[0].found.clear()
+		o[1].check()
+		return o[0].found.any(func(f): return f.text.contains(part))
+	var leaves := "in its own way and may leave again"
+	check(not says.call(func(_s): pass, leaves), "triggers lead the guard, so it stays")
+	check(says.call(func(s): s.groups.guard["owner"] = "ai", leaves), "the game's AI may leave what it holds")
+	check(says.call(func(s): s.sides.east.led_by = "ai", leaves), "also through its side")
+	check(says.call(func(s):
+		s.groups.lookout["owner"] = "ai"
+		s.events.taken.do.append({"order": "lookout", "do": "hold", "place": "camp"}), leaves), "also by an order of a trigger")
+	check(not says.call(func(s):
+		s.groups.lookout["owner"] = "ai"
+		s.events.taken.do.append_array([{"owner": "lookout", "to": "story"}, {"order": "lookout", "do": "hold", "place": "camp"}]), leaves), "not if the triggers take over")
+	var dead := "\"mara\" may be dead by then"
+	var speaks := func(s: Dictionary) -> void:
+		s["people"] = {"mara": {"name": "Mara", "soldier": true}}
+		s.groups.squad["people"] = ["mara"]
+		s.talks["last"] = {"lines": [{"who": "mara", "say": "x"}]}
+		s.events.taken.do.append({"talk": "last"})
+	check(says.call(speaks, dead), "somebody who can die may not be there to speak")
+	for more in [[{}, false], [{"optional": true}, true], [{"waits": true}, true]]:
+		check(says.call(func(s):
+			speaks.call(s)
+			s.goals["alive"] = {"do": "keep_alive", "person": "mara", "text": "x"}.merged(more[0]), dead) == more[1], "a goal that keeps them alive: %s" % more[0])
 
 
 func test_mistakes_about_noticing() -> void:

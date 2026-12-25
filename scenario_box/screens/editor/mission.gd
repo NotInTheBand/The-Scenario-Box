@@ -19,6 +19,9 @@ const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", 
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 
+## The orders with which the game's AI goes on leading a group. It takes their place as its aim, as `game/battle.gd` does it.
+const AIMS := ["move", "attack", "hold"]
+
 var look: RefCounted
 var words := {}
 var edits: RefCounted
@@ -141,7 +144,7 @@ func about(id: String) -> String:
 		"values":
 			if e.get("start") is bool:
 				return say("mission.on" if e.start else "mission.off")
-			return look.plain(str(e.get("start", "")), 20)
+			return look.plain(readable(str(e.get("start", ""))), 20)
 		"seats":
 			return look.plain(read(e.kind), 24) if e.get("kind") is String else ""
 		"posts":
@@ -181,6 +184,19 @@ func leader(e: Dictionary) -> String:
 		return "player"
 	var side: Variant = all_of("sides").get(e.get("side"))
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
+
+
+## What a group does in the battle with who leads it and its order, in a sentence. An order can also come from a step.
+func does_what(e: Dictionary, order: Variant = null) -> String:
+	var led := leader(e)
+	if led == "player" or led == "frozen":
+		return say("does." + led)
+	var what: String = order["do"] if order is Dictionary and order.get("do") is String else ""
+	if what == "":
+		return say("does.%s_free" % led)
+	if led == "ai":
+		return say("does.ai_aim" if what in AIMS else "does.ai_no_more")
+	return say("does.story")
 
 
 ## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in

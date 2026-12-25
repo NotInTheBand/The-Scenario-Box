@@ -30,6 +30,7 @@ var groups := {}                 # the battle's: name -> {men, vehicles, side, o
 var people := {}                 # the battle's: name -> man
 var place := Callable()          # name -> [middle, radius], or [] while it is nowhere
 var counts := Callable()         # the battle's answers for "group" and "person"
+var ruined := Callable()          # whether the buildings in a place are down, or null
 var is_low := Callable()          # whether these men are short of ammunition
 var by_vehicles := Callable()    # whether a group is counted by its vehicles
 
@@ -341,6 +342,8 @@ func _answer(q: Dictionary):
 			return is_low.is_valid() and _all_of(who).any(func(n): return is_low.call(_men_of(n)))
 		"captured":
 			return _captured(who)
+		"ruined":
+			return ruined.call(str(q.get("place", ""))) if ruined.is_valid() else null
 		"group", "person":
 			return counts.call(q.what, who)
 	return null

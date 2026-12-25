@@ -857,6 +857,7 @@ func _take_building(b: Dictionary) -> bool:
 		arena.remove_box(i)
 	var house = arena.buildings[b.index]
 	house.fallen = true
+	house.set_meta(houses.TAKEN, true)
 	house.wings.clear()
 	house.upper_slots.clear()
 	arena.frames[b.index] = null

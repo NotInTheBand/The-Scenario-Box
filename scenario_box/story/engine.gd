@@ -1317,6 +1317,12 @@ func _step_fire(_run, step) -> void:
 	_on_place("fire", step.fire, step.get("size", "medium"), _time(step.get("for", "0:20")))
 
 
+func _step_collapse(_run, step) -> void:
+	var message := {"m": "collapse"}
+	_put_place(message, step.collapse)
+	_order(message)
+
+
 func _step_smoke(_run, step) -> void:
 	_on_place("smoke", step.smoke, "medium", _time(step.get("for", "0:20")))
 
@@ -1594,6 +1600,9 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 			var now = _is_low(n)
 			low = now if low == null or now == true else low
 		return [low == true, low, true]
+	if c.has("ruined"):
+		var down = _is_ruined(c.ruined)
+		return [down == true, down, true]
 	if c.has("captured"):
 		var up = _has_given_up(c.captured) if not _is_many(c.captured) else _have_given_up(_all_under(c.captured))
 		return [up == true, up, true]
@@ -1855,6 +1864,8 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 		if c.has("holds"):
 			for side in s.sides:
 				about["side %s %s" % [side, c.holds]] = true
+		if c.has("ruined"):
+			about["ruined %s" % c.ruined] = true
 		for word in ["dead", "wounded"]:
 			if c.has(word):
 				about["person %s" % c[word]] = true
@@ -1911,7 +1922,7 @@ static func _notice_key(c: Dictionary) -> String:
 
 
 static func _is_fact(key: String) -> bool:
-	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "low_ammo", "captured"]
+	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "low_ammo", "captured", "ruined"]
 
 
 static func _has_times(c) -> bool:
@@ -2009,6 +2020,8 @@ func _watch() -> void:
 				one["of"] = words[2]
 			one["how"] = words[3]
 			one["kind"] = words[4]
+		elif words[0] == "ruined":
+			one = {"what": "ruined", "place": words[1]}
 		elif words.size() > 2:
 			one["place"] = words[2]
 		_watched[key] = _watches.size()
@@ -2212,6 +2225,10 @@ func _is_shot_at(n: String):
 
 func _is_low(n: String):
 	return _ask_fact("low_ammo " + n, func(): return null)
+
+
+func _is_ruined(place: String):
+	return _ask_fact("ruined " + place, func(): return facts.ruined(place) if facts.has_method("ruined") else null)
 
 
 func _has_given_up(n: String):

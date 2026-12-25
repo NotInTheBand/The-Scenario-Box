@@ -155,6 +155,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 - Its steps run one after the other. A talk and a wait hold up the next step.
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
+- A trigger can bring buildings down, and ask whether they are down: "destroy the depot" is a small area around the depot and "Buildings are down". One shell often leaves a house standing, so give the player explosives, tanks or artillery for it.
 - Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
 - A long mission can have stages. A trigger that belongs to one listens only during it, and the step "Next stage" leads on.
 

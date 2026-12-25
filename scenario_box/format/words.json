@@ -408,6 +408,18 @@
       "under": "People",
       "menu": "Is badly wounded"
     },
+    "ruined": {
+      "takes": "place",
+      "says": "There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet.",
+      "fields": {"ruined": "The place, such as a small area around the building."},
+      "wakes": "Usually within a quarter of a second.",
+      "example": {"ruined": "depot"},
+      "mistakes": [{"wrong": "A place that also reaches the houses next door", "right": "A small area around the one building, or it only comes true when all of them are down"}],
+      "sentence": "the buildings in {ruined} are down",
+      "sentence_not": "a building in {ruined} still stands",
+      "under": "Places",
+      "menu": "Buildings are down"
+    },
     "captured": {
       "takes": "who",
       "lists": ["captured"],
@@ -686,6 +698,16 @@
       "sentence": "artillery on {fire}[, {size}][ for {for}]",
       "under": "On the map",
       "menu": "Artillery"
+    },
+    "collapse": {
+      "takes": "place",
+      "says": "The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once.",
+      "fields": {"collapse": "The place, such as a small area around the building."},
+      "example": {"collapse": "depot"},
+      "mistakes": [{"wrong": "`explode` to bring a house down", "right": "`collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing"}],
+      "sentence": "the buildings in {collapse} come down",
+      "under": "On the map",
+      "menu": "Buildings come down"
     },
     "smoke": {
       "takes": "place",

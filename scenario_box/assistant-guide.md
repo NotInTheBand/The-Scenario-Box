@@ -784,6 +784,7 @@ These go into the list `then`:
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.
 - `{ "at": "2:20", "shoot_at": "guards" }`.
 - `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
+- `{ "at": "3:40", "ruin": "depot" }` brings down the buildings in a place. The dry run knows no buildings, so every place counts as having one.
 - `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
 - `{ "at": "3:00", "wound": "imre" }`.
 - `{ "at": "3:10", "capture": "imre" }`.
@@ -987,6 +988,7 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`notices`** (who or list, `what`? (who or list), `how`? (heard or seen), `at_least`? (number: 1 to 20), `kind`? (any or men or vehicles)) This group, side or person has noticed an enemy. `seen`: one of them has the enemy in sight. `heard`: they know roughly where one is, from a sound, a shot or a warning, or they saw one a moment ago. Somebody who isn't on the field notices nothing. `notices("lookout", "west", { how = "seen" }) >= 3`
 - **`shot_at`** (who or list) Bullets hit them or passed close by in the last 3 seconds, whether they know the shooter or not. `shot_at("patrol")`
 - **`wounded`** (person) This person lies on the ground badly wounded. A medic can bring them back; without help they die. `wounded("riker")`
+- **`ruined`** (place) There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet. `ruined("depot")`
 - **`captured`** (who or list) This person has given up, or everybody who is left of the group or side has. `captured("riker")`
 - **`warned`** (group) A `warn` step has reached this group. Stays true. `warned("reserve")`
 - **`low_ammo`** (who or list) Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count. `low_ammo("platoon")`
@@ -1013,6 +1015,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
 - **`fire`** (place, `size`? (size), `for`? (time)) Artillery on the place, for 20 seconds unless you say otherwise. `fire("bridge", { seconds = 30 })`
+- **`collapse`** (place) The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once. `collapse("depot")`
 - **`smoke`** (place, `for`? (time)) Smoke on the place. Soldiers don't see through it. `smoke("ridge")`
 - **`start`** (goal) Opens a goal that waits. Does nothing if it is open already. `start("hold_bridge")`
 - **`finish`** (goal) The goal is done. Does nothing if it is done or has failed already. `finish("warn_hale")`
@@ -1237,6 +1240,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: An event on something that isn't so at the start, such as "no enemy in the farm". But: It runs at once. Join it with a goal, a switch or `after`.
 - Not: `notices` with the enemy's name first. But: First who notices, then who is noticed: `notices("lookout", "west")`.
 - Not: `shot_at` to find out who shoots. But: `notices` tells that, with `$seen`.
+- Not: A place that also reaches the houses next door. But: A small area around the one building, or it only comes true when all of them are down.
 - Not: `vacant` for "the commander is dead". But: `dead` with the person. `vacant` ends as soon as the next one takes over.
 - Not: A number alone, such as `"=waves"`. But: `"=waves > 0"`.
 - Not: `{"wait": 40}`. But: `{"wait": "0:40"}`. In the script it is `wait(40)`.
@@ -1245,6 +1249,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `send` to move a group that is on the field. But: `order` with `move`.
 - Not: An order to a group with the owner `ai` or `player`. But: First `owner` with `story`, then the order.
 - Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
+- Not: `explode` to bring a house down. But: `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.
 - Not: Waiting for the number with `value` and `"at_most": 0`. But: `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.

@@ -378,6 +378,19 @@ func test_nasty_lists() -> void:
 	for i in 9: heavy.files.append(["media/f%d.ogg" % i, 4.0 * 1024 * 1024, h])
 	is_true(parcel_gd.why_not(heavy) == "it is too large", "too heavy")
 	is_true(parcel_gd.shown("a\u202eb\nc\u0007[b]d", 80) == "abc[b]d", "text is cleaned, codes stay visible as text")
+	is_true(parcel_gd.shown("\u3164\u2800\u2003\u061c", 80) == "" and parcel_gd.shown("Bo\u3000B", 80) == "Bo B", "a name can't look like nothing")
+	is_true(parcel_gd.shown("e\u0301" + "\u0302".repeat(30) + "x", 80) == "e\u0301\u0302x", "nor cover the lines above")
+
+
+func test_yes_counts_for_what_was_on_the_screen() -> void:
+	var r = open_pack(big_pack(2, 20)); var p: Dictionary = parcel_gd.list_of(r, "bridge")
+	var g = giver(p, r); var t = taker()
+	g.offer(2); run(g, {2: t}, 1.0)
+	t.yes(true, "0".repeat(64))
+	is_true(t.state == "offered" and t._yes.is_empty(), "a yes to an offer from before counts for nothing: " + t.state)
+	t.yes(true, t.parcel.print)
+	is_true(t.state == "getting", "a yes to this one does: " + t.state)
+	run(g, {2: t}, 5.0)
 
 
 func test_nasty_host() -> void:

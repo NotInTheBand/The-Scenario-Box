@@ -243,7 +243,7 @@ func hear(message: Dictionary) -> void:
 			if why != "":
 				window.emit({"m": "note", "text": why})
 		"get":
-			room.taker.yes(message.media)
+			room.taker.yes(message.media, message.get("to"))
 		"get_not":
 			room.taker.no()
 		"get_media":

@@ -553,15 +553,14 @@ func _make_middle() -> Control:
 	_middle.add_child(dry)
 
 	var foot: PanelContainer = parts.sheet("top")
-	foot.custom_minimum_size.y = 34
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
 	foot.add_child(parts.padded(row, 12, 3, 8))
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
-	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
-	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
+	# Room for two lines all the time, so that the map doesn't move under the hand when the hint gets longer.
+	foot.custom_minimum_size.y = 46
 	row.add_child(_hint)
 	_where = look.label("", 13, look.FAINT)
 	_where.custom_minimum_size.x = 110

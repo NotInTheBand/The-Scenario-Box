@@ -42,6 +42,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | `walk` | `at`, `facing`, `away`?, `tilt`? | Build the map of `edits.scenario` and go there. How far away and how steep, as `left` gave them |
 | `go` | `at`, `as_high`? | Move the camera. `as_high`: fly, and keep the distance |
 | `lens` | `game` | Look as the game itself does (narrow lens, the players' angle), or as before |
+| `foot` | `on`, `at`?, `facing`?, `into`? | Stand on the ground there with a soldier's eyes (`into`: down in the trench beside it), or go back to where the camera was |
 | `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
 | `flat` | `on`, and on the way back `at`, `tall` | The map lies over the battlefield, or 3D again: around this spot, with so many metres from top to bottom |
 | `back` | | Leave and clean up |
@@ -52,6 +53,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | --- | --- | --- |
 | `loading` | `part`: `"map"`, `"works"`; `share` | |
 | `walking` | `half`, `follows` | Ready. `follows`: the ground shows drawn land at once, as in the World Editor program |
+| `foot` | `on` | The camera went on foot or left it by itself |
 | `built` | `id`, `state`, `why` | `there`, `later` (only after the map is built again) or `refused` |
 | `problem` | `text` | In words for the maker |
 | `left` | `at`, `facing`, `away`, `tilt`, `warning`? | Gone, and everything is switched back |
@@ -66,6 +68,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
 | Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
+| B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
 | F | Fly to what is chosen |
 | Wheel | Closer, further |
 | Click | Choose, or place. Pull before letting go, and it looks there |

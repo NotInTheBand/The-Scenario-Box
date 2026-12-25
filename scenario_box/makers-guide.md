@@ -70,6 +70,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
 - Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
+- In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 

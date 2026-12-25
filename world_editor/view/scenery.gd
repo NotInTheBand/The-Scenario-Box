@@ -330,7 +330,7 @@ func _slope(n: int) -> Array:
 	var k := n / w
 	var east: float = h[n + 1 if x < w - 1 else n] - h[n - 1 if x > 0 else n]
 	var south: float = h[n + w if k < relief.depth - 1 else n] - h[n - w if k > 0 else n]
-	var shade := clampf((east + south) * 0.08, -0.3, 0.3)
+	var shade := clampf((east + south) * 0.08, -0.3, 0.1)
 	return [Vector3(-east, 2.0 * relief.CELL, -south).normalized(), _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade)]
 
 

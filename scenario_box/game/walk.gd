@@ -430,6 +430,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _button(event: InputEventMouseButton) -> void:
 	match event.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if (event.shift_pressed or event.ctrl_pressed) and _is_stage() and _stage.input(event):
+				return              # it changes the brush in the hand
 			if event.pressed:
 				var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.project_ray_normal(_mouse))
 				if hit == Vector3.INF:

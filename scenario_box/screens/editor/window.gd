@@ -800,7 +800,7 @@ func _changed(ids: Array) -> void:
 	_tests_late = true
 	dry.changed()
 	for id in ids:
-		if str(id).begins_with("country"):
+		if str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country"):
 			_wait_survey = SURVEY_AFTER
 			view.stale = true
 		if str(id).begins_with("sides"):

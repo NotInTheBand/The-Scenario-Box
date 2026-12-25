@@ -509,6 +509,11 @@ func begin(text := "", by := "maker", request := 0) -> void:
 	_open = {"text": text, "touched": [], "orders": [], "by": by, "request": request}
 
 
+## Whether a step is being made that isn't finished, as while something is dragged.
+func is_under_way() -> bool:
+	return not _open.is_empty() and not _own
+
+
 func finish() -> void:
 	if _open.is_empty():
 		return

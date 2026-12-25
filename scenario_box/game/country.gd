@@ -866,7 +866,10 @@ func _town_plan(plan, at: Vector2, streets: Array, houses: Array) -> void:
 	for p in plan.plots:
 		if p.square or p.park:
 			continue
-		houses.append(_house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front))
+		var house := _house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front)
+		if house.kind == "house" and not plan.get("industries") is Array:
+			house["yard"] = true        # a village: the house itself stands somewhere in there
+		houses.append(house)
 	for list in [plan.town_blocks, plan.get("sites")]:
 		for b in list if list is Array else []:
 			houses.append(_house(b.rect, at, "block", b.storeys, Vector2.DOWN))

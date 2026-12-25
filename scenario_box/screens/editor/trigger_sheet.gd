@@ -168,10 +168,11 @@ func _fill_head() -> void:
 		for one in now().tools():
 			_head.add_child(one)
 		if not desk.layer in mission.ALONE:
-			_head.add_child(parts.button(say("new." + desk.layer), window.new_entry.bind(desk.layer), "plus"))
+			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
 		return
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
+		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))
 	for one in now().tools():
 		_head.add_child(one)
 	var pair := ButtonGroup.new()
@@ -333,6 +334,12 @@ func empty_bits(spot: String) -> Array:
 
 ## A list of words. `done` gets a new entry with its blanks still empty.
 func ask_word(part: String, near: Rect2, done: Callable) -> void:
+	window.blank.choose_from(near, all_words(part), say("list.find_word"), func(word: Variant) -> void:
+		done.call(fresh(word, part) if word is String else word.duplicate()))
+
+
+## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
+func all_words(part: String) -> Array:
 	var all := []
 	var under: Array = UNDER.duplicate()
 	for one in tell.menu(part):
@@ -340,7 +347,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 			continue
 		if not one.under in under:
 			under.append(one.under)
-		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under])
+		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
 	if part == "steps":
 		for n in mission.all_of("own_steps"):
 			if "own_steps." + str(n) != id:
@@ -353,8 +360,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 	var sorted := []
 	for heading in under:
 		sorted.append_array(all.filter(func(one: Array) -> bool: return one[3] == heading))
-	window.blank.choose_from(near, sorted, say("list.find_word"), func(word: Variant) -> void:
-		done.call(fresh(word, part) if word is String else word.duplicate()))
+	return sorted
 
 
 ## A new condition or step: its word, and what it needs, still empty.
@@ -447,7 +453,8 @@ func key(event: InputEventKey) -> bool:
 					take_out_chosen()
 			return true
 		KEY_V:
-			if ctrl:
+			# Whole triggers and groups are the window's to paste, see carry.gd.
+			if ctrl and window.carry.read(DisplayServer.clipboard_get()).is_empty():
 				paste(DisplayServer.clipboard_get())
 				return true
 		KEY_ENTER, KEY_KP_ENTER, KEY_INSERT:

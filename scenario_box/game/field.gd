@@ -108,6 +108,7 @@ var used := {}            # path -> {name: true}: everything that `missing` was 
 var _scripts := {}
 var _has := {}            # what `_can` was asked: list of names -> whether they are all there
 var _generals := []
+var _guest_on = null      # the ground of a match that somebody else hosts
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
 var _lent = null          # in a skirmish that we took over: some of the sandbox's tools, which don't exist there. Units are placed another way
 var _ground = null        # and the ground of that skirmish
@@ -247,9 +248,16 @@ func own_ending(ours: bool) -> void:
 	script("ui/match_end.gd").enabled = not ours
 
 
+## In the battle of a host, on another computer. Nothing here was started by us, but its ground is ours to build on.
+func is_guest() -> void:
+	_guest_on = game().arena
+
+
 ## Whether our battle is still the one on the field.
 func is_open() -> bool:
 	var g := game()
+	if _guest_on != null:
+		return is_instance_valid(g) and is_instance_valid(_guest_on) and is_same(g.arena, _guest_on)
 	if _lent != null:
 		return is_instance_valid(g) and is_same(g.arena, _ground) and g.match_over != true
 	return g != null and is_instance_valid(g) and is_instance_valid(g.sandbox) and is_same(g.sandbox, _ours) and g.arena != null
@@ -1291,6 +1299,7 @@ func leave() -> void:
 
 ## What has to be undone also when the player left through the game's own menu.
 func give_back() -> void:
+	_guest_on = null
 	_take_marks()
 	_generals.clear()
 	_falling.clear()

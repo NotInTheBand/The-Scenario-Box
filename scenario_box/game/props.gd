@@ -20,10 +20,13 @@ const STRAIGHT := 0.03              # this far askew (as a share) still counts a
 const THICK := {"stone_wall": 0.5, "fence": 0.12}
 const HEDGE_STEP := 1.3
 const NO_ROOM := "There is no room here. A building, a trench, water or the edge of the map is in the way."
+const TOO_MUCH := "There is too much of this on the map already."
 const PARTLY := "Part of this is left out, because something is in the way."
 
 var field                           # field.gd
 var map_data                        # format/map_data.gd
+
+var plants_anew := func(arena, r: Rect2) -> void: arena._recull_planting_within(r)      # land.gd puts its own here, which knows roads that were only just drawn
 
 var _missing = null
 var _plants := {}                   # what is planted: number -> {"kind", "entry", "at": spots}
@@ -32,6 +35,7 @@ var _grove                          # the node that shows all of them
 var _changed := false
 var _mine := {}                     # numbers of solid things that are ours
 var _cleared := []                  # notes of the clearings
+var _laid := {}                     # number -> how many metres of wall, fence or hedge, for all that stands
 var _cars                           # the game's own maker of parked cars, or one of ours if this map has none
 var _colours := {}
 
@@ -58,6 +62,30 @@ func lay(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	b.solid = []
 	b.nodes = []
 	b.lift = take
+	var long := _metres(entry)
+	if not _has_room(entry, long):
+		return TOO_MUCH
+	var why := _build(b, entry, height)
+	if why == "":
+		_next += 1
+		b.laid = _next
+		_laid[_next] = long
+	return why
+
+
+func _metres(entry: Dictionary) -> float:
+	return map_data.length_of(map_data.points_of("props", entry)) if map_data.shape_of("props", entry) == "line" else 0.0
+
+
+# The checker has the same limits, but the walk view shows scenarios that it hasn't accepted, and a stranger's file may not keep the
+# game busy for ever.
+func _has_room(entry: Dictionary, long: float) -> bool:
+	var most: Dictionary = map_data.limits
+	return _laid.size() < int(most.props) and long <= most.line_metres and _laid.values().reduce(func(sum: float, x: float) -> float: return sum + x, long) <= most.props_metres \
+		and (entry.kind != "clearing" or _cleared.size() < int(most.clearings))
+
+
+func _build(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	match str(entry.kind):
 		"tree", "bush", "hedge":
 			return _plant(b, entry, height)
@@ -92,6 +120,7 @@ func take(b: Dictionary) -> bool:
 		arena._no_build.erase(b.rect)
 		if is_instance_valid(_cars):
 			_cars.hulls.erase(b.rect)
+	_laid.erase(b.get("laid"))
 	if _plants.erase(b.get("plant")):
 		_changed = true
 	return true
@@ -102,6 +131,7 @@ func forget() -> void:
 	_plants = {}
 	_mine = {}
 	_cleared = []
+	_laid = {}
 	_changed = false
 	_grove = null
 	_cars = null
@@ -225,7 +255,7 @@ func finish() -> void:
 # cut into strips. Trees are kept in mind, so that they stand again when a maker takes the clearing back.
 
 const STRIP := 2.0
-const MOST_STRIPS := 160
+const MOST_STRIPS := 80
 const HAY := Vector2(1.4, 1.45)             # how wide and high the map's bales are, before their own size
 
 
@@ -311,7 +341,7 @@ func _grow_again(b: Dictionary) -> void:
 	for box in b.hay:
 		arena.add_box(box.center, box.size, null, {"dress": false, "slots": false, "sight": false})
 	if all.has_area():
-		arena._recull_planting_within(all)
+		plants_anew.call(arena, all)
 
 
 func _roll_of_hay(at: Vector3, dice: RandomNumberGenerator) -> void:

@@ -71,6 +71,7 @@ A line has `points`, a spot has `at`.
 - `seed` picks the look of trees, bushes and cars. Which trees there are depends on the season of the map.
 - Cars stand square to the map. A wall may run askew, but what stops bullets is then made of small square pieces along it.
 - A line leaves out what doesn't fit, such as where it crosses a building or a trench, and says so.
+- One wall, fence or hedge is at most 1,000 m long, all of a map together 4,000 m, and there are at most 24 clearings. In the game every few metres are something of their own, so a stranger's file could keep it busy for ever. The checker and `props.gd` both keep these limits.
 
 ### `craters`
 

@@ -80,6 +80,7 @@ func setup(field_, map_data_, houses_ = null, props_ = null) -> void:
 	props = props_
 	if props != null:
 		props.setup(field, map_data)
+		props.plants_anew = _plants_anew
 
 
 func missing() -> Array:

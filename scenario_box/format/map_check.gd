@@ -84,6 +84,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	if points > _limit("map_points"):
 		_say("error", "", "All lines and outlines together have %d points, at most %d." % [points, _limit("map_points")], "map")
 		return _sorted()
+	_amounts()
 	_land = _d.land(_map, survey)
 	_things_together()
 	_changes()
@@ -213,6 +214,22 @@ func check_entries(holder: Dictionary, sides: Array) -> Array:
 
 
 # --- Each thing by itself
+
+# Every few metres of a wall, a fence or a hedge are a thing of their own in the game, and all clearings are gone through again after
+# each change. So what counts here is how much of them there is, not only how many. props.gd keeps the same limits.
+func _amounts() -> void:
+	var long := 0.0
+	var bare := 0
+	for e: Dictionary in _good.get("props", {}).values():
+		if e.kind == "clearing":
+			bare += 1
+		elif _d.shape_of("props", e) == "line":
+			long += _d.length_of(_d.points_of("props", e))
+	if long > _limit("props_metres"):
+		_say("error", "", "All walls, fences and hedges together are %d m long, at most %d." % [long, _limit("props_metres")], "map.props")
+	if bare > _limit("clearings"):
+		_say("error", "", "There are %d clearings, at most %d." % [bare, _limit("clearings")], "map.props")
+
 
 func _layer(layer: String) -> int:
 	_good[layer] = {}
@@ -349,7 +366,7 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	var shortest := float(_d.about(layer, e).get("least", 1.0))
 	if length < shortest:
 		_say("error", id, "It is only %.1f m long, and needs %d." % [length, ceili(shortest)])
-	elif layer == "works" and length > _limit("line_metres"):
+	elif layer in ["works", "props"] and length > _limit("line_metres"):
 		_say("error", id, "It is %d m long, at most %d." % [length, _limit("line_metres")])
 	elif _half > 0.0 and LONGEST.has(layer) and length > LONGEST[layer] * (_half + PAST_EDGE):
 		_say("error", id, "It is %d m long. On a map of this size it can be %d." % [length, LONGEST[layer] * (_half + PAST_EDGE)])

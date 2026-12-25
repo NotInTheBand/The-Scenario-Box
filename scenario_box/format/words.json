@@ -1518,6 +1518,8 @@
     "changes": 400,
     "craters": 500,
     "props": 600,
+    "props_metres": 4000,
+    "clearings": 24,
     "line_points": 64,
     "line_metres": 1000,
     "map_points": 16000,

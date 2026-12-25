@@ -1067,6 +1067,28 @@ func damage(from, dice: RandomNumberGenerator, odd: Array) -> void:
 
 
 ## The largest map the limits allow, with everything in one heap: a stranger's file may not stop the game for long.
+# Every few metres of these are something of their own in the game, so a stranger's file may not ask for hundreds of kilometres.
+func test_too_much_wall() -> void:
+	var says := func(props: Dictionary, what: String) -> bool:
+		var s := scenario()
+		s.map["props"] = props
+		return checker.check(s, {}).any(func(f): return f.level == "error" and f.text.contains(what))
+	var zigzag := range(64).map(func(i): return [-500 if i % 2 else 500, -400 + i * 5])
+	check(says.call({"a": {"kind": "hedge", "points": zigzag}}, "at most 1000"), "one hedge of 63 km")
+	var many := {}
+	for i in 5:
+		many["w%d" % i] = {"kind": ["stone_wall", "fence", "hedge"][i % 3], "points": [[-450, i * 20], [450, i * 20]]}
+	check(says.call(many, "together are 4500 m long, at most 4000"), "five long ones together")
+	many.erase("w4")
+	check(not says.call(many, "together are"), "four of them are fine")
+	var bare := {}
+	for i in 25:
+		bare["c%d" % i] = {"kind": "clearing", "outline": [[i * 10, 0], [i * 10 + 9, 0], [i * 10, 9]]}
+	check(says.call(bare, "25 clearings, at most 24"), "too many clearings")
+	bare.erase("c0")
+	check(not says.call(bare, "clearings, at most"), "24 are fine")
+
+
 func test_cost() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 3

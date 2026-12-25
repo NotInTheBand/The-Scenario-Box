@@ -1901,6 +1901,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | changes | 400 |
 | craters | 500 |
 | props | 600 |
+| props metres | 4000 |
+| clearings | 24 |
 | line points | 64 |
 | line metres | 1000 |
 | map points | 16000 |

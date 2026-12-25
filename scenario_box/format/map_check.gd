@@ -872,7 +872,7 @@ func _hills() -> void:
 			if i > 0:
 				got = maxf(got, relief.at((line[i] + line[i - 1]) * 0.5) if relief != null else 0.0)
 		if got < want * 0.6:
-			_say("warning", id, "Only %d of %d m are left of this hill, because something beside it has to lie flat: a road, houses, water, a starting place, a trench or the edge of the map." % [roundi(got), roundi(e.height)])
+			_say("warning", id, "Only %d of %d m are left of this hill, because something beside it has to lie flat (houses, water, a starting place, a trench, the edge of the map), or a road needs a gentle way over it." % [roundi(got), roundi(e.height)])
 		for m in _all_of("plateaus"):
 			var edge: PackedVector2Array = _d.points_of("country.plateaus", _land.plateaus[m])
 			if _come_close(line, _closed(edge)) < reach * 0.8 or Geometry2D.is_point_in_polygon(line[0], edge):

@@ -129,6 +129,12 @@ func tick(seconds: float) -> void:
 	# This takes a few frames.
 	if _arena.field.rebake_out() and _arena.field.rebake_pay():
 		_arena.field.apply_to(_arena.ground_material())
+		# The hills (hills.gd) have a paint of their own.
+		if is_instance_valid(_arena.get("terraces")):
+			for piece in _arena.terraces.get_children():
+				if piece is MeshInstance3D and str(piece.name).begins_with("BoxHill") and piece.material_override is ShaderMaterial:
+					_arena.field.apply_to(piece.material_override)
+					break
 	_rest -= seconds
 	if _owed.is_empty() or _rest > 0.0 or _arena.field.rebake_out():
 		return

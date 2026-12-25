@@ -20,7 +20,7 @@ var _tries := 0
 
 
 ## Houses along a line. `how`: "kind", "mixed" (bool), "sides" ("both", "left", "right"), "gap" (a key of GAPS), "seed", "most",
-## and "road" (bool) if new roads come along with them, those that `ways` gives.
+## and "road" (bool) if new roads come along with them, those that `ways` gives. "yard" is the kind of yard for each, "yards" how many can have one.
 func along(line: PackedVector2Array, how: Dictionary) -> Array:
 	_begin()
 	return _along(line, how, _dice(how), Rect2(), int(how.get("most", 200)))
@@ -39,15 +39,16 @@ func inside(area: Rect2, how: Dictionary) -> Array:
 		var left := int(how.get("most", 200)) - out.size()
 		if left <= 0:
 			break
-		out.append_array(_along(line, how.merged({"sides": "both"}, true), dice, area, left))
+		var yards := int(how.get("yards", map_data.limits.get("yards", 0))) - out.filter(func(e: Dictionary) -> bool: return e.has("yard")).size()
+		out.append_array(_along(line, how.merged({"sides": "both", "yards": yards}, true), dice, area, left))
 	return out
 
 
 ## The middle of each lane in an area.
 func _lanes(area: Rect2, how: Dictionary) -> Array:
 	var long := area.size.x >= area.size.y
-	var half: float = (LANE if how.get("road") != true else ROAD * 0.5 + check.TO_ROAD + BEFORE) + _depth(how)
-	var apart: float = half * 2.0 + maxf(3.0, GAPS.get(how.get("gap"), GAPS.usual))
+	var half: float = (LANE if how.get("road") != true else ROAD * 0.5 + check.TO_ROAD + BEFORE) + _depth(how) + _yard(how)[1]
+	var apart: float = half * 2.0 + maxf(3.0, GAPS.get(how.get("gap"), GAPS.usual)) + _yard(how)[2] * 2.0
 	var room := area.size.y if long else area.size.x
 	var count := maxi(1, int(floorf((room + apart - half * 2.0) / apart)))
 	var out := []
@@ -204,7 +205,9 @@ static func _dice(how: Dictionary) -> RandomNumberGenerator:
 
 func _along(line: PackedVector2Array, how: Dictionary, dice: RandomNumberGenerator, area: Rect2, most: int) -> Array:
 	var out := []
-	var gap: float = GAPS.get(how.get("gap"), GAPS.usual)
+	var yard := _yard(how)
+	var left := int(how.get("yards", map_data.limits.get("yards", 0)))
+	var gap: float = maxf(GAPS.get(how.get("gap"), GAPS.usual), yard[0] * 2.0 + 1.0 if yard[0] > 0.0 else 0.0)
 	for side in {"left": [-1.0], "right": [1.0]}.get(how.get("sides"), [-1.0, 1.0]):
 		var rest := 0.0              # how much of the next piece the last house still takes
 		for i in range(1, line.size()):
@@ -215,7 +218,7 @@ func _along(line: PackedVector2Array, how: Dictionary, dice: RandomNumberGenerat
 			way /= long
 			var out_there: Vector2 = Vector2(-way.y, way.x) * side        # y points south, so this is the right hand for 1
 			var facing := posmod(roundi(map_data.degrees(-out_there) / 90.0) * 90, 360)
-			var clear := _clearance(line[i - 1], line[i], how.get("road") == true)
+			var clear: float = _clearance(line[i - 1], line[i], how.get("road") == true) + yard[1]
 			var next := {}
 			var t := rest
 			while t < long and out.size() < most and _tries < MOST_TRIES:
@@ -233,6 +236,8 @@ func _along(line: PackedVector2Array, how: Dictionary, dice: RandomNumberGenerat
 				var here := Rect2(middle - size * 0.5, size)
 				if (not area.has_area() or area.grow(0.6).encloses(here)) and check.has_room(here) and _placed.at(here.grow(maxf(gap - 0.4, check.TO_HOUSE))).is_empty():
 					next["at"] = [middle.x, middle.y]
+					if yard[0] > 0.0 and out.size() < left and map_data.fields_of("buildings", next).has("yard"):
+						next["yard"] = how.yard
 					_placed.add(here, here)
 					out.append(next)
 					next = {}
@@ -251,6 +256,11 @@ func _clearance(a: Vector2, b: Vector2, new_road: bool) -> float:
 		if road > 0.0:
 			wide = maxf(wide, road + check.TO_ROAD + BEFORE)
 	return wide
+
+
+# Metres that the yard of each house takes: to the sides, in front and behind.
+func _yard(how: Dictionary) -> Array:
+	return map_data.YARDS.get(how.get("yard"), {"room": [0.0, 0.0, 0.0]}).room
 
 
 func _depth(how: Dictionary) -> float:

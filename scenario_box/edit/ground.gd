@@ -50,6 +50,9 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 		var box: Rect2 = map_data.footprint(_table(house))
 		if not gone.any(func(at: Vector2) -> bool: return box.has_point(at)):
 			_add_house(_table(house), "")
+	for house in map_data.layer_in(scenario, "buildings").values():
+		for part in map_data.yard_of(_table(house)):
+			_add_screen(part, "a yard")
 	streets = survey.get("streets", [])
 	bridges = survey.get("bridges", [])
 	for layer in ["works", "craters", "props", "places"]:

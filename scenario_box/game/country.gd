@@ -76,6 +76,7 @@ var theirs: Callable            # path -> the game's script, as in field.gd
 var hills                       # hills.gd, null if there can't be any
 var relief: GDScript            # format/relief.gd
 var ford_maker: GDScript        # format/fords.gd, null if there can't be any
+var banks := []                 # rivers and lakes whose banks were chosen
 var fords := []                 # those of the land that was drawn last, for game/fords.gd
 var _mouths := {}                # drawn rivers that end wider or narrower than they begin: which one -> how wide
 var lakes := []                 # the same for lakes: [{line, half, marsh}]
@@ -145,7 +146,7 @@ static func _tidy(x: Dictionary, line: String, has_ramps: bool, far: float, id: 
 	for f in ["radius", "seed", "width", "density", "level", "height", "top", "mouth"]:
 		if _is_number(x.get(f)):
 			out[f] = x[f]
-	for f in ["name", "kind", "side"]:
+	for f in ["name", "kind", "side", "banks"]:
 		if x.get(f) is String:
 			out[f] = x[f]
 	if has_ramps:
@@ -240,6 +241,7 @@ func draw(front, settings, country: Dictionary) -> void:
 		if t.has("gen_axis") and t.has("gen_bearing"):
 			t.gen_bearing = 0.0 if t.gen_axis == 0 else PI * 0.5
 	theirs.call("world/gen_budget.gd").deal(front, front.nature)
+	banks = _banks(country)
 	fords = _fords(front, country.fords, o) if has.fords else []
 	fords.append_array(_marshes(country.lakes if has.lakes else {}))
 	if has.hills or not fords.is_empty():
@@ -769,6 +771,16 @@ static func _blob(part: PackedVector2Array, bins: int) -> Array:
 				reach = maxf(reach, c.distance_to(x))
 		out.append(reach)
 	return [c, out]
+
+
+## Rivers and lakes whose banks were chosen, for game/fords.gd: [{line, look}].
+static func _banks(country: Dictionary) -> Array:
+	var out := []
+	for layer in ["rivers", "lakes"]:
+		for x in country[layer].values() if country.get(layer) is Dictionary else []:
+			if x.get("banks") in ["bare", "reeds", "stones"] and not x.points.is_empty():
+				out.append({"line": PackedVector2Array(x.points.map(to_point)), "look": x.banks})
+	return out
 
 
 ## Where the shallow places are, for the rivers as they came out.

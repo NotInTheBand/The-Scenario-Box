@@ -1863,10 +1863,10 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
 | `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
 | `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
-| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
 | `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
@@ -1880,17 +1880,19 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `props` | `bale` | Bale of hay | `at`, `seed`? (1 to 2147483647) |
 | `props` | `crates` | Stack of crates | `at`, `seed`? (1 to 2147483647) |
 | `props` | `clearing` | Clear the trees | `outline` |
+| `props` | `bridge` | Bridge | `points`, `look`? (`"stone"` or `"concrete"`) |
+| `props` | `causeway` | Causeway | `points` |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.roads` |  | Road | `points` |
-| `country.rivers` |  | River | `points`, `width` (12 to 26), `mouth`? (12 to 26) |
+| `country.rivers` |  | River | `points`, `width` (12 to 26), `mouth`? (12 to 26), `banks`? (`"usual"` or `"bare"` or `"reeds"` or `"stones"`) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 | `country.hills` | `hill` | Hill | `points`, `width` (30 to 600), `height` (1 to 30), `top`? (0 to 80) |
 | `country.hills` | `hollow` | Hollow | `points`, `width` (20 to 400), `height` (1 to 30), `top`? (0 to 80) |
-| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300) |
+| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300), `banks`? (`"usual"` or `"bare"` or `"reeds"` or `"stones"`) |
 | `country.lakes` | `marsh` | Marsh | `points`, `width` (30 to 300) |
 | `country.fields` | `ploughed` | Ploughed field | `outline` |
 | `country.fields` | `stubble` | Stubble field | `outline` |
@@ -1989,6 +1991,8 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | props | 600 |
 | props metres | 4000 |
 | clearings | 24 |
+| crossings | 16 |
+| yards | 40 |
 | line points | 64 |
 | line metres | 1000 |
 | map points | 16000 |

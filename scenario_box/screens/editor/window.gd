@@ -1723,6 +1723,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 				entry["rows"] = 1
 			else:
 				entry.erase("facing")
+			if desk.map_data.about(which, entry).get("crosses", false):
+				entry["points"] = [[-20, 0], [20, 0]]
+				symbols.draw(on, "country.rivers", {"points": [[0, -11], [0, 11]], "width": 16}, Transform2D(0.0, middle))
 		"area":
 			entry["outline"] = [[-18, 2], [-8, -9], [10, -8], [19, 1], [8, 9], [-10, 9]]
 			entry["density"] = 100
@@ -1889,6 +1892,11 @@ func _fill_side_of_houses() -> void:
 		add.call(["one", "street", "area"], desk.many.way, func(value: String) -> void: desk.many.way = value)
 		if desk.many.way == "street":
 			add.call(["both", "left", "right"], desk.many.sides, func(value: String) -> void: desk.many.sides = value)
+		if desk.map_data.fields_of("buildings", {"kind": desk.tool.kind}).has("yard"):
+			var yards: Dictionary = desk.map_data.w.fields.yard.choices
+			var yard: OptionButton = parts.chooser(yards.keys().map(func(y: String) -> Array: return [y, _say("many.no_yard") if y == "none" else _say("what.yard." + y)]), desk.many.yard, func(value: String) -> void: desk.many.yard = value)
+			yard.tooltip_text = _say("many.yard_tip")
+			row.add_child(yard)
 		if desk.many.way != "one":
 			add.call(["tight", "usual", "wide"], desk.many.gap, func(value: String) -> void: desk.many.gap = value)
 			var mixed: Button = parts.check(_say("many.mixed"), desk.many.mixed, func(on: bool) -> void: desk.many.mixed = on)
@@ -2817,6 +2825,8 @@ func _fill_hint() -> void:
 		key = ("hint.street" if desk.way_of_many() == "street" else "hint.houses_area") if desk.tool.layer == "buildings" else "hint.row" if desk.way_of_many() == "street" else "hint.strewn"
 	elif desk.tool.layer == "props" and desk.tool.kind == "clearing":
 		key = "hint.clearing"
+	elif desk.crosses():
+		key = "hint.bridge"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":

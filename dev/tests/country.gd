@@ -109,6 +109,11 @@ func _half_done() -> void:
 	_check("what is half done is left out", left == 0)
 	var good := {"towns": {"a": {"at": [1, 2], "radius": "big"}}, "plateaus": {"a": {"outline": [[0, 0], [90, 0], [90, 90]], "ramps": [{"at": [0, 0]}, 5]}}}
 	var kept: Dictionary = land.usable(good)
+	var chosen: Dictionary = land.usable({"rivers": {"r": {"points": [[0, 0], [90, 0]], "banks": "reeds"}, "s": {"points": [[0, 50], [90, 50]], "banks": "usual"}, "t": {"points": [[0, 90], [90, 90]], "banks": ["reeds"]}},
+		"lakes": {"l": {"kind": "lake", "points": [[200, 0]], "banks": "stones"}, "m": {"kind": "lake", "points": [[200, 300]], "banks": "gold"}}})
+	var looks: Array = land._banks(chosen)
+	_check("banks that were chosen go along, and nothing else: %s" % [looks], looks.size() == 2 and looks[0].look == "reeds" and looks[0].line.size() == 2 and looks[1].look == "stones")
+	_check("without rivers there are none", land._banks({}).is_empty() and land._banks({"rivers": {}}).is_empty())
 	_check("how wide a river ends stays", land.usable({"rivers": {"r": {"points": [[0, 0], [90, 0]], "width": 12, "mouth": 26}}}).rivers.get("r", {}).get("mouth") == 26)
 	_check("what is good stays, without its bad parts", kept.towns.a == {"at": [1, 2]} and kept.plateaus.a.ramps.size() == 1 and kept.size() == 2)
 

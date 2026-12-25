@@ -105,7 +105,7 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
 - A building of the map that was brought down or taken away can't stand up again on the standing map. Undo then says `later`.
 - `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
-- `game/props.gd` builds trees, hedges, walls, fences, cars, hay and crates. All plants are one node, made anew after each change (`finish`), because the game draws them that way. A clearing takes the map's own trees away and remembers them, so that undo lets them stand again (`_grow_again`). If an update took away something it needs, only these are off.
+- `game/props.gd` builds trees, hedges, walls, fences, cars, hay and crates. All plants are one node, made anew after each change (`finish`), because the game draws them that way. A clearing takes the map's own trees away and remembers them, so that undo lets them stand again (`_grow_again`). If an update took away something it needs, only these are off. It also builds bridges and causeways, which have a list of needs of their own (`CROSS_NEEDS`), and what stands in the yard of a building (`lay_yard`). `land.gd` lays yards after everything else (`_yards`), and anew when something in one is gone. Bridges were tried with the game's own water outside the game, not in the real game yet (December 2026).
 - Every value of an entry is checked here once more, although the checker has seen it.
 
 ## A picture for later

@@ -222,6 +222,52 @@ func rim(layer: String, entry: Dictionary, more := 0.0, share := 1.0) -> Array:
 		return edge.size() > 2)
 
 
+# What belongs to each kind of yard: metres to the sides, in front and behind, how wide the way in is, and what is around it.
+const YARDS := {
+	"garden": {"room": [4.0, 5.0, 9.0], "gate": 3.0, "around": "fence", "tall": 1.2, "trees": 2, "bushes": 4},
+	"hedged": {"room": [4.0, 5.0, 9.0], "gate": 3.0, "around": "hedge", "trees": 2, "bushes": 2},
+	"farmyard": {"room": [5.0, 14.0, 4.0], "gate": 6.0, "around": "stone_wall", "tall": 1.1, "trees": 1, "bales": 3, "crates": 1},
+	"walled": {"room": [4.0, 6.0, 6.0], "gate": 4.0, "around": "stone_wall", "tall": 2.2, "trees": 1, "crates": 1},
+}
+
+
+## What stands in the yard of a building, as entries of `props`. The same everywhere, because it depends on nothing but the entry.
+func yard_of(building: Dictionary) -> Array:
+	var how: Dictionary = YARDS.get(building.get("yard"), {}) if building.get("yard") is String else {}
+	var size := size_of(building)
+	if how.is_empty() or not about("buildings", building).get("fields", {}).has("yard") or not is_point(building.get("at")) or size == Vector2.ZERO:
+		return []
+	var facing := roundf(facing_of(building) / 90.0) * 90.0
+	var front := direction(facing)
+	var side := direction(facing + 90.0)
+	var spot := func(x: float, y: float) -> Array:            # metres to the right of the house's middle, and to the front
+		var p := point(building.at) + side * x + front * y
+		return [snappedf(p.x, 0.01), snappedf(p.y, 0.01)]
+	var wide: float = size.x * 0.5 + how.room[0]
+	var near: float = size.y * 0.5 + how.room[1]
+	var far: float = -size.y * 0.5 - how.room[2]
+	var gate: float = how.gate * 0.5
+	var dice := RandomNumberGenerator.new()
+	dice.seed = int(clampf(_number(building.get("seed"), 1.0), 1.0, 2147483647.0))
+	var out := [{"kind": how.around, "points": [spot.call(gate, near), spot.call(wide, near), spot.call(wide, far), spot.call(-wide, far), spot.call(-wide, near), spot.call(-gate, near)]}]
+	if how.has("tall"):
+		out[0]["tall"] = how.tall
+	else:
+		out[0]["seed"] = dice.randi_range(1, 999999)
+	var add := func(kind: String, x: float, y: float, more := {}) -> void:
+		out.append({"kind": kind, "at": spot.call(x, y), "seed": dice.randi_range(1, 999999)}.merged(more))
+	var hand := 1.0 if dice.randf() < 0.5 else -1.0           # which side has what
+	for i in how.trees:
+		add.call("tree", hand * (1 - 2 * i) * (wide - 2.2 - dice.randf_range(0.0, 1.5)), far + 2.2 + dice.randf_range(0.0, 0.8), {"tall": snappedf(dice.randf_range(4.0, 6.5), 0.1)})
+	for i in how.get("bushes", 0):
+		add.call("bush", (1 - 2 * (i % 2)) * (gate + 0.8 + (i / 2) * 2.0 + dice.randf_range(0.0, 0.4)), near - 1.5)
+	for i in how.get("bales", 0):
+		add.call("bale", -hand * (wide - 2.0 - 1.9 * (i % 2)), near - 2.2 - 1.9 * (i / 2))
+	for i in how.get("crates", 0):
+		add.call("crates", hand * (wide - 2.0), near - 2.0)
+	return out
+
+
 func middle_of(layer: String, entry: Dictionary) -> Vector2:
 	if is_point(entry.get("at")):
 		return point(entry.at)

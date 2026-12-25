@@ -28,6 +28,7 @@ func _init() -> void:
 	_meeting_in_it()
 	_water_beside_it()
 	_edge_of_the_map()
+	_on_a_bridge()
 	_at_random()
 	OS.remove_logger(catcher)
 	for text in catcher.errors.slice(0, 5):
@@ -39,6 +40,10 @@ func _init() -> void:
 func check(good: bool, what: String) -> void:
 	print(("ok    " if good else "FAIL  ") + what)
 	bad += int(not good)
+
+
+func _line(points: Array) -> PackedVector2Array:
+	return data.points_of("country.roads", {"points": points})
 
 
 func _road(points: Array) -> Dictionary:
@@ -92,6 +97,21 @@ func _edge_of_the_map() -> void:
 	var lake := {"kind": "lake", "points": [[0, 480]], "width": 120}
 	var line: PackedVector2Array = detour.around(lake, {"a": _road([[-300, 490], [300, 490]])}, 560.0).a
 	check(Array(line).all(func(p: Vector2) -> bool: return absf(p.y) < 560.0), "it stays on the map where the shorter side is beyond the edge")
+
+
+func _on_a_bridge() -> void:
+	var lake := {"kind": "lake", "points": [[0, 0]], "width": 100}
+	var road: PackedVector2Array = _line([[-300, 0], [-90, 10], [-20, 40], [10, -20], [80, 0], [300, 30]])
+	var ends: PackedVector2Array = detour.banks(lake, road)
+	check(ends.size() == 2 and ends[0].x < 0.0 and ends[1].x > 0.0 and absf(ends[0].length() - 50.0) < 8.0, "it knows where the road goes in and comes out: %s" % [ends])
+	var way := (ends[1] - ends[0]).normalized()
+	var span := PackedVector2Array([ends[0] - way * 24.0, ends[1] + way * 24.0])
+	var line: PackedVector2Array = detour.over(road, span)
+	check(line[0] == road[0] and line[-1] == road[-1] and Array(line).has(span[0]) and Array(line).has(span[1]), "the road goes over the bridge: %s" % [line])
+	check(line.find(span[1]) == line.find(span[0]) + 1, "and straight from one end to the other")
+	check(range(1, line.size()).all(func(i: int) -> bool: return (line[i] - line[i - 1]).normalized().dot(way) > 0.0), "never back")
+	check(detour.banks(lake, _line([[-300, 0], [0, 0]])).is_empty(), "no bridge for a road that ends in the water")
+	check(detour.banks(lake, _line([[-300, 90], [300, 90]])).is_empty(), "nor for one that passes by")
 
 
 func _at_random() -> void:

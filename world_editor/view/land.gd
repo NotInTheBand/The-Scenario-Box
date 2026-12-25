@@ -101,7 +101,7 @@ func change(entries: Dictionary, _teams: Dictionary) -> Array:
 	return out
 
 
-# As in the game: none inside a clearing, and none where a house was put.
+# As in the game: none inside a clearing, none under a bridge, and none where a house was put.
 func _fell_trees() -> void:
 	var outlines := []
 	var boxes := []
@@ -111,6 +111,10 @@ func _fell_trees() -> void:
 			var line: PackedVector2Array = map_data.points_of("props", entry)
 			if line.size() > 2:
 				outlines.append(line)
+		elif id.begins_with("props.") and map_data.about("props", entry).get("crosses", false):
+			var ends: PackedVector2Array = map_data.points_of("props", entry)
+			if ends.size() == 2 and ends[0].distance_to(ends[1]) > 14.0:
+				outlines.append(Geometry2D.offset_polyline(ends, 5.0, Geometry2D.JOIN_SQUARE, Geometry2D.END_BUTT)[0])
 		elif id.begins_with("buildings.") and map_data.is_point(entry.get("at")):
 			boxes.append(map_data.footprint(entry).grow(1.5))
 	scenery.fell(outlines, boxes)
@@ -172,6 +176,8 @@ func _put(id: String, entry: Dictionary) -> Dictionary:
 			_work(s, entry)
 		"buildings":
 			scenery.building(s, entry, scenery._look.roof)
+			for part in map_data.yard_of(entry):
+				_prop(s, part)
 		"craters":
 			if map_data.is_point(entry.get("at")):
 				var r: float = map_data.width_of("craters", entry) * 0.5
@@ -272,6 +278,8 @@ func _prop(s: RefCounted, entry: Dictionary) -> void:
 		"hedge":
 			for p in _posts(line, 1.3):
 				s.box(Transform3D(Basis(Vector3.UP, p.x), s.on(p, 0.7)), Vector3(1.6, 1.4, 1.6), leaves)
+		"bridge", "causeway":
+			_span(s, entry, line)
 		"stone_wall", "fence":
 			var stone: bool = entry.kind == "stone_wall"
 			var tall := clampf(float(entry.get("tall", 1.1 if stone else 1.7)), 0.8, 2.5)
@@ -290,6 +298,27 @@ func _prop(s: RefCounted, entry: Dictionary) -> void:
 			for x: float in [-0.53, 0.53]:
 				s.box(Transform3D(Basis(), s.on(at + Vector2(x, 0.0), 0.5)), Vector3.ONE, Color("8a7048"))
 			s.box(Transform3D(Basis(Vector3.UP, 0.2), s.on(at, 1.4)), Vector3.ONE * 0.8, Color("8a7048"))
+
+
+# It lies level with the plain, whatever is below it.
+func _span(s: RefCounted, entry: Dictionary, line: PackedVector2Array) -> void:
+	if line.size() < 2 or line[0].distance_to(line[1]) < 14.0:
+		return
+	var way := (line[1] - line[0]).normalized()
+	var long := line[0].distance_to(line[1])
+	var middle := (line[0] + line[1]) * 0.5
+	var turned := Transform3D(Basis(Vector3.UP, -way.angle()), Vector3(middle.x, 0.0, middle.y))
+	if entry.kind == "causeway":
+		s.box(turned.translated_local(Vector3(0, -1.4, 0)), Vector3(long, 3.2, 8.8), EARTH)
+		s.box(turned.translated_local(Vector3(0, -2.2, 0)), Vector3(long - 12.0, 2.8, 13.0), EARTH.darkened(0.1))
+		return
+	var stone := Color("a59a86") if entry.get("look") != "concrete" else CONCRETE
+	s.box(turned.translated_local(Vector3(0, -0.2, 0)), Vector3(long, 0.8, 7.6), stone.darkened(0.12))
+	for side: float in [-1.0, 1.0]:
+		s.box(turned.translated_local(Vector3(0, 0.65, side * 3.95)), Vector3(long - 9.0, 0.95, 0.45), stone)
+	var piers := maxi(1, roundi((long - 14.0) / 10.0))
+	for i in range(1, piers):
+		s.box(turned.translated_local(Vector3((float(i) / piers - 0.5) * (long - 14.0), -2.8, 0)), Vector3(1.6, 5.0, 7.8), stone.darkened(0.2))
 
 
 static func _posts(line: PackedVector2Array, step: float) -> Array:

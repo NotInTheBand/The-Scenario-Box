@@ -4,7 +4,7 @@ extends RefCounted
 
 const NEEDS := {
 	"world/water.gd": ["_rasterise", "ground_y", "_mesh_blocks", "_bridge_near", "_mesh_cells", "_cell_world", "edge_at", "depth_at", "_cx", "_cz",
-		"_n", "_sd", "_dep", "_blocks_ok", "_bank_cache", "open_edge", "generate", "_belt_along", "_belt_at", "_lay_plant", "_rock_clump", "_resample", "half_width_at"],
+		"_n", "_sd", "_dep", "_blocks_ok", "_bank_cache", "open_edge", "generate", "_belt_along", "_belt_at", "_lay_plant", "_lay_rock", "_lay_rock_cover", "_rock_clump", "_resample", "half_width_at"],
 	"world/arena.gd": ["water"],
 }
 const PARTS := {"world/water.gd": ["WADE_DEPTH", "HULL_KEEP", "SHORE_Y", "LIP_Y", "HOLE_PAD", "STEP", "River"]}
@@ -17,6 +17,8 @@ const OPEN := 0.8               # so much has to belong to a ford before vehicle
 
 var fords := []                 # as format/fords.gd finds them
 var lakes := []                 # [{line, half, marsh}]
+var banks := []                 # [{line, look}]: rivers and lakes whose banks were chosen
+var _look := ""                 # of the water whose banks are being made
 var shape                       # format/fords.gd
 var _bog := PackedByteArray()   # 1 in a marsh and on its banks
 var _way := PackedByteArray()   # 1 where vehicles go through
@@ -96,11 +98,52 @@ func _bridge_near(p: Vector2, crossings: Array, pad: float) -> bool:
 
 ## What grows and lies along the water. A lake is only a few points long, so its shore is walked instead of its line.
 func _belt_along(r: River, crossings: Array, arena, bins: Dictionary) -> void:
+	_look = _look_of(r.pts)
 	for lake in lakes:
 		if r.pts.size() > 1 and r.pts[0].distance_to(lake.line[0]) < 4.0 and absf(r.hw[0] - lake.half) < 0.1:
 			_shore(lake, crossings, arena, bins)
 			return
 	await super(r, crossings, arena, bins)
+
+
+# The maker's line and the river as it came out aren't quite the same, so the closest one counts.
+func _look_of(points: PackedVector2Array) -> String:
+	var best := 20.0
+	var out := ""
+	for one in banks:
+		var sum := 0.0
+		for i in 9:
+			var p := points[(points.size() - 1) * i / 8]
+			var far := p.distance_to(one.line[0])
+			for k in range(1, one.line.size()):
+				far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, one.line[k - 1], one.line[k])))
+			sum += far / 9.0
+		if sum < best:
+			best = sum
+			out = one.look
+	return out
+
+
+func _belt_at(c: Vector2, out: Vector2, hw: float, crossings: Array, arena, bins: Dictionary, step: float) -> void:
+	if not _look in ["bare", "reeds", "stones"]:
+		super(c, out, hw, crossings, arena, bins, step)
+		return
+	if absf(c.x) > half - 2.0 or absf(c.y) > half - 2.0:
+		return
+	var some := 0.3 + 0.7 * _rock_clump(c)          # thicker here and thinner there, but never nothing
+	match _look:
+		"bare":
+			_lay_rock(bins["shingle"], c, out, hw, crossings, 0.25 * step * some, 3.0, false, step)
+			_lay_plant(bins["turf"], c, out, hw, crossings, 0.25 * step * some, -0.9, 6.0, 0.6, 1.0, -0.03, step)
+		"reeds":
+			_lay_plant(bins["reed"], c, out, hw, crossings, 2.6 * step * some, -1.5, 4.0, 1.0, 2.05, -0.06, step)
+			_lay_plant(bins["sedge"], c, out, hw, crossings, 0.4 * step * some, -1.1, 3.0, 0.8, 1.3, -0.04, step)
+			_lay_plant(bins["turf"], c, out, hw, crossings, 0.6 * step * some, -0.9, 6.8, 0.75, 1.55, -0.03, step)
+		"stones":
+			_lay_rock(bins["shingle"], c, out, hw, crossings, 2.2 * step * some, 3.0, false, step)
+			_lay_rock(bins["boulder"], c, out, hw, crossings, 0.9 * step * some, 5.0, true, step)
+			_lay_rock(bins["slab"], c, out, hw, crossings, 0.1 * step * some, 7.0, true, step)
+			_lay_rock_cover(bins["cover"], c, out, hw, crossings, arena, 0.11 * step * some)
 
 
 func _shore(lake: Dictionary, crossings: Array, arena, bins: Dictionary) -> void:
@@ -149,6 +192,7 @@ var _script: GDScript
 var _arena
 var _fords := []
 var _lakes := []
+var _banks := []
 
 
 func setup(get_script_of: Callable, shape_) -> void:
@@ -156,10 +200,10 @@ func setup(get_script_of: Callable, shape_) -> void:
 	shape = shape_
 
 
-## From now on, the water of `arena` gets these fords, and its lakes their shores. Has to come before the game fills it.
-func wait_for(arena: Node, fords: Array, lakes := []) -> bool:
+## From now on, the water of `arena` gets these fords, its lakes their shores and `banks` the look that was chosen. Has to come before the game fills it.
+func wait_for(arena: Node, fords: Array, lakes := [], banks := []) -> bool:
 	let_go()
-	if fords.is_empty() and lakes.is_empty():
+	if fords.is_empty() and lakes.is_empty() and banks.is_empty():
 		return true
 	if _script == null:
 		_script = GDScript.new()
@@ -167,11 +211,12 @@ func wait_for(arena: Node, fords: Array, lakes := []) -> bool:
 		if _script.reload() != OK:
 			_script = null
 	if _script == null or arena == null or arena.get("water") != null:
-		why = "The rivers of this version of the game work differently, so there are no fords and marshes."
+		why = "The rivers of this version of the game work differently, so there are no fords and marshes, and their banks look as usual."
 		return false
 	_arena = arena
 	_fords = fords
 	_lakes = lakes
+	_banks = banks
 	arena.child_entered_tree.connect(_look)
 	return true
 
@@ -182,6 +227,7 @@ func let_go() -> void:
 	_arena = null
 	_fords = []
 	_lakes = []
+	_banks = []
 
 
 func _look(node: Node) -> void:
@@ -190,6 +236,7 @@ func _look(node: Node) -> void:
 	var ours = _script.new()
 	ours.fords = _fords
 	ours.lakes = _lakes
+	ours.banks = _banks
 	ours.shape = shape
 	ours.open_edge = node.open_edge
 	node.name = "WaterBefore"

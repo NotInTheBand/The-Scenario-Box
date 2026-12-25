@@ -18,6 +18,7 @@ const FOR := {
 	"isn't known here. It is kept but does nothing.": "_unknown_field",
 	"Nothing can end this scenario: it has no goal": "_no_end",
 	"Nobody says anything here.": "_first_line",
+	"This doesn't reach far enough over the water": "_longer",
 }
 const LATER := "1:00"
 const SOON := "0:05"
@@ -42,6 +43,11 @@ func ways(f: Dictionary) -> Array:
 
 func _is_there(id: String) -> bool:
 	return id != "" and mission.entry(id) is Dictionary
+
+
+func _longer(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[window._say("one.reach_over"), func() -> void: window.desk.reach_over(id)]] if window.desk.entry(id) is Dictionary and window.desk.reach_over(id, true) else []
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

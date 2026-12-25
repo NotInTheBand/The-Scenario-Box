@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "name": "Shelled corner",
+  "about": "Two ruins, a wreck, broken walls and craters, for a crossing that both sides want",
+  "buildings": {
+    "ruin": {"kind": "house", "at": [-15, -14], "size": [11, 9], "facing": 180, "floors": 2, "seed": 21, "damage": 100},
+    "ruin_2": {"kind": "house", "at": [15, 14], "size": [10, 8.5], "facing": 0, "floors": 1, "seed": 22, "damage": 100},
+    "house": {"kind": "house", "at": [15, -14], "size": [12, 9], "facing": 180, "floors": 2, "seed": 23}
+  },
+  "props": {
+    "wreck": {"kind": "car", "at": [2.5, 1], "facing": 0, "seed": 4, "burnt": true},
+    "truck": {"kind": "truck", "at": [-3, 16], "facing": 0, "seed": 8, "burnt": true},
+    "wall": {"kind": "stone_wall", "points": [[-24, -7], [-14, -7]], "tall": 1.1},
+    "wall_2": {"kind": "stone_wall", "points": [[-11, -7], [-7, -7], [-7, -20]], "tall": 1.1},
+    "wall_3": {"kind": "stone_wall", "points": [[8, 20], [8, 8], [13, 8]], "tall": 1.1},
+    "tree": {"kind": "tree", "at": [-15, 14], "tall": 9, "seed": 6},
+    "bush": {"kind": "bush", "at": [-12, 16], "seed": 7}
+  },
+  "craters": {
+    "c1": {"at": [-2, -4], "radius": 3},
+    "c2": {"at": [8, -3], "radius": 2.5},
+    "c3": {"at": [-9, 9], "radius": 4}
+  }
+}

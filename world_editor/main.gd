@@ -199,7 +199,8 @@ func _process(seconds: float) -> void:
 
 func _look_at_map() -> Dictionary:
 	var survey: Dictionary = stand_in.survey_of(editor.edits().scenario.map)
-	return {"survey": survey, "guesses": _guesses(survey)}
+	return {"survey": survey, "guesses": _guesses(survey),
+		"relief": editor.map_data().relief_of(editor.edits().scenario.map, survey)}
 
 
 # Pale houses for towns that only the game can fill: rows along the streets that a town could have.

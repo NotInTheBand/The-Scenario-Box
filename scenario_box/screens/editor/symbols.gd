@@ -83,7 +83,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 	var line := place(points, put)
 	var s := put.get_scale().x
 	var alpha := 0.55 if look == "ghost" else 1.0
-	if line.size() < 2 and map_data.shape_of(layer, entry) in ["line", "area"]:
+	if line.size() < 2 and map_data.shape_of(layer, entry) in ["line", "area"] and layer != "country.hills":
 		# Half a line can come from a damaged file. It has to be seen to be mended.
 		on.draw_circle(line[0], 5.0, Color(RED, alpha), true, -1, true)
 		return
@@ -91,6 +91,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"works": _work(on, entry, line, s, alpha)
 		"buildings": _building(on, entry, put, alpha)
 		"changes": _change(on, entry, put, alpha)
+		"props": _prop(on, entry, line, s, alpha)
 		"houses": pass              # one of the map that is chosen. It is drawn with the land
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
@@ -98,6 +99,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"country.rivers": _river(on, line, maxf(_number(entry.get("width"), 20.0) * s, 2.5), alpha)
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
+		"country.hills": _hill(on, entry, points, put, alpha)
 		"country.starts": _start(on, entry, line[0], s, alpha)
 		"places": _place(on, entry, line, s, alpha)
 		"groups": group(on, entry, line[0], s, alpha)
@@ -270,6 +272,40 @@ func _hatched(on: CanvasItem, line: PackedVector2Array, from: Vector2, colour: C
 		uvs.append((p - from) / 8.0)
 	on.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	on.draw_colored_polygon(line, colour, uvs, _hatch)
+
+
+# Where nobody works out the shape, such as in a small picture: rings that say "high" or, for a hollow, "deep".
+func _hill(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var deep := str(entry.get("kind")) == "hollow"
+	for share in [1.0, 0.66, 0.33]:
+		for edge in hill_edges(entry, points, share):
+			var line: PackedVector2Array = put * edge
+			if line.size() > 3:
+				if not Geometry2D.triangulate_polygon(line.slice(0, -1)).is_empty():
+					on.draw_colored_polygon(line.slice(0, -1), Color(PAPER.lightened(0.25) if deep else HIGH[1], 0.4 * alpha))
+				on.draw_polyline(line, Color(SLOPE, 0.8 * alpha), 1.3, true)
+	if deep:
+		return
+	var top: Vector2 = put * points[points.size() / 2]
+	on.draw_circle(top, 2.0, Color(SLOPE, alpha), true, -1, true)
+
+
+## Closed lines around a hill, at a share of the way from its middle to its edge.
+func hill_edges(entry: Dictionary, points: PackedVector2Array, share: float) -> Array:
+	var reach: float = map_data.width_of("country.hills", entry) * 0.5 * share
+	if points.is_empty() or reach < 0.5:
+		return []
+	if points.size() == 1:
+		var ring := PackedVector2Array()
+		for i in 49:
+			ring.append(points[0] + Vector2.from_angle(TAU * i / 48.0) * reach)
+		return [ring]
+	var out := []
+	for edge in Geometry2D.offset_polyline(points, reach, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
+		if edge.size() > 2:
+			edge.append(edge[0])
+			out.append(edge)
+	return out
 
 
 func _start(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: float) -> void:
@@ -616,6 +652,59 @@ func _crater(on: CanvasItem, at: Vector2, r: float, alpha: float) -> void:
 
 
 
+# Small things. They keep a size that can still be seen and clicked when the map is far away.
+func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
+	var ink := Color(INK, 0.85 * alpha)
+	var at := line[0]
+	match str(entry.get("kind")):
+		"tree", "bush":
+			var r := maxf((clampf(_number(entry.get("tall"), 8.0), 3.0, 14.0) * 0.33 if entry.kind == "tree" else 1.2) * s, 3.4 if entry.kind == "tree" else 2.4)
+			on.draw_circle(at, r, Color(TREE.darkened(0.12), 0.9 * alpha), true, -1, true)
+			on.draw_arc(at, r, 0, TAU, 20, Color(ink, 0.6 * alpha), 1.0, true)
+			if entry.kind == "tree":
+				on.draw_circle(at, maxf(r * 0.16, 1.0), ink, true, -1, true)
+		"clearing":
+			if line.size() > 2 and not Geometry2D.triangulate_polygon(line).is_empty():
+				on.draw_colored_polygon(line, Color(paper(), 0.75 * alpha))
+			var closed := line.duplicate()
+			closed.append(line[0])
+			_dashes(on, closed, Color(TREE.darkened(0.3), alpha), 1.6, 6.0, 4.0)
+		"hedge":
+			var wide := maxf(1.8 * s, 3.6)
+			on.draw_polyline(line, Color(TREE.darkened(0.12), 0.9 * alpha), wide, true)
+			_along(line, wide * 1.1, func(p: Vector2, _way: Vector2) -> void: on.draw_circle(p, wide * 0.68, Color(TREE.darkened(0.12), alpha), true, -1, true))
+		"stone_wall":
+			var wide := maxf(0.5 * s, 2.2)
+			on.draw_polyline(line, ink, wide + 1.8, true)
+			on.draw_polyline(line, Color(Color("a59a86"), alpha), wide, true)
+		"fence":
+			on.draw_polyline(line, ink, 1.2, true)
+			_along(line, maxf(3.0 * s, 7.0), func(p: Vector2, way: Vector2) -> void: on.draw_line(p - way.orthogonal() * 2.6, p + way.orthogonal() * 2.6, ink, 1.2, true))
+		"car", "truck":
+			var long := maxf((7.2 if entry.kind == "truck" else 4.5) * s, 11.0 if entry.kind == "truck" else 8.0)
+			var way: Vector2 = map_data.direction(map_data.facing_of(entry)) * long * 0.5
+			var side := way.orthogonal() * (0.36 if entry.kind == "truck" else 0.42)
+			var burnt: bool = entry.get("burnt") == true
+			var body := PackedVector2Array([at + way + side, at + way - side, at - way - side, at - way + side])
+			on.draw_colored_polygon(body, Color(Color("5a5148") if burnt else Color("b9ae98"), alpha))
+			_outline(on, body, ink, 1.2)
+			on.draw_line(at + way * 0.4 + side, at + way * 0.4 - side, ink, 1.2, true)
+			if burnt:
+				on.draw_line(at + way + side, at - way - side, ink, 1.0, true)
+				on.draw_line(at + way - side, at - way + side, ink, 1.0, true)
+		"bale":
+			var r := maxf(0.75 * s, 3.0)
+			on.draw_circle(at, r, Color(Color("cdb673"), alpha), true, -1, true)
+			on.draw_arc(at, r, 0, TAU, 18, ink, 1.0, true)
+			on.draw_arc(at, r * 0.5, 0, TAU, 12, Color(ink, 0.6 * alpha), 0.9, true)
+		_:
+			var half := maxf(0.55 * s, 2.6)
+			for x in [-1.0, 1.0]:
+				var box := Rect2(at + Vector2(x * half, 0.0) - Vector2(half, half), Vector2(half, half) * 2.0)
+				on.draw_rect(box, Color(Color("a58a5c"), alpha))
+				on.draw_rect(box, ink, false, 1.0)
+
+
 func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
 	var colour := Color(INK, 0.75 * alpha)
 	if line.size() > 1:
@@ -756,6 +845,10 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 		on.draw_rect(Rect2(line[0] + box.position, box.size).grow(4.0), colour, false, 3.0)
 		return
 	var shape: String = "box" if layer == "changes" else map_data.shape_of(layer, entry)
+	if layer == "country.hills" and not line.is_empty():
+		for edge in hill_edges(entry, map_data.points_of(layer, entry), 1.0):
+			_dashes(on, put * edge, Color(colour, 0.95), 2.4, 9.0, 6.0)
+		return
 	if line.is_empty() or (line.size() < 2 and shape in ["line", "area"]):
 		return
 	var s := put.get_scale().x

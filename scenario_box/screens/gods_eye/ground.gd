@@ -2,7 +2,7 @@ extends RefCounted
 ## The editor's map with the running battle on it, for the map window (second.gd) and for the small map in the corner of the
 ## 3D view (desk.gd): the land, once for the whole battle, and the units and places of each picture.
 
-const EXTRA := ["craters", "changes", "buildings", "works"]      # what a scenario puts on the land, from bottom to top
+const EXTRA := ["craters", "changes", "props", "buildings", "works"]      # what a scenario puts on the land, from bottom to top
 
 var kit: RefCounted
 var map_data: RefCounted
@@ -18,6 +18,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	kit = kit_
 	map_data = load_part.call("format/map_data.gd").new()
 	map_data.setup(kit.words_list)
+	map_data.relief = load_part.call("format/relief.gd")
 	symbols = load_part.call("screens/editor/symbols.gd").new()
 	symbols.map_data = map_data
 	view = load_part.call("screens/editor/map_view.gd").new()
@@ -38,7 +39,7 @@ func take_land(there: Dictionary) -> bool:
 	view.half = map_data.half_of(map, survey) if not survey.is_empty() else view.half
 	var country: Dictionary = survey.get("country", {})
 	_land = []
-	for part in ["plateaus", "woods", "towns", "rivers", "roads"]:
+	for part in ["plateaus", "hills", "woods", "towns", "rivers", "roads"]:
 		_add_land("country." + part, country.get(part, {}))
 	for layer in EXTRA:
 		_add_land(layer, map_data.layer_in({"map": map}, layer))

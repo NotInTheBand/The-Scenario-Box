@@ -125,7 +125,7 @@ func _look() -> Dictionary:
 			var line: PackedVector2Array = map_data.points_of("country." + layer, _table(land[layer][n]))
 			if line.size() > 1:
 				out.append("- country.%s.%s from %s to %s" % [layer, n, g.spot(line[0]), g.spot(line[-1])])
-	for layer in ["woods", "plateaus"]:
+	for layer in ["woods", "plateaus", "hills"]:
 		for n in land[layer]:
 			var box: Rect2 = map_data.bounds_of("country." + layer, _table(land[layer][n]))
 			if box.has_area():
@@ -298,7 +298,7 @@ func _ground(with: Dictionary) -> Dictionary:
 			out.append_array(g.view(at, maxf(reach, 300.0)))
 	if desk.survey.is_empty():
 		out.append("The editor doesn't know this map's own land yet, so only what was drawn is counted.")
-	out.append("This comes from the plan. Hedges, fences, single trees, smoke and the lie of the ground aren't in it.")
+	out.append("This comes from the plan. Hedges, the map's own walls and fences, single trees, smoke and the lie of the ground aren't in it.")
 	return _yes("\n".join(out))
 
 
@@ -510,9 +510,12 @@ func _naming(one: Variant) -> Array:
 func _do(one: Variant, ids: Array) -> String:
 	if not one is Dictionary:
 		return "A change is written like {\"put\": \"places.mill\", \"as\": {...}}."
+	for many in ["build", "ruin", "clear"]:
+		if one.has(many):
+			return _build(one, ids) if many == "build" else _ruin(one, many, ids)
 	var verbs: Array = one.keys().filter(func(k: Variant) -> bool: return k in ["put", "set", "drop", "move", "turn", "rename"])
 	if verbs.size() != 1:
-		return "It needs exactly one of \"put\", \"set\", \"drop\", \"move\", \"turn\", \"rename\" and \"script\"."
+		return "It needs exactly one of \"put\", \"set\", \"drop\", \"move\", \"turn\", \"rename\", \"script\", \"build\", \"ruin\" and \"clear\"."
 	var verb: String = verbs[0]
 	var extra: Array = {"put": ["as"], "set": ["to"], "drop": [], "move": ["by", "to"], "turn": ["degrees"], "rename": ["name"]}[verb]
 	for key in one:
@@ -578,6 +581,102 @@ func _do(one: Variant, ids: Array) -> String:
 			return edits.why
 	ids.append_array(some)
 	return ""
+
+
+# Many at once, as the maker lays them with the mouse: houses, trees, cars or craters along a line or over an area.
+func _build(one: Dictionary, ids: Array) -> String:
+	for key in one:
+		if not key in ["build", "along", "in", "gap", "sides", "roads", "note"]:
+			return "\"%s\" isn't known beside \"build\". It takes \"along\" or \"in\", and \"gap\", \"sides\" and \"roads\"." % str(key).left(40)
+	var houses: Array = map_data.kinds("buildings")
+	var things: Array = map_data.kinds("props").filter(func(k: String) -> bool: return map_data.shape_of("props", {"kind": k}) == "spot")
+	var kind := str(one.build)
+	var layer := "buildings" if kind == "mixed" or kind in houses else "props" if kind in things else "craters" if kind == "crater" else ""
+	if layer == "":
+		return "\"build\" is one of: mixed (houses, farms and barns), %s, crater. Anything else goes in with \"put\"." % ", ".join(houses + things)
+	if desk.survey.is_empty():
+		return "The editor doesn't know this map's own land yet, so nobody can say where there is room. Try again in a moment."
+	if one.has("gap") and not one.gap in ["tight", "usual", "wide"]:
+		return "\"gap\" is \"tight\", \"usual\" or \"wide\"."
+	if one.has("sides") and not one.sides in (["both", "left", "right"] if layer == "buildings" else ["on", "both", "left", "right"]):
+		return "\"sides\" is \"both\", \"left\" or \"right\", seen along the line, and for trees and things also \"on\"."
+	if one.has("roads") and (not one.roads is bool or one.roads and layer != "buildings"):
+		return "\"roads\" is true or false, and only goes with buildings."
+	if one.has("along") == one.has("in"):
+		return "Say where: \"along\": [spot, spot, ...] or \"in\": [corner, corner], or a place."
+	var most: int = int(map_data.limits.get(layer, 200)) - edits.ids(layer).size()
+	var how := {"layer": layer, "kind": kind if kind != "mixed" and layer != "craters" else "house" if layer == "buildings" else "", "mixed": kind == "mixed",
+		"gap": one.get("gap", "usual"), "sides": one.get("sides", "both" if layer == "buildings" else "on"), "road": one.get("roads") == true, "seed": 1 + edits.ids(layer).size() * 7, "most": maxi(most, 0)}
+	var street: RefCounted = desk.street
+	street.check.check(edits.scenario, desk.survey)
+	var made := []
+	var roads := []
+	if one.has("along"):
+		if not one.along is Array or one.along.size() < 2 or one.along.size() > 100:
+			return "\"along\" is a list of 2 to 100 spots."
+		var line := PackedVector2Array()
+		for at in one.along:
+			var p = _spot(at)
+			if not p is Vector2:
+				return p
+			line.append(p)
+		made = street.along(line, how) if layer == "buildings" else street.row(line, how)
+		roads = street.ways(line) if how.road else []
+	else:
+		var area = _area(one["in"])
+		if not area is Rect2:
+			return area
+		made = street.inside(area, how) if layer == "buildings" else street.strewn(area, how)
+		roads = street.ways_inside(area, how) if how.road else []
+	if made.is_empty():
+		return "There is no room for a single one there." if most > 0 else "There are as many already as a map can hold."
+	if not roads.is_empty():
+		roads = desk.led_on(roads, made)
+		if not desk.own("country.roads"):
+			return "The editor doesn't know the map's own roads yet. Try again in a moment, or leave \"roads\" out."
+	for road in roads:
+		ids.append(edits.add("country.roads", {"points": Array(road).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+	for entry in made:
+		ids.append(edits.add(layer, entry))
+	return edits.why if "" in ids else ""
+
+
+# Houses in ruins or gone, also those that the map has by itself.
+func _ruin(one: Dictionary, verb: String, ids: Array) -> String:
+	for key in one:
+		if not key in [verb, "share", "note"]:
+			return "\"%s\" isn't known beside \"%s\". It takes \"share\"." % [str(key).left(40), verb]
+	var area = _area(one[verb])
+	if not area is Rect2:
+		return area
+	var share := _number(one.get("share"), 100.0)
+	if one.has("share") and (not _is_number(one.share) or share < 1.0 or share > 100.0):
+		return "\"share\" is how many of them in a hundred, 1 to 100."
+	if desk.survey.is_empty():
+		return "The editor doesn't know this map's own houses yet. Try again in a moment."
+	var some: Array = desk.houses_in(area, share * 0.01)
+	if some.is_empty():
+		return "No whole house stands there that could still be changed."
+	var changes: Array = some.filter(desk.houses.is_one)
+	if edits.ids("changes").size() + changes.size() > int(map_data.limits.get("changes", 100)):
+		return "That would be more changed houses than a map can hold. Take a smaller area or share."
+	ids.append_array(desk.change_these(some, verb == "clear"))
+	return ""
+
+
+# [corner, corner], or a place: a rectangle, or why it isn't one.
+func _area(what: Variant) -> Variant:
+	if what is String:
+		var there := spots_of([what]) if not _way(what).is_empty() else Rect2()
+		return there if there.has_area() else _spot(what) if not _spot(what) is Vector2 else "\"%s\" has no size." % what.left(60)
+	if not what is Array or what.size() != 2:
+		return "An area is [corner, corner], such as [[-60, 20], [40, 90]], or a place such as \"places.mill\"."
+	var a = _spot(what[0])
+	var b = _spot(what[1])
+	if not a is Vector2 or not b is Vector2:
+		return a if not a is Vector2 else b
+	var out := Rect2(a, Vector2.ZERO).expand(b)
+	return out if out.has_area() else "This area is empty."
 
 
 func _put(id: String, one: Dictionary, verb: String, ids: Array) -> String:

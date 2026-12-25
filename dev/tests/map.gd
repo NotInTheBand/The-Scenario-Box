@@ -25,6 +25,7 @@ func _init() -> void:
 	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
 	data = load(HOME + "format/map_data.gd").new()
 	data.setup(words)
+	data.relief = load(HOME + "format/relief.gd")
 	checker = load(HOME + "format/map_check.gd").new()
 	checker.setup(data)
 	var only := OS.get_cmdline_user_args()
@@ -644,6 +645,18 @@ func test_long_random_work() -> void:
 # --- Checks
 
 ## Damages the scenario with `how`, and looks for a find with these words in it.
+func test_what_hides_a_man() -> void:
+	var ground = load("res://scenario_box/edit/ground.gd").new()
+	var s := scenario()
+	s.map = {"code": "W1-X", "props": {"low": {"kind": "stone_wall", "points": [[0, 300], [40, 300]]}, "high": {"kind": "stone_wall", "points": [[0, 280], [20, 280], [40, 270]], "tall": 2},
+		"fence": {"kind": "fence", "points": [[60, 280], [90, 280]]}, "truck": {"kind": "truck", "at": [120, 280], "facing": 90}, "car": {"kind": "car", "at": [150, 280], "facing": 90}}}
+	ground.setup(data, s, {})
+	var from_to := func(x: float, a: float, b: float) -> Dictionary: return ground.line(Vector2(x, a), Vector2(x, b))
+	check(from_to.call(10.0, 310.0, 290.0).clear and not from_to.call(10.0, 290.0, 260.0).clear and from_to.call(10.0, 290.0, 260.0) == {"clear": false, "far": 10.0, "why": "props.high"}, "a man looks over a low wall and not over a high one")
+	check(not from_to.call(30.0, 290.0, 260.0).clear and from_to.call(48.0, 290.0, 260.0).clear, "along all of it, and not beside it")
+	check(not from_to.call(75.0, 290.0, 260.0).clear and not from_to.call(120.0, 290.0, 260.0).clear and from_to.call(150.0, 290.0, 260.0).clear, "a fence and a truck hide him, a car doesn't")
+
+
 func finds(how: Callable, text: String, survey := {}, id := "") -> void:
 	var s := scenario()
 	how.call(s)
@@ -691,7 +704,7 @@ func test_mistakes_in_one_thing() -> void:
 	finds(func(s): s.map.craters.hole.erase("at"), "needs \"at\"")
 	finds(func(s): s.map["wroks"] = {}, "isn't known here")
 	finds(func(s): s.map.works = [], "entries with names")
-	finds(func(s): s.map["country"] = {"hills": {}}, "no layer of the land")
+	finds(func(s): s.map["country"] = {"lakes": {}}, "no layer of the land")
 	finds(func(s): s.map["country"] = {"woods": {"w": {"outline": [[0, 0], [90, 90], [90, 0], [0, 90]]}}}, "crosses itself")
 	finds(func(s): s.map["country"] = {"plateaus": {"p": {"outline": [[0, 0], [90, 0], [90, 90]], "level": 1, "ramps": [{"at": [45, 45], "width": 14}, {"at": [70, 10], "width": 14}]}}}, "Ramp 2 isn't on the edge")
 	finds(func(s):
@@ -711,6 +724,76 @@ func test_things_in_each_others_way() -> void:
 
 
 # Whatever is planned in one go, the checker finds nothing wrong with it.
+func test_ready_pieces() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "text/en.json"))
+	var files := DirAccess.get_files_at(HOME + "pieces")
+	check(files.size() >= 8, "there are ready-made pieces")
+	for file in files:
+		var piece: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "pieces/" + file))
+		var found: Array = pieces().check(piece)
+		check(found.is_empty(), "nothing wrong with %s: %s" % [file, found])
+		var key := "map.piece." + file.get_basename()
+		check(words.get(key) == piece.name and words.get(key + ".about") == piece.about, "its words can be translated: " + file)
+
+
+func test_many_things_at_once() -> void:
+	var street = load(HOME + "edit/street.gd").new()
+	street.map_data = data
+	street.check = checker
+	var line := PackedVector2Array([Vector2(-60, 250), Vector2(60, 250), Vector2(140, 300)])
+	for kind in ["tree", "bush", "car", "truck", "bale", "crates"]:
+		for how in [{}, {"sides": "both", "gap": "wide"}, {"sides": "left", "gap": "tight"}, "strewn"]:
+			var s := scenario()
+			checker.check(s, survey())
+			var wish: Dictionary = {"kind": kind, "seed": 7}.merged(how if how is Dictionary else {})
+			var all: Array = street.row(line, wish) if how is Dictionary else street.strewn(Rect2(-100, 240, 200, 130), wish)
+			check(all.size() > 8 and all.size() <= 600, "%d of %s %s" % [all.size(), kind, how])
+			s.map["props"] = {}
+			for i in all.size():
+				s.map.props["new_%d" % i] = all[i]
+			var found: Array = checker.check(s, survey()).filter(func(f): return f.where.contains("new_"))
+			check(found.is_empty(), "nothing wrong with them: %s" % [found.slice(0, 2)])
+	checker.check(scenario(), survey())
+	for area in [false, true]:
+		var how := {"kind": "house", "seed": 3, "road": true, "gap": "usual"}
+		var through := PackedVector2Array([Vector2(-150, 270), Vector2(60, 300)])
+		var box := Rect2(-150, 240, 210, 130)
+		var houses: Array = street.inside(box, how) if area else street.along(through, how)
+		var roads: Array = street.ways_inside(box, how) if area else street.ways(through)
+		var built := scenario()
+		built.map.country = survey().country.duplicate(true)
+		for i in houses.size():
+			built.map.buildings["new_%d" % i] = houses[i]
+		for i in roads.size():
+			built.map.country.roads["new_%d" % i] = {"points": Array(roads[i]).map(func(p): return [p.x, p.y])}
+		var bad: Array = checker.check(built, survey()).filter(func(f): return f.level == "error" and f.where.contains("new_"))
+		check(houses.size() > 12 and (roads.size() > 1 if area else roads.size() == 1) and bad.is_empty(), "houses with roads of their own: %d, %d %s" % [houses.size(), roads.size(), bad.slice(0, 2)])
+	checker.check(scenario(), survey())
+	var lone := [PackedVector2Array([Vector2(0, 300), Vector2(50, 300)])]
+	var led: Array = street.joined(lone, [], func(p): return Vector2(p.x + 20.0, 330) if p.x > 10.0 else Vector2(0, 500))
+	check(led == [PackedVector2Array([Vector2(0, 300), Vector2(50, 300), Vector2(70, 330)])] and lone[0].size() == 2, "the nearest end is led on to a road")
+	var in_between := {"kind": "house", "at": [60, 315], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1}
+	check(street.joined(lone, [in_between], func(p): return Vector2(p.x + 20.0, 330) if p.x > 10.0 else null) == lone, "but not through a house")
+	var told: Array = checker._found.duplicate()
+	var stands: Array = scenario().map.buildings.values()
+	check(stands.all(func(e): return checker.trouble("buildings", e).contains("This building stands in")) and checker.trouble("props", {"kind": "tree", "at": stands[0].at, "tall": 6, "seed": 1}) == "This stands in a building, so it is left out.", "a new thing in a house of the maker's is named beforehand")
+	check(checker.trouble("craters", {"at": stands[0].at, "radius": 3}) != "" and checker.trouble("craters", {"at": [0, 5000], "radius": 3}) == "" and checker._found == told, "and nothing of that stays in what was found")
+	var holes: Array = street.strewn(Rect2(-100, 240, 200, 130), {"layer": "craters", "kind": "", "seed": 7})
+	var shelled := scenario()
+	for i in holes.size():
+		shelled.map.craters["new_%d" % i] = holes[i]
+	check(holes.size() > 40 and holes.any(func(x): return x.radius > 3.5) and checker.check(shelled, survey()).all(func(f): return not f.where.contains("new_")), "craters of all sizes: %d" % holes.size())
+	checker.check(scenario(), survey())
+	var one: Array = street.row(line, {"kind": "tree", "seed": 7})
+	check(one == street.row(line, {"kind": "tree", "seed": 7}) and one != street.row(line, {"kind": "tree", "seed": 8}), "the same wish gives the same trees")
+	check(street.row(line, {"kind": "car", "seed": 7})[0].facing == 90, "cars stand along the line")
+	var began := Time.get_ticks_msec()
+	var huge: Array = street.strewn(Rect2(-900, -900, 1800, 1800), {"kind": "bush", "gap": "tight", "seed": 1})
+	street.row(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "bush"})
+	check(huge.size() <= 600 and Time.get_ticks_msec() - began < 4000, "a huge area is no trouble: %d in %d ms" % [huge.size(), Time.get_ticks_msec() - began])
+	check(huge.any(func(x): return x.at[1] > 200) and huge.any(func(x): return x.at[1] < -200), "and is strewn all over")
+
+
 func test_many_houses_at_once() -> void:
 	var street = load(HOME + "edit/street.gd").new()
 	street.map_data = data
@@ -808,6 +891,10 @@ func test_mistakes_in_the_land() -> void:
 	finds(with.call(func(c): c.starts.south.at = [0, 700]), "too close to the edge")
 	finds(with.call(func(c): c.starts.south.at = [250, -300]), "only 206 m apart")
 	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]), "leads nowhere")
+	var to_house := scenario()
+	with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]).call(to_house)
+	to_house.map.buildings = {"last": {"kind": "house", "at": [0, 78], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1}}
+	check(not checker.check(to_house, survey()).any(func(f): return f.get("id") == "country.roads.road_2" and f.text.contains("nowhere")), "a road may end at a house")
 	finds(with.call(func(c): c.roads.erase("road_1")), "No road leads from the")
 	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")
 	fine(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-290, -200], [-290, -800]]}), {}, "a road 10 m from a plateau")
@@ -981,6 +1068,28 @@ func damage(from, dice: RandomNumberGenerator, odd: Array) -> void:
 
 
 ## The largest map the limits allow, with everything in one heap: a stranger's file may not stop the game for long.
+# Every few metres of these are something of their own in the game, so a stranger's file may not ask for hundreds of kilometres.
+func test_too_much_wall() -> void:
+	var says := func(props: Dictionary, what: String) -> bool:
+		var s := scenario()
+		s.map["props"] = props
+		return checker.check(s, {}).any(func(f): return f.level == "error" and f.text.contains(what))
+	var zigzag := range(64).map(func(i): return [-500 if i % 2 else 500, -400 + i * 5])
+	check(says.call({"a": {"kind": "hedge", "points": zigzag}}, "at most 1000"), "one hedge of 63 km")
+	var many := {}
+	for i in 5:
+		many["w%d" % i] = {"kind": ["stone_wall", "fence", "hedge"][i % 3], "points": [[-450, i * 20], [450, i * 20]]}
+	check(says.call(many, "together are 4500 m long, at most 4000"), "five long ones together")
+	many.erase("w4")
+	check(not says.call(many, "together are"), "four of them are fine")
+	var bare := {}
+	for i in 25:
+		bare["c%d" % i] = {"kind": "clearing", "outline": [[i * 10, 0], [i * 10 + 9, 0], [i * 10, 9]]}
+	check(says.call(bare, "25 clearings, at most 24"), "too many clearings")
+	bare.erase("c0")
+	check(not says.call(bare, "clearings, at most"), "24 are fine")
+
+
 func test_cost() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 3

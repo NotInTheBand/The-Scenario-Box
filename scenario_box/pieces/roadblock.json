@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "Roadblock",
+  "about": "For a road from north to south: two wrecks, concrete, tank traps and a gun behind them",
+  "props": {
+    "truck": {"kind": "truck", "at": [-1.6, -2], "facing": 90, "seed": 3, "burnt": true},
+    "car": {"kind": "car", "at": [2.2, 2.6], "facing": 90, "seed": 5, "burnt": true},
+    "crates": {"kind": "crates", "at": [5.6, 3.4], "seed": 2}
+  },
+  "works": {
+    "gun": {"kind": "gun_nest", "side": "own", "at": [9, 9], "facing": 0},
+    "traps_left": {"kind": "tank_traps", "side": "own", "points": [[-18, -4], [-7, -4]]},
+    "traps_right": {"kind": "tank_traps", "side": "own", "points": [[7, -4], [18, -4]]},
+    "wall_left": {"kind": "wall", "side": "own", "points": [[-13, 5], [-6, 5]]},
+    "wire": {"kind": "wire", "side": "own", "points": [[-20, -12], [-6, -12]]},
+    "wire_2": {"kind": "wire", "side": "own", "points": [[6, -12], [20, -12]]}
+  }
+}

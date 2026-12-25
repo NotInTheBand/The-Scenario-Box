@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "Orchard",
+  "about": "Four rows of low trees inside a hedge, with a gap to the south",
+  "props": {
+    "tree_1": {"kind": "tree", "at": [-16, -12], "tall": 4.5, "seed": 1},
+    "tree_2": {"kind": "tree", "at": [-8, -12], "tall": 5, "seed": 2},
+    "tree_3": {"kind": "tree", "at": [0, -12], "tall": 4.8, "seed": 3},
+    "tree_4": {"kind": "tree", "at": [8, -12], "tall": 5.2, "seed": 4},
+    "tree_5": {"kind": "tree", "at": [16, -12], "tall": 4.6, "seed": 5},
+    "tree_6": {"kind": "tree", "at": [-16, -4], "tall": 5, "seed": 6},
+    "tree_7": {"kind": "tree", "at": [-8, -4], "tall": 4.8, "seed": 7},
+    "tree_8": {"kind": "tree", "at": [0, -4], "tall": 5.2, "seed": 8},
+    "tree_9": {"kind": "tree", "at": [8, -4], "tall": 4.6, "seed": 9},
+    "tree_10": {"kind": "tree", "at": [16, -4], "tall": 4.5, "seed": 10},
+    "tree_11": {"kind": "tree", "at": [-16, 4], "tall": 4.8, "seed": 11},
+    "tree_12": {"kind": "tree", "at": [-8, 4], "tall": 5.2, "seed": 12},
+    "tree_13": {"kind": "tree", "at": [0, 4], "tall": 4.6, "seed": 13},
+    "tree_14": {"kind": "tree", "at": [8, 4], "tall": 4.5, "seed": 14},
+    "tree_15": {"kind": "tree", "at": [16, 4], "tall": 5, "seed": 15},
+    "tree_16": {"kind": "tree", "at": [-16, 12], "tall": 5.2, "seed": 16},
+    "tree_17": {"kind": "tree", "at": [-8, 12], "tall": 4.6, "seed": 17},
+    "tree_18": {"kind": "tree", "at": [0, 12], "tall": 4.5, "seed": 18},
+    "tree_19": {"kind": "tree", "at": [8, 12], "tall": 5, "seed": 19},
+    "tree_20": {"kind": "tree", "at": [16, 12], "tall": 4.8, "seed": 20},
+    "hedge": {"kind": "hedge", "points": [[-3, 19], [-22, 19], [-22, -18], [22, -18]], "seed": 3},
+    "hedge_2": {"kind": "hedge", "points": [[22, -18], [22, 19], [3, 19]], "seed": 4}
+  }
+}

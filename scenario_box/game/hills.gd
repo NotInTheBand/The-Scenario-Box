@@ -8,8 +8,8 @@ extends RefCounted
 const NEEDS := {
 	"world/terrace_set.gd": ["terraces", "ramps", "localize", "build_raster_over", "y_at", "level_at", "ramp_at", "ramp_near", "rock_near", "face_runs",
 		"_r", "_px", "_lo", "_c", "_cpx", "_mark_coarse"],
-	"world/terraces.gd": ["cur", "on", "ground_mat", "body", "rock", "adopt", "build"],
-	"world/arena.gd": ["terraces", "half", "ground_material", "bind_deck_fields"],
+	"world/terraces.gd": ["cur", "on", "body", "rock", "adopt", "build"],
+	"world/arena.gd": ["terraces", "half", "ground_material"],
 }
 const PARTS := {"world/terrace_set.gd": ["Terrace", "Ramp", "CELL", "B_RAMP"]}
 
@@ -103,7 +103,12 @@ func ramp_at(p: Vector2) -> Ramp:
 
 
 func ramp_near(p: Vector2, pad: float) -> bool:
-	return relief.is_near(p - middle, pad) or super(p, pad)
+	return relief.is_near(p - middle, pad) or super(p, pad) or is_built and _by_ford(p)
+
+
+## Vehicles go down the banks of a ford as they go up a hill, without being stopped by the ground in front of them.
+func _by_ford(p: Vector2) -> bool:
+	return fords.any(func(f: Dictionary) -> bool: return not f.has("marsh") and shape.share(f, p - middle) > 0.0)
 
 
 func rock_near(p: Vector2, pad := 0.0) -> bool:
@@ -236,12 +241,8 @@ func raise(arena) -> int:
 	land.is_built = true
 	_pieces.clear()
 	var relief = land.relief
-	var paint: Material = where.ground_mat
-	if paint == null:
-		paint = arena.ground_material()
-		if paint is ShaderMaterial:
-			paint = paint.duplicate()
-			arena.bind_deck_fields(paint)
+	# The plain's own paint, so that a hill has no edge and shows roads and fields like the ground around it.
+	var paint: Material = arena.ground_material()
 	var built := 0
 	for k in range(0, relief.depth - 1, PIECE):
 		for x in range(0, relief.width - 1, PIECE):

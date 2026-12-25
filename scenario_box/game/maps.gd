@@ -74,7 +74,7 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 		_no_fords = _lost.bind(fords.NEEDS, fords.PARTS)
 		if missing_fords().is_empty():
 			_fords = fords.new()
-			_fords.setup(field.script, shape)
+			_fords.setup(field.script, shape, field.game if _lost(fords.RIDE_NEEDS, {}).is_empty() else Callable())
 			maker.ford_maker = shape
 	var fields_script = load_part.call("game/fields.gd")
 	if fields_script is GDScript:

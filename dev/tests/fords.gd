@@ -9,12 +9,14 @@ var fords: GDScript = load(HOME + "format/fords.gd")
 var river := {"points": PackedVector2Array([Vector2(-300, 0), Vector2(0, 0), Vector2(200, 100)]), "half": 10.0}
 
 
-func _init() -> void:
+# Not in `_init`: the made-up vehicles have to be in the tree.
+func _process(_delta: float) -> bool:
 	quit(2)
-	for name in ["_on_a_river", "_share", "_bends", "_nonsense", "_checks", "_lakes"]:
+	for name in ["_on_a_river", "_share", "_bends", "_nonsense", "_checks", "_lakes", "_vehicles"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
+	return false
 
 
 func _ok(what: String, good: bool) -> void:
@@ -124,3 +126,68 @@ func _lakes() -> void:
 	_ok("a trench can't be dug in one", "in the water" in tell.call({"a": {"kind": "marsh", "points": [[200, -200]], "width": 100}}, {"works": {"w": {"kind": "trench", "points": [[190, -200], [210, -200]]}}}))
 	var relief = data.relief_of({"code": "W1-A", "country": {"lakes": {"a": one}, "hills": {"h": {"kind": "hill", "points": [[0, 0]], "width": 400, "height": 20}}}})
 	_ok("a hill comes down to a lake", relief == null or relief.at(Vector2(20, 0)) == 0.0)
+
+
+## What takes vehicles down into a ford, with a made-up river whose bed lies 2.6 m deep in the middle and rises to both sides.
+func _vehicles() -> void:
+	var hull_script := _made("extends Node3D\nvar heli = null\nvar pit = null\nvar _pose_live := false\n")
+	var water = _made("extends Node\nvar shape\nfunc belongs(f, p): return shape.share(f, p) > 0.0\nfunc ground_y(p): return minf(-2.6 + maxf(absf(p.y) - 10.0, 0.0) * 0.3, 0.035)\n").new()
+	water.shape = fords
+	var game = _made("extends Node\nvar vehicles := []\n").new()
+	var maker = load(HOME + "game/fords.gd").new()
+	var found: Array = fords.find({"a": {"at": [-100, 0], "width": 30}}, [river])
+	var marsh: Dictionary = fords.marsh("m", PackedVector2Array([Vector2(-50, 200), Vector2(50, 200)]), 40.0)
+	maker.setup(Callable(), fords)
+	_ok("without the game's vehicles nothing is taken down", maker.ride(water, found) == null)
+	_game = game
+	maker.setup(Callable(), fords, _the_game)
+	_ok("nor on a map that only has marshes", maker.ride(water, [marsh]) == null)
+	var down: Node = maker.ride(water, found + [marsh])
+	_ok("the vehicles' own step comes first", down.process_physics_priority > 0)
+	var at := func(where: Vector3, more := {}) -> Node3D:
+		var hull: Node3D = hull_script.new()
+		root.add_child(hull)
+		hull.position = where
+		for key in more:
+			hull.set(key, more[key])
+		game.vehicles.append(hull)
+		return hull
+	var wet: Node3D = at.call(Vector3(-100, 0, 0))
+	var bank: Node3D = at.call(Vector3(-100, 0, 15))
+	var dry: Node3D = at.call(Vector3(-100, 0, 24))
+	var beside: Node3D = at.call(Vector3(-40, 0, 0))
+	var bridge: Node3D = at.call(Vector3(-100, 1.2, 0))
+	var flying: Node3D = at.call(Vector3(-100, 0, 0), {"heli": water})
+	var gone: Node3D = at.call(Vector3(-100, 0, 0))
+	gone.free()
+	for i in 2:
+		down._physics_process(0.03)
+	_ok("a tank in a ford stands on its bed", absf(wet.position.y + 2.6) < 0.01 and wet._pose_live)
+	_ok("and is on its way down on the bank", absf(bank.position.y + 1.1) < 0.01)
+	_ok("on dry land and in the river beside it nothing changes", dry.position.y == 0.0 and beside.position.y == 0.0 and not dry._pose_live)
+	_ok("nor on a bridge or in the air", absf(bridge.position.y - 1.2) < 0.001 and flying.position.y == 0.0)
+	wet.position = Vector3(-100, 0, 24)
+	down._physics_process(0.03)
+	_ok("on the other side it is up again", wet.position.y == 0.0)
+	water.free()
+	down._physics_process(0.03)
+	_ok("and without the water it rests", true)
+	down.free()
+	for hull in game.vehicles:
+		if is_instance_valid(hull):
+			hull.free()
+	game.free()
+
+
+var _game
+
+
+func _the_game():
+	return _game
+
+
+func _made(text: String) -> GDScript:
+	var out := GDScript.new()
+	out.source_code = text
+	out.reload()
+	return out

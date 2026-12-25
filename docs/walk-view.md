@@ -29,7 +29,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 
 - The flat map has the mouse and the keys, for every layer. `walk.gd` only builds what has changed.
 - Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
-- "Battlefield" switches to the drawn map and back while the battlefield stays loaded.
+- The choice below the map (`land_look.gd`) switches to the drawn map and back while the battlefield stays loaded.
+- Close up, the see-through men and vehicles of the groups stand there as in 3D.
 - What the camera would only see as snow in the air is hidden meanwhile.
 - Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
 - "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
@@ -68,6 +69,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Middle button held | Pull the ground along |
 | Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
 | B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| N | Measure: each click sets a point, Esc or a right click ends it. The same on the flat map (`measure` in `hand.gd`) |
 | F | Fly to what is chosen |
 | Wheel | Closer, further. With Shift or Ctrl, the brush for hills |
 | Click | Choose, or place. Pull before letting go, and it looks there |
@@ -88,6 +90,10 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - A building of the map that was brought down or taken away can't stand up again on the standing map. Undo then says `later`.
 - `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
 - Every value of an entry is checked here once more, although the checker has seen it.
+
+## A picture for later
+
+Between the finished map and our own works, `photo.gd` takes a picture of the whole battlefield from above, in nine squares, if `wants_picture` says that there is none yet. `pictured` hands it to `main.gd`, which keeps it for the flat map (docs/map.md, "How the flat map looks").
 
 ## In the real game
 

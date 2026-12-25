@@ -30,7 +30,7 @@ func setup(the_map_data: RefCounted, folder := HOME) -> void:
 
 ## `map` is the one that was asked for. False if there is nothing to keep, or it couldn't be written.
 func keep(map: Dictionary, survey: Dictionary) -> bool:
-	var name := _name_of(map)
+	var name := name_of(map)
 	if name == "" or not survey.get("country") is Dictionary or DirAccess.make_dir_recursive_absolute(home) != OK:
 		return false
 	var path := home.path_join(name)
@@ -42,12 +42,12 @@ func keep(map: Dictionary, survey: Dictionary) -> bool:
 
 ## The copy of exactly this map, with what is drawn on it. {} if there is none.
 func find(map: Dictionary) -> Dictionary:
-	return _read(_name_of(map))
+	return _read(name_of(map))
 
 
 ## The copy of the map that a code gives, without anything drawn.
 func of_code(code: Variant) -> Dictionary:
-	return _read(_name_of({"code": code}))
+	return _read(name_of({"code": code}))
 
 
 ## The codes of all maps there are copies of, the last one first.
@@ -69,13 +69,22 @@ func sign(box: String, game: String) -> void:
 
 # --- Files
 
-func _name_of(map: Dictionary) -> String:
+## What the copy of a map is called, or "" if it can't have one.
+func name_of(map: Dictionary) -> String:
 	if not map.get("code") is String or _code.search(map.code) == null:
 		return ""
 	var country: Variant = map.get("country")
 	if not country is Dictionary or country.is_empty():
 		return map.code + ".json"
 	return "%s_%s.json" % [map.code, map_data.fingerprint({"country": country})]
+
+
+func is_name(name: String) -> bool:
+	return _file.search(name) != null
+
+
+func of_name(name: String) -> Dictionary:
+	return _read(name) if is_name(name) else {}
 
 
 # [[date, name], ...], the newest first.

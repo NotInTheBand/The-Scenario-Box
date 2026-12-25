@@ -5,6 +5,7 @@ extends Node
 ## Messages from and to the window: docs/walk-view.md. Nobody fights here: the battle never begins.
 
 signal told(message: Dictionary)      # to the window
+signal pictured(map: Dictionary, picture: Image)     # the battlefield from above, before the maker's works were built
 signal log_line(text: String)
 
 enum Is { IDLE, LOADING, OPEN, LEAVING }
@@ -20,6 +21,7 @@ var is_ := Is.IDLE
 var land                         # land.gd
 var edits                        # edit/edits.gd, shared with the window
 var map_data                     # format/map_data.gd
+var wants_picture := Callable()  # gets the map, says whether one is needed
 var may_start := Callable()      # gives a sentence if now is no time for this, or ""
 
 var _field
@@ -37,6 +39,7 @@ var _stage: Control              # the editor's view_3d.gd
 var _press_at: InputEventMouseButton     # the right button, until it is clear whether it was a click
 var _middle_at := Vector2.INF
 var _above                       # above.gd: the camera as a map, while the maker is on the flat map over the battlefield
+var _photo                       # photo.gd
 var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _pause := 0.0                # until then
@@ -64,13 +67,15 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		_troops_script = load_part.call("game/troops.gd")
 		_ghosts_script = load_part.call("game/ghosts.gd")
 	var above_script = load_part.call("game/above.gd")
+	var photo_script = load_part.call("game/photo.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var houses_script = load_part.call("game/houses.gd")
-	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript):
+	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
 	_above = above_script.new()
+	_photo = photo_script.new()
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new())
@@ -126,13 +131,13 @@ func hear(message: Dictionary) -> void:
 				else:
 					_eye.look(map_data.point(message.at))
 		"lens":
-			if is_ == Is.OPEN:
+			if is_ == Is.OPEN and not _above.is_on():
 				if _theirs.x < deg_to_rad(-15.0):
 					_eye.like_the_game(message.get("game") == true, _theirs.y, _theirs.x)
 				else:
 					_eye.like_the_game(message.get("game") == true)
 		"foot":
-			if is_ == Is.OPEN:
+			if is_ == Is.OPEN and not _above.is_on():
 				var at: Vector2 = map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim()
 				if message.get("into") == true and land.has_method("into_trench"):
 					at = land.into_trench(at)
@@ -156,9 +161,9 @@ func _show_flat(message: Dictionary) -> void:
 		_above.end()
 		var tall := float(message.get("tall", 40.0))
 		_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim(), NAN,
-			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0))
+			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0 / _eye.lens()))
 	if _troops != null:
-		_troops.visible = not on
+		_troops.visible = true
 	if land.has_method("follow_anew"):
 		land.follow_anew()
 
@@ -196,6 +201,15 @@ func start(message: Dictionary) -> void:
 		return
 	told.emit({"m": "loading", "part": "works", "share": 0.8})
 	_aside.begin(_field)
+	if wants_picture.is_valid() and wants_picture.call(scenario.map):
+		var of: Dictionary = scenario.map.duplicate(true)
+		var picture: Image = await _photo.take(_field)
+		if run != _run:
+			return
+		if not _field.is_open():
+			return _gone()
+		if picture != null:
+			pictured.emit(of, picture)
 	_teams = _teams_of.call(_sides(scenario))
 	_wait.clear()
 	_building = true
@@ -377,6 +391,10 @@ func _process(seconds: float) -> void:
 		land.follow(now.at, clampf(now.tall, 20.0, 120.0))
 		land.see_from(_above.for_trees(now), 1.0, 90.0)
 		_aside.keep(seconds)
+		if _troops != null:
+			_troops.visible = now.tall <= _above.MEN_UP_TO
+			if _troops.visible:
+				_troops.show_groups(edits.scenario, seconds)
 		_build_when_still(seconds)
 		return
 	if not _types():

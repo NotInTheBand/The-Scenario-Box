@@ -744,9 +744,9 @@ func _question(box: Control, q: Dictionary) -> void:
 		box.add_child(look.gap(14))
 		var answers: VBoxContainer = look.column(8)
 		box.add_child(answers)
-		_answer(answers, "together.get", {"m": "get", "media": true}, true)
+		_answer(answers, "together.get", {"m": "get", "media": true, "to": q.print}, true)
 		if q.media > 0:
-			_answer(answers, "together.get_without", {"m": "get", "media": false})
+			_answer(answers, "together.get_without", {"m": "get", "media": false, "to": q.print})
 		if q.state == "offered":
 			_answer(answers, "together.get_not", {"m": "get_not"})
 	elif q.state == "checking":

@@ -6,6 +6,7 @@
 	"map.pick.roll": "Make a map",
 	"map.pick.asking": "One moment",
 	"map.pick.facts": "{km} km across. Towns: {towns}, bridges: {bridges}.",
+	"map.foot.no_picture_text": "Defilade takes one when you look at this map in 3D in the editor there, and then it shows here, too. Until then you can see the land from above in plain shapes.",
 	"map.walk.loading": "Building the view",
 	"map.walk.failed": "The view couldn't be opened",
 	"map.help.app": "Claude app, once: double-click \"Claude helper.mcpb\" in this program's folder and press Install in the Claude app. If Windows doesn't know the file, open Settings, Extensions, Advanced settings, Install Extension in the app and choose it there. Then just start talking.",

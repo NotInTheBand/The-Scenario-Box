@@ -35,6 +35,16 @@ func _ready() -> void:
 	settings.put("contrast", options.has("contrast"))
 	settings.put("calm", options.has("calm"))
 	screens.use_settings(settings)
+	var map_data: RefCounted = _script("format/map_data.gd").new()
+	map_data.setup(JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json"))))
+	screens.land = func() -> Control:
+		var land: Control = _script("screens/editor/little_map.gd").new()
+		land.look = screens.look
+		land.map_data = map_data
+		land.view_script = _script("screens/editor/map_view.gd")
+		land.symbols = _script("screens/editor/symbols.gd").new()
+		land.symbols.map_data = map_data
+		return land
 	add_child(screens)
 	screens.know_manager("", "nexusmods.com/defilade/mods/208", true)
 	var back := CanvasLayer.new()
@@ -53,6 +63,7 @@ func _ready() -> void:
 		get_tree().quit(1))
 	await _wait(0.3)
 	await _menu_and_page()
+	await _with_land()
 	await _from_others()
 	await _adding()
 	await _battle()
@@ -63,6 +74,27 @@ func _ready() -> void:
 	await _hostile()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
 	get_tree().quit(mini(failed, 1))
+
+
+# The land lies below the sketch, on the page and in the briefing, and gives nothing away.
+func _with_land() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("examples/last_truck/scenarios/radio_silence.json")))
+	var plan: Dictionary = _script("format/library.gd").plan_of("land", data, data.seats.keys()[0])
+	var own := {pack = "land", scenario = "land", title = "Its own land", about = "A sketch on the land that the maker drew.", group = "Land", mods = [], problems = [], plan = plan}
+	screens.show_page([own])
+	await _wait(0.4)
+	var sketch: Control = screens._page.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return "land" in c and "content" in c)[0]
+	var land: Control = sketch._land
+	_check("the page shows the land", not land.is_empty() and land.map.zoom > 0.0 and not sketch._unknown.visible)
+	_check("without the places where they start and what was built", land._things.all(func(t: Array) -> bool: return not t[1] in ["works", "country.starts"]))
+	await _shot("2b-page-land")
+	screens.close_page()
+	screens.begin_scenario({data = data, seat = data.seats.keys()[0], alone = true, plan = plan, units = {}, people = {}})
+	screens.show({m = "loading", part = "placing"})
+	screens.show({m = "ready"})
+	await _wait(0.4)
+	await _shot("2c-briefing-land")
+	screens.end_scenario()
 
 
 func _menu_and_page() -> void:

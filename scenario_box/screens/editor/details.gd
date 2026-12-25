@@ -20,15 +20,34 @@ func _ready() -> void:
 
 
 func fill() -> void:
+	# Whoever is writing goes on. News, such as the look of the map or what the check found, waits until they are done.
+	if desk.edits != null and desk.chosen == _filled_for and desk.work == _filled_as and _is_written_in():
+		return
 	# A new thing gets its name first. The panel is made anew a moment later, and must not take the cursor away then.
 	var before: LineEdit = mission_details.name_field if is_instance_valid(mission_details.name_field) else null
 	var naming: bool = desk.work == "mission" and desk.chosen == _filled_for and before != null and before.is_inside_tree() and before.has_focus() and before.text == str(before.get_meta("was", ""))
 	_filled_for = desk.chosen.duplicate()
+	_filled_as = desk.work
 	_fill_now()
 	if naming:
 		focus_name()
 
 var _filled_for := []
+var _filled_as := ""
+
+
+# Whether something is written in a field here that hasn't been taken over yet.
+func _is_written_in() -> bool:
+	var field: Control = _all.get_viewport().gui_get_focus_owner() if _all.is_inside_tree() else null
+	if not field is LineEdit or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
+		return false
+	if not field.focus_exited.is_connected(_written):
+		field.focus_exited.connect(_written, CONNECT_ONE_SHOT)
+	return true
+
+
+func _written() -> void:
+	fill.call_deferred()
 
 
 func _fill_now() -> void:
@@ -93,7 +112,7 @@ func _map() -> void:
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 11):
+	for i in range(1, 12):
 		key_line(desk.say("info.key_%d" % i))
 
 

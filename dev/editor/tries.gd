@@ -55,6 +55,9 @@ func run(part := "") -> void:
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
+	await _sight()
+	await _what_lies_below()
+	await _measuring()
 	if part == "":
 		await _second_half()
 
@@ -477,8 +480,11 @@ func _land() -> void:
 	var town: String = desk.ids("country.towns")[0]
 	var c: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
 	await look(c.x, c.y, 0.8)
+	var tall: float = w.view.size.y
 	await t.drag([on(c.x, c.y), on(c.x + 60, c.y + 40)])
-	ok("a town of the code can be dragged right away", desk.is_drawn("country.towns") and desk.map_data.middle_of("country.towns", edits.entry(town)).distance_to(c + Vector2(60, 40)) < 4.0)
+	ok("the map keeps its size while something is pulled, however long the hint is", w.view.size.y == tall)
+	var moved: bool = desk.is_drawn("country.towns") and desk.map_data.middle_of("country.towns", edits.entry(town)).distance_to(c + Vector2(60, 40)) < 4.0
+	ok("a town of the code can be dragged right away" + ("" if moved else ": %s" % [[town, c, desk.entry(town), desk.chosen, desk.tool, w.hand.doing, w.view.centre, w.view.zoom, w.view.size, t.get_window().size, on(c.x, c.y), w.hand.pointer, desk.locked, edits.undo_text(), w._sheet != null, w._toast_text.text]]), moved)
 	await t._wait(0.9)
 	await t.shot("13-land")
 	ok("the rest can be kept as it is", await t.push(say("land.all")) and desk.is_all_drawn() and t.button(say("land.all")) == null)
@@ -790,15 +796,156 @@ func _layers_and_details() -> void:
 	await escape(2)
 
 
+## "Sight": what lies open to the mouse, to a group and to a trench. A new house gets in the way at once.
+func _sight() -> void:
+	desk.edits.remove(desk.ids("groups"))          # another part fills the map with as many as there may be
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	desk.choose([])
+	await t.key(KEY_L)
+	ok("L switches it on", w.eyes.on and w._sight.button_pressed)
+	await t.move_to(on(-40, -60))
+	await _until(func() -> bool: return w.eyes._far.size() == 1)
+	await t.shot("sight-mouse")
+	ok("it looks from the spot under the mouse", w.eyes._far.size() == 1 and w.eyes._far.keys()[0].distance_to(Vector2(-40, -60)) < 2.0)
+	var n: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [-150, 0]}, "guard")
+	desk.choose([n])
+	await t.move_to(on(60, -90))
+	await _until(func() -> bool: return w.eyes._far.has(Vector2(-150, 0)))
+	var before: PackedFloat32Array = w.eyes._far.get(Vector2(-150, 0), PackedFloat32Array())
+	ok("or from the chosen group", before.size() == 360)
+	await t.shot("sight-group")
+	var house: String = desk.edits.add("buildings", {"kind": "farm", "at": [-120, 0], "size": [12, 12], "facing": 0, "floors": 1, "seed": 3})
+	desk.choose([n])
+	await _until(func() -> bool: return absf(float(w.eyes._far.get(Vector2(-150, 0), [0.0])[0]) - 24.0) < 0.1)
+	var after: PackedFloat32Array = w.eyes._far.get(Vector2(-150, 0), PackedFloat32Array())
+	ok("a new house is in the way at once", after.size() == 360 and absf(after[0] - 24.0) < 0.1 and before[0] > 30.0)
+	desk.edits.undo()
+	desk.edits.undo()
+	ok("and is out of the way once it is taken back", edits.entry(house) == null and await _until(func() -> bool:
+		return w.eyes.ground.houses.all(func(h: Dictionary) -> bool: return not h.box.has_point(Vector2(-120, 0)))))
+	ok("a trench looks from several spots", w.eyes._along(PackedVector2Array([Vector2(0, 0), Vector2(180, 0)])) == [Vector2(30, 0), Vector2(90, 0), Vector2(150, 0)] and house != "")
+	for at in [[-150, 0], [-120, 130], [150, 120]]:
+		w.mission.add("groups", {"side": "east", "units": ["rifles"], "at": at}, "foe")
+	await t.push("East")
+	ok("a whole side can look at once", await _until(func() -> bool: return w.eyes._far.size() == 3))
+	await t.shot("sight-side")
+	for i in 3:
+		desk.edits.undo()
+	await t.key(KEY_L)
+	ok("and L switches it off", not w.eyes.on)
+
+
+## Things that lie on top of each other, by name and with Alt.
+func _what_lies_below() -> void:
+	desk.edits.remove(desk.ids("groups") + desk.ids("places"))
+	w.set_work("mission")
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	var large: String = w.mission.add("places", {"at": [0, 120], "radius": 90}, "large")
+	var small: String = w.mission.add("places", {"at": [10, 120], "radius": 40}, "small")
+	var group: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [10, 120]}, "on_top")
+	await t.click(on(10, 120))
+	ok("the topmost comes first", desk.chosen == [group])
+	var alt := func() -> void:
+		await t.press(on(10, 120), true, MOUSE_BUTTON_LEFT, false, false, true)
+		await t.press(on(10, 120), false, MOUSE_BUTTON_LEFT, false, false, true)
+	var seen := []
+	for i in 3:
+		await alt.call()
+		seen.append(desk.chosen[0] if desk.chosen.size() == 1 else "")
+	ok("Alt goes down one by one, the smaller area first, and round again", seen == [small, large, group])
+	await t.click(on(10, 120), MOUSE_BUTTON_RIGHT)
+	await t.shot("menu-here")
+	ok("the menu names the others", t.button(desk.title_of(small)) != null and t.button(desk.title_of(large)) != null)
+	await t.push(desk.title_of(large))
+	ok("and takes one of them in hand", desk.chosen == [large] and w._menu == null)
+	w.set_work("map")
+	var road: Array = desk.ids("country.roads").filter(func(id: String) -> bool: return desk.is_land(desk.layer_of(id)))
+	ok("on the map side the land counts, too, and nothing of the mission", desk.things_here(desk.map_data.middle_of("country.roads", desk.entry(road[0])), 5.0).any(func(id: String) -> bool: return desk.is_land(desk.layer_of(id))) and not desk.things_here(Vector2(10, 120), 5.0).has(group))
+	for i in 3:
+		desk.edits.undo()
+
+
+func _measuring() -> void:
+	w.set_work("mission")
+	desk.choose([])
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	var before := JSON.stringify(desk.edits.scenario)
+	await t.key(KEY_N)
+	await t.click(on(-100, 0))
+	await t.click(on(0, 0))
+	await t.move_to(on(0, 80))
+	ok("a click sets a point and chooses nothing", w.hand.tape.size() == 2 and desk.chosen.is_empty())
+	ok("the line below the map says how to end it", w._hint.text == say("hint.measure"))
+	await t.shot("measure")
+	await t.key(KEY_BACKSPACE)
+	ok("Backspace takes one back", w.hand.tape.size() == 1)
+	await t.click(on(0, 80), MOUSE_BUTTON_RIGHT)
+	ok("a right click ends it without a menu", not w.hand.measuring and w._menu == null and w._hint.text != say("hint.measure"))
+	await t.click(on(0, 80), MOUSE_BUTTON_RIGHT)
+	await t.push(say("menu.measure"))
+	ok("it can begin at a spot", w.hand.tape.size() == 1 and w.hand.tape[0].distance_to(Vector2(0, 80)) < 2.0)
+	await t.key(KEY_ESCAPE)
+	ok("Esc ends it, too, and nothing was changed", not w.hand.measuring and JSON.stringify(desk.edits.scenario) == before)
+
+
+## A picture of the battlefield from above, made up here, and what was drawn since.
+func _picture() -> void:
+	var photos: RefCounted = t._part("format/photos.gd").new()
+	photos.atlas = t._part("format/atlas.gd").new()
+	photos.atlas.setup(desk.map_data, OS.get_user_data_dir().path_join("pictures_try"))
+	w.ground.find = photos.find
+	w.ground.read = photos.read
+	w._choose_look("field")
+	ok("without a picture the map stays as it was, and there is a way to one", w._sheet != null and not w.view.on_ground and w.symbols.game_look)
+	await t.push(say("foot.picture_later"))
+	var map: Dictionary = desk.edits.scenario.map
+	var made := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
+	made.fill(Color(0.42, 0.45, 0.3))
+	made.fill_rect(Rect2i(0, 0, 512, 512), Color(0.5, 0.5, 0.36))
+	ok("one is wanted", not photos.has(map))
+	photos.atlas.keep(map, desk.survey)
+	photos.keep(map, made)
+	ok("and then not any more", photos.has(map))
+	photos.finish()
+	w.hear({"m": "pictured"})
+	for i in 200:
+		await t._wait(0.02)
+		if w.view.picture != null:
+			break
+	ok("the map shows it", w.view.on_ground and w.view.picture != null and w.view.picture.get_width() == 1024)
+	await t.shot("look-field")
+	var roads: Array = desk.ids("country.roads")
+	var steps: int = desk.edits._done.size()
+	desk.own("country.roads")
+	desk.edits.remove([roads[0]])
+	desk.edits.add("country.roads", {"points": [[-200, -200], [0, -120], [220, -180]], "width": 8})
+	await t._wait(0.1)
+	ok("other land than in the picture still has it", w.view.on_ground)
+	await t.shot("look-field-changed")
+	while desk.edits._done.size() > steps:
+		desk.edits.undo()
+	var path: String = photos.find(map).path
+	for wrong in [PackedByteArray(), "RIFFxxxxWEBPVP8 ".to_ascii_buffer(), "GIF89a".to_ascii_buffer()]:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		wrong.resize(64)
+		f.store_buffer(wrong)
+		f.close()
+		ok("a damaged file is no picture", photos.read(path) == null)
+	DirAccess.remove_absolute(path)
+	w._choose_look("game")
+
+
 ## The two looks of the land, and the lines of heights that come with a map of the game.
 func _looks() -> void:
 	ok("the land looks as on Defilade's maps at first", w.symbols.game_look and not w.symbols._relief_in(desk.survey).lines.is_empty())
 	await t.shot("look-game")
-	await t.push(say("foot.look"))
+	w._choose_look("drawing")
+	await t._wait(0.05)
 	ok("one press makes it a drawing", not w.symbols.game_look and t.game.heard.back() == "map_look")
 	await t.shot("look-drawing")
-	await t.push(say("foot.look"))
+	w._choose_look("game")
 	ok("and another one brings it back", w.symbols.game_look)
+	await _picture()
 	for strange in [null, 5, "", "AAAA", "A".repeat(50000)]:
 		ok("no heights in %s" % str(strange).left(6), w.symbols._relief_in({"relief": strange}).is_empty())
 	# A ring around a hill, a line that leaves the map, and a level that only just is there.
@@ -862,6 +1009,16 @@ func _files() -> void:
 	await t.push(say("top.files"))
 	await t._wait(0.1)
 	ok("it is on the first page", w.files.own().size() == 1 and t.button("My first scenario") != null)
+	var all: Array = w._empty.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == w.scripts.little_map)
+	var little: Control = all[0]
+	ok("with a small map of it", await _until(func() -> bool: return little.map != null) and little.map.size == little.size and little._groups().size() == edits.scenario.get("groups", {}).size())
+	var of_examples := all.slice(1)
+	var broken: Control = w._little_map({"map": {"code": 5, "country": {"roads": {"a": 7, "b": {"points": "x"}}}, "works": {"c": {"at": [NAN, 1]}}}, "groups": {"d": 3, "e": {"at": "nowhere"}}, "places": [], "sides": 4}, true)
+	w._empty.add_child(broken)
+	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)
+	broken.free()
+	ok("examples don't show where anybody waits", not of_examples.is_empty() and of_examples.all(func(c: Control) -> bool: return not c.with_groups))
+	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and of_examples[-1].is_processing())
 	await t.shot("19-start-with-mine")
 	w.open_file(folder, name)
 	await t._wait(0.3)
@@ -926,7 +1083,7 @@ func _walk() -> void:
 	w.found = []
 	w._start_walk()
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
-	await t._wait(0.6)
+	await _until(func() -> bool: return w.mode == "walking" and not w._cover.visible)
 	ok("then the middle is free", w.mode == "walking" and not w.view.visible and not w._cover.visible)
 	t.game.heard.clear()          # before it goes there, it may ask what the map looks like by now
 	await t.shot("21-walking")
@@ -938,10 +1095,13 @@ func _walk() -> void:
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED        # smaller, not only drawn smaller
 	window.size = Vector2i(1280, 720)
 	await t._wait(0.3)
+	await _until(func() -> bool: return w._play.get_global_rect().end.x <= 1280.0, 3.0)          # the name gives way a picture later
 	ok("in a small window, every button is still inside: %s" % w._play.get_global_rect(), w._play.get_global_rect().end.x <= 1280.0 and w._play.get_global_rect().end.x > 1200.0)
+	ok("the coordinates give way there, not the switches", not w._where.visible and w._on_foot.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)
+	ok("and come back with the room", w._where.visible)
 	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
 	await t.move_to(tile)
 	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)
@@ -1287,7 +1447,9 @@ func _lost_while_typing() -> void:
 	desk.choose(["works.trench_1"])
 	await t._wait(0.2)
 	_details_field().grab_focus()
-	await t.write("for the trench")
+	await t.write("for the ")
+	w.ask_survey()                # what the map looks like comes in between
+	await t.write("trench")
 	await t.click(_row_at("works.wire_1"))
 	await t._wait(0.2)
 	ok("what was typed stays with its thing when another is clicked", desk.chosen == ["works.wire_1"] and edits.entry("works.trench_1").get("note") == "for the trench" and not edits.entry("works.wire_1").has("note"))

@@ -40,6 +40,10 @@ var game_look := true
 var season := 1
 var _trees := {}
 var _relief := {}                      # what was worked out from the last few surveys
+## A house of a survey -> the building that most likely stands on its plot.
+var own_house := Callable()
+var _shapes := {}
+var _triangles := {}             # of a filled outline: hash -> [its points, the triangles]
 var _hatch: ImageTexture
 
 
@@ -64,8 +68,19 @@ func place(points: PackedVector2Array, put: Transform2D) -> PackedVector2Array:
 	return put * points
 
 
+## The points of a thing of the land, and the box around them. Kept by what is in the entry, because a wood has dozens of points
+## and a map hundreds of woods.
+func shape(layer: String, entry: Dictionary) -> Array:
+	var key := [layer, entry.hash()]
+	if not _shapes.has(key):
+		if _shapes.size() > 4000:
+			_shapes.clear()
+		_shapes[key] = [map_data.points_of(layer, entry), map_data.bounds_of(layer, entry)]
+	return _shapes[key]
+
+
 func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, look := "") -> void:
-	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	var points: PackedVector2Array = shape(layer, entry)[0] if layer.begins_with("country.") else map_data.points_of(layer, entry)
 	if points.is_empty():
 		return
 	var line := place(points, put)
@@ -239,13 +254,13 @@ func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: 
 	var density := _number(entry.get("density"), 60.0)
 	var tree_colour := Color(TREE, 0.62 * alpha)
 	if game_look:
-		_fill(on, line, Color(GROUND[season].lerp(FOREST[season], lerpf(0.55, 1.0, clampf(density, 0.0, 100.0) / 100.0)), alpha))
+		_fill(on, points, line, Color(GROUND[season].lerp(FOREST[season], lerpf(0.55, 1.0, clampf(density, 0.0, 100.0) / 100.0)), alpha))
 		# Single trees only where there is room to see them.
 		tree_colour = Color(FOREST[season].darkened(0.22), smoothstep(0.7, 1.6, s) * 0.55 * alpha)
 		if tree_colour.a < 0.02:
 			return
 	else:
-		_fill(on, line, Color(WOOD, 0.85 * alpha))
+		_fill(on, points, line, Color(WOOD, 0.85 * alpha))
 		_outline(on, line, Color(TREE, alpha), 1.4)
 		if s < 0.18:
 			return
@@ -258,10 +273,10 @@ func _field(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line:
 	var kind := str(entry.get("kind"))
 	var ground := paper()
 	if not FIELDS.has(kind):
-		_fill(on, line, Color(ground, alpha))
+		_fill(on, points, line, Color(ground, alpha))
 		_dashes(on, _closed(line), Color(TREE, 0.8 * alpha), 1.4, 5.0, 4.0)
 		return
-	_fill(on, line, Color(ground.lerp(FIELDS[kind], 0.55), alpha))
+	_fill(on, points, line, Color(ground.lerp(FIELDS[kind], 0.55), alpha))
 	_outline(on, line, Color(FIELDS[kind].darkened(0.2), 0.7 * alpha), 1.2)
 	var s := put.get_scale().x
 	var way := Vector2.RIGHT
@@ -296,7 +311,7 @@ func _trees_in(points: PackedVector2Array, density: float) -> PackedVector3Array
 	var key := hash([points, density])
 	if _trees.has(key):
 		return _trees[key]
-	if _trees.size() > 400:
+	if _trees.size() > 1000:
 		_trees.clear()
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
@@ -323,11 +338,11 @@ func _plateau(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, put: 
 	var level := clampi(int(_number(entry.get("level"), 1.0)), 1, 2)
 	var edge := SLOPE
 	if game_look:
-		_fill(on, line, Color(ROCK.darkened(0.08 * (level - 1)), alpha))
+		_fill(on, shape("country.plateaus", entry)[0], line, Color(ROCK.darkened(0.08 * (level - 1)), alpha))
 		_hatched(on, line, put.origin, Color(ROCK_LINE, alpha))
 		edge = ROCK_LINE
 	else:
-		_fill(on, line, Color(HIGH[level - 1], 0.9 * alpha))
+		_fill(on, shape("country.plateaus", entry)[0], line, Color(HIGH[level - 1], 0.9 * alpha))
 	_outline(on, line, Color(edge, alpha), 1.6 if not game_look else 1.0)
 	var ramps := []
 	var s := put.get_scale().x
@@ -377,13 +392,13 @@ func _lake(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) ->
 	var water: Color = RIVER if game_look else WATER
 	var shore: Color = GROUND[season].lightened(0.35) if game_look else BANK
 	var fill := water.lerp(paper(), 0.55) if is_marsh else water
-	var all: Array = map_data.rim("country.lakes", entry).map(func(edge: PackedVector2Array) -> PackedVector2Array: return put * edge)
-	for i in all.size():
-		var edge: PackedVector2Array = all[i]
-		if Geometry2D.is_polygon_clockwise(edge) != Geometry2D.is_polygon_clockwise(all[0]):
-			_fill(on, edge, Color(paper(), alpha))        # an island, where the line comes round again
+	var all: Array = map_data.rim("country.lakes", entry)
+	for rim: PackedVector2Array in all:
+		var edge: PackedVector2Array = put * rim
+		if Geometry2D.is_polygon_clockwise(rim) != Geometry2D.is_polygon_clockwise(all[0]):
+			_fill(on, rim, edge, Color(paper(), alpha))        # an island, where the line comes round again
 		else:
-			_fill(on, edge, Color(fill, alpha))
+			_fill(on, rim, edge, Color(fill, alpha))
 		edge.append(edge[0])
 		on.draw_polyline(edge, Color(shore, alpha), 2.0, true)
 	var s := put.get_scale().x
@@ -438,12 +453,15 @@ func _start(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: flo
 	on.draw_colored_polygon(PackedVector2Array([at + Vector2(1, -26), at + Vector2(20, -21), at + Vector2(1, -14)]), colour)
 
 
-func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, fade := 1.0) -> void:
+## `houses_`: only these of its houses, because others may be gone. All without it.
+func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, fade := 1.0, houses_: Variant = null) -> void:
 	var s := put.get_scale().x
-	var houses := _list(survey_.get("houses")).filter(func(h: Dictionary) -> bool: return is_point(h.get("at")) and seen.has_point(Vector2(h.at[0], h.at[1])))
+	var houses := _list(houses_ if houses_ is Array else survey_.get("houses")).filter(func(h: Dictionary) -> bool: return is_point(h.get("at")) and seen.has_point(Vector2(h.at[0], h.at[1])))
 	if game_look:
 		var open := Color(GROUND[season].lightened(0.4), fade)
 		for ground in _list(survey_.get("grounds")):
+			if ground.get("kind") == "garden":
+				continue
 			var area: Rect2 = map_data.footprint(ground)
 			on.draw_rect(put * area.grow(YARD), open)
 		if s >= 0.12:
@@ -476,6 +494,11 @@ func roof_of(house: Dictionary) -> Rect2:
 	var plot: Rect2 = map_data.footprint(house)
 	if house.get("kind") == "block":
 		return plot
+	if own_house.is_valid():
+		var key := ["house", house.hash()]
+		if not _shapes.has(key):
+			_shapes[key] = map_data.footprint(own_house.call(house))
+		return _shapes[key]
 	var size := plot.size.min(Vector2(12, 9))
 	return Rect2(plot.get_center() - size * 0.5, size)
 
@@ -741,7 +764,7 @@ func _change(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) 
 	var box: Rect2 = put * map_data.footprint(stood(entry))
 	box = box.grow(maxf(0.0, 4.0 - minf(box.size.x, box.size.y) * 0.5))
 	if entry.get("gone") is bool and entry.gone:
-		on.draw_rect(box.grow(1.0), Color(PAPER, alpha))
+		on.draw_rect(box.grow(1.0), Color(paper(), alpha))
 		var round_it := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
 		_dashes(on, round_it, Color(INK, 0.55 * alpha), 1.3, 5.0, 4.0)
 		return
@@ -929,10 +952,20 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 
 
 
-func _fill(on: CanvasItem, line: PackedVector2Array, colour: Color) -> void:
+# `points` is the same in metres. Its triangles are kept, because a map can have hundreds of woods and is drawn anew at every zoom.
+func _fill(on: CanvasItem, points: PackedVector2Array, line: PackedVector2Array, colour: Color) -> void:
 	# An outline that crosses itself can't be filled. Its line is still shown, and the checker says why.
-	if line.size() >= 3 and not Geometry2D.triangulate_polygon(line).is_empty():
-		on.draw_colored_polygon(line, colour)
+	if line.size() < 3:
+		return
+	var key := hash(points)
+	if not _triangles.has(key):
+		if _triangles.size() > 2000:
+			_triangles.clear()
+		_triangles[key] = [points, Geometry2D.triangulate_polygon(points)]
+	var known: Array = _triangles[key]
+	var triangles: PackedInt32Array = known[1] if known[0] == points else Geometry2D.triangulate_polygon(points)
+	if not triangles.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), triangles, line, PackedColorArray([colour]))
 
 
 func _outline(on: CanvasItem, line: PackedVector2Array, colour: Color, wide: float) -> void:

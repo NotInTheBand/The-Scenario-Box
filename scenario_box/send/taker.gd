@@ -70,9 +70,10 @@ func take(from: int, d: Dictionary, have := Callable()) -> void:
 				_early_bytes += d.bytes.size()
 
 
-## Also after a "no", or when the host had fallen silent.
-func yes(with_media := true) -> void:
-	if state in ["offered", "no", "lost"]:
+## Also after a "no", or when the host had fallen silent. `to` is the print of the offer that was on the screen: the host can
+## change it in the moment in which the player presses, and then the new one is asked about.
+func yes(with_media := true, to: Variant = null) -> void:
+	if state in ["offered", "no", "lost"] and (to == null or to is String and to == parcel.get("print", "")):
 		_yes[parcel.id] = with_media
 		_all = 0
 		_begin()

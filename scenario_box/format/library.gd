@@ -423,6 +423,8 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
 		e["no_eye"] = true
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
+	if not problems.is_empty():
+		e.plan.erase("map")             # nobody knows how much is in it
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
 	if not p.is_empty():
@@ -510,7 +512,7 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	for n in s.get("places", {}):
 		if n in known:
 			places[n] = s.places[n]
-	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "goals": goals}
+	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "goals": goals, "map": s.get("map")}
 
 
 static func _goal_places(s: Dictionary, side: String) -> Array:

@@ -1017,6 +1017,9 @@ func _town_plan(plan, at: Vector2, streets: Array, houses: Array, grounds: Array
 		houses.append(house)
 	for q in plan.get("quarters") if plan.get("quarters") is Array else []:
 		grounds.append({"kind": "quarter", "at": to_list(q.get_center() + at), "size": to_list(q.size)})
+	for g in plan.get("gardens") if plan.get("gardens") is Array else []:
+		if g is Object and g.get("rect") is Rect2:
+			grounds.append({"kind": "garden", "at": to_list(g.rect.get_center() + at), "size": to_list(g.rect.size)})
 	# From the end of a street to where a road begins.
 	for g in plan.get("gate_doors") if plan.get("gate_doors") is Array else []:
 		if g.size() > 3 and g[2] is Vector2 and g[3] is Vector2 and g[0] != null and g[0].pts.size() > 1:
@@ -1028,9 +1031,6 @@ func _town_plan(plan, at: Vector2, streets: Array, houses: Array, grounds: Array
 	for list in [plan.town_blocks, plan.get("sites")]:
 		for b in list if list is Array else []:
 			houses.append(_house(b.rect, at, "block", b.storeys, Vector2.DOWN))
-	for g in plan.get("gardens") if plan.get("gardens") is Array else []:
-		if g is Object and g.get("rect") is Rect2:
-			grounds.append({"kind": "garden", "at": to_list(g.rect.get_center() + at), "size": to_list(g.rect.size)})
 
 
 static func _bend(from: Vector2, out: Vector2, to: Vector2, on: Vector2) -> PackedVector2Array:

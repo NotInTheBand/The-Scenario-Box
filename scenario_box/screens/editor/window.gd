@@ -149,10 +149,13 @@ var view: Control
 var field_view: Control         # the same for the walk view, see _show_field
 var mode := "map"              # "map", "dry", "loading", "walking"
 var flat := false              # while walking: the flat map lies over the battlefield, seen from straight above
-var _with_ground := true       # and shows the battlefield, not a drawing of it
-var _ground_switch: Button
+var ground: Node               # land_look.gd: how the land looks
+var eyes: RefCounted           # eyes.gd, or null
+var _sight: Button
+var _above_next := false       # the way into 3D leads to the view from above
+var _look_before := ""         # over there it is the battlefield, whatever was chosen on the flat map
 var _above_switch: Button
-var _look_switch: Button
+var _look_choice: OptionButton
 var found := []
 
 var _root: Control
@@ -185,6 +188,11 @@ var hills: RefCounted            # hills.gd: the shape of the land, for the pict
 var _side_box: Control
 var _left: Control
 var _right: Control
+const MOST_HERE := 6              # names of what else lies at a spot, in the menu
+const LEAST_HINT := 200.0
+const LITTLE := Vector2(92, 56)      # the small maps on the first page
+## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
+var find_survey := Callable()
 var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
@@ -197,6 +205,7 @@ var _like_game: Button                    # pressed while the 3D view looks as t
 var _land_note: Control
 var _hint: Label
 var _where: Label
+var _foot: Control              # the row below the map
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left := 0.0
@@ -423,13 +432,20 @@ func _make_middle() -> Control:
 		if _overview != null:
 			_overview.refresh())
 	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things() + desk.chosen_houses()
+	desk.measured = _show_hint
 	desk.zoom_of = func() -> float: return hand.view.zoom
 	view.draw_arrows = _draw_arrows
 	view.names_of = _name_on_map
 	view.focus_mode = Control.FOCUS_CLICK
 	view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	view.draw_over = _draw_over
+	view.draw_light = func(on: Control) -> void: eyes.draw_rings(on, view, _pointer())
 	view.gui_input.connect(_view_input)
+	view.left_out = desk.hidden
+	view.houses = func() -> Array: return desk.houses.ids().map(desk.houses.entry)
+	symbols.own_house = desk.houses.as_own
+	ground.view = view
+	ground.changed.connect(_show_look)
 	view.mouse_entered.connect(func() -> void: desk.pointer_inside = true)
 	view.mouse_exited.connect(func() -> void:
 		desk.pointer_inside = false
@@ -470,10 +486,14 @@ func _make_middle() -> Control:
 	small.map_data = desk.map_data
 	small.things = desk.things
 	_overview.setup(look, symbols, small, field_view.where)
+	small.left_out = desk.hidden
+	small.houses = view.houses
+	ground.small = small
 	_overview.visible = false
 	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
 	stage.add_child(_overview)
 	stage.resized.connect(func() -> void:
+		_fit_foot.call_deferred()
 		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
 		_overview.size = Vector2(wide, wide)
 		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
@@ -551,17 +571,17 @@ func _make_middle() -> Control:
 	_middle.add_child(dry)
 
 	var foot: PanelContainer = parts.sheet("top")
-	foot.custom_minimum_size.y = 34
+	_foot = foot
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
-	foot.add_child(parts.padded(row, 12, 3, 8))
+	var lines: VBoxContainer = look.column(0)
+	foot.add_child(parts.padded(lines, 12, 3, 8))
+	lines.add_child(row)
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
-	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
-	_middle.resized.connect(func() -> void:
-		foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0
-		_where.visible = _has_room_for_where())
+	# Room for two lines all the time, so that the map doesn't move under the hand when the hint gets longer.
+	foot.custom_minimum_size.y = 46
 	row.add_child(_hint)
 	_where = look.label("", 13, look.FAINT)
 	_where.custom_minimum_size.x = 110
@@ -576,19 +596,28 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
-	_look_switch = _switch(_say("foot.look"), symbols.game_look, func(on: bool) -> void:
-		symbols.game_look = on
-		view.refresh()
-		_overview.refresh()
-		said.emit({"m": "map_look", "to": "game" if on else "drawing"}), _say("foot.look_tip"))
-	row.add_child(_look_switch)
-	_ground_switch = _switch(_say("foot.ground"), _with_ground, func(on: bool) -> void:
-		_with_ground = on
-		view.on_ground = flat and on
-		_look_switch.visible = not view.on_ground
-		view.refresh(), _say("foot.ground_tip"))
-	_ground_switch.visible = false
-	row.add_child(_ground_switch)
+	eyes = scripts.eyes.new()
+	eyes.desk = desk
+	eyes.symbols = symbols
+	eyes.ground = scripts["edit/ground.gd"].new()
+	eyes.sight = scripts["edit/sight.gd"].new()
+	eyes.words = _say
+	_sight = _switch(_say("foot.sight"), false, func(on: bool) -> void:
+		eyes.on = on
+		view.draw_fans = (func(sheet: Control) -> void: eyes.draw_fans(sheet, view, _pointer())) if on else Callable()
+		eyes.side = ""
+		_fill_side()
+		_show_hint()
+		view.refresh_light()
+		view.refresh_over(), _say("foot.sight_tip"))
+	row.add_child(_sight)
+	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
+	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.add_theme_font_size_override("font_size", 13)
+	_look_choice.tooltip_text = _say("foot.look_tip")
+	row.add_child(_look_choice)
+	add_child(ground)
+	ground.choose(ground.now)
 	_above_switch = _switch(_say("foot.above"), false, look_flat, _say("foot.above_tip"))
 	_above_switch.visible = false
 	row.add_child(_above_switch)
@@ -838,6 +867,8 @@ func _changed(ids: Array) -> void:
 	_unkept = true
 	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "craters", "country"]):
 		_mission_errors = -1
+	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ["buildings", "changes", "country"]):
+		eyes.forget()
 	_wait_check = CHECK_AFTER
 	_tests_late = true
 	dry.changed()
@@ -1495,6 +1526,7 @@ func _fill_side() -> void:
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
+		_fill_side_of_sight()
 		return
 	parts.clear(_side_box)
 	var row: HBoxContainer = look.row(6)
@@ -1557,6 +1589,26 @@ func _brush_turned() -> void:
 		if is_instance_valid(_brush_pulls[f]) and _brush_pulls[f].value != desk.brush_value(f):
 			_brush_pulls[f].value = desk.brush_value(f)
 	hand.view.refresh_over()
+
+
+# Who looks, while "Sight" is on.
+func _fill_side_of_sight() -> void:
+	if not eyes.on or is_in_3d() or mode == "dry":
+		return
+	_side_box.visible = true
+	parts.clear(_side_box)
+	var row: HBoxContainer = look.row(6)
+	_side_box.add_child(parts.padded(row, 12, 6, 6))
+	var name: Label = look.label(_say("sight.who"), 13, look.SOFT)
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name)
+	row.add_child(parts.choice([["", _say("sight.chosen")]] + side_choices(), eyes.side, func(value: String) -> void:
+		eyes.side = value
+		_show_hint()
+		view.refresh_light()
+		view.refresh_over(), true))
+	_side_box.reset_size()
+
 
 # One building or many, or what happens to those that the map has.
 func _fill_side_of_houses() -> void:
@@ -2278,6 +2330,8 @@ func _layer_changed() -> void:
 
 func _tool_changed() -> void:
 	hand.draft.clear()
+	if desk.tool.layer != "" and hand.measuring:
+		hand.stop()
 	if desk.tool.layer == "" and _toast_of_tool:
 		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
 	_fill_strip()
@@ -2288,6 +2342,10 @@ func _tool_changed() -> void:
 
 func _show_where(p: Vector2) -> void:
 	_where.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
+	if eyes.on:
+		if not eyes.has_eyes():
+			view.refresh_light()
+		view.refresh_over()
 
 
 func _show_hint() -> void:
@@ -2298,6 +2356,12 @@ func _show_hint() -> void:
 func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
+		return
+	if hand.measuring:
+		_hint.text = _say("hint.measure")
+		return
+	if eyes.on and not is_in_3d() and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
+		_hint.text = _say("hint.sight_side" if eyes.side != "" else "hint.sight" if desk.chosen.is_empty() else "hint.sight_chosen")
 		return
 	var key := "hint.select"
 	if is_in_3d() and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and desk.chosen.is_empty():
@@ -2370,11 +2434,17 @@ func toast(text: String, seconds := 4.0) -> void:
 	_toast.reset_size()
 
 
+# Where the mouse was last on the flat map.
+func _pointer() -> Variant:
+	return view.to_map(hand.pointer) if Rect2(Vector2.ZERO, view.size).has_point(hand.pointer) and hand.view == view else null
+
+
 func _draw_over(on: Control) -> void:
 	if desk.edits == null:
 		return
 	if link.on:
 		_marks.draw(on, view)
+	eyes.draw_answer(on, view, _pointer())
 	hand.draw(on)
 	# How long a stretch on the map is.
 	var step: float = view.grid_step()
@@ -2690,6 +2760,16 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if mode == "loading" or _mission_sheet.visible:
 		return false
+	if event.keycode == KEY_N and not ctrl and not event.shift_pressed and mode != "dry":
+		if hand.measuring:
+			hand.stop()
+			_show_hint()
+		else:
+			measure()
+		return true
+	if event.keycode == KEY_L and not ctrl and not is_in_3d():
+		_sight.button_pressed = not _sight.button_pressed
+		return true
 	if is_in_3d() and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -2698,7 +2778,11 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				return false
 			hand.finish_draft()
 		KEY_BACKSPACE:
-			if hand.draft.is_empty():
+			if hand.measuring:
+				if not hand.tape.is_empty():
+					hand.tape.remove_at(hand.tape.size() - 1)
+					hand.view.refresh_over()
+			elif hand.draft.is_empty():
 				remove_chosen()
 			else:
 				hand.undo_draft()
@@ -2746,6 +2830,12 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	return true
 
 
+## How far something is. In the way of a tool, so it lets go of the one in hand.
+func measure(from: Variant = null) -> void:
+	hand.measure(from)
+	_show_hint()
+
+
 func turn_by_key(back: bool) -> void:
 	if not hand.placing.is_empty():
 		hand.turn_copy(-90 if back else 90)
@@ -2789,6 +2879,8 @@ func _escape() -> void:
 		desk.take_tool("", "")
 	elif _mission_sheet.visible and desk.chosen.is_empty():
 		desk.take_layer("groups")          # back to the map
+	elif flat and desk.chosen.is_empty():
+		look_flat(false)
 	else:
 		desk.choose([])
 
@@ -2939,8 +3031,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	_menu = parts.sheet("all")
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
-	var add := func(key: String, keys: String, press: Callable, on := true) -> void:
-		var b: Button = parts.button(_say(key), func() -> void:
+	var add := func(key: String, keys: String, press: Callable, on := true, name := "") -> void:
+		var b: Button = parts.button(_say(key) if name == "" else name, func() -> void:
 			_close_menu()
 			press.call())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -2950,6 +3042,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		var hint: Label = look.label(keys, 12, look.FAINT)
 		hint.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		hint.grow_vertical = Control.GROW_DIRECTION_BOTH
 		hint.offset_right = -12
 		b.add_child(hint)
 		all.add_child(b)
@@ -2978,8 +3071,15 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.pin", "P", link.pin.bind(p))
 	if desk.work == "map":
 		add.call("menu.paste", "Ctrl+V", paste)
+	add.call("menu.measure", "N", measure.bind(p))
 	if not any:
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
+	var here: Array = desk.things_here(p, 9.0 / hand.view.zoom).filter(func(id: String) -> bool: return not id in desk.chosen)
+	if not here.is_empty():
+		var over: Label = look.heading(_say("menu.here"))
+		all.add_child(parts.padded(over, 12, 8, 2))
+		for id in here.slice(0, MOST_HERE):
+			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id))
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)
@@ -3327,20 +3427,23 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 	made.add_child(parts.scroll(rows))
 	for one in all.slice(0, 100):
 		var b: Button = parts.button(one.title, func() -> void: open_file(one.folder, one.name, copy_))
-		b.custom_minimum_size.y = 40
+		b.custom_minimum_size.y = LITTLE.y + 8.0
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.add_theme_font_size_override("font_size", 15)
+		b.add_child(_little_map(one.scenario, not copy_))
+		for state in ["normal", "hover", "pressed"]:
+			b.get_theme_stylebox(state).content_margin_left = LITTLE.x + 18.0
 		if not copy_:
 			var date: Label = look.label(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 12, look.FAINT)
-			date.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-			date.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			date.grow_vertical = Control.GROW_DIRECTION_BOTH
-			date.offset_right = -14
+			date.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+			date.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			date.offset_left = LITTLE.x + 18.0
+			date.offset_bottom = -9
 			b.add_child(date)
 			for state in ["normal", "hover", "pressed"]:
-				b.get_theme_stylebox(state).content_margin_right = 140
+				b.get_theme_stylebox(state).content_margin_bottom = 24
 		if copy_:
 			rows.add_child(b)
 		else:
@@ -3354,6 +3457,20 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
 	if all.is_empty() and none != "":
 		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
+	return made
+
+
+func _little_map(of: Dictionary, with_groups: bool) -> Control:
+	var made: Control = scripts.little_map.new()
+	made.look = look
+	made.symbols = symbols
+	made.map_data = desk.map_data
+	made.view_script = scripts.map_view
+	made.scenario = of if files.wrong_shape(of) == "" else {}          # nothing that would stop the window
+	made.find = find_survey
+	made.with_groups = with_groups
+	made.position = Vector2(4.0, 4.0)
+	made.size = LITTLE
 	return made
 
 
@@ -3433,6 +3550,7 @@ func _take_survey(survey: Dictionary) -> void:
 	view.half = desk.map_data.half_of(desk.edits.scenario.map, survey)
 	view.stale = false
 	desk.forget()
+	_ask_picture()
 	refresh_all()
 	if before <= 0.0 and view.half > 0.0:
 		view.fit(view.whole(), 24.0)
@@ -3596,7 +3714,7 @@ func _walk_or_back() -> void:
 	# A trigger that isn't finished keeps nothing from being built.
 	if _map_errors > 0:
 		_problem_box.visible = true
-		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), Callable()], [_say("walk.anyway"), _start_walk]])
+		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), func() -> void: _above_next = false], [_say("walk.anyway"), _start_walk]])
 	else:
 		_start_walk()
 
@@ -3664,22 +3782,18 @@ func _set_mode(now: String) -> void:
 	_fill_mission()
 	if now != "walking":
 		_leave_flat()
+	if now == "map":
+		_above_next = false
 	view.visible = mode in ["map", "dry"] or flat
-	view.on_ground = flat and _with_ground
 	_above_switch.visible = mode == "walking"
 	_above_switch.set_pressed_no_signal(flat)
-	_ground_switch.visible = flat
-	_look_switch.visible = not view.on_ground       # it changes nothing there
+	_look_choice.visible = mode in ["map", "dry"]          # from above it is the battlefield itself, and Tab leads back
 	_fit.visible = view.visible
+	_sight.visible = view.visible
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fill_top()
 	_show_hint()
-
-
-# In 3D there are more buttons beside it.
-func _has_room_for_where() -> bool:
-	return not is_in_3d() or _middle.size.x > 850.0
 
 
 ## While the maker looks at the real battlefield, everything is worked on there with the same hand as on the map.
@@ -3689,12 +3803,10 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
-	_with_overview.visible = is_in_3d()
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
 	_like_game.visible = is_in_3d()
-	_look_switch.visible = not is_in_3d() and not view.on_ground          # there is little room, and it is about the flat map
 	_on_foot.visible = is_in_3d()
-	_where.visible = _has_room_for_where()
+	_fit_foot()
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
@@ -3704,6 +3816,32 @@ func _show_field() -> void:
 	field_view.chosen = view.chosen
 	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
+
+
+# In a small window, or with longer words, what is needed least makes room. Otherwise the row would push "Play it" out of the window.
+func _fit_foot() -> void:
+	if not is_inside_tree() or _foot == null:
+		return
+	var room: float = _foot.get_viewport_rect().size.x
+	for side in [_left, _right]:
+		if side != null and side.visible:
+			room -= side.get_combined_minimum_size().x
+	var wanted := {_where: true, _with_overview: is_in_3d()}
+	for one: Control in wanted:
+		one.visible = wanted[one]
+	for one: Control in wanted:
+		if _foot.get_combined_minimum_size().x > room:
+			one.visible = false
+	# The hint gets a line of its own before it is cut to two words. That depends on the window and never on what it says, or the map
+	# would move under the hand.
+	var row: Control = _where.get_parent()
+	var alone := room - _foot.get_combined_minimum_size().x < LEAST_HINT
+	if alone != (_hint.get_parent() != row):
+		_hint.reparent(row.get_parent() if alone else row, false)
+		_hint.get_parent().move_child(_hint, 0)
+		_hint.max_lines_visible = 1 if alone else 2
+		_hint.custom_minimum_size.y = 20.0 if alone else 0.0
+		_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func is_in_3d() -> bool:
@@ -3716,10 +3854,15 @@ func look_flat(on: bool) -> void:
 		return _above_switch.set_pressed_no_signal(flat)
 	hand.stop()
 	if on:
+		if _on_foot.button_pressed:
+			stand(false)
 		var shown: Dictionary = field_view.shown()
 		view.zoom = clampf(view.get_viewport().get_visible_rect().size.y / maxf(shown.tall, 1.0) / view.get_global_transform_with_canvas().get_scale().y, view.LEAST_ZOOM, view.MOST_ZOOM)
 		view.go_to(shown.at)
 		flat = true
+		_look_before = ground.now
+		ground.live = true
+		ground.choose("field")
 		field_view.flat = view
 		said.emit({"m": "flat", "on": true})
 	else:
@@ -3730,10 +3873,38 @@ func look_flat(on: bool) -> void:
 	view.refresh()
 
 
+func _choose_look(to: String) -> void:
+	_look_before = to
+	ground.choose(to)
+	_ask_picture()
+	_overview.refresh()
+	said.emit({"m": "map_look", "to": to})
+	if to == "field" and mode == "map" and not ground.has_picture() and str(_table(desk.edits.scenario.get("map")).get("code", "")) != "":
+		ask_people(_say("foot.no_picture"), _say("foot.no_picture_text"), [
+			[_say("foot.picture_now"), func() -> void:
+				_above_next = true
+				_walk_or_back()],
+			[_say("foot.picture_later"), Callable()]])
+
+
+func _ask_picture() -> void:
+	if desk.edits != null and mode != "walking":
+		ground.ask(_table(desk.edits.scenario.get("map")))
+
+
+func _show_look() -> void:
+	for i in ground.LOOKS.size():
+		if ground.LOOKS[i] == ground.now:
+			_look_choice.select(i)
+
+
 func _leave_flat() -> void:
-	flat = false
+	if flat:
+		flat = false
+		ground.live = false
+		ground.choose(_look_before)
+		_ask_picture()
 	field_view.flat = null
-	view.on_ground = false
 
 
 func in_field() -> bool:
@@ -3780,6 +3951,9 @@ func hear(message: Dictionary) -> void:
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
 				_told_after = ""
+			if _above_next:
+				look_flat(true)
+			_above_next = false
 		"built":
 			_built[str(message.get("id", ""))] = message
 			field_view.refresh()
@@ -3787,6 +3961,9 @@ func hear(message: Dictionary) -> void:
 				toast(_say("walk.later"))
 			elif message.get("state") == "refused":
 				_wait_check = CHECK_AFTER
+		"pictured":
+			ground.forget()
+			_ask_picture()
 		"left":
 			var was_flat := flat
 			_set_mode("map")

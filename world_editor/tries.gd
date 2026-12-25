@@ -333,6 +333,7 @@ func _view() -> void:
 	await _way_by_hand()
 	await _from_above(edits, eye)
 	await _side_by_side(edits, eye)
+	eye = main.walk._eye          # it has been to the flat map and back
 	w.set_work("map")
 	await _works_by_hand(eye)
 	main.editor.said.emit({"m": "back"})
@@ -458,6 +459,9 @@ func _side_by_side(edits: RefCounted, eye: Camera3D) -> void:
 	await wait(0.2)
 	var sign_: Rect2 = field._signs.get("groups.patrol", Rect2())
 	ok("and its sign goes along in 3D", (sign_.get_center() + Vector2(0, field.UP)).distance_to(field.to_screen(now)) < 14.0)
+	w.go_to(now)          # it may have left the narrow picture
+	await wait(1.0)
+	sign_ = field._signs.get("groups.patrol", Rect2())
 	var from: Vector2 = field.get_global_transform() * sign_.get_center()
 	await pull(from, from + Vector2(-70, 20))
 	var then: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)

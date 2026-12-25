@@ -371,6 +371,28 @@ func _many_houses() -> void:
 
 
 # An empty scenario on the map with open ground around (0, 300), whatever ran before.
+func _several_of_another_kind() -> void:
+	print("--- several things made into another kind at once")
+	await _open_ground()
+	await look(0, 300, 6.0)
+	edits.set_part(["map", "buildings"], {"a": {"kind": "house", "at": [-40, 300], "size": [12, 9], "facing": 90, "floors": 2}, "b": {"kind": "farm", "at": [0, 300], "size": [10, 9], "facing": 180},
+		"c": {"kind": "house", "at": [40, 300], "size": [11, 9], "facing": 0, "damage": 100}})
+	edits.set_part(["map", "props"], {"d": {"kind": "tree", "at": [0, 330], "tall": 9}})
+	await layer("buildings")
+	desk.choose(["buildings.a", "buildings.b", "buildings.c"])
+	await t._wait(0.3)
+	await t.shot("8-several")
+	desk.change_kind("farm")
+	var now: Array = ["a", "b", "c"].map(func(n: String) -> Dictionary: return edits.entry("buildings." + n))
+	ok("three houses become farmhouses that fit: %s" % [now], now.all(func(x: Dictionary) -> bool: return x.kind == "farm" and x.size[0] <= 12 and x.get("floors", 1) == 1) and now[1].size == [10, 9])
+	ok("what isn't of their kind stays: way and damage", now[0].facing == 90 and now[2].damage == 100)
+	edits.undo()
+	ok("in one step", edits.entry("buildings.a").kind == "house" and edits.entry("buildings.c").kind == "house" and edits.entry("buildings.a").floors == 2)
+	desk.choose(["buildings.a", "props.d"])
+	await t._wait(0.3)
+	ok("things of two layers have no kind in common", not edits.scenario.map.props.d.kind == "house")
+
+
 func _open_ground() -> void:
 	w.work_on(w.files.fresh("Open ground"), false)
 	w._close_over()
@@ -447,6 +469,7 @@ func near_house() -> Vector2:
 
 
 func _pulled_larger() -> void:
+	await _several_of_another_kind()
 	print("--- sizes pulled with the mouse, houses that look at the road, craters and ruins strewn")
 	await _open_ground()
 	await escape(2)
@@ -759,7 +782,7 @@ func _layers_and_details() -> void:
 	ok("and unlocked", not edits.entry("works.trench_1").has("locked"))
 	await t.push("Zigzag")
 	ok("the panel sets a field", edits.entry("works.trench_1").shape == "zigzag")
-	desk.change_kind("works.trench_1", "wire")
+	desk.change_kind("wire")
 	ok("another kind leaves out what it doesn't know", edits.entry("works.trench_1").kind == "wire" and not edits.entry("works.trench_1").has("shape") and edits.entry("works.trench_1").side == "west")
 	await t.key(KEY_Z, true)
 	var name: LineEdit = w._details._all.find_children("*", "LineEdit", true, false)[0]

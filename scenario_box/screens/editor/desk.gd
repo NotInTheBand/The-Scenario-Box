@@ -1169,7 +1169,14 @@ func swap_facing() -> void:
 				edits.change(id, {"facing": posmod(roundi(map_data.facing_of(entry(id))) + 180, 360)}))
 
 
-func change_kind(id: String, kind: String) -> void:
+func change_kind(kind: String) -> void:
+	do(say("do.change"), func(all: Array) -> void:
+		for id in all:
+			if entry(id).get("kind") != kind:
+				edits.change(id, _as_kind(id, kind)))
+
+
+func _as_kind(id: String, kind: String) -> Dictionary:
 	var which := layer_of(id)
 	var now: Dictionary = entry(id)
 	var usual: Dictionary = map_data.fresh(which, kind, map_data.middle_of(which, now))
@@ -1186,7 +1193,7 @@ func change_kind(id: String, kind: String) -> void:
 			fields[f] = usual.get(f)
 		elif new[f].needed and not now.has(f):
 			fields[f] = side if f == "side" else usual.get(f)
-	set_fields(fields)
+	return fields
 
 
 ## The same building in another of its many looks.

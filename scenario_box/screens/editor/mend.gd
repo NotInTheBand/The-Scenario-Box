@@ -11,6 +11,7 @@ const FOR := {
 	"No event leads to this ending.": "_take_out",
 	"Nothing ever plays this music.": "_take_out",
 	"This event starts turned off, and nothing turns it on.": "_turned_off",
+	"so it goes there in its own way and may leave again.": "_ai_holds",
 	"may be dead by then. Say who speaks": "_may_be_dead",
 	"belongs to another side.": "_other_side",
 	"This seat has no group": "_leads_nobody",
@@ -79,11 +80,18 @@ func _turned_off(f: Dictionary, _name: String) -> Array:
 	return [[say("turn_on"), func() -> void: mission.change(id, {"off": null})]] if _is_there(id) else []
 
 
+func _ai_holds(_f: Dictionary, name: String) -> Array:
+	var id := "groups." + name
+	return [[say("triggers_lead", {"who": mission.title(id)}), func() -> void: mission.change(id, {"owner": "story"})]] if _is_there(id) else []
+
+
 func _may_be_dead(_f: Dictionary, name: String) -> Array:
 	var id := "people." + name
 	if not _is_there(id):
 		return []
 	var out := [[say("cannot_die", {"who": mission.title(id)}), func() -> void: mission.change(id, {"protected": "full"})]]
+	if mission.side_of(id) in mission.led_by_players():
+		out.push_front([say("death_loses", {"who": mission.title(id)}), func() -> void: window.quick._new_goal({"do": "keep_alive", "person": name}, true)])
 	var others: Array = mission.options("person").filter(func(one: Array) -> bool: return one[0] is String and one[0] != name and not one[0].begins_with("$"))
 	if not others.is_empty():
 		out.append([say("another_speaks"), func() -> void:

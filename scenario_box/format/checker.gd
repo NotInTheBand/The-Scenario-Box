@@ -956,6 +956,11 @@ func _groups() -> void:
 			_say("error", _seen[key], "\"%s\" has no \"seat\", so it can't be handed to a player." % parts[1])
 		if parts[0] == "ordered?" and groups.has(parts[1]) and not _entry(groups, parts[1]).has("order") and not _seen.has("order:" + parts[1]):
 			_say("warning", _seen[key], "\"%s\" never gets an order, so this never becomes true." % parts[1])
+	for n in groups:
+		var g := _entry(groups, n)
+		var holds := at_first(g) if not _seen.has("hold:" + n) else str(_seen["hold:" + n])
+		if holds != "" and _ai_leads(g) and not _seen.has("owner:" + n):
+			_say("warning", holds if holds != "order" else "groups.%s.order" % n, "The game's AI leads \"%s\", so it goes there in its own way and may leave again. To stay, it needs the \"owner\" \"story\"." % n)
 	if men > r.limit("men", 600):
 		_say("error", "groups", "There are about %d men and vehicles, at most %d." % [men, r.limit("men", 600)])
 	for p in _people:
@@ -963,7 +968,7 @@ func _groups() -> void:
 		if _seen.has("dead?" + p) and not where.has(p):
 			_say("warning", _seen["dead?" + p], "\"%s\" isn't in any group here, so this never becomes true." % p)
 		var lives: bool = (_is(who.get("protected"), "full") or _is(who.get("protected"), "wounded_only")) and not _seen.has("protect:" + p)
-		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead") and not lives:
+		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead") and not lives and not _lost_without(p):
 			_say("warning", _seen["speaks:" + p], "\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out." % p)
 
 
@@ -1659,6 +1664,8 @@ func _step(at: String, step) -> void:
 		_seen["%s:%s" % [word, value]] = at
 	if word == "order":
 		_order(at, step, ["order", "do", "meanwhile", "and_wait", "give_up", "as"], value)
+		if value is String and _is(step.get("do"), "hold"):
+			_seen["hold:" + value] = at
 		for key in ["and_wait", "give_up"]:
 			if step.has(key):
 				_kind("%s.%s" % [at, key], about.may[key], step[key])
@@ -1731,6 +1738,25 @@ func _result(at: String, step: Dictionary, about: Dictionary) -> void:
 	var name := _new_name(at + ".as", step["as"])
 	if name != "":
 		_blanks[name] = str(about.gives)
+
+
+# Whether the battle is over anyway once this person has died, because keeping them alive is a goal that counts from the start.
+func _lost_without(person: String) -> bool:
+	for n in _part("goals"):
+		var g := _entry(_part("goals"), n)
+		if _is(g.get("do"), "keep_alive") and not _is(g.get("optional"), true) and not _is(g.get("waits"), true) and not g.has("after") and _is(g.get("person"), person):
+			return true
+	return false
+
+
+static func at_first(g: Dictionary) -> String:
+	return "order" if g.get("order") is Dictionary and g.order.get("do") is String and g.order["do"] == "hold" else ""
+
+
+func _ai_leads(g: Dictionary) -> bool:
+	if g.has("owner"):
+		return _is(g.owner, "ai")
+	return not g.has("seat") and _is(_entry(_part("sides"), g.get("side")).get("led_by"), "ai")
 
 
 # A group without a seat belongs to all players of its side, if they may lead it.

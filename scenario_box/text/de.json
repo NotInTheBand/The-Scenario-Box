@@ -1344,7 +1344,6 @@
   "map.lines.add_step": "Schritt hinzufügen",
   "map.lines.add_inside": "Hier einen Schritt hinzufügen",
   "map.lines.add_more": "Hier noch ein Schritt",
-  "map.lines.add_else": "Sonst",
   "map.lines.turn_tip": "Macht aus „und“ ein „oder“ und umgekehrt",
   "map.lines.map": "Worum es bei diesem Auslöser geht",
   "map.lines.else": "sonst",

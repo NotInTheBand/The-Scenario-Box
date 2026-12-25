@@ -65,7 +65,7 @@
       "lists": ["who"],
       "with": {"who": "who"},
       "may": {"share": "any|half|all", "at_least": "number"},
-      "says": "Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field.",
+      "says": "Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. If the place goes along with somebody, their own group doesn't count for its side.",
       "fields": {
         "enters": "The place.",
         "who": "The group, side or person.",
@@ -618,7 +618,7 @@
         "quiet": "yes_no"
       },
       "gives": "yes_no",
-      "says": "Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads.",
+      "says": "Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player leads. One that the AI leads takes the place of `move`, `attack` or `hold` as its aim, and goes for enemies it knows of first. With any other order it changes over to the story.",
       "fields": {
         "order": "The group.",
         "do": "What to do, see Orders.",
@@ -637,7 +637,7 @@
       "least": {"spread": 0, "rounds": 1},
       "most": {"spread": 1000, "rounds": 100},
       "example": {"order": "column", "do": "attack", "place": "bridge"},
-      "mistakes": [{"wrong": "An order to a group with the owner `ai` or `player`", "right": "First `owner` with `story`, then the order"}, {"wrong": "Two orders one after the other", "right": "The second replaces the first at once. Give the first one `and_wait`"}, {"wrong": "`order_and_wait(...)`", "right": "`order(\"a\", \"move\", \"mill\", { and_wait = true })`"}],
+      "mistakes": [{"wrong": "An order to a group with the owner `player`, or an exact one to a group with `ai`", "right": "First `owner` with `story`, then the order"}, {"wrong": "Two orders one after the other", "right": "The second replaces the first at once. Give the first one `and_wait`"}, {"wrong": "`order_and_wait(...)`", "right": "`order(\"a\", \"move\", \"mill\", { and_wait = true })`"}],
       "sentence": "order {order} to {do}",
       "under": "Groups",
       "menu": "Give an order",

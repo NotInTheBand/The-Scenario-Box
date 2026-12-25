@@ -179,7 +179,7 @@ func _for_event(n: String, deep: int) -> Dictionary:
 
 func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
 	if c.has("enters"):
-		return _bring(_under(c.get("who", "")), c.enters, _side_named(c.get("who", "")), false, c.has("share"))
+		return _bring(_come_near(_under(c.get("who", "")), c.get("who", ""), c.enters), c.enters, _side_named(c.get("who", "")), false, c.has("share"))
 	if c.has("holds"):
 		return _bring([], c.holds, c.get("side", side), true, false)
 	if c.has("called"):
@@ -308,6 +308,11 @@ func _side_named(who: Variant) -> String:
 
 
 # The groups that a name stands for: a group, a list, a side or the group of a person.
+# Of a side those who can come: whoever the place goes along with is there already and doesn't count.
+func _come_near(all: Array, who: Variant, place: Variant) -> Array:
+	return all.filter(func(n: String) -> bool: return not _run.s.sides.has(who) or n != _run.engine._goes_with(place)) if place is String else all
+
+
 func _under(who: Variant) -> Array:
 	var s: Dictionary = _run.s
 	if who is Array:

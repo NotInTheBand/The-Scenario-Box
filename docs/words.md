@@ -34,7 +34,7 @@ Noticed: exactly when the time has come.
 
 #### `enters`
 
-Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field.
+Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. If the place goes along with somebody, their own group doesn't count for its side.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1145,7 +1145,7 @@ send("column")
 
 #### `order`
 
-Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads.
+Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player leads. One that the AI leads takes the place of `move`, `attack` or `hold` as its aim, and goes for enemies it knows of first. With any other order it changes over to the story.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1171,7 +1171,7 @@ order("column", "attack", "bridge")
 
 Gives a result: yes no. `as` names it.
 
-- **Not:** An order to a group with the owner `ai` or `player`. **But:** First `owner` with `story`, then the order.
+- **Not:** An order to a group with the owner `player`, or an exact one to a group with `ai`. **But:** First `owner` with `story`, then the order.
 - **Not:** Two orders one after the other. **But:** The second replaces the first at once. Give the first one `and_wait`.
 - **Not:** `order_and_wait(...)`. **But:** `order("a", "move", "mill", { and_wait = true })`.
 

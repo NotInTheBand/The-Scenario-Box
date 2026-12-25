@@ -46,6 +46,8 @@ func _mission_found() -> Array:
 func _in_our_words(text: String, names := false) -> String:
 	if SAID_HERE.has(text):
 		return _say(SAID_HERE[text])
+	if text.ends_with("To stay, it needs the \"owner\" \"story\"."):
+		return _say("problem.ai_holds", {"who": _as_shown(text.get_slice("\"", 1))})
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(0, pieces.size(), 2):
@@ -86,6 +88,7 @@ func _as_field(name: String) -> String:
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 const SAID_HERE := {
+	"This has to be an entry with { }.": "problem.empty",
 	"This event has no condition. Add \"when\".": "problem.no_when",
 	"An event sends this group, but it is there from the start. Add \"waits\": true.": "problem.not_waiting",
 	"A repeating event needs \"rest\", the time between two runs.": "problem.no_rest",
@@ -1443,6 +1446,15 @@ func stop_picking() -> bool:
 
 
 func _picked(at: Vector2) -> void:
+	if _pick.kind == "spot":
+		var there: Vector2 = hand.view.to_map(at).round()
+		if desk.is_outside(there):
+			toast(_say("pick_on.none"))
+			return
+		var then: Callable = _pick.done
+		stop_picking()
+		then.call(there)
+		return
 	var rows: Array = {"place": ["areas"], "path": ["routes"], "group": ["groups"], "groups": ["groups"], "group_or_side": ["groups"], "who": ["groups"], "person": ["groups"]}.get(_pick.kind, [])
 	var p: Vector2 = hand.view.to_map(at)
 	var before: String = desk.layer
@@ -2131,7 +2143,7 @@ func new_entry(row: String) -> void:
 	var made := {}
 	match row:
 		"triggers": made = {"name": _say("new.trigger_name"), "do": []}
-		"people": made = {"name": _say("new.person_name"), "side": desk.side}
+		"people": made = {"name": _say("new.person_name"), "side": _players_side() if _players_side() != "" else desk.side}
 		"talks": made = {"kind": "story", "lines": []}
 		"goals":
 			made = {"do": "story", "text": _say("new.goal_name")}
@@ -2306,6 +2318,8 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 		return
 	if desk.edits == null or plan == null and (desk.work != "mission" or desk.hidden.has("groups")):
 		return
+	if plan == null:
+		_draw_moving_areas(on)
 	var all := arrows()
 	var few := all.filter(func(a: Dictionary) -> bool: return view.chosen.has(a.group))
 	if few.is_empty() and all.size() <= MOST_ARROWS:
@@ -2336,6 +2350,33 @@ func _draw_arrows(on: Control, plan: Control = null) -> void:
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):
 			told[spot] = true
 			shown.say_along(on, line, a.text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
+
+
+# An area that goes along with somebody isn't on the map by itself. How far it reaches is shown around them while it, the
+# group or a trigger that asks about it is chosen.
+func _draw_moving_areas(on: Control) -> void:
+	if desk.chosen.size() != 1:
+		return
+	var id: String = desk.chosen[0]
+	var places: Dictionary = mission.all_of("places")
+	var asked := JSON.stringify(mission.entry(id)) if mission.part_of(id) in ["events", "own_steps", "goals"] else ""
+	for n in places:
+		if not places[n] is Dictionary or not places[n].get("around") is String:
+			continue
+		var who: String = places[n].around
+		var group: String = "groups." + who if mission.entry("groups." + who) != null else mission.group_with(who)
+		if group == "" or not id in ["places." + str(n), group, "people." + who] and not asked.contains('"%s"' % n):
+			continue
+		var stands: PackedVector2Array = desk.points_of(group)
+		if stands.is_empty():
+			continue
+		var r: float = desk.map_data.width_of("places", places[n]) * 0.5
+		var ring := PackedVector2Array()
+		for i in 49:
+			ring.append(stands[0] + Vector2.RIGHT.rotated(TAU * i / 48.0) * r)
+		var line: PackedVector2Array = hand.view.on_screen(ring)
+		for i in range(0, 48, 2):
+			on.draw_line(line[i], line[i + 1], symbols.side_colour(mission.side_of(group)), 2.0, true)
 
 
 # --- Quick ways to a trigger ---------------------------------------------------------------------
@@ -3467,6 +3508,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			b.custom_minimum_size.x = maxf(230.0, b.get_combined_minimum_size().x + hint.get_combined_minimum_size().x + 24.0)
 		all.add_child(b)
 	var any: bool = not desk.chosen.is_empty()
+	# A click on empty ground beside something that takes no orders is about the ground.
+	if any and desk.work == "mission" and desk.thing_at(p, 9.0 / view.zoom) == "" and not desk.is_outside(p) and not desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
+		any = false
 	var free: bool = any and not desk.chosen_locked()
 	if desk.work == "mission":
 		var there: String = desk.thing_at(p, 9.0 / view.zoom)
@@ -4093,6 +4137,7 @@ func dry_run(test := "", back := {}) -> void:
 		_dry_next = true
 		said.emit({"m": "back"})
 		return
+	var seen := Rect2(view.to_map(Vector2.ZERO), Vector2.ZERO).expand(view.to_map(view.size)) if desk.edits != null else Rect2()
 	if desk.edits == null or not mode in ["map", "dry"] or _sheet != null or _picker != null or _empty != null:
 		_fill_top()
 		return
@@ -4119,8 +4164,35 @@ func dry_run(test := "", back := {}) -> void:
 	_dry_note.visible = true
 	_set_mode("dry")
 	view.refresh()
+	_keep_in_view(seen)
 	if dry.on and not back.is_empty():
 		dry.go_to(back.time)
+
+# The panels of the dry run take room from the map. What was to be seen before stays so.
+func _keep_in_view(seen: Rect2) -> void:
+	var was := _ground()
+	for i in 2:
+		await get_tree().process_frame
+	# Whoever has moved the map meanwhile looks at something.
+	if mode == "dry" and is_instance_valid(view) and view.size.x > 1.0 and not is_in_3d() and _ground().is_equal_approx(was):
+		view.fit(seen, 0.0)
+		_seen_before = [seen, _ground()]
+
+
+# The view goes back to what it was, unless the maker has moved it meanwhile.
+func _view_back(was: Array) -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if mode == "map":
+		view.fit(was[0], 0.0)
+
+var _seen_before := []
+
+# Which ground lies in the corner of the window, and how large. A panel that comes or goes doesn't change that, the maker does.
+func _ground() -> Vector3:
+	var corner: Vector2 = view.to_map(-view.get_global_rect().position)
+	return Vector3(snappedf(corner.x, 2.0), snappedf(corner.y, 2.0), view.zoom)
+
 
 var _problems_were := true
 
@@ -4129,6 +4201,9 @@ var _problems_were := true
 func leave_dry_run(id := "") -> void:
 	if mode != "dry":
 		return
+	var was := _seen_before
+	var unmoved: bool = was.size() == 2 and _ground().is_equal_approx(was[1])
+	_seen_before = []
 	dry.close()
 	_problem_box.visible = _problems_were
 	_details.visible = true
@@ -4137,6 +4212,9 @@ func leave_dry_run(id := "") -> void:
 	_set_mode("map")
 	if id != "" and mission.entry(id) != null:
 		choose_thing(id)
+	else:
+		if unmoved:
+			_view_back(was)
 	refresh_all()
 
 

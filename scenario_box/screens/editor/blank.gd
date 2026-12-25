@@ -119,6 +119,9 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
 	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
+	# Counted from its own last run, a trigger would wait for itself.
+	if single == "event" and field == "since" and window.desk.chosen.size() == 1:
+		_all = _all.filter(func(one: Array) -> bool: return not one[0] is String or "events." + one[0] != window.desk.chosen[0])
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
 			var about: Variant = mission.value_of(str(one[0]))
@@ -290,8 +293,16 @@ func _row(one: Array, i: int) -> Button:
 		_at = i
 		_take())
 	var about: String = look.plain(str(one[2]) if one.size() > 2 else "", 150).strip_edges()
-	var long := about.length() > 26
-	made.custom_minimum_size.y = 44 if long else 29
+	if about.contains("`"):
+		about = window.means(about)
+	# Beside the name only if both have room there.
+	var font: Font = _find.get_theme_font("font")
+	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 60.0
+	var both := font.get_string_size(look.plain(one[1], 80), HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x + 20.0
+	var long := about != "" and both > wide
+	# What is said about it may take two lines.
+	var two := long and font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x > wide
+	made.custom_minimum_size.y = 60 if two else 44 if long else 29
 	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.09) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
 	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
@@ -308,8 +319,11 @@ func _row(one: Array, i: int) -> Button:
 		small.offset_right = -9
 		small.offset_top = 23 if long else 6
 		small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if two:
+			small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			small.max_lines_visible = 2
 		if long:
-			made.tooltip_text = look.plain(one[2], 400)
+			made.tooltip_text = window.means(look.plain(one[2], 400))
 		else:
 			small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		made.add_child(small)

@@ -416,6 +416,7 @@ func _group(e: Dictionary) -> void:
 		led.insert(0, ["player", say("led.player")])
 	_tall(say("group.led"), parts.choice(led, mission.leader(e), func(now: String) -> void:
 		_change({"owner": null, "seat": e.seat if e.get("seat") in seats else seats[0]} if now == "player" else {"owner": now, "seat": null})))
+	_all.add_child(look.paragraph(mission.does_what(e, e.get("order")), 5, 13, look.FAINT))
 	if mission.leader(e) == "player" and seats.size() > 1:
 		_tall(say("group.seat"), parts.choice(seats.map(func(n: String) -> Array: return [n, mission.title("seats." + n)]), e.get("seat"), func(now: String) -> void: _change({"seat": now})))
 	var order: Variant = e.get("order")
@@ -824,6 +825,9 @@ func _step(e: Dictionary, spot: String) -> void:
 		_field("order", "group", entry.get("order"), false, func(now: Variant) -> void: _put(spot, "order", now), known)
 		_blank(blank.field_name("do"), "order", entry.get("do"), func(now: Variant) -> void: mission.put_in(_id, spot, order_for(entry, now)), false)
 		_order_fields(entry, func(now: Dictionary) -> void: mission.put_in(_id, spot, now))
+		var led_now: Variant = mission.entry("groups." + entry.order) if entry.get("order") is String else null
+		if led_now is Dictionary and entry.get("do") is String and mission.leader(led_now) != "story":
+			_all.add_child(look.paragraph(mission.does_what(led_now, entry), 5, 13, look.FAINT))
 		for key in ["and_wait", "give_up"]:
 			if key == "and_wait" or mission._yes(entry.get("and_wait")):
 				_field(key, kinds[key], entry.get(key), true, func(now: Variant) -> void: _put(spot, key, now), known)
@@ -834,6 +838,8 @@ func _step(e: Dictionary, spot: String) -> void:
 			if kinds[key] in ["steps", "condition", "conditions"]:
 				continue
 			_field(key, kinds[key], entry.get(key), not key in needed, func(now: Variant) -> void: _put(spot, key, now), known)
+	if word == "enters" and entry.get("enters") is String:
+		_how_near(entry.enters, entry.get("who"))
 	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
 		_spoken("talks." + entry.talk)
 	if part == "steps":
@@ -846,6 +852,18 @@ func _step(e: Dictionary, spot: String) -> void:
 	_all.add_child(_wrong)
 	_wrong_at = spot
 	show_problems()
+
+
+# An area that goes along with somebody isn't on the map to be pulled, so how far it reaches stands beside the condition.
+func _how_near(area: String, who: Variant) -> void:
+	var e: Variant = mission.entry("places." + area)
+	if not e is Dictionary or not e.get("around") is String:
+		return
+	var id := "places." + area
+	_all.add_child(parts.pair(say("step.how_near"), parts.number(desk.map_data.width_of("places", e) * 0.5, 1, 1000, 1, func(now: float) -> void: mission.change(id, {"radius": now})), "m"))
+	var with: String = "groups." + e.around if mission.entry("groups." + e.around) != null else mission.group_with(e.around)
+	if who is String and with != "" and mission.side_of(with) == who:
+		_all.add_child(look.paragraph(say("step.others_only", {"who": desk.title_of(("people." if mission.entry("people." + e.around) != null else "groups.") + e.around)}), 4, 13, look.FAINT))
 
 
 ## What is said in the talk that the chosen step plays, to be written right there. How a line is spoken, what is looked at and
@@ -963,6 +981,8 @@ func _person(e: Dictionary) -> void:
 	var with: String = mission.group_with(mission.name_of(_id))
 	var person: String = mission.name_of(_id)
 	_blank(say("person.with"), "group", mission.name_of(with) if with != "" else null, func(now: Variant) -> void: _into(person, now), true, say("group.nobody_with"))
+	if with == "" and mission.side_of(_id) != "":
+		_all.add_child(parts.button(say("person.put"), window.place_here.put_person.bind(_id), "plus"))
 	if mission._yes(e.get("soldier")) or e.has("class"):
 		# A person is one man, so a vehicle can't be one, nor a unit whose first man never comes alone.
 		var units: Dictionary = mission.all_units()
@@ -1049,14 +1069,16 @@ func _goal(e: Dictionary) -> void:
 		for key in old:
 			if not new.has(key):
 				fields[key] = null
-		_change(fields))
+		_change_goal(e, fields))
 	_pair(say("goal.kind"), pick)
 	if word is String and goals.has(word):
 		var known: Dictionary = goals[word]
 		var kinds: Dictionary = tell.fields(word, "goals")
 		for key in kinds:
 			if key != word:
-				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change({key: now}), known)
+				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change_goal(e, {key: now}), known)
+	if word is String and word == "keep_alive" and not mission._yes(e.get("optional")):
+		_all.add_child(look.paragraph(say("goal.death_loses"), 3, 13, look.FAINT))
 	if mission.led_by_players().size() > 1:
 		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
 		for other in mission.led_by_players():
@@ -1069,11 +1091,25 @@ func _goal(e: Dictionary) -> void:
 						desk.choose([id]), "plus"))
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
-	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	_blank(say("goal.after"), "goal", e.get("after"), func(now: Variant) -> void: _change({"after": now}), true, say("goal.no_after"))
 	_note(e)
 	_happens()
 	_buttons()
+
+
+# A text that the editor wrote follows what the goal asks for. One that the maker wrote stays.
+func _change_goal(e: Dictionary, fields: Dictionary) -> void:
+	var known: Dictionary = mission.words.get("goals", {})
+	if e.get("do") is String and known.has(e["do"]) and e.get("text") is String and mission.read(e.text) == window.quick.text_for(e):
+		var now := e.duplicate(true)
+		for key in fields:
+			if fields[key] == null:
+				now.erase(key)
+			else:
+				now[key] = fields[key]
+		fields = fields.merged({"text": window.quick.text_for(now)})
+	_change(fields)
 
 
 # The same task for another side: everything but whose it is and how it is worded.

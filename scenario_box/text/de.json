@@ -375,6 +375,8 @@
   "map.foot.on_foot_tip": "Stellt dich auf den Boden, an die Maus oder an das Gewählte, und zeigt, was ein Soldat dort sieht. Gehen mit W A S D. Q kniet und legt sich hin, E steht auf. Die Taste B tut dasselbe.",
   "map.foot.like_game": "Wie im Gefecht",
   "map.foot.like_game_tip": "Zeigt den Boden so, wie die Spieler ihn sehen. Die Taste Pos1 tut dasselbe.",
+  "map.foot.marks": "Zeichen",
+  "map.foot.marks_tip": "Schilder, Namen, Pfeile und Umrisse. Ohne sie siehst du das Gelände wie die Spieler. Zu Fuß ruhen sie. Was gewählt oder unter der Maus ist, zeigt sich immer.",
   "map.foot.sight": "Sicht",
   "map.foot.sight_tip": "Was von dem Gewählten aus offen liegt, oder von der Stelle unter der Maus (L).",
   "map.sight.who": "Es schaut",

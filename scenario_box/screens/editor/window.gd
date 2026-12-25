@@ -202,6 +202,9 @@ var _again: Control              # there while the walk view shows other land th
 var _fit: Button
 var _views: Control              # how to look at the ground in the walk view, over the foot of the window
 var _views_open: Button          # pressed while that is there
+var _marks_on: Button            # pressed while the 3D view has signs, names and arrows
+var _marks_rest := false         # they are away only because somebody stands on the ground
+var _marks_were := true
 var _on_foot: Button                      # pressed while it stands on the ground there
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
@@ -651,6 +654,8 @@ func _make_views(stage: Control) -> void:
 	_with_overview.set_pressed_no_signal(true)
 	_like_game = _view_row(all, "like_game", _say("foot.home"), func(on: bool) -> void: said.emit({"m": "lens", "game": on}))
 	_on_foot = _view_row(all, "on_foot", "B", stand)
+	_marks_on = _view_row(all, "marks", "J", show_marks)
+	_marks_on.set_pressed_no_signal(true)
 	stage.add_child(_views)
 	_views.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_views.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -659,6 +664,23 @@ func _make_views(stage: Control) -> void:
 	_views.offset_right = -8
 	_views.offset_top = -8
 	_views.offset_bottom = -8
+
+
+## Without the signs, names and arrows in the 3D view one sees the ground as players will.
+func show_marks(on: bool) -> void:
+	_marks_on.set_pressed_no_signal(on)
+	field_view.marks = on
+	field_view.refresh()
+
+
+# On foot they would show through every wall, so they rest there, and come back afterwards.
+func _marks_on_foot(there: bool) -> void:
+	if there == _marks_rest:
+		return
+	_marks_rest = there
+	if there:
+		_marks_were = _marks_on.button_pressed
+	show_marks(not there and _marks_were)
 
 
 func _view_row(all: Control, key: String, press: String, done: Callable) -> Button:
@@ -2881,6 +2903,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.pin(view.to_map(hand.pointer))
 		KEY_HOME when is_in_3d():
 			_like_game.button_pressed = not _like_game.button_pressed
+		KEY_J when is_in_3d():
+			show_marks(not _marks_on.button_pressed)
 		KEY_B when is_in_3d():
 			stand(not _on_foot.button_pressed, true)
 		KEY_F when is_in_3d():
@@ -4067,10 +4091,12 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"foot":
 			_on_foot.set_pressed_no_signal(message.get("on") == true)
+			_marks_on_foot(message.get("on") == true)
 		"walking":
 			_ground_follows = message.get("follows") == true
 			_like_game.set_pressed_no_signal(false)
 			_on_foot.set_pressed_no_signal(false)
+			_marks_on_foot(false)
 			if not _ground_follows:
 				field_view.land_built(desk.land)
 			_set_mode("walking")

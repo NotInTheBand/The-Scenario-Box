@@ -20,6 +20,7 @@ var names_of: Callable
 var draw_arrows: Callable
 var _ways := []
 var draw_over: Callable
+var marks := true                # signs, names, arrows and outlines. Without them only of what is chosen or under the pointer
 var in_hand := []                # groups at the pointer that nobody has put down yet, for troops.gd
 var chosen := {}                 # kept by the window
 
@@ -513,7 +514,7 @@ func _draw_all() -> void:
 	if camera == null or not things.is_valid():
 		return
 	_ways = []
-	if draw_arrows.is_valid():
+	if draw_arrows.is_valid() and marks:
 		draw_arrows.call(self)
 	var groups := []
 	var names := _ways               # [what goes first, how far, its middle, the words], and for arrows [..., size, colour]
@@ -531,8 +532,10 @@ func _draw_all() -> void:
 				draw_thing(self, thing[1], thing[2], "bad" if lost and not chosen.has(thing[0]) else "chosen" if chosen.has(thing[0]) else "over")
 				if _is_ahead(middle) and str(state.get("why", "")) != "" and (thing[0] == over or chosen.has(thing[0])):
 					names.append([0, _far_to(middle), to_screen(middle) + Vector2(0, 16), look.again(state.why), 13, BAD.darkened(0.45)])
-			else:
+			elif marks or thing[0] == over or chosen.has(thing[0]):
 				draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
+			else:
+				continue
 			if _is_ahead(middle) and names_of.call(thing[0]) != "":
 				names.append([2, _far_to(middle), to_screen(middle), names_of.call(thing[0])])
 		elif _is_ahead(map_data.point(thing[2].at)):
@@ -541,13 +544,15 @@ func _draw_all() -> void:
 	groups.sort_custom(func(a: Array, b: Array) -> bool: return _far(a) > _far(b))
 	var signs := {}
 	for thing in groups:
-		draw_thing(self, "groups", thing[2])
+		var shown: bool = marks or thing[0] == over or chosen.has(thing[0])
+		if shown:
+			draw_thing(self, "groups", thing[2])
 		var box: Rect2 = symbols.group_box(thing[2], 0.5)
 		box.position += to_screen(map_data.point(thing[2].at)) - Vector2(0, UP)
 		signs[thing[0]] = box
 		if chosen.has(thing[0]):
 			draw_rect(box.grow(3.5), symbols.CHOSEN, false, 3.0)
-		if chosen.has(thing[0]) or _far(thing) < 250.0:
+		if shown and (chosen.has(thing[0]) or _far(thing) < 250.0):
 			names.append([0 if chosen.has(thing[0]) else 1, _far(thing), Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0])])
 	_write_names(names)
 	var ids := signs.keys()

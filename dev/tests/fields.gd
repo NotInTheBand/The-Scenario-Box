@@ -5,7 +5,7 @@ extends SceneTree
 const HOME := "res://scenario_box/"
 
 class Farm:
-	enum Kind { NONE, PLOUGH, STUBBLE, FALLOW, SHOOTS, SUNFLOWER, SCORCH, HEDGE }
+	enum Kind { SUNFLOWER = 3, SHOOTS = 5, STUBBLE = 6, PLOUGH = 8, FALLOW = 9, HEDGE = 12 }
 	var map_px := 80
 	var half := 200.0
 	var map_bytes := PackedByteArray()

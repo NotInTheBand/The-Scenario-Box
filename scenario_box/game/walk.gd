@@ -59,12 +59,13 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		_ghosts_script = load_part.call("game/ghosts.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
-	if not (_eye_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript):
+	var houses_script = load_part.call("game/houses.gd")
+	if not (_eye_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
 	_aside = aside_script.new()
 	land = land_script.new()
-	land.setup(_field, map_data)
+	land.setup(_field, map_data, houses_script.new())
 	return true
 
 

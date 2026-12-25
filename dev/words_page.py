@@ -71,6 +71,8 @@ def span(field, own):
         return "a side"
     if f["type"] == "text":
         return "a text"
+    if f["type"] == "yes_no":
+        return "true or false"
     if f["type"] == "ramps":
         return f"list of `{{ \"at\": [x, z], \"width\": {f['usual']} }}`, {f['least']} to {f['most']} m wide"
     if f["least"] == f["most"]:

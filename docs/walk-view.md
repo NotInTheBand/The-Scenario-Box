@@ -67,7 +67,8 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - In the editor only what changed is taken away and built again, together with what stands in or beside a changed trench.
 - **While something is dragged:** a building is picked up as it is and goes along (`carry` in `land.gd`). It is built when the hand lets go, because it clears away the trees where it stands. Everything else is built again and again on the way, with pauses of six times what it took (`BREATH` in `walk.gd`), so that a slow computer isn't kept busy.
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
-- A building of the map that was brought down can't stand up again on the standing map. Undo then says `later`.
+- A building of the map that was brought down or taken away can't stand up again on the standing map. Undo then says `later`.
+- `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
 - Every value of an entry is checked here once more, although the checker has seen it.
 
 ## In the real game

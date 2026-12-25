@@ -55,6 +55,8 @@ func run(part := "") -> void:
 	await _sight()
 	await _what_lies_below()
 	await _measuring()
+	await _as_it_was()
+	await _small_map()
 	if part == "":
 		await _second_half()
 
@@ -903,6 +905,53 @@ func _measuring() -> void:
 	ok("it can begin at a spot", w.hand.tape.size() == 1 and w.hand.tape[0].distance_to(Vector2(0, 80)) < 2.0)
 	await t.key(KEY_ESCAPE)
 	ok("Esc ends it, too, and nothing was changed", not w.hand.measuring and JSON.stringify(desk.edits.scenario) == before)
+
+
+func _as_it_was() -> void:
+	var find: Callable = w.find_survey
+	var asked := []
+	var survey: Dictionary = desk.survey.duplicate(true)
+	w.find_survey = func(map: Dictionary) -> Dictionary:
+		asked.append(map)
+		return survey
+	w.set_work("map")
+	desk.choose([])
+	await t._wait(0.2)
+	var before := JSON.stringify(desk.edits.scenario)
+	await t.press_key(KEY_O, true)
+	await _until(func() -> bool: return w._before != null and w._before.map != null)
+	ok("holding O shows the map of the code alone", w._before != null and not w._before.is_empty() and not asked.is_empty() and not asked.any(func(map: Dictionary) -> bool: return map.has("country") or map.has("buildings") or map.has("changes")))
+	ok("at the same place and as large", w._before.map.centre == w.view.centre and w._before.map.zoom == w.view.zoom)
+	await t.shot("before")
+	await t.press_key(KEY_O, false)
+	ok("letting go shows the maker's again", w._before == null and JSON.stringify(desk.edits.scenario) == before)
+	w.find_survey = func(_map: Dictionary) -> Dictionary: return {}
+	await t.key(KEY_O)
+	ok("without a copy it says so", w._before == null and w._toast_text.text == say("before.none"))
+	w.find_survey = find
+
+
+func _small_map() -> void:
+	desk.choose([])
+	w.view.fit(w.view.whole(), 24.0)
+	await t._wait(0.1)
+	ok("with the whole map in sight there is no small one", not w._overview.visible)
+	w.view.zoom = 3.0
+	w.view.refresh()
+	w.view.go_to(Vector2(0, 0))
+	await t._wait(0.3)
+	ok("close up there is", w._overview.visible)
+	await t.shot("small-map")
+	var before: float = w.view.zoom
+	await t.click(w._overview.get_global_rect().get_center() + Vector2(-30, 40))
+	ok("a click on it goes there and changes nothing else", w.view.centre.x < -50.0 and w.view.centre.y > 50.0 and w.view.zoom == before and desk.chosen.is_empty())
+	await t.click(w._overview.global_position + w._overview._cross().get_center())
+	await t._wait(0.1)
+	ok("its cross puts it away", not w._overview.visible and w._toast_text.text == say("foot.overview_back"))
+	w.show_overview(true)
+	await t._wait(0.1)
+	ok("and it comes back", w._overview.visible)
+	w._overview_wish = null
 
 
 ## A picture of the battlefield from above, made up here, and what was drawn since.

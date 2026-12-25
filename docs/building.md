@@ -69,7 +69,8 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays. A group of the players can be kept alive, or has to be brought to an area.
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
-3. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
+4. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 

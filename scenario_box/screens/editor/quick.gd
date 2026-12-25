@@ -282,8 +282,19 @@ func can_be_goal(id: String) -> bool:
 	return mission.part_of(id) in ["groups", "people"] or mission.row_of(id) == "areas"
 
 
-## Every goal that can be made at once: with everything it needs, and a text. With `about` only those for this one thing.
-func ask_goal(near := _middle(), about := "") -> void:
+## The goal that players get once this one is reached.
+func ask_goal_after(id: String, near := _middle()) -> void:
+	ask_goal(near, "", mission.name_of(id))
+
+
+## What happens once a goal is reached, asked for at once.
+func when_done(id: String, near := _middle()) -> void:
+	_then_what(near, id, {"done": mission.name_of(id)}, say("when.done"))
+
+
+## Every goal that can be made at once: with everything it needs, and a text. With `about` only those for this one thing. With
+## `after` it opens once that goal is reached.
+func ask_goal(near := _middle(), about := "", after := "") -> void:
 	var all := []
 	var led: Array = mission.led_by_players()
 	var add := func(word: String, field: String, id: String) -> void:
@@ -322,6 +333,8 @@ func ask_goal(near := _middle(), about := "") -> void:
 		return
 	window.blank.choose_from(near, all, say("goal.search"), func(made: Dictionary) -> void:
 		made = made.duplicate()
+		if after != "":
+			made["after"] = after
 		var open: Array = made.keys().filter(func(k: String) -> bool: return made[k] == null)
 		if open.is_empty():
 			_new_goal(made, about != "")
@@ -352,7 +365,15 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 	if led.size() > 1:
 		var side: String = mission.side_of(about) if made.do == "keep_alive" else desk.side
 		made["side"] = side if side in led else led[0]
-	var id: String = mission.add("goals", made, made.text)
+	var out := [""]              # a function inside gets only copies of the plain variables outside
+	mission._as_one(say("do.add", {"what": say("one.goal")}), func() -> void:
+		out[0] = mission.add("goals", made, made.text)
+		# One that comes after another stands right behind it.
+		if out[0] != "" and made.has("after"):
+			var order: Array = mission.ids("goals").filter(func(one: String) -> bool: return one != out[0])
+			order.insert(order.find("goals.%s" % made.after) + 1, out[0])
+			desk.edits.sort_part("goals", order.map(mission.name_of)))
+	var id: String = out[0]
 	if id == "":
 		window.toast(desk.edits.why)
 	elif stay:

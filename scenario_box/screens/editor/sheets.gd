@@ -70,7 +70,7 @@ func _fill_now() -> void:
 	for id in some.slice(0, 100):
 		match row:
 			"talks": _talk(id)
-			"goals": _simple(id, sheet.tell.plain(sheet.tell.goal(sheet.mission.entry(id))) if str(sheet.mission.entry(id).get("do")) != "story" else say("goal.story_decides"), _goal_words(id))
+			"goals": _goal(id)
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else "", sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
 			"values": _simple(id, _value_words(id), _used_words(id))
@@ -79,9 +79,60 @@ func _fill_now() -> void:
 	_scroll.set_deferred("scroll_vertical", before)
 
 
+# A goal with everything that hangs on it. One that opens after another stands further in, so the way through the mission
+# can be read from top to bottom.
+func _goal(id: String) -> void:
+	var mission: RefCounted = sheet.mission
+	var into: VBoxContainer = _all
+	var deep := _depth(id)
+	if deep > 0:
+		var in_front := MarginContainer.new()
+		in_front.add_theme_constant_override("margin_left", 28 * mini(deep, 6))
+		_all.add_child(in_front)
+		into = sheet.look.column(0)
+		in_front.add_child(into)
+	var what: String = sheet.tell.plain(sheet.tell.goal(mission.entry(id))) if str(mission.entry(id).get("do")) != "story" else say("goal.story_decides")
+	var all := _simple(id, what if what.to_lower() != mission.title(id).to_lower() else "", _goal_words(id), into)
+	var seen := {}
+	for one in mission.used_by(id):
+		if mission.part_of(one.id) in ["events", "own_steps"] and not seen.has(one.id):
+			seen[one.id] = one.spot
+	for trigger in seen.keys().slice(0, 5):
+		all.add_child(sheet.window._details.mission_details.trigger_row(trigger, seen[trigger]))
+	if not id in sheet.desk.chosen:
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	var quick: RefCounted = sheet.window.quick
+	row.add_child(sheet.parts.button(say("goal.when_done"), func() -> void: quick.when_done(id, all.get_global_rect()), "plus"))
+	row.add_child(sheet.parts.button(say("goal.next"), func() -> void: quick.ask_goal_after(id, all.get_global_rect()), "plus", "G"))
+	var some: Array = mission.ids("goals")
+	for way in [[-1, "up"], [1, "down"]]:
+		var to: int = some.find(id) + way[0]
+		var move: Button = sheet.parts.button("", func() -> void: mission.move_goal(id, way[0]), way[1], say("menu." + way[1]))
+		move.disabled = to < 0 or to >= some.size()
+		row.add_child(move)
+	all.add_child(row)
+
+
+# How many goals come before this one, each after the last.
+func _depth(id: String) -> int:
+	var seen := [id]
+	while true:
+		var before: Variant = sheet.mission.entry(seen[-1]).get("after")
+		var next := "goals.%s" % before if before is String else ""
+		if next == "" or next in seen or not sheet.mission.entry(next) is Dictionary:
+			break
+		seen.append(next)
+	return seen.size() - 1
+
+
 func _goal_words(id: String) -> String:
 	var e: Dictionary = sheet.mission.entry(id)
 	var out := []
+	if e.get("after") is String:
+		out.append(say("goal.after_what", {"what": sheet.mission.shown("goal", e.after)}))
 	if e.get("side") is String:
 		out.append(sheet.mission.title("sides." + e.side))
 	if sheet.mission._yes(e.get("optional")):
@@ -119,7 +170,7 @@ func _used_words(id: String) -> String:
 	return say("value.used", {"by": ", ".join(users.keys().slice(0, 4)) + (" …" if users.size() > 4 else "")}) if not users.is_empty() else say("value.unused")
 
 
-func _panel(id: String) -> VBoxContainer:
+func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 	var on: bool = id in sheet.desk.chosen
 	var box := PanelContainer.new()
 	var style: StyleBoxFlat = sheet.look.box(Color(1, 1, 1, 0.035 if not on else 0.06), 14, 10)
@@ -133,7 +184,7 @@ func _panel(id: String) -> VBoxContainer:
 			sheet.desk.choose.call_deferred([id])
 			if event.button_index == MOUSE_BUTTON_RIGHT:
 				sheet.window.open_entry_menu.call_deferred(box.get_global_transform() * event.position))
-	_all.add_child(box)
+	into.add_child(box)
 	var all: VBoxContainer = sheet.look.column(5)
 	box.add_child(all)
 	return all
@@ -144,14 +195,15 @@ func _problems(id: String, into: VBoxContainer) -> void:
 		into.add_child(sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
 
 
-func _simple(id: String, text: String, small: String) -> void:
-	var all := _panel(id)
+func _simple(id: String, text: String, small: String, into: VBoxContainer = _all) -> VBoxContainer:
+	var all := _panel(id, into)
 	all.add_child(sheet.look.paragraph(sheet.mission.title(id), 1, 16, sheet.look.INK, 600))
 	if text != "":
 		all.add_child(sheet.look.paragraph(text.left(1).to_upper() + text.substr(1), 2, 14, sheet.look.SOFT))
 	if small != "":
 		all.add_child(sheet.look.paragraph(small, 2, 13, sheet.look.FAINT))
 	_problems(id, all)
+	return all
 
 
 # --- Talks ---------------------------------------------------------------------------------------

@@ -1829,6 +1829,8 @@ func open_entry_menu(at: Vector2) -> void:
 		all.append(["group.when", quick.when_this.bind(Rect2(at, Vector2.ZERO))])
 	if quick.can_be_goal(id):
 		all.append(["group.goal", quick.ask_goal.bind(Rect2(at, Vector2.ZERO), id)])
+	if mission.part_of(id) == "goals":
+		all.append(["goal.next", quick.ask_goal_after.bind(id, Rect2(at, Vector2.ZERO))])
 	if desk.chosen.size() > 1:
 		all = [["menu.duplicate", duplicate_chosen]]
 	if same_for.can(desk.chosen):
@@ -2612,6 +2614,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])
+		return true
+	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) == "goals":
+		quick.ask_goal_after(desk.chosen[0])
 		return true
 	if ctrl:
 		match event.keycode:

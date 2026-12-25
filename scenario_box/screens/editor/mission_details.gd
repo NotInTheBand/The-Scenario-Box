@@ -593,23 +593,7 @@ func _happens() -> void:
 	if seen.is_empty():
 		_all.add_child(look.paragraph(say("group.nothing_happens"), 3, 13, look.FAINT))
 	for id in seen.keys().slice(0, HAPPENS):
-		var e: Dictionary = mission.entry(id)
-		var told: Dictionary = tell.event(e)
-		var row := PanelContainer.new()
-		var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 4, 3)
-		var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 4, 3)
-		row.add_theme_stylebox_override("panel", usual)
-		var words: VBoxContainer = look.column(0)
-		row.add_child(words)
-		words.add_child(look.paragraph(mission.title(id), 1, 14, look.INK, 560))
-		words.add_child(look.paragraph(say("group.when_then", told), 3, 13, look.SOFT))
-		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
-		row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
-		row.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				window.choose_thing.call_deferred(id, window._step_of(seen[id])))
-		_all.add_child(row)
+		_all.add_child(trigger_row(id, seen[id]))
 	if seen.size() > HAPPENS:
 		_all.add_child(look.label(say("group.more", {"count": seen.size() - HAPPENS}), 13, look.FAINT))
 	var goals: Array = mission.used_by(_id).map(func(one: Dictionary) -> String: return one.id).filter(func(one: String) -> bool: return mission.part_of(one) == "goals")
@@ -626,7 +610,28 @@ func _happens() -> void:
 		row.add_child(parts.button(say("group.when"), func() -> void: window.quick.when_this(_all.get_global_rect()), "plus", "T"))
 	if window.quick.can_be_goal(_id):
 		row.add_child(parts.button(say("group.goal"), func() -> void: window.quick.ask_goal(_all.get_global_rect(), _id), "plus", "G"))
+	if mission.part_of(_id) == "goals":
+		row.add_child(parts.button(say("goal.next"), func() -> void: window.quick.ask_goal_after(_id, _all.get_global_rect()), "plus", "G"))
 	_all.add_child(row)
+
+
+## A trigger in two lines, which a click opens at the step that `spot` is in.
+func trigger_row(id: String, spot: String) -> Control:
+	var row := PanelContainer.new()
+	var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 4, 3)
+	var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 4, 3)
+	row.add_theme_stylebox_override("panel", usual)
+	var words: VBoxContainer = look.column(0)
+	row.add_child(words)
+	words.add_child(look.paragraph(mission.title(id), 1, 14, look.INK, 560))
+	words.add_child(look.paragraph(say("group.when_then", tell.event(mission.entry(id))), 3, 13, look.SOFT))
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
+	row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			window.choose_thing.call_deferred(id, window._step_of(spot)))
+	return row
 
 
 func _buttons() -> void:

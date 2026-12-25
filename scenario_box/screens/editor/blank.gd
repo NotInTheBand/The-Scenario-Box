@@ -409,11 +409,22 @@ func _new_talk(begun: String, then: Callable) -> void:
 
 
 func _begin_talk(text: String, then: Callable) -> void:
-	var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": _likely_speaker(), "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
-	if id == "":
+	var out := [""]              # a function inside gets only copies of the plain variables outside
+	var speaker: Variant = _likely_speaker()
+	mission._as_one(say("do.add", {"what": say("one.talk")}), func() -> void:
+		# Without anybody in the mission somebody far away speaks, so that a first talk needs nothing else.
+		var who: Variant = speaker
+		if who == null:
+			var led: Array = mission.led_by_players()
+			var far: String = mission.add("people", {"name": say("talk.far_away"), "side": led[0] if not led.is_empty() else window.desk.side}, say("talk.far_away"))
+			who = mission.name_of(far) if far != "" else null
+		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4))))
+	if out[0] == "":
 		window.toast(window.desk.edits.why)
-	else:
-		then.call(mission.name_of(id))
+		return
+	then.call(mission.name_of(out[0]))
+	if speaker == null:
+		window.toast(say("talk.far_away_speaks"))
 
 
 ## Who speaks in the open trigger: somebody it names, or somebody of a group it is about. Otherwise the first there is, and null

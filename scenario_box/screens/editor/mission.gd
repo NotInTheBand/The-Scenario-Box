@@ -628,6 +628,18 @@ func move_triggers(some: Array, to: String, before: String) -> void:
 		edits.sort_part("own_steps", order.filter(func(id: String) -> bool: return part_of(id) == "own_steps").map(name_of)))
 
 
+## A goal one place up (-1) or down (1). Players see them in this order.
+func move_goal(id: String, way: int) -> void:
+	var order: Array = ids("goals")
+	var at: int = order.find(id)
+	var to: int = at + way
+	if at < 0 or to < 0 or to >= order.size():
+		return
+	order[at] = order[to]
+	order[to] = id
+	_as_one(say("do.move_one"), func() -> void: edits.sort_part("goals", order.map(name_of)))
+
+
 func duplicate_entry(id: String) -> String:
 	var e: Variant = entry(id)
 	if e == null:

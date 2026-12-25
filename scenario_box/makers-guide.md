@@ -131,7 +131,8 @@ A goal is what the player sees as their task. When all goals that are needed are
 
 The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 
-- One or two goals at a time are enough. Open the next one when the first is done, with Only after.
+- One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
+- The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 

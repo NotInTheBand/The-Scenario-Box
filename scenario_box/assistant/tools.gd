@@ -1025,4 +1025,4 @@ static func _number(value: Variant, otherwise: float) -> float:
 
 
 static func _is_name(text: String) -> bool:
-	return RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}$").search(text) != null
+	return RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}\\z").search(text) != null

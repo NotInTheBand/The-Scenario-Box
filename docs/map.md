@@ -125,7 +125,21 @@ More of `edits`, for triggers and for two who work on one mission:
 
 ### The survey
 
-What a map looks like without building it, as plain data in the same words: `code`, `game`, `half` (metres from the middle to the edge), `country` with every part as it will really be, `streets`, `houses`, `bridges`, and `problems` as `[{"text", "id", "at"}]`. The game layer makes it on the player's own computer. **It comes from the game, so it never goes into a pack, a pull request or a test.** Tests use made-up ones.
+What a map looks like without building it, as plain data in the same words: `code`, `game`, `half` (metres from the middle to the edge), `country` with every part as it will really be, `streets`, `houses`, `grounds` (`kind` is `square`, `park`, `quarter` for a whole part of a city, or `garden`), `bridges`, `relief` (the heights behind the lines on the map, 96 by 96 bytes in base64, row by row from the north-west), and `problems` as `[{"text", "id", "at"}]`. The game layer makes it on the player's own computer. **It comes from the game, so it never goes into a pack, a pull request or a test.** Tests use made-up ones.
+
+### How the flat map looks
+
+The small maps on the editor's first page (`little_map.gd`) are drawn by the same `map_view.gd`, once each and only when they come into sight. The same picture lies below the sketch on the Scenarios page and in the briefing (`plan.gd`), darker, and without starting places and works, which players mustn't know yet. It shows what the maker drew, and what the game made if this PC has a copy of the map. Without either, the sketch keeps its made-up height lines.
+
+Three looks, chosen below the map (`land_look.gd`). **Defilade's map**, the first one, draws the land as the small maps in the game do: the ground of the season with height lines, dark roads, solid woods and rivers, hatched high ground, pale plots with dark houses, a triangle for each starting place. Everything is drawn anew from the entries and the survey, so it is sharp at every zoom and shows a change at once. The season comes from the first letter of the map's code. The height lines come from `relief`; without it, as on land made in the World Editor, the ground is plain. They are only the shading of the game's own map: nothing in a battle stands higher there. **Drawing** is a drawing on paper, with a disc for every town (`game_look` in `symbols.gd` tells the two apart).
+
+**Battlefield** shows the real one from above. Over the loaded battlefield it is live (docs/walk-view.md). Otherwise it is a picture, taken by `game/photo.gd` the first time a map is open in 3D, before our own works are built. `format/photos.gd` keeps it on the player's PC, in `user://scenario_box/maps/pictures`, with the same rules as the copies of maps. Without one the map stays as Defilade's, and the editor offers to open the battlefield from above. What the maker has drawn since then lies over the picture, and what is gone is covered with the colour of the ground (`_draw_picture` in `map_view.gd`). Works, buildings and craters are always signs there.
+
+**Sight** (`eyes.gd`, below the map, or L) shows what lies open to whoever is chosen, to a whole side, or to somebody where the mouse is, up to 400 m. `edit/sight.gd` works it out for 360 directions at once, by the same rules as `line` in `edit/ground.gd`, which answers the assistants: houses, more than 20 m of one wood, and higher ground end the view. A new kind of land that hides something needs its place in both, and `dev/tests/sight.gd` compares them. It is worked out from the plan. What men in a battle notice depends on more than that.
+
+**Before your changes** (hold O): `show_before` in `window.gd` lays a map without anything drawn over the flat one, from the copy that `format/atlas.gd` keeps. **The small map** in the corner is `overview.gd` as in 3D. On the flat map it is there while less than a third of the map is in sight.
+
+Only a town whose houses aren't known yet gets a disc in Defilade's look. Signs of works, buildings, groups and areas are the same in all.
 
 ### Messages
 
@@ -137,6 +151,7 @@ From the map window to the game layer:
 | --- | --- | --- |
 | `survey` | `ask` (a number), `map` | Look at this map without building it. A newer `ask` replaces an older one |
 | `play` | `reader`, `scenario`, `difficulty`, perhaps `from` and `chosen` | Start this battle, with `from` (`moment` in `dry_run.gd`) at a later moment of a dry run. The window has checked it, and waits behind it (`step_aside`, `come_back` in `editor.gd`) |
+| `map_look` | `to` (`drawing`, `game` or `field`) | How the player wants the land drawn. `main.gd` keeps it in the settings |
 | `settings` | | Which settings a new map can have |
 | `roll` | `ask`, `settings`, perhaps `code` | Make a map from settings, or look for the one that a typed code really gives |
 

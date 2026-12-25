@@ -20,15 +20,34 @@ func _ready() -> void:
 
 
 func fill() -> void:
-	# The panel is made anew a moment after every change, and must not take the cursor away from somebody who writes in it.
-	var same: bool = _filled_for == [desk.chosen, desk.spots]
+	# Whoever is writing goes on. News, such as the look of the map or what the check found, waits until they are done.
+	var same: bool = _filled_for == [desk.chosen, desk.spots] and _filled_as == desk.work
+	if desk.edits != null and same and _is_written_in():
+		return
 	_filled_for = [desk.chosen.duplicate(), desk.spots.duplicate()]
+	_filled_as = desk.work
+	# The panel is made anew a moment after every change, and must not take the cursor away from somebody who writes in it.
 	if same:
 		parts.fill_around(_all, _fill_now)
 	else:
 		_fill_now()
 
 var _filled_for := []
+var _filled_as := ""
+
+
+# Whether something is written in a field here that hasn't been taken over yet.
+func _is_written_in() -> bool:
+	var field: Control = _all.get_viewport().gui_get_focus_owner() if _all.is_inside_tree() else null
+	if not field is LineEdit or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
+		return false
+	if not field.focus_exited.is_connected(_written):
+		field.focus_exited.connect(_written, CONNECT_ONE_SHOT)
+	return true
+
+
+func _written() -> void:
+	fill.call_deferred()
 
 
 func _fill_now() -> void:
@@ -89,11 +108,17 @@ func _map() -> void:
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
+	if window.mode == "map" and code != "" and (not drawn.is_empty() or ["buildings", "changes"].any(func(which: String) -> bool: return not desk.ids(which).is_empty())):
+		var before: Button = parts.button(desk.say("info.before"), Callable())
+		before.tooltip_text = desk.say("info.before_tip")
+		before.button_down.connect(window.show_before.bind(true))
+		before.button_up.connect(window.show_before.bind(false))
+		_all.add_child(before)
 	_all.add_child(look.gap(6))
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 10):
+	for i in range(1, 14):
 		key_line(desk.say("info.key_%d" % i))
 
 

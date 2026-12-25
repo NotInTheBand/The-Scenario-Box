@@ -253,6 +253,11 @@ static func are_alone(ids: Array) -> bool:
 	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ALONE and str(id).contains("."))
 
 
+## Parts of the land, each by its name. What stands on it isn't drawn differently because of them.
+static func are_land(ids: Array) -> bool:
+	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).begins_with("country.") and str(id).count(".") == 2)
+
+
 ## Groups, areas and routes change nothing on the land and what stands on it.
 static func are_mission(ids: Array) -> bool:
 	return not ids.is_empty() and ids.all(func(id: Variant) -> bool: return str(id).begins_with("groups.") or str(id).begins_with("places."))
@@ -260,7 +265,7 @@ static func are_mission(ids: Array) -> bool:
 
 ## Call this after every change, before anything is drawn. `ids` is what has changed, or nothing if that isn't known.
 func forget(ids := []) -> void:
-	_things_known = _things_known and are_alone(ids) and _put_anew(ids)
+	_things_known = _things_known and (are_alone(ids) or are_land(ids)) and _put_anew(ids)
 	_ground_things_known = _things_known or _ground_things_known and are_mission(ids)
 	_ground_known = false
 	_planned = []

@@ -50,7 +50,7 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
-The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. The switch "Defilade's map" below the map changes to a plain drawing and back.
+The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. Below the map you can choose another look: a plain drawing, or the real battlefield from above. For that one, look in 3D once. A picture is taken by itself then, and it stays on your PC.
 
 ## Changing the map
 <!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->

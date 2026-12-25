@@ -29,7 +29,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 
 - The flat map has the mouse and the keys, for every layer. `walk.gd` only builds what has changed.
 - Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
-- "Battlefield" switches to the drawn map and back while the battlefield stays loaded.
+- The choice below the map (`land_look.gd`) switches to the drawn map and back while the battlefield stays loaded.
 - What the camera would only see as snow in the air is hidden meanwhile.
 - Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
 - "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
@@ -81,6 +81,10 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
 - A building of the map that was brought down can't stand up again on the standing map. Undo then says `later`.
 - Every value of an entry is checked here once more, although the checker has seen it.
+
+## A picture for later
+
+Between the finished map and our own works, `photo.gd` takes a picture of the whole battlefield from above, in nine squares, if `wants_picture` says that there is none yet. `pictured` hands it to `main.gd`, which keeps it for the flat map (docs/map.md, "How the flat map looks").
 
 ## In the real game
 

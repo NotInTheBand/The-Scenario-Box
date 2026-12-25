@@ -438,15 +438,63 @@ func _layers_and_details() -> void:
 	await escape(2)
 
 
+## A picture of the battlefield from above, made up here, and what was drawn since.
+func _picture() -> void:
+	var photos: RefCounted = t._part("format/photos.gd").new()
+	photos.atlas = t._part("format/atlas.gd").new()
+	photos.atlas.setup(desk.map_data, OS.get_user_data_dir().path_join("pictures_try"))
+	w.ground.find = photos.find
+	w.ground.read = photos.read
+	w._choose_look("field")
+	ok("without a picture the map stays as it was", w._toast.visible and not w.view.on_ground and w.symbols.game_look)
+	var map: Dictionary = desk.edits.scenario.map
+	var made := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
+	made.fill(Color(0.42, 0.45, 0.3))
+	made.fill_rect(Rect2i(0, 0, 512, 512), Color(0.5, 0.5, 0.36))
+	ok("one is wanted", not photos.has(map))
+	photos.atlas.keep(map, desk.survey)
+	photos.keep(map, made)
+	ok("and then not any more", photos.has(map))
+	photos.finish()
+	w.hear({"m": "pictured"})
+	for i in 200:
+		await t._wait(0.02)
+		if w.view.picture != null:
+			break
+	ok("the map shows it", w.view.on_ground and w.view.picture != null and w.view.picture.get_width() == 1024)
+	await t.shot("look-field")
+	var roads: Array = desk.ids("country.roads")
+	var steps: int = desk.edits._done.size()
+	desk.own("country.roads")
+	desk.edits.remove([roads[0]])
+	desk.edits.add("country.roads", {"points": [[-200, -200], [0, -120], [220, -180]], "width": 8})
+	await t._wait(0.1)
+	ok("other land than in the picture still has it", w.view.on_ground)
+	await t.shot("look-field-changed")
+	while desk.edits._done.size() > steps:
+		desk.edits.undo()
+	var path: String = photos.find(map).path
+	for wrong in [PackedByteArray(), "RIFFxxxxWEBPVP8 ".to_ascii_buffer(), "GIF89a".to_ascii_buffer()]:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		wrong.resize(64)
+		f.store_buffer(wrong)
+		f.close()
+		ok("a damaged file is no picture", photos.read(path) == null)
+	DirAccess.remove_absolute(path)
+	w._choose_look("game")
+
+
 ## The two looks of the land, and the lines of heights that come with a map of the game.
 func _looks() -> void:
 	ok("the land looks as on Defilade's maps at first", w.symbols.game_look and not w.symbols._relief_in(desk.survey).lines.is_empty())
 	await t.shot("look-game")
-	await t.push(say("foot.look"))
+	w._choose_look("drawing")
+	await t._wait(0.05)
 	ok("one press makes it a drawing", not w.symbols.game_look and t.game.heard.back() == "map_look")
 	await t.shot("look-drawing")
-	await t.push(say("foot.look"))
+	w._choose_look("game")
 	ok("and another one brings it back", w.symbols.game_look)
+	await _picture()
 	for strange in [null, 5, "", "AAAA", "A".repeat(50000)]:
 		ok("no heights in %s" % str(strange).left(6), w.symbols._relief_in({"relief": strange}).is_empty())
 	# A ring around a hill, a line that leaves the map, and a level that only just is there.

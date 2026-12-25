@@ -126,9 +126,11 @@ What a map looks like without building it, as plain data in the same words: `cod
 
 ### How the flat map looks
 
-Two looks, with a switch below the map (`game_look` in `symbols.gd`). **Defilade's map**, the first one, draws the land as the small maps in the game do: the ground of the season with height lines, dark roads, solid woods and rivers, hatched high ground, pale plots with dark houses, a triangle for each starting place. Everything is drawn anew from the entries and the survey, so it is sharp at every zoom and shows a change at once. The season comes from the first letter of the map's code. The height lines come from `relief`; without it, as on land made in the World Editor, the ground is plain. They are only the shading of the game's own map: nothing in a battle stands higher there. The other look is a drawing on paper, with a disc for every town.
+Three looks, chosen below the map (`land_look.gd`). **Defilade's map**, the first one, draws the land as the small maps in the game do: the ground of the season with height lines, dark roads, solid woods and rivers, hatched high ground, pale plots with dark houses, a triangle for each starting place. Everything is drawn anew from the entries and the survey, so it is sharp at every zoom and shows a change at once. The season comes from the first letter of the map's code. The height lines come from `relief`; without it, as on land made in the World Editor, the ground is plain. They are only the shading of the game's own map: nothing in a battle stands higher there. **Drawing** is a drawing on paper, with a disc for every town (`game_look` in `symbols.gd` tells the two apart).
 
-Only a town whose houses aren't known yet gets a disc in Defilade's look. Signs of works, buildings, groups and areas are the same in both.
+**Battlefield** shows the real one from above. Over the loaded battlefield it is live (docs/walk-view.md). Otherwise it is a picture, taken by `game/photo.gd` the first time a map is open in 3D, before our own works are built. `format/photos.gd` keeps it on the player's PC, in `user://scenario_box/maps/pictures`, with the same rules as the copies of maps. Without one the map stays as Defilade's. What the maker has drawn since then lies over the picture, and what is gone is covered with the colour of the ground (`_draw_picture` in `map_view.gd`). Works, buildings and craters are always signs there.
+
+Only a town whose houses aren't known yet gets a disc in Defilade's look. Signs of works, buildings, groups and areas are the same in all.
 
 ### Messages
 
@@ -140,7 +142,7 @@ From the map window to the game layer:
 | --- | --- | --- |
 | `survey` | `ask` (a number), `map` | Look at this map without building it. A newer `ask` replaces an older one |
 | `play` | `reader`, `scenario` | Start this battle. The window has checked it, and waits behind it (`step_aside`, `come_back` in `editor.gd`) |
-| `map_look` | `to` (`game` or `drawing`) | How the player wants the land drawn. `main.gd` keeps it in the settings |
+| `map_look` | `to` (`drawing`, `game` or `field`) | How the player wants the land drawn. `main.gd` keeps it in the settings |
 | `settings` | | Which settings a new map can have |
 | `roll` | `ask`, `settings`, perhaps `code` | Make a map from settings, or look for the one that a typed code really gives |
 

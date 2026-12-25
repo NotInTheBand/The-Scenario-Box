@@ -113,10 +113,10 @@ var view: Control
 var field_view: Control         # the same for the walk view, see _show_field
 var mode := "map"              # "map", "dry", "loading", "walking"
 var flat := false              # while walking: the flat map lies over the battlefield, seen from straight above
-var _with_ground := true       # and shows the battlefield, not a drawing of it
-var _ground_switch: Button
+var ground: Node               # land_look.gd: how the land looks
+var _look_before := ""         # over there it is the battlefield, whatever was chosen on the flat map
 var _above_switch: Button
-var _look_switch: Button
+var _look_choice: OptionButton
 var found := []
 
 var _root: Control
@@ -380,6 +380,9 @@ func _make_middle() -> Control:
 	view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	view.draw_over = _draw_over
 	view.gui_input.connect(_view_input)
+	view.left_out = desk.hidden
+	ground.view = view
+	ground.changed.connect(_show_look)
 	view.mouse_entered.connect(func() -> void: desk.pointer_inside = true)
 	view.mouse_exited.connect(func() -> void:
 		desk.pointer_inside = false
@@ -524,19 +527,13 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
-	_look_switch = _switch(_say("foot.look"), symbols.game_look, func(on: bool) -> void:
-		symbols.game_look = on
-		view.refresh()
-		_overview.refresh()
-		said.emit({"m": "map_look", "to": "game" if on else "drawing"}), _say("foot.look_tip"))
-	row.add_child(_look_switch)
-	_ground_switch = _switch(_say("foot.ground"), _with_ground, func(on: bool) -> void:
-		_with_ground = on
-		view.on_ground = flat and on
-		_look_switch.visible = not view.on_ground
-		view.refresh(), _say("foot.ground_tip"))
-	_ground_switch.visible = false
-	row.add_child(_ground_switch)
+	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
+	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.add_theme_font_size_override("font_size", 13)
+	_look_choice.tooltip_text = _say("foot.look_tip")
+	row.add_child(_look_choice)
+	add_child(ground)
+	ground.choose(ground.now)
 	_above_switch = _switch(_say("foot.above"), false, look_flat, _say("foot.above_tip"))
 	_above_switch.visible = false
 	row.add_child(_above_switch)
@@ -3047,6 +3044,7 @@ func _take_survey(survey: Dictionary) -> void:
 	view.half = desk.map_data.half_of(desk.edits.scenario.map, survey)
 	view.stale = false
 	desk.forget()
+	_ask_picture()
 	refresh_all()
 	if before <= 0.0 and view.half > 0.0:
 		view.fit(view.whole(), 24.0)
@@ -3285,11 +3283,9 @@ func _set_mode(now: String) -> void:
 	if now != "walking":
 		_leave_flat()
 	view.visible = mode in ["map", "dry"] or flat
-	view.on_ground = flat and _with_ground
 	_above_switch.visible = mode == "walking"
 	_above_switch.set_pressed_no_signal(flat)
-	_ground_switch.visible = flat
-	_look_switch.visible = not view.on_ground       # it changes nothing there
+	_look_choice.visible = not is_in_3d()
 	_fit.visible = view.visible
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3331,6 +3327,9 @@ func look_flat(on: bool) -> void:
 		view.zoom = clampf(view.get_viewport().get_visible_rect().size.y / maxf(shown.tall, 1.0) / view.get_global_transform_with_canvas().get_scale().y, view.LEAST_ZOOM, view.MOST_ZOOM)
 		view.go_to(shown.at)
 		flat = true
+		_look_before = ground.now
+		ground.live = true
+		ground.choose("field")
 		field_view.flat = view
 		said.emit({"m": "flat", "on": true})
 	else:
@@ -3341,10 +3340,36 @@ func look_flat(on: bool) -> void:
 	view.refresh()
 
 
+func _choose_look(to: String) -> void:
+	_look_before = to
+	ground.choose(to)
+	_ask_picture()
+	_overview.refresh()
+	said.emit({"m": "map_look", "to": to})
+	if to == "field" and not flat and not ground.has_picture():
+		toast(_say("foot.no_picture"), 9.0)
+
+
+func _ask_picture() -> void:
+	if desk.edits != null and mode != "walking":
+		ground.ask(_table(desk.edits.scenario.get("map")))
+
+
+func _show_look() -> void:
+	if view.on_ground and _toast_text.text == _say("foot.no_picture"):
+		_toast_left = 0.0
+	for i in ground.LOOKS.size():
+		if ground.LOOKS[i] == ground.now:
+			_look_choice.select(i)
+
+
 func _leave_flat() -> void:
-	flat = false
+	if flat:
+		flat = false
+		ground.live = false
+		ground.choose(_look_before)
+		_ask_picture()
 	field_view.flat = null
-	view.on_ground = false
 
 
 func in_field() -> bool:
@@ -3394,6 +3419,9 @@ func hear(message: Dictionary) -> void:
 				toast(_say("walk.later"))
 			elif message.get("state") == "refused":
 				_wait_check = CHECK_AFTER
+		"pictured":
+			ground.forget()
+			_ask_picture()
 		"left":
 			var was_flat := flat
 			_set_mode("map")

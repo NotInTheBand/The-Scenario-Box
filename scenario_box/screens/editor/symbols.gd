@@ -665,7 +665,7 @@ func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 				on.draw_circle(at, maxf(r * 0.16, 1.0), ink, true, -1, true)
 		"clearing":
 			if line.size() > 2 and not Geometry2D.triangulate_polygon(line).is_empty():
-				on.draw_colored_polygon(line, Color(PAPER, 0.75 * alpha))
+				on.draw_colored_polygon(line, Color(paper(), 0.75 * alpha))
 			var closed := line.duplicate()
 			closed.append(line[0])
 			_dashes(on, closed, Color(TREE.darkened(0.3), alpha), 1.6, 6.0, 4.0)

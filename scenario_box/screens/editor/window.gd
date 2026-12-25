@@ -2844,7 +2844,7 @@ func show_before(on: bool) -> void:
 	if not on or not find_survey.is_valid() or not view.visible:
 		return
 	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
-	for drawn in ["country", "buildings", "works", "changes"]:
+	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
 		of.erase(drawn)
 	if find_survey.call(of).is_empty():
 		toast(_say("before.none"))

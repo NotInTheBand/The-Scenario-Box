@@ -84,6 +84,7 @@ func _make() -> void:
 		if n == "starts" and not with_works:
 			continue                 # it would tell from where the enemy comes
 		_add("country." + n, land[n])
+	_add("props", of.get("props"))
 	_add("buildings", of.get("buildings"))
 	if with_works:
 		_add("works", of.get("works"))

@@ -391,6 +391,30 @@ func _several_of_another_kind() -> void:
 	desk.choose(["buildings.a", "props.d"])
 	await t._wait(0.3)
 	ok("things of two layers have no kind in common", not edits.scenario.map.props.d.kind == "house")
+	await _alike_and_in_line()
+
+
+func _alike_and_in_line() -> void:
+	edits.set_part(["map", "props"], {"a": {"kind": "tree", "at": [-40, 330]}, "b": {"kind": "car", "at": [-10, 338], "facing": 30}, "c": {"kind": "tree", "at": [-28, 326]},
+		"d": {"kind": "tree", "at": [20, 330]}, "e": {"kind": "tree", "at": [0, 336], "locked": true}})
+	await layer("props")
+	desk.choose(["props.c"])
+	t.key(KEY_A, true, true)
+	await t._wait(0.1)
+	var all: Array = desk.chosen.duplicate()
+	all.sort()
+	ok("all trees that aren't locked are chosen: %s" % [all], all == ["props.a", "props.c", "props.d"])
+	t.key(KEY_L)
+	await t._wait(0.1)
+	var trees: Dictionary = edits.scenario.map.props
+	ok("and stand on one line with even gaps: %s" % [trees.c.at], trees.a.at == [-40, 330] and trees.d.at == [20, 330] and trees.c.at == [-10, 330])
+	edits.undo()
+	ok("in one step", edits.scenario.map.props.c.at == [-28, 326])
+	desk.choose(["props.a", "props.c"])
+	var steps: int = edits._done.size()
+	t.key(KEY_L)
+	await t._wait(0.1)
+	ok("two alone have no line", edits._done.size() == steps)
 
 
 func _open_ground() -> void:

@@ -2576,7 +2576,11 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 					remove_chosen()
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
-			KEY_A: desk.choose_all()
+			KEY_A:
+				if event.shift_pressed and desk.can_choose_alike():
+					desk.choose_alike()
+				else:
+					desk.choose_all()
 			KEY_F:
 				show_panels(true)
 				_find.grab_focus()
@@ -2629,6 +2633,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			else:
 				hand.mirror_copy()
 		KEY_X: desk.swap_facing()
+		KEY_L: desk.line_up()
 		KEY_V: desk.take_tool("", "")
 		KEY_P:
 			if not link.on or not desk.pointer_inside:
@@ -2887,6 +2892,10 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			add.call("menu.swap", "X", desk.swap_facing, free)
 		if desk.chosen.size() > 1:
 			add.call("menu.group", "Ctrl+G", _group, free)
+		if desk.movable().size() > 2:
+			add.call("menu.line_up", "L", desk.line_up, free)
+		if desk.can_choose_alike():
+			add.call("menu.alike", "Ctrl+Shift+A", desk.choose_alike)
 		add.call("menu.piece", "", save_piece)
 		add.call("menu.remove", _say("key.delete"), desk.remove, free)
 	if link.on:

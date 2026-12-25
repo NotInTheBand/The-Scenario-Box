@@ -69,7 +69,8 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - Order at a start: changed buildings, new buildings, works with trenches first, craters. Ways and cover are worked out once, at the end.
 - In the editor only what changed is taken away and built again, once the hand has rested for a moment. What stands in or beside a changed trench is built again with it.
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
-- A building of the map that was brought down can't stand up again on the standing map. Undo then says `later`.
+- A building of the map that was brought down or taken away can't stand up again on the standing map. Undo then says `later`.
+- `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
 - Every value of an entry is checked here once more, although the checker has seen it.
 
 ## Not tried yet

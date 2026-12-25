@@ -140,6 +140,11 @@ func _press(event: InputEventMouseButton) -> void:
 	if event.shift_pressed or event.ctrl_pressed:
 		desk.choose_also(id)
 		return
+	if desk.houses.is_one(id) and not id in desk.chosen and not desk.has_houses_in_hand():
+		_house = id
+		doing = "band"
+		_band_before = []
+		return
 	if not id in desk.chosen:
 		# Double click reaches one thing inside a placed piece.
 		desk.choose([id] if event.double_click or event.alt_pressed else desk.edits.with_parts([id]))
@@ -154,11 +159,7 @@ func _press_with_tool(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
 	var layer: String = desk.tool.layer
 	if layer == "changes":
-		var house: Dictionary = desk.house_at(_from_map)
-		if house.is_empty():
-			desk.tell(desk.say("hint.no_house"))
-		else:
-			desk.change_house(house)
+		desk.change_house_at(_from_map)
 		return
 	match desk.tool_shape():
 		"line", "area":
@@ -232,6 +233,13 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 		doing = "move"
 		desk.edits.begin(desk.say("do.move_one" if desk.chosen.size() == 1 else "do.move", {"count": desk.chosen.size()}))
 		desk.own_chosen()
+		if desk.chosen.is_empty():
+			doing = ""
+			desk.edits.cancel()
+			return
+		if desk.now_called(_grabbed) != _grabbed:
+			_grabbed = desk.now_called(_grabbed)
+			_offset = desk.hold_of(_grabbed) - _from_map
 		desk.loosen_chosen()
 	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
 		doing = "point"
@@ -278,12 +286,17 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 
 
 var _free_hand := false
+## The house of the map under the button. While other things are in hand, only a click takes it, and a pull is a frame.
+var _house := ""
 
 
 func _release(event: InputEventMouseButton) -> void:
 	match doing:
 		"band":
 			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))
+			if _house != "" and _from.distance_to(event.position) <= HAND_HELD:
+				desk.choose([_house])
+			_house = ""
 			if _from.distance_to(event.position) > HAND_HELD:
 				if view.has_method("inside"):
 					var there: Array = view.inside(Rect2(_from, event.position - _from).abs())

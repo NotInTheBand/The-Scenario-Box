@@ -55,6 +55,7 @@ const VALUES := {
 
 var field                        # field.gd: the way to the game
 var map_data                     # format/map_data.gd
+var houses                       # houses.gd: takes the map's own away
 
 var _teams := {}                 # side -> team
 var _arena                       # the ground that `_built` belongs to
@@ -64,13 +65,16 @@ var _followed_yaw := 0.0
 var _game_was := {}              # what was switched in the game while we build
 
 
-func setup(field_, map_data_) -> void:
+func setup(field_, map_data_, houses_ = null) -> void:
 	field = field_
 	map_data = map_data_
+	houses = houses_
+	if houses != null:
+		houses.setup(field)
 
 
 func missing() -> Array:
-	return field.missing(NEEDS, VALUES, GAME_NEEDS)
+	return field.missing(NEEDS, VALUES, GAME_NEEDS) + (houses.missing() if houses != null else ["game/houses.gd"])
 
 
 func missing_for_looking() -> Array:
@@ -790,9 +794,20 @@ static func _is_in_way(box: Dictionary, r: Rect2) -> bool:
 
 func _ruin(b: Dictionary, entry: Dictionary) -> void:
 	var arena = field.game().arena
-	var house = arena.building_at(_in_3d(_at(entry)), 0.0)
+	var was: Dictionary = entry.was if entry.get("was") is Dictionary else {}
+	var yard: Rect2 = map_data.footprint(was.merged({"at": entry.at}, true))
+	var house = houses.find(_at(entry), yard)
 	if house == null:
+		if entry.get("gone") is bool and entry.gone:
+			return          # some yards have no house, and then there is nothing to take away
 		return _refuse(b, "There is no building here any more. Has the map changed?")
+	if entry.get("gone") is bool and entry.gone:
+		b.index = arena.buildings.find(house)
+		b.house = house
+		b.fell = true
+		houses.take(house, yard if not (entry.get("keep_yard") is bool and entry.keep_yard) else Rect2())
+		b.lift = func(_b): return false   # only a map that is built anew has it again
+		return
 	var damage := int(entry.get("damage", 100))
 	if damage <= 0:
 		return

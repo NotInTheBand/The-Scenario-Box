@@ -367,7 +367,7 @@ func _make_middle() -> Control:
 	view.symbols = symbols
 	view.map_data = desk.map_data
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things()
+	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things() + desk.chosen_houses()
 	desk.zoom_of = func() -> float: return hand.view.zoom
 	view.draw_arrows = _draw_arrows
 	view.names_of = _name_on_map

@@ -47,6 +47,7 @@ func run(part := "") -> void:
 	await _letterbox_troubles()
 	await _another_map()
 	await _names_apart()
+	await _houses_of_the_map()
 	if part == "":
 		await _second_half()
 
@@ -254,6 +255,60 @@ func _bend_and_turn() -> void:
 	await t.key(KEY_X)
 	ok("X faces it the other way", absf(absf(edits.entry("works.trench_1").facing - faced) - 180) < 1)
 	await t.key(KEY_Z, true)
+
+
+func _houses_of_the_map() -> void:
+	await escape(2)
+	await layer("works")
+	var first: Dictionary = desk.survey.houses[3]
+	var at := Vector2(first.at[0], first.at[1])
+	var before := JSON.stringify(edits.scenario)
+	await look(at.x, at.y, 3.0)
+	await t.click(on(at.x, at.y))
+	ok("a click takes a house of the map in any row, and leads to its row", desk.chosen.size() == 1 and desk.houses.is_one(desk.chosen[0]) and desk.layer == "buildings")
+	ok("and changes nothing yet", JSON.stringify(edits.scenario) == before)
+	await t.shot("8-house-chosen")
+	await t.key(KEY_DELETE)
+	var id: String = edits.ids("changes")[0] if not edits.ids("changes").is_empty() else ""
+	ok("Delete takes it away", id != "" and edits.entry(id).gone == true and edits.entry(id).was.size == first.size and desk.chosen.is_empty())
+	await t.shot("8-house-gone")
+	await t.click(on(at.x, at.y))
+	ok("the outline can be chosen", desk.chosen == [id])
+	await t.push("Put it back")
+	ok("and brings it back", edits.ids("changes").is_empty() and desk.houses.at(at) != "")
+	await t.drag([on(at.x, at.y), on(at.x + 40, at.y + 25)])
+	ok("a pull takes it elsewhere", edits.ids("changes").size() == 1 and edits.ids("buildings").size() == 1)
+	var made: Dictionary = edits.entry(edits.ids("buildings")[0])
+	ok("as it was", made.size[0] == first.size[0] and made.facing == first.facing and made.floors == first.floors and desk.map_data.point(made.at).distance_to(at + Vector2(40, 25)) < 8.0)
+	await t.shot("8-house-moved")
+	await t.key(KEY_Z, true)
+	ok("one undo brings all of it back", JSON.stringify(edits.scenario.map) == JSON.stringify(JSON.parse_string(before).map) or edits.ids("changes").is_empty() and edits.ids("buildings").is_empty())
+	await escape(2)
+	await layer("works")
+	await t.drag([on(at.x, at.y), on(at.x + 30, at.y + 20)])
+	ok("with trenches in hand a pull over houses is a frame and moves none", edits.ids("changes").is_empty() and desk.chosen.is_empty())
+	await layer("buildings")
+	desk.choose_in(Rect2(at - Vector2(60, 60), Vector2(120, 120)), [])
+	var many: int = desk.chosen.size()
+	ok("a frame takes a whole street", many > 2 and desk.chosen.all(desk.houses.is_one))
+	desk.set_fields({"damage": 100})
+	ok("damage ruins them where they are", edits.ids("changes").size() == many and edits.ids("buildings").is_empty() and desk.chosen.size() == many)
+	await t.key(KEY_Z, true)
+	desk.choose_in(Rect2(at - Vector2(60, 60), Vector2(120, 120)), [])
+	await t.key(KEY_DELETE)
+	ok("and Delete clears it", edits.ids("changes").size() == many and desk.houses.inside(Rect2(at - Vector2(60, 60), Vector2(120, 120))).is_empty())
+	await t.key(KEY_Z, true)
+	desk.choose([desk.houses.at(at)])
+	desk.turn(90)
+	ok("a house can be turned", edits.ids("buildings").size() == 1 and edits.entry(edits.ids("buildings")[0]).facing == posmod(int(first.facing) + 90, 360))
+	await t.key(KEY_Z, true)
+	desk.choose([desk.houses.at(at)])
+	var piece: Dictionary = desk.copy()
+	ok("and copied, while the first one stays", piece.get("buildings", {}).size() == 1 and edits.ids("changes").is_empty())
+	var yard := {"at": [0, 0], "size": [20, 34], "facing": 180, "kind": "house", "floors": 1, "yard": true}
+	var guess: Dictionary = desk.houses.as_own(yard)
+	ok("a house in a yard is smaller than the yard, and near the street", guess.size[0] <= 13.6 and guess.size[1] <= 11.5 and guess.at[1] > 5 and desk.map_data.footprint(yard).encloses(desk.map_data.footprint(guess)))
+	await escape(2)
 
 
 func _buildings_and_craters() -> void:
@@ -995,7 +1050,7 @@ func _lost_land() -> void:
 	desk.choose([wood, "works.trench_1"])
 	var piece: Dictionary = desk.copy()
 	ok("land from the code and what was drawn are copied together", piece.get("works", {}).size() == 1 and piece.get("country", {}).get("woods", {}).size() == 1)
-	desk.change_house(desk.survey.houses[0])
+	desk.change_house_at(desk.map_data.point(desk.survey.houses[0].at))
 	var ruin: String = desk.chosen[0]
 	var at: Array = edits.entry(ruin).at.duplicate()
 	desk.nudge(Vector2(30, 0))

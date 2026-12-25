@@ -727,6 +727,13 @@ func test_against_the_land_that_is_there() -> void:
 	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100}, "d": {"at": [321, 20], "damage": 0}}, "already changes", v)
 	finds(func(s): s.map["changes"] = {"c": {"at": [100, 100], "damage": 100}}, "you added yourself")
 	fine(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}, v, "a good change")
+	fine(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": true, "keep_yard": true, "was": {"kind": "house", "size": [10, 8]}}}, v, "a house taken away")
+	fine(func(s):
+		s.map["changes"] = {"c": {"at": [320, 20], "gone": true}}
+		s.map.buildings.farmhouse.at = [322, 22], v, "and another on its ground")
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20]}}, "needs \"damage\" or \"gone\"", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": "yes"}}, "true or false", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": true, "damage": 100}}, "does nothing", v)
 	finds(func(s): s.map["land"] = "0123", "looks different", v)
 
 

@@ -192,6 +192,13 @@ func _view() -> void:
 	ok("land that changes is built again", await until(func() -> bool: return land.scenery.get_instance_id() != before) and land._parts.size() == 4)
 	edits.undo()
 	await wait(0.5)
+	# Two houses, as if this map had been seen in the game.
+	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
+	land.scenery.without([])
+	edits.add("changes", {"at": [11, 9], "gone": true})
+	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
+	edits.undo()
+	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
 	var people: int = land._people.get_instance_id()
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))

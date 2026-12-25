@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Walled farm",
+  "about": "A farmhouse and a barn around a yard, with a wall, hay and an orchard",
+  "buildings": {
+    "farm": {"kind": "farm", "at": [-9, -9], "size": [11, 9.5], "facing": 180, "floors": 1, "seed": 41},
+    "barn": {"kind": "barn", "at": [10, -9], "size": [12, 7.5], "facing": 180, "floors": 1, "seed": 12},
+    "shed": {"kind": "barn", "at": [14, 8], "size": [11, 7], "facing": 270, "floors": 1, "seed": 77}
+  },
+  "props": {
+    "wall_west": {"kind": "stone_wall", "points": [[-3, 19], [-21, 19], [-21, -18], [21.5, -18]], "tall": 1.1},
+    "wall_east": {"kind": "stone_wall", "points": [[21.5, -18], [21.5, 19], [3, 19]], "tall": 1.1},
+    "hay_1": {"kind": "bale", "at": [3, -1], "seed": 1},
+    "hay_2": {"kind": "bale", "at": [5, -1.4], "seed": 2},
+    "hay_3": {"kind": "bale", "at": [4.1, 1], "seed": 3},
+    "crates": {"kind": "crates", "at": [-14, 0], "seed": 4},
+    "truck": {"kind": "truck", "at": [-6, 10], "facing": 0, "seed": 6},
+    "tree_1": {"kind": "tree", "at": [-16, 8], "tall": 6, "seed": 1},
+    "tree_2": {"kind": "tree", "at": [-16, 14], "tall": 5.5, "seed": 2},
+    "tree_3": {"kind": "tree", "at": [-11, 14.5], "tall": 6.5, "seed": 3},
+    "tree_4": {"kind": "tree", "at": [16, 16], "tall": 9, "seed": 4}
+  }
+}

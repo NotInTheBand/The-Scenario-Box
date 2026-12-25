@@ -38,6 +38,12 @@ func keep(map: Dictionary, picture: Image) -> void:
 			if good:
 				DirAccess.rename_absolute(path + ".part", path))
 	_make_room(path.get_file())
+	# A job that nobody asks about keeps its script, and the game crashes over that as it closes.
+	while _busy.has(name):
+		await Engine.get_main_loop().process_frame
+		if _busy.has(name) and WorkerThreadPool.is_task_completed(_busy[name]):
+			WorkerThreadPool.wait_for_task_completion(_busy[name])
+			_busy.erase(name)
 
 
 ## Waits for what is still being written.

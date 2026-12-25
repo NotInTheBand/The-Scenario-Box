@@ -113,6 +113,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var houses_script = load_part.call("game/houses.gd")
+	var props_script = load_part.call("game/props.gd")
 	var types_script = load_part.call("game/types.gd")
 	var data_script = load_part.call("format/map_data.gd")
 	var maps_script = load_part.call("game/maps.gd")
@@ -122,7 +123,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var reins_script = load_part.call("game/reins.gd")
 	var saves_script = load_part.call("format/saves.gd")
 	var keys_script = load_part.call("game/aside.gd")
-	if not [keys_script, field_script, war_script, land_script, houses_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
+	if not [keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
 		return false
 	_keys = keys_script.new()
 	saves = saves_script.new()
@@ -146,7 +147,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var map_data = data_script.new()
 	map_data.setup(words_list)
 	land = land_script.new()
-	land.setup(field, map_data, houses_script.new())
+	land.setup(field, map_data, houses_script.new(), props_script.new())
 	reins = reins_script.new()
 	reins.setup(field)
 	types = types_script.new()

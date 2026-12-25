@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "name": "Hay field",
+  "about": "Rolled hay on a mown field, the only cover there",
+  "props": {
+    "hay_1": {"kind": "bale", "at": [-34, -20], "seed": 1},
+    "hay_2": {"kind": "bale", "at": [-21, -24], "seed": 2},
+    "hay_3": {"kind": "bale", "at": [-7, -19], "seed": 3},
+    "hay_4": {"kind": "bale", "at": [8, -23], "seed": 4},
+    "hay_5": {"kind": "bale", "at": [23, -20], "seed": 5},
+    "hay_6": {"kind": "bale", "at": [36, -22], "seed": 6},
+    "hay_7": {"kind": "bale", "at": [-37, 0], "seed": 7},
+    "hay_8": {"kind": "bale", "at": [-24, -3], "seed": 8},
+    "hay_9": {"kind": "bale", "at": [-10, 2], "seed": 9},
+    "hay_10": {"kind": "bale", "at": [5, -1], "seed": 10},
+    "hay_11": {"kind": "bale", "at": [19, 3], "seed": 11},
+    "hay_12": {"kind": "bale", "at": [33, 0], "seed": 12},
+    "hay_13": {"kind": "bale", "at": [-32, 20], "seed": 13},
+    "hay_14": {"kind": "bale", "at": [-18, 18], "seed": 14},
+    "hay_15": {"kind": "bale", "at": [-4, 22], "seed": 15},
+    "hay_16": {"kind": "bale", "at": [11, 19], "seed": 16},
+    "hay_17": {"kind": "bale", "at": [25, 21], "seed": 17},
+    "hay_18": {"kind": "bale", "at": [38, 18], "seed": 18}
+  }
+}

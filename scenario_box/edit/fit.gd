@@ -11,7 +11,7 @@ const EDGE := 25.0                # so far from the edge of the map at least
 const TURNS := 16
 const MOST_ANCHORS := 30
 const MOST_TRIED := 6             # so many good places are looked at closely
-const LAYERS := ["places", "groups", "works", "buildings", "craters"]
+const LAYERS := ["places", "groups", "works", "buildings", "props", "craters"]
 const DETOUR := 1.7               # a way by road may be so much longer than the straight one
 const NUDGE := 90.0
 const FAR := 9999.0
@@ -341,7 +341,7 @@ func _put(all: Array, land: Dictionary, middle: Vector2, how: Array) -> Dictiona
 				out.missed.append(thing[0])
 				to = from.clamp(Vector2.ONE * (EDGE - _half), Vector2.ONE * (_half - EDGE))
 			e["at"] = map_data.to_data(to)
-		elif thing[1] in ["works", "buildings", "craters"] and not Array(map_data.points_of(thing[1], e)).all(_is_inside.bind(0.0)):
+		elif thing[1] in ["works", "buildings", "props", "craters"] and not Array(map_data.points_of(thing[1], e)).all(_is_inside.bind(0.0)):
 			out.missed.append(thing[0])
 		out.entries[thing[0]] = map_data.rounded(e)
 	return out

@@ -57,21 +57,27 @@ The map looks as Defilade's own maps do: thin grey lines are its height lines, h
 **Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
 ## Changing the map
-<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.hills, country.starts, walk -->
+<!-- here: works, buildings, changes, props, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.hills, country.starts, walk -->
 
 You don't have to change the map at all. Most good missions use it as it is.
 
-The upper rows on the left are things you put on the land: trenches, wire, mines, buildings and craters. The lower rows are the land itself: towns, roads, rivers, woods, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, woods, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside roads, houses, water and trenches the ground stays flat by itself.
 - High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
+- Close up, a small map of everything comes into the corner. Click or pull on it to go somewhere else.
+- Hold O to see the land as it was before your changes.
 - N measures how far it is, on the map and in 3D. Click along the way for the length of all of it. A right click has "Measure from here", too.
 - The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
+- A building that is chosen has a white dot on each side: pull it to make the building larger. A crater or an area has one. A house that you place looks at the road beside it.
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
-- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
+- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it. "Half" and "A few" leave the others standing, as after a battle, and "With craters" adds the shell holes around them. Craters can be strewn over a field, too. "With roads" lays a road along the houses and leads it to the nearest one, so that a new village can be reached.
+- "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
+- Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
+- Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
 - Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.

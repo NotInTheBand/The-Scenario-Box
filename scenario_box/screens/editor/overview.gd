@@ -1,17 +1,20 @@
 extends Control
-## The whole map, small, in a corner of the 3D view: where everything is, where the camera is, and a click or pull flies there.
+## The whole map, small, in a corner of the 3D view and of the flat map when that is close: where everything is, what is
+## in the picture, and a click or pull goes there.
 ## Knows nothing of the game and changes nothing. Whoever makes it says what is on the map and where the camera looks.
 
 signal go(at: Vector2)
+signal closed
 
 const EDGE := 3.0
 const LOOK_AGAIN := 0.1          # seconds between two looks at where the camera is
+const CROSS := 18.0              # pixels
 const NARROW := 0.5              # half as wide as far: about what the camera sees
 
 var look: RefCounted
 var symbols: RefCounted
 var map: Control                 # map_view.gd
-## Gives {"at": [x, z] in the middle of the picture, "from": [x, z] of the camera}, or {}.
+## Gives {"at": [x, z] in the middle of the picture, "from": [x, z] of the camera}, {"seen": the part that the flat map shows}, or {}.
 var where: Callable
 
 var _there := {}
@@ -66,6 +69,17 @@ func _process(seconds: float) -> void:
 
 
 func _draw_camera(on: Control) -> void:
+	if _there.get("seen") is Rect2:
+		var part: Rect2 = map.area_on_screen(_there.seen).intersection(Rect2(Vector2.ZERO, on.size)).grow(-1.0)
+		on.draw_rect(part, Color(look.ACCENT, 0.16))
+		on.draw_rect(part, symbols.INK, false, 1.5)
+		var cross := _cross()
+		cross.position -= map.position
+		on.draw_rect(cross, look.GLASS)
+		cross = cross.grow(-5.0)
+		on.draw_line(cross.position, cross.end, look.INK, 1.5, true)
+		on.draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), look.INK, 1.5, true)
+		return
 	if not _there.get("at") is Array or not _there.get("from") is Array:
 		return
 	var to: Transform2D = map.put()
@@ -79,8 +93,17 @@ func _draw_camera(on: Control) -> void:
 	on.draw_circle(from, 2.5, look.ACCENT, true, -1.0, true)
 
 
+# In 3D a switch below the picture hides it. The flat map's row has no room for one.
+func _cross() -> Rect2:
+	return Rect2(size.x - EDGE - CROSS, EDGE, CROSS, CROSS)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and _there.has("seen") and _cross().has_point(event.position):
+			accept_event()
+			closed.emit()
+			return
 		_pulling = event.pressed
 	if _pulling and event is InputEventMouse:
 		go.emit(map.to_map(event.position - map.position).clamp(map.whole().position, map.whole().end))

@@ -16,7 +16,7 @@ State: December 24, 2026. **Not ready.** The first long run in the real game was
   - [ ] "Play it" in the editor didn't get as far as a battle.
   - [ ] Riflemen didn't storm, and nobody manned a machine gun.
   - [ ] "Start over" keeps the ground as the battle left it: craters stay, and what was destroyed stays destroyed. The bar in the pause now says so and offers a fresh map. Not seen in the real game yet.
-- [ ] In the editor and in a battle: houses of the map moved, taken away and in ruins, new trees, walls, cars and hay, and trees cleared. Men find ways around them and take cover there, and a joined player sees the same. Tried outside the game only.
+- [ ] In the editor and in a battle: houses of the map moved, taken away and in ruins, new trees, walls, cars and hay, and trees cleared. Men find ways around them and take cover there, and a joined player sees the same. A first run in the real game's 3D view (December 25) went well for trees, walls, pieces and streets. Not seen yet: a house taken away together with its windows and doors (they stayed in the air, mended), a house coming back on undo, buildings coming down, battles, joined players.
 - [ ] A normal battle, the player's saves and their saved war are the same after a scenario as before it.
 - [x] The speed is measured in a battle of 400 men: on December 24 the whole mod took 0.07 to 0.12 ms a tick on average on one player's PC, in two battles of 90 seconds. 99 of 100 ticks took less than 0.72 ms, the slowest one 53 ms, and nobody knows yet why. The aim is 0.1 ms.
 - [ ] The mark of that version of Defilade is in `TRIED` in `care/health.gd` ([after an update](after-an-update.md)).

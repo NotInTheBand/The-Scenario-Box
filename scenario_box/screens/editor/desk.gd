@@ -18,7 +18,7 @@ const SIGN_IN_AREA := 70.0         # pixels: an area smaller than this lies unde
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
-const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads",
+const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.fields", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads",
 	"craters", "changes", "props", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 
@@ -29,6 +29,9 @@ var pieces: RefCounted
 ## The houses the map has by itself: map_houses.gd.
 var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
+var rolling: RefCounted          # edit/rolling.gd: hills all over the map
+var detour: RefCounted           # edit/detour.gd: roads around a lake
+var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false}
 ## The same for trees, cars and other things that stand on a spot.
@@ -137,8 +140,8 @@ static func is_land(which: String) -> bool:
 
 ## Is this layer of the land drawn by hand? Otherwise it comes from the map's code.
 func is_drawn(which: String) -> bool:
-	if not is_land(which) or which == "country.hills":
-		return true         # no code makes hills
+	if not is_land(which) or which in map_data.ONLY_DRAWN:
+		return true
 	var country = edits.scenario.get("map", {}).get("country")
 	return country is Dictionary and country.get(which.substr(LAND.length())) is Dictionary
 
@@ -387,6 +390,8 @@ func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 	if thing[1] == "country.hills":
 		# By its middle, so that the ground between hills stays free for a frame.
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= maxf(map_data.width_of(thing[1], thing[2]) * 0.35, room)
+	if thing[1] == "country.lakes":
+		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= map_data.width_of(thing[1], thing[2]) * 0.5
 	return map_data.is_hit(thing[1], thing[2], p, room)
 
 
@@ -467,6 +472,25 @@ func choose_all() -> void:
 	choose(ids(layer).filter(func(id: String) -> bool: return not is_locked(id)) if not hidden.has(layer) else [])
 
 
+## Everything of the same kinds as what is chosen, in its layers: all the trees, all the wrecks. Houses that the map has by
+## itself stay out, there are hundreds.
+func choose_alike() -> void:
+	var like := {}
+	for id in chosen:
+		like[_kind_mark(id)] = true
+	choose(things().map(func(t: Array) -> String: return t[0]).filter(func(id: String) -> bool:
+		return id in chosen or like.has(_kind_mark(id)) and not is_locked(id)))
+
+
+func can_choose_alike() -> bool:
+	return work == "map" and not chosen.is_empty() and not chosen.any(houses.is_one)
+
+
+func _kind_mark(id: String) -> String:
+	var e: Dictionary = entry(id)
+	return "%s %s %s" % [layer_of(id), e.get("kind", ""), e.get("gone") == true]
+
+
 func bounds_of_chosen() -> Rect2:
 	var out := Rect2()
 	for id in chosen:
@@ -494,8 +518,15 @@ func can_turn() -> bool:
 
 ## What the brush makes of one of its settings. `by` in steps, such as 1 or -1.
 func turn_brush(f: String, by: int) -> void:
-	var about: Dictionary = map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {})
+	var about: Dictionary = map_data.fields_of(tool.layer, {"kind": tool.kind}).get(f, {})
+	if about.is_empty():
+		return
 	set_brush(f, clampf(brush_value(f) + by * float(about.get("step", 1)), about.get("least", 0), about.get("most", 100)))
+
+
+## Whether the tool in hand is a brush.
+func paints() -> bool:
+	return tool.layer in map_data.BRUSHED
 
 
 func set_brush(f: String, to: float) -> void:
@@ -505,8 +536,9 @@ func set_brush(f: String, to: float) -> void:
 	brush_changed.emit()
 
 
-func brush_value(f: String) -> float:
-	return float(brush.get(tool.kind, {}).get(f, map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {}).get("usual", 0)))
+func brush_value(f: String, layer_ := "", kind := "") -> float:
+	kind = tool.kind if kind == "" else kind
+	return float(brush.get(kind, {}).get(f, map_data.fields_of(tool.layer if layer_ == "" else layer_, {"kind": kind}).get(f, {}).get("usual", 0)))
 
 
 # --- Layers and tools ----------------------------------------------------------------------------
@@ -571,7 +603,12 @@ func kind_name(which: String, kind: String) -> String:
 		return mission.unit_name(kind)
 	if is_mission(which) or mission.ONES.has(which):
 		return say("one." + mission.ONES.get(which, which.trim_suffix("s")))
-	return str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which)))
+	return called("kind." + (kind if kind != "" and map_data.kinds(which).has(kind) else which), str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which))))
+
+
+## A name out of the list of words, in the maker's language if somebody has translated it.
+func called(key: String, otherwise: String) -> String:
+	return say(key) if look.words.has("map." + key) else otherwise
 
 
 ## The name of a thing for people: its own, or its kind and number.
@@ -636,7 +673,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	match tool_shape():
 		"line": made["points"] = points
 		"area": made["outline"] = points
-	if tool.layer == "country.hills":
+	if tool.layer in map_data.BRUSHED:
 		made.merge(brush.get(tool.kind, {}), true)
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
@@ -787,6 +824,68 @@ func add_many(line: PackedVector2Array) -> void:
 		tell(say("hint.added" + words, {"count": made.size()}))
 
 
+var _rolled := {}                # the hills of the last roll: id -> as they were made
+
+
+## Hills all over the map, as wide and high as the brush says. Those of the roll before go, if the maker hasn't touched them.
+func roll_hills() -> void:
+	var which := "country.hills"
+	if is_locked(which) or not own(which):
+		return
+	var before: Array = _rolled.keys().filter(func(id: String) -> bool: return entry(id) == _rolled[id])
+	var map: Dictionary = edits.scenario.map.duplicate() if edits.scenario.get("map") is Dictionary else {}
+	map["country"] = map.country.duplicate() if map.get("country") is Dictionary else {}
+	map.country["hills"] = map.country.hills.duplicate() if map.country.get("hills") is Dictionary else {}
+	for id in before:
+		map.country.hills.erase(id.get_slice(".", 2))
+	var most: int = int(map_data.limits.get("hills", 60)) - map.country.hills.size()
+	var all: Array = rolling.roll(map, survey, {"seed": randi_range(1, 999999), "amount": roll_amount, "most": most,
+		"width": brush_value("width", which, "hill"), "height": brush_value("height", which, "hill"), "top": brush_value("top", which, "hill")})
+	if all.is_empty():
+		tell(say("hint.no_hills"))
+		return
+	edits.begin(say("do.roll_hills", {"count": all.size()}))
+	if not before.is_empty():
+		edits.remove(before)
+	_rolled = {}
+	for hill in all:
+		var id: String = edits.add(which, hill)
+		if id == "":
+			tell(edits.why)
+			break
+		_rolled[id] = entry(id).duplicate(true)
+	edits.finish()
+	tell(say("hint.rolled", {"count": _rolled.size()}))
+
+
+## The roads that run into this lake, and how they would lead around it: road -> points.
+func roads_around(id: String) -> Dictionary:
+	var lake: Variant = entry(id)
+	if is_locked("country.roads") or not lake is Dictionary:
+		return {}
+	var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
+	var land: Dictionary = map_data.land(map, survey)
+	var free := {}
+	for n in land.roads:
+		if not is_locked("country.roads." + str(n)):
+			free[n] = land.roads[n]
+	return detour.around(lake, free, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
+
+
+func lead_around(id: String) -> void:
+	edits.begin(say("do.lead_around"))
+	if own("country.roads"):
+		var ways := roads_around(id)
+		for n in ways:
+			var road := "country.roads." + str(n)
+			if ways[n].size() < 2:
+				edits.remove([road])
+			else:
+				edits.change(road, {"points": Array(ways[n]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+		tell(say("hint.led_around", {"count": ways.size()}))
+	edits.finish()
+
+
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.
 func change_houses_in(area: Rect2) -> void:
 	var some := houses_in(area, {"half": 0.5, "few": 0.2}.get(to_share, 1.0))
@@ -865,7 +964,14 @@ func add_with_tool(at: Vector2) -> String:
 		return _add_to_mission(entry_with_tool(PackedVector2Array([at])))
 	if not own(tool.layer):
 		return ""
-	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
+	var made := entry_with_tool(PackedVector2Array([at]))
+	if tool.layer == "country.fords":
+		var ford: Dictionary = symbols.ford_of(made)
+		if ford.is_empty():
+			tell(say("hint.ford_river"))
+			return ""
+		made["at"] = [snappedf(ford.at.x, 0.1), snappedf(ford.at.y, 0.1)]
+	return edits.add(tool.layer, made)
 
 
 # A group is called after its unit, with a number from the second one on.
@@ -959,9 +1065,9 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
 
 
-## Pulls the width or the height of a hill to what fits its limits.
+## Pulls the width or the height of what a brush drew to what fits its limits.
 func shape_hill(id: String, f: String, to: float) -> void:
-	var about: Dictionary = map_data.fields_of("country.hills", entry(id)).get(f, {})
+	var about: Dictionary = map_data.fields_of(layer_of(id), entry(id)).get(f, {})
 	var now := clampf(snappedf(to, float(about.get("step", 1))), about.get("least", 1), about.get("most", 100))
 	if not is_equal_approx(now, float(entry(id).get(f, 0))):
 		edits.change(id, {f: now})
@@ -1269,6 +1375,40 @@ func _do_moving(text: String, how: Callable) -> void:
 	do(text, func(_all: Array) -> void: how.call(movable()))
 
 
+func can_line_up() -> bool:
+	return work == "map" and movable().size() > 2 and not chosen_locked()
+
+
+## Puts everything chosen on one straight line with even gaps, from the first to the last. The two that lie furthest apart
+## stay where they are.
+func line_up() -> void:
+	if not can_line_up():
+		return
+	_do_moving(say("do.line_up", {"count": movable().size()}), func(all: Array) -> void:
+		var at := {}
+		for id in all:
+			at[id] = map_data.middle_of(layer_of(id), entry(id))
+		# The one furthest from any of them, then the one furthest from that: good enough for the two ends.
+		var first: String = _furthest(at, at[all[0]])
+		var last: String = _furthest(at, at[first])
+		var way: Vector2 = at[last] - at[first]
+		if way.length() < 1.0:
+			return
+		all.sort_custom(func(a: String, b: String) -> bool: return at[a].dot(way) < at[b].dot(way))
+		all.erase(first)
+		all.erase(last)
+		for i in all.size():
+			edits.move([all[i]], at[first] + way * (i + 1.0) / (all.size() + 1.0) - at[all[i]]))
+
+
+static func _furthest(at: Dictionary, from: Vector2) -> String:
+	var best := ""
+	for id: String in at:
+		if best == "" or at[id].distance_squared_to(from) > at[best].distance_squared_to(from):
+			best = id
+	return best
+
+
 func nudge(by: Vector2) -> void:
 	_do_moving(say("do.move", {"count": movable().size()}), func(all: Array) -> void:
 		loosen_chosen()
@@ -1410,7 +1550,10 @@ func sides_for_piece() -> Dictionary:
 
 
 func lay_out(piece: Dictionary, degrees: int, mirrored: bool) -> RefCounted:
-	var other = make_edits.call({"map": {}, "sides": edits.scenario.get("sides", {}).duplicate(true)})
+	var country := {}                # land of its own, or none could be added
+	for part in piece.get("country", {}) if piece.get("country") is Dictionary else {}:
+		country[part] = {}
+	var other = make_edits.call({"map": {"country": country}, "sides": edits.scenario.get("sides", {}).duplicate(true)})
 	other.place(piece, Vector2.ZERO, degrees, mirrored, sides_for_piece())
 	return other
 

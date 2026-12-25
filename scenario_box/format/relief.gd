@@ -3,14 +3,18 @@ extends RefCounted
 ## this one file, so that a hill has the same shape everywhere. Knows no window and no game.
 ##
 ## A hill is a line with a width and a height: highest along the line, down to nothing at its edge. Hills that
-## overlap add up. A hollow takes away again, and stops at the plain. Towns, houses, water, starting places and
-## roads stay on the plain: the land comes down to them, never steeper than STEEPEST.
+## overlap add up. A hollow takes away again, and stops at the plain. Towns, houses, water and starting
+## places stay on the plain: the land comes down to them, never steeper than STEEPEST. Roads lead over hills: they are
+## level from side to side, and cut in where it would be too steep for them.
 
 const CELL := 4.0               # metres between two heights that are kept
 const STEEPEST := 0.5           # metres up for each metre forward: about 27 degrees. Men and vehicles manage that
+const ROAD_STEEPEST := 0.2      # the same along a road: about 11 degrees
+const ROAD_HALF := 6.0          # metres from the middle of a road that lie level
+const BRIDGE := 45.0            # metres around the middle of a bridge that stay flat, for its ways up
 const HIGHEST := 30.0
 const LEAST := 0.1              # lower than this counts as the plain
-const AROUND := {"river": 10.0, "house": 10.0, "street": 5.0, "road": 4.0, "start": 50.0, "work": 9.0}      # metres kept flat beside them
+const AROUND := {"river": 10.0, "house": 10.0, "street": 5.0, "start": 50.0, "work": 9.0}      # metres kept flat beside them
 const NONE := 1.0e6
 const GONE := 3.0               # a house of the map this close to the place of one that was taken away is that one
 const PATIENCE := 4000000       # so many spots are worked out for hills and for what stays flat together. A stranger's file may not stop the game
@@ -71,6 +75,14 @@ func make(land: Dictionary, survey := {}, half := 1118.0, own := {}) -> bool:
 		heights[i] = minf(heights[i], HIGHEST)
 	for i in flat:
 		heights[i] = 0.0
+	_lay_down(heights, STEEPEST * CELL)
+	# Twice, because where two roads meet the second one may have made the first one's end lower.
+	for i in 2:
+		if not _roads_over(land):
+			left_out = hills.size()
+			width = 0
+			heights = PackedFloat32Array()
+			return false
 	_lay_down(heights, STEEPEST * CELL)
 	_soften(flat)
 	for i in heights.size():
@@ -237,11 +249,21 @@ func _add(h: Dictionary) -> bool:
 ## The spots that have to stay on the plain.
 func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	for layer in ["rivers", "roads"]:
-		for e in land.get(layer, {}).values() if land.get(layer) is Dictionary else []:
-			if e is Dictionary:
-				var wide: float = clampf(e.width, 0.0, 60.0) * 0.5 + AROUND.river if layer == "rivers" and _is_number(e.get("width")) else (20.0 if layer == "rivers" else 3.5 + AROUND.road)
-				_near_line(_points(e.get("points")), wide, out)
+	for e in land.get("lakes", {}).values() if land.get("lakes") is Dictionary else []:
+		if e is Dictionary:
+			_near_line(_points(e.get("points")), (clampf(e.width, 0.0, 300.0) if _is_number(e.get("width")) else 100.0) * 0.5 + AROUND.river, out)
+	var water := []
+	for e in land.get("rivers", {}).values() if land.get("rivers") is Dictionary else []:
+		if e is Dictionary:
+			var line := _points(e.get("points"))
+			_near_line(line, clampf(maxf(e.width, e.mouth if _is_number(e.get("mouth")) else 0.0), 0.0, 60.0) * 0.5 + AROUND.river if _is_number(e.get("width")) else 20.0, out)
+			water.append(line)
+	for e in land.get("roads", {}).values() if land.get("roads") is Dictionary and not water.is_empty() else []:
+		if e is Dictionary:
+			_bridges(_points(e.get("points")), water, out)
+	for e in survey.get("bridges", []) if survey.get("bridges") is Array else []:
+		if e is Dictionary:
+			_near_line(_points([e.get("at")]), BRIDGE, out)
 	for s in survey.get("streets", []) if survey.get("streets") is Array else []:
 		if s is Dictionary:
 			_near_line(_points(s.get("points")), (clampf(s.width, 0.0, 40.0) * 0.5 if _is_number(s.get("width")) else 3.0) + AROUND.street, out)
@@ -281,6 +303,67 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 			if k == 0 or x == 0 or k == depth - 1 or x == width - 1 or maxf(p.x, p.y) > half - CELL * 2.0:
 				out.append(k * width + x)
 	return out
+
+
+# Where a road crosses a river, there is going to be a bridge.
+func _bridges(road: PackedVector2Array, water: Array, out: PackedInt32Array) -> void:
+	for i in range(1, road.size()):
+		for line: PackedVector2Array in water:
+			_spent += line.size()
+			if _spent > PATIENCE:
+				return
+			for k in range(1, line.size()):
+				var at = Geometry2D.segment_intersects_segment(road[i - 1], road[i], line[k - 1], line[k])
+				if at != null:
+					_near_line(PackedVector2Array([at]), BRIDGE, out)
+
+
+## Lays the roads on the hills: as high as the lowest spot from one side to the other, and never up or down too steeply.
+## The land only gets lower by this. False if the patience ran out.
+func _roads_over(land: Dictionary) -> bool:
+	for e in land.get("roads", {}).values() if land.get("roads") is Dictionary else []:
+		var line := _points(e.get("points")) if e is Dictionary else PackedVector2Array()
+		var spots := PackedVector2Array()
+		var high := PackedFloat32Array()
+		for i in range(1, line.size()):
+			var n := maxi(1, ceili(line[i - 1].distance_to(line[i]) / CELL))
+			_spent += n * 4
+			if _spent > PATIENCE:
+				return false
+			var side := (line[i] - line[i - 1]).orthogonal().normalized() * ROAD_HALF
+			for k in range(0 if i == 1 else 1, n + 1):
+				var p := line[i - 1].lerp(line[i], float(k) / n)
+				spots.append(p)
+				high.append(minf(at(p), minf(minf(at(p + side), at(p - side)), minf(at(p + side * 0.5), at(p - side * 0.5)))))
+		for i in range(1, spots.size()):
+			high[i] = minf(high[i], high[i - 1] + spots[i].distance_to(spots[i - 1]) * ROAD_STEEPEST)
+		for i in range(spots.size() - 2, -1, -1):
+			high[i] = minf(high[i], high[i + 1] + spots[i].distance_to(spots[i + 1]) * ROAD_STEEPEST)
+		for i in range(1, spots.size()):
+			if at(spots[i]) <= 0.0 and at(spots[i - 1]) <= 0.0:
+				continue
+			if not _level(spots[i - 1], spots[i], high[i - 1], high[i]):
+				return false
+	return true
+
+
+func _level(a: Vector2, b: Vector2, from_high: float, to_high: float) -> bool:
+	var room := ROAD_HALF + CELL * 0.5
+	var way := b - a
+	var long := maxf(way.length_squared(), 0.0001)
+	var rows := _rows(a, b, room)
+	for k in range(rows.x, rows.y + 1):
+		var across := _across(a, b, room, k)
+		if _spent > PATIENCE:
+			return false
+		for x in range(across.x, across.y + 1):
+			var p := from + Vector2(x, k) * CELL
+			var t := (p - a).dot(way) / long
+			# Beyond its ends the next piece knows better.
+			if t >= -0.5 and t <= 1.5 and p.distance_squared_to(a + way * clampf(t, 0.0, 1.0)) <= room * room:
+				var i := k * width + x
+				heights[i] = minf(heights[i], maxf(lerpf(from_high, to_high, clampf(t, 0.0, 1.0)), 0.0))
+	return true
 
 
 static func _is_gone(gone: Dictionary, at: Vector2) -> bool:

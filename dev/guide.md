@@ -507,6 +507,7 @@ These go into the list `then`:
 - `{ "at": "2:20", "shoot_at": "guards" }`.
 <!-- /with -->
 - `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
+- `{ "at": "3:40", "ruin": "depot" }` brings down the buildings in a place. The dry run knows no buildings, so every place counts as having one.
 - `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
 <!-- with: wounded -->
 - `{ "at": "3:00", "wound": "imre" }`.

@@ -213,25 +213,40 @@ func _view() -> void:
 	ok("a trench drawn there is built", await until(func() -> bool: return land._parts.has(id)))
 	edits.undo()
 	ok("and undo takes it away", await until(func() -> bool: return not land._parts.has(id)))
+	var trees: Array = land.scenery._trees
+	var tree: Vector2 = trees[trees.size() / 2][2]
+	var stands := func() -> bool: return trees[trees.size() / 2][0].get_instance_transform(trees[trees.size() / 2][1]).basis.get_scale().x > 0.1
+	ok("a tree stands in a wood", stands.call())
+	edits.add("props", {"kind": "clearing", "outline": [[tree.x - 30, tree.y - 20], [tree.x + 30, tree.y - 20], [tree.x + 30, tree.y + 20], [tree.x - 30, tree.y + 20]]})
+	ok("a clearing takes it away", await until(func() -> bool: return not stands.call()))
+	# One of every thing in it.
+	var kinds: Array = w.desk.map_data.kinds("props").filter(func(kind: String) -> bool: return kind != "clearing")
+	edits.begin("things")
+	for i in kinds.size():
+		var at := [tree.x - 24 + i % 5 * 11, tree.y - 10 + i / 5 * 16]
+		var entry := {"kind": kinds[i]}
+		if w.desk.map_data.shape_of("props", entry) == "line":
+			entry.points = [at, [at[0] + 8, at[1]]]
+		else:
+			entry.at = at
+		edits.add("props", entry)
+	edits.finish()
+	ok("each of the %d kinds of things is built" % kinds.size(), await until(func() -> bool: return land._parts.keys().filter(func(id: String) -> bool: return id.begins_with("props.")).size() == kinds.size() + 1))
+	eye.look(tree, 0, 75.0)
+	await wait(1.0)
+	await picture("8-clearing")
+	edits.undo()
+	edits.undo()
+	ok("undo brings it back", await until(stands))
+	edits.add("buildings", {"kind": "house", "at": [tree.x, tree.y], "size": [10, 8], "facing": 0})
+	ok("a house put there does the same", await until(func() -> bool: return not stands.call()))
+	edits.undo()
+	ok("and undo again", await until(stands))
 	var before: int = land.scenery.get_instance_id()
 	edits.change("country.towns.town_1", {"radius": 90})
 	ok("land that changes is built again", await until(func() -> bool: return land.scenery.get_instance_id() != before) and land._parts.size() == 4)
 	before = land.scenery.get_instance_id()
 	edits.undo()
-	await until(func() -> bool: return land.scenery.get_instance_id() != before)
-	await wait(1.0)
-	# With the first entry of a layer the whole land is built again, which would forget these made-up houses.
-	edits.add("changes", {"at": [200, 200], "gone": true})
-	await wait(2.0)
-	# Two houses, as if this map had been seen in the game.
-	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
-	land.scenery.without([])
-	edits.add("changes", {"at": [11, 9], "gone": true})
-	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
-	edits.undo()
-	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
-	edits.undo()
-	await wait(1.0)
 	var top: String = edits.add("country.hills", {"kind": "hill", "points": [[-140, 300], [-60, 330]], "width": 160, "height": 14, "top": 10})
 	ok("a hill stands there at once", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) > 10.0))
 	var met: Vector3 = land.ground_on_ray(Vector3(-100, 120, 415), Vector3(0, -120, -100).normalized())
@@ -239,6 +254,13 @@ func _view() -> void:
 	w.desk.choose([top])
 	eye.look(Vector2(-100, 300), 20, 170.0)
 	await wait(0.8)
+	var row: String = w.desk.layer
+	w.desk.take_layer("country.towns")
+	ok("height lines are only there while hills are worked on", w.field_view._lines.mesh == null)
+	w.desk.take_layer("country.hills")
+	ok("then they lie on the slopes", await until(func() -> bool: return w.field_view._lines.mesh != null))
+	w.desk.take_layer(row)
+	w.desk.choose([top])
 	await picture("8-raised")
 	var arrows: Dictionary = w.hand._hill_handles()
 	var up: Vector2 = w.field_view.get_global_transform() * arrows.high
@@ -271,6 +293,20 @@ func _view() -> void:
 	edits.undo()
 	ok("undo makes it flat again", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) == 0.0))
 	await wait(0.5)
+	await until(func() -> bool: return land.scenery.get_instance_id() != before)
+	await wait(1.0)
+	# With the first entry of a layer the whole land is built again, which would forget these made-up houses.
+	edits.add("changes", {"at": [200, 200], "gone": true})
+	await wait(2.0)
+	# Two houses, as if this map had been seen in the game.
+	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
+	land.scenery.without([])
+	edits.add("changes", {"at": [11, 9], "gone": true})
+	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
+	edits.undo()
+	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
+	edits.undo()
+	await wait(1.0)
 	var people: int = land._people.get_instance_id()
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))
@@ -426,7 +462,7 @@ func _new_land() -> void:
 	w._picker._take()
 	await wait(0.3)
 	var map: Dictionary = main.editor.edits().scenario.map
-	ok("and is in the mission as drawn land", map.country.size() == 7 and w._picker == null)
+	ok("and is in the mission as drawn land", map.country.size() == main.editor.map_data().COUNTRY.size() and w._picker == null)
 	ok("which our own checks like", w.found.all(func(f: Dictionary) -> bool: return f.level != "error"))
 	w.undo()
 	ok("undo takes all of it back", not main.editor.edits().scenario.map.has("country"))

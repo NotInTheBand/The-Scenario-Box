@@ -9,7 +9,7 @@ const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "lan
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
 	"quick", "ready", "carry", "anything", "with_it", "place_here", "missions", "campaign_sheet", "same_for", "trigger_all", "last_try", "mend"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd", "story/play_through.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
+	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -44,6 +44,7 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 	_map_data = map_data_script.new()
 	_map_data.setup(words_list)
 	_map_data.relief = load_part.call("format/relief.gd")
+	_map_data.fords = load_part.call("format/fords.gd")
 	return true
 
 
@@ -119,6 +120,10 @@ func open() -> void:
 	desk.pieces = pieces
 	desk.houses = _scripts.map_houses.new()
 	desk.houses.desk = desk
+	desk.rolling = _scripts["edit/rolling.gd"].new()
+	desk.rolling.map_data = _map_data
+	desk.detour = _scripts["edit/detour.gd"].new()
+	desk.detour.map_data = _map_data
 	desk.street = _scripts["edit/street.gd"].new()
 	desk.street.map_data = _map_data
 	desk.street.check = _scripts["format/map_check.gd"].new()

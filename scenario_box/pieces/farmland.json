@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "Farmland",
+  "about": "Six fields side by side, each with something else on it",
+  "country": {
+    "fields": {
+      "f1": {"kind": "ploughed", "outline": [[-150, -82], [-54, -82], [-54, -4], [-150, -4]]},
+      "f2": {"kind": "sunflowers", "outline": [[-48, -82], [48, -82], [48, -4], [-48, -4]]},
+      "f3": {"kind": "stubble", "outline": [[54, -82], [150, -82], [150, -4], [54, -4]]},
+      "f4": {"kind": "green", "outline": [[-150, 4], [-54, 4], [-54, 82], [-150, 82]]},
+      "f5": {"kind": "fallow", "outline": [[-48, 4], [48, 4], [48, 82], [-48, 82]]},
+      "f6": {"kind": "ploughed", "outline": [[54, 4], [150, 4], [150, 82], [54, 82]]}
+    }
+  }
+}

@@ -31,7 +31,8 @@ var _hills := []
 var _houses := []                 # Rect2
 var _by_cell := {}                # cell -> houses that touch it
 var _rivers := []                 # [points, width]
-var _bridges := []
+var _lakes := []                  # marshes, too: vehicles stay out of them
+var _bridges := []                # and fords
 var _lines := []                  # roads and streets as points close together
 var _net: AStar2D
 
@@ -43,7 +44,7 @@ func fit(scenario: Dictionary, survey: Dictionary) -> Dictionary:
 	var all := _things(scenario)
 	if _half <= 0.0 or all.is_empty() or survey.is_empty():
 		return {}
-	_read(survey)
+	_read(_table(scenario.get("map")), survey)
 	var land := _land_for(scenario)
 	var middle := _middle(scenario, land)
 	var spots := _spots(all, land)
@@ -118,8 +119,9 @@ static func _wants(id: String, land: Dictionary) -> String:
 
 # --- What the map has ----------------------------------------------------------------------------
 
-func _read(survey: Dictionary) -> void:
-	var land: Dictionary = _table(survey.get("country"))
+func _read(map: Dictionary, survey: Dictionary) -> void:
+	# What the maker has drawn counts, also before the map was built with it.
+	var land: Dictionary = map_data.land(map, survey)
 	_wide = int(_half * 2.0 / CELL) + 1
 	_towns = []
 	for town in _table(land.get("towns")).values():
@@ -132,6 +134,16 @@ func _read(survey: Dictionary) -> void:
 		if river is Dictionary:
 			_rivers.append([map_data.points_of("country.rivers", river), map_data.width_of("country.rivers", river)])
 	_bridges = _list(survey.get("bridges")).filter(func(b: Variant) -> bool: return b is Dictionary and map_data.is_point(b.get("at"))).map(func(b: Dictionary) -> Vector2: return map_data.point(b.at))
+	_bridges.append_array(map_data.fords_of(map, survey).map(func(ford: Dictionary) -> Vector2: return ford.at))
+	_lakes = []
+	for lake in _table(land.get("lakes")).values():
+		var line: PackedVector2Array = map_data.points_of("country.lakes", _table(lake))
+		if not line.is_empty():
+			var half: float = map_data.width_of("country.lakes", lake) * 0.5
+			var box := Rect2(line[0], Vector2.ZERO)
+			for p in line:
+				box = box.expand(p)
+			_lakes.append([line, half, box.grow(half + 8.0)])
 	_houses = []
 	_by_cell = {}
 	for house in _list(survey.get("houses")):
@@ -270,6 +282,8 @@ func _cost(spots: Array, middle: Vector2, anchor: Vector2, turned: float, mirror
 			var i := _cell(p)
 			if _river[i] < 40.0:
 				out += 60.0
+			if _is_in_lake(p):
+				out += 80.0
 			if not _hills.is_empty() and _is_in(_hills, p):
 				out += 50.0
 			match spot[1]:
@@ -384,7 +398,15 @@ func _is_free(p: Vector2) -> bool:
 		for river in _rivers:
 			if map_data.distance_to_line(river[0], p) < river[1] * 0.5 + 8.0:
 				return false
-	return true
+	return not _is_in_lake(p)
+
+
+# In one, or on its shore.
+func _is_in_lake(p: Vector2) -> bool:
+	for lake in _lakes:
+		if lake[2].has_point(p) and (lake[0][0].distance_to(p) if lake[0].size() == 1 else map_data.distance_to_line(lake[0], p)) < lake[1] + 8.0:
+			return true
+	return false
 
 
 static func _is_in(outlines: Array, p: Vector2) -> bool:

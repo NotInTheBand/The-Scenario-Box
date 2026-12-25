@@ -200,7 +200,7 @@ func _process(seconds: float) -> void:
 func _look_at_map() -> Dictionary:
 	var survey: Dictionary = stand_in.survey_of(editor.edits().scenario.map)
 	return {"survey": survey, "guesses": _guesses(survey),
-		"relief": editor.map_data().relief_of(editor.edits().scenario.map, survey)}
+		"relief": editor.map_data().relief_of(editor.edits().scenario.map, survey), "fords": editor.map_data().fords_of(editor.edits().scenario.map, survey)}
 
 
 # Pale houses for towns that only the game can fill: rows along the streets that a town could have.
@@ -212,6 +212,9 @@ func _guesses(survey: Dictionary) -> Array:
 	for layer in ["roads", "rivers"]:
 		for one in survey.country[layer].values():
 			ways.append([map_data.points_of("country." + layer, one), 8.0 if layer == "roads" else map_data.width_of("country.rivers", one) * 0.5 + 6.0])
+	for one in survey.country.get("lakes", {}).values():
+		var line: PackedVector2Array = map_data.points_of("country.lakes", one)
+		ways.append([line if line.size() > 1 else PackedVector2Array([line[0], line[0] + Vector2(1, 0)]), map_data.width_of("country.lakes", one) * 0.5 + 6.0])
 	for n in towns:
 		var at: Vector2 = map_data.point(towns[n].at)
 		var radius: float = minf(map_data.width_of("country.towns", towns[n]) * 0.5, 250.0)

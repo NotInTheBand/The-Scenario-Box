@@ -34,6 +34,11 @@ func run(part := "") -> void:
 	await _copies_and_pieces()
 	await _land()
 	await _hills()
+	await _fords()
+	await _lakes()
+	await _fields()
+	await _rivers()
+	await _ready_land()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -428,6 +433,30 @@ func _several_of_another_kind() -> void:
 	desk.choose(["buildings.a", "props.d"])
 	await t._wait(0.3)
 	ok("things of two layers have no kind in common", not edits.scenario.map.props.d.kind == "house")
+	await _alike_and_in_line()
+
+
+func _alike_and_in_line() -> void:
+	edits.set_part(["map", "props"], {"a": {"kind": "tree", "at": [-40, 330]}, "b": {"kind": "car", "at": [-10, 338], "facing": 30}, "c": {"kind": "tree", "at": [-28, 326]},
+		"d": {"kind": "tree", "at": [20, 330]}, "e": {"kind": "tree", "at": [0, 336], "locked": true}})
+	await layer("props")
+	desk.choose(["props.c"])
+	t.key(KEY_A, true, true)
+	await t._wait(0.1)
+	var all: Array = desk.chosen.duplicate()
+	all.sort()
+	ok("all trees that aren't locked are chosen: %s" % [all], all == ["props.a", "props.c", "props.d"])
+	t.key(KEY_L, true)
+	await t._wait(0.1)
+	var trees: Dictionary = edits.scenario.map.props
+	ok("and stand on one line with even gaps: %s" % [trees.c.at], trees.a.at == [-40, 330] and trees.d.at == [20, 330] and trees.c.at == [-10, 330])
+	edits.undo()
+	ok("in one step", edits.scenario.map.props.c.at == [-28, 326])
+	desk.choose(["props.a", "props.c"])
+	var steps: int = edits._done.size()
+	t.key(KEY_L, true)
+	await t._wait(0.1)
+	ok("two alone have no line", edits._done.size() == steps)
 
 
 func _open_ground() -> void:
@@ -705,9 +734,9 @@ func _copies_and_pieces() -> void:
 	await t.write("Strongpoint")
 	await t.key(KEY_ENTER)
 	await t._wait(0.1)
-	ok("a piece is saved and listed", desk.pieces.list(w.pieces_folder).size() == 1 and w._list.get_child_count() == 10)
+	ok("a piece is saved and listed", desk.pieces.list(w.pieces_folder).size() == 1 and w._list.get_child_count() == 3 + desk.pieces.list(w.home.path_join("pieces")).size())
 	ok("those that come with the Box are good: %s" % [desk.pieces.list(w.home.path_join("pieces")).filter(func(one): return one.get("broken") or not one.found.is_empty()).map(func(one): return one.found)],
-		desk.pieces.list(w.home.path_join("pieces")).size() == 8 and desk.pieces.list(w.home.path_join("pieces")).all(func(one): return one.found.is_empty()))
+		desk.pieces.list(w.home.path_join("pieces")).size() >= 15 and desk.pieces.list(w.home.path_join("pieces")).all(func(one): return one.found.is_empty()))
 	await escape(2)
 	await t.click(w._list.get_child(0).get_global_rect().get_center())
 	await t.key(KEY_M)
@@ -730,7 +759,10 @@ func _copies_and_pieces() -> void:
 	await look(300, 330, 2.6)
 	var i := 0
 	for one in desk.pieces.list(w.home.path_join("pieces")):
-		w.hand.hold_copy(desk.pieces.read(one.file).piece)
+		var piece: Dictionary = desk.pieces.read(one.file).piece
+		if piece.has("country"):
+			continue                 # land has a try of its own
+		w.hand.hold_copy(piece)
 		var at := on(150 + (i % 4) * 95, 285 + (i / 4) * 90)
 		await t.move_to(at)
 		await t.click(at)
@@ -802,7 +834,205 @@ func _land() -> void:
 
 # --- Left and right ------------------------------------------------------------------------------
 
+## A river that gets wider on its way.
+func _rivers() -> void:
+	await layer("country.rivers")
+	if desk.ids("country.rivers").is_empty():
+		return
+	desk.own("country.rivers")
+	var river: String = edits.ids("country.rivers")[0]
+	desk.choose([river])
+	await t._wait(0.2)
+	desk.set_fields({"width": 12})
+	desk.set_fields({"mouth": 26})
+	await t._wait(0.2)
+	ok("a river may end wider than it begins", edits.entry(river).mouth == 26 and desk.map_data.width_of("country.rivers", edits.entry(river)) == 26.0)
+	ok("and that is no problem", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	w.view.fit(w.view.whole(), 24.0)
+	await t.shot("18-river")
+	for i in 2:
+		await t.key(KEY_Z, true)
+	ok("undone, it is as wide everywhere", not edits.entry(river).has("mouth"))
+	await escape(2)
+
+
+## What grows somewhere, also across a wood.
+func _fields() -> void:
+	await layer("country.fields")
+	var woods: bool = desk.is_drawn("country.woods")
+	var wood: Array = desk.map_data.points_of("country.woods", desk.entry(desk.ids("country.woods")[0]))
+	var free: Vector2 = desk.map_data.bounds_of("country.woods", desk.entry(desk.ids("country.woods")[0])).get_center()
+	ok("there is a wood for a field to open", wood.size() > 2)
+	await look(free.x, free.y, 1.4)
+	await t.push("Ploughed field")
+	await t.drag([on(free.x - 30, free.y - 25), on(free.x, free.y), on(free.x + 40, free.y + 25)])
+	var gap: String = edits.ids("country.fields").back() if not edits.ids("country.fields").is_empty() else ""
+	ok("a pull is a rectangle", gap != "" and edits.entry(gap).outline.size() == 4 and edits.entry(gap).kind == "ploughed" \
+		and is_equal_approx(desk.map_data.bounds_of("country.fields", edits.entry(gap)).size.x, 70.0))
+	ok("nothing happens to the wood itself", desk.is_drawn("country.woods") == woods)
+	await t.push("Stubble field")
+	for p in [Vector2(60, -40), Vector2(170, -60), Vector2(190, 30), Vector2(70, 50)]:
+		await t.click(on(free.x + p.x, free.y + p.y))
+	await t.click(on(free.x + 90, free.y), MOUSE_BUTTON_RIGHT)
+	var field: String = edits.ids("country.fields").back()
+	ok("corner by corner is a field of any shape", field != gap and edits.entry(field).outline.size() == 4 and edits.entry(field).kind == "stubble")
+	await escape(2)
+	await t.drag([on(free.x + 200, free.y), on(free.x + 201, free.y + 1)])
+	ok("without a tool nothing new is drawn", edits.ids("country.fields").size() == 2)
+	await t._wait(0.2)
+	await t.shot("17-fields")
+	await t.click(on(free.x + 120, free.y))
+	ok("a click on a field chooses it", desk.chosen == [field])
+	await t._wait(0.1)
+	await t.shot("17-field-chosen")
+	await escape(2)
+	for i in 2:
+		edits.undo()
+	ok("two undos take both away", edits.ids("country.fields").is_empty())
+
+
+# The ready-made pieces of land, each on a spot of its own, turned, and taken back in one step.
+func _ready_land() -> void:
+	var had: Vector2 = w.view.centre
+	await t.push(say("list.pieces"))
+	await t._wait(0.3)
+	(w._list.get_parent() as ScrollContainer).scroll_vertical = 100000
+	await t._wait(0.3)
+	await t.shot("12-land-list")
+	var i := 0
+	for one in desk.pieces.list(w.home.path_join("pieces")):
+		var piece: Dictionary = desk.pieces.read(one.file).piece
+		if not piece.has("country"):
+			continue
+		await look(-120, 200, 0.8)
+		var before: Dictionary = edits.scenario.map.duplicate(true)
+		w.hand.hold_copy(piece)
+		await t.move_to(on(-220, 280))
+		ok("%s is seen beforehand" % one.name, not w.hand.placing.edits.ids().is_empty())
+		await t.key(KEY_R)
+		await t.click(on(-220, 280))
+		var all := 0
+		var there := 0
+		for layer_ in piece.country:
+			all += piece.country[layer_].size()
+			there += desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "country." + layer_).size()
+		ok("%s is placed whole: %s" % [one.name, edits.why], there == all and all > 0)
+		await escape(2)
+		w.hills.finish()
+		await t._wait(0.4)
+		await t.shot("12-land-%d" % i)
+		await t.key(KEY_Z, true)
+		ok("and goes with one undo", edits.scenario.map == before)
+		i += 1
+	ok("there are seven or more of them", i >= 7)
+	await t.push(say("list.things"))
+	await escape(2)
+	w.view.go_to(had)
+
+
+func _lakes() -> void:
+	await layer("country.lakes")
+	var had: Vector2 = w.view.centre
+	var free := Vector2(-300, 250)
+	for p in [Vector2(-300, 250), Vector2(300, 300), Vector2(-320, -300), Vector2(330, -320), Vector2(0, 380)]:
+		if not _something_near(p, 130.0):
+			free = p
+			break
+	await look(free.x, free.y, 1.2)
+	await t.push("Lake")
+	ok("the brush for lakes has only a width", w._side_box.visible and w._brush_pulls.has("width") and w._brush_pulls.width.visible)
+	await t.move_to(on(free.x, free.y))
+	w.hand.input(_wheel(true, false))
+	ok("Shift and the wheel make it wider", desk.brush_value("width") == 110.0)
+	w.hand.input(_wheel(false, true))
+	ok("Ctrl and the wheel do nothing here", desk.brush_value("width") == 110.0 and desk.brush_value("height") == 0.0)
+	var before: int = edits.ids("country.lakes").size()
+	await t.click(on(free.x, free.y))
+	var lake: String = edits.ids("country.lakes").back() if edits.ids("country.lakes").size() > before else ""
+	ok("one click is a round lake", lake != "" and edits.entry(lake).points.size() == 1 and edits.entry(lake).width == 110)
+	await t.push("Marsh")
+	await t.drag([on(free.x + 60, free.y + 90), on(free.x + 100, free.y + 110), on(free.x + 150, free.y + 100), on(free.x + 190, free.y + 130)])
+	var marsh: String = edits.ids("country.lakes").back()
+	ok("a pull is a long marsh", marsh != lake and edits.entry(marsh).kind == "marsh" and edits.entry(marsh).points.size() > 1)
+	await escape(2)
+	await t._wait(0.2)
+	await t.shot("16-lakes")
+	await t.click(on(free.x - 30, free.y + 10))
+	ok("a click on the water chooses the lake", desk.chosen == [lake])
+	var hold: Dictionary = w.hand._hill_handles()
+	ok("it has arrows for its width, and none for a height", hold.has("wide") and not hold.has("high"))
+	var from: Vector2 = w.view.get_global_transform() * hold.wide
+	await t._wait(0.1)
+	await t.shot("16-lake-chosen")
+	await t.drag([from, from.lerp(w.view.get_global_transform() * w.view.to_screen(free), -0.4)])
+	ok("a pull there makes it wider", edits.entry(lake).width > 130)
+	await t.key(KEY_Z, true)
+	ok("and one undo gives that back", edits.entry(lake).width == 110)
+	# A road right through it, and the button that leads it around.
+	var locked: bool = desk.is_locked("country.roads")
+	desk.own("country.roads")
+	var road: String = edits.add("country.roads", {"points": [[free.x - 160, free.y + 5], [free.x + 160, free.y + 5]]})
+	desk.choose([lake])
+	await t._wait(0.2)
+	await t.shot("16-lake-road")
+	ok("a road in the water is noticed", not locked and desk.roads_around(lake).has(road.get_slice(".", 2)))
+	await t.push(desk.say("one.lead_around"))
+	ok("the button leads it along the shore", edits.entry(road).points.size() > 2 and desk.roads_around(lake).is_empty())
+	await t._wait(0.2)
+	await t.shot("16-lake-road-around")
+	await t.key(KEY_Z, true)
+	ok("and one undo puts it back", edits.entry(road).points.size() == 2)
+	edits.remove([road])
+	desk.choose([lake])
+	await t.key(KEY_DELETE)
+	desk.choose([marsh])
+	await t.key(KEY_DELETE)
+	ok("both can be deleted", edits.ids("country.lakes").size() == before)
+	await escape(2)
+	w.view.go_to(had)
+
+
 ## Raising and cutting the land with the brush, and shaping what is there.
+func _fords() -> void:
+	await layer("country.fords")
+	var had: Vector2 = w.view.centre
+	var river: Array = desk.map_data.waters(edits.scenario.get("map", {}), w.view.survey)
+	ok("the map has a river", not river.is_empty())
+	if river.is_empty():
+		return
+	var line: PackedVector2Array = river[0].points
+	var spot := line[line.size() / 2]
+	await look(spot.x, spot.y, 1.2)
+	await t.push("Ford")
+	var before: int = edits.ids("country.fords").size()
+	var dry := spot + (line[line.size() / 2 + 1] - spot).orthogonal().normalized() * 90.0
+	await t.click(on(dry.x, dry.y))
+	ok("a ford needs its river", edits.ids("country.fords").size() == before)
+	await t.click(on(spot.x + 2, spot.y + 2))
+	var ford: String = edits.ids("country.fords").back() if edits.ids("country.fords").size() > before else ""
+	ok("one click on the water is a ford", ford != "" and desk.map_data.fords_of(edits.scenario.map, w.view.survey).size() == before + 1)
+	ok("the rivers still come from where they came from", not desk.is_drawn("country.rivers") or edits.ids("country.rivers").size() > 0)
+	await escape(1)
+	await t._wait(0.2)
+	await t.shot("15-ford")
+	desk.choose([ford])
+	await t._wait(0.2)
+	await t.shot("15-ford-chosen")
+	var little: Control = w._little_map(edits.scenario, false)
+	little.position = Vector2(400, 300)
+	little.size = Vector2(300, 200)
+	little.find = func(_of: Dictionary) -> Dictionary: return w.view.survey
+	w.view.add_child(little)
+	ok("a small map knows its own rivers, so the ford is drawn there, too", await _until(func() -> bool: return little.map != null and not little.map.symbols.ford_of(edits.entry(ford)).is_empty()))
+	little.free()
+	await escape(2)
+	desk.choose([ford])
+	await t.key(KEY_DELETE)
+	ok("and it can be deleted", edits.ids("country.fords").size() == before)
+	await escape(2)
+	w.view.go_to(had)
+
+
 func _hills() -> void:
 	await layer("country.hills")
 	var had: Vector2 = w.view.centre
@@ -875,6 +1105,26 @@ func _hills() -> void:
 	w._process(0.0)
 	w.hills.finish()
 	ok("undone, the land is flat again", w.hills.relief == null and edits.ids("country.hills").is_empty())
+	w.view.fit(w.view.whole(), 24.0)
+	await layer("country.hills")
+	await t.push("Roll hills")
+	var rolled: Array = edits.ids("country.hills")
+	ok("one press lays hills all over the map", rolled.size() > 2)
+	await t._wait(0.3)
+	w.hills.finish()
+	await t.shot("14-rolled")
+	ok("and none is a problem", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills")))
+	edits.change(rolled[0], {"height": 9.5})
+	var others: Array = desk.ids("country.hills").slice(1).map(func(id: String) -> Array: return points(id))
+	await t.push("Many")
+	await t.push("Roll hills")
+	ok("another press takes others, and leaves what was changed", edits.entry(rolled[0]).height == 9.5 and edits.ids("country.hills").size() > 2 \
+		and not edits.ids("country.hills").any(func(id: String) -> bool: return points(id) in others))
+	await t.key(KEY_Z, true)
+	ok("one undo for a roll", edits.ids("country.hills").size() == rolled.size())
+	for i in 2:
+		await t.key(KEY_Z, true)
+	ok("and all are gone again", edits.ids("country.hills").is_empty())
 	await escape(2)
 	w.view.go_to(had)
 
@@ -2448,6 +2698,12 @@ func _many_by_asking() -> void:
 		edits.undo()
 	ok("each is one step", JSON.stringify(edits.scenario) == before)
 	await t._wait(1.0)
+	got = await ask("change", {"what": "Hills in the west", "do": [{"build": "hills", "in": [[-700, -700], [0, 700]], "amount": "many", "height": 10}]})
+	var hills: Array = edits.ids("country.hills")
+	ok("Claude rolls hills over a part of the map: %d, %s" % [hills.size(), got.text.left(200)], got.ok and hills.size() > 2 and hills.all(func(id: String) -> bool: return edits.entry(id).points.all(func(p: Array) -> bool: return p[0] <= 0.0)))
+	edits.undo()
+	ok("as one step, too", JSON.stringify(edits.scenario) == before)
+	await t._wait(1.0)
 
 
 func _bad_asks() -> void:
@@ -2468,7 +2724,7 @@ func _bad_asks() -> void:
 			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]},
 			{"what": "x", "do": [{"build": 3, "in": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "house"}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [0, 0]]}]}, {"what": "x", "do": [{"build": "house", "along": [[0, 0]]}]},
 			{"what": "x", "do": [{"build": "trench", "along": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "tree", "in": [[0, 0], [9, 9]], "roads": true}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [90, 90]], "gap": {}}]},
-			{"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
+			{"what": "x", "do": [{"build": "hills", "amount": []}]}, {"what": "x", "do": [{"build": "hills", "in": 4}]}, {"what": "x", "do": [{"build": "hills", "height": "high"}]}, {"what": "x", "do": [{"build": "hills", "on": 1}]}, {"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
 		var got := await ask("change", with)
 		if got.get("ok") != false:
 			print("        let through: ", JSON.stringify(with))
@@ -5146,7 +5402,35 @@ func _dry_run() -> void:
 
 
 ## What a player can call for has a button while it can be pressed, also a second time after its rest.
+func _dry_buildings() -> void:
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s.places["depot"] = {"at": [60, 40], "radius": 15}
+	s.places["church"] = {"at": [200, 40], "radius": 15}
+	s.events["gone"] = {"name": "The depot is gone", "when": {"ruined": "depot"}, "do": [{"collapse": "church"}]}
+	w.work_on(s, false)
+	await t._wait(0.6)
+	ok("a trigger about buildings has no mistake", w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	ok("it says what it waits for: %s" % [dry.missing("gone")], "".join(dry.missing("gone")).contains("buildings in Depot are down"))
+	dry.go_to(2.0)
+	await _until(func() -> bool: return not dry.is_working())
+	await t.push(say("dry.let_more"))
+	await t._wait(0.1)
+	await t.write("come down")
+	await t._wait(0.1)
+	await t.shot("70-dry-buildings")
+	await t.key(KEY_ENTER)
+	ok("the maker lets them come down", await _until(func() -> bool: return "The depot is gone" in _titles()) and dry.plan.then[0].get("ruin") == "depot")
+	ok("and reads what follows: %s" % [dry._rows.map(func(row: Dictionary) -> Array: return row.lines)], dry._rows.any(func(row: Dictionary) -> bool: return row.lines.any(func(l: String) -> bool: return l.contains("Church") and l.contains("come down"))))
+	await t.key(KEY_ESCAPE)
+
+
 func _dry_calls() -> void:
+	await _dry_buildings()
 	await escape(3)
 	w._close_picker()
 	var s := _dry_mission()
@@ -5794,7 +6078,8 @@ func _at_random(seconds := 60.0) -> void:
 	await escape(3)
 	edits.finish()
 	var before := JSON.stringify(edits.scenario, "", true)
-	var had: int = edits._done.size()
+	edits._done.clear()             # or Ctrl+Z on the way would take back what was there before
+	var had := 0
 	var last := []
 	var until := Time.get_ticks_msec() + seconds * 1000.0
 	while Time.get_ticks_msec() < until and t.catcher.errors.is_empty():

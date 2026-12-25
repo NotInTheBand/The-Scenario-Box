@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "Valley",
+  "about": "Two long hills with low ground between them, from south to north",
+  "country": {
+    "hills": {
+      "west": {"kind": "hill", "points": [[-150, 230], [-165, 80], [-140, -70], [-155, -230]], "width": 160, "height": 14},
+      "east": {"kind": "hill", "points": [[150, -230], [140, -80], [165, 70], [150, 230]], "width": 160, "height": 14}
+    }
+  }
+}

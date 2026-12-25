@@ -7,5 +7,5 @@ __pycache__/
 *.dylib
 *.so
 *.uid
-/build/
 *.import
+/build/

@@ -641,7 +641,8 @@ func _second() -> void:
 	if second == null:
 		return
 	where = second
-	_check("the land is on it", second._ground._land.size() == 5)
+	_check("the land is on it", second._ground._land.size() == 8)
+	_check("the ford lies on its river", not second._ground.symbols.ford_of(stage.land().map.country.fords.ford).is_empty())
 	var at: Vector2 = second.view.to_screen(Vector2(-10, 60))
 	stage.picture["others"] = {"here": 1, "calls": [{"who": 4, "name": "Mira", "role": "", "ago": 1.0, "at": [40.0, 70.0]}, {"who": 5, "name": "x", "ago": 1.0, "at": ["a", null]}]}
 	stage.tell()

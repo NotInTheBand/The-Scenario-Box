@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "Ridge with a pass",
+  "about": "A long ridge from west to east with one low way through it, easy to hold and hard to go round",
+  "country": {
+    "hills": {
+      "west": {"kind": "hill", "points": [[-255, 12], [-180, -6], [-105, 2]], "width": 130, "height": 16},
+      "east": {"kind": "hill", "points": [[105, -2], [180, 8], [255, -8]], "width": 130, "height": 16}
+    },
+    "woods": {
+      "copse_1": {"outline": [[-215, -20], [-165, -32], [-140, -8], [-160, 16], [-205, 14]]},
+      "copse_2": {"outline": [[150, -12], [195, -16], [215, 10], [185, 28], [152, 16]]}
+    }
+  }
+}

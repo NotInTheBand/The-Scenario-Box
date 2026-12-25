@@ -890,7 +890,7 @@ func _why_not_this(a: Dictionary) -> String:
 		var no := _may_bring(a)
 		if no != "":
 			return no
-	if not _may_fire() and _holds_steps(a, ["explode", "fire"]):
+	if not _may_fire() and _holds_steps(a, ["explode", "fire", "collapse"]):
 		return "Your person doesn't want you to use artillery or explosions."
 	if not may.bring and (_holds_steps(a, ["send"]) or a.get("with", {}).has("groups")):
 		return "Your person doesn't want you to bring in units."

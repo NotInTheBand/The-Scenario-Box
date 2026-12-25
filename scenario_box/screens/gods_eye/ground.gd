@@ -19,6 +19,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	map_data = load_part.call("format/map_data.gd").new()
 	map_data.setup(kit.words_list)
 	map_data.relief = load_part.call("format/relief.gd")
+	map_data.fords = load_part.call("format/fords.gd")
 	symbols = load_part.call("screens/editor/symbols.gd").new()
 	symbols.map_data = map_data
 	view = load_part.call("screens/editor/map_view.gd").new()
@@ -37,12 +38,17 @@ func take_land(there: Dictionary) -> bool:
 	var map: Dictionary = there.get("map", {})
 	view.survey = survey
 	view.half = map_data.half_of(map, survey) if not survey.is_empty() else view.half
-	var country: Dictionary = survey.get("country", {})
+	# What only a maker can draw isn't in a survey of the land.
+	var country: Dictionary = survey.get("country", {}).duplicate()
+	var drawn: Dictionary = map_data.land(map, survey)
+	for layer in map_data.ONLY_DRAWN:
+		country[layer.trim_prefix("country.")] = drawn[layer.trim_prefix("country.")]
 	_land = []
-	for part in ["plateaus", "hills", "woods", "towns", "rivers", "roads"]:
+	for part in ["plateaus", "hills", "woods", "fields", "towns", "lakes", "rivers", "fords", "roads"]:
 		_add_land("country." + part, country.get(part, {}))
 	for layer in EXTRA:
 		_add_land(layer, map_data.layer_in({"map": map}, layer))
+	symbols.waters = map_data.waters({}, survey)
 	view.refresh()
 	return not survey.is_empty()
 

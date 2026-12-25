@@ -1,6 +1,6 @@
 extends RefCounted
 ## Plans many buildings at once: a street of them along a line, or as many as fit into an area. It only says what could stand
-## there, as entries for `map.buildings`, and changes nothing. What is in the way it asks the checker of the map, so nothing it
+## there, as entries for `map.buildings` or `map.props`, and changes nothing. What is in the way it asks the checker of the map, so nothing it
 ## plans gets a complaint. It knows no window and no game, and the same wish always gives the same houses.
 
 const LANE := 4.0                    # from the middle of the way to the houses, where there is no road
@@ -42,6 +42,80 @@ func inside(area: Rect2, how: Dictionary) -> Array:
 			break
 		out.append_array(_along(line, how.merged({"sides": "both"}, true), dice, area, left))
 	return out
+
+
+# --- Trees, cars and other things
+
+const BESIDE := 3.0                  # from the middle of the way to what stands beside it, where there is no road
+const APART := {"tight": 1.0, "usual": 1.8, "wide": 3.6}         # times the width of one
+
+
+## Things in a row. `how`: "kind", "sides" ("on", "both", "left", "right"), "gap", "seed", "most". On a road only cars stand.
+func row(line: PackedVector2Array, how: Dictionary) -> Array:
+	_begin()
+	var dice := _dice(how)
+	var out := []
+	var wide: float = map_data.width_of("props", {"kind": how.kind})
+	var apart: float = wide * APART.get(how.get("gap"), APART.usual)
+	for side in {"both": [-1.0, 1.0], "left": [-1.0], "right": [1.0]}.get(how.get("sides"), [0.0]):
+		var rest := 0.0
+		for i in range(1, line.size()):
+			var long := line[i - 1].distance_to(line[i])
+			if long < 0.5:
+				continue
+			var way := (line[i] - line[i - 1]) / long
+			var away := 0.0
+			if side != 0.0:
+				var road := 0.0
+				for part in [0.2, 0.5, 0.8]:
+					road = maxf(road, check.road_at(line[i - 1].lerp(line[i], part), 3.0))
+				away = maxf(BESIDE, road + wide * 0.5 + 1.0)
+			while rest <= long and out.size() < int(how.get("most", 600)) and _tries < MOST_TRIES:
+				_tries += 1
+				_thing(out, line[i - 1] + way * rest + Vector2(-way.y, way.x) * side * away, how, dice, map_data.degrees(way), wide, how.kind in ["car", "truck"])
+				rest += apart
+			rest -= long
+	return out
+
+
+## Things strewn over an area, never two on one spot.
+func strewn(area: Rect2, how: Dictionary) -> Array:
+	_begin()
+	var dice := _dice(how)
+	var out := []
+	var wide: float = map_data.width_of("props", {"kind": how.kind})
+	var apart: float = maxf(wide * APART.get(how.get("gap"), APART.usual), 2.0)
+	var count := Vector2i(maxi(1, roundi(area.size.x / apart)), maxi(1, roundi(area.size.y / apart)))
+	var cell := area.size / Vector2(count)
+	# A large area gets as many as there may be, all over it and not only at its top.
+	var step := maxf(1.0, sqrt(float(count.x) * count.y / MOST_TRIES))
+	var share := minf(1.0, float(how.get("most", 600)) * step * step / (float(count.x) * count.y))
+	var y := 0.0
+	while y < count.y:
+		var x := 0.0
+		while x < count.x and out.size() < int(how.get("most", 600)):
+			var loose := (cell - Vector2(wide, wide) * 0.8).max(Vector2.ZERO) * 0.5
+			var at := area.position + (Vector2(floorf(x), floorf(y)) + Vector2(0.5, 0.5)) * cell + Vector2(dice.randf_range(-1.0, 1.0), dice.randf_range(-1.0, 1.0)) * loose
+			if dice.randf() < share:
+				_thing(out, at, how, dice, dice.randi_range(0, 3) * 90.0, wide, false)
+			x += step
+		y += step
+	return out
+
+
+func _thing(out: Array, p: Vector2, how: Dictionary, dice: RandomNumberGenerator, facing: float, wide: float, on_roads: bool) -> void:
+	var at := p.snapped(Vector2(0.1, 0.1))
+	var made: Dictionary = map_data.fresh("props", how.kind, at)
+	var fields: Dictionary = map_data.fields_of("props", made)
+	if made.has("seed"):
+		made["seed"] = dice.randi_range(1, 999999)
+	if made.has("facing"):
+		made["facing"] = posmod(roundi(facing / 90.0) * 90, 360)
+	if how.kind == "tree":
+		made["tall"] = clampf(snappedf(fields.tall.usual * dice.randf_range(0.8, 1.25), 0.1), fields.tall.least, fields.tall.most)
+	if check.is_clear(at, minf(wide, 3.0), on_roads) and _placed.at(Rect2(at, Vector2.ZERO).grow(wide * 0.4)).is_empty():
+		_placed.add(Rect2(at, Vector2.ZERO).grow(wide * 0.4), at)
+		out.append(made)
 
 
 func _begin() -> void:

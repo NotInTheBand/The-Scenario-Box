@@ -63,6 +63,8 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
 - To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
 - "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
+- Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
+- Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. It lies there see-through at first, and red where something is to go. Build it again makes it real.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.

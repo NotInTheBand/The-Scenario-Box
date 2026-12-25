@@ -1339,7 +1339,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 
 
 func _fill_side() -> void:
-	if desk.tool.layer in ["buildings", "changes"]:
+	if desk.tool.layer in ["buildings", "changes"] or desk.can_strew():
 		_fill_side_of_houses()
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
@@ -1374,6 +1374,12 @@ func _fill_side_of_houses() -> void:
 			_fill_side.call_deferred(), true))
 	if desk.tool.layer == "changes":
 		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
+	elif desk.can_strew():
+		add.call(["one", "row", "strewn"], {"one": "one", "street": "row", "area": "strewn"}[desk.rows.way], func(value: String) -> void: desk.rows.way = {"one": "one", "row": "street", "strewn": "area"}[value])
+		if desk.rows.way == "street":
+			add.call(["on", "both", "left", "right"], desk.rows.sides, func(value: String) -> void: desk.rows.sides = value)
+		if desk.rows.way != "one":
+			add.call(["tight", "usual", "wide"], desk.rows.gap, func(value: String) -> void: desk.rows.gap = value)
 	else:
 		add.call(["one", "street", "area"], desk.many.way, func(value: String) -> void: desk.many.way = value)
 		if desk.many.way == "street":
@@ -1848,8 +1854,23 @@ func remove_chosen() -> void:
 	desk.remove()
 
 
+# The player's own pieces first, then those that come with the Box.
 func _fill_pieces() -> void:
-	var all: Array = desk.pieces.list(pieces_folder)
+	var own: Array = desk.pieces.list(pieces_folder)
+	if own.is_empty():
+		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 6))
+	_fill_piece_rows(own)
+	_list.add_child(parts.padded(look.heading(_say("pieces.ready"), look.SOFT), 8, 12, 8, 4))
+	var ready: Array = desk.pieces.list(home.path_join("pieces"))
+	for one in ready:
+		var key: String = "map.piece." + one.file.get_file().get_basename()
+		if look.words.has(key):
+			one.name = look.say(key)
+			one.about = look.say(key + ".about")
+	_fill_piece_rows(ready)
+
+
+func _fill_piece_rows(all: Array) -> void:
 	for one in all:
 		if one.get("broken", false):
 			var why: Array = one.get("found", [])
@@ -1884,8 +1905,6 @@ func _fill_pieces() -> void:
 			hand.hold_copy(read.piece)
 			_show_hint())
 		_list.add_child(row)
-	if all.is_empty():
-		_list.add_child(parts.padded(look.paragraph(_say("pieces.none"), 6, 13, look.FAINT), 8, 6))
 
 
 func _picture_of(piece: Dictionary) -> Control:
@@ -2093,7 +2112,9 @@ func _fill_hint() -> void:
 	elif desk.tool.layer == "changes":
 		key = "hint.changes" if desk.to_house == "damage" else "hint.changes_gone"
 	elif desk.plans_many():
-		key = "hint.street" if desk.many.way == "street" else "hint.houses_area"
+		key = ("hint.street" if desk.way_of_many() == "street" else "hint.houses_area") if desk.tool.layer == "buildings" else "hint.row" if desk.way_of_many() == "street" else "hint.strewn"
+	elif desk.tool.layer == "props" and desk.tool.kind == "clearing":
+		key = "hint.clearing"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
 	elif desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]:

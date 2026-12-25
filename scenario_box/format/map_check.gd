@@ -115,6 +115,24 @@ func has_room(r: Rect2) -> bool:
 		and not _land.starts.values().any(func(e): return e is Dictionary and _d.is_point(e.get("at")) and r.grow(TO_START).has_point(_d.point(e.at)))
 
 
+## After `check`: whether something small could stand here: beside houses, water, trenches and, if asked, roads.
+func is_clear(p: Vector2, wide: float, on_roads := false) -> bool:
+	var r := Rect2(p, Vector2.ZERO).grow(wide * 0.5)
+	if not has_room(Rect2(p, Vector2.ZERO)) and _laid == null or _half > 0.0 and not Rect2(-_half, -_half, _half * 2.0, _half * 2.0).grow(-8.0).encloses(r):
+		return false
+	if _strewn == null:
+		_strewn = Ground.new()
+		for n in _good.get("props", {}):
+			var line: PackedVector2Array = _d.points_of("props", _good.props[n])
+			if _good.props[n].kind != "clearing" and not line.is_empty():
+				_strewn.add_line(line if line.size() > 1 else PackedVector2Array([line[0], line[0] + Vector2(0.1, 0.0)]), minf(_d.width_of("props", _good.props[n]), 3.0), n)
+	for ground in [_houses, _roads, _water, _cliffs, _laid, _strewn]:
+		ground.spent = 0
+	if _strewn.at(r).any(func(s): return _touches(s, r)):
+		return false
+	return _houses.at(r.grow(0.5)).is_empty() and not (_water.at(r) + _cliffs.at(r) + _laid.at(r) + ([] if on_roads else _roads.at(r))).any(func(s): return _touches(s, r))
+
+
 ## After `check`: half the width of the road that runs through here, 0 if there is none.
 func road_at(p: Vector2, room: float) -> float:
 	if _roads == null:
@@ -413,6 +431,7 @@ var _water: Ground
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
+var _strewn: Ground         # and the small things, only for is_clear
 
 
 func _things_together() -> void:
@@ -422,6 +441,7 @@ func _things_together() -> void:
 	_cliffs = Ground.new()
 	_trenches = Ground.new()
 	_laid = null
+	_strewn = null
 	for n in _land.roads:
 		if _usable("country.roads", n):
 			_roads.add_line(_d.points_of("country.roads", _land.roads[n]), _d.width_of("country.roads", _land.roads[n]), n)
@@ -534,6 +554,8 @@ func _work(n: String, e: Dictionary) -> void:
 
 # Trees and fences are small, so only what would look like a mistake is named, and what keeps men and vehicles out.
 func _prop(id: String, e: Dictionary) -> void:
+	if e.kind == "clearing":
+		return
 	var points: PackedVector2Array = _d.points_of("props", e)
 	var solid: bool = _d.about("props", e).get("solid", false) or e.kind == "tree"
 	var half_wide := 0.4 if e.kind in ["tree", "bush", "hedge"] else minf(_d.width_of("props", e) * 0.5, 1.2)

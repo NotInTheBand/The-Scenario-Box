@@ -557,7 +557,7 @@ func _draw_frame(on: Control) -> void:
 func _draw_plan(on: Control, line: PackedVector2Array) -> String:
 	var all: Array = desk.plan(line)
 	for house in all:
-		view.draw_thing(on, "buildings", house, "ghost")
+		view.draw_thing(on, desk.tool.layer, house, "ghost")
 	return str(all.size())
 
 

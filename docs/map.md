@@ -66,6 +66,7 @@ A line has `points`, a spot has `at`.
 | `stone_wall` (`tall`, 0.8 to 2.5 m), `fence` (`tall`, 1 to 2.2 m) | a line | cover, in pieces of up to 3 m, so that a shell takes only some of it |
 | `car`, `truck` (`facing`, `burnt`) | a spot | cover, and in the way of vehicles |
 | `bale`, `crates` | a spot | cover |
+| `clearing` | an area (`outline`) | takes away the trees, bushes and hay that the map has by itself, not the maker's own |
 
 - `seed` picks the look of trees, bushes and cars. Which trees there are depends on the season of the map.
 - Cars stand square to the map. A wall may run askew, but what stops bullets is then made of small square pieces along it.

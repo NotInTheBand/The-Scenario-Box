@@ -33,7 +33,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
-3. If they like: trenches, buildings, trees, walls, wrecks and craters, whole streets of houses, moving or taking away the houses the map has, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
+3. If they like: trenches, buildings, trees, walls, wrecks and craters, ready-made pieces such as a roadblock or a walled farm, whole streets of houses, moving or taking away the houses the map has, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
 4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.

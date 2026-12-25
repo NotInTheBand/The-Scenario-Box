@@ -1438,7 +1438,8 @@
         "car": { "one": "Car", "many": "Cars", "shape": "spot", "wide": 4.6, "solid": true, "faces": true, "fields": { "facing": { "step": 90 }, "burnt": {}, "seed": {} } },
         "truck": { "one": "Truck", "many": "Trucks", "shape": "spot", "wide": 7.5, "solid": true, "faces": true, "fields": { "facing": { "step": 90 }, "burnt": {}, "seed": {} } },
         "bale": { "one": "Bale of hay", "many": "Bales of hay", "shape": "spot", "wide": 1.5, "solid": true, "fields": { "seed": {} } },
-        "crates": { "one": "Stack of crates", "many": "Stacks of crates", "shape": "spot", "wide": 2, "solid": true, "fields": { "seed": {} } }
+        "crates": { "one": "Stack of crates", "many": "Stacks of crates", "shape": "spot", "wide": 2, "solid": true, "fields": { "seed": {} } },
+        "clearing": { "one": "Clear the trees", "many": "Cleared ground", "shape": "area", "fields": {} }
       } },
       "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
       "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {

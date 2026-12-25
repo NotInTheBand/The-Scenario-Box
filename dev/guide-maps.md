@@ -21,7 +21,7 @@ You can add things to the map of a scenario when your person asks for them. They
 - `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
 - `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
 - `changes` is for the buildings that the map has by itself: `damage` ruins the one at `at`, and `"gone": true` takes it away with its yard. You need its exact spot, so use this only when your person or the editor gives it to you.
-- `props` are trees, hedges, walls, fences, cars and other things: `"wreck": { "kind": "car", "at": [5, 20], "facing": 90, "burnt": true }`, `"wall": { "kind": "stone_wall", "points": [[0, 0], [20, 0]] }`. Walls, cars, hay and crates give cover. Bushes and hedges are only to look at.
+- `props` are trees, hedges, walls, fences, cars and other things: `"wreck": { "kind": "car", "at": [5, 20], "facing": 90, "burnt": true }`, `"wall": { "kind": "stone_wall", "points": [[0, 0], [20, 0]] }`. Walls, cars, hay and crates give cover. Bushes and hedges are only to look at. `"clearing"` with an `outline` takes the map's own trees away there.
 - `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
 - The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
 - `box.gd -- map <pack folder>` tells in words what is on the map.

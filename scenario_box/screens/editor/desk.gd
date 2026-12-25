@@ -28,6 +28,8 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false}
+## The same for trees, cars and other things that stand on a spot.
+var rows := {"way": "one", "sides": "on", "gap": "usual"}
 ## What the tool for the map's own houses does to them: "damage" or "gone".
 var to_house := "damage"
 var symbols: RefCounted
@@ -513,9 +515,9 @@ func tool_shape() -> String:
 		"areas": return "circle"
 		"routes": return "line"
 		"changes": return "frame"
-		"buildings":
-			if many.way != "one":
-				return "line" if many.way == "street" else "frame"
+		"buildings", "props":
+			if plans_many():
+				return "line" if way_of_many() == "street" else "frame"
 	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
 
 
@@ -554,22 +556,39 @@ var _look_of := randi_range(1, 999999)
 
 
 func plans_many() -> bool:
-	return tool.layer == "buildings" and many.way != "one"
+	return tool.layer == "buildings" and many.way != "one" or can_strew() and rows.way != "one"
+
+
+## Whether the tool puts something small on a spot, of which people want many.
+func can_strew() -> bool:
+	return tool.layer == "props" and map_data.shape_of("props", {"kind": tool.kind}) == "spot"
+
+
+## How the tool in hand lays many: "one", "street" or "area".
+func way_of_many() -> String:
+	return many.way if tool.layer == "buildings" else rows.way if can_strew() else "one"
 
 
 ## What the tool would build along this line, or in the area between its first and last point.
 func plan(line: PackedVector2Array) -> Array:
 	if line.size() < 2:
 		return []
-	var most: int = int(map_data.limits.get("buildings", 200)) - edits.ids("buildings").size()
-	var ask := [line, tool.kind, many.duplicate(), _look_of, most]
+	var small := can_strew()
+	var most: int = int(map_data.limits.get(tool.layer, 200)) - edits.ids(tool.layer).size()
+	var ask := [line, tool.kind, (rows if small else many).duplicate(), _look_of, most]
 	if not _planned.is_empty() and _planned[0] == ask:
 		return _planned[1]
 	if not _ground_known:
 		_ground_known = true
 		street.check.check(edits.scenario, survey)
-	var how := {"kind": tool.kind, "mixed": many.mixed, "sides": many.sides, "gap": many.gap, "seed": _look_of, "most": most}
-	var out: Array = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
+	var how := {"kind": tool.kind, "seed": _look_of, "most": most}
+	how.merge(rows if small else many)
+	var out: Array = []
+	if small:
+		out = street.row(line, how) if rows.way == "street" else street.strewn(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
+		_planned = [ask, out]
+		return out
+	out = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
 	_planned = [ask, out]
 	return out
 
@@ -577,15 +596,17 @@ func plan(line: PackedVector2Array) -> Array:
 ## All of them, as one step.
 func add_many(line: PackedVector2Array) -> void:
 	var all := plan(line)
+	var layer_: String = tool.layer
+	var words := "_things" if can_strew() else "_many"
 	if all.is_empty():
-		if has_room("buildings"):
+		if has_room(layer_):
 			edits.why = ""
-			tell(say("hint.no_ground"))
+			tell(say("hint.no_ground" + ("_things" if can_strew() else "")))
 		return
-	edits.begin(say("do.add_many", {"count": all.size()}))
+	edits.begin(say("do.add" + words, {"count": all.size()}))
 	var made := []
 	for house in all:
-		var id: String = edits.add("buildings", house)
+		var id: String = edits.add(layer_, house)
 		if id == "":
 			tell(edits.why)
 			break
@@ -593,10 +614,10 @@ func add_many(line: PackedVector2Array) -> void:
 	edits.finish()
 	_look_of = randi_range(1, 999999)
 	choose(made)
-	if all.size() + edits.ids("buildings").size() - made.size() >= int(map_data.limits.get("buildings", 200)):
-		has_room("buildings")
+	if all.size() + edits.ids(layer_).size() - made.size() >= int(map_data.limits.get(layer_, 200)):
+		has_room(layer_)
 	else:
-		tell(say("hint.added_many", {"count": made.size()}))
+		tell(say("hint.added" + words, {"count": made.size()}))
 
 
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.

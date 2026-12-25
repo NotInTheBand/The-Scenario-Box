@@ -6,9 +6,10 @@ extends RefCounted
 ## If an update took something away that this needs, only these things are off. Everything else on the land is still built.
 
 const NEEDS := {
-	"world/arena.gd": ["boxes", "half", "style", "water", "props", "_no_build", "add_box", "add_decor", "attach_skin", "remove_box", "building_at", "wall_material"],
+	"world/arena.gd": ["boxes", "half", "style", "water", "props", "_no_build", "add_box", "add_decor", "attach_skin", "remove_box", "growth", "skin", "_recull_planting_within", "building_at", "wall_material"],
 	"world/water.gd": ["rect_dry"],
-	"world/terrain_props.gd": ["style", "_arena", "render_only", "_rng", "_placed", "_put", "_cat", "_hedge_trees", "_hedge_under", "_build_multimesh", "_imp_set"],
+	"world/terrain_props.gd": ["style", "_arena", "render_only", "_rng", "_placed", "_put", "_cat", "_hedge_trees", "_hedge_under", "_build_multimesh", "_imp_set", "_cleared", "clear_within", "_trees_in"],
+	"world/ground_style.gd": ["cull_shrubs_within", "cull_shrubs_flush"],
 	"world/street_props.gd": ["_arena", "hulls", "model_size", "_place_vehicle", "_make_materials"],
 	"world/trench.gd": ["runs"],
 	"world/trench_runs.gd": ["sdf"],
@@ -29,6 +30,8 @@ var _plants := {}                   # what is planted: number -> {"kind", "entry
 var _next := 0
 var _grove                          # the node that shows all of them
 var _changed := false
+var _mine := {}                     # numbers of solid things that are ours
+var _cleared := []                  # notes of the clearings
 var _cars                           # the game's own maker of parked cars, or one of ours if this map has none
 var _colours := {}
 
@@ -58,6 +61,8 @@ func lay(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 	match str(entry.kind):
 		"tree", "bush", "hedge":
 			return _plant(b, entry, height)
+		"clearing":
+			return _clear(b, entry)
 		"bale":
 			return _bale(b, entry, height)
 		"car", "truck":
@@ -77,6 +82,9 @@ func take(b: Dictionary) -> bool:
 	var arena = field.game().arena
 	for i in b.solid:
 		arena.remove_box(i)
+		_mine.erase(i)
+	if b.has("strips"):
+		_grow_again(b)
 	for n in b.nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -92,6 +100,8 @@ func take(b: Dictionary) -> bool:
 ## New ground: nothing of ours is there any more.
 func forget() -> void:
 	_plants = {}
+	_mine = {}
+	_cleared = []
 	_changed = false
 	_grove = null
 	_cars = null
@@ -111,7 +121,7 @@ func _is_free(r: Rect2) -> bool:
 
 ## Why it doesn't fit here, or "". Of a line some part has to fit.
 func fits(entry: Dictionary) -> String:
-	if not missing().is_empty():
+	if not missing().is_empty() or entry.get("kind") == "clearing":
 		return ""
 	var points: PackedVector2Array = map_data.points_of("props", entry)
 	return "" if Array(points).any(func(p: Vector2) -> bool: return _is_free(Rect2(p - Vector2(0.5, 0.5), Vector2.ONE))) else NO_ROOM
@@ -121,6 +131,7 @@ func _add(b: Dictionary, at: Vector3, size: Vector3, how: Dictionary) -> int:
 	var id: int = field.game().arena.add_box(at, size, null, how.merged({"dress": false}))
 	if id >= 0:
 		b.solid.append(id)
+		_mine[id] = true
 	return id
 
 
@@ -168,6 +179,11 @@ func _keep(b: Dictionary, entry: Dictionary, spots: Array) -> void:
 
 ## Shows what was planted since the last time. Call it once after everything is built.
 func finish() -> void:
+	# A house that was taken away or a filled trench lets the plants there grow again, so clearings are cleared once more.
+	for b in _cleared:
+		_clear_again(b)
+	if not _cleared.is_empty() and field.game().arena.skin != null:
+		field.game().arena.skin.cull_shrubs_flush()
 	if not _changed:
 		return
 	_changed = false
@@ -203,6 +219,99 @@ func finish() -> void:
 				_grove._put(id, at, dice.randf_range(0.85, 1.2) * clampf(1.6 / maxf(float(known[id].fit_m), 0.3), 0.6, 2.0))
 	for id in _grove._placed:
 		_grove._build_multimesh(id)
+
+
+# --- Ground without the plants that the map has by itself. The game's own way for this takes only squares, so the area is
+# cut into strips. Trees are kept in mind, so that they stand again when a maker takes the clearing back.
+
+const STRIP := 2.0
+const MOST_STRIPS := 160
+const HAY := Vector2(1.4, 1.45)             # how wide and high the map's bales are, before their own size
+
+
+func _clear(b: Dictionary, entry: Dictionary) -> String:
+	var outline: PackedVector2Array = map_data.points_of("props", entry)
+	if outline.size() < 3:
+		return NO_ROOM
+	if field.game().arena.growth == null:
+		b.why = "Nothing grows on this map."
+	b.strips = _strips(outline)
+	b.trees = []
+	b.hay = []
+	_cleared.append(b)
+	return ""
+
+
+static func _strips(outline: PackedVector2Array) -> Array:
+	var all := Rect2(outline[0], Vector2.ZERO)
+	for p in outline:
+		all = all.expand(p)
+	var high := maxf(STRIP, all.size.y / MOST_STRIPS)
+	var out := []
+	for i in maxi(1, ceili(all.size.y / high)):
+		var y := all.position.y + (i + 0.5) * high
+		var cuts := []
+		for k in outline.size():
+			var p := outline[k]
+			var q := outline[(k + 1) % outline.size()]
+			if (p.y <= y) != (q.y <= y):
+				cuts.append(lerpf(p.x, q.x, (y - p.y) / (q.y - p.y)))
+		cuts.sort()
+		for k in range(0, cuts.size() - 1, 2):
+			out.append(Rect2(cuts[k], y - high * 0.5, cuts[k + 1] - cuts[k], high))
+	return out
+
+
+func _clear_again(b: Dictionary) -> void:
+	var arena = field.game().arena
+	for r: Rect2 in b.strips:
+		if arena.growth != null:
+			for t: Dictionary in arena.growth._trees_in(Vector3(r.get_center().x, 0.0, r.get_center().y), r.size.length() * 0.5):
+				if not t.down and r.has_point(Vector2(t.at.x, t.at.z)):
+					b.trees.append([t, _solid_of(int(t.get("box", -1)))])
+			arena.growth._cleared.erase(r)
+			arena.growth.clear_within(r)
+		if arena.skin != null:
+			arena.skin.cull_shrubs_within(r, func(_p: Vector3) -> bool: return true)
+	# The map's own bales are solid without being trees.
+	for i in arena.boxes.size():
+		var box: Dictionary = arena.boxes[i]
+		if box.get("dead", false) or _mine.has(i) or absf(box.size.x - box.size.z) > 0.001 or absf(box.size.y / HAY.y - box.size.x / HAY.x) > 0.001 or absf(box.size.x - HAY.x) > 0.15:
+			continue
+		var at := Vector2(box.center.x, box.center.z)
+		if b.strips.any(func(r: Rect2) -> bool: return r.has_point(at)):
+			b.hay.append(_solid_of(i))
+			arena.remove_box(i)
+
+
+func _solid_of(i: int) -> Dictionary:
+	var boxes: Array = field.game().arena.boxes
+	return boxes[i].duplicate() if i >= 0 and i < boxes.size() and not boxes[i].get("dead", false) else {}
+
+
+func _grow_again(b: Dictionary) -> void:
+	_cleared.erase(b)
+	var arena = field.game().arena
+	var all := Rect2()
+	for r: Rect2 in b.strips:
+		all = all.merge(r) if all.has_area() else r
+		if arena.growth != null:
+			arena.growth._cleared.erase(r)
+	for kept in b.trees:
+		kept[0].down = false
+		if not kept[1].is_empty():
+			var how := {"dress": false, "slots": kept[1].has("tree"), "sight": false}
+			if kept[0].has("shape"):
+				how["body"] = false
+			var id: int = arena.add_box(kept[1].center, kept[1].size, null, how)
+			kept[0].box = id
+			for n in ["tree", "tree_box", "shape"]:
+				if id >= 0 and kept[1].has(n):
+					arena.boxes[id][n] = kept[1][n]
+	for box in b.hay:
+		arena.add_box(box.center, box.size, null, {"dress": false, "slots": false, "sight": false})
+	if all.has_area():
+		arena._recull_planting_within(all)
 
 
 func _roll_of_hay(at: Vector3, dice: RandomNumberGenerator) -> void:

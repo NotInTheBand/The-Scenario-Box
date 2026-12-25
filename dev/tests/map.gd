@@ -711,6 +711,46 @@ func test_things_in_each_others_way() -> void:
 
 
 # Whatever is planned in one go, the checker finds nothing wrong with it.
+func test_ready_pieces() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "text/en.json"))
+	var files := DirAccess.get_files_at(HOME + "pieces")
+	check(files.size() >= 8, "there are ready-made pieces")
+	for file in files:
+		var piece: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "pieces/" + file))
+		var found: Array = pieces().check(piece)
+		check(found.is_empty(), "nothing wrong with %s: %s" % [file, found])
+		var key := "map.piece." + file.get_basename()
+		check(words.get(key) == piece.name and words.get(key + ".about") == piece.about, "its words can be translated: " + file)
+
+
+func test_many_things_at_once() -> void:
+	var street = load(HOME + "edit/street.gd").new()
+	street.map_data = data
+	street.check = checker
+	var line := PackedVector2Array([Vector2(-60, 250), Vector2(60, 250), Vector2(140, 300)])
+	for kind in ["tree", "bush", "car", "truck", "bale", "crates"]:
+		for how in [{}, {"sides": "both", "gap": "wide"}, {"sides": "left", "gap": "tight"}, "strewn"]:
+			var s := scenario()
+			checker.check(s, survey())
+			var wish: Dictionary = {"kind": kind, "seed": 7}.merged(how if how is Dictionary else {})
+			var all: Array = street.row(line, wish) if how is Dictionary else street.strewn(Rect2(-100, 240, 200, 130), wish)
+			check(all.size() > 8 and all.size() <= 600, "%d of %s %s" % [all.size(), kind, how])
+			s.map["props"] = {}
+			for i in all.size():
+				s.map.props["new_%d" % i] = all[i]
+			var found: Array = checker.check(s, survey()).filter(func(f): return f.where.contains("new_"))
+			check(found.is_empty(), "nothing wrong with them: %s" % [found.slice(0, 2)])
+	checker.check(scenario(), survey())
+	var one: Array = street.row(line, {"kind": "tree", "seed": 7})
+	check(one == street.row(line, {"kind": "tree", "seed": 7}) and one != street.row(line, {"kind": "tree", "seed": 8}), "the same wish gives the same trees")
+	check(street.row(line, {"kind": "car", "seed": 7})[0].facing == 90, "cars stand along the line")
+	var began := Time.get_ticks_msec()
+	var huge: Array = street.strewn(Rect2(-900, -900, 1800, 1800), {"kind": "bush", "gap": "tight", "seed": 1})
+	street.row(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "bush"})
+	check(huge.size() <= 600 and Time.get_ticks_msec() - began < 4000, "a huge area is no trouble: %d in %d ms" % [huge.size(), Time.get_ticks_msec() - began])
+	check(huge.any(func(x): return x.at[1] > 200) and huge.any(func(x): return x.at[1] < -200), "and is strewn all over")
+
+
 func test_many_houses_at_once() -> void:
 	var street = load(HOME + "edit/street.gd").new()
 	street.map_data = data

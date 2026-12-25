@@ -1803,6 +1803,7 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `props` | `truck` | Truck | `at`, `facing`? (0, 90, 180 or 270), `burnt`? (true or false), `seed`? (1 to 2147483647) |
 | `props` | `bale` | Bale of hay | `at`, `seed`? (1 to 2147483647) |
 | `props` | `crates` | Stack of crates | `at`, `seed`? (1 to 2147483647) |
+| `props` | `clearing` | Clear the trees | `outline` |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |

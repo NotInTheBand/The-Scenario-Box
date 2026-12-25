@@ -233,6 +233,9 @@ func _prop(s: RefCounted, entry: Dictionary) -> void:
 				s.box(Transform3D(Basis(Vector3.UP, turn * TAU / 12.0), s.on(at, tall * 0.65)), Vector3(tall * 0.42, tall * 0.7 - turn * 0.5, tall * 0.42), leaves.darkened(turn * 0.06))
 		"bush":
 			s.box(Transform3D(Basis(Vector3.UP, 0.4), s.on(at, 0.6)), Vector3(1.7, 1.2, 1.7), leaves)
+		"clearing":
+			for i in line.size():
+				s.band(PackedVector2Array([line[i], line[(i + 1) % line.size()]]), 0.6, leaves.lightened(0.3), 0.06)
 		"hedge":
 			for p in _posts(line, 1.3):
 				s.box(Transform3D(Basis(Vector3.UP, p.x), s.on(p, 0.7)), Vector3(1.6, 1.4, 1.6), leaves)

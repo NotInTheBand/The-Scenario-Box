@@ -155,7 +155,6 @@ func open() -> String:
 	_marks = _scripts.marks.new()
 	_marks.camera = _eye
 	_marks.ground = _land.ground_at
-	_marks.map_data = _land.map_data
 	_still = []
 	_tags = _scripts.tags.new()
 	_tags.camera = _eye

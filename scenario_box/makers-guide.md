@@ -15,6 +15,8 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
+
 You can't break anything. Ctrl+Z takes back every change, and work that you haven't saved is kept as a copy.
 
 ## What a mission is made of
@@ -55,12 +57,15 @@ If the mission has its groups already, they are put where they fit once you choo
 
 You don't have to change the map at all. Most good missions use it as it is.
 
-The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, ruins and craters. The lower rows are the land itself: towns, roads, rivers, woods, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings and craters. The lower rows are the land itself: towns, roads, rivers, woods, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside roads, houses, water and trenches the ground stays flat by itself.
 - High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
+- The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
+- Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
+- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
@@ -82,9 +87,11 @@ Fewer than you think. One squad and a machine gun against six men in a village i
 
 ### Where they go first
 
-Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D.
+Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D. It works from one mission to another, too, also with triggers, talks and goals. What they need comes along.
 
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
+
+Hold Shift with the right mouse button to add the next place, and the next. The map numbers them. A trigger named after the group keeps the way, so open that one to change an order or put a talk in between.
 
 ### Coming later
 
@@ -92,7 +99,7 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 ### Riding, and one name for several groups
 
-A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
 ## Areas and routes
 <!-- here: areas, routes -->
@@ -120,7 +127,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Keep alive | A person or a group must not die. |
 | Decided by the story | Only a trigger finishes it or lets it fail. |
 
-A new goal begins as decided by a trigger. Choose another kind on the right, unless you want to do that yourself.
+The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 
 - One or two goals at a time are enough. Open the next one when the first is done, with Only after.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
@@ -133,7 +140,9 @@ A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
-The quick way: choose a group on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 
@@ -163,7 +172,7 @@ A talk is a few lines between people. By itself it does nothing. A trigger start
 - Say what the player can't see: "More of them behind the village!"
 - Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
 - Anybody on the field can die, and then somebody else says their lines. So avoid "I" with a story behind it.
-- A talk can end with a question to the player. Let each answer set a switch, and a trigger wait for that switch. The green tick is the answer that counts when nobody gives one.
+- A talk can end with a question to the player. Press Then… beside an answer and pick what follows: it becomes a trigger that waits for this answer. The green tick is the answer that counts when nobody gives one.
 
 ## Sounds and faces
 <!-- here: music -->
@@ -303,7 +312,7 @@ You have a mission. These make it a better one, the easiest first:
 2. **A second way to end.** What if the player saves everybody, or nobody?
 3. **Guards who notice.** Let a patrol walk a route, and let something happen when it sees the player.
 4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
-5. **A choice.** A talk can end with a question, and the answer turns a switch.
+5. **A choice.** A talk can end with a question, and Then… beside each answer says what follows.
 
 The half-finished missions show the first four. Begin one and look at its triggers:
 
@@ -312,5 +321,7 @@ The half-finished missions show the first four. Begin one and look at its trigge
 | Bring the trucks through | Vehicles on a route that stop and go on |
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
+
+Beside each of your own scenarios on the first page are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
 
 The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

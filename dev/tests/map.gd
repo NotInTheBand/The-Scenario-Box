@@ -711,6 +711,51 @@ func test_things_in_each_others_way() -> void:
 	fine(func(s): s.map.works["t"] = {"kind": "trench", "points": [[40, 0], [90, 10]]}, {}, "trenches that meet")
 
 
+# Whatever is planned in one go, the checker finds nothing wrong with it.
+func test_many_houses_at_once() -> void:
+	var street = load(HOME + "edit/street.gd").new()
+	street.map_data = data
+	street.check = checker
+	var lines := [PackedVector2Array([Vector2(-60, 250), Vector2(140, 250)]), PackedVector2Array([Vector2(150, 0), Vector2(90, -90), Vector2(-90, -90), Vector2(-150, 0)]),
+		PackedVector2Array([Vector2(-600, 60), Vector2(-520, 140), Vector2(-400, 60)]), PackedVector2Array([Vector2(300, -60), Vector2(300, 60)]), PackedVector2Array([Vector2(0, 150), Vector2(0, 260)])]
+	var many := []
+	for line in lines:
+		for kind in ["house", "farm", "barn", "church", "block", "mixed"]:
+			for how in [{}, {"sides": "left", "gap": "tight"}, {"sides": "right", "gap": "wide"}]:
+				var s := scenario()
+				checker.check(s, survey())
+				var wish: Dictionary = {"kind": "house" if kind == "mixed" else kind, "mixed": kind == "mixed", "seed": 7}.merged(how)
+				var all: Array = street.along(line, wish)
+				many.append(all.size())
+				check(all == street.along(line, wish), "the same wish gives the same houses")
+				for i in all.size():
+					s.map.buildings["new_%d" % i] = all[i]
+				var found: Array = checker.check(s, survey()).filter(func(f): return f.where.contains("new_") or f.level == "error")
+				check(found.is_empty(), "nothing wrong with %s %s %s: %s" % [kind, how, line, found.slice(0, 2)])
+	check(many[0] >= 14 and many[1] >= 7 and many[2] >= 5 and many[1] < many[0], "both sides, one side, and wide apart: %s" % [many.slice(0, 3)])
+	check(many.count(0) < 4 and many.max() < 60, "every line gets some: %s" % [many])
+	var s := scenario()
+	checker.check(s, survey())
+	var row: Array = street.along(PackedVector2Array([Vector2(-100, 300), Vector2(100, 300)]), {"kind": "house", "sides": "left"})
+	check(not row.is_empty() and row.all(func(h): return h.at[1] < 300 and h.facing == 180), "on the left of a line to the east is the north, and the doors look at the line: %s" % [row.slice(0, 1)])
+	row = street.along(PackedVector2Array([Vector2(100, -200), Vector2(100, -500)]), {"kind": "house", "sides": "right"})
+	check(not row.is_empty() and row.all(func(h): return h.at[0] > 100 and h.facing == 270), "and to the north, the right is the east")
+	for area in [Rect2(-100, 240, 200, 130), Rect2(-100, 240, 60, 200), Rect2(-100, 240, 20, 20), Rect2(250, -60, 100, 120)]:
+		for kind in ["house", "block"]:
+			var all: Array = street.inside(area, {"kind": kind, "seed": 3})
+			s = scenario()
+			for i in all.size():
+				s.map.buildings["new_%d" % i] = all[i]
+			check(all.all(func(h): return area.grow(1.1).encloses(data.footprint(h))), "all of them in the area")
+			check(checker.check(s, survey()).all(func(f): return not f.where.contains("new_")), "and nothing wrong with them")
+	check(street.inside(Rect2(-100, 240, 200, 130), {"kind": "house"}).size() >= 16, "an area is well filled: %d" % street.inside(Rect2(-100, 240, 200, 130), {"kind": "house"}).size())
+	check(street.along(lines[0], {"kind": "house", "most": 3}).size() == 3, "never more than asked for")
+	var began := Time.get_ticks_msec()
+	street.inside(Rect2(-700, -700, 1400, 1400), {"kind": "house", "gap": "tight"})
+	street.along(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "house"})
+	check(Time.get_ticks_msec() - began < 1500, "a wish without end has one: %d ms" % (Time.get_ticks_msec() - began))
+
+
 func test_against_the_land_that_is_there() -> void:
 	var v := survey()
 	finds(func(s): s.map.buildings.farmhouse.at = [150, 6], "stands on a road", v)
@@ -728,6 +773,13 @@ func test_against_the_land_that_is_there() -> void:
 	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100}, "d": {"at": [321, 20], "damage": 0}}, "already changes", v)
 	finds(func(s): s.map["changes"] = {"c": {"at": [100, 100], "damage": 100}}, "you added yourself")
 	fine(func(s): s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}, v, "a good change")
+	fine(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": true, "keep_yard": true, "was": {"kind": "house", "size": [10, 8]}}}, v, "a house taken away")
+	fine(func(s):
+		s.map["changes"] = {"c": {"at": [320, 20], "gone": true}}
+		s.map.buildings.farmhouse.at = [322, 22], v, "and another on its ground")
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20]}}, "needs \"damage\" or \"gone\"", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": "yes"}}, "true or false", v)
+	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": true, "damage": 100}}, "does nothing", v)
 	finds(func(s): s.map["land"] = "0123", "looks different", v)
 
 

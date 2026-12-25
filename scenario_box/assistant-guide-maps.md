@@ -20,6 +20,7 @@ You can add things to the map of a scenario when your person asks for them. They
 
 - `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
 - `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
+- `changes` is for the buildings that the map has by itself: `damage` ruins the one at `at`, and `"gone": true` takes it away with its yard. You need its exact spot, so use this only when your person or the editor gives it to you.
 - `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
 - Hills are the exception: the map has none of its own, so `"hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } }` in `country` adds one and replaces nothing. One point makes a round hill. Men and vehicles go over it anywhere, and it hides what is behind it. A `hollow` cuts into hills, for a valley or a pass; it can't go below the plain. Hills come down by themselves beside roads, houses, water and trenches, so leave them 60 m or more of room. Eight metres of height need a width of about 60 m.
 - The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
@@ -50,7 +51,7 @@ Metres, and degrees clockwise from north.
 | `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
 | `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
-| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
+| `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |

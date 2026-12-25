@@ -1427,7 +1427,7 @@
         "church": { "one": "Church", "many": "Churches", "needs": ["size"], "fields": { "size": { "least": [10, 9], "most": [24, 20], "usual": [16, 13] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
         "block": { "one": "Block of flats", "many": "Blocks of flats", "section": [15, 12], "needs": ["sections"], "fields": { "sections": {}, "facing": { "step": 90, "usual": 180 }, "floors": { "least": 2, "most": 12, "usual": 5 }, "seed": {}, "damage": { "step": 5 } } }
       } },
-      "changes": { "one": "Change to a building", "many": "Changes to buildings", "shape": "spot", "needs": ["damage"], "fields": { "damage": { "usual": 100, "step": 5 } } },
+      "changes": { "one": "Change to a building", "many": "Changes to buildings", "shape": "spot", "one_of": ["damage", "gone"], "fields": { "damage": { "usual": 100, "step": 5 }, "gone": {}, "keep_yard": {} } },
       "craters": { "one": "Crater", "many": "Craters", "shape": "circle", "needs": ["radius"], "fields": { "radius": { "least": 1, "most": 12, "step": 0.5, "usual": 3 } } },
       "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
       "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {
@@ -1456,6 +1456,8 @@
       "damage": { "type": "percent", "text": "Damage", "least": 0, "most": 100, "usual": 0 },
       "height": { "type": "number", "text": "Height", "least": 1, "most": 30, "step": 1, "usual": 12 },
       "top": { "type": "percent", "text": "Flat on top", "least": 0, "most": 80, "step": 10, "usual": 0 },
+      "gone": { "type": "yes_no", "text": "Taken away", "usual": false },
+      "keep_yard": { "type": "yes_no", "text": "Keep fences and sheds", "usual": false },
       "radius": { "type": "number", "text": "Radius" },
       "width": { "type": "number", "text": "Width" },
       "name": { "type": "text", "text": "Name" },
@@ -1505,7 +1507,7 @@
     "waiting": 256,
     "works": 500,
     "buildings": 200,
-    "changes": 200,
+    "changes": 400,
     "craters": 500,
     "line_points": 64,
     "line_metres": 1000,

@@ -125,7 +125,11 @@ func _one(id: String) -> void:
 		name.tooltip_text = desk.say("one.name_tip")
 		_all.add_child(name)
 	if from_code:
-		_all.add_child(look.paragraph(desk.say("one.from_code"), 4, 13, look.FAINT))
+		_all.add_child(look.paragraph(desk.say(("one.map_yard" if entry.get("yard") == true else "one.map_house") if desk.houses.is_one(id) else "one.from_code"), 5, 13, look.FAINT))
+	if layer == "changes" and entry.get("gone") == true:
+		_all.add_child(look.paragraph(desk.say("one.gone"), 4, 13, look.FAINT))
+		if free:
+			_all.add_child(parts.button(desk.say("one.put_back"), desk.remove))
 	if not free:
 		_all.add_child(look.paragraph(desk.say("one.locked"), 3, 13, look.WARN))
 	elif layer != "places":
@@ -198,7 +202,11 @@ func _fields(ids: Array) -> void:
 		for f in all.keys():
 			if not one.has(f) or one[f].get("type") != all[f].get("type") or one[f].get("least") != all[f].get("least") or one[f].get("most") != all[f].get("most"):
 				all.erase(f)
+	var gone: bool = ids.any(func(id: String) -> bool: return desk.layer_of(id) == "changes" and desk.entry(id).get("gone") == true)
 	for f in all:
+		# A house that is gone has no damage, and one that stands keeps its yard anyway.
+		if f == "gone" or gone and f == "damage" or not gone and f == "keep_yard":
+			continue
 		_field(f, all[f], ids)
 
 
@@ -214,6 +222,8 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 	var give := func(now: Variant) -> void: desk.set_fields({f: now})
 	var text := str(about.get("text", f))
 	match about.get("type"):
+		"yes_no":
+			_all.add_child(parts.check(text, value == true, give))
 		"side":
 			_tall(text, parts.choice(window.side_choices(), null if mixed else value, give))
 		"choice":

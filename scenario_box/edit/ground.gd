@@ -34,8 +34,16 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 	var drawn: Dictionary = map_data.layer_in(scenario, "buildings")
 	for n in drawn:
 		_add_house(_table(drawn[n]), "buildings." + str(n))
+	var gone := []                      # where the maker has taken a house of the map away
+	var changes: Dictionary = map_data.layer_in(scenario, "changes")
+	for n in changes:
+		var change := _table(changes[n])
+		if change.get("gone") is bool and change.gone and map_data.is_point(change.get("at")):
+			gone.append(map_data.point(change.at))
 	for house in survey.get("houses", []):
-		_add_house(_table(house), "")
+		var box: Rect2 = map_data.footprint(_table(house))
+		if not gone.any(func(at: Vector2) -> bool: return box.has_point(at)):
+			_add_house(_table(house), "")
 	streets = survey.get("streets", [])
 	bridges = survey.get("bridges", [])
 	for layer in ["works", "craters", "places"]:

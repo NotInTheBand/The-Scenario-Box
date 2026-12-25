@@ -10,6 +10,7 @@ const MOST_DATA := 4 * 1024 * 1024          # all .json together
 const MOST_MEDIA := 32 * 1024 * 1024        # all voices and pictures together
 const MOST_OF := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_LETTERS := 100                   # of a path
+const UNSEEN := [0xad, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x2800, 0x3164, 0xffa0]     # letters that look like nothing
 const TAKEN := ["con", "prn", "aux", "nul", "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
 	"lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"]     # Windows keeps these names for devices
 
@@ -167,13 +168,23 @@ static func _is(x, n: int) -> bool:
 	return (x is float or x is int) and x == n
 
 
-## Text from another computer, fit to be shown: no control signs, none that turn the direction of writing, not too long.
+# A sign that sits on top of the letter before it.
+static func _is_accent(n: int) -> bool:
+	return n >= 0x300 and (n < 0x370 or n >= 0x1ab0 and n < 0x1b00 or n >= 0x1dc0 and n < 0x1e00 or n >= 0x20d0 and n < 0x2100 or n >= 0xfe20 and n < 0xfe30)
+
+
+## Text from another computer, fit to be shown: no control signs, none that turn the direction of writing, none that
+## nobody can see, not too long.
 static func shown(text: String, most: int) -> String:
 	var out := ""
 	for c in text.left(most * 2):
 		var n := c.unicode_at(0)
-		if n >= 32 and n != 127 and not (n >= 0x80 and n < 0xa0) and not (n >= 0x200b and n <= 0x200f) and not (n >= 0x2028 and n <= 0x202e) and not (n >= 0x2060 and n <= 0x206f) and n != 0xfeff:
-			out += c
+		if n < 32 or (n >= 127 and n < 0xa0) or (n >= 0x200b and n <= 0x200f) or (n >= 0x2028 and n <= 0x202e) or (n >= 0x2060 and n <= 0x206f) or n == 0xfeff \
+				or n >= 0xe0000 and n < 0xe1000 or n in UNSEEN:
+			continue
+		if _is_accent(n) and out.length() > 1 and _is_accent(out.unicode_at(out.length() - 1)) and _is_accent(out.unicode_at(out.length() - 2)):
+			continue                 # a pile of them would cover the lines above
+		out += " " if n >= 0x2000 and n <= 0x200a or n == 0xa0 or n == 0x3000 else c
 	return out.strip_edges().left(most)
 
 

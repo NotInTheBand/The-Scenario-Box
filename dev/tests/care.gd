@@ -140,6 +140,11 @@ func test_the_notes_stay_small() -> void:
 	check(d.report([]).length() < 90 * 450, "the report can be pasted")
 
 
+func test_no_tags_in_the_log() -> void:
+	var line: String = diary().for_log("\"[img]x[/img]\" from\r\nanother player")
+	check(line == "\"(img)x(/img)\" from  another player", "a stranger's title is only text there: " + line)
+
+
 func test_what_others_put_there() -> void:
 	for text in ["", "\n\n\n", "doing: ", "0:00:01  doing: " + "y".repeat(9000), "x".repeat(3000000)]:
 		DirAccess.make_dir_recursive_absolute(HERE)

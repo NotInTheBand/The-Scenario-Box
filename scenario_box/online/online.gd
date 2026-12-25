@@ -55,6 +55,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	match_.field = battle.field
 	match_.war = battle.war
 	match_.maps = battle.maps
+	match_.land = battle.land
 	match_.lobby = lobby
 	match_.told.connect(_match_told)
 	match_.log_line.connect(log_line.emit)
@@ -123,8 +124,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	story.show.connect(func(message: Dictionary) -> void:
 		if eye.hear(message):
 			return
-		match_.hear(message)
-		show.emit(message))
+		if not match_.hear(message):
+			show.emit(message))
 	story.answer.connect(to_engine.emit)
 	lobby.entered.connect(func() -> void:
 		room.enter()
@@ -243,7 +244,7 @@ func hear(message: Dictionary) -> void:
 			if why != "":
 				window.emit({"m": "note", "text": why})
 		"get":
-			room.taker.yes(message.media)
+			room.taker.yes(message.media, message.get("to"))
 		"get_not":
 			room.taker.no()
 		"get_media":
@@ -383,7 +384,7 @@ func _process(seconds: float) -> void:
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
 	elif is_guest():
-		if not _here:
+		if not _here and match_.is_ready():
 			_here = story.here()
 		# Between two news from the host the clock goes on by itself, but not for ever: the host may have fallen silent.
 		_heard += seconds

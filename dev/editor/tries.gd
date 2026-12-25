@@ -4863,6 +4863,11 @@ func _at_random(seconds := 60.0) -> void:
 	var until := Time.get_ticks_msec() + seconds * 1000.0
 	while Time.get_ticks_msec() < until and t.catcher.errors.is_empty():
 		last.append(await _something())
+		var kept: Array = desk.things().duplicate()
+		desk.forget()
+		if not _are_alike(kept, desk.things()):
+			ok("the map shows what is there, after %s" % last[-1], false)
+			break
 		if last.size() > 6:
 			last.pop_front()
 		if w._sheet != null:
@@ -4875,6 +4880,21 @@ func _at_random(seconds := 60.0) -> void:
 	while edits._done.size() > had and not edits.undo().is_empty():
 		pass
 	ok("undo leads back over %d steps, seed %d" % [steps, number], steps > 5 and JSON.stringify(edits.scenario, "", true) == before)
+
+
+# Letting go rounds the numbers a little, and that isn't told.
+func _are_alike(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		var one: PackedVector2Array = desk.map_data.points_of(a[i][1], a[i][2])
+		var other: PackedVector2Array = desk.map_data.points_of(b[i][1], b[i][2])
+		if a[i][0] != b[i][0] or a[i][2].keys() != b[i][2].keys() or one.size() != other.size():
+			return false
+		for k in one.size():
+			if one[k].distance_to(other[k]) > 0.2:
+				return false
+	return true
 
 
 func _something() -> String:

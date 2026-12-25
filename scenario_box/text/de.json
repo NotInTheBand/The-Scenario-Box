@@ -401,6 +401,7 @@
   "map.hint.no_ground_things": "Hier ist kein freier Platz.",
   "map.hint.added_things": "{count} aufgestellt. Alle sind ausgewählt: Entf nimmt sie wieder weg.",
   "map.hint.pull_area": "Halte die Taste und zieh einen Rahmen über den Platz für die Häuser.",
+  "map.hint.piece_wrong": "{count} von {all} passen hier nicht hin. Such weiter, oder setz es ab und bessere nach.",
   "map.hint.no_ground": "Hier ist kein Platz für ein Gebäude.",
   "map.hint.added_many": "{count} Gebäude. Alle sind ausgewählt: Entf nimmt sie wieder weg.",
   "map.hint.houses_ruined": "{count} Gebäude sind jetzt Ruinen.",

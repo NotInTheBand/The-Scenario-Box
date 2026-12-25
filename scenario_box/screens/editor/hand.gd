@@ -556,8 +556,14 @@ func draw(on: Control) -> void:
 		_draw_next(on)
 	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
 		var at: Vector2 = snapped.get("at", view.to_map(pointer))
+		var lost := 0
 		for id in placing.edits.ids():
-			view.draw_thing(on, desk.layer_of(id), placing.edits.entry(id), "ghost", at)
+			var entry: Dictionary = placing.edits.entry(id)
+			var bad: bool = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at)) != ""
+			lost += int(bad)
+			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
+		if lost > 0:
+			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
 	if doing == "band":
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))

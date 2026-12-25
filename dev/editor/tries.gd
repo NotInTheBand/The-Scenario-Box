@@ -436,6 +436,10 @@ func _trees_and_things() -> void:
 	w.set_work(work)
 
 
+func near_house() -> Vector2:
+	return desk.map_data.point(desk.survey.houses[0].at)
+
+
 func _pulled_larger() -> void:
 	print("--- sizes pulled with the mouse, houses that look at the road, craters and ruins strewn")
 	await _open_ground()
@@ -519,6 +523,14 @@ func _pulled_larger() -> void:
 	var as_put: Dictionary = desk.entry_with_tool(PackedVector2Array([on_it]))
 	desk.snap_things = true
 	ok("one that would stand on the road goes beside it: %s, %s, \"%s\"" % [as_put.at, beside.at, desk.trouble_with("buildings", beside)], desk.trouble_with("buildings", as_put).contains("on a road") and not desk.trouble_with("buildings", beside).contains("on a road"))
+	await escape(2)
+	await look(near_house().x, near_house().y, 5.0)
+	w.hand.hold_copy(desk.pieces.read(w.home.path_join("pieces/walled_farm.json")).piece)
+	await t.move_to(on(near_house().x, near_house().y))
+	await t.shot("8-piece-wrong")
+	ok("a piece that doesn't fit says so", desk.trouble_with("buildings", {"kind": "house", "at": desk.survey.houses[0].at, "size": [10, 10], "facing": 0}) != "")
+	await escape(2)
+	await look(0, 300, 6.0)
 	await layer("craters")
 	await t.push("Crater")
 	await t.push("Strewn")

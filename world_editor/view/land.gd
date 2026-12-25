@@ -35,7 +35,7 @@ var _entries := {}                       # id -> the entry that was built
 var _people: Node3D
 
 
-func setup(field_: Node, map_data_: RefCounted, _houses: RefCounted = null) -> void:
+func setup(field_: Node, map_data_: RefCounted, _houses: RefCounted = null, _props: RefCounted = null) -> void:
 	field = field_
 	map_data = map_data_
 

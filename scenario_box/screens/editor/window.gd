@@ -3399,6 +3399,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			if other and mission.part_of(there) == "groups":
 				_offer_seats(add, there)
 			_offer_orders(add, p)
+		# A player's group takes no orders here, so a click beside it is about the ground.
+		if there == "" and any and not desk.is_outside(p) and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups" and mission.leader(mission.entry(id)) == "player"):
+			any = false
 		if other:
 			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
 			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))

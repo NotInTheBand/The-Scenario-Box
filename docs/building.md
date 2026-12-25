@@ -96,7 +96,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
-**A building:** a right click on one, on the mission side, offers a goal with it and what happens there. Both make a small area just around it, or take the one that is there. **Pieces** are in Ctrl+K and in "Build something here", too.
+**A building:** a right click on one, on the mission side, offers a goal with it and what happens there, also while a group of the players is still chosen from placing it. Both make a small area just around it, or take the one that is there. **Pieces** are in Ctrl+K and in "Build something here", too.
 
 **A convoy:** G on an enemy group that has a way offers "Players have to destroy it before it gets to" its last place: the goal, and the trigger that fails it. The first arrow of a briefing leads from the players' start to their first goal, here to the first place on the convoy's way.
 

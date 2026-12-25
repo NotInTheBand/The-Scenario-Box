@@ -66,6 +66,8 @@ func _second_half() -> void:
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
+	await _carried()
+	await _own_ones()
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
@@ -966,7 +968,15 @@ func _lost_by_keys() -> void:
 	var b: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [50, 0]}, "guard")
 	desk.choose([a])
 	await t.key(KEY_X, true)
-	ok("Ctrl+X takes away nothing that can't be pasted", edits.entry(a) != null and w._toast_text.text == say("copy.not_mission"))
+	ok("Ctrl+X takes it away", edits.entry(a) == null)
+	desk.choose([])
+	await t.key(KEY_V, true)
+	ok("and Ctrl+V brings it back under its name", edits.entry(a) != null and desk.chosen == [a])
+	edits.undo()
+	edits.undo()
+	desk.choose(["seats.first"])
+	await t.key(KEY_X, true)
+	ok("what can't be pasted stays", mission.entry("seats.first") != null and w._toast_text.text == say("copy.not_these"))
 	desk.choose([a, b])
 	await t.key(KEY_D, true)
 	ok("Ctrl+D makes a second one of each", edits.scenario.groups.size() == 4 and desk.chosen.size() == 2 and edits.entry(desk.chosen[0]).at == [20, 20])
@@ -3266,6 +3276,102 @@ func _ready_made() -> void:
 	await t.push(say("ready.open"))
 	ok("it is there under Triggers, too", ready.is_open())
 	await escape(2)
+
+
+## The maker's own scenarios on the first page: a copy, and out of the list and back.
+func _own_ones() -> void:
+	await escape(3)
+	w.work_on(w.files.fresh("First one"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.save()
+	var folder: String = w.files.folder
+	w.show_start()
+	await t._wait(0.2)
+	await t.shot("68-own-ones")
+	var titles := func() -> Array: return w.files.own().map(func(o: Dictionary) -> String: return o.title)
+	ok("it is in the list", "First one" in titles.call())
+	await t.push(say("start.copy"))
+	await t._wait(0.2)
+	ok("a copy has a name of its own and isn't written yet", edits.scenario.title == say("mission.copy_of", {"what": "First one"}) and not w.is_saved() and w.files.folder == "" and not edits.scenario.title in titles.call())
+	w.save()
+	ok("saving puts it beside the first one", edits.scenario.title in titles.call() and "First one" in titles.call() and w.files.folder != folder)
+	var second: String = w.files.folder
+	edits.set_part(["title"], "Changed")
+	var one: Dictionary = w.files.own().filter(func(o: Dictionary) -> bool: return o.folder == second)[0]
+	w._ask_remove_own(one)
+	ok("what is open and changed can't be removed", w._sheet == null and w._toast_text.text == say("start.is_open"))
+	w.save()
+	w.show_start()
+	one = w.files.own().filter(func(o: Dictionary) -> bool: return o.folder == second)[0]
+	w._ask_remove_own(one)
+	await _answer(say("start.remove"))
+	await t._wait(0.2)
+	ok("out of the list, but not deleted", not DirAccess.dir_exists_absolute(second) and not "Changed" in titles.call() and FileAccess.file_exists(w._removed.from.path_join("pack.json")))
+	await t.push(say("start.back", {"what": "Changed"}))
+	await t._wait(0.1)
+	ok("and back again", FileAccess.file_exists(second.path_join("pack.json")) and "Changed" in titles.call() and w._removed.is_empty())
+	for bad in ["", w.files.mine, w.files.mine + "/", w.files.mine + "/../kept", w.files.mine + "/a/b", "res://", folder.get_base_dir().get_base_dir()]:
+		ok("nothing else can be put aside: %s" % bad.get_file(), w.files.put_aside(bad) == "")
+	w._drop_empty()
+	w.work_on(w.files.fresh("Next"), false)
+	w._close_picker()
+
+
+## Parts of a mission go through the clipboard into another one, with all that belongs to them.
+func _carried() -> void:
+	await _in_the_mission()
+	await look(0, 0, 1.6)
+	var carry: RefCounted = w.carry
+	var count: int = mission.ids("triggers").size()
+	desk.choose(["events.lookout_sees"])
+	await t.key(KEY_C, true)
+	await t.key(KEY_V, true)
+	var second: String = desk.chosen[0]
+	ok("a second trigger in the same mission names the same things", mission.ids("triggers").size() == count + 1 and _same(mission.entry(second).do, mission.entry("events.lookout_sees").do) and mission.title(second) == say("mission.copy_of", {"what": mission.title("events.lookout_sees")}))
+	edits.undo()
+	await layer("groups")
+	desk.choose(["groups.guard", "groups.patrol"])
+	await t.key(KEY_C, true)
+	await t.move_to(on(0, 60), 1)
+	await t.key(KEY_V, true)
+	var made: Array = desk.chosen.map(func(id: String) -> Dictionary: return mission.entry(id))
+	ok("a copy of a group stands where the mouse is, also if the first one stood in an area", made.size() == 2 and made[0].at is Array and mission.ids("areas").size() == 2)
+	ok("and nobody is there twice", not made[0].has("people") and mission.ids("people").size() == 3)
+	edits.undo()
+	desk.choose(["events.lookout_sees", "groups.lookout", "groups.guard"])
+	var text: String = carry.text_of(desk.chosen)
+	var from: Dictionary = edits.scenario.duplicate(true)
+
+	w.work_on(w.files.fresh("Another mission"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await t._wait(0.2)
+	mission.add("places", {"name": "My bridge", "at": [90, 90], "radius": 10}, "bridge")
+	mission.add("groups", {"side": "west", "units": ["rifles"], "at": [0, 0]}, "patrol")
+	var here: Dictionary = edits.scenario.duplicate(true)
+	var ids: Array = carry.put(carry.read(text), Vector2.INF)
+	var trigger: Dictionary = mission.entry(ids[0])
+	var orders: Array = trigger.do.filter(func(s: Variant) -> bool: return s is Dictionary and s.has("order"))
+	ok("in another mission it comes with the groups, areas and talks it names", ids.size() == 3 and orders.all(func(s: Dictionary) -> bool: return mission.entry("groups." + s.order) != null and mission.entry("places." + s.place) != null))
+	ok("what is there keeps its name, and what comes gets another", mission.entry("places.bridge") == here.places.bridge and mission.entry("groups.patrol") == here.groups.patrol and mission.entry("places.bridge_2").name == "Bridge")
+	ok("and every mention follows", JSON.stringify(trigger).contains("\"patrol_2\"") and JSON.stringify(trigger).contains("\"bridge_2\"") and not JSON.stringify(trigger).contains("\"bridge\""))
+	ok("people come with their group", mission.entry(ids[2]).people == ["riker"] and mission.entry("people.riker") != null)
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	ok("nothing is wrong with what came", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and ids.any(func(id: String) -> bool: return str(f.where).begins_with(id))))
+	edits.undo()
+	ok("one step for undo", _same(edits.scenario, here))
+	for bad in ["", "{}", "{\"scenario_box_mission\": 1}", "[1, 2]", text.replace("\"guard\"", "\"../guard\""), text.replace("\"parts\"", "\"part\""),
+			JSON.stringify({"scenario_box_mission": 1, "chosen": ["groups.a", 5, "sides.west", "groups.b"], "stands": {"a": "x"}, "parts": {"groups": {"a": {"at": [1], "people": 7, "side": 3, "seat": {}, "units": "x"}, "b": 4}, "places": {"p": {"path": [1, [2, 3], "x"], "at": {}}}, "events": 3}})]:
+		var what: Dictionary = carry.read(bad)
+		if not what.is_empty():
+			carry.put(what, Vector2(10, 10))
+			await t._wait(0.1)
+			edits.undo()
+	ok("damaged text does no harm", _same(edits.scenario, here) and t.catcher.errors.is_empty())
+	ok("the mission it came from is as it was", from.events.has("lookout_sees"))
 
 
 func _example() -> Dictionary:

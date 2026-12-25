@@ -80,6 +80,7 @@ var files: RefCounted
 var first_steps: RefCounted
 var quick: RefCounted
 var ready_made: RefCounted
+var carry: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
 ## "New scenario", and putting a mission on its map.
@@ -182,7 +183,7 @@ var _waiting_survey := false
 var _built := {}
 var _things_dirty := false
 var _copied := ""
-var _held := []                # names of what was copied in the mission
+var _held := ""                # what was copied of a mission, where the computer has no clipboard for us
 var _alt := false
 var _helper: Button
 var _helper_panel: RefCounted
@@ -564,6 +565,8 @@ func _make_right() -> Control:
 	quick.window = self
 	ready_made = scripts.ready.new()
 	ready_made.window = self
+	carry = scripts.carry.new()
+	carry.window = self
 	begin = scripts.begin.new()
 	begin.window = self
 	begin.fit = scripts["edit/fit.gd"].new()
@@ -630,7 +633,6 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	link.tools.begin()
 	_fill_helper()
 	played = false
-	_held = []
 	first_steps.begin()
 	_never_saved = not saved
 	_is_copy = false
@@ -2555,11 +2557,15 @@ func copy(cut := false) -> bool:
 	if desk.chosen.is_empty():
 		return false
 	if desk.work == "mission":
-		if cut:
-			toast(_say("copy.not_mission"))
+		var text: String = carry.text_of(desk.chosen)
+		var going: int = desk.chosen.filter(func(id: String) -> bool: return mission.part_of(id) in carry.PARTS).size()
+		if text == "" or cut and going < desk.chosen.size():
+			toast(_say("copy.not_these"))
 			return false
-		_held = desk.chosen.duplicate()
-		toast(_say("copy.held", {"count": _held.size()}), 3.0)
+		_held = text
+		if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+			DisplayServer.clipboard_set(text)
+		toast(_say("copy.held", {"count": going}), 3.0)
 		return true
 	var piece: Dictionary = desk.copy()
 	var count := 0
@@ -2577,12 +2583,18 @@ func copy(cut := false) -> bool:
 
 func paste() -> void:
 	if desk.work == "mission":
-		_held = _held.filter(func(id: String) -> bool: return desk.entry(id) != null)
-		if _held.is_empty():
+		var what: Dictionary = carry.read(DisplayServer.clipboard_get() if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD) else _held)
+		if what.is_empty():
 			toast(_say("copy.held_nothing"))
 			return
-		desk.choose(_held)
-		duplicate_chosen(hand.view.to_map(hand.pointer) if desk.pointer_inside and not _mission_sheet.visible else Vector2.INF)
+		var made: Array = carry.put(what, hand.view.to_map(hand.pointer) if desk.pointer_inside and not _mission_sheet.visible else Vector2.INF)
+		if made.is_empty():
+			toast(desk.edits.why)
+			return
+		var row: String = mission.row_of(made[0])
+		if row != desk.layer and (desk.has_sheet(row) or _mission_sheet.visible):
+			desk.take_layer(row)
+		desk.choose(made)
 		return
 	if not mode in ["map", "walking"]:
 		toast(_say("copy.not_here"))
@@ -3009,7 +3021,44 @@ func show_start() -> void:
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
 	if not lost.is_empty():
 		_fill_lost(mine, lost)
+	if not _removed.is_empty():
+		var back: Button = parts.button(_say("start.back", {"what": look.plain(_removed.title, 40)}), func() -> void:
+			if not files.take_back(_removed.from, _removed.to):
+				toast(_say("start.not_removed"))
+			_removed = {}
+			show_start(), "undo")
+		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mine.add_child(back)
 	halves.add_child(_start_list(_say("start.examples"), files.in_folders(examples), true, ""))
+
+
+# A second one to try something on, with its own name. Nothing is written before it is saved.
+func _copy_own(one: Dictionary) -> void:
+	open_file(one.folder, one.name, true)
+	if desk.edits != null and _is_copy:
+		desk.edits.set_part(["title"], _say("mission.copy_of", {"what": one.title}).left(60))
+
+
+func _ask_remove_own(one: Dictionary) -> void:
+	if one.folder == files.folder and desk.edits != null and not is_saved():
+		toast(_say("start.is_open"))
+		return
+	var with: Array = files.own().filter(func(other: Dictionary) -> bool: return other.folder == one.folder)
+	ask_people(_say("start.remove_ask", {"what": one.title}) if with.size() == 1 else _say("start.remove_ask_all", {"what": ", ".join(with.map(func(o: Dictionary) -> String: return o.title))}), _say("start.remove_text"),
+		[[_say("start.remove"), _remove_own.bind(one)], [_say("close"), Callable()]])
+
+
+func _remove_own(one: Dictionary) -> void:
+	if one.folder == files.folder:
+		files.let_go()                # it was open. What is in the window becomes a new one, should they go back to it
+	var to: String = files.put_aside(one.folder)
+	if to == "":
+		toast(_say("start.not_removed"))
+	else:
+		_removed = {"title": one.title, "from": to, "to": one.folder}
+	show_start()
+
+var _removed := {}                 # the last one taken out of the list, as long as the editor is open
 
 
 # Scenarios that were never saved, above the ones that were.
@@ -3052,11 +3101,20 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 			var date: Label = look.label(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 12, look.FAINT)
 			date.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 			date.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			date.grow_vertical = Control.GROW_DIRECTION_BOTH
 			date.offset_right = -14
 			b.add_child(date)
 			for state in ["normal", "hover", "pressed"]:
 				b.get_theme_stylebox(state).content_margin_right = 140
-		rows.add_child(b)
+		if copy_:
+			rows.add_child(b)
+		else:
+			var line: HBoxContainer = look.row(4)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(b)
+			line.add_child(parts.button("", _copy_own.bind(one), "copy", _say("start.copy")))
+			line.add_child(parts.button("", _ask_remove_own.bind(one), "trash", _say("start.remove_this")))
+			rows.add_child(line)
 		if copy_ and one.about != "":
 			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
 	if all.is_empty() and none != "":

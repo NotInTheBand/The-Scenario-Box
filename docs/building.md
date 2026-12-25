@@ -14,6 +14,7 @@ Main menu, **Scenarios**, **Build your own**.
 | --- | --- | --- |
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of five half-finished missions | The map picker |
+| To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
 | To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
 
@@ -23,7 +24,7 @@ A **half-finished mission** (`scenario_box/starters/`) can be played as soon as 
 
 The **guided first mission** shows one step at a time on a card, with a golden ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
-**Still open:** a scenario of one's own can't be copied, thrown away or shown in its folder from here.
+**Still open:** the folder of a scenario of one's own can't be found from here.
 
 In a new mission without the guide on, a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. A goal counts as given only if it can be reached: with everything filled in, and with a trigger that finishes it if triggers decide. If one is there that can't, the button mends that one instead of adding another. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
 

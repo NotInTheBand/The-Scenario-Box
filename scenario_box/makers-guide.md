@@ -79,7 +79,7 @@ Fewer than you think. One squad and a machine gun against six men in a village i
 
 ### Where they go first
 
-Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D.
+Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D. It works from one mission to another, too, also with triggers, talks and goals. What they need comes along.
 
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
@@ -313,5 +313,7 @@ The half-finished missions show the first four. Begin one and look at its trigge
 | Bring the trucks through | Vehicles on a route that stop and go on |
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
+
+Beside each of your own scenarios on the first page are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
 
 The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

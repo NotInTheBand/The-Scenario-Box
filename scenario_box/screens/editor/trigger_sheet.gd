@@ -448,7 +448,8 @@ func key(event: InputEventKey) -> bool:
 					take_out_chosen()
 			return true
 		KEY_V:
-			if ctrl:
+			# Whole triggers and groups are the window's to paste, see carry.gd.
+			if ctrl and window.carry.read(DisplayServer.clipboard_get()).is_empty():
 				paste(DisplayServer.clipboard_get())
 				return true
 		KEY_ENTER, KEY_KP_ENTER, KEY_INSERT:

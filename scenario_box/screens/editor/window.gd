@@ -861,6 +861,7 @@ func _changed(ids: Array) -> void:
 			field_view.land_changed()
 			_again_text.text = _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
 	if mode == "walking":
+		field_view.refresh()
 		said.emit({"m": "show", "ids": ids})
 
 
@@ -2151,6 +2152,7 @@ func _mark_chosen() -> void:
 		if mission.part_of(id) == "people":
 			view.chosen[mission.group_with(mission.name_of(id))] = true
 	field_view.chosen = view.chosen
+	field_view.refresh()
 	_overview.map.chosen = view.chosen
 
 

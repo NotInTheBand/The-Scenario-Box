@@ -393,26 +393,40 @@ func _group(e: Dictionary) -> void:
 		_change({"owner": null, "seat": e.seat if e.get("seat") in seats else seats[0]} if now == "player" else {"owner": now, "seat": null})))
 	if mission.leader(e) == "player" and seats.size() > 1:
 		_tall(say("group.seat"), parts.choice(seats.map(func(n: String) -> Array: return [n, mission.title("seats." + n)]), e.get("seat"), func(now: String) -> void: _change({"seat": now})))
+	var order: Variant = e.get("order")
+	var does: Variant = order.get("do") if order is Dictionary else null
+	if mission.leader(e) != "player" or order != null:
+		_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
+		if does is String:
+			_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
+	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	var people: Array = e.people if e.get("people") is Array else []
+	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))
+	_all.add_child(parts.button(say("new.people"), _new_person, "plus"))
+	if e.get("at") is String:
+		_blank(say("group.at"), "place", e.at, func(now: Variant) -> void: _change({"at": now}), false)
+	_seldom(e)
+	_happens()
+	_buttons()
+
+
+## What most groups never need, behind one button. It is open by itself where something of it is set, and stays as the maker left it.
+var _more := false
+
+func _seldom(e: Dictionary) -> void:
+	var is_set: bool = e.has("players") or e.has("rides") or mission.choices_and_level().any(func(one: Dictionary) -> bool: return not mission.picked_for(e, one.value).is_empty())
+	if not _more and not is_set:
+		_all.add_child(parts.button(say("group.seldom"), func() -> void:
+			_more = true
+			window._details.fill(), "down"))
+		return
 	if e.get("side") in mission.led_by_players():
 		_tall(say("group.players"), parts.choice([[null, say("group.players.usual")], [true, say("group.players.always")], [false, say("group.players.never")]], e.get("players"), func(now: Variant) -> void: _change({"players": now})))
-	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	_only_after(e)
 	var carriers: Array = mission.can_carry(_id)
 	if e.has("rides") or not carriers.is_empty():
 		_choose(say("group.rides"), mission.shown("group", e.rides) if e.get("rides") is String else say("group.on_foot"), not e.has("rides"),
 			[[null, say("group.on_foot"), ""]] + carriers.map(func(id: String) -> Array: return [mission.name_of(id), mission.title(id), ""]), _get_in)
-	if e.get("at") is String:
-		_blank(say("group.at"), "place", e.at, func(now: Variant) -> void: _change({"at": now}), false)
-	var order: Variant = e.get("order")
-	var does: Variant = order.get("do") if order is Dictionary else null
-	_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
-	if does is String:
-		_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
-	var people: Array = e.people if e.get("people") is Array else []
-	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))
-	_all.add_child(parts.button(say("new.people"), _new_person, "plus"))
-	_happens()
-	_buttons()
 
 
 # Whoever gets out stands where the vehicle does.

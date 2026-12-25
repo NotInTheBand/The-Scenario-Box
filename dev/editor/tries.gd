@@ -67,6 +67,7 @@ func _second_half() -> void:
 	await _sounds_and_faces()
 	await _posts_and_orders()
 	await _quick_ways()
+	await _rescue()
 	await _ready_made()
 	await _carried()
 	await _own_ones()
@@ -2514,6 +2515,9 @@ func _views() -> void:
 	var ours: Array = mission.all_of("groups").keys().filter(func(n: String) -> bool: return mission.entry("groups." + n).get("side") in mission.led_by_players())
 	desk.choose(["groups." + ours[0]])
 	await t._wait(0.2)
+	ok("what most groups never need is behind a button", t.button(say("group.players.never")) == null)
+	await t.push(say("group.seldom"))
+	await t._wait(0.1)
 	await t.push(say("group.players.never"))
 	ok("nobody can command it", mission.entry("groups." + ours[0]).get("players") == false)
 	await t._wait(0.1)
@@ -3228,6 +3232,71 @@ func _posts_and_orders() -> void:
 
 
 ## From what is chosen on the map to a goal, a trigger and a way of several places, without leaving the map.
+## Fetching somebody and bringing them home by truck: all of it from the map.
+func _rescue() -> void:
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Rescue", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}},
+		"seats": {"first": {"side": "west", "name": "First"}}, "map": edits.scenario.map.duplicate(true), "places": {"home": {"at": [-200, 0], "radius": 30, "name": "Home"}},
+		"groups": {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [-100, 0], "name": "Squad"},
+			"truck": {"units": ["truck"], "side": "west", "seat": "first", "at": [-60, 0], "name": "Truck"},
+			"captives": {"units": ["rifles:4"], "side": "west", "owner": "story", "at": [100, 0], "name": "Captives"},
+			"guards": {"units": ["rifles"], "side": "east", "at": [100, 60], "name": "Guards"}}}, false)
+	await t._wait(0.4)
+	w.set_work("mission")
+	await layer("groups")
+	await look(0, 0, 1.6)
+	desk.choose(["groups.squad"])
+	await t.click(on(-60, 0), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	ok("a right click on something else turns and deletes nothing that was chosen before", not w._menu.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text in [say("menu.remove"), say("menu.duplicate"), say("menu.turn")]) and
+		t.button(say("menu.choose", {"what": "Truck"})) != null)
+	await t.push(say("menu.start_in", {"what": "Truck"}))
+	ok("a player's group can start in a vehicle", mission.entry("groups.squad").get("rides") == "truck" and not mission.entry("groups.squad").has("at"))
+	await t.key(KEY_Z, true)
+	ok("and that is one step back", not mission.entry("groups.squad").has("rides") and _same(mission.entry("groups.squad").at, [-100, 0]))
+	desk.choose(["groups.squad"])
+	await t.click(on(100, 60), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	ok("never in an enemy's, or in no vehicle", t.button(say("menu.start_in", {"what": "Guards"})) == null)
+	await t.push(say("menu.choose", {"what": "Guards"}))
+	ok("what is under the pointer can be chosen there", desk.chosen == ["groups.guards"])
+
+	await t.click(on(100, 0))
+	await t.click(on(100, 0), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	await t.shot("68-group-menu")
+	await t.push(say("group.goal"))
+	await _take("Home")
+	await t._wait(0.1)
+	ok("bringing them somewhere is one goal", mission.entry(mission.ids("goals")[-1]) == {"do": "reach", "group": "captives", "place": "home", "share": "all", "text": say("goal.as.bring", {"who": "Captives", "what": "Home"})})
+	desk.choose(["groups.captives"])
+	await t.key(KEY_T)
+	await _take(say("when.group_near"))
+	await t._wait(0.1)
+	await _take(say("then.to_player", {"who": "Captives"}))
+	await t._wait(0.2)
+	await _take("Squad")
+	await t._wait(0.2)
+	var made: Dictionary = mission.entry(desk.chosen[0])
+	var near: Dictionary = mission.entry("places." + made.when.enters)
+	ok("somebody comes near, and they join: %s, %s" % [made, near], made.when.who == "squad" and near.around == "captives" and near.radius == 30 and
+		made.do == [{"owner": "captives", "to": "player", "seat": "first"}])
+	await t.shot("69-comes-near")
+	ok("nothing is wrong with it", w.files.to_play(edits.scenario).wrong.is_empty())
+	await escape(3)
+	await layer("groups")
+	desk.choose(["groups.captives"])
+	var areas: int = mission.ids("areas").size()
+	await t.key(KEY_T)
+	await _take(say("when.side_near", {"side": mission.title("sides.east")}))
+	await t._wait(0.1)
+	await _take("order a group")
+	await t._wait(0.2)
+	ok("a second trigger uses the same area, and the open order is asked for at once", mission.ids("areas").size() == areas and w.blank.is_open())
+	await escape(4)
+
+
 func _quick_ways() -> void:
 	await _in_the_mission()
 	await layer("groups")
@@ -3248,7 +3317,8 @@ func _quick_ways() -> void:
 	await escape(1)
 	desk.choose(["groups.first_platoon"])
 	await t.key(KEY_G)
-	ok("one's own men are kept alive", w.blank._shown.size() == 1 and w.blank._shown[0][0].do == "keep_alive")
+	var may: Array = w.blank._shown.map(func(row: Array) -> Variant: return row[0].do)
+	ok("one's own men are kept alive or brought somewhere: %s" % [may], may.count("keep_alive") == 1 and may.count("reach") == mission.ids("areas").size() + 1 and not "destroy" in may)
 	await escape(2)
 	await t.key(KEY_G)
 	await t.write("lookout destroy")

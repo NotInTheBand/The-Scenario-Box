@@ -4,6 +4,7 @@ extends RefCounted
 
 const MOST := 200                  # of the same kind in one list
 const NO_ANSWER := "nothing_yet"
+const NEAR := 30                  # metres around somebody whom others come near
 const HOLD := "5:00"
 const SURVIVE := "10:00"
 const PACE := 1.2                  # metres in a second that men make under way, with stops
@@ -43,7 +44,20 @@ func when_this(near := _middle()) -> void:
 	for one in _what_happens(id):
 		all.append([one, one[1], "", head])
 	window.blank.choose_from(near, all, say("list.search"), func(what: Array) -> void:
-		_then_what.call_deferred(near, id, what[0], what[1]))
+		_then_what.call_deferred(near, id, what[0], what[1], _around.bind(id, what[0]) if what[0].has("near") else Callable()))
+
+
+# Somebody comes near a group or person: that needs an area that goes along with them, and one is enough for all triggers.
+func _around(id: String, condition: Dictionary) -> Dictionary:
+	var who: String = mission.name_of(id)
+	var areas: Dictionary = mission.all_of("places")
+	var area := ""
+	for n in areas:
+		if area == "" and areas[n] is Dictionary and window.parts.same(areas[n].get("around"), who):
+			area = str(n)
+	if area == "":
+		area = mission.name_of(mission.add("places", {"around": who, "radius": NEAR}, say("when.near_area", {"who": desk.title_of(id)})))
+	return {"enters": area, "who": condition.near} if area != "" else {}
 
 
 # [[condition, its words], ...]
@@ -78,7 +92,14 @@ func _what_happens(id: String) -> Array:
 					["half", {"half": name}, false], ["gone", {"gone": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
 				if (one[2] == null or one[2] == person) and not (one[0] == "enters" and group == ""):
 					all.append([one[1], say("when." + one[0])])
+			if group != "":
+				for side in _sides_with_groups():
+					if side != mission.side_of("groups." + group):
+						all.append([{"near": side}, say("when.side_near", {"side": mission.title("sides." + side)})])
+				all.append([{"near": null}, say("when.group_near")])
 	return all.filter(func(one: Array) -> bool:
+		if one[0].has("near"):
+			return true
 		var about: Dictionary = window.tell.about(str(one[0].keys()[0]), "conditions")
 		return not about.is_empty() and not about.get("soon", false))
 
@@ -103,6 +124,13 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	for n in may_come.call("groups"):
 		all.append([{"send": n}, say("then.send", {"who": mission.title("groups." + n)}), "", head])
 	all.append([{"talk": null}, say("then.talk"), "", head])
+	# What becomes of the group itself.
+	if mission.part_of(id) == "groups":
+		var led: String = mission.leader(mission.entry(id))
+		var seat: String = str(mission.entry(id).get("seat", mission.first_seat(mission.side_of(id))))
+		if led != "player" and seat != "":
+			all.append([{"owner": mission.name_of(id), "to": "player", "seat": seat}, say("then.to_player", {"who": desk.title_of(id)}), "", head, "", look.words.get("map.also.owner", "")])
+		all.append([{"remove": mission.name_of(id)}, say("then.remove", {"who": desk.title_of(id)}), "", head, "", look.words.get("map.also.remove", "")])
 	for n in may_come.call("goals"):
 		all.append([{"start": n}, say("then.start", {"goal": mission.title("goals." + n)}), "", head])
 	for goal in mission.ids("goals").slice(0, MOST):
@@ -110,7 +138,7 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 			all.append([{"finish": mission.name_of(goal)}, say("then.finish", {"goal": mission.title(goal)}), "", head])
 	all.append([{"set": null, "to": true}, say("then.set"), "", head])
 	all.append([{"end": null}, say("then.end"), "", head])
-	for one in all:
+	for one in all.filter(func(o: Array) -> bool: return o.size() == 4):
 		var word: String = one[0] if one[0] is String else one[0].keys()[0]
 		one.append_array(["", look.words.get("map.also." + word, "")])
 	all.append([{}, say("then.nothing"), "", head])
@@ -127,7 +155,7 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
-	var named := say("then.name" if mission.part_of(id) in ["groups", "people"] else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
+	var named := say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
 	window.blank.choose_from(near, all, say("list.search"), func(step: Variant) -> void:
 		_new_trigger(named, condition, {"order": null, "do": null} if step is String else step.duplicate(true), before))
 
@@ -245,6 +273,11 @@ func ask_goal(near := _middle(), about := "") -> void:
 	for id in groups.slice(0, MOST):
 		if mission.side_of(id) in led:
 			add.call("keep_alive", "group", id)
+			# Bringing them somewhere: to every area by name, or to one that is clicked.
+			if about != "":
+				for area in mission.ids("areas").slice(0, MOST):
+					all.append([{"do": "reach", "group": mission.name_of(id), "place": mission.name_of(area), "share": "all"}, say("goal.this.bring", {"place": mission.title(area)}), "", desk.title_of(id)])
+				all.append([{"do": "reach", "group": mission.name_of(id), "place": null, "share": "all"}, say("goal.this.bring_on_map"), "", desk.title_of(id)])
 	for id in people.slice(0, MOST):
 		if mission.group_with(mission.name_of(id)) != "":
 			add.call("keep_alive", "person", id)
@@ -273,7 +306,7 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 			about = "%s.%s" % [{"place": "places", "group": "groups", "person": "people"}[part], made[part]]
 	if made.do == "hold":
 		made["for"] = HOLD
-	made["text"] = say("new.goal_name") if made.do == "story" else say("goal.as." + made.do, {"what": desk.title_of(about) if about != "" else ""})
+	made["text"] = say("goal.as.bring", {"who": mission.title("groups." + made.group), "what": mission.title("places." + made.place)}) if made.do == "reach" and made.has("group") else say("new.goal_name") if made.do == "story" else say("goal.as." + made.do, {"what": desk.title_of(about) if about != "" else ""})
 	var led: Array = mission.led_by_players()
 	if led.size() > 1:
 		var side: String = mission.side_of(about) if made.do == "keep_alive" else desk.side

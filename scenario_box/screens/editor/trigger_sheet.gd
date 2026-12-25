@@ -316,6 +316,9 @@ func _open_empty(spot: String) -> void:
 		await get_tree().process_frame
 		if not is_inside_tree() or not visible or window.blank.is_open():
 			return
+		# Once it is said when, what then happens is next, if that is still open.
+		if spot.begins_with("when") and empty_bits(spot).is_empty() and mission.at_spot(mission.entry(id), "do.0") is Dictionary:
+			spot = "do.0"
 		for bit in empty_bits(spot):
 			var chip: Variant = _find_chip(now(), bit.spot)
 			if chip != null:

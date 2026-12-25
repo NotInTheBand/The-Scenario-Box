@@ -97,7 +97,7 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 ### Riding, and one name for several groups
 
-A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
 ## Areas and routes
 <!-- here: areas, routes -->
@@ -139,6 +139,8 @@ A trigger says: when this happens, do that.
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+
+To free prisoners, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home.
 
 Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done.
 

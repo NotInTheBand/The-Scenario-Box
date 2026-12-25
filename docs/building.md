@@ -59,7 +59,7 @@ Under **The story**, **Player roles** adds a second player and says what each on
 
 **One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
 
-An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one.
+An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one: choose it, right click on the vehicle, **Start in**. What few groups need, such as who else may command it, is behind **More about it** on the right.
 
 **Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
 
@@ -67,13 +67,15 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 ## 4. What it is about
 
-1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays.
+1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays. A group of the players can be kept alive, or has to be brought to an area.
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
 3. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 
 The quick way: choose a group, a person or an area on the map, or a goal, a talk or a switch in its list. Press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
+
+**When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 

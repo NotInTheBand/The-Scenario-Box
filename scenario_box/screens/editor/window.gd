@@ -2781,7 +2781,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
 	var add := func(key: String, keys: String, press: Callable, on := true) -> void:
-		var b: Button = parts.button(_say(key), func() -> void:
+		var b: Button = parts.button(_say(key) if look.words.has("map." + key) else key, func() -> void:
 			_close_menu()
 			press.call())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -2797,9 +2797,23 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	var any: bool = not desk.chosen.is_empty()
 	var free: bool = any and not desk.chosen_locked()
 	if desk.work == "mission":
-		if free and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups") and not desk.thing_at(p, 9.0 / view.zoom) in desk.chosen:
+		var there: String = desk.thing_at(p, 9.0 / view.zoom)
+		var other: bool = there != "" and not there in desk.chosen
+		if free and not there in desk.chosen and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups"):
+			all.add_child(parts.padded(look.label(desk.title_of(desk.chosen[0]) if desk.chosen.size() == 1 else _say("ready.many", {"count": desk.chosen.size()}), 12, look.FAINT), 12, 4))
+			if other and mission.part_of(there) == "groups":
+				_offer_seats(add, there)
 			_offer_orders(add, p)
-		if any:
+		if other:
+			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
+			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))
+		elif any:
+			if desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0]):
+				add.call("group.goal", "G", quick.ask_goal.bind(quick._middle(), desk.chosen[0]))
+			if desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
+				add.call("menu.when", "T", quick.when_this)
+			elif desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
+				add.call("menu.ready", "T", ready_made.open)
 			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 			add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 			add.call("menu.used", "", show_used.bind(desk.chosen[0]), desk.chosen.size() == 1)
@@ -2824,6 +2838,17 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)
+
+
+## A right click on a vehicle lets those who are chosen sit in it from the start, also a player's.
+func _offer_seats(add: Callable, carrier: String) -> void:
+	var some: Array = desk.chosen.duplicate()
+	if some.all(func(id: String) -> bool: return carrier in mission.can_carry(id) and mission.side_of(id) == mission.side_of(carrier) and not mission.entry(id).get("units", []).any(mission.is_vehicle)):
+		add.call(_say("menu.start_in", {"what": desk.title_of(carrier)}), "", func() -> void:
+			mission._as_one(_say("group.rides"), func() -> void:
+				for id in some:
+					mission.change(id, {"rides": mission.name_of(carrier), "at": null}))
+			toast(_say("menu.start_in_done", {"what": desk.title_of(carrier)})))
 
 
 ## A right click with groups chosen says where they go first: into the area or along the route under the pointer, or to a

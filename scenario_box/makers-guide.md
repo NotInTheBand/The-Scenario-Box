@@ -250,6 +250,8 @@ A campaign begins with the mission that is open. Add the next mission makes a se
 - What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
 
+To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
+
 What you change on that page is saved at once and has an Undo of its own. Every mission has to be ready to play by itself. The page says which one isn't yet.
 
 ## Unit types of your own

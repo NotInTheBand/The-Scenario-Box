@@ -778,6 +778,29 @@ func open_file(folder: String, name: String, copy := false) -> void:
 	_open_now(folder, name, copy)
 
 
+## Another scenario of the open pack instead of this one. What isn't saved here is asked about first. `then` is called once it is open.
+func open_other(scenario: String, then := Callable()) -> void:
+	var go := func() -> void:
+		open_file(files.folder, scenario)
+		if files.name == scenario:
+			set_work("mission")
+			desk.take_layer("groups")
+			if then.is_valid():
+				then.call()
+	if is_saved():
+		go.call()
+		return
+	ask_people(_say("campaign.save_first", {"what": files.words(desk.edits.scenario.get("title", ""))}), _say("campaign.save_first_text"), [
+		[_say("campaign.save_and_open"), save.bind(go)], [_say("close"), Callable()]])
+
+
+## Calls this as soon as the land of the open scenario is there.
+func when_ready(what: Callable) -> void:
+	_then = what
+
+var _then := Callable()
+
+
 func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	var scenario: Dictionary = files.open(folder, name)
 	if scenario.is_empty():
@@ -870,6 +893,10 @@ func _process(seconds: float) -> void:
 		_helper_panel.fill()
 	if desk.edits == null:
 		return
+	if _then.is_valid() and not _waiting_survey and _late_survey == null and _sheet == null and mode == "map":
+		var then := _then
+		_then = Callable()
+		then.call()
 	if _late_survey != null and not _is_pressing():
 		var survey: Dictionary = _late_survey
 		_late_survey = null
@@ -3400,7 +3427,7 @@ func play_it(level := "normal", from := {}) -> void:
 		_play_next = level
 		said.emit({"m": "back"})
 		return
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level}.merged(from))
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged(from))
 
 
 ## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
@@ -3507,6 +3534,11 @@ func _played(message: Dictionary) -> void:
 		_start_walk()
 	elif not dry_back.is_empty():
 		dry_run("", dry_back)
+	elif message.get("ended", false):
+		var next: Dictionary = missions.next_after(message.merged({"result": "won" if message.won else "lost"}))
+		if not next.is_empty():
+			ask_people(_say("campaign.go_on", {"what": next.title}), text + " " + _say("campaign.go_on_text"), [
+				[_say("campaign.go_on_play"), missions.go_on.bind(next, play_it)], [_say("campaign.stay"), Callable()]])
 
 ## "Play it" was pressed in the walk view.
 ## A battle that began at a moment of the dry run leads back to that moment, with the same plan.

@@ -148,7 +148,7 @@ func _make_room(rows: HFlowContainer) -> void:
 
 ## False if the mission has a mistake, so that nothing can be played.
 func open(with := {}, called := "") -> bool:
-	plan = {"travel": "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(with.duplicate(true), true)
+	plan = {"travel": "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(with.duplicate(true) if not with.is_empty() else window.missions.for_dry_run(), true)
 	test = called
 	_left_open = {}
 	for talk in mission.all_of("talks"):
@@ -918,6 +918,11 @@ func _fill_foot() -> void:
 	if run.t > 1.0 and not run.engine.ended():
 		var here: Button = parts.button(_say("play_here"), play_here, "play", _say("play_here_tip"))
 		_foot.add_child(here)
+	var after: Dictionary = window.missions.next_after(run.engine.report()) if _ended and run.engine.ended() else {}
+	if not after.is_empty():
+		_foot.add_child(parts.button(look.say("map.campaign.go_on", {"what": after.title}), func() -> void:
+			window.leave_dry_run()
+			window.missions.go_on(after, window.dry_run), "right"))
 	if not window.tests.plans.is_empty():
 		var all: Button = parts.button(_say("tests", {"count": window.tests.plans.size()}), Callable())
 		all.pressed.connect(func() -> void: _offer_tests(all.get_global_rect()))

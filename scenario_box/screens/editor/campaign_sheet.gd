@@ -122,10 +122,12 @@ func _mission(m: String, number: int) -> void:
 	if is_open:
 		_tag(head, say("is_open"), look.ACCENT)
 	else:
-		head.add_child(parts.button(say("open"), open.bind(missions.scenario_of(m))))
+		head.add_child(parts.button(say("open"), sheet.window.open_other.bind(missions.scenario_of(m))))
 	var gone: Button = parts.button("", missions.take_out.bind(m), "cross", say("take_out"))
 	gone.disabled = missions.missions().size() < 2
 	head.add_child(gone)
+	if is_open:
+		_begins(all)
 	var ways: Array = missions.ways(m)
 	for i in ways.size():
 		_way(all, m, i, ways[i])
@@ -133,6 +135,36 @@ func _mission(m: String, number: int) -> void:
 	more.pressed.connect(func() -> void: _ask_way(m, more.get_global_rect()))
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.add_child(more)
+
+
+# What the open mission begins with when it is tried, as if the ones before had been played.
+func _begins(into: Control) -> void:
+	var known: Dictionary = missions.remembered()
+	var with: Dictionary = missions.begins_with()
+	if known.is_empty() and missions.carried().is_empty() or missions.open_one() == str(missions.data.get("start", "")):
+		return
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 14)
+	flow.add_theme_constant_override("v_separation", 5)
+	flow.tooltip_text = say("begins_tip")
+	_tag(flow, say("begins"), look.FAINT)
+	for v in known:
+		var about: Dictionary = known[v] if known[v] is Dictionary else {}
+		var now: Variant = with.remember.get(v, about.get("start"))
+		var name: String = mission.title("values." + v)
+		match str(about.get("type", "")):
+			"switch": flow.add_child(parts.check(name, now is bool and now, func(on: bool) -> void: missions.set_begins(v, on)))
+			"number", "word":
+				var pair: HBoxContainer = look.row(6)
+				_tag(pair, name, look.INK)
+				if about.type == "word":
+					pair.add_child(parts.chooser((about.of if about.get("of") is Array else []).map(func(word: Variant) -> Array: return [str(word), str(word)]), now, func(to: String) -> void: missions.set_begins(v, to)))
+				else:
+					pair.add_child(parts.number(now if now is int or now is float else 0, -9999, 9999, 1, func(to: float) -> void: missions.set_begins(v, to)))
+				flow.add_child(pair)
+	for p in missions.carried():
+		flow.add_child(parts.check(say("is_dead", {"who": mission.title("people." + p)}), p in with.gone, func(on: bool) -> void: missions.set_gone(p, on)))
+	into.add_child(flow)
 
 
 func _tag(into: Control, text: String, colour: Color) -> void:
@@ -254,7 +286,7 @@ func ask_new() -> void:
 		window.save(func() -> void:
 			var made: String = missions.add(text, land[0])
 			if made != "":
-				_go_to(made)
+				window.open_other(made)
 				window.toast(say("made", {"what": text}), 7.0))
 	name.text_submitted.connect(func(_t: String) -> void: go.call())
 	var row: HBoxContainer = look.row(8)
@@ -263,24 +295,6 @@ func ask_new() -> void:
 	row.add_child(parts.main_button(say("make"), go))
 	all.add_child(row)
 	name.grab_focus()
-
-
-## Another mission of the pack instead of the open one.
-func open(scenario: String) -> void:
-	var window: CanvasLayer = sheet.window
-	if window.is_saved():
-		_go_to(scenario)
-		return
-	window.ask_people(say("save_first", {"what": window.files.words(window.desk.edits.scenario.get("title", ""))}), say("save_first_text"), [
-		[say("save_and_open"), window.save.bind(_go_to.bind(scenario))], [sheet.say("close"), Callable()]])
-
-
-func _go_to(scenario: String) -> void:
-	var window: CanvasLayer = sheet.window
-	window.open_file(window.files.folder, scenario)
-	if window.files.name == scenario:
-		window.set_work("mission")
-		window.desk.take_layer("groups")
 
 
 # --- What goes along -----------------------------------------------------------------------------

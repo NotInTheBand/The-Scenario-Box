@@ -302,6 +302,91 @@ func add_way(m: String, way: Dictionary) -> void:
 		now.missions[m]["next"] = next)
 
 
+# --- Trying one with what came before ------------------------------------------------------------
+
+## What the open mission begins with when it is tried: {remember, gone}, with "gone" as a list of people. Only what differs from the start.
+func begins_with() -> Dictionary:
+	return _begins.get(_key(files.name), {"remember": {}, "gone": []})
+
+var _begins := {}                  # "<folder>/<scenario>" -> what the maker has set, or the mission before has left. As long as the window is there
+
+
+func _key(scenario: String) -> String:
+	return files.folder.path_join(scenario)
+
+
+func set_begins(value: String, now: Variant) -> void:
+	var all: Dictionary = begins_with().duplicate(true)
+	all.remember[value] = now
+	_begins[_key(files.name)] = all
+	window.refresh_all()
+
+
+func set_gone(person: String, on: bool) -> void:
+	var all: Dictionary = begins_with().duplicate(true)
+	all.gone.erase(person)
+	if on:
+		all.gone.append(person)
+	_begins[_key(files.name)] = all
+	window.refresh_all()
+
+
+## For a battle, as the campaign brings it: {} for a mission that is in none.
+func for_battle() -> Dictionary:
+	if open_one() == "":
+		return {}
+	var with := _still_there()
+	var gone := {}
+	for p in with.gone:
+		gone[p] = data.carry.get("if_dead", "gone")
+	return {"campaign": called, "mission": open_one(), "remember": with.remember, "gone": gone}
+
+
+## And for a dry run.
+func for_dry_run() -> Dictionary:
+	var with := _still_there() if open_one() != "" else {}
+	for key in with.keys():
+		if with[key].is_empty():
+			with.erase(key)
+	return with
+
+
+# Without what the campaign has forgotten by now, or remembers as something else.
+func _still_there() -> Dictionary:
+	var with: Dictionary = begins_with().duplicate(true)
+	var known := remembered()
+	for v in with.remember.keys():
+		var now: Variant = with.remember[v]
+		var fits := false
+		match str(_table(known.get(v)).get("type", "")):
+			"switch": fits = now is bool
+			"number": fits = now is int or now is float
+			"word": fits = known[v].get("of") is Array and now in known[v].of
+		if not fits:
+			with.remember.erase(v)
+	with.gone = with.gone.filter(func(p: String) -> bool: return p in carried())
+	return with
+
+
+## Where this end of the open mission leads: {scenario, title, remember, gone}, or {} for nowhere else. `report` is the story engine's.
+func next_after(report: Dictionary) -> Dictionary:
+	if open_one() == "" or str(report.get("ending", "")) == "":
+		return {}
+	var campaign: RefCounted = files.load_part.call("format/campaign.gd").new()
+	var step: Dictionary = campaign.leads({"scenario": files.name, "campaign": called, "mission": open_one(), "gone": for_battle().gone}, files.pack_reader(), str(report.ending),
+		str(report.get("result", "")) == "won", report.get("remember", {}), report.get("people", {}))
+	if not missions().has(step.get("to")) or step.to == open_one():
+		return {}
+	return {"scenario": scenario_of(step.to), "title": title_of(step.to), "remember": report.get("remember", {}), "gone": step.get("gone", {}).keys()}
+
+
+## Opens the next mission with what this one has left, and tries it: `how` is called once it stands.
+func go_on(next: Dictionary, how: Callable) -> void:
+	window.open_other(next.scenario, func() -> void:
+		_begins[_key(next.scenario)] = {"remember": next.remember.duplicate(true), "gone": next.gone.duplicate()}
+		window.when_ready(how))
+
+
 # --- What goes along -----------------------------------------------------------------------------
 
 ## A switch, number or word of the open mission is remembered from now on. All missions know it then, so it leaves this one's own.

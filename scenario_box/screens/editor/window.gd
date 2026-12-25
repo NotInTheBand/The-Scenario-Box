@@ -8,6 +8,7 @@ extends CanvasLayer
 signal said(message: Dictionary)
 signal closed
 
+const ARROWS := {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}
 const LEFT := 264.0
 const RIGHT := 330.0
 const GROUPS := {
@@ -2821,6 +2822,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				show_panels(true)
 				_find.grab_focus()
 			KEY_G: _group()
+			KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+				if not is_in_3d() or mode != "walking" or desk.chosen.is_empty() or _mission_sheet.visible:
+					return false
+				desk.nudge(field_view.way_of(ARROWS[event.keycode]) * (10.0 if event.shift_pressed else 1.0))
 			_: return false
 		return true
 	match event.keycode:
@@ -2856,6 +2861,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		else:
 			measure()
 		return true
+	if event.keycode == KEY_I and not ctrl and not event.shift_pressed and mode != "dry" and not hand.busy():
+		var one: String = hand.thing_under(hand.pointer) if desk.pointer_inside else ""
+		if one == "" and desk.chosen.size() == 1:
+			one = desk.chosen[0]
+		if one != "":
+			desk.more_like(one)
+		return true
 	if event.keycode == KEY_O and not ctrl and not event.shift_pressed and mode == "map" and not hand.busy():
 		if not event.echo:
 			show_before(true)
@@ -2880,7 +2892,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			else:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
-			var way: Vector2 = {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}[event.keycode]
+			var way: Vector2 = ARROWS[event.keycode]
 			if desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
@@ -3179,6 +3191,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		if free and desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups") and not desk.thing_at(p, 9.0 / view.zoom) in desk.chosen:
 			_offer_orders(add, p)
 		if any:
+			if desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) in ["groups", "areas"]:
+				add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 			add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 			add.call("menu.used", "", show_used.bind(desk.chosen[0]), desk.chosen.size() == 1)
@@ -3186,6 +3200,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	elif any:
 		add.call("menu.copy", "Ctrl+C", copy)
 		add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
+		if desk.chosen.size() == 1:
+			add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 		add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 		add.call("menu.mirror", "M", desk.mirror, free)
 		if desk.chosen.any(func(id: String) -> bool: return desk.layer_of(id) == "works"):

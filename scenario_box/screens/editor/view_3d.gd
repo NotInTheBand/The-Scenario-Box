@@ -251,6 +251,18 @@ func seen(_spare := 0.0) -> Rect2:
 	return out
 
 
+## The way on the map that an arrow key means for somebody who looks through this camera: north, east, south or west.
+func way_of(arrow: Vector2) -> Vector2:
+	if camera == null or not is_instance_valid(camera):
+		return arrow
+	var ahead: Vector3 = -camera.global_basis.z
+	# Straight down, the top of the picture is ahead.
+	if absf(ahead.y) > 0.99:
+		ahead = camera.global_basis.y
+	var turned := roundi(Vector2(ahead.x, ahead.z).angle_to(Vector2.UP) / (PI * 0.5))
+	return arrow.rotated(-turned * PI * 0.5).round()
+
+
 func pan(by: Vector2) -> void:
 	var at := get_global_transform() * (size * 0.5)
 	_pull.call(at, at + by)

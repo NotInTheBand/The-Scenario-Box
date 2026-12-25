@@ -521,6 +521,7 @@ func take_tool(which: String, kind: String) -> void:
 	if tool.layer == which and tool.kind == kind:
 		return
 	tool = {"layer": which, "kind": kind}
+	_like = {}
 	if which != "":
 		if hidden.has(which):
 			show_layer(which, true)
@@ -528,6 +529,46 @@ func take_tool(which: String, kind: String) -> void:
 			layer = which
 			layer_changed.emit()
 		choose([])
+	tool_changed.emit()
+
+
+var _like := {}       # what the next ones take over from the thing that "Another like this" was asked for
+
+
+## Takes the tool that makes this thing, with its size, floors, side and the like, so that a click puts down one more.
+func more_like(id: String) -> void:
+	var found: Variant = entry(id)
+	var which := row_of(id)
+	if not found is Dictionary or not which in ["groups", "areas"] and is_mission(which):
+		return
+	if houses.is_one(id):
+		found = houses.as_own(found)
+	var kind := str(found.get("kind", ""))
+	var like := {}
+	if which == "groups":
+		var units: Array = found.units if found.get("units") is Array else []
+		if units.is_empty() or not mission.all_units().has(units[0]):
+			return
+		kind = units[0]
+		like["units"] = units
+		for f in ["side", "seat", "facing"]:
+			if found.has(f):
+				like[f] = found[f]
+	else:
+		if not kind in kinds(which):
+			return
+		var fields: Dictionary = map_data.fields_of("places" if which == "areas" else which, found)
+		for f in fields:
+			# Every house has a look of its own, and lists have places in them.
+			if found.has(f) and not f in ["seed", "locked"] and not found[f] is Array and not found[f] is Dictionary:
+				like[f] = found[f]
+	take_tool("", "")
+	if like.has("side"):
+		side = str(like.side)
+	many["way"] = "one"
+	rows["way"] = "one"
+	take_tool(which, kind)
+	_like = like.duplicate(true)
 	tool_changed.emit()
 
 
@@ -605,12 +646,18 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 			var seat: String = mission.first_seat(side)
 			if seat != "":
 				group["seat"] = seat
+			if _like.get("side") == side:
+				group.merge(_like.duplicate(true), true)
 			return group
-		"areas": return map_data.fresh("places", "", line[0])
+		"areas":
+			var area: Dictionary = map_data.fresh("places", "", line[0])
+			area.merge(_like, true)
+			return area
 		"routes": return {"path": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}
 	var made: Dictionary = map_data.fresh(tool.layer, tool.kind, line[0])
 	if made.is_empty():
 		return {}
+	made.merge(_like, true)
 	var points := []
 	for p in line:
 		points.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])

@@ -513,6 +513,7 @@
   "map.menu.remove": "Delete",
   "map.menu.paste": "Paste",
   "map.menu.all": "Choose everything in this layer",
+  "map.menu.like": "Another like this",
   "map.menu.measure": "Measure from here",
   "map.menu.here": "Also here",
   "map.group.done": "They are now chosen and moved together. A double click reaches one of them.",

@@ -29,6 +29,7 @@ var take: Callable
 ## Set by the window: id -> {"state", "why"} of what was built, {} while it isn't. As `built` in docs/walk-view.md.
 var built_as: Callable
 var houses: Callable             # the houses of the map itself, as in a survey
+var working_on: Callable         # the layer in the hand's reach. Of other land only names are written, because the ground shows it
 var over_of: Callable            # a spot on the control -> the id there, or "" also while something is in hand
 var over := ""
 ## The drawn land, as in `things`, whatever is in hand. Null while the ground shows it anyway.
@@ -544,6 +545,8 @@ func _draw_all() -> void:
 				draw_thing(self, thing[1], thing[2], "bad" if lost and not chosen.has(thing[0]) else "chosen" if chosen.has(thing[0]) else "over")
 				if _is_ahead(middle) and str(state.get("why", "")) != "" and (thing[0] == over or chosen.has(thing[0])):
 					names.append([0, _far_to(middle), to_screen(middle) + Vector2(0, 16), look.again(state.why), 13, BAD.darkened(0.45)])
+			elif marks and thing[1].begins_with("country.") and working_on.is_valid() and working_on.call() != thing[1] and thing[0] != over and not chosen.has(thing[0]):
+				pass
 			elif marks or thing[0] == over or chosen.has(thing[0]):
 				draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
 			else:

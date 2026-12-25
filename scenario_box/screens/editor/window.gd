@@ -468,6 +468,7 @@ func _make_middle() -> Control:
 		return desk.things().filter(func(thing: Array) -> bool: return (thing[1] in ["places", "groups"]) == (desk.work == "mission") and (land or not desk.is_land(thing[1]))) + desk.chosen_houses()
 	field_view.built_as = func(id: String) -> Dictionary: return _built.get(id, {})
 	field_view.houses = func() -> Array: return desk.survey.get("houses", [])
+	field_view.working_on = func() -> String: return desk.layer if desk.work == "map" else ""
 	field_view.over_of = func(at: Vector2) -> String:
 		return hand.thing_under(at) if desk.pointer_inside and desk.work == "map" and desk.tool.layer == "" and not hand.busy() else ""
 	field_view.names_of = func(id: String) -> String:

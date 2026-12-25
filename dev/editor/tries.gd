@@ -552,7 +552,8 @@ func _picture() -> void:
 	w.ground.find = photos.find
 	w.ground.read = photos.read
 	w._choose_look("field")
-	ok("without a picture the map stays as it was", w._toast.visible and not w.view.on_ground and w.symbols.game_look)
+	ok("without a picture the map stays as it was, and there is a way to one", w._sheet != null and not w.view.on_ground and w.symbols.game_look)
+	await t.push(say("foot.picture_later"))
 	var map: Dictionary = desk.edits.scenario.map
 	var made := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
 	made.fill(Color(0.42, 0.45, 0.3))

@@ -114,6 +114,7 @@ var field_view: Control         # the same for the walk view, see _show_field
 var mode := "map"              # "map", "dry", "loading", "walking"
 var flat := false              # while walking: the flat map lies over the battlefield, seen from straight above
 var ground: Node               # land_look.gd: how the land looks
+var _above_next := false       # the way into 3D leads to the view from above
 var _look_before := ""         # over there it is the battlefield, whatever was chosen on the flat map
 var _above_switch: Button
 var _look_choice: OptionButton
@@ -3256,7 +3257,7 @@ func _walk_or_back() -> void:
 	# A trigger that isn't finished keeps nothing from being built.
 	if _map_errors > 0:
 		_problem_box.visible = true
-		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), Callable()], [_say("walk.anyway"), _start_walk]])
+		ask_people(_say("walk.problems"), _say("walk.problems_text"), [[_say("walk.stay"), func() -> void: _above_next = false], [_say("walk.anyway"), _start_walk]])
 	else:
 		_start_walk()
 
@@ -3324,6 +3325,8 @@ func _set_mode(now: String) -> void:
 	_fill_mission()
 	if now != "walking":
 		_leave_flat()
+	if now == "map":
+		_above_next = false
 	view.visible = mode in ["map", "dry"] or flat
 	_above_switch.visible = mode == "walking"
 	_above_switch.set_pressed_no_signal(flat)
@@ -3388,8 +3391,12 @@ func _choose_look(to: String) -> void:
 	_ask_picture()
 	_overview.refresh()
 	said.emit({"m": "map_look", "to": to})
-	if to == "field" and not flat and not ground.has_picture():
-		toast(_say("foot.no_picture"), 9.0)
+	if to == "field" and mode == "map" and not ground.has_picture() and str(_table(desk.edits.scenario.get("map")).get("code", "")) != "":
+		ask_people(_say("foot.no_picture"), _say("foot.no_picture_text"), [
+			[_say("foot.picture_now"), func() -> void:
+				_above_next = true
+				_walk_or_back()],
+			[_say("foot.picture_later"), Callable()]])
 
 
 func _ask_picture() -> void:
@@ -3398,8 +3405,6 @@ func _ask_picture() -> void:
 
 
 func _show_look() -> void:
-	if view.on_ground and _toast_text.text == _say("foot.no_picture"):
-		_toast_left = 0.0
 	for i in ground.LOOKS.size():
 		if ground.LOOKS[i] == ground.now:
 			_look_choice.select(i)
@@ -3454,6 +3459,9 @@ func hear(message: Dictionary) -> void:
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
 				_told_after = ""
+			if _above_next:
+				look_flat(true)
+			_above_next = false
 		"built":
 			_built[str(message.get("id", ""))] = message
 			field_view.refresh()

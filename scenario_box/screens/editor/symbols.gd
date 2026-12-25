@@ -76,6 +76,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"works": _work(on, entry, line, s, alpha)
 		"buildings": _building(on, entry, put, alpha)
 		"changes": _change(on, entry, put, alpha)
+		"houses": pass              # one of the map that is chosen. It is drawn with the land
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
@@ -572,6 +573,11 @@ func stood(entry: Dictionary) -> Dictionary:
 func _change(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) -> void:
 	var box: Rect2 = put * map_data.footprint(stood(entry))
 	box = box.grow(maxf(0.0, 4.0 - minf(box.size.x, box.size.y) * 0.5))
+	if entry.get("gone") is bool and entry.gone:
+		on.draw_rect(box.grow(1.0), Color(PAPER, alpha))
+		var round_it := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
+		_dashes(on, round_it, Color(INK, 0.55 * alpha), 1.3, 5.0, 4.0)
+		return
 	var damage := _number(entry.get("damage"), 100.0)
 	on.draw_rect(box, Color(paper().darkened(0.12), alpha))
 	_rubble(on, box, maxf(damage, 30.0), Color(RED, 0.9 * alpha))

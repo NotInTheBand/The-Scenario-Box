@@ -141,6 +141,11 @@ func _press(event: InputEventMouseButton) -> void:
 	if event.shift_pressed or event.ctrl_pressed:
 		desk.choose_also(id)
 		return
+	if desk.houses.is_one(id) and not id in desk.chosen and not desk.has_houses_in_hand():
+		_house = id
+		doing = "band"
+		_band_before = []
+		return
 	if not id in desk.chosen:
 		# Double click reaches one thing inside a placed piece.
 		desk.choose([id] if event.double_click or event.alt_pressed else desk.edits.with_parts([id]))
@@ -157,14 +162,9 @@ func _press(event: InputEventMouseButton) -> void:
 func _press_with_tool(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
 	var layer: String = desk.tool.layer
-	if layer == "changes":
-		var house := house_under(event.position)
-		if house.is_empty():
-			desk.tell(desk.say("hint.no_house"))
-		else:
-			desk.change_house(house)
-		return
 	match desk.tool_shape():
+		"frame":
+			doing = "frame"
 		"line", "area":
 			if event.double_click and draft.size() > 1:
 				finish_draft()
@@ -195,7 +195,9 @@ func finish_draft() -> void:
 	draft.clear()
 	doing = ""
 	var least := 3 if desk.tool_shape() == "area" else 2
-	if line.size() >= least:
+	if desk.plans_many() and line.size() >= least:
+		desk.add_many(line)
+	elif line.size() >= least:
 		desk.add_line_with_tool(line)
 	view.refresh_over()
 
@@ -208,7 +210,16 @@ func house_under(at: Vector2) -> Dictionary:
 ## What the pointer is on. In the walk view a group's sign hangs above its place and a building stands up. Those count first.
 func thing_under(at: Vector2) -> String:
 	var found: String = view.sign_at(at) if view.has_method("sign_at") else ""
-	return found if found != "" and not desk.is_locked(found) else desk.thing_at(view.to_map(at), NEAR / view.zoom)
+	if found != "" and not desk.is_locked(found):
+		return found
+	# A house of the map is hit by its walls and roof, too. What lies on the ground in front of it counts first.
+	var there: String = desk.thing_at(view.to_map(at), NEAR / view.zoom)
+	if (there == "" or desk.is_land(desk.layer_of(there))) and view.has_method("house_at") and desk.work == "map":
+		var house := house_under(at)
+		var id: String = desk.houses.at(desk.map_data.point(house.at)) if not house.is_empty() else ""
+		if id != "" and not desk.is_locked(id):
+			return id
+	return there
 
 
 func undo_draft() -> void:
@@ -241,6 +252,13 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 		doing = "move"
 		desk.edits.begin(desk.say("do.move_one" if desk.chosen.size() == 1 else "do.move", {"count": desk.chosen.size()}))
 		desk.own_chosen()
+		if desk.chosen.is_empty():
+			doing = ""
+			desk.edits.cancel()
+			return
+		if desk.now_called(_grabbed) != _grabbed:
+			_grabbed = desk.now_called(_grabbed)
+			_offset = desk.hold_of(_grabbed) - _from_map
 		desk.loosen_chosen()
 	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
 		doing = "point"
@@ -287,15 +305,23 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 
 
 var _free_hand := false
+## The house of the map under the button. While other things are in hand, only a click takes it, and a pull is a frame.
+var _house := ""
 
 
 func _release(event: InputEventMouseButton) -> void:
 	match doing:
 		"band":
 			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))
+			if _house != "" and _from.distance_to(event.position) <= HAND_HELD:
+				desk.choose([_house])
+			_house = ""
 			if _from.distance_to(event.position) > HAND_HELD:
 				if view.has_method("inside"):
 					var there: Array = view.inside(Rect2(_from, event.position - _from).abs())
+					if desk.has_houses_in_hand():
+						var frame := Rect2(_from, event.position - _from).abs()
+						there.append_array(desk.houses.ids().filter(func(id: String) -> bool: return frame.has_point(view.to_screen(desk.map_data.point(desk.entry(id).at)))))
 					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id) and desk.is_framed(desk.layer_of(id))))
 				else:
 					desk.choose_in(area, _band_before)
@@ -304,6 +330,20 @@ func _release(event: InputEventMouseButton) -> void:
 				var area_here: String = desk.area_at(_from_map)
 				if area_here != "":
 					desk.choose([area_here])
+		"frame":
+			doing = ""
+			var pulled := _from.distance_to(event.position) > HAND_HELD
+			var to: Vector2 = view.to_map(event.position)
+			if desk.plans_many():
+				if pulled:
+					desk.add_many(PackedVector2Array([_from_map, to]))
+				else:
+					desk.tell(desk.say("hint.pull_area"))
+			elif pulled:
+				desk.change_houses_in(Rect2(_from_map, Vector2.ZERO).expand(to))
+			else:
+				var house := house_under(_from)
+				desk.change_house_at(desk.map_data.point(house.at) if not house.is_empty() else _from_map)
 		"move", "point", "turn":
 			desk.edits.finish()
 		"press":
@@ -495,10 +535,37 @@ func draw(on: Control) -> void:
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))
 		on.draw_rect(box, symbols.CHOSEN, false, 1.0)
+	if doing == "frame" and _from.distance_to(pointer) > HAND_HELD:
+		_draw_frame(on)
 	if doing == "turn":
 		view.write(on, pointer + Vector2(0, -22), "%d°" % roundi(wrapf(_turned, 0, 360)))
 	if snapped.get("to", "") in ["road", "point", "edge", "trench"] and (desk.tool.layer != "" or doing in ["move", "point"] or not placing.is_empty()):
 		on.draw_arc(view.to_screen(snapped.at), 8.0, 0, TAU, 24, symbols.CHOSEN, 2.0, true)
+
+
+func _draw_frame(on: Control) -> void:
+	var box := Rect2(_from, Vector2.ZERO).expand(pointer)
+	var text := ""
+	if desk.plans_many():
+		text = _draw_plan(on, PackedVector2Array([_from_map, view.to_map(pointer)]))
+	else:
+		var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(pointer))
+		var all: Array = desk.houses.inside(area)
+		for id in all:
+			on.draw_rect(view.area_on_screen(desk.map_data.footprint(desk.entry(id))).grow(2.0), symbols.CHOSEN, false, 2.0)
+		text = str(all.size()) if not all.is_empty() else ""
+	on.draw_rect(box, Color(symbols.CHOSEN, 0.08))
+	on.draw_rect(box, symbols.CHOSEN, false, 1.0)
+	if text != "":
+		view.write(on, pointer + Vector2(18, -18), text)
+
+
+# Gives how many there are.
+func _draw_plan(on: Control, line: PackedVector2Array) -> String:
+	var all: Array = desk.plan(line)
+	for house in all:
+		view.draw_thing(on, "buildings", house, "ghost")
+	return str(all.size())
 
 
 func _draw_handles(on: Control) -> void:
@@ -536,6 +603,10 @@ func _draw_draft(on: Control) -> void:
 			if out.size() > 2:
 				out.append(out[0])
 			on.draw_polyline(out, symbols.CHOSEN, 2.0, true)
+		elif desk.plans_many():
+			var many := _draw_plan(on, line)
+			on.draw_polyline(view.on_screen(line), Color(symbols.CHOSEN, 0.8), 1.6, true)
+			view.write(on, view.to_screen(line[-1]) + Vector2(18, 18), many)
 		else:
 			view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", desk.entry_with_tool(line), "ghost")
 			on.draw_polyline(view.on_screen(line), Color(symbols.CHOSEN, 0.8), 1.2, true)
@@ -554,6 +625,8 @@ func _draw_next(on: Control) -> void:
 	var at: Vector2 = snapped.get("at", view.to_map(pointer))
 	match desk.tool_shape():
 		"line", "area":
+			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)
+		"frame" when desk.plans_many():
 			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)
 		_:
 			if desk.tool.layer == "changes":

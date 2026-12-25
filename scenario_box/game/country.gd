@@ -867,7 +867,10 @@ func _town_plan(plan, at: Vector2, streets: Array, houses: Array, grounds: Array
 		if p.square or p.park:
 			grounds.append({"kind": "park" if p.park else "square", "at": to_list(p.rect.get_center() + at), "size": to_list(p.rect.size)})
 			continue
-		houses.append(_house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front))
+		var house := _house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front)
+		if house.kind == "house" and not plan.get("industries") is Array:
+			house["yard"] = true        # a village: the house itself stands somewhere in there
+		houses.append(house)
 	for q in plan.get("quarters") if plan.get("quarters") is Array else []:
 		grounds.append({"kind": "quarter", "at": to_list(q.get_center() + at), "size": to_list(q.size)})
 	# From the end of a street to where a road begins.

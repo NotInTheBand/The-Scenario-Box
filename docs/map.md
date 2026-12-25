@@ -47,7 +47,10 @@ A line has `points`, a spot has `at`.
 - `size` is `[along the front, depth]` and doesn't change when the building is turned. A `block` has `sections` of 15 m instead, and is 12 m deep.
 - `facing` is the side with the front door. Buildings stand square to the map.
 - `damage`: only a `block` can be partly damaged. For all others it is 0, or 100 for collapsed.
-- `changes` gives `damage` to the building that the map already has at `at`. `was` says what stood there when the maker chose it, so that a changed map is noticed. A building can't be taken away without a trace.
+- `changes` gives `damage` to the building that the map already has at `at`. `was` says what stood there when the maker chose it, so that a changed map is noticed. 
+- `gone: true` takes that building away without a trace, with its yard: fences, sheds, haystacks and woodpiles. `keep_yard: true` leaves the yard. Its ground is free for something else then. Stone walls, garden beds, carts and trees of a yard stay.
+- The editor writes both layers when somebody moves a building of the map: `gone` where it stood, and one of the maker's own where it goes.
+- A house in a `survey` with `yard: true` is a whole yard: the map's code knows a village only by its yards. The game looks for the house inside.
 
 ### `craters`
 

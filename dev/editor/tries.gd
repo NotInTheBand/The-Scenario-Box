@@ -713,6 +713,16 @@ func _files() -> void:
 	await t.push(say("top.files"))
 	await t._wait(0.1)
 	ok("it is on the first page", w.files.own().size() == 1 and t.button("My first scenario") != null)
+	var all: Array = w._empty.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == w.scripts.little_map)
+	var little: Control = all[0]
+	ok("with a small map of it", await _until(func() -> bool: return little.map != null) and little.map.size == little.size and little._groups().size() == edits.scenario.get("groups", {}).size())
+	var of_examples := all.slice(1)
+	var broken: Control = w._little_map({"map": {"code": 5, "country": {"roads": {"a": 7, "b": {"points": "x"}}}, "works": {"c": {"at": [NAN, 1]}}}, "groups": {"d": 3, "e": {"at": "nowhere"}}, "places": [], "sides": 4}, true)
+	w._empty.add_child(broken)
+	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)
+	broken.free()
+	ok("examples don't show where anybody waits", not of_examples.is_empty() and of_examples.all(func(c: Control) -> bool: return not c.with_groups))
+	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and of_examples[-1].is_processing())
 	await t.shot("19-start-with-mine")
 	w.open_file(folder, name)
 	await t._wait(0.3)
@@ -788,6 +798,7 @@ func _walk() -> void:
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED        # smaller, not only drawn smaller
 	window.size = Vector2i(1280, 720)
 	await t._wait(0.3)
+	await _until(func() -> bool: return w._play.get_global_rect().end.x <= 1280.0, 3.0)          # the name gives way a picture later
 	ok("in a small window, every button is still inside: %s" % w._play.get_global_rect(), w._play.get_global_rect().end.x <= 1280.0 and w._play.get_global_rect().end.x > 1200.0)
 	window.size = was[0]
 	window.content_scale_mode = was[1]

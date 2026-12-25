@@ -42,7 +42,7 @@ func reader(of: String) -> RefCounted:
 	return made if made.open(of) else null
 
 
-## The scenarios of the maker: [{folder, name, title, about, date}], the one changed last comes first.
+## The scenarios of the maker: [{folder, name, title, about, date, scenario}], the one changed last comes first.
 func own() -> Array:
 	if not DirAccess.dir_exists_absolute(mine):
 		return []
@@ -81,7 +81,8 @@ func in_folders(folders: Array) -> Array:
 			continue
 		for n in from.scenarios:
 			out.append({"folder": one, "name": n, "title": from.words(from.scenarios[n].get("title", n)),
-				"about": from.words(from.scenarios[n].get("about", "")), "date": FileAccess.get_modified_time(_file(one, n))})
+				"about": from.words(from.scenarios[n].get("about", "")), "date": FileAccess.get_modified_time(_file(one, n)),
+				"scenario": from.scenarios[n]})
 	return out
 
 

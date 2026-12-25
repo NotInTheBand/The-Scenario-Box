@@ -1,0 +1,133 @@
+extends Control
+## A small picture of a scenario's map, for the lists of scenarios. It is drawn once, when it first comes into sight, and only one of
+## them in a frame, so that a long list opens at once. What the game made of a map comes from the copies on this PC (format/atlas.gd).
+## Without a copy there is only what the maker drew. Changes nothing, and knows no window.
+
+const DOT := 2.6
+const LEAST := 700.0             # metres from side to side, however close together everything is
+
+static var _busy_in := -1        # the frame in which one of them was made
+
+var look: RefCounted
+var symbols: RefCounted
+var map_data: RefCounted
+var view_script: GDScript
+var scenario := {}
+## Gives the copy of a map, or {}. Not set without copies.
+var find := Callable()
+## Dots for the groups. Not for missions of others, or the list would give away where the enemy waits.
+var with_groups := false
+
+var map: Control                 # map_view.gd, once it was in sight
+var _things := []
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
+
+
+func _process(_seconds: float) -> void:
+	if _busy_in == Engine.get_process_frames() or not is_in_sight():
+		return
+	_busy_in = Engine.get_process_frames()
+	set_process(false)
+	_make()
+
+
+## Does the player see any of it? The list it is in may be scrolled away from it.
+func is_in_sight() -> bool:
+	if not is_visible_in_tree():
+		return false
+	var above := get_parent_control()
+	while above != null:
+		if above.clip_contents and not above.get_global_rect().intersects(get_global_rect()):
+			return false
+		above = above.get_parent_control()
+	return true
+
+
+## Is there anything to show?
+func is_empty() -> bool:
+	return _things.is_empty()
+
+
+func _make() -> void:
+	var of: Dictionary = scenario.map if scenario.get("map") is Dictionary else {}
+	var survey: Dictionary = find.call(of) if find.is_valid() else {}
+	var land: Dictionary = map_data.land(of, survey)
+	for n in land:
+		_add("country." + n, land[n])
+	for n in ["works", "buildings"]:
+		_add(n, of.get(n))
+	if _things.is_empty():
+		return                       # no map yet, or one that this PC never saw
+	map = view_script.new()
+	map.look = look
+	map.symbols = symbols
+	map.map_data = map_data
+	map.plain = true
+	map.both = true
+	map.survey = survey if not survey.is_empty() else {"code": of.get("code", "")}
+	map.half = map_data.half_of(of, survey)
+	map.things = func() -> Array: return _things
+	map.draw_over = _draw_groups
+	map.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(map)
+	map.size = size
+	# Where something happens. The whole of a large map is a smudge at this size.
+	map.fit(_middle(), 0.0)
+
+
+func _add(layer: String, entries: Variant) -> void:
+	for n in entries if entries is Dictionary else {}:
+		if entries[n] is Dictionary and not map_data.points_of(layer, entries[n]).is_empty():
+			_things.append(["%s.%s" % [layer, n], layer, entries[n]])
+
+
+func _middle() -> Rect2:
+	var spots := PackedVector2Array()
+	for thing in _things:
+		if not thing[1].begins_with("country."):
+			spots.append(map_data.middle_of(thing[1], thing[2]))
+	for group in _groups():
+		spots.append(group[0])
+	if spots.is_empty():
+		spots.append(Vector2.ZERO)
+	var area := Rect2(spots[0], Vector2.ZERO)
+	for p in spots:
+		area = area.expand(p)
+	# As wide as this control is, so that nothing but land is in it, and never past the edge of the map.
+	var all: Rect2 = map.whole()
+	var shape := size / size.x
+	var wide := clampf(maxf(maxf(area.size.x, area.size.y / shape.y) + 120.0, LEAST), 1.0, all.size.x)
+	var half := Vector2(wide, wide * shape.y) * 0.5
+	var at := area.get_center().clamp(all.position + half, all.end - half)
+	return Rect2(at - half, half * 2.0)
+
+
+# [[where, side], ...]
+func _groups() -> Array:
+	var out := []
+	var places: Dictionary = scenario.places if scenario.get("places") is Dictionary else {}
+	for group in scenario.groups.values() if scenario.get("groups") is Dictionary else []:
+		var at: Variant = group.get("at") if group is Dictionary else null
+		if at is String and places.get(at) is Dictionary:
+			at = places[at].get("at")
+		if map_data.is_point(at):
+			out.append([map_data.point(at), group.get("side")])
+	return out
+
+
+func _draw_groups(on: Control) -> void:
+	if not with_groups:
+		return
+	var sides: Array = scenario.sides.keys() if scenario.get("sides") is Dictionary else []
+	for group in _groups():
+		var at: Vector2 = map.put() * (group[0] as Vector2)
+		on.draw_circle(at, DOT + 1.0, Color.WHITE, true, -1.0, true)
+		on.draw_circle(at, DOT, symbols.BLUE if sides.find(group[1]) <= 0 else symbols.RED, true, -1.0, true)

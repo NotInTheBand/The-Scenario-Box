@@ -5,7 +5,7 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "view_3d", "plan", "land_look", "overview", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
+const FILES := ["parts", "symbols", "map_view", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
 	"quick", "ready", "carry", "anything"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
@@ -137,6 +137,7 @@ func open() -> void:
 	if photos != null:
 		window.ground.find = photos.find
 		window.ground.read = photos.read
+		window.find_survey = photos.atlas.find
 	window.parts = parts
 	window.symbols = symbols
 	window.desk = desk

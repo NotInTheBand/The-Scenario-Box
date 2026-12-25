@@ -325,6 +325,8 @@ The half-finished missions show the first four. Begin one and look at its trigge
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
 
-Beside each of your own scenarios on the first page are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
+Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
+
+Beside each of your own scenarios are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
 
 The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

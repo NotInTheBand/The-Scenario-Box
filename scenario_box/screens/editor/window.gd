@@ -187,6 +187,9 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+const LITTLE := Vector2(92, 56)      # the small maps on the first page
+## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
+var find_survey := Callable()
 var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
@@ -3255,20 +3258,23 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 	made.add_child(parts.scroll(rows))
 	for one in all.slice(0, 100):
 		var b: Button = parts.button(one.title, func() -> void: open_file(one.folder, one.name, copy_))
-		b.custom_minimum_size.y = 40
+		b.custom_minimum_size.y = LITTLE.y + 8.0
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.add_theme_font_size_override("font_size", 15)
+		b.add_child(_little_map(one.scenario, not copy_))
+		for state in ["normal", "hover", "pressed"]:
+			b.get_theme_stylebox(state).content_margin_left = LITTLE.x + 18.0
 		if not copy_:
 			var date: Label = look.label(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 12, look.FAINT)
-			date.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-			date.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			date.grow_vertical = Control.GROW_DIRECTION_BOTH
-			date.offset_right = -14
+			date.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+			date.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			date.offset_left = LITTLE.x + 18.0
+			date.offset_bottom = -9
 			b.add_child(date)
 			for state in ["normal", "hover", "pressed"]:
-				b.get_theme_stylebox(state).content_margin_right = 140
+				b.get_theme_stylebox(state).content_margin_bottom = 24
 		if copy_:
 			rows.add_child(b)
 		else:
@@ -3282,6 +3288,20 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
 	if all.is_empty() and none != "":
 		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
+	return made
+
+
+func _little_map(of: Dictionary, with_groups: bool) -> Control:
+	var made: Control = scripts.little_map.new()
+	made.look = look
+	made.symbols = symbols
+	made.map_data = desk.map_data
+	made.view_script = scripts.map_view
+	made.scenario = of if files.wrong_shape(of) == "" else {}          # nothing that would stop the window
+	made.find = find_survey
+	made.with_groups = with_groups
+	made.position = Vector2(4.0, 4.0)
+	made.size = LITTLE
 	return made
 
 

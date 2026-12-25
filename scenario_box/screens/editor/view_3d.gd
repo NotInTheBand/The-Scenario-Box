@@ -377,7 +377,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		var box := _box_of(symbols.stood(entry) if ruined else entry, 2.5 if ruined else NAN)
 		box.position += Vector3(by.x, 0.0, by.y)
 		if look_ in ["ghost", "bad"] and not ruined:
-			_draw_body(on, box, entry.get("kind") != "block", colour)
+			_draw_body(on, box, str(entry.get("kind")) != "block", colour)
 		else:
 			_draw_box(on, box, colour)
 		if not ruined:

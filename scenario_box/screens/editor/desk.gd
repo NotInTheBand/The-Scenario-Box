@@ -77,6 +77,8 @@ var words_of: Callable
 var zoom_of: Callable
 var measured := Callable()          # the hand has put the ruler away
 var _things := []
+var _ground_things := []         # the first part of `_things`, without the mission
+var _ground_things_known := false
 var _places_in_things := {}      # id -> its place in `_things`, once it is asked for
 var _things_known := false
 
@@ -197,15 +199,11 @@ func ids(which: String) -> Array:
 ## [[id, layer, entry], ...] from bottom to top, only what is to be seen.
 func things() -> Array:
 	if not _things_known and edits != null:
-		_things = []
+		if not _ground_things_known:
+			_ground_things = _what_is_on_the_land()
+			_ground_things_known = true
+		_things = _ground_things.duplicate()
 		_places_in_things = {}
-		for which in ORDER:
-			if hidden.has(which):
-				continue
-			for id in ids(which):
-				var found = entry(id)
-				if found is Dictionary and not map_data.points_of(which, found).is_empty():
-					_things.append([id, which, found])
 		_things.append_array(mission.things(mission.ON_MAP.filter(func(row: String) -> bool: return not hidden.has(row))))
 		_things_known = true
 	return _things
@@ -221,7 +219,20 @@ func _put_anew(ids: Array) -> bool:
 		if not _places_in_things.has(id) or not found is Dictionary or map_data.points_of(layer_of(id), found).is_empty():
 			return false
 		_things[_places_in_things[id]] = [id, layer_of(id), found]
+		_ground_things[_places_in_things[id]] = _things[_places_in_things[id]]
 	return true
+
+
+func _what_is_on_the_land() -> Array:
+	var out := []
+	for which in ORDER:
+		if hidden.has(which):
+			continue
+		for id in ids(which):
+			var found = entry(id)
+			if found is Dictionary and not map_data.points_of(which, found).is_empty():
+				out.append([id, which, found])
+	return out
 
 
 ## The chosen houses of the map, for the ring around them. They aren't among `things`, because the land shows them already.
@@ -247,9 +258,20 @@ static func are_alone(ids: Array) -> bool:
 	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ALONE and str(id).contains("."))
 
 
+## Parts of the land, each by its name. What stands on it isn't drawn differently because of them.
+static func are_land(ids: Array) -> bool:
+	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).begins_with("country.") and str(id).count(".") == 2)
+
+
+## Groups, areas and routes change nothing on the land and what stands on it.
+static func are_mission(ids: Array) -> bool:
+	return not ids.is_empty() and ids.all(func(id: Variant) -> bool: return str(id).begins_with("groups.") or str(id).begins_with("places."))
+
+
 ## Call this after every change, before anything is drawn. `ids` is what has changed, or nothing if that isn't known.
 func forget(ids := []) -> void:
-	_things_known = _things_known and are_alone(ids) and _put_anew(ids)
+	_things_known = _things_known and (are_alone(ids) or are_land(ids)) and _put_anew(ids)
+	_ground_things_known = _things_known or _ground_things_known and are_mission(ids)
 	_ground_known = false
 	_planned = []
 	_planned_roads = []
@@ -638,6 +660,7 @@ func show_layer(which: String, on: bool) -> void:
 		hidden[which] = true
 		choose(chosen.filter(func(id: String) -> bool: return row_of(id) != which))
 	_things_known = false
+	_ground_things_known = false
 	seen_changed.emit()
 
 
@@ -1399,6 +1422,7 @@ func loosen_chosen(turning := false) -> void:
 		if not fields.is_empty():
 			edits.change(id, fields)
 			_things_known = false
+			_ground_things_known = false
 
 
 ## One step for undo: `how` gets the ids and does the work.

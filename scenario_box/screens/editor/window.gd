@@ -980,7 +980,7 @@ func make_new() -> void:
 
 func _changed(ids: Array) -> void:
 	desk.forget(ids if hand.busy() else [])
-	_only_pulled = ids if hand.busy() and desk.are_alone(ids) and (not _things_dirty or _only_pulled == ids) else []
+	_only_pulled = ids if hand.busy() and (desk.are_alone(ids) or desk.are_mission(ids) or desk.are_land(ids)) and (not _things_dirty or _only_pulled == ids) else []
 	tell.own_steps = mission.all_of("own_steps")
 	if ids.any(func(id: Variant) -> bool: return str(id).begins_with("unit_types")):
 		_find_own_units()
@@ -1095,6 +1095,10 @@ func _process(seconds: float) -> void:
 		_mark_chosen()
 		if _only_pulled.is_empty() or eyes.on:
 			view.refresh()
+		elif desk.are_mission(_only_pulled):
+			view.refresh_mission()
+		elif desk.are_land(_only_pulled):
+			view.refresh_land()
 		else:
 			view.refresh_held(_only_pulled)
 		_only_pulled = []

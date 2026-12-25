@@ -237,6 +237,15 @@ func refresh(pulled := {}) -> void:
 			sheet.queue_redraw()
 
 
+## Only the land has changed, not what stands on it.
+func refresh_land() -> void:
+	if _due or _land.position != Vector2.ZERO or _drawn_at.get("zoom", 0.0) != zoom:
+		refresh()
+		return
+	for sheet in [_land, _high, _words, _over]:
+		sheet.queue_redraw()
+
+
 ## Only the groups and areas have moved.
 func refresh_mission() -> void:
 	if _mission != null and _mission.position == Vector2.ZERO:

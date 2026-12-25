@@ -765,6 +765,11 @@ func _ruins_in(what, where: String, bare: Dictionary, left: Array, deep: int) ->
 				_ruins_in(what[key], where, bare, left, deep + 1)
 
 
+## After `check`: whether a building surely stands in this place. Where nobody has looked at the map only the maker's own count.
+func has_building(place: Dictionary) -> bool:
+	return _houses != null and _d.is_point(place.get("at")) and not _is_bare(place) and _houses.spent <= Ground.PATIENCE
+
+
 # The same buildings as `at` in game/buildings.gd counts.
 func _is_bare(place: Dictionary) -> bool:
 	var wide = place.get("radius", 30.0)      # as NEAR in game/battle.gd

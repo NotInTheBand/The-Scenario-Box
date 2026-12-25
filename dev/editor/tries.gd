@@ -5992,6 +5992,41 @@ func _a_raid() -> void:
 	ok("it can be won, and only what loses something never ran: " + w.dry._outcome, w.dry.run.engine.report().result == "won" and w.dry.run.engine.report().goals.values().all(func(how: String) -> bool: return how == "done") and not w.dry._outcome.contains("never"))
 	w.leave_dry_run()
 
+	# With a building there it counts that it is down, whoever did it.
+	w.work_on(w.files.fresh("Demolition"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	mission.add("groups", {"name": "Scouts", "side": "west", "seat": "first", "units": ["recon"], "at": [-150, 0]}, "scouts")
+	mission.add("places", {"name": "Bare field", "at": [-60, -90], "radius": 5}, "field")
+	mission.add("places", {"name": "Depot", "at": [60, -40], "radius": 20}, "depot")
+	edits.add("buildings", {"at": [60, -40], "size": [14, 12], "facing": 0, "kind": "house", "floors": 2}, "depot")
+	await t._wait(0.2)
+	ok("a building stands in one, none in the other", desk.has_building("places.depot") and not desk.has_building("places.field"))
+	for words in ["destroy the buildings", "blow"]:
+		desk.choose(["places.depot"])
+		await t.key(KEY_G)
+		await t._wait(0.1)
+		await t.write(words)
+		await t.key(KEY_ENTER)
+		await t._wait(0.2)
+		if w.ready_made.is_open():
+			await t.push(say("ready.go"))
+			await t._wait(0.2)
+		var last: Dictionary = mission.entry(mission.ids("triggers")[-1])
+		ok("%s: reached once it is down %s" % [words, last], last.when == {"ruined": "depot"} and last.do == [{"finish": mission.name_of(mission.ids("goals")[-1])}])
+		w.dry_run()
+		await t._wait(0.2)
+		await t.push(say("dry.through"))
+		ok("played through", await _until(func() -> bool: return w.dry._ended))
+		ok("and won: " + w.dry._outcome, w.dry.run.engine.report().result == "won" and w.dry.plan.then.any(func(x: Dictionary) -> bool: return x.has("ruin" if words != "blow" else "call")))
+		w.leave_dry_run()
+		await t._wait(0.2)
+	desk.choose(["places.depot"])
+	await t.key(KEY_T)
+	await t._wait(0.1)
+	ok("T asks for it, too", w.blank._shown.any(func(one: Array) -> bool: return one[1] == say("when.ruined")))
+	await t.key(KEY_ESCAPE)
 
 
 ## A convoy: a way on the map, the goal to stop it in time, and the first drawing of the briefing where they meet.

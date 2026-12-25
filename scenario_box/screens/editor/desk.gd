@@ -744,6 +744,12 @@ func trouble_with(which: String, new: Dictionary) -> String:
 	return street.check.trouble(which, new)
 
 
+## Whether something stands in this area that can come down.
+func has_building(area: String) -> bool:
+	_know_ground()
+	return entry(area) is Dictionary and street.check.has_building(entry(area))
+
+
 ## What the tool would build along this line, or in the area between its first and last point.
 func plan(line: PackedVector2Array) -> Array:
 	if line.size() < 2:

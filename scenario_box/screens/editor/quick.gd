@@ -80,6 +80,8 @@ func _what_happens(id: String) -> Array:
 			for side in sides:
 				all.append([{"holds": name, "side": side}, say("when.side_holds", {"side": mission.title("sides." + side)})])
 			all.append([{"enters": name, "who": null}, say("when.group_enters")])
+			if desk.has_building(id):
+				all.append([{"ruined": name}, say("when.ruined")])
 		"goals":
 			for word in ["done", "failed", "started"]:
 				all.append([{word: name}, say("when." + word)])
@@ -335,6 +337,9 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 				all.append([_as_long_as({"notices": mission.name_of(id), "what": led[0]}, say("goal.unseen_by", {"who": desk.title_of(id)})), say("goal.this.unseen"), "", desk.title_of(id)])
 	if about != "" and not places.is_empty():
 		all.append([{"ready": "charge"}, say("goal.this.charge"), "", desk.title_of(about)])
+		if desk.has_building(about):
+			var fall := say("goal.as.ruin", {"what": desk.title_of(about)})
+			all.append([{"do": "story", "text": fall, "once": {"ruined": mission.name_of(about)}}, say("goal.this.ruin"), "", desk.title_of(about), "", say("also.ruined")])
 	for id in people.slice(0, MOST):
 		if mission.group_with(mission.name_of(id)) != "":
 			add.call("keep_alive", "person", id)
@@ -402,7 +407,9 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		made["for"] = HOLD
 	var never: Dictionary = made.get("never", {})
 	made.erase("never")
-	if never.is_empty():
+	var once: Dictionary = made.get("once", {})
+	made.erase("once")
+	if not made.has("text"):
 		made["text"] = say("goal.as.bring", {"who": mission.title("groups." + made.group), "what": mission.title("places." + made.place)}) if made.do == "reach" and made.has("group") else say("new.goal_name") if made.do == "story" else say("goal.as." + made.do, {"what": desk.title_of(about) if about != "" else ""})
 	var led: Array = mission.led_by_players()
 	if led.size() > 1:
@@ -417,6 +424,8 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		out[0] = mission.add("goals", made, made.text)
 		if out[0] != "" and not never.is_empty():
 			mission.add("events", {"name": say("goal.failed", {"goal": made.text}).left(48), "when": never, "do": [{"fail": mission.name_of(out[0])}]}, "failed " + mission.name_of(out[0]))
+		if out[0] != "" and not once.is_empty():
+			mission.add("events", {"name": say("goal.reached", {"goal": made.text}).left(48), "when": once, "do": [{"finish": mission.name_of(out[0])}]}, "reached " + mission.name_of(out[0]))
 		# One that comes after another stands right behind it.
 		if out[0] != "" and made.has("after"):
 			var order: Array = mission.ids("goals").filter(func(one: String) -> bool: return one != out[0])

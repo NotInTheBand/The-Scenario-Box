@@ -1,7 +1,10 @@
 extends Control
-## A small picture of a scenario's map, for the lists of scenarios. It is drawn once, when it first comes into sight, and only one of
+## A picture of a scenario's map: small in the lists of scenarios, and below the sketch of a briefing (screens/plan.gd).
+## It is drawn once, when it first comes into sight, and only one of
 ## them in a frame, so that a long list opens at once. What the game made of a map comes from the copies on this PC (format/atlas.gd).
 ## Without a copy there is only what the maker drew. Changes nothing, and knows no window.
+
+signal made                      # it is there now, or there is nothing to show
 
 const DOT := 2.6
 const LEAST := 700.0             # metres from side to side, however close together everything is
@@ -17,6 +20,11 @@ var scenario := {}
 var find := Callable()
 ## Dots for the groups. Not for missions of others, or the list would give away where the enemy waits.
 var with_groups := false
+## The trenches and guns that the maker put there, and where the sides start. Players mustn't see that before the battle.
+var with_works := true
+## Whoever says beforehand what it shows: the middle, and pixels for each metre. Otherwise it is where something happens.
+var at = null
+var zoom := 0.0
 
 var map: Control                 # map_view.gd, once it was in sight
 var _things := []
@@ -37,6 +45,7 @@ func _process(_seconds: float) -> void:
 	_busy_in = Engine.get_process_frames()
 	set_process(false)
 	_make()
+	made.emit()
 
 
 ## Does the player see any of it? The list it is in may be scrolled away from it.
@@ -56,14 +65,22 @@ func is_empty() -> bool:
 	return _things.is_empty()
 
 
+## From one side of the map to the other, in metres.
+func wide() -> float:
+	return map.whole().size.x if map != null else 1.0
+
+
 func _make() -> void:
 	var of: Dictionary = scenario.map if scenario.get("map") is Dictionary else {}
 	var survey: Dictionary = find.call(of) if find.is_valid() else {}
 	var land: Dictionary = map_data.land(of, survey)
 	for n in land:
+		if n == "starts" and not with_works:
+			continue                 # it would tell from where the enemy comes
 		_add("country." + n, land[n])
-	for n in ["works", "buildings"]:
-		_add(n, of.get(n))
+	_add("buildings", of.get("buildings"))
+	if with_works:
+		_add("works", of.get("works"))
 	if _things.is_empty():
 		return                       # no map yet, or one that this PC never saw
 	map = view_script.new()
@@ -72,15 +89,36 @@ func _make() -> void:
 	map.map_data = map_data
 	map.plain = true
 	map.both = true
+	map.endless = not with_works
 	map.survey = survey if not survey.is_empty() else {"code": of.get("code", "")}
 	map.half = map_data.half_of(of, survey)
 	map.things = func() -> Array: return _things
 	map.draw_over = _draw_groups
 	map.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(map)
+	_look()
+
+
+func _look() -> void:
+	if map == null:
+		return
 	map.size = size
-	# Where something happens. The whole of a large map is a smudge at this size.
-	map.fit(_middle(), 0.0)
+	if at is Vector2:
+		map.zoom = zoom
+		map.centre = at
+		map.refresh()
+	else:
+		# Where something happens. The whole of a large map is a smudge at this size.
+		map.fit(_middle(), 0.0)
+
+
+## Shows this part from now on.
+func show_at(middle: Vector2, pixels: float) -> void:
+	if at is Vector2 and at == middle and zoom == pixels and map != null and map.size == size:
+		return
+	at = middle
+	zoom = pixels
+	_look()
 
 
 func _add(layer: String, entries: Variant) -> void:

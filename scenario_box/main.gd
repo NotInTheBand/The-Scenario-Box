@@ -147,6 +147,7 @@ func _load_parts() -> bool:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
+	screens.land = _land_below
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
@@ -187,6 +188,24 @@ func _load_parts() -> bool:
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
 		and editor.setup(_part, _editor_look(), words_list) \
 		and online.setup(_part, battle, words_list, store, _reader_for, _packs_with, str(api.load_json("mod.json", {}).get("version", "?")))
+
+
+# The land below the sketch of a scenario: what its maker drew, and what the game made if this PC has a copy of the map.
+func _land_below() -> Control:
+	var parts := {}
+	for file in ["little_map", "map_view", "symbols"]:
+		parts[file] = _part("screens/editor/%s.gd" % file)
+		if parts[file] == null:
+			return null              # the sketch does without
+	_open_atlas()
+	var made: Control = parts.little_map.new()
+	made.look = screens.look
+	made.map_data = editor.map_data()
+	made.view_script = parts.map_view
+	made.symbols = parts.symbols.new()
+	made.symbols.map_data = made.map_data
+	made.find = atlas.find
+	return made
 
 
 func _editor_look() -> RefCounted:

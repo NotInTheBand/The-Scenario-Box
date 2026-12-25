@@ -801,9 +801,11 @@ func _walk() -> void:
 	await t._wait(0.3)
 	await _until(func() -> bool: return w._play.get_global_rect().end.x <= 1280.0, 3.0)          # the name gives way a picture later
 	ok("in a small window, every button is still inside: %s" % w._play.get_global_rect(), w._play.get_global_rect().end.x <= 1280.0 and w._play.get_global_rect().end.x > 1200.0)
+	ok("the coordinates give way there, not the switches", not w._where.visible and w._on_foot.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)
+	ok("and come back with the room", w._where.visible)
 	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
 	await t.move_to(tile)
 	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)

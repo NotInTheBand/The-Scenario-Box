@@ -36,6 +36,8 @@ var names_of: Callable
 var stale := false
 ## For small previews: no grid, no numbers.
 var plain := false
+## The ground goes on past the edge of the map, for a picture that is wider than the map.
+var endless := false
 ## For a picture that shows both: neither is pale.
 var both := false
 ## What is being worked on: "map" or "mission". The other one is pale.
@@ -618,6 +620,8 @@ func _grid(area: Rect2, to: Transform2D) -> void:
 
 
 func _frame(area: Rect2, to: Transform2D) -> void:
+	if endless:
+		return
 	if half <= 0.0:
 		return
 	var box: Rect2 = to * whole()

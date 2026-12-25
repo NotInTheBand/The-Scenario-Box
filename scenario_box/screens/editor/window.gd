@@ -202,6 +202,7 @@ var _like_game: Button                    # pressed while the 3D view looks as t
 var _land_note: Control
 var _hint: Label
 var _where: Label
+var _foot: Control              # the row below the map
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left := 0.0
@@ -480,6 +481,7 @@ func _make_middle() -> Control:
 	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
 	stage.add_child(_overview)
 	stage.resized.connect(func() -> void:
+		_fit_foot.call_deferred()
 		var wide := clampf(minf(stage.size.y * 0.36, stage.size.x * 0.26), 130.0, 260.0)
 		_overview.size = Vector2(wide, wide)
 		_overview.position = Vector2(stage.size.x - wide - 12.0, 12.0)
@@ -557,6 +559,7 @@ func _make_middle() -> Control:
 	_middle.add_child(dry)
 
 	var foot: PanelContainer = parts.sheet("top")
+	_foot = foot
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
 	foot.add_child(parts.padded(row, 12, 3, 8))
@@ -3634,10 +3637,10 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
-	_with_overview.visible = is_in_3d()
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
 	_like_game.visible = is_in_3d()
 	_on_foot.visible = is_in_3d()
+	_fit_foot()
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
@@ -3647,6 +3650,22 @@ func _show_field() -> void:
 	field_view.chosen = view.chosen
 	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
+
+
+# In a small window, or with longer words, what is needed least makes room. Otherwise the row would push "Play it" out of the window.
+func _fit_foot() -> void:
+	if not is_inside_tree() or _foot == null:
+		return
+	var room: float = _foot.get_viewport_rect().size.x
+	for side in [_left, _right]:
+		if side != null and side.visible:
+			room -= side.get_combined_minimum_size().x
+	var wanted := {_where: true, _with_overview: is_in_3d()}
+	for one: Control in wanted:
+		one.visible = wanted[one]
+	for one: Control in wanted:
+		if _foot.get_combined_minimum_size().x > room:
+			one.visible = false
 
 
 func is_in_3d() -> bool:

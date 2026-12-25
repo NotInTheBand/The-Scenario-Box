@@ -298,7 +298,7 @@ func _ground(with: Dictionary) -> Dictionary:
 			out.append_array(g.view(at, maxf(reach, 300.0)))
 	if desk.survey.is_empty():
 		out.append("The editor doesn't know this map's own land yet, so only what was drawn is counted.")
-	out.append("This comes from the plan. Hedges, fences, single trees, smoke and the lie of the ground aren't in it.")
+	out.append("This comes from the plan. Hedges, the map's own walls and fences, single trees, smoke and the lie of the ground aren't in it.")
 	return _yes("\n".join(out))
 
 

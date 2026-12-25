@@ -644,6 +644,18 @@ func test_long_random_work() -> void:
 # --- Checks
 
 ## Damages the scenario with `how`, and looks for a find with these words in it.
+func test_what_hides_a_man() -> void:
+	var ground = load("res://scenario_box/edit/ground.gd").new()
+	var s := scenario()
+	s.map = {"code": "W1-X", "props": {"low": {"kind": "stone_wall", "points": [[0, 300], [40, 300]]}, "high": {"kind": "stone_wall", "points": [[0, 280], [20, 280], [40, 270]], "tall": 2},
+		"fence": {"kind": "fence", "points": [[60, 280], [90, 280]]}, "truck": {"kind": "truck", "at": [120, 280], "facing": 90}, "car": {"kind": "car", "at": [150, 280], "facing": 90}}}
+	ground.setup(data, s, {})
+	var from_to := func(x: float, a: float, b: float) -> Dictionary: return ground.line(Vector2(x, a), Vector2(x, b))
+	check(from_to.call(10.0, 310.0, 290.0).clear and not from_to.call(10.0, 290.0, 260.0).clear and from_to.call(10.0, 290.0, 260.0) == {"clear": false, "far": 10.0, "why": "props.high"}, "a man looks over a low wall and not over a high one")
+	check(not from_to.call(30.0, 290.0, 260.0).clear and from_to.call(48.0, 290.0, 260.0).clear, "along all of it, and not beside it")
+	check(not from_to.call(75.0, 290.0, 260.0).clear and not from_to.call(120.0, 290.0, 260.0).clear and from_to.call(150.0, 290.0, 260.0).clear, "a fence and a truck hide him, a car doesn't")
+
+
 func finds(how: Callable, text: String, survey := {}, id := "") -> void:
 	var s := scenario()
 	how.call(s)

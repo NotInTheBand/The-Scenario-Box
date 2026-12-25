@@ -384,6 +384,7 @@ func _make_middle() -> Control:
 	field_view.look = look
 	field_view.symbols = symbols
 	field_view.map_data = desk.map_data
+	field_view.plan_script = scripts.plan
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field_view.things = func() -> Array:
 		var land: bool = desk.is_land(desk.layer)
@@ -741,6 +742,7 @@ func _changed(ids: Array) -> void:
 		_fill_land_note.call_deferred()
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
+			field_view.land_changed()
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
 
@@ -3312,6 +3314,8 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"walking":
 			_ground_follows = message.get("follows") == true
+			if not _ground_follows:
+				field_view.land_built(desk.land)
 			_set_mode("walking")
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read

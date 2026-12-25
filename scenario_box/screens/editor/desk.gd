@@ -179,6 +179,17 @@ func things() -> Array:
 	return _things
 
 
+## All of the land as in `things`, also what is hidden.
+func land() -> Array:
+	var out := []
+	for which in ORDER:
+		for id in ids(which) if is_land(which) else []:
+			var found = entry(id)
+			if found is Dictionary and not map_data.points_of(which, found).is_empty():
+				out.append([id, which, found])
+	return out
+
+
 ## Call this after every change, before anything is drawn.
 func forget() -> void:
 	_things_known = false

@@ -29,6 +29,10 @@ var built_as: Callable
 var houses: Callable             # the houses of the map itself, as in a survey
 var over_of: Callable            # a spot on the control -> the id there, or "" also while something is in hand
 var over := ""
+## The drawn land, as in `things`, whatever is in hand. Null while the ground shows it anyway.
+var land: Variant = null
+var plan_script: GDScript
+var _plan: Node3D                # plan.gd
 
 var camera: Camera3D
 var _land                        # game/land.gd, or what stands in for it
@@ -56,6 +60,10 @@ func begin(camera_: Camera3D, land, pull: Callable) -> void:
 func end() -> void:
 	camera = null
 	_land = null
+	land = null
+	if is_instance_valid(_plan):
+		_plan.queue_free()
+	_plan = null
 	_signs = {}
 	_held = INF
 	over = ""
@@ -71,6 +79,23 @@ func input(event: InputEvent) -> bool:
 		_pointer = here.position
 		_measure(here.position)
 	return take.call(here)
+
+
+## The ground shows this land now. What is drawn from here on is shown as a plan over it (`land_changed`).
+func land_built(land_: Callable) -> void:
+	land = land_
+	if camera == null or plan_script == null:
+		return
+	_plan = plan_script.new()
+	_plan.map_data = map_data
+	_plan.ground = _land.ground_at
+	camera.get_parent().add_child(_plan)
+	_plan.built(land.call())
+
+
+func land_changed() -> void:
+	if is_instance_valid(_plan):
+		_plan.show_land(land.call())
 
 
 ## Where the camera is and what it looks at, for the small map.

@@ -226,6 +226,8 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **There is no "if" in a list of steps.** Where the story splits, write one event for each way.
 <!-- /without -->
 - **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, unless you add `"anew": true` and nobody of it is left. Neither does an order for a group that isn't on the field.
+- **`put` sets a group down somewhere at once,** where the player isn't looking: behind a `card`, or far away. It forgets its order, and `resume` gives it back. A group that isn't on the field yet needs `send` with `at`.
+- **`lay_mines` lays them at once, and nobody walks there.** For men who lay them: an `order` to `move` with `and_wait`, a `wait`, then `lay_mines`.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
 - **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.

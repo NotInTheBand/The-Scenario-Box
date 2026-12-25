@@ -223,6 +223,7 @@ var _hint: Label
 var _where: Label
 var _foot: Control              # the row below the map
 var _toast: PanelContainer
+var _stage: Control                # the middle, with the map
 var _toast_text: Label
 var _toast_left := 0.0
 var _toast_of_tool := false      # it came while a tool was in the hand
@@ -578,6 +579,7 @@ func _make_middle() -> Control:
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.visible = false
 	stage.add_child(_toast)
+	_stage = stage
 
 	_cover = ColorRect.new()
 	_cover.color = Color(parts.DEEP, 0.92)
@@ -2789,6 +2791,11 @@ func toast(text: String, seconds := 4.0) -> void:
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
 	_toast_of_tool = desk.tool.layer != ""
+	# The first page covers the map, and would cover what is said there, too.
+	var over: Control = _root if _empty != null else _stage
+	if _toast.get_parent() != over:
+		_toast.reparent(over, false)
+	over.move_child(_toast, -1)
 	_toast.modulate.a = 1.0
 	_toast.visible = true
 	_toast.reset_size()
@@ -3836,7 +3843,7 @@ func show_start() -> void:
 			show_start(), "undo")
 		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		mine.add_child(back)
-	halves.add_child(_start_list(_say("start.examples"), files.in_folders(examples), true, ""))
+	halves.add_child(_start_list(_say("start.examples"), files.by_campaign(files.in_folders(examples)), true, ""))
 
 
 # A second one to try something on, with its own name. Nothing is written before it is saved.
@@ -3844,6 +3851,20 @@ func _copy_own(one: Dictionary) -> void:
 	open_file(one.folder, one.name, true)
 	if desk.edits != null and _is_copy:
 		desk.edits.set_part(["title"], _say("mission.copy_of", {"what": one.title}).left(60))
+
+
+# All missions of a campaign at once, with what leads from one to the other. It is written right away, because it's more than the
+# window can hold.
+func _copy_campaign(one: Dictionary) -> void:
+	if one.folder == files.folder and desk.edits != null and not is_saved():
+		toast(_say("start.is_open"))
+		return
+	var title: String = _say("mission.copy_of", {"what": one.campaign}).left(60)
+	if files.copy_pack(one.folder, title) == "":
+		toast(_say(files.why, {"what": look.plain(one.campaign, 40)}), 8.0)
+		return
+	show_start()
+	toast(_say("start.copied_campaign", {"what": look.plain(title, 60)}), 6.0)
 
 
 func _ask_remove_own(one: Dictionary) -> void:
@@ -3899,10 +3920,16 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 	made.add_child(parts.scroll(rows))
 	var folder := ""
 	for one in all.slice(0, 100):
-		if not copy_ and one.campaign != "" and one.folder != folder:
-			rows.add_child(parts.padded(look.label(_say("start.campaign", {"what": look.plain(one.campaign, 60)}), 13, look.SOFT, 560), 13, 8, 8, 2))
-		folder = one.folder
-		var b: Button = parts.button(("%d. %s" % [one.step + 1, one.title]) if not copy_ and one.campaign != "" else one.title, func() -> void: open_file(one.folder, one.name, copy_))
+		if one.campaign != "" and one.folder != folder:
+			var head: HBoxContainer = look.row(4)
+			var called: Label = look.label(_say("start.campaign", {"what": look.plain(one.campaign, 60)}), 13, look.SOFT, 560)
+			called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			called.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			head.add_child(called)
+			head.add_child(parts.button(_say("start.copy_campaign"), _copy_campaign.bind(one), "copy", _say("start.copy_campaign_tip")))
+			rows.add_child(parts.padded(head, 13, 8, 0, 2))
+		folder = one.folder if one.campaign != "" else ""
+		var b: Button = parts.button(("%d. %s" % [one.step + 1, one.title]) if one.campaign != "" else one.title, func() -> void: open_file(one.folder, one.name, copy_))
 		b.custom_minimum_size.y = LITTLE.y + 8.0
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true

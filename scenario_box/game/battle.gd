@@ -44,6 +44,8 @@ const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicl
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
 const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const BUILDING_WORDS := ["ruined", "collapse"]
+const MINE_WORDS := ["lay_mines"]
+const PUT_WORDS := ["put"]
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
@@ -54,6 +56,8 @@ var maps                         # maps.gd: new maps, what a map looks like, and
 var land                         # land.gd: what the scenario changes on its map
 var supplies                      # supplies.gd: ammunition, and helping up the wounded
 var buildings                    # buildings.gd: whether they stand, and bringing them down
+var mines                        # minefields.gd: mines that are laid during the battle
+var hand                         # hand_of_host.gd: sets a group down somewhere else
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
@@ -123,10 +127,12 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var people_script = load_part.call("game/people.gd")
 	var supplies_script = load_part.call("game/supplies.gd")
 	var buildings_script = load_part.call("game/buildings.gd")
+	var mines_script = load_part.call("game/minefields.gd")
+	var hand_script = load_part.call("game/hand_of_host.gd")
 	var reins_script = load_part.call("game/reins.gd")
 	var saves_script = load_part.call("format/saves.gd")
 	var keys_script = load_part.call("game/aside.gd")
-	if not [keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, buildings_script, saves_script].all(func(x): return x is GDScript):
+	if not [keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, buildings_script, mines_script, hand_script, saves_script].all(func(x): return x is GDScript):
 		return false
 	_keys = keys_script.new()
 	saves = saves_script.new()
@@ -146,6 +152,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	noticing.is_low = func(men): return supplies.works and supplies.is_low(men)
 	buildings = buildings_script.new()
 	buildings.setup(field)
+	mines = mines_script.new()
+	mines.setup(field)
 	noticing.ruined = func(place: String) -> Variant:
 		var spot := _area(place)
 		return null if not buildings.works else not spot.is_empty() and buildings.ruined(spot[0], spot[1])
@@ -162,6 +170,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	reins.setup(field)
 	types = types_script.new()
 	types.setup(field)
+	hand = hand_script.new()
+	hand.setup(field, types, land.ground_at)
 	maps = maps_script.new()
 	maps.log_line.connect(log_line.emit)
 	add_child(maps)
@@ -302,7 +312,8 @@ func _check(from_menu := true) -> bool:
 			_problem("This scenario changes its map, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
 			return false
 	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"],
-			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"], [buildings, BUILDING_WORDS, "brings buildings down or asks about them"]]:
+			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"], [buildings, BUILDING_WORDS, "brings buildings down or asks about them"],
+			[mines, MINE_WORDS, "lays mines during the battle"], [hand, PUT_WORDS, "sets groups down somewhere else"]]:
 		lost = part[0].missing()
 		part[0].works = lost.is_empty()
 		if not lost.is_empty():
@@ -488,6 +499,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 func _forget_all() -> void:
 	types.forget()
 	buildings.come_down([])
+	mines.forget()
 	_groups = {}
 	_orders = {}
 	_last_steps = {}
@@ -990,7 +1002,8 @@ func live_source() -> Array:
 
 ## Why this version of the game can't do what stands in these entries or steps, in words for the player, or "".
 func live_lacks(data) -> String:
-	for part in [[noticing, WATCH_WORDS, "what units notice"], [people, PEOPLE_WORDS, "anything about people with a name"], [supplies, SUPPLY_WORDS, "anything about ammunition or help up the wounded"], [buildings, BUILDING_WORDS, "buildings that come down"]]:
+	for part in [[noticing, WATCH_WORDS, "what units notice"], [people, PEOPLE_WORDS, "anything about people with a name"], [supplies, SUPPLY_WORDS, "anything about ammunition or help up the wounded"], [buildings, BUILDING_WORDS, "buildings that come down"],
+			[mines, MINE_WORDS, "mines that are laid during a battle"], [hand, PUT_WORDS, "groups that are set down somewhere else"]]:
 		if not part[0].works and _has_word(data, part[1]):
 			return "This version of Defilade has changed, and The Scenario Box can't handle %s in it yet." % part[2]
 	return ""
@@ -1659,6 +1672,19 @@ func _carry_out(message: Dictionary) -> void:
 			_were.erase(n)               # taken away isn't fallen: a place around them is nowhere now
 			_groups[n] = _new_group(n)
 			_done(id)
+		"put":
+			_set_down(n, id, message)
+		"lay_mines":
+			var spot := _aim(message)
+			if spot.is_empty():
+				return _failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+			var wanted := int(message.get("count", 1))
+			var laid: int = mines.lay(spot[0], spot[1], int(_teams.get(message.get("side"), 0)), wanted) if mines.works else 0
+			if laid == 0:
+				return _failed(id, "no_room", "There is no room for mines at \"%s\"." % message.get("place", "that point"))
+			if laid < wanted:
+				log_line.emit("Only %d of %d mines found room at \"%s\"." % [laid, wanted, message.get("place", "that point")])
+			_done(id)
 		"explode", "fire", "smoke":
 			var aim := _aim(message)
 			if aim.is_empty():
@@ -1700,6 +1726,27 @@ func _carry_out(message: Dictionary) -> void:
 		var other:
 			log_line.emit("The story engine sent something unknown: %s" % other)
 			_failed(id, "unknown", "")
+
+
+# They stand there at once, with nothing to do yet. The AI goes on for its aim from there, and who is frozen stays frozen.
+func _set_down(n: String, id: int, message: Dictionary) -> void:
+	var units: Array = field.able(_units(n))
+	var spot := _aim(message)
+	if spot.is_empty():
+		return _failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+	if units.is_empty() or not hand.works:
+		return _failed(id, "unknown", "Nobody of \"%s\" is there for that now." % n)
+	var room := 0.0 if _groups[n].vehicles.is_empty() else 4.0
+	var to: Vector3 = field.open_near(spot[0], room)
+	if not field.is_open_ground(to, room):
+		return _failed(id, "no_room", "There is no room for \"%s\" at \"%s\"." % [n, message.get("place", "that point")])
+	_drop_order(n, "replaced")
+	var turned: float = message.facing - hand.facing_of(units) if message.has("facing") else 0.0
+	hand.put(hand.around(units, to, turned, clampf(spot[1] * 0.8, 6.0, hand.AT_ONCE)))
+	for x in _were.values():      # look anew where everybody is, because others may have ridden along
+		x[1] = -INF
+	_put_back(n)
+	_done(id)
 
 
 func _too_much(explosion: bool) -> bool:
@@ -2261,6 +2308,7 @@ func _again(fresh := false) -> void:
 	get_tree().paused = false
 	_let_go_of_engine()
 	told.emit({"m": "left", "then": "again"})
+	mines.take_up()
 	await field.clear()
 	if run != _run:
 		return

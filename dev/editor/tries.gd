@@ -4852,8 +4852,72 @@ func _own_ones() -> void:
 	for bad in ["", w.files.mine, w.files.mine + "/", w.files.mine + "/../kept", w.files.mine + "/a/b", "res://", folder.get_base_dir().get_base_dir()]:
 		ok("nothing else can be put aside: %s" % bad.get_file(), w.files.put_aside(bad) == "")
 	w._drop_empty()
+	await _copy_of_a_campaign()
 	w.work_on(w.files.fresh("Next"), false)
 	w._close_picker()
+
+
+## A whole campaign at once: from the examples and from one's own.
+func _copy_of_a_campaign() -> void:
+	var from: String = t.editor.examples[0]
+	w.show_start()
+	await t._wait(0.2)
+	var all := func() -> Array: return w.files.own().filter(func(o: Dictionary) -> bool: return o.campaign != "")
+	var before: int = all.call().size()
+	await t.push(say("start.copy_campaign"))
+	await t._wait(0.3)
+	await t.shot("68-campaign-copied")
+	ok("what is said there lies over the page", w._toast.is_visible_in_tree() and w._toast.get_parent() == w._root and w._toast.get_index() > w._empty.get_index())
+	var title := say("mission.copy_of", {"what": "Hold Your Fire"})
+	var copied: Array = all.call().filter(func(o: Dictionary) -> bool: return o.campaign == title)
+	ok("the copy is under one's own, with every mission in order: %s" % [copied.map(func(o: Dictionary) -> String: return o.name)], copied.size() == 7 and all.call().size() == before + 7 and copied.map(func(o: Dictionary) -> String: return o.name) == w.files.by_campaign(w.files.in_folders([from])).map(func(o: Dictionary) -> String: return o.name))
+	if copied.is_empty():
+		return
+	var old: RefCounted = w.files.reader(from)
+	var made: RefCounted = w.files.reader(copied[0].folder)
+	ok("missions, words and people are the same", JSON.stringify([made.scenarios, made.texts, made.pack.people], "", true) == JSON.stringify([old.scenarios, old.texts, old.pack.people], "", true))
+	var campaign: Dictionary = made.campaigns.hold_your_fire.duplicate(true)
+	campaign.title = old.campaigns.hold_your_fire.title
+	ok("and what leads from one to the next", JSON.stringify(campaign, "", true) == JSON.stringify(old.campaigns.hold_your_fire, "", true))
+	var runs := func(r: RefCounted) -> Array: return r.files.keys().filter(func(p: String) -> bool: return p.begins_with("dry/"))
+	ok("dry runs come along", runs.call(made).size() == runs.call(old).size() and runs.call(old).size() > 30)
+	var mod: Dictionary = JSON.parse_string(made.bytes("mod.json").get_string_from_utf8())
+	ok("it is a mod of its own: %s" % [mod], mod.id == copied[0].folder.get_file() and mod.id != "last_truck" and not mod.has("author"))
+	# One of one's own, with a sound, and a page of its own on Nexus Mods.
+	var folder: String = copied[0].folder
+	w.files.writer.save(folder.path_join("pack.json"), made.pack.merged({"pages": {mod.id: 7, "other": 8}, "changes": {"0.1": "x"}}))
+	DirAccess.make_dir_recursive_absolute(folder.path_join("media/voices"))
+	DirAccess.copy_absolute(t.box.path_join("../test_scenarios/test_range/media/calm.ogg"), folder.path_join("media/voices/calm.ogg"))
+	var second: String = w.files.copy_pack(folder, "Second")
+	made = w.files.reader(second)
+	ok("sounds come along, its page doesn't: %s" % w.files.why, made != null and made.files.has("media/voices/calm.ogg") and made.pack.pages.keys() == ["other"] and not made.pack.has("changes"))
+	w.open_file(folder, "last_truck")
+	await t._wait(0.3)
+	w._close_picker()
+	w.desk.edits.set_part(["title"], "Not saved")
+	w._copy_campaign(copied[0])
+	ok("work that isn't saved has to be saved first", w._toast_text.text == say("start.is_open"))
+	w.save()
+	var there: int = DirAccess.get_directories_at(w.files.mine).size()
+	var f := FileAccess.open(folder.path_join("scenarios/house_call.json"), FileAccess.WRITE)
+	f.store_string("{ not right")
+	f.close()
+	ok("a pack with a file that can't be read isn't copied in part", w.files.copy_pack(folder, "Third") == "" and w.files.why == "start.copy_unread")
+	var good: RefCounted = w.files.writer
+	w.files.writer = FullDisk.new()
+	w.files.writer.good = good
+	ok("and a full disk leaves nothing behind", w.files.copy_pack(second, "Fourth") == "" and w.files.why == "start.copy_failed" and DirAccess.get_directories_at(w.files.mine).size() == there)
+	w.files.writer = good
+	w.files.let_go()
+	w._drop_empty()
+
+
+class FullDisk extends RefCounted:
+	var good: RefCounted
+	var left := 5
+	func save(path: String, data: Dictionary) -> bool:
+		left -= 1
+		return left > 0 and good.save(path, data)
 
 
 ## Ctrl+K finds everything the window can do. Several groups are changed together.

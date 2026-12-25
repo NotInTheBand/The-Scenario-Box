@@ -36,7 +36,7 @@ const HOST_ONLY := ["keep", "time"]
 ## Fields with which the mode itself says how something is taken back. The parts trust what stands in them, so no program may fill them in.
 const OURS := ["was", "gone", "were", "names", "back", "again", "seat"]
 ## Steps that move or end somebody. Not with somebody whom a player leads.
-const STEPS_FOR := ["order", "owner", "may_lead", "resume", "send", "remove", "kill", "surrender", "protect"]
+const STEPS_FOR := ["order", "owner", "may_lead", "resume", "send", "put", "remove", "kill", "surrender", "protect"]
 const NO_MORE := "You may not command in this battle any more. Don't call battle_wait again."
 const GO_ON := "Go on with battle_wait."
 const TELL_EVERY := 20.0         # seconds between two lines that it says to the host
@@ -890,7 +890,7 @@ func _why_not_this(a: Dictionary) -> String:
 		var no := _may_bring(a)
 		if no != "":
 			return no
-	if not _may_fire() and _holds_steps(a, ["explode", "fire", "collapse"]):
+	if not _may_fire() and _holds_steps(a, ["explode", "fire", "collapse", "lay_mines"]):
 		return "Your person doesn't want you to use artillery or explosions."
 	if not may.bring and (_holds_steps(a, ["send"]) or a.get("with", {}).has("groups")):
 		return "Your person doesn't want you to bring in units."

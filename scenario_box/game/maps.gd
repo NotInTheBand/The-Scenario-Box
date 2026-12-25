@@ -409,7 +409,7 @@ func _look() -> void:
 	theirs("core/load_slices.gd").slice_us = _was[0]
 	theirs("modes/campaign_build.gd").slice_us = _was[0]
 	maker.draw(stage.front, gen.active, country)
-	if _fords != null and not _fords.wait_for(field.game().get("arena"), maker.fords, maker.lakes):
+	if _fords != null and not _fords.wait_for(field.game().get("arena"), maker.fords, maker.lakes, maker.banks):
 		log_line.emit(_fords.why)
 	for p in _left_out + maker.problems:
 		log_line.emit("%s: %s" % [p.get("id", p.at), p.text])

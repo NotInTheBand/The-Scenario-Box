@@ -1451,10 +1451,10 @@
         "sandbags": { "one": "Sandbags", "many": "Sandbags", "shape": "spot", "wide": 3, "at_trench": true, "fields": { "side": {} } }
       } },
       "buildings": { "one": "Building", "many": "Buildings", "shape": "box", "kinds": {
-        "house": { "one": "House", "many": "Houses", "needs": ["size"], "fields": { "size": { "least": [6, 6.5], "most": [24, 20], "usual": [11, 9] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 2 }, "seed": {}, "damage": { "step": 100 } } },
-        "farm": { "one": "Farmhouse", "many": "Farmhouses", "needs": ["size"], "fields": { "size": { "least": [9, 8], "most": [12, 11], "usual": [10.5, 9.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
-        "barn": { "one": "Barn", "many": "Barns", "needs": ["size"], "fields": { "size": { "least": [11, 7], "most": [13, 8], "usual": [12, 7.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
-        "church": { "one": "Church", "many": "Churches", "needs": ["size"], "fields": { "size": { "least": [10, 9], "most": [24, 20], "usual": [16, 13] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 } } },
+        "house": { "one": "House", "many": "Houses", "needs": ["size"], "fields": { "size": { "least": [6, 6.5], "most": [24, 20], "usual": [11, 9] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 2 }, "seed": {}, "damage": { "step": 100 }, "yard": {} } },
+        "farm": { "one": "Farmhouse", "many": "Farmhouses", "needs": ["size"], "fields": { "size": { "least": [9, 8], "most": [12, 11], "usual": [10.5, 9.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 }, "yard": {} } },
+        "barn": { "one": "Barn", "many": "Barns", "needs": ["size"], "fields": { "size": { "least": [11, 7], "most": [13, 8], "usual": [12, 7.5] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 }, "yard": {} } },
+        "church": { "one": "Church", "many": "Churches", "needs": ["size"], "fields": { "size": { "least": [10, 9], "most": [24, 20], "usual": [16, 13] }, "facing": { "step": 90, "usual": 180 }, "floors": { "most": 1 }, "seed": {}, "damage": { "step": 100 }, "yard": {} } },
         "block": { "one": "Block of flats", "many": "Blocks of flats", "section": [15, 12], "needs": ["sections"], "fields": { "sections": {}, "facing": { "step": 90, "usual": 180 }, "floors": { "least": 2, "most": 12, "usual": 5 }, "seed": {}, "damage": { "step": 5 } } }
       } },
       "changes": { "one": "Change to a building", "many": "Changes to buildings", "shape": "spot", "one_of": ["damage", "gone"], "fields": { "damage": { "usual": 100, "step": 5 }, "gone": {}, "keep_yard": {} } },
@@ -1469,7 +1469,9 @@
         "truck": { "one": "Truck", "many": "Trucks", "shape": "spot", "wide": 7.5, "solid": true, "faces": true, "fields": { "facing": { "step": 90 }, "burnt": {}, "seed": {} } },
         "bale": { "one": "Bale of hay", "many": "Bales of hay", "shape": "spot", "wide": 1.5, "solid": true, "fields": { "seed": {} } },
         "crates": { "one": "Stack of crates", "many": "Stacks of crates", "shape": "spot", "wide": 2, "solid": true, "fields": { "seed": {} } },
-        "clearing": { "one": "Clear the trees", "many": "Cleared ground", "shape": "area", "fields": {} }
+        "clearing": { "one": "Clear the trees", "many": "Cleared ground", "shape": "area", "fields": {} },
+        "bridge": { "one": "Bridge", "many": "Bridges", "shape": "line", "wide": 8.4, "least": 30, "most": 340, "most_points": 2, "crosses": true, "fields": { "look": {} } },
+        "causeway": { "one": "Causeway", "many": "Causeways", "shape": "line", "wide": 14, "least": 30, "most": 340, "most_points": 2, "crosses": true, "fields": {} }
       } },
       "country.starts": { "one": "Starting place", "many": "Starting places", "shape": "spot", "fields": { "side": {} } },
       "country.towns": { "one": "Town", "many": "Towns", "shape": "circle", "kinds": {
@@ -1478,7 +1480,7 @@
         "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "apart_large": 560, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
       } },
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
-      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 }, "mouth": {} } },
+      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 }, "mouth": {}, "banks": {} } },
       "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
       "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } },
       "country.hills": { "one": "Hill", "many": "Hills", "shape": "line", "least": 0, "least_points": 1, "kinds": {
@@ -1486,7 +1488,7 @@
         "hollow": { "one": "Hollow", "many": "Hollows", "needs": ["width", "height"], "fields": { "width": { "least": 20, "most": 400, "step": 10, "usual": 60 }, "height": { "text": "Depth", "usual": 8 }, "top": { "text": "Flat floor" } } }
       } },
       "country.lakes": { "one": "Lake", "many": "Lakes and marshes", "shape": "line", "least": 0, "least_points": 1, "kinds": {
-        "lake": { "one": "Lake", "many": "Lakes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 100 } } },
+        "lake": { "one": "Lake", "many": "Lakes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 100 }, "banks": {} } },
         "marsh": { "one": "Marsh", "many": "Marshes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 120 } } }
       } },
       "country.fields": { "one": "Field", "many": "Fields", "shape": "area", "kinds": {
@@ -1514,6 +1516,9 @@
       "gone": { "type": "yes_no", "text": "Taken away", "usual": false },
       "tall": { "type": "number", "text": "Height", "step": 0.1 },
       "burnt": { "type": "yes_no", "text": "Burnt out", "usual": false },
+      "look": { "type": "choice", "text": "Built of", "choices": { "stone": "Stone", "concrete": "Concrete" }, "usual": "stone" },
+      "banks": { "type": "choice", "text": "Banks", "choices": { "usual": "As usual", "bare": "Bare", "reeds": "Reeds", "stones": "Stones" }, "usual": "usual" },
+      "yard": { "type": "choice", "text": "Yard", "choices": { "none": "None", "garden": "Garden with a fence", "hedged": "Garden with a hedge", "farmyard": "Farmyard", "walled": "High wall" }, "usual": "none" },
       "keep_yard": { "type": "yes_no", "text": "Keep fences and sheds", "usual": false },
       "radius": { "type": "number", "text": "Radius" },
       "width": { "type": "number", "text": "Width" },
@@ -1568,7 +1573,7 @@
     "craters": 500,
     "props": 600,
     "props_metres": 4000,
-    "clearings": 24,
+    "clearings": 24, "crossings": 16, "yards": 40,
     "line_points": 64,
     "line_metres": 1000,
     "map_points": 16000,

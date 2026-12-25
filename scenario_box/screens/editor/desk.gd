@@ -33,7 +33,7 @@ var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
-var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false}
+var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false, "yard": "none"}
 ## The same for trees, cars and other things that stand on a spot.
 var rows := {"way": "one", "sides": "on", "gap": "usual"}
 ## What the tool for the map's own houses does to them: "damage" or "gone".
@@ -767,6 +767,10 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 					var by: float = street.check.off_the_road(map_data.footprint(made), back, BESIDE)
 					if is_finite(by) and by > 0.0:
 						made["at"] = map_data.to_data(line[0] + back * by)
+	if tool.layer == "buildings" and many.yard != "none" and map_data.fields_of("buildings", made).has("yard"):
+		made["yard"] = many.yard
+	if crosses():
+		points = Array(over_water(line)).map(func(p: Vector2) -> Array: return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
 	match tool_shape():
 		"line": made["points"] = points
 		"area": made["outline"] = points
@@ -791,6 +795,34 @@ var _look_of := randi_range(1, 999999)
 
 func plans_many() -> bool:
 	return tool.layer == "buildings" and many.way != "one" or can_strew() and rows.way != "one"
+
+
+## How many buildings have a yard already.
+func with_yards() -> int:
+	return edits.ids("buildings").filter(func(id: String) -> bool: return str(entry(id).get("yard", "none")) != "none").size()
+
+
+## Whether the tool lays a bridge or a causeway: a straight line from one bank to the other.
+func crosses() -> bool:
+	return tool.layer == "props" and map_data.about("props", {"kind": tool.kind}).get("crosses", false)
+
+
+## A line over water as a bridge needs it, from dry ground to dry ground. From one point in the water, the shortest way across.
+func over_water(line: PackedVector2Array) -> PackedVector2Array:
+	_know_ground()
+	return street.check.across(line)
+
+
+## Moves the ends of a bridge that is too short on to dry ground. False if that changes nothing.
+func reach_over(id: String, only_ask := false) -> bool:
+	var line := over_water(points_of(id))
+	if line.size() != 2 or map_data.length_of(line) - map_data.length_of(points_of(id)) < 0.5 or map_data.length_of(line) > map_data.about("props", entry(id)).most:
+		return false
+	if not only_ask:
+		edits.begin(say("do.reach_over"))
+		edits.change(id, {"points": Array(line).map(func(p: Vector2) -> Array: return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
+		edits.finish()
+	return true
 
 
 ## Whether the tool puts something small on a spot, of which people want many.
@@ -861,6 +893,7 @@ func plan(line: PackedVector2Array) -> Array:
 	_know_ground()
 	var how := {"layer": tool.layer, "kind": tool.kind, "seed": _look_of, "most": most}
 	how.merge(rows if small else many)
+	how["yards"] = int(map_data.limits.get("yards", 0)) - with_yards()
 	var out: Array = []
 	if small:
 		out = street.row(line, how) if rows.way == "street" else street.strewn(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
@@ -970,8 +1003,10 @@ func roads_around(id: String) -> Dictionary:
 	var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
 	var land: Dictionary = map_data.land(map, survey)
 	var free := {}
+	_know_ground()
 	for n in land.roads:
-		if not is_locked("country.roads." + str(n)):
+		# A road that is on a bridge already stays there.
+		if not is_locked("country.roads." + str(n)) and not street.check.is_carried(map_data.points_of("country.roads", land.roads[n]), points_of(id), map_data.width_of("country.lakes", lake) * 0.5):
 			free[n] = land.roads[n]
 	return detour.around(lake, free, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
 
@@ -987,6 +1022,34 @@ func lead_around(id: String) -> void:
 			else:
 				edits.change(road, {"points": Array(ways[n]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
 		tell(say("hint.led_around", {"count": ways.size()}))
+	edits.finish()
+
+
+## The bridges or causeways that would carry the roads over this lake: road -> {"span", "points"}. Only roads that go in on one
+## side and come out on another.
+func roads_over(id: String) -> Dictionary:
+	var out := {}
+	var most: int = int(map_data.limits.get("crossings", 0)) - edits.ids("props").filter(func(other: String) -> bool: return map_data.about("props", entry(other)).get("crosses", false)).size()
+	var roads: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey).roads
+	for n in roads_around(id):
+		if out.size() >= most:
+			break
+		var road: PackedVector2Array = map_data.points_of("country.roads", roads[n])
+		var ends: PackedVector2Array = detour.banks(entry(id), road)
+		var span := over_water(ends) if ends.size() == 2 else PackedVector2Array()
+		if span.size() == 2 and map_data.length_of(span) <= map_data.about("props", {"kind": "bridge"}).most:
+			out[n] = {"span": span, "points": detour.over(road, span)}
+	return out
+
+
+func bridge_over(id: String, kind := "bridge") -> void:
+	edits.begin(say("do.bridge_over"))
+	if own("country.roads") and own("props"):
+		var ways := roads_over(id)
+		for n in ways:
+			edits.add("props", {"kind": kind, "points": Array(ways[n].span).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+			edits.change("country.roads." + str(n), {"points": Array(ways[n].points).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+		tell(say("hint.bridged", {"count": ways.size()}))
 	edits.finish()
 
 

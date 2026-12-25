@@ -587,15 +587,17 @@ func _do(one: Variant, ids: Array) -> String:
 func _build(one: Dictionary, ids: Array) -> String:
 	if one.build is String and one.build == "hills":
 		return _roll(one, ids)
+	if one.build is String and map_data.kinds("props").has(one.build) and map_data.about("props", {"kind": one.build}).get("crosses", false):
+		return _bridge(one, ids)
 	for key in one:
-		if not key in ["build", "along", "in", "gap", "sides", "roads", "note"]:
-			return "\"%s\" isn't known beside \"build\". It takes \"along\" or \"in\", and \"gap\", \"sides\" and \"roads\"." % str(key).left(40)
+		if not key in ["build", "along", "in", "gap", "sides", "roads", "yard", "note"]:
+			return "\"%s\" isn't known beside \"build\". It takes \"along\" or \"in\", and \"gap\", \"sides\", \"roads\" and \"yard\"." % str(key).left(40)
 	var houses: Array = map_data.kinds("buildings")
 	var things: Array = map_data.kinds("props").filter(func(k: String) -> bool: return map_data.shape_of("props", {"kind": k}) == "spot")
 	var kind := str(one.build)
 	var layer := "buildings" if kind == "mixed" or kind in houses else "props" if kind in things else "craters" if kind == "crater" else ""
 	if layer == "":
-		return "\"build\" is one of: mixed (houses, farms and barns), %s, crater, hills. Anything else goes in with \"put\"." % ", ".join(houses + things)
+		return "\"build\" is one of: mixed (houses, farms and barns), %s, crater, hills, bridge, causeway. Anything else goes in with \"put\"." % ", ".join(houses + things)
 	if desk.survey.is_empty():
 		return "The editor doesn't know this map's own land yet, so nobody can say where there is room. Try again in a moment."
 	if one.has("gap") and not one.gap in ["tight", "usual", "wide"]:
@@ -604,11 +606,14 @@ func _build(one: Dictionary, ids: Array) -> String:
 		return "\"sides\" is \"both\", \"left\" or \"right\", seen along the line, and for trees and things also \"on\"."
 	if one.has("roads") and (not one.roads is bool or one.roads and layer != "buildings"):
 		return "\"roads\" is true or false, and only goes with buildings."
+	if one.has("yard") and (layer != "buildings" or not one.yard in map_data.w.fields.yard.choices):
+		return "\"yard\" is one of: %s, and only goes with buildings." % ", ".join(map_data.w.fields.yard.choices.keys())
 	if one.has("along") == one.has("in"):
 		return "Say where: \"along\": [spot, spot, ...] or \"in\": [corner, corner], or a place."
 	var most: int = int(map_data.limits.get(layer, 200)) - edits.ids(layer).size()
 	var how := {"layer": layer, "kind": kind if kind != "mixed" and layer != "craters" else "house" if layer == "buildings" else "", "mixed": kind == "mixed",
-		"gap": one.get("gap", "usual"), "sides": one.get("sides", "both" if layer == "buildings" else "on"), "road": one.get("roads") == true, "seed": 1 + edits.ids(layer).size() * 7, "most": maxi(most, 0)}
+		"gap": one.get("gap", "usual"), "sides": one.get("sides", "both" if layer == "buildings" else "on"), "road": one.get("roads") == true,
+		"yard": one.get("yard", "none"), "yards": int(map_data.limits.get("yards", 0)) - desk.with_yards(), "seed": 1 + edits.ids(layer).size() * 7, "most": maxi(most, 0)}
 	var street: RefCounted = desk.street
 	street.check.check(edits.scenario, desk.survey)
 	var made := []
@@ -640,6 +645,31 @@ func _build(one: Dictionary, ids: Array) -> String:
 		ids.append(edits.add("country.roads", {"points": Array(road).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
 	for entry in made:
 		ids.append(edits.add(layer, entry))
+	return edits.why if "" in ids else ""
+
+
+# A bridge or causeway from bank to bank. From one spot on the water it goes the shortest way.
+func _bridge(one: Dictionary, ids: Array) -> String:
+	for key in one:
+		if not key in ["build", "along", "look", "note"]:
+			return "\"%s\" isn't known beside a bridge. It takes \"along\", and \"look\"." % str(key).left(40)
+	if not one.get("along") is Array or one.along.is_empty() or one.along.size() > 2:
+		return "\"along\" is one spot on the water, or one on each bank."
+	if desk.survey.is_empty():
+		return "The editor doesn't know this map's own land yet, so nobody can say where the banks are. Try again in a moment."
+	var line := PackedVector2Array()
+	for at in one.along:
+		var p = _spot(at)
+		if not p is Vector2:
+			return p
+		line.append(p)
+	line = desk.over_water(line)
+	if line.size() != 2:
+		return "There is no water at this spot."
+	var entry := {"kind": one.build, "points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}
+	if one.has("look"):
+		entry["look"] = one.look
+	ids.append(edits.add("props", entry))
 	return edits.why if "" in ids else ""
 
 

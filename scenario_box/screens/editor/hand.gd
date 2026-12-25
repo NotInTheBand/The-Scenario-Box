@@ -226,6 +226,9 @@ func _press_with_tool(event: InputEventMouseButton) -> void:
 				return
 			if draft.is_empty() or draft[-1].distance_to(at) * view.zoom > 3.0:
 				draft.append(at)
+			if draft.size() > 1 and desk.crosses():
+				finish_draft()
+				return
 			doing = "free"
 		_:
 			# Zoomed out, there is room beside the map, and nothing can stand there.
@@ -246,7 +249,7 @@ func finish_draft() -> void:
 	var line := draft.duplicate()
 	draft.clear()
 	doing = ""
-	var least := 3 if desk.tool_shape() == "area" else 1 if desk.paints() else 2
+	var least := 3 if desk.tool_shape() == "area" else 1 if desk.paints() or desk.crosses() else 2
 	if desk.plans_many() and line.size() >= least:
 		desk.add_many(line)
 	elif line.size() >= least:
@@ -453,8 +456,8 @@ func _release(event: InputEventMouseButton) -> void:
 				# One long pull is a whole line. For an outline it has to come round again.
 				finish_draft()
 				return
-			if desk.paints():
-				# One click is a round hill or lake.
+			if desk.paints() or draft.size() == 1 and desk.crosses() and desk.over_water(draft).size() == 2:
+				# One click is a round hill or lake, or a bridge if it was on water.
 				finish_draft()
 				return
 	if doing != "":

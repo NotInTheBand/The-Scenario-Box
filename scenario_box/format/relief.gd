@@ -12,6 +12,7 @@ const STEEPEST := 0.5           # metres up for each metre forward: about 27 deg
 const ROAD_STEEPEST := 0.2      # the same along a road: about 11 degrees
 const ROAD_HALF := 6.0          # metres from the middle of a road that lie level
 const BRIDGE := 45.0            # metres around the middle of a bridge that stay flat, for its ways up
+const SPAN := 14.0              # metres beside a bridge or causeway that the maker laid
 const HIGHEST := 30.0
 const LEAST := 0.1              # lower than this counts as the plain
 const AROUND := {"river": 10.0, "house": 10.0, "street": 5.0, "start": 50.0, "work": 9.0}      # metres kept flat beside them
@@ -287,6 +288,11 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	for e in own.works.values() if own.get("works") is Dictionary else []:
 		if e is Dictionary:
 			_near_line(_points(e.points if e.get("points") is Array else [e.get("at")]), AROUND.work, out)
+	for e in own.props.values() if own.get("props") is Dictionary else []:
+		if e is Dictionary and e.get("kind") is String and e.kind in ["bridge", "causeway"]:
+			var line := _points(e.get("points"))
+			if line.size() == 2:
+				_near_line(line, SPAN, out)
 	for e in own.craters.values() if own.get("craters") is Dictionary else []:
 		if e is Dictionary:
 			_near_line(_points([e.get("at")]), clampf(e.radius, 0.0, 12.0) + 3.0 if _is_number(e.get("radius")) else 6.0, out)

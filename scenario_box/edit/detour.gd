@@ -90,6 +90,48 @@ func around(lake: Dictionary, roads: Dictionary, half := INF, others := []) -> D
 	return out
 
 
+## Where this road goes into the water for the first time and where it comes out for good, or nothing if it begins or ends there.
+func banks(lake: Dictionary, road: PackedVector2Array) -> PackedVector2Array:
+	var edges := _outside(lake, 0.0)
+	if edges.is_empty() or road.size() < 2 or Geometry2D.is_point_in_polygon(road[0], edges[0]) or Geometry2D.is_point_in_polygon(road[-1], edges[0]):
+		return PackedVector2Array()
+	var cuts := Shore.new(edges[0]).crossings(road)
+	return PackedVector2Array([cuts[0][1], cuts[-1][1]]) if cuts.size() > 1 else PackedVector2Array()
+
+
+## The road on this bridge: straight from one end to the other, and as it was before and after. `span` runs the same way as the road.
+func over(road: PackedVector2Array, span: PackedVector2Array) -> PackedVector2Array:
+	var way := (span[1] - span[0]).normalized()
+	var into := _first_beside(road, span)
+	var back := _first_beside(_backwards(road), _backwards(span))
+	var before := road.slice(0, into)
+	var after := _backwards(_backwards(road).slice(0, back))
+	# What lies beside the bridge or beyond its end would lead back.
+	while before.size() > 1 and (before[-1] - span[0]).dot(way) > -4.0:
+		before.remove_at(before.size() - 1)
+	while after.size() > 1 and (after[0] - span[1]).dot(way) < 4.0:
+		after.remove_at(0)
+	return _joined([before, span, after])
+
+
+# The number of the first point behind the spot where the road comes closest to the beginning of the bridge.
+static func _first_beside(road: PackedVector2Array, span: PackedVector2Array) -> int:
+	var best := INF
+	var out := 1
+	for i in range(1, road.size()):
+		var far := Geometry2D.get_closest_point_to_segment(span[0], road[i - 1], road[i]).distance_to(span[0])
+		if far < best - 0.01:
+			best = far
+			out = i
+	return out
+
+
+static func _backwards(line: PackedVector2Array) -> PackedVector2Array:
+	var out := line.duplicate()
+	out.reverse()
+	return out
+
+
 func _outside(lake: Dictionary, more: float) -> Array:
 	return map_data.rim("country.lakes", lake, more).filter(func(e: PackedVector2Array) -> bool: return not Geometry2D.is_polygon_clockwise(e))
 

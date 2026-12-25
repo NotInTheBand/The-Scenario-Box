@@ -22,6 +22,8 @@ You can add things to the map of a scenario when your person asks for them. They
 - `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
 - `changes` is for the buildings that the map has by itself: `damage` ruins the one at `at`, and `"gone": true` takes it away with its yard. You need its exact spot, so use this only when your person or the editor gives it to you.
 - `props` are trees, hedges, walls, fences, cars and other things: `"wreck": { "kind": "car", "at": [5, 20], "facing": 90, "burnt": true }`, `"wall": { "kind": "stone_wall", "points": [[0, 0], [20, 0]] }`. Walls, cars, hay and crates give cover. Bushes and hedges are only to look at. `"clearing"` with an `outline` takes the map's own trees away there.
+- `"span": { "kind": "bridge", "points": [[-40, 0], [40, 0]] }` in `props` leads over a river, a lake or a marsh, and so does a `causeway`, a dam that nothing can blow up. It is straight, 30 to 340 m long, and each end needs 14 m of dry ground. Men and vehicles use it. Draw the road over it yourself.
+- `"yard"` on a building (`garden`, `hedged`, `farmyard`, `walled`) puts what belongs to a home around it, with the way in at the front. It takes 4 to 5 m at the sides and up to 14 m in front.
 - `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
 - `"fords": { "ford": { "at": [120, 40], "width": 25 } }` in `country` also replaces nothing: it makes a river shallow there, so that men and vehicles go through it. `at` is on the water or beside it
 - `"fields": { "wheat": { "kind": "stubble", "outline": [[0, 0], [120, 0], [120, 80]] } }` replaces nothing either. Kinds: `ploughed`, `stubble`, `green`, `sunflowers` and `fallow`. Each takes the trees and bushes off its area, also in a wood
@@ -50,10 +52,10 @@ Metres, and degrees clockwise from north.
 | `works` | `dugout` | Dugout | `at`, `side`? (a side), `facing`? (0 to 359) |
 | `works` | `gun_nest` | Gun nest | `at`, `side` (a side), `facing`? (0 to 359) |
 | `works` | `sandbags` | Sandbags | `at`, `side`? (a side) |
-| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
-| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
+| `buildings` | `house` | House | `at`, `size` ([front, depth], 6 x 6.5 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (1 to 2), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `farm` | Farmhouse | `at`, `size` ([front, depth], 9 x 8 to 12 x 11 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
+| `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100), `yard`? (`"none"` or `"garden"` or `"hedged"` or `"farmyard"` or `"walled"`) |
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
 | `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
@@ -67,6 +69,8 @@ Metres, and degrees clockwise from north.
 | `props` | `bale` | Bale of hay | `at`, `seed`? (1 to 2147483647) |
 | `props` | `crates` | Stack of crates | `at`, `seed`? (1 to 2147483647) |
 | `props` | `clearing` | Clear the trees | `outline` |
+| `props` | `bridge` | Bridge | `points`, `look`? (`"stone"` or `"concrete"`) |
+| `props` | `causeway` | Causeway | `points` |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |

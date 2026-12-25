@@ -132,6 +132,7 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 			if id.begins_with("works.") or id.begins_with("props."):
 				_lift(id)
 			else:
+				_clear_yard(_built.get(id, {}))
 				_built.erase(id)       # the game took it away itself, so there is nothing to lift
 			await _lay(id, all[i][1])
 			if not _stands(arena):
@@ -145,6 +146,9 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 			await field.frames(1)
 			if not _stands(arena):
 				return out
+	_open()
+	_yards()
+	_close()
 	if props != null:
 		props.finish()
 	await settle()
@@ -279,6 +283,7 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 				out.append({"id": id, "state": "later", "why": LATER})
 			else:
 				out.append({"id": id, "state": "there", "why": "", "like": like.has(id)})
+	_yards()
 	if props != null:
 		props.finish()
 	_close()
@@ -474,6 +479,28 @@ func _lay(id: String, entry: Dictionary) -> void:
 				call("_lay_" + kind, b, entry)
 
 
+# Fences, walls and trees around the maker's own buildings. They come after everything else, because they give way to it, and a
+# yard is laid anew when something in it was shot, or something beside it has changed.
+func _yards() -> void:
+	if props == null or not props.missing().is_empty():
+		return
+	for id in _built:
+		var b: Dictionary = _built[id]
+		if not id.begins_with("buildings.") or b.state != "there" or not b.has("house"):
+			continue
+		if b.has("yard") and props.yard_whole(b.yard):
+			continue
+		_clear_yard(b)
+		if b.entry.get("yard", "none") != "none":
+			b.yard = props.lay_yard(b.entry, ground_at)
+
+
+func _clear_yard(b: Dictionary) -> void:
+	if b.has("yard"):
+		props.take_yard(b.yard)
+		b.erase("yard")
+
+
 # The checker has looked at every scenario that is played, but one that is just being made may have anything in
 # it. So every value is checked here once more.
 func _wrong(layer: String, entry: Dictionary) -> String:
@@ -483,7 +510,7 @@ func _wrong(layer: String, entry: Dictionary) -> String:
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
 	if entry.has("at") and not map_data.is_point(entry.at):
 		return "It has no place on the map, or too few or too many points."
-	if points.size() < (2 if map_data.shape_of(layer, entry) == "line" else 1) or points.size() > MOST_POINTS:
+	if points.size() < (2 if map_data.shape_of(layer, entry) == "line" else 1) or points.size() > int(map_data.about(layer, entry).get("most_points", MOST_POINTS)):
 		return "It has no place on the map, or too few or too many points."
 	var half: float = field.game().arena.half
 	for p in points:
@@ -961,7 +988,7 @@ func carry(id: String, entry: Variant) -> String:
 		return ""
 	if not b.has("stood"):
 		b.stood = {}
-		for n in b.nodes:
+		for n in b.nodes + (b.yard.parts.reduce(func(all: Array, part: Dictionary) -> Array: return all + part.nodes, []) if b.has("yard") else []):
 			if is_instance_valid(n) and n is Node3D:
 				b.stood[n] = n.global_transform
 	var home := _where(b.entry)
@@ -1011,6 +1038,7 @@ static func _own_in(nodes: Array, arena: Node, kind: String) -> Array:
 
 # The game knows its houses by their number, so the place in its list stays, as for one that has fallen.
 func _take_building(b: Dictionary) -> bool:
+	_clear_yard(b)
 	var arena = field.game().arena
 	for i in range(b.boxes[0], b.boxes[1]):
 		arena.remove_box(i)

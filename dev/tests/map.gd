@@ -1119,6 +1119,95 @@ func test_too_much_wall() -> void:
 	check(not says.call(bare, "clearings, at most"), "24 are fine")
 
 
+func test_yards() -> void:
+	var house := {"kind": "house", "at": [20, 30], "size": [10, 8], "facing": 90, "seed": 7}
+	check(data.yard_of(house).is_empty(), "no yard unless it is asked for")
+	for kind in data.YARDS:
+		for facing in [0, 90, 180, 270]:
+			var e: Dictionary = house.merged({"yard": kind, "facing": facing}, true)
+			var parts: Array = data.yard_of(e)
+			check(parts.size() > 1 and str(parts) == str(data.yard_of(e.duplicate(true))), "%s comes out the same every time" % kind)
+			var own: Rect2 = data.footprint(e)
+			var gate: Vector2 = data.point(e.at) + data.direction(facing) * (data.size_of(e).y * 0.5 + data.YARDS[kind].room[1])
+			for part in parts:
+				var line: PackedVector2Array = data.points_of("props", part)
+				check(Array(line).all(func(p: Vector2) -> bool: return not own.has_point(p)), "%s %d: nothing in the house" % [kind, facing])
+				check(data.kinds("props").has(part.kind) and data.distance_to_line(line, gate) > 1.2, "%s %d: %s leaves the way in open" % [kind, facing, part.kind])
+	for odd in [null, 3, [], "castle", {}]:
+		check(data.yard_of(house.merged({"yard": odd}, true)).is_empty(), "nonsense has no yard: %s" % [odd])
+	check(data.yard_of({"yard": "garden"}).is_empty() and data.yard_of({"kind": "house", "yard": "garden", "at": [INF, "x"]}).is_empty(), "a house without a place neither")
+	var says := func(count: int) -> Array:
+		var s := scenario()
+		s.map.buildings.clear()
+		for i in count:
+			s.map.buildings["b%d" % i] = {"kind": "house", "at": [-400 + i % 8 * 40, -400 + i / 8 * 40], "size": [10, 8], "facing": 0, "yard": "garden"}
+		return checker.check(s, {}).filter(func(f): return f.text.contains("yard"))
+	check(says.call(41).any(func(f): return f.level == "error" and f.text == "41 buildings have a yard, at most 40 can."), "41 yards are too many")
+	check(says.call(40).is_empty(), "40 are fine")
+
+
+func test_streets_with_yards() -> void:
+	var street = load(HOME + "edit/street.gd").new()
+	street.map_data = data
+	street.check = checker
+	var s := scenario()
+	for n in ["works", "buildings", "craters", "props"]:
+		s.map[n] = {}
+	checker.check(s, {})
+	var line := PackedVector2Array([Vector2(-200, -300), Vector2(200, -300)])
+	for area in [false, true]:
+		for yard in data.YARDS:
+			var how := {"kind": "house", "gap": "tight", "sides": "both", "faces": "road", "road": true, "yard": yard, "yards": 5}
+			var houses: Array = street.inside(Rect2(-200, -400, 400, 250), how) if area else street.along(line, how)
+			var with: Array = houses.filter(func(e: Dictionary) -> bool: return e.get("yard") == yard)
+			check(with.size() == 5 and houses.size() > 5, "%s: five of %d houses have one" % [yard, houses.size()])
+			var room: Array = data.YARDS[yard].room
+			var clash := false
+			for a in houses.size():
+				for b in a:
+					clash = clash or data.footprint(houses[a]).grow(room[0] - 0.1).intersects(data.footprint(houses[b]).grow(room[0] - 0.1))
+			check(not clash, "%s: and room for it" % yard)
+
+
+func test_bridges() -> void:
+	var with := func(props: Dictionary, more := {}) -> Dictionary:
+		var s := scenario()
+		s.map["country"] = {"rivers": {"r": {"points": [[-300, -500], [-300, 500]], "width": 20}}, "lakes": {"l": {"kind": "marsh", "points": [[300, 300]], "width": 100}}, "roads": {"road": {"points": [[200, 300], [400, 300]], "width": 7}}}
+		s.map.country.merge(more, true)
+		s.map.props = props
+		return s
+	var says := func(props: Dictionary, what: String, more := {}) -> bool:
+		return checker.check(with.call(props, more), {}).any(func(f): return f.text.contains(what))
+	var good := {"kind": "bridge", "points": [[-330, 0], [-270, 0]]}
+	for one in ["no water", "far enough", "in the way of this"]:
+		check(not says.call({"a": good}, one), "a good bridge: %s" % one)
+	check(says.call({"a": {"kind": "bridge", "points": [[-315, 0], [-285, 0]]}}, "doesn't reach far enough"), "one that is too short is told")
+	check(says.call({"a": {"kind": "causeway", "points": [[-200, 0], [-150, 0]]}}, "no water under this"), "one on dry land, too")
+	check(says.call({"a": {"kind": "bridge", "points": [[-330, 0], [-300, 5], [-270, 0]]}}, "It has 3 points"), "a bridge has no bends")
+	check(says.call({"a": {"kind": "bridge", "points": [[-400, 0], [0, 0]]}}, "It is 400 m long, at most 340"), "and an end")
+	check(says.call({"a": good, "b": {"kind": "bridge", "points": [[-330, 20], [-270, -20]]}}, "Another bridge is in the way"), "two in one place")
+	var many := {}
+	for i in 17:
+		many["b%d" % i] = {"kind": "bridge", "points": [[-330, -450 + i * 30], [-270, -450 + i * 30]]}
+	check(says.call(many, "There are 17 bridges and causeways, at most 16."), "too many bridges")
+	many.erase("b0")
+	check(not says.call(many, "bridges and causeways, at most"), "16 are fine")
+	# A road through a marsh.
+	check(says.call({}, "no bridge leads over it"), "a road into a marsh is told")
+	check(not says.call({"a": {"kind": "causeway", "points": [[230, 300], [370, 300]]}}, "no bridge leads over it"), "not with a causeway under it")
+	check(says.call({"a": {"kind": "causeway", "points": [[230, 330], [370, 330]]}}, "no bridge leads over it"), "but with one beside it")
+	# Across the water.
+	checker.check(with.call({}), {})
+	var line: PackedVector2Array = checker.across(PackedVector2Array([Vector2(-298, 40)]))
+	check(line.size() == 2 and absf(line[0].y - line[1].y) < 1.0 and line[0].distance_to(line[1]) < 62.0, "one click finds the shortest way: %s" % [line])
+	check(not says.call({"a": {"kind": "bridge", "points": Array(line).map(data.to_data)}}, "far enough"), "and that is a good bridge")
+	checker.check(with.call({}), {})
+	line = checker.across(PackedVector2Array([Vector2(-312, 0), Vector2(-288, 0)]))
+	check(line[0].x < -325 and line[1].x > -275 and absf(line[0].y) < 0.01, "ends in the water go on to the banks: %s" % [line])
+	check(checker.across(PackedVector2Array([Vector2(0, 0)])).size() == 1, "a click on dry land stays one point")
+	check(checker.across(PackedVector2Array()).is_empty(), "nothing stays nothing")
+
+
 func test_cost() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 3

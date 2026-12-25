@@ -65,6 +65,7 @@ func run(part := "") -> void:
 	await _as_it_was()
 	await _small_map()
 	await _trees_and_things()
+	await _bridges_and_yards()
 	await _pulled_larger()
 	if part == "":
 		await _second_half()
@@ -544,6 +545,81 @@ func _trees_and_things() -> void:
 	w.set_work(work)
 
 
+func _bridges_and_yards() -> void:
+	print("--- bridges, causeways and yards")
+	await _open_ground()
+	await escape(2)
+	desk.own("country.lakes")
+	desk.own("country.roads")
+	var lake: String = edits.add("country.lakes", {"kind": "lake", "points": [[-30, 300], [30, 300]], "width": 60})
+	await look(0, 300, 3.2)
+	await layer("props")
+	var had: int = edits.ids("props").size()
+	await t.push("Bridge")
+	await t.move_to(on(0, 300))
+	await t.shot("9-bridge-hint")
+	await t.click(on(0, 300))
+	var one: String = edits.ids("props").back() if edits.ids("props").size() > had else ""
+	ok("one click on water is a bridge", one != "" and edits.entry(one).kind == "bridge")
+	if one == "":
+		return
+	var line: PackedVector2Array = desk.points_of(one)
+	ok("the shortest way across, up to dry ground: %s" % [line], line.size() == 2 and absf(line[0].x - line[1].x) < 1.0 and line[0].distance_to(line[1]) > 78.0 and line[0].distance_to(line[1]) < 110.0)
+	ok("and nothing is wrong with it", desk.street.check.check(edits.scenario, desk.survey).all(func(f: Dictionary) -> bool: return f.get("id") != one))
+	await escape(2)
+	await t.click(on(0, 300))
+	ok("a click on it chooses it", desk.chosen == [one])
+	await t.push("Concrete")
+	ok("it can be of concrete", edits.entry(one).get("look") == "concrete")
+	await t.shot("9-bridge")
+	await t.key(KEY_DELETE)
+	await t.push("Causeway")
+	await t.click(on(-85, 300))
+	await t.move_to(on(80, 302))
+	await t.shot("9-causeway-drawn")
+	await t.click(on(80, 302))
+	one = edits.ids("props").back()
+	ok("two clicks are a causeway along the whole lake", edits.ids("props").size() == had + 1 and edits.entry(one).kind == "causeway" and edits.entry(one).points.size() == 2 and w.hand.draft.is_empty())
+	await escape(2)
+	# Too short, and mended.
+	edits.change(one, {"points": [[0, 275], [0, 325]]})
+	desk.choose([one])
+	await t._wait(0.2)
+	await t.push(desk.say("one.reach_over"))
+	ok("one that is too short is made longer: %s" % [edits.entry(one).points], edits.entry(one).points[0][1] < 262 and edits.entry(one).points[1][1] > 338)
+	edits.remove([one])
+	# A road through the water.
+	var road: String = edits.add("country.roads", {"points": [[-160, 290], [0, 310], [160, 300]]})
+	desk.choose([lake])
+	await t._wait(0.2)
+	await t.push(desk.say("one.bridge_over"))
+	ok("a road is led over the lake: %s" % [edits.entry(road).points], edits.ids("props").size() == had + 1 and desk.roads_around(lake).is_empty())
+	await t._wait(0.2)
+	await t.shot("9-road-on-bridge")
+	await t.key(KEY_Z, true)
+	ok("and one undo gives both back", edits.ids("props").size() == had and edits.entry(road).points.size() == 3)
+	edits.remove([road, lake])
+	await escape(2)
+	await layer("buildings")
+	await look(0, 300, 6.0)
+	await t.push("House")
+	desk.many.yard = "garden"
+	await t.move_to(on(-30, 300))
+	await t.shot("9-yard-hint")
+	await t.click(on(-30, 300))
+	var house: String = edits.ids("buildings").back()
+	ok("a new house has the yard that was chosen", edits.entry(house).get("yard") == "garden")
+	desk.many.yard = "farmyard"
+	await t.push("Farm")
+	await t.click(on(20, 300))
+	desk.many.yard = "none"
+	await escape(2)
+	desk.choose([house])
+	await t._wait(0.2)
+	await t.shot("9-yards")
+	edits.remove([house, edits.ids("buildings").back()])
+
+
 func near_house() -> Vector2:
 	return desk.map_data.point(desk.survey.houses[0].at)
 
@@ -862,6 +938,12 @@ func _rivers() -> void:
 	await t._wait(0.2)
 	ok("a river may end wider than it begins", edits.entry(river).mouth == 26 and desk.map_data.width_of("country.rivers", edits.entry(river)) == 26.0)
 	ok("and that is no problem", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	for look_ in ["Reeds", "Stones"]:
+		await t.push(look_)
+		await t.shot("18-river-" + look_.to_lower())
+	ok("its banks can be chosen", edits.entry(river).get("banks") == "stones")
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
 	w.view.fit(w.view.whole(), 24.0)
 	await t.shot("18-river")
 	for i in 2:
@@ -2712,6 +2794,16 @@ func _many_by_asking() -> void:
 		edits.undo()
 	ok("each is one step", JSON.stringify(edits.scenario) == before)
 	await t._wait(1.0)
+	desk._know_ground()
+	var stream: PackedVector2Array = desk.map_data.points_of("country.rivers", desk.survey.country.rivers.values()[0])
+	var near := stream[0]
+	for i in range(1, stream.size()):
+		var p := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, stream[i - 1], stream[i])
+		near = p if p.length() < near.length() else near
+	got = await ask("change", {"what": "A way over", "do": [{"build": "causeway", "along": [desk.map_data.to_data(near)]}, {"build": "house", "in": area, "yard": "garden"}]})
+	ok("Claude lays a causeway and houses with gardens: %s" % got.text.left(200), got.ok and edits.ids("props").size() == 1 and edits.entry(edits.ids("props")[0]).points.size() == 2 and desk.with_yards() > 3)
+	edits.undo()
+	await t._wait(1.0)
 	got = await ask("change", {"what": "Hills in the west", "do": [{"build": "hills", "in": [[-700, -700], [0, 700]], "amount": "many", "height": 10}]})
 	var hills: Array = edits.ids("country.hills")
 	ok("Claude rolls hills over a part of the map: %d, %s" % [hills.size(), got.text.left(200)], got.ok and hills.size() > 2 and hills.all(func(id: String) -> bool: return edits.entry(id).points.all(func(p: Array) -> bool: return p[0] <= 0.0)))
@@ -2738,7 +2830,7 @@ func _bad_asks() -> void:
 			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]},
 			{"what": "x", "do": [{"build": 3, "in": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "house"}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [0, 0]]}]}, {"what": "x", "do": [{"build": "house", "along": [[0, 0]]}]},
 			{"what": "x", "do": [{"build": "trench", "along": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "tree", "in": [[0, 0], [9, 9]], "roads": true}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [90, 90]], "gap": {}}]},
-			{"what": "x", "do": [{"build": "hills", "amount": []}]}, {"what": "x", "do": [{"build": "hills", "in": 4}]}, {"what": "x", "do": [{"build": "hills", "height": "high"}]}, {"what": "x", "do": [{"build": "hills", "on": 1}]}, {"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
+			{"what": "x", "do": [{"build": "hills", "amount": []}]}, {"what": "x", "do": [{"build": "hills", "in": 4}]}, {"what": "x", "do": [{"build": "bridge"}]}, {"what": "x", "do": [{"build": "bridge", "along": [4, {}]}]}, {"what": "x", "do": [{"build": "causeway", "along": [[9000, 9000]]}]}, {"what": "x", "do": [{"build": "tree", "in": [[0, 0], [9, 9]], "yard": "garden"}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [9, 9]], "yard": []}]}, {"what": "x", "do": [{"build": "hills", "height": "high"}]}, {"what": "x", "do": [{"build": "hills", "on": 1}]}, {"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
 		var got := await ask("change", with)
 		if got.get("ok") != false:
 			print("        let through: ", JSON.stringify(with))

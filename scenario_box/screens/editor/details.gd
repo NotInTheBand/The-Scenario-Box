@@ -167,6 +167,12 @@ func _one(id: String) -> void:
 		if layer == "country.lakes" and not desk.roads_around(id).is_empty():
 			_all.add_child(look.gap(2))
 			_all.add_child(parts.button(desk.say("one.lead_around"), desk.lead_around.bind(id), "", desk.say("one.lead_around_tip")))
+			if not desk.roads_over(id).is_empty():
+				_all.add_child(parts.button(desk.say("one.bridge_over"), desk.bridge_over.bind(id), "", desk.say("one.bridge_over_tip")))
+				_all.add_child(parts.button(desk.say("one.causeway_over"), desk.bridge_over.bind(id, "causeway"), "", desk.say("one.causeway_over_tip")))
+		if desk.map_data.about(layer, entry).get("crosses", false) and desk.reach_over(id, true):
+			_all.add_child(look.gap(2))
+			_all.add_child(parts.button(desk.say("one.reach_over"), desk.reach_over.bind(id), "", desk.say("one.reach_over_tip")))
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	if not from_code:
@@ -187,7 +193,7 @@ func _kinds(ids: Array) -> void:
 		return
 	var same := []
 	for kind in desk.kinds(layer):
-		if kind != "" and desk.map_data.shape_of(layer, {"kind": kind}) == shape:
+		if kind != "" and desk.map_data.shape_of(layer, {"kind": kind}) == shape and desk.map_data.about(layer, {"kind": kind}).get("crosses") == desk.map_data.about(layer, entry).get("crosses"):
 			same.append([kind, desk.kind_name(layer, kind)])
 	if same.size() < 2:
 		return

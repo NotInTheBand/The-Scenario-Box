@@ -459,6 +459,11 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		box.position += Vector3(by.x, 0.0, by.y)
 		if look_ in ["ghost", "bad"] and not ruined:
 			_draw_body(on, box, str(entry.get("kind")) != "block", colour)
+			for part in map_data.yard_of(entry):
+				var there: PackedVector2Array = map_data.points_of("props", part)
+				for i in there.size():
+					there[i] += by
+				_draw_upright(on, part, there, map_data.width_of("props", part), Color(colour, colour.a * 0.7))
 		else:
 			_draw_box(on, box, colour)
 		if not ruined:
@@ -778,6 +783,7 @@ func _draw_body(on: CanvasItem, box: AABB, pitched: bool, colour: Color) -> void
 
 
 const TALL := {"bush": 1.2, "hedge": 1.5, "stone_wall": 1.1, "fence": 1.7, "wall": 1.4, "car": 1.5, "truck": 2.7, "bale": 1.45, "crates": 1.8}
+const LANE := 4.0                 # half as wide as a bridge
 const LONG := {"car": Vector2(1.9, 4.5), "truck": Vector2(2.6, 7.2), "bale": Vector2(1.4, 1.4), "crates": Vector2(2.1, 1.1)}      # across and along
 
 
@@ -785,7 +791,12 @@ const LONG := {"car": Vector2(1.9, 4.5), "truck": Vector2(2.6, 7.2), "bale": Vec
 func _draw_upright(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, wide: float, colour: Color) -> void:
 	var kind := str(entry.get("kind"))
 	var tall: float = clampf(symbols._number(entry.get("tall"), 8.0 if kind == "tree" else TALL.get(kind, 1.5)), 0.5, 14.0)
-	if LONG.has(kind):
+	if map_data.about("props", entry).get("crosses", false):
+		if points.size() == 2 and points[0].distance_to(points[1]) > 1.0:
+			var side := (points[1] - points[0]).normalized().orthogonal() * LANE
+			for hand in [-1.0, 1.0]:
+				_fence_off(on, PackedVector2Array([points[0] + side * hand, points[1] + side * hand]), 1.1 if kind == "bridge" else 0.4, colour, true)
+	elif LONG.has(kind):
 		var size_: Vector2 = LONG[kind]
 		if kind in ["car", "truck"] and posmod(roundi(map_data.facing_of(entry) / 90.0), 2) == 1:
 			size_ = Vector2(size_.y, size_.x)
@@ -812,14 +823,15 @@ func _draw_upright(on: CanvasItem, entry: Dictionary, points: PackedVector2Array
 
 
 # A line that stands up from the ground, and goes up and down with it. What is behind the camera cuts it into several.
-func _fence_off(on: CanvasItem, points: PackedVector2Array, tall: float, colour: Color) -> void:
+# `level`: not the ground below, but as high as the plain.
+func _fence_off(on: CanvasItem, points: PackedVector2Array, tall: float, colour: Color, level := false) -> void:
 	var step := maxf(STEP, map_data.length_of(points) / 200.0)
 	var runs := [[]]
 	for i in range(1, points.size()):
 		var count := maxi(1, ceili(points[i - 1].distance_to(points[i]) / step))
 		for k in range(0 if i == 1 else 1, count + 1):
 			var p := points[i - 1].lerp(points[i], float(k) / count)
-			var foot := Vector3(p.x, _land.ground_at(p), p.y)
+			var foot := Vector3(p.x, 0.0 if level else _land.ground_at(p), p.y)
 			var top := foot + Vector3(0.0, tall, 0.0)
 			if camera.is_position_behind(foot) or camera.is_position_behind(top):
 				runs.append([])

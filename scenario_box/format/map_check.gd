@@ -41,6 +41,10 @@ const NARROW_RAMP := 30.0        # the widest one between level 1 and 2
 const STARTS_APART := 400.0
 const ON_OUTLINE := 4.0
 const MOST_BRIDGES := 12           # one road over one river
+const BANK := 6.6                   # a bridge needs this much between the water and where it begins to lie on the ground
+const BANK_WISHED := 10.0           # with this much it does so for sure: the shore isn't exactly where it was drawn
+const ON_GROUND := 7.0              # metres of a bridge that lie on the ground, at each end
+const STRETCH := 80.0               # so far the ends of a new bridge look for dry ground
 
 var _d                      # map_data.gd
 var _found := []
@@ -117,6 +121,8 @@ func has_room(r: Rect2) -> bool:
 				line.append(line[0] + Vector2(0.1, 0.0))
 				wide = maxf(wide, 5.0)
 			_laid.add_line(line, wide, n)
+		for n in _spans:
+			_laid.add_line(_spans[n], 14.0, n)
 	for ground in [_houses, _roads, _water, _pools, _cliffs, _laid]:
 		ground.spent = 0
 	return _houses.at(r.grow(TO_HOUSE)).is_empty() and not _roads.at(r.grow(TO_ROAD)).any(func(s): return _touches(s, r.grow(TO_ROAD))) \
@@ -227,15 +233,25 @@ func check_entries(holder: Dictionary, sides: Array) -> Array:
 func _amounts() -> void:
 	var long := 0.0
 	var bare := 0
+	var spans := 0
+	var yards := 0
+	for e: Dictionary in _good.get("buildings", {}).values():
+		yards += int(e.get("yard", "none") != "none")
 	for e: Dictionary in _good.get("props", {}).values():
 		if e.kind == "clearing":
 			bare += 1
+		elif _d.about("props", e).get("crosses", false):
+			spans += 1
 		elif _d.shape_of("props", e) == "line":
 			long += _d.length_of(_d.points_of("props", e))
 	if long > _limit("props_metres"):
 		_say("error", "", "All walls, fences and hedges together are %d m long, at most %d." % [long, _limit("props_metres")], "map.props")
 	if bare > _limit("clearings"):
 		_say("error", "", "There are %d clearings, at most %d." % [bare, _limit("clearings")], "map.props")
+	if spans > _limit("crossings"):
+		_say("error", "", "There are %d bridges and causeways, at most %d." % [spans, _limit("crossings")], "map.props")
+	if yards > _limit("yards"):
+		_say("error", "", "%d buildings have a yard, at most %d can." % [yards, _limit("yards")], "map.buildings")
 
 
 func _layer(layer: String) -> int:
@@ -355,8 +371,9 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	if not list is Array:
 		_say("error", id, "It needs \"%s\", a list of positions like [[0, 0], [10, 5]]." % place)
 		return 0
-	if list.size() < least or list.size() > _limit("line_points"):
-		_say("error", id, "It has %d points. It needs %d to %d." % [list.size(), least, _limit("line_points")])
+	var most := int(_d.about(layer, e).get("most_points", _limit("line_points")))
+	if list.size() < least or list.size() > most:
+		_say("error", id, "It has %d points. It needs %d to %d." % [list.size(), least, most])
 		return 0
 	for i in list.size():
 		if not _d.is_point(list[i]):
@@ -373,8 +390,8 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	var shortest := float(_d.about(layer, e).get("least", 1.0))
 	if length < shortest:
 		_say("error", id, "It is only %.1f m long, and needs %d." % [length, ceili(shortest)])
-	elif layer in ["works", "props"] and length > _limit("line_metres"):
-		_say("error", id, "It is %d m long, at most %d." % [length, _limit("line_metres")])
+	elif layer in ["works", "props"] and length > float(_d.about(layer, e).get("most", _limit("line_metres"))):
+		_say("error", id, "It is %d m long, at most %d." % [length, _d.about(layer, e).get("most", _limit("line_metres"))])
 	elif _half > 0.0 and LONGEST.has(layer) and length > LONGEST[layer] * (_half + PAST_EDGE):
 		_say("error", id, "It is %d m long. On a map of this size it can be %d." % [length, LONGEST[layer] * (_half + PAST_EDGE)])
 	return points.size()
@@ -506,6 +523,7 @@ var _shallow: Variant       # the fords, once somebody has asked for them
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
+var _spans := {}            # bridges and causeways of the maker: name -> from one end to the other
 var _strewn: Ground         # and the small things, only for is_clear
 
 
@@ -548,6 +566,10 @@ func _things_together() -> void:
 	for n in _good.buildings:
 		var r: Rect2 = _d.footprint(_good.buildings[n])
 		_houses.add(r, [r, "buildings." + n])
+	_spans = {}
+	for n in _good.props:
+		if _d.about("props", _good.props[n]).get("crosses", false):
+			_spans[n] = _d.points_of("props", _good.props[n])
 	for n in _good.works:
 		if _good.works[n].kind == "trench":
 			_trenches.add_line(_d.points_of("works", _good.works[n]), 2.0, n)
@@ -591,9 +613,134 @@ func _building(n: String, e: Dictionary) -> void:
 		_say("error", id, "This building stands in the water.")
 	if _cliffs.at(r).any(func(s): return _touches(s, r)):
 		_say("error", id, "This building stands on the edge of a plateau.")
+	if _spans.values().any(func(s: PackedVector2Array) -> bool: return _touches([s[0], s[1], 7.0, ""], r)):
+		_say("error", id, "This building stands in the way of a bridge.")
+	_yard(id, r, e)
 	for start in _land.starts:
 		if _usable("country.starts", start) and _d.is_point(_land.starts[start].get("at")) and r.grow(TO_START).has_point(_d.point(_land.starts[start].at)):
 			_say("error", id, "This building is in the way of the starting place \"%s\"." % str(start).left(48))
+
+
+# What of its yard has no room. Its own house never counts.
+func _yard(id: String, own: Rect2, e: Dictionary) -> void:
+	for part in _d.yard_of(e):
+		var line: PackedVector2Array = _d.points_of("props", part)
+		if line.size() == 1:
+			line.append(line[0])
+		for i in range(1, line.size()):
+			var mine := [line[i - 1], line[i], 0.3, ""]
+			var area := Rect2(line[i - 1], Vector2.ZERO).expand(line[i]).grow(0.3)
+			if _houses.at(area).any(func(h): return h[0] != own and _touches(mine, h[0])) \
+					or (_water.at(area) + _pools.at(area) + _roads.at(area)).any(func(s): return _touches_line(mine, s)):
+				_say("note", id, "Part of its yard is left out, because a building, a road or water is there.")
+				return
+
+
+# --- Bridges and causeways
+
+func _is_wet(p: Vector2, more := 0.0) -> bool:
+	return (_water.at(Rect2(p, Vector2.ZERO).grow(more)) + _pools.at(Rect2(p, Vector2.ZERO).grow(more))).any(func(s: Array) -> bool:
+		return Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < s[2] + more)
+
+
+# Whether the way up to a bridge can lie here. `out` leads away from the water, `room` is how far the water has to be from it.
+func _is_landing(end: Vector2, out: Vector2, room: float) -> bool:
+	for far in [0.0, ON_GROUND]:
+		for side in [-4.2, 0.0, 4.2]:
+			if _is_wet(end - out * far + out.orthogonal() * side, room):
+				return false
+	return true
+
+
+func _is_over_water(a: Vector2, b: Vector2) -> bool:
+	var count := maxi(1, ceili(minf(a.distance_to(b), 400.0) / 4.0))
+	return range(count + 1).any(func(i: int) -> bool: return _is_wet(a.lerp(b, float(i) / count)))
+
+
+## After `check`: a line over the water, with its ends moved out until both lie on dry ground. From one point in the water, the
+## shortest way across. Gives the line as it is if there is no water, or no other side.
+func across(line: PackedVector2Array) -> PackedVector2Array:
+	if _houses == null or line.is_empty():
+		return line
+	_water.spent = 0
+	_pools.spent = 0
+	if line.size() == 1:
+		if not _is_wet(line[0]):
+			return line
+		var best := PackedVector2Array()
+		for i in 24:
+			var way := Vector2.from_angle(PI * i / 24.0)
+			var ends := PackedVector2Array()
+			for out: Vector2 in [-way, way]:
+				var far := 0.0
+				while far <= 340.0 and _is_wet(line[0] + out * far):
+					far += 2.0
+				ends.append(line[0] + out * far)
+			if best.is_empty() or ends[0].distance_to(ends[1]) < best[0].distance_to(best[1]):
+				best = ends
+		line = best
+	var a := line[0]
+	var b := line[-1]
+	if a.distance_to(b) < 1.0 or not _is_over_water(a, b):
+		return PackedVector2Array([a, b])
+	var way := (b - a).normalized()
+	for i in 2:
+		var out := way if i == 1 else -way
+		var from := b if i == 1 else a
+		var more := 0.0
+		while more < STRETCH and not _is_landing(from + out * more, out, BANK_WISHED):
+			more += 1.0
+		if more < STRETCH and i == 1:
+			b += out * more
+		elif more < STRETCH:
+			a += out * more
+	return PackedVector2Array([a, b])
+
+
+## After `check`: whether this spot is on a bridge or causeway of the maker.
+func is_on_span(p: Vector2, more := 0.0) -> bool:
+	return _spans.values().any(func(s: PackedVector2Array) -> bool: return Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < 3.7 + more)
+
+
+## After `check`: whether all of a road that lies in this water is on a bridge or causeway.
+func is_carried(road: PackedVector2Array, water: PackedVector2Array, half: float) -> bool:
+	if _spans.is_empty():
+		return false
+	for i in range(1, road.size()):
+		var close := Geometry2D.get_closest_points_between_segments(road[i - 1], road[i], water[0], water[-1])
+		if water.size() < 3 and close[0].distance_to(close[1]) > half + 4.0:
+			continue
+		var count := clampi(ceili(road[i - 1].distance_to(road[i]) / 3.0), 1, 400)
+		for k in count + 1:
+			var p := road[i - 1].lerp(road[i], float(k) / count)
+			if _d.distance_to_line(water, p) < half + 2.0 and not is_on_span(p, 3.0):
+				return false
+	return true
+
+
+func _span(id: String, points: PackedVector2Array) -> void:
+	var way := (points[1] - points[0]).normalized()
+	if not _is_over_water(points[0], points[1]):
+		_say("warning", id, "There is no water under this, so it is left out.")
+	elif not _is_landing(points[0], -way, BANK) or not _is_landing(points[1], way, BANK):
+		_say("warning", id, "This doesn't reach far enough over the water, so it may be left out. Both ends need 14 m of dry ground.")
+	var mine := [points[0], points[1], 4.6, ""]
+	var area := Rect2(points[0], Vector2.ZERO).expand(points[1]).grow(4.6)
+	for h in _houses.at(area):
+		if _touches(mine, h[0]):
+			_say("warning", id, "A building is in the way of this, so it is left out.", "", _middle_in([points[0], points[1]], h[0]))
+			break
+	for list in [_cliffs, _trenches]:
+		if list.at(area).any(func(s): return _touches_line(mine, s)):
+			_say("warning", id, "%s is in the way of this, so it is left out." % ("The edge of a plateau" if list == _cliffs else "A trench"))
+	for n in _spans:
+		if id != "props." + str(n) and (id == "props." or str(n) < id.trim_prefix("props.")) and _touches_line(mine, [_spans[n][0], _spans[n][1], 4.6]):
+			_say("warning", id, "Another bridge is in the way of this, so it is left out.")
+			break
+	for bridge in _survey.get("bridges", []):
+		if bridge is Dictionary and _d.is_point(bridge.get("at")) and _d.distance_to_line(points, _d.point(bridge.at)) < 8.0:
+			_say("warning", id, "Another bridge is in the way of this, so it is left out.")
+			break
 
 
 func _work(n: String, e: Dictionary) -> void:
@@ -644,6 +791,8 @@ func _prop(id: String, e: Dictionary) -> void:
 	if e.kind == "clearing":
 		return
 	var points: PackedVector2Array = _d.points_of("props", e)
+	if _d.about("props", e).get("crosses", false):
+		return _span(id, points)
 	var solid: bool = _d.about("props", e).get("solid", false) or e.kind == "tree"
 	var half_wide := 0.4 if e.kind in ["tree", "bush", "hedge"] else minf(_d.width_of("props", e) * 0.5, 1.2)
 	var spot := points.size() == 1
@@ -817,6 +966,8 @@ func _in_water(p: Vector2, units: Variant) -> String:
 	if not kinds.is_empty() and kinds.all(func(k: String) -> bool: return k in FLYING):
 		return ""
 	var spot := Rect2(p, Vector2.ZERO)
+	if is_on_span(p):
+		return ""
 	var over := func(s: Array, less: float) -> bool: return Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < s[2] - less
 	for s in _pools.at(spot):
 		if not over.call(s, 0.0):
@@ -995,11 +1146,11 @@ func _lakes() -> void:
 		for p in pieces:
 			for s in _roads.at(Rect2(p[0], Vector2.ZERO).expand(p[1]).grow(half)) if wet == null else []:
 				var close := Geometry2D.get_closest_points_between_segments(p[0], p[1], s[0], s[1])
-				if close[0].distance_to(close[1]) < half + s[2]:
+				if close[0].distance_to(close[1]) < half + s[2] and not is_carried(PackedVector2Array([s[0], s[1]]), line, half):
 					wet = [close[1].x, close[1].y]
 					break
 		if wet != null:
-			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, or lead the roads around it." % what, "", wet)
+			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, lead the roads around it, or lay a bridge or causeway." % what, "", wet)
 		for list in [["towns", "town", TOWN_TO_WATER], ["starts", "starting place", START_TO_WATER], ["plateaus", "plateau", HILL_TO_WATER]]:
 			for m in _all_of(list[0]):
 				var other: Dictionary = _land[list[0]][m]

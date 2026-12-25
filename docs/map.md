@@ -67,11 +67,16 @@ A line has `points`, a spot has `at`.
 | `car`, `truck` (`facing`, `burnt`) | a spot | cover, and in the way of vehicles |
 | `bale`, `crates` | a spot | cover |
 | `clearing` | an area (`outline`) | takes away the trees, bushes and hay that the map has by itself, not the maker's own |
+| `bridge` (`look`: `stone` or `concrete`) | a straight line from bank to bank | carries men and vehicles over a river, lake or marsh; it can be shot to pieces |
+| `causeway` | the same | a dam of earth; nothing brings it down |
 
 - `seed` picks the look of trees, bushes and cars. Which trees there are depends on the season of the map.
 - Cars stand square to the map. A wall may run askew, but what stops bullets is then made of small square pieces along it.
 - A line leaves out what doesn't fit, such as where it crosses a building or a trench, and says so.
 - One wall, fence or hedge is at most 1,000 m long, all of a map together 4,000 m, and there are at most 24 clearings. In the game every few metres are something of their own, so a stranger's file could keep it busy for ever. The checker and `props.gd` both keep these limits.
+
+- **Bridges and causeways** (`crosses` in `words.json`): 30 to 340 m, at most 16 on a map. Each end needs 14 m of flat, dry ground. The shore isn't exactly where the water was drawn, so in the game an end may move out by up to 14 m. Without water below, or with something in the way, it is left out, and the editor and the game say so. `across` in `map_check.gd` moves the ends of a line to dry ground, and finds the shortest way from one spot on the water: for the tool, for "Make it long enough", for "Lead the roads over it on bridges" and for Claude. A bridge carries no road by itself: draw one over it. The land stays flat along it.
+- **Yards:** `yard` on a house, farm, barn or church puts a fence, hedge or wall around it, with a way in at the front, trees, bushes, hay or crates. `yard_of` in `map_data.gd` gives them as entries of `props`, always the same ones for the same building, for pictures, checks, the game and the World Editor alike. They aren't saved, move and turn with the building and go with it. What would stand in a house, a road or water is left out. At most 40 buildings can have one.
 
 ### `craters`
 
@@ -101,6 +106,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - `fields` are areas: `ploughed`, `stubble`, `green`, `sunflowers` or `fallow` land, with rows along the longest side. All of them take the trees and bushes off, also in a wood, and roads stay. They change only how the ground looks and what stands on it, not how men walk. No map code makes any here, so there is nothing to take over.
 - `lakes` are standing water: a line, or one point, and `width` metres across, with round ends. Nobody crosses a `lake`. A `marsh` is shallow: men wade through it, vehicles stay out. No map code makes any, so there is nothing to take over. They come into the land after the roads, so no road goes around one by itself and no bridge leads over it: the checks say where a road runs into one, and "Lead the roads around it" in the editor draws those roads along the shore (`edit/detour.gd`).
 - A river is `width` metres wide (12 to 26). With `mouth` it changes evenly to that width at its last point. For wider water, draw a lake over it.
+- `banks` of a river or lake is `bare`, `reeds` or `stones`; without it they are as on Defilade's own maps. Large stones give cover, reeds only look good.
 - `fords` make a river shallow for `width` metres along it, 10 to 120, so that men and vehicles go through, and lay its banks flatter there. `at` is on the river or at most 25 m beside the water. No map code makes any, so there is nothing to take over, and they work on the map's own rivers too. `format/fords.gd` works out where they are for everybody.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.

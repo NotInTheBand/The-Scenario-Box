@@ -99,7 +99,9 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
-		"country.rivers": _river(on, line, map_data.widths_of(entry, points), s, alpha)
+		"country.rivers":
+			_river(on, line, map_data.widths_of(entry, points), s, alpha)
+			_banks(on, entry, points, put, alpha)
 		"country.fords": _ford(on, entry, line[0], put, alpha)
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
@@ -720,6 +722,9 @@ func _building(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float
 	var box: Rect2 = put * map_data.footprint(entry)
 	if box.size.x < 5.0 or box.size.y < 5.0:
 		box = box.grow_individual(maxf(0, 2.5 - box.size.x * 0.5), maxf(0, 2.5 - box.size.y * 0.5), maxf(0, 2.5 - box.size.x * 0.5), maxf(0, 2.5 - box.size.y * 0.5))
+	var s := put.get_scale().x
+	for part in map_data.yard_of(entry) if s > 0.4 else []:
+		_prop(on, part, put * map_data.points_of("props", part), s, alpha * 0.85)
 	var damage := _number(entry.get("damage"), 0.0)
 	on.draw_rect(box, Color(INK, (0.78 if damage < 100.0 else 0.25) * alpha))
 	on.draw_rect(box, Color(INK, alpha), false, 1.6)
@@ -811,6 +816,8 @@ func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 			var wide := maxf(1.8 * s, 3.6 * least)
 			on.draw_polyline(line, Color(TREE.darkened(0.12), 0.9 * alpha), wide, true)
 			_along(line, wide * 1.1, func(p: Vector2, _way: Vector2) -> void: on.draw_circle(p, wide * 0.68, Color(TREE.darkened(0.12), alpha), true, -1, true))
+		"bridge", "causeway":
+			_span(on, entry, line, s, alpha)
 		"stone_wall":
 			var wide := maxf(0.5 * s, 2.2 * least)
 			on.draw_polyline(line, ink, wide + 1.8, true)
@@ -841,6 +848,50 @@ func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 				var box := Rect2(at + Vector2(x * half, 0.0) - Vector2(half, half), Vector2(half, half) * 2.0)
 				on.draw_rect(box, Color(Color("a58a5c"), alpha))
 				on.draw_rect(box, ink, false, 1.0)
+
+
+# Small signs along the water, when one is close enough: reeds as strokes, stones as dots.
+func _banks(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var s := put.get_scale().x
+	if s < 0.8 or not entry.get("banks") in ["reeds", "stones"] or points.size() < 2 or map_data.length_of(points) > 4000.0:
+		return
+	var widths: PackedFloat32Array = map_data.widths_of(entry, points)
+	var along := 0.0
+	for i in range(1, points.size()):
+		var way := (points[i] - points[i - 1]).normalized()
+		var long := points[i - 1].distance_to(points[i])
+		var at := 0.0
+		while at < long:
+			for hand in [-1.0, 1.0]:
+				var p: Vector2 = put * (points[i - 1] + way * at + way.orthogonal() * hand * (lerpf(widths[mini(i - 1, widths.size() - 1)], widths[mini(i, widths.size() - 1)], at / long) * 0.5 + 1.5 + sin(along + at) * 0.8))
+				if entry.banks == "reeds":
+					on.draw_line(p, p - Vector2(0, maxf(2.4 * s, 4.0)), Color("6f7f45", 0.8 * alpha), 1.2, true)
+				else:
+					on.draw_circle(p, maxf(0.7 * s, 1.5), Color("8d8a80", 0.9 * alpha), true, -1.0, true)
+			at += maxf(4.0, 7.0 / s)
+		along += long
+
+
+# Seen from above: the road on it with an edge on each side that opens at the ends, or a dam with its slopes.
+func _span(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
+	if line.size() < 2 or line[0].distance_to(line[-1]) < 1.0:
+		return
+	var way := (line[-1] - line[0]).normalized()
+	var half := maxf(4.0 * s, 3.0)
+	var side := way.orthogonal() * half
+	var ink := Color(INK, 0.9 * alpha)
+	if entry.kind == "causeway":
+		on.draw_line(line[0], line[-1], Color(SLOPE.darkened(0.15), alpha), half * 3.2, true)
+		_along(line, maxf(4.0 * s, 6.0), func(p: Vector2, _way: Vector2) -> void:
+			for hand in [-1.0, 1.0]:
+				on.draw_line(p + side * hand, p + side * hand * 1.6, Color(INK, 0.45 * alpha), 1.0, true))
+	on.draw_line(line[0], line[-1], Color(ROAD if entry.kind == "causeway" or entry.get("look") != "concrete" else Color("d3d2cc"), alpha), half * 2.0, true)
+	var out := minf(6.0 * s, line[0].distance_to(line[-1]) * 0.2)
+	for hand in [-1.0, 1.0]:
+		var edge := PackedVector2Array([line[0] + way * out + side * hand, line[-1] - way * out + side * hand])
+		if entry.kind == "bridge":
+			edge = PackedVector2Array([line[0] + side * hand * 1.7, edge[0], edge[1], line[-1] + side * hand * 1.7])
+		on.draw_polyline(edge, ink, 1.8 if entry.kind == "bridge" else 1.0, true)
 
 
 func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:

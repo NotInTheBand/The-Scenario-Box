@@ -11,7 +11,7 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side. "first_half" and "second_half" are all of
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half" and "own_missions" are all of
 ## them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
@@ -19,6 +19,9 @@ func run(part := "") -> void:
 		_put_works()
 		await look(0, 0, 1.6)
 		await _second_half()
+		return
+	if part == "own_missions":
+		await _own_missions()
 		return
 	if not part in ["", "first_half"]:
 		if part != "draw_works":
@@ -65,6 +68,7 @@ func run(part := "") -> void:
 	await _pulled_larger()
 	if part == "":
 		await _second_half()
+		await _own_missions()
 
 
 func _second_half() -> void:
@@ -89,7 +93,10 @@ func _second_half() -> void:
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
-	# These begin other missions, so nothing that counts on this one comes after them.
+
+
+## These begin missions of their own, so nothing that counts on the one before comes after them.
+func _own_missions() -> void:
 	await _rescue()
 	await _right_there()
 	await _answers()
@@ -5953,7 +5960,6 @@ func _mended() -> void:
 		say("mend.take_out"), say("mend.lead_them", {"side": "West"}), say("mend.first_line")]
 	for text in wanted:
 		ok("there is a way: " + text, shown.has(text))
-		var before: int = w.found.size()
 		var raw := str(shown.get(text, ""))
 		var ways: Array = []
 		for f in w.found:
@@ -5969,7 +5975,7 @@ func _mended() -> void:
 			edits.undo()
 			w._wait_check = 0.0
 			await t._wait(0.45)
-			ok("in one step", w.found.size() == before)
+			ok("in one step", w.found.any(func(f: Dictionary) -> bool: return f.get("raw", "") == raw))
 	var again: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("waits, but no event ever sends"))
 	w.mend.ways(again[0])[1][1].call()
 	w._wait_check = 0.0

@@ -466,6 +466,25 @@ func choose_all() -> void:
 	choose(ids(layer).filter(func(id: String) -> bool: return not is_locked(id)) if not hidden.has(layer) else [])
 
 
+## Everything of the same kinds as what is chosen, in its layers: all the trees, all the wrecks. Houses that the map has by
+## itself stay out, there are hundreds.
+func choose_alike() -> void:
+	var like := {}
+	for id in chosen:
+		like[_kind_mark(id)] = true
+	choose(things().map(func(t: Array) -> String: return t[0]).filter(func(id: String) -> bool:
+		return id in chosen or like.has(_kind_mark(id)) and not is_locked(id)))
+
+
+func can_choose_alike() -> bool:
+	return work == "map" and not chosen.is_empty() and not chosen.any(houses.is_one)
+
+
+func _kind_mark(id: String) -> String:
+	var e: Dictionary = entry(id)
+	return "%s %s %s" % [layer_of(id), e.get("kind", ""), e.get("gone") == true]
+
+
 func bounds_of_chosen() -> Rect2:
 	var out := Rect2()
 	for id in chosen:
@@ -578,7 +597,12 @@ func kind_name(which: String, kind: String) -> String:
 		return mission.unit_name(kind)
 	if is_mission(which) or mission.ONES.has(which):
 		return say("one." + mission.ONES.get(which, which.trim_suffix("s")))
-	return str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which)))
+	return called("kind." + (kind if kind != "" and map_data.kinds(which).has(kind) else which), str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which))))
+
+
+## A name out of the list of words, in the maker's language if somebody has translated it.
+func called(key: String, otherwise: String) -> String:
+	return say(key) if look.words.has("map." + key) else otherwise
 
 
 ## The name of a thing for people: its own, or its kind and number.
@@ -1270,6 +1294,40 @@ func _do_moving(text: String, how: Callable) -> void:
 		tell(say("hint.ruin_stays"))
 		return
 	do(text, func(_all: Array) -> void: how.call(movable()))
+
+
+func can_line_up() -> bool:
+	return work == "map" and movable().size() > 2 and not chosen_locked()
+
+
+## Puts everything chosen on one straight line with even gaps, from the first to the last. The two that lie furthest apart
+## stay where they are.
+func line_up() -> void:
+	if not can_line_up():
+		return
+	_do_moving(say("do.line_up", {"count": movable().size()}), func(all: Array) -> void:
+		var at := {}
+		for id in all:
+			at[id] = map_data.middle_of(layer_of(id), entry(id))
+		# The one furthest from any of them, then the one furthest from that: good enough for the two ends.
+		var first: String = _furthest(at, at[all[0]])
+		var last: String = _furthest(at, at[first])
+		var way: Vector2 = at[last] - at[first]
+		if way.length() < 1.0:
+			return
+		all.sort_custom(func(a: String, b: String) -> bool: return at[a].dot(way) < at[b].dot(way))
+		all.erase(first)
+		all.erase(last)
+		for i in all.size():
+			edits.move([all[i]], at[first] + way * (i + 1.0) / (all.size() + 1.0) - at[all[i]]))
+
+
+static func _furthest(at: Dictionary, from: Vector2) -> String:
+	var best := ""
+	for id: String in at:
+		if best == "" or at[id].distance_squared_to(from) > at[best].distance_squared_to(from):
+			best = id
+	return best
 
 
 func nudge(by: Vector2) -> void:

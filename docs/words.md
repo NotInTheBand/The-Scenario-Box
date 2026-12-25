@@ -75,6 +75,25 @@ Noticed: within a quarter of a second.
 
 - **Not:** Only `holds`, for a place that was fought over. **But:** Add `stays_true` beside `when`, such as `"0:15"`. Otherwise one man running through is enough.
 
+#### `ruined`
+
+There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `ruined` | place | The place, such as a small area around the building. |
+
+```json
+{"ruined": "depot"}
+```
+```lua
+ruined("depot")
+```
+
+Noticed: usually within a quarter of a second.
+
+- **Not:** A place that also reaches the houses next door. **But:** A small area around the one building, or it only comes true when all of them are down.
+
 ### Groups
 
 #### `gone`
@@ -1032,6 +1051,23 @@ Artillery on the place, for 20 seconds unless you say otherwise.
 ```lua
 fire("bridge", { seconds = 30 })
 ```
+
+#### `collapse`
+
+The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `collapse` | place | The place, such as a small area around the building. |
+
+```json
+{"collapse": "depot"}
+```
+```lua
+collapse("depot")
+```
+
+- **Not:** `explode` to bring a house down. **But:** `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.
 
 #### `smoke`
 

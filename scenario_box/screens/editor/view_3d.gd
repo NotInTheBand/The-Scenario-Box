@@ -434,6 +434,10 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		if not ruined:
 			_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, map_data.size_of(entry).y * 0.5 + 5.0)
 		return
+	if look_ in ["ghost", "bad"] and (layer == "props" and str(entry.get("kind")) != "clearing" or layer == "works" and str(entry.get("kind")) == "wall"):
+		_draw_upright(on, entry, points, map_data.width_of(layer, entry), colour)
+		if layer == "props":
+			return
 	if layer == "works" and map_data.fields_of(layer, entry).has("facing") and _is_ahead(map_data.middle_of(layer, entry) + by):
 		_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, maxf(map_data.width_of(layer, entry) * 0.5 + 4.0, 5.0))
 	var wide: float = map_data.width_of(layer, entry)
@@ -704,6 +708,64 @@ func _draw_body(on: CanvasItem, box: AABB, pitched: bool, colour: Color) -> void
 			on.draw_colored_polygon(line, Color(colour.darkened(0.4 - 0.4 * flat.normal.dot(Vector3(0.35, 0.85, 0.4).normalized())), 0.5))
 			line.append(line[0])
 			_stroke(on, line, Color(colour, 0.9))
+
+
+const TALL := {"bush": 1.2, "hedge": 1.5, "stone_wall": 1.1, "fence": 1.7, "wall": 1.4, "car": 1.5, "truck": 2.7, "bale": 1.45, "crates": 1.8}
+const LONG := {"car": Vector2(1.9, 4.5), "truck": Vector2(2.6, 7.2), "bale": Vector2(1.4, 1.4), "crates": Vector2(2.1, 1.1)}      # across and along
+
+
+# Trees, walls, cars and the like, see-through and as high as they are going to be.
+func _draw_upright(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, wide: float, colour: Color) -> void:
+	var kind := str(entry.get("kind"))
+	var tall: float = clampf(symbols._number(entry.get("tall"), 8.0 if kind == "tree" else TALL.get(kind, 1.5)), 0.5, 14.0)
+	if LONG.has(kind):
+		var size_: Vector2 = LONG[kind]
+		if kind in ["car", "truck"] and posmod(roundi(map_data.facing_of(entry) / 90.0), 2) == 1:
+			size_ = Vector2(size_.y, size_.x)
+		var at := points[0] - size_ * 0.5
+		_draw_body(on, AABB(Vector3(at.x, _land.ground_at(points[0]), at.y), Vector3(size_.x, tall, size_.y)), false, colour)
+		if kind in ["car", "truck"]:
+			_facing(on, points[0], map_data.facing_of(entry), colour, 6.0)
+	elif points.size() == 1:
+		if not _is_ahead(points[0]):
+			return
+		var foot := Vector3(points[0].x, _land.ground_at(points[0]), points[0].y)
+		var crown := foot + Vector3(0.0, tall * (0.66 if kind == "tree" else 0.5), 0.0)
+		if camera.is_position_behind(crown):
+			return
+		var r := _at_screen(crown).distance_to(_at_screen(crown + camera.global_basis.x * (tall * 0.34 if kind == "tree" else wide * 0.45)))
+		if r > 4000.0 or not Rect2(Vector2.ZERO, size).grow(r).has_point(_at_screen(crown)):
+			return
+		if kind == "tree":
+			_stroke(on, PackedVector2Array([_at_screen(foot), _at_screen(crown)]), colour)
+		on.draw_circle(_at_screen(crown), maxf(r, 2.0), Color(colour, colour.a * 0.45), true, -1, true)
+		on.draw_arc(_at_screen(crown), maxf(r, 2.0), 0.0, TAU, 28, Color(colour, 0.9), 1.6, true)
+	else:
+		_fence_off(on, points, tall, colour)
+
+
+# A line that stands up from the ground, and goes up and down with it. What is behind the camera cuts it into several.
+func _fence_off(on: CanvasItem, points: PackedVector2Array, tall: float, colour: Color) -> void:
+	var step := maxf(STEP, map_data.length_of(points) / 200.0)
+	var runs := [[]]
+	for i in range(1, points.size()):
+		var count := maxi(1, ceili(points[i - 1].distance_to(points[i]) / step))
+		for k in range(0 if i == 1 else 1, count + 1):
+			var p := points[i - 1].lerp(points[i], float(k) / count)
+			var foot := Vector3(p.x, _land.ground_at(p), p.y)
+			var top := foot + Vector3(0.0, tall, 0.0)
+			if camera.is_position_behind(foot) or camera.is_position_behind(top):
+				runs.append([])
+			else:
+				runs[-1].append([_at_screen(foot), _at_screen(top)])
+	for run in runs:
+		for i in range(1, run.size()):
+			var face := PackedVector2Array([run[i - 1][0], run[i][0], run[i][1], run[i - 1][1]])
+			if not Geometry2D.triangulate_polygon(face).is_empty():
+				on.draw_colored_polygon(face, Color(colour, colour.a * 0.45))
+		if run.size() > 1:
+			_stroke(on, PackedVector2Array(run.map(func(x: Array) -> Vector2: return x[0])), Color(colour, 0.6))
+			_stroke(on, PackedVector2Array(run.map(func(x: Array) -> Vector2: return x[1])), Color(colour, 0.9))
 
 
 func _facing(on: CanvasItem, p: Vector2, facing: float, colour: Color, long := 10.0) -> void:

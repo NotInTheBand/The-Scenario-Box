@@ -411,9 +411,9 @@ static func _as_sentence(text: String) -> String:
 
 ## One line of a plan in words: "the Patrol falls".
 func told(x: Dictionary) -> String:
-	for word in ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "run_low"]:
+	for word in ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "run_low", "ruin"]:
 		if x.has(word):
-			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", ""))}
+			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", x.get("ruin", "")))}
 			var key: String = word
 			if word == "kill" and int(x.get("leave", 0)) > 0:
 				key = "leave"
@@ -497,7 +497,18 @@ func _offer(what: String, near: Rect2) -> void:
 					all.append([n, mission.shown("person", n), mission.about("people." + n) if mission.entry("people." + n) != null else ""])
 			_choose(near, all, func(n: String) -> void: _choose(near, _fates(n), let))
 		"more":
-			_choose(near, _there(), func(n: String) -> void: open_group(near, n))
+			_choose(near, _there() + _may_come_down(), func(n: Variant) -> void:
+				if n is Dictionary:
+					let(n)
+				else:
+					open_group(near, n))
+
+
+# The places of which a trigger asks whether the buildings there still stand.
+func _may_come_down() -> Array:
+	var asked := JSON.stringify([run.s.get("events", {}), run.s.get("own_steps", {})])
+	return run.s.get("places", {}).keys().filter(func(n: String) -> bool: return asked.contains("\"ruined\":\"%s\"" % n) and not run.ruined(n)).map(func(n: String) -> Array:
+		return [{"ruin": n}, told({"ruin": n}), "", mission.shown("place", n)])
 
 
 func _losses(n: String) -> Array:

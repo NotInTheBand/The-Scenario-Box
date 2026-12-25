@@ -6,6 +6,7 @@ extends RefCounted
 ## The game knows its buildings by their number, also between the PCs of a match. So the place in its list stays, as for one
 ## that has fallen, and everybody has to take the same ones away in the same order.
 
+const TAKEN := &"scenario_box_taken"     # the same in buildings.gd
 const NEEDS := {
 	"world/arena.gd": ["boxes", "buildings", "frames", "blocks", "halls", "village", "upper_slots", "_no_build", "way", "remove_box",
 		"box_indices_in", "building_at", "_recull_planting_within"],
@@ -85,6 +86,7 @@ func take(house, yard := Rect2()) -> Rect2:
 	if not slots.is_empty():
 		arena.upper_slots = arena.upper_slots.filter(func(s) -> bool: return not slots.has(s))
 	house.fallen = true
+	house.set_meta(TAKEN, true)
 	for list in [house.wings, house.doors, house.windows, house.openings, house.rooms, house.upper_slots]:
 		list.clear()
 	house.chimneys = PackedVector3Array()

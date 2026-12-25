@@ -56,6 +56,9 @@ const VALUES := {
 	"world/building_frame.gd": {"State": ["FALLEN"]},
 }
 
+const MOST_AGAIN := 40              # houses of the map taken back at once. For more, building the map anew is quicker
+const LATER := "This shows only after the map is built again."
+
 var field                        # field.gd: the way to the game
 var map_data                     # format/map_data.gd
 var houses                       # houses.gd: takes the map's own away
@@ -67,6 +70,7 @@ var _teams := {}                 # side -> team
 var _match_ = null               # whether MATCH_NEEDS are there, null until somebody asks
 var _arena                       # the ground that `_built` belongs to
 var _built := {}                 # id -> {entry, state, why} and what came of it, see the _lay_... functions
+var _owed := []                  # what was in `_built` of houses of the map that should stand again, but have no room
 var _followed := Vector3.INF     # where the game's camera was sent last: x, z and how wide
 var _followed_yaw := 0.0
 var _game_was := {}              # what was switched in the game while we build
@@ -221,8 +225,10 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	_look_at_ground()
 	var todo := entries.duplicate()
 	_open()
+	var stand := entries.keys().filter(func(id) -> bool: return _built.has(id) and _built[id].has("like"))
 	for id in entries:
-		_lift(id)
+		if not id in stand:
+			_lift(id)
 	for id in _built.keys():
 		# Something may fit now that didn't before, and what stands on a trench goes with it.
 		if not todo.has(id) and (_built[id].state == "refused" or _hangs_on(id, entries)):
@@ -233,26 +239,44 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	var out := []
 	var arena = _arena
 	var since := Time.get_ticks_msec()
+	# Houses of the map that are no longer gone or in ruins. One without room waits until there is some, or is gone again.
+	var like := {}
+	for id in stand:
+		if not _same_fate(_built[id].fate, entries[id]):
+			_built[id].merge({"id": id, "too_many": stand.size() > MOST_AGAIN}, true)
+			_owed.append(_built[id])
+			_built.erase(id)
+	for b in _owed.duplicate():
+		var again := entries.keys().filter(func(id) -> bool: return not _built.has(id) and _same_fate(b.fate, entries[id]))
+		if not again.is_empty():
+			_built[again[0]] = b
+			_owed.erase(b)
+		elif not b.too_many and await _stand_again(b):
+			_owed.erase(b)
+			like[b.id] = true
+		if not _stands(arena):
+			_close_after(arena)
+			return out
+		since = await _breathe(since, arena)
+		if since < 0:
+			return out
 	for x in all:
 		await _lay(x[0], x[1])
 		if not _stands(arena):
 			_close_after(arena)
 			return out
 		out.append(told_of(x[0]))
-		# Many at once, such as a whole street, may not stop the picture.
-		if Time.get_ticks_msec() - since > SLICE:
-			_close()
-			await field.frames(1)
-			if not _stands(arena):
-				return out
-			_open()
-			since = Time.get_ticks_msec()
+		since = await _breathe(since, arena)
+		if since < 0:
+			return out
 	for id in entries:
 		if entries[id] == null:
 			if _built.has(id):
 				out.append({"id": id, "state": "later", "why": _built[id].why})
+			elif _owed.any(func(b: Dictionary) -> bool: return b.id == id):
+				out.append({"id": id, "state": "later", "why": LATER})
 			else:
-				out.append({"id": id, "state": "there", "why": ""})
+				out.append({"id": id, "state": "there", "why": "", "like": like.has(id)})
 	if props != null:
 		props.finish()
 	_close()
@@ -276,6 +300,19 @@ func unlike(map: Dictionary) -> Array:
 func _entry_in(map: Dictionary, id: String) -> Variant:
 	var layer: Variant = map.get(id.get_slice(".", 0))
 	return layer.get(id.substr(id.find(".") + 1)) if layer is Dictionary else null
+
+
+# Many at once, such as a whole street, may not stop the picture. Gives when the next stretch of work began, or -1 if the
+# ground went away meanwhile.
+func _breathe(since: int, arena) -> int:
+	if Time.get_ticks_msec() - since <= SLICE:
+		return since
+	_close()
+	await field.frames(1)
+	if not _stands(arena):
+		return -1
+	_open()
+	return Time.get_ticks_msec()
 
 
 func told_of(id: String) -> Dictionary:
@@ -321,6 +358,7 @@ func _close_after(arena) -> void:
 func give_back() -> void:
 	_close()
 	_built.clear()
+	_owed.clear()
 	_arena = null
 	if props != null:
 		props.forget()
@@ -332,6 +370,7 @@ func _look_at_ground() -> void:
 	var now = field.game().arena
 	if not is_same(now, _arena):
 		_built.clear()
+		_owed.clear()
 		_arena = now
 		if props != null:
 			props.forget()
@@ -476,7 +515,7 @@ func _lift(id: String) -> void:
 		_built.erase(id)
 		return
 	b.state = "later"
-	b.why = "This shows only after the map is built again."
+	b.why = LATER
 
 
 func _refuse(b: Dictionary, why: String) -> void:
@@ -810,16 +849,8 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	b.boxes = [arena.boxes.size(), 0]
 	b.index = arena.buildings.size()
 	var slots: int = arena.upper_slots.size()
-	var front := _front(entry)
-	if kind == "block":
-		if not await _finished(arena.raise_block.bind(r, floors, seed_, front.x + front.y > 0.0), arena):
-			return
-	else:
-		if kind == "house" and (size.x < SMALL.x or size.y < SMALL.y):
-			arena.next_house_look = {"vhouse": _small_house(entry, size, seed_)}
-		if not await _finished(arena._spawn_building.bind(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn"), arena):
-			return
-		arena.next_house_look = {}
+	if not await _put_up(kind, r, _front(entry), floors, seed_, size if kind == "house" and (size.x < SMALL.x or size.y < SMALL.y) else Vector2.ZERO):
+		return
 	if arena.buildings.size() != b.index + 1:
 		return _refuse(b, "The game couldn't put up this building.")
 	b.boxes[1] = arena.boxes.size()
@@ -835,6 +866,80 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	b.fell = b.house.fallen
 	if kind == "block" and typeof(b.house.get("block")) == TYPE_OBJECT and is_instance_valid(b.house.block):
 		b.left = _floors_of(b.house.block)
+
+
+# `small` is how wide and deep one of the many small houses is, seen from its front, or nothing. False if the ground is gone.
+func _put_up(kind: String, r: Rect2, front: Vector2, floors: int, seed_: int, small: Vector2) -> bool:
+	var arena = field.game().arena
+	if kind == "block":
+		return await _finished(arena.raise_block.bind(r, floors, seed_, front.x + front.y > 0.0), arena)
+	if small != Vector2.ZERO:
+		arena.next_house_look = {"vhouse": _small_house(front, small, seed_)}
+	if not await _finished(arena._spawn_building.bind(_in_3d(r.get_center()), r.size, seed_, _side_number(front), floors, kind == "church", kind == "farm", kind == "barn"), arena):
+		return false
+	arena.next_house_look = {}
+	return true
+
+
+# --- A house of the map that comes back ---
+
+# What has to be known to put up a house like this one, or {} if the game has no way to. Its yard and its colours don't come back.
+func _like(house, was: Dictionary) -> Dictionary:
+	if typeof(house.hall) == TYPE_OBJECT:
+		return {}
+	var r: Rect2 = house.rect
+	var out := {"kind": "church" if house.is_church else "barn" if house.is_barn else "house", "rect": r, "floors": 1,
+		"seed": 1 + absi(int(house.centre.x) * 31 + int(house.centre.z)), "front": _front(was), "small": Vector2.ZERO}
+	if was.get("floors") is int or was.get("floors") is float:
+		out.floors = clampi(int(was.floors), 1, 2)
+	for door in house.doors:
+		if door.get("exterior") == true and door.get("pos") is Vector3:
+			var way := Vector2(door.pos.x, door.pos.z) - r.get_center()
+			way /= (r.size * 0.5).max(Vector2.ONE)
+			out.front = Vector2(signf(way.x), 0.0) if absf(way.x) > absf(way.y) else Vector2(0.0, signf(way.y))
+			break
+	for block in field.game().arena.blocks:
+		if is_instance_valid(block) and is_same(block.building, house):
+			out.merge({"kind": "block", "floors": block.storeys}, true)
+			var low = block.layout.get("yard_lo")      # only for the looks, so nothing depends on it
+			if low is bool:
+				out.front = Vector2(0.0, 1.0 if low else -1.0)
+			if block.layout.get("seed") is int:
+				out.seed = block.layout.seed
+	if out.kind == "house" and house.get("is_vhouse") == true:
+		out.small = r.size if absf(out.front.y) > 0.5 else Vector2(r.size.y, r.size.x)
+	return out
+
+
+# Whether two entries of `changes` leave the same behind.
+static func _same_fate(a: Dictionary, b) -> bool:
+	return b is Dictionary and [a.get("at"), a.get("gone"), a.get("damage"), a.get("keep_yard")] == [b.get("at"), b.get("gone"), b.get("damage"), b.get("keep_yard")]
+
+
+# The maker took back that a house of the map is gone or in ruins. The game can't bring back that very house before the map is
+# built again, so one like it stands there until then. Nothing of ours any more: for everybody it is a house of the map.
+func _stand_again(b: Dictionary) -> bool:
+	var arena = field.game().arena
+	var like: Dictionary = b.like
+	if arena.buildings.any(func(h) -> bool: return h != null and not h.fallen and not is_same(h, b.house) and h.rect.intersects(like.rect.grow(-0.2))) or _is_dug(like.rect):
+		return false
+	if b.has("rubble"):
+		for i in range(b.rubble[0], b.rubble[1]):
+			arena.remove_box(i)
+		for n in b.nodes:
+			if is_instance_valid(n):
+				n.queue_free()
+		houses.take(b.house)
+	for i in arena.box_indices_in(like.rect):
+		if _is_in_way(arena.boxes[i], like.rect):
+			arena.remove_box(i)
+	var many: int = arena.buildings.size()
+	if not await _put_up(like.kind, like.rect, like.front, like.floors, like.seed, like.small):
+		return false
+	if arena.buildings.size() == many:
+		return false
+	_plants_anew(arena, like.rect.grow(1.0))
+	return true
 
 
 ## A building that is only being moved or turned: its picture goes along at once, and `change` builds it there once the hand rests.
@@ -887,6 +992,7 @@ func _take_building(b: Dictionary) -> bool:
 		arena.remove_box(i)
 	var house = arena.buildings[b.index]
 	house.fallen = true
+	house.set_meta(houses.TAKEN, true)
 	house.wings.clear()
 	house.upper_slots.clear()
 	arena.frames[b.index] = null
@@ -917,13 +1023,13 @@ static func _side_number(front: Vector2) -> int:
 
 
 # One of the many small houses, made to fit the size in the scenario.
-func _small_house(entry: Dictionary, size: Vector2, seed_: int) -> Dictionary:
+func _small_house(front: Vector2, size: Vector2, seed_: int) -> Dictionary:
 	var look: Dictionary = field.script("world/village_house.gd").deal(seed_, size.x, size.y, 1 if seed_ % 2 else -1)
 	if look.is_empty():
 		return look
 	look.w = size.x - look.vd
 	look.d = size.y
-	var front := _front(entry).round()
+	front = front.round()
 	field.script("world/village_house.gd").orient(look, Vector2(1, 0) if front.x == 0.0 else Vector2(0, 1), -front)
 	return look
 
@@ -944,13 +1050,17 @@ func _no_room(entry: Dictionary) -> String:
 		var box: Dictionary = g.arena.boxes[i]
 		if box.get("fixed", false) and _is_in_way(box, r):
 			return "Something solid already stands here."
-	var t = g.trench
+	return "A trench or other work is in the way." if _is_dug(r) else ""
+
+
+func _is_dug(r: Rect2) -> bool:
+	var t = _trench()
 	for i in ceili(r.size.x / 1.5) + 1:
 		for k in ceili(r.size.y / 1.5) + 1:
 			var p := (r.position + Vector2(i, k) * 1.5).min(r.end)
 			if t.runs.sdf(p.x, p.y) < 0.8 or t.line_crowds(p, 1.0) or t.mines.has(_cell(p)) or t.nests.has(_cell(p)):
-				return "A trench or other work is in the way."
-	return ""
+				return true
+	return false
 
 
 static func _is_in_way(box: Dictionary, r: Rect2) -> bool:
@@ -974,6 +1084,7 @@ func _ruin(b: Dictionary, entry: Dictionary) -> void:
 		b.index = arena.buildings.find(house)
 		b.house = house
 		b.fell = true
+		_remember(b, entry, house, was)
 		houses.take(house, yard if not (entry.get("keep_yard") is bool and entry.keep_yard) else Rect2())
 		b.lift = func(_b): return false   # only a map that is built anew has it again
 		return
@@ -981,10 +1092,23 @@ func _ruin(b: Dictionary, entry: Dictionary) -> void:
 	if damage <= 0:
 		return
 	b.index = arena.buildings.find(house)
+	_remember(b, entry, house, was)
+	var before := _all_in(arena) if surface != null else {}
+	b.rubble = [arena.boxes.size(), 0]
 	_bring_down(b.index, damage, 1 + absi(int(house.centre.x) * 31 + int(house.centre.z)))
+	b.rubble[1] = arena.boxes.size()
+	b.nodes = _new_in(arena, before) if surface != null else []
 	b.house = house
 	b.fell = house.fallen
 	b.lift = func(_b): return false       # nothing puts a ruined building up again
+
+
+# Only for the walk view, where the maker can take it back.
+func _remember(b: Dictionary, entry: Dictionary, house, was: Dictionary) -> void:
+	var like := _like(house, was) if surface != null else {}
+	if not like.is_empty():
+		b.like = like
+		b.fate = entry.duplicate(true)
 
 
 # Only blocks can lose a part. Everything else falls as a whole.

@@ -403,6 +403,30 @@ func _several_of_another_kind() -> void:
 	desk.choose(["buildings.a", "props.d"])
 	await t._wait(0.3)
 	ok("things of two layers have no kind in common", not edits.scenario.map.props.d.kind == "house")
+	await _alike_and_in_line()
+
+
+func _alike_and_in_line() -> void:
+	edits.set_part(["map", "props"], {"a": {"kind": "tree", "at": [-40, 330]}, "b": {"kind": "car", "at": [-10, 338], "facing": 30}, "c": {"kind": "tree", "at": [-28, 326]},
+		"d": {"kind": "tree", "at": [20, 330]}, "e": {"kind": "tree", "at": [0, 336], "locked": true}})
+	await layer("props")
+	desk.choose(["props.c"])
+	t.key(KEY_A, true, true)
+	await t._wait(0.1)
+	var all: Array = desk.chosen.duplicate()
+	all.sort()
+	ok("all trees that aren't locked are chosen: %s" % [all], all == ["props.a", "props.c", "props.d"])
+	t.key(KEY_L, true)
+	await t._wait(0.1)
+	var trees: Dictionary = edits.scenario.map.props
+	ok("and stand on one line with even gaps: %s" % [trees.c.at], trees.a.at == [-40, 330] and trees.d.at == [20, 330] and trees.c.at == [-10, 330])
+	edits.undo()
+	ok("in one step", edits.scenario.map.props.c.at == [-28, 326])
+	desk.choose(["props.a", "props.c"])
+	var steps: int = edits._done.size()
+	t.key(KEY_L, true)
+	await t._wait(0.1)
+	ok("two alone have no line", edits._done.size() == steps)
 
 
 func _open_ground() -> void:
@@ -4820,7 +4844,35 @@ func _dry_run() -> void:
 
 
 ## What a player can call for has a button while it can be pressed, also a second time after its rest.
+func _dry_buildings() -> void:
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s.places["depot"] = {"at": [60, 40], "radius": 15}
+	s.places["church"] = {"at": [200, 40], "radius": 15}
+	s.events["gone"] = {"name": "The depot is gone", "when": {"ruined": "depot"}, "do": [{"collapse": "church"}]}
+	w.work_on(s, false)
+	await t._wait(0.6)
+	ok("a trigger about buildings has no mistake", w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	ok("it says what it waits for: %s" % [dry.missing("gone")], "".join(dry.missing("gone")).contains("buildings in Depot are down"))
+	dry.go_to(2.0)
+	await _until(func() -> bool: return not dry.is_working())
+	await t.push(say("dry.let_more"))
+	await t._wait(0.1)
+	await t.write("come down")
+	await t._wait(0.1)
+	await t.shot("70-dry-buildings")
+	await t.key(KEY_ENTER)
+	ok("the maker lets them come down", await _until(func() -> bool: return "The depot is gone" in _titles()) and dry.plan.then[0].get("ruin") == "depot")
+	ok("and reads what follows: %s" % [dry._rows.map(func(row: Dictionary) -> Array: return row.lines)], dry._rows.any(func(row: Dictionary) -> bool: return row.lines.any(func(l: String) -> bool: return l.contains("Church") and l.contains("come down"))))
+	await t.key(KEY_ESCAPE)
+
+
 func _dry_calls() -> void:
+	await _dry_buildings()
 	await escape(3)
 	w._close_picker()
 	var s := _dry_mission()

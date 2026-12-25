@@ -21,7 +21,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
 - **View** at the foot opens a small list of ways to look at the ground. **Overview** there shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
-- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. Those at the pointer that nobody has put down yet stand there, too (`in_hand` in `view_3d.gd`), and a building in the hand has walls and a roof. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
+- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. Those at the pointer that nobody has put down yet stand there, too (`in_hand` in `view_3d.gd`), and a building in the hand has walls and a roof. Trees, walls, cars and pieces show their shape and height the same way (`_draw_upright`). They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## The battlefield as a map
 
@@ -54,7 +54,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | `loading` | `part`: `"map"`, `"works"`; `share` | |
 | `walking` | `half`, `follows` | Ready. `follows`: the ground shows drawn land at once, as in the World Editor program |
 | `foot` | `on` | The camera went on foot or left it by itself |
-| `built` | `id`, `state`, `why` | `there`, `later` (only after the map is built again) or `refused` |
+| `built` | `id`, `state`, `why`, `like`? | `there`, `later` (only after the map is built again) or `refused`. `like`: a house of the map was taken back, and one much like it stands there until the map is built again |
 | `problem` | `text` | In words for the maker |
 | `left` | `at`, `facing`, `away`, `tilt`, `warning`? | Gone, and everything is switched back |
 

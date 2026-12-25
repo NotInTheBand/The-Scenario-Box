@@ -5,7 +5,7 @@ extends RefCounted
 const STEP := 0.1
 const HEARD := 9.0         # seconds until they forget what a warning told them
 const UNDER_FIRE := 3.0
-const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low"]
+const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low", "ruin"]
 
 var s := {}
 var units := {}
@@ -14,6 +14,7 @@ var t := 0.0
 var groups := {}            # name -> {men, vehicles, men_at_start, vehicles_at_start, at: [x, z], in: group or ""}
 var dead := {}              # people
 var wounded := {}
+var _down := []            # [middle, radius] of places where the buildings came down
 var captured := {}          # people and groups
 var protected := {}         # people nothing can hurt
 var _noticed := []          # {who, what, how, count, until, at}: what each group knows, the newest last
@@ -106,6 +107,9 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 				wrong.append(at + "There is no group or person called \"%s\"." % str(x[words[0]]))
 			if x.has("for") and not is_time.call(x["for"]):
 				wrong.append(at + "\"for\" is a time, like \"0:10\".")
+		elif words[0] == "ruin":
+			if not s_.get("places", {}).has(x.ruin):
+				wrong.append(at + "There is no place called \"%s\"." % str(x.ruin))
 		elif not s_.get("groups", {}).has(x[words[0]]):
 			wrong.append(at + "There is no group called \"%s\"." % str(x[words[0]]))
 		if x.has("notice"):
@@ -269,6 +273,8 @@ func watched(i: int):
 			return [q.who, _group_of(q.who)].any(func(n): return _low.has(n))
 		"captured":
 			return captured.has(q.who)
+		"ruined":
+			return ruined(q.place)
 		"notices":
 			return _notices(q)
 	return null
@@ -452,6 +458,9 @@ func _make_happen(x: Dictionary) -> void:
 		_low[x.run_low] = true
 		_tell("(%s is running out of ammunition)" % x.run_low)
 		return
+	if x.has("ruin"):
+		_falls_down(x.ruin, _middle(x.ruin))
+		return
 	if x.has("shoot_at"):
 		_shot[x.shoot_at] = t + _seconds(x.get("for", "0:00")) + UNDER_FIRE
 		_tell("(%s is being shot at)" % x.shoot_at)
@@ -484,6 +493,18 @@ func _make_happen(x: Dictionary) -> void:
 			for p in s.groups[n].get("people", []):
 				dead[p] = true
 		_tell("(%s: %s)" % [n, "nobody is left" if leave == 0 else "%d left" % leave])
+
+
+func _falls_down(place: String, middle: Variant, what := {}) -> void:
+	if middle != null:
+		_down.append([middle, float(s.get("places", {}).get(place, {}).get("radius", 30))])
+	_tell("(the buildings %s come down)" % ("at " + place if place != "" else "there"), what)
+
+
+## Whether the buildings in a place are down. It knows no buildings, so there is one in the middle of every place.
+func ruined(place: String) -> bool:
+	var middle = _middle(place)
+	return middle != null and _down.any(func(x: Array) -> bool: return _apart(x[0], middle) <= x[1])
 
 
 func _falls(who: String, how: Dictionary, text: String) -> void:
@@ -615,6 +636,9 @@ func _ordered(message: Dictionary, travel: float) -> void:
 				wounded.erase(p)
 				if groups.has(_group_of(p)):
 					groups[_group_of(p)].men += 1
+		"collapse":
+			_falls_down(message.get("place", ""), message.get("at", _middle(message.place) if message.has("place") else null),
+				{"does": {"collapse": message.get("place", message.get("at"))}})
 		"surrender":
 			if not _gives_up(message.who):
 				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" can't do that now." % message.who})

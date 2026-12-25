@@ -43,6 +43,7 @@ const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicl
 ## Words that need watch.gd or people.gd. Without them an update of the game doesn't matter.
 const WATCH_WORDS := ["notices", "shot_at", "captured", "warn", "seen_by"]
 const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
+const BUILDING_WORDS := ["ruined", "collapse"]
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
@@ -52,6 +53,7 @@ var war
 var maps                         # maps.gd: new maps, what a map looks like, and loading one
 var land                         # land.gd: what the scenario changes on its map
 var supplies                      # supplies.gd: ammunition, and helping up the wounded
+var buildings                    # buildings.gd: whether they stand, and bringing them down
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
@@ -120,10 +122,11 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var watch_script = load_part.call("game/watch.gd")
 	var people_script = load_part.call("game/people.gd")
 	var supplies_script = load_part.call("game/supplies.gd")
+	var buildings_script = load_part.call("game/buildings.gd")
 	var reins_script = load_part.call("game/reins.gd")
 	var saves_script = load_part.call("format/saves.gd")
 	var keys_script = load_part.call("game/aside.gd")
-	if not [keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, saves_script].all(func(x): return x is GDScript):
+	if not [keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, buildings_script, saves_script].all(func(x): return x is GDScript):
 		return false
 	_keys = keys_script.new()
 	saves = saves_script.new()
@@ -141,6 +144,11 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	supplies = supplies_script.new()
 	supplies.setup(field)
 	noticing.is_low = func(men): return supplies.works and supplies.is_low(men)
+	buildings = buildings_script.new()
+	buildings.setup(field)
+	noticing.ruined = func(place: String) -> Variant:
+		var spot := _area(place)
+		return null if not buildings.works else not spot.is_empty() and buildings.ruined(spot[0], spot[1])
 	people = people_script.new()
 	people.setup(field)
 	people.told = told.emit
@@ -292,7 +300,7 @@ func _check(from_menu := true) -> bool:
 			_problem("This scenario changes its map, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed.")
 			return false
 	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"],
-			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"]]:
+			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"], [buildings, BUILDING_WORDS, "brings buildings down or asks about them"]]:
 		lost = part[0].missing()
 		part[0].works = lost.is_empty()
 		if not lost.is_empty():
@@ -912,7 +920,7 @@ func live_source() -> Array:
 
 ## Why this version of the game can't do what stands in these entries or steps, in words for the player, or "".
 func live_lacks(data) -> String:
-	for part in [[noticing, WATCH_WORDS, "what units notice"], [people, PEOPLE_WORDS, "anything about people with a name"], [supplies, SUPPLY_WORDS, "anything about ammunition or help up the wounded"]]:
+	for part in [[noticing, WATCH_WORDS, "what units notice"], [people, PEOPLE_WORDS, "anything about people with a name"], [supplies, SUPPLY_WORDS, "anything about ammunition or help up the wounded"], [buildings, BUILDING_WORDS, "buildings that come down"]]:
 		if not part[0].works and _has_word(data, part[1]):
 			return "This version of Defilade has changed, and The Scenario Box can't handle %s in it yet." % part[2]
 	return ""
@@ -1593,6 +1601,14 @@ func _carry_out(message: Dictionary) -> void:
 			else:
 				field.smoke(aim[0], aim[1])
 				_shells.append({"id": id, "until": _clock + float(message.get("seconds", 0.0))})
+		"collapse":
+			var spot := _aim(message)
+			if spot.is_empty():
+				_failed(id, "unknown", "\"%s\" isn't anywhere yet." % message.get("place", ""))
+			elif buildings.works and buildings.bring_down(spot[0], spot[1]) > 0:
+				_done(id)
+			else:
+				_failed(id, "unknown", "No building stands at \"%s\"." % message.get("place", "that point"))
 		"warn":
 			# Only what those who tell it know themselves.
 			var known: Array = noticing.known_to(str(message.get("from", "")), str(message.get("about", ""))) if noticing.works else []

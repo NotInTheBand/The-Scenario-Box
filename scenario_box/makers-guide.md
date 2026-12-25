@@ -81,6 +81,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it. "Half" and "A few" leave the others standing, as after a battle, and "With craters" adds the shell holes around them. Craters can be strewn over a field, too. "With roads" lays a road along the houses and leads it to the nearest one, so that a new village can be reached.
 - "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
 - Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
+- To change all things of one kind, choose one and press Ctrl+Shift+A, or right click it: every tree or every wreck is chosen then, and the panel on the right changes all of them at once. Ctrl+L puts what is chosen on a straight line with even gaps.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard, but also land: a ridge with a pass, a valley, a pond with a marsh, farmland and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Hills, fields, roads and trees change at once. While the row Hills is chosen, height lines lie on the slopes, one for every 2 metres. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
 - Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
@@ -169,6 +170,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 - Its steps run one after the other. A talk and a wait hold up the next step.
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
+- A trigger can bring buildings down, and ask whether they are down: "destroy the depot" is a small area around the depot and "Buildings are down". One shell often leaves a house standing, so give the player explosives, tanks or artillery for it.
 - Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
 - A long mission can have stages. A trigger that belongs to one listens only during it, and the step "Next stage" leads on.
 

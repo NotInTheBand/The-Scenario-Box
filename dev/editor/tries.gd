@@ -11,8 +11,8 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half" and "own_missions" are all of
-## them together, which is what dev/check.py does.
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half" and
+## "own_missions" are all of them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
 	if part == "second_half":
@@ -157,7 +157,9 @@ func points(id: String) -> Array:
 	return edits.entry(id).get("points", edits.entry(id).get("outline", []))
 
 
+## The list may have been filled anew a moment ago, and its rows have no place before the next frames.
 func layer(which: String) -> void:
+	await t._wait(0.05)
 	await t.click(w._layer_rows[which].get_global_rect().position + Vector2(40, 14))
 	await t._wait(0.05)
 

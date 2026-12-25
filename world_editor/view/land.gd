@@ -104,6 +104,15 @@ func _take_houses(all: Variant) -> void:
 	scenery.without(spots)
 
 
+## As in game/land.gd. Here building anew costs nothing.
+func carry(id: String, entry: Variant) -> String:
+	if not id.begins_with("buildings.") or not entry is Dictionary or not _parts.has(id):
+		return ""
+	_take(id)
+	_put(id, entry)
+	return "moved"
+
+
 func give_back() -> void:
 	if is_instance_valid(scenery):
 		scenery.queue_free()

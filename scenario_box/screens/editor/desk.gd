@@ -197,6 +197,17 @@ func chosen_houses() -> Array:
 	return chosen.filter(houses.is_one).map(func(id: String) -> Array: return [id, houses.ROW, entry(id)]) if work == "map" else []
 
 
+## All of the land as in `things`, also what is hidden.
+func land() -> Array:
+	var out := []
+	for which in ORDER:
+		for id in ids(which) if is_land(which) else []:
+			var found = entry(id)
+			if found is Dictionary and not map_data.points_of(which, found).is_empty():
+				out.append([id, which, found])
+	return out
+
+
 ## Call this after every change, before anything is drawn.
 func forget() -> void:
 	_things_known = false
@@ -368,8 +379,7 @@ func choose_also(id: String) -> void:
 func choose_in(area: Rect2, before: Array) -> void:
 	var now := before.duplicate()
 	for thing in things():
-		var land := is_land(thing[1])
-		if is_locked(thing[0]) or (mission.part_of(thing[0]) != "") != (work == "mission") or land != is_land(layer) or (land and thing[1] != layer):
+		if is_locked(thing[0]) or (mission.part_of(thing[0]) != "") != (work == "mission") or not is_framed(thing[1]):
 			continue
 		if not thing[0] in now and area.encloses(map_data.bounds_of(thing[1], thing[2])):
 			now.append(thing[0])
@@ -384,6 +394,11 @@ func choose_in(area: Rect2, before: Array) -> void:
 ## frame drawn around trenches in a village would take the village, too.
 func has_houses_in_hand() -> bool:
 	return work == "map" and layer in ["buildings", "changes"] and not hidden.has("buildings") and not locked.has("buildings")
+
+
+## Of the land, a frame only takes what is of the layer in hand. Otherwise every frame would find a wood.
+func is_framed(which: String) -> bool:
+	return which == layer or not is_land(which) and not is_land(layer)
 
 
 func choose_all() -> void:

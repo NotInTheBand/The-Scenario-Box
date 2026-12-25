@@ -46,6 +46,7 @@ func stop() -> bool:
 	placing = {}
 	_new = ""
 	_free_hand = false
+	_let_go()
 	view.refresh_over()
 	return had
 
@@ -151,6 +152,9 @@ func _press(event: InputEventMouseButton) -> void:
 	elif event.double_click:
 		desk.choose([id])
 	_grabbed = id
+	if view.has_method("grab"):
+		view.grab(id, event.position)
+		_from_map = view.to_map(event.position)
 	_offset = desk.hold_of(id) - _from_map
 	doing = "press"
 
@@ -198,10 +202,24 @@ func finish_draft() -> void:
 	view.refresh_over()
 
 
-## What the pointer is on. In the walk view a group's sign hangs above its place and counts first.
+## The house of the map itself under the pointer, or {}.
+func house_under(at: Vector2) -> Dictionary:
+	return view.house_at(at) if view.has_method("house_at") else desk.house_at(view.to_map(at))
+
+
+## What the pointer is on. In the walk view a group's sign hangs above its place and a building stands up. Those count first.
 func thing_under(at: Vector2) -> String:
 	var found: String = view.sign_at(at) if view.has_method("sign_at") else ""
-	return found if found != "" and not desk.is_locked(found) else desk.thing_at(view.to_map(at), NEAR / view.zoom)
+	if found != "" and not desk.is_locked(found):
+		return found
+	# A house of the map is hit by its walls and roof, too. What lies on the ground in front of it counts first.
+	var there: String = desk.thing_at(view.to_map(at), NEAR / view.zoom)
+	if (there == "" or desk.is_land(desk.layer_of(there))) and view.has_method("house_at") and desk.work == "map":
+		var house := house_under(at)
+		var id: String = desk.houses.at(desk.map_data.point(house.at)) if not house.is_empty() else ""
+		if id != "" and not desk.is_locked(id):
+			return id
+	return there
 
 
 func undo_draft() -> void:
@@ -301,7 +319,10 @@ func _release(event: InputEventMouseButton) -> void:
 			if _from.distance_to(event.position) > HAND_HELD:
 				if view.has_method("inside"):
 					var there: Array = view.inside(Rect2(_from, event.position - _from).abs())
-					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id)))
+					if desk.has_houses_in_hand():
+						var frame := Rect2(_from, event.position - _from).abs()
+						there.append_array(desk.houses.ids().filter(func(id: String) -> bool: return frame.has_point(view.to_screen(desk.map_data.point(desk.entry(id).at)))))
+					desk.choose(_band_before + there.filter(func(id: String) -> bool: return not id in _band_before and not desk.is_locked(id) and desk.is_framed(desk.layer_of(id))))
 				else:
 					desk.choose_in(area, _band_before)
 		"frame":
@@ -316,7 +337,8 @@ func _release(event: InputEventMouseButton) -> void:
 			elif pulled:
 				desk.change_houses_in(Rect2(_from_map, Vector2.ZERO).expand(to))
 			else:
-				desk.change_house_at(_from_map)
+				var house := house_under(_from)
+				desk.change_house_at(desk.map_data.point(house.at) if not house.is_empty() else _from_map)
 		"move", "point", "turn":
 			desk.edits.finish()
 		"press":
@@ -337,6 +359,12 @@ func _release(event: InputEventMouseButton) -> void:
 				return
 	if doing != "":
 		doing = ""
+	_let_go()
+
+
+func _let_go() -> void:
+	if view.has_method("let_go"):
+		view.let_go()
 
 
 func _right(event: InputEventMouseButton) -> void:
@@ -595,10 +623,15 @@ func _draw_next(on: Control) -> void:
 			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)
 		_:
 			if desk.tool.layer == "changes":
-				var house: Dictionary = desk.house_at(view.to_map(pointer))
-				if not house.is_empty():
+				var house := house_under(pointer)
+				if view.has_method("house_at") and not house.is_empty():
+					view.draw_thing(on, "buildings", house, "chosen")
+				elif not house.is_empty():
 					on.draw_rect(view.area_on_screen(desk.map_data.footprint(house)).grow(3.0), symbols.CHOSEN, false, 2.0)
 				return
 			var entry: Dictionary = desk.entry_with_tool(PackedVector2Array([at]))
 			if not entry.is_empty():
-				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost")
+				var why: String = view.why_not(desk.tool.layer, entry) if view.has_method("why_not") else ""
+				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost" if why == "" else "bad")
+				if why != "":
+					view.write(on, view.to_screen(at) + Vector2(0, 26), look.again(why))

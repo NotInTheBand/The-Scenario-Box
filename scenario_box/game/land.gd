@@ -779,6 +779,37 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 		b.left = _floors_of(b.house.block)
 
 
+## A building that is only being moved or turned: its picture goes along at once, and `change` builds it there once the hand rests.
+## Gives "moved", "home" if it is back where it was built, or "" if it has to be built to be seen.
+func carry(id: String, entry: Variant) -> String:
+	var b: Dictionary = _built.get(id, {})
+	if not entry is Dictionary or not id.begins_with("buildings.") or b.get("state") != "there" or not b.has("nodes"):
+		return ""
+	var was: Dictionary = b.entry.duplicate()
+	was.merge({"at": entry.get("at"), "facing": entry.get("facing", 0)}, true)
+	var now: Dictionary = entry.duplicate()
+	now.merge({"facing": 0})
+	if was != now or not map_data.is_point(entry.get("at")):
+		return ""
+	if not b.has("stood"):
+		b.stood = {}
+		for n in b.nodes:
+			if is_instance_valid(n) and n is Node3D:
+				b.stood[n] = n.global_transform
+	var home := _where(b.entry)
+	var to := _where(entry)
+	for n in b.stood:
+		if is_instance_valid(n):
+			n.global_transform = to * home.affine_inverse() * b.stood[n]
+			n.reset_physics_interpolation()
+	return "home" if to.is_equal_approx(home) else "moved"
+
+
+func _where(entry: Dictionary) -> Transform3D:
+	var at := _at(entry)
+	return Transform3D(Basis(Vector3.UP, -deg_to_rad(map_data.facing_of(entry))), Vector3(at.x, ground_at(at), at.y))
+
+
 # A map has about 20,000 nodes. Looking each of them up in a list took two seconds for every house (real game, December 2026).
 static func _all_in(arena: Node) -> Dictionary:
 	var out := {}

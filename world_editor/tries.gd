@@ -223,6 +223,7 @@ func _view() -> void:
 	await picture("9-by-hand")
 	edits.undo()
 	w.set_work("map")
+	await _works_by_hand(eye)
 	main.editor.said.emit({"m": "back"})
 	ok("and back to the map", await until(func() -> bool: return w.mode == "map" and not main.walk.is_open()))
 	ok("with nothing left behind", not is_instance_valid(land.scenery))
@@ -231,6 +232,33 @@ func _view() -> void:
 	await until(func() -> bool: return w.is_saved())
 	var at: String = main.home.folder.path_join("mine/commander_riker/scenarios")
 	ok("saving puts it into the game's list", DirAccess.dir_exists_absolute(at) and not DirAccess.get_files_at(at).is_empty())
+
+
+# What stands on the land, with the same hand: a house is pulled by its wall, and a trench drawn.
+func _works_by_hand(eye: Camera3D) -> void:
+	var edits: RefCounted = main.editor.edits()
+	var steps: int = edits._done.size()
+	var at := Vector2(-250, 60)
+	var barn: String = edits.add("buildings", {"kind": "barn", "at": [at.x, at.y], "size": [12, 7.5], "facing": 0})
+	var trench: String = edits.add("works", {"kind": "trench", "points": [[at.x - 30, at.y + 20], [at.x, at.y + 26], [at.x + 25, at.y + 18]], "side": "west"})
+	eye.look(at + Vector2(0, 8), 20, 60.0, -28.0)
+	await wait(0.6)
+	var wall: Vector2 = eye.unproject_position(Vector3(at.x, 3.5, at.y + 3.7))
+	main.get_viewport().warp_mouse(wall)
+	w.desk.choose([barn])
+	await wait(0.3)
+	await picture("9-house")
+	await pull(wall, wall + Vector2(90, 0))
+	ok("a house is moved by its wall: %s" % [edits.entry(barn).at], edits.entry(barn).at != [at.x, at.y] and w.desk.chosen == [barn])
+	w.desk.choose([trench])
+	await wait(0.2)
+	await picture("9-trench")
+	w.desk.take_tool("buildings", "church")
+	await wait(0.3)
+	await picture("9-placing")
+	w.desk.take_tool("", "")
+	while edits._done.size() > steps:
+		edits.undo()
 
 
 func _new_land() -> void:

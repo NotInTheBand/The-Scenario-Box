@@ -1,16 +1,12 @@
 extends MeshInstance3D
-## Draws the outlines, points and handles of the walk view into the map. Lines are flat bands that face the
+## Draws lines, points and rings into the map, for Gods Eye View. Lines are flat bands that face the
 ## camera and stay equally thick, however far away they are. Knows nothing of the game.
 
 const LIFT := 0.12               # metres above the ground
 const LONG := 8.0                # a longer piece of a line is bent over hills in steps of this
-const HANDLE := 13.0             # how close to a handle the mouse has to be, in pixels
-const CLEAR := 45.0              # pixels between a thing and its handle for turning, so that both can be grabbed from afar
-const OUT := 3.0                 # how far outside a thing its handle for turning is
 
 var camera: Camera3D
 var ground: Callable             # Vector2 -> height
-var map_data
 
 var _mesh := ArrayMesh.new()
 var _kept := MeshInstance3D.new()       # what `keep` drew, which stays until it is drawn anew
@@ -177,18 +173,6 @@ func arrow(points: PackedVector2Array, colour: Color, thick := 2.5) -> void:
 	line([points[-1] - way.rotated(0.5) * long, points[-1], points[-1] - way.rotated(-0.5) * long], colour, thick)
 
 
-## A box standing on the ground.
-func box(r: Rect2, height: float, colour: Color) -> void:
-	var points := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-	line(points, colour, 3.0, true)
-	var top := on_ground(r.get_center()).y + height
-	for i in 4:
-		var a := points[i - 1]
-		var b := points[i]
-		_band(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), colour, 1.5)
-		_band(on_ground(b), Vector3(b.x, top, b.y), colour, 1.5)
-
-
 ## A square knob, `size` pixels wide.
 func knob(p: Vector2, size: float, colour: Color) -> void:
 	var at := on_ground(p)
@@ -226,68 +210,3 @@ func _look_at_camera() -> void:
 	_from = camera.global_position
 	_ahead = -camera.global_basis.z
 	_share = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) / maxf(camera.get_viewport().get_visible_rect().size.y, 1.0)
-
-
-# --- Things of a scenario ----------------------------------------------------------------------
-
-func thing(layer: String, entry: Dictionary, colour: Color, height := 0.0) -> void:
-	var points: PackedVector2Array = map_data.points_of(layer, entry)
-	if points.is_empty():
-		return
-	match map_data.shape_of(layer, entry):
-		"line":
-			line(points, colour, 3.0)
-		"box":
-			box(map_data.footprint(entry), height, colour)
-		"area":
-			line(points, colour, 3.0, true)
-		_:
-			ring(points[0], maxf(map_data.width_of(layer, entry) * 0.5, 1.0), colour, 3.0)
-	if faces(layer, entry):
-		var from: Vector2 = map_data.middle_of(layer, entry)
-		var way: Vector2 = map_data.direction(map_data.facing_of(entry))
-		var tip := turn_handle(layer, entry)
-		line([from, tip], colour, 2.0)
-		line([tip - way.rotated(0.5) * 1.6, tip, tip - way.rotated(-0.5) * 1.6], colour, 2.0)
-
-
-func faces(layer: String, entry: Dictionary) -> bool:
-	return map_data.fields_of(layer, entry).has("facing")
-
-
-func turn_handle(layer: String, entry: Dictionary) -> Vector2:
-	var way: Vector2 = map_data.direction(map_data.facing_of(entry))
-	var reach: float = map_data.width_of(layer, entry) * 0.5
-	if layer == "buildings":
-		reach = map_data.size_of(entry).y * 0.5
-	var middle: Vector2 = map_data.middle_of(layer, entry)
-	return middle + way * maxf(reach + OUT, pixel(on_ground(middle)) * CLEAR)
-
-
-## What can be grabbed on one thing: {"what": "point" | "new" | "turn", "i", "at"}. "new" makes a point there.
-func handles(layer: String, entry: Dictionary) -> Array:
-	var out := []
-	if map_data.shape_of(layer, entry) == "line":
-		var points: PackedVector2Array = map_data.points_of(layer, entry)
-		for i in points.size():
-			out.append({"what": "point", "i": i, "at": points[i]})
-		for i in range(1, points.size()):
-			out.append({"what": "new", "i": i, "at": (points[i - 1] + points[i]) * 0.5})
-	if faces(layer, entry):
-		out.append({"what": "turn", "i": 0, "at": turn_handle(layer, entry)})
-	return out
-
-
-## The handle under the mouse, or {}. Earlier ones in the list win.
-func handle_at(list: Array, mouse: Vector2) -> Dictionary:
-	var best := HANDLE
-	var found := {}
-	for h in list:
-		var at := on_ground(h.at)
-		if camera.is_position_behind(at):
-			continue
-		var d := camera.unproject_position(at).distance_to(mouse)
-		if d < best - (0.0 if found.is_empty() else 0.5):
-			best = d
-			found = h
-	return found

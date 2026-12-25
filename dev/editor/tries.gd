@@ -1843,6 +1843,7 @@ func _assistant() -> void:
 	got = await ask("change", {"what": "A note", "do": [{"put": "about", "as": "A hunt for one man."}]})
 	ok("and goes on afterwards", got.ok and edits.scenario.about == "A hunt for one man.")
 
+	await _many_by_asking()
 	await _bad_asks()
 	var listed: Array = JSON.parse_string(FileAccess.get_file_as_string(t.box.path_join("assistant/tools.json"))).tools.map(func(one: Dictionary) -> String: return one.name)
 	var known := true
@@ -1987,6 +1988,31 @@ func _letterbox_troubles() -> void:
 	w.link.turn_off()
 
 
+func _many_by_asking() -> void:
+	var spot := Vector2.INF
+	for x in range(-400, 400, 50):
+		for z in range(-400, 400, 50):
+			desk._know_ground()
+			if spot == Vector2.INF and range(9).all(func(i: int) -> bool: return desk.street.check.has_room(Rect2(x + i % 3 * 50 - 10, z + i / 3 * 50 - 10, 20, 20))):
+				spot = Vector2(x, z)
+	var area := [[spot.x, spot.y], [spot.x + 110, spot.y + 100]]
+	var before: String = JSON.stringify(edits.scenario)
+	var got := await ask("change", {"what": "A hamlet", "do": [{"build": "mixed", "in": area, "roads": true}, {"build": "tree", "along": [[spot.x, spot.y - 6], [spot.x + 100, spot.y - 6]]}]})
+	var houses: Array = edits.ids("buildings")
+	ok("Claude lays a village with its roads: %d houses, %s" % [houses.size(), got.text.left(300)], got.ok and houses.size() > 8 and desk.is_drawn("country.roads") and edits.ids("props").size() > 8)
+	await t._wait(1.0)
+	got = await ask("change", {"what": "Shelled", "do": [{"ruin": area, "share": 50}, {"build": "crater", "in": area, "gap": "wide"}]})
+	var down: int = houses.filter(func(id: String) -> bool: return edits.entry(id).get("damage") == 100).size()
+	ok("and lets half of it be shelled: %d of %d" % [down, houses.size()], got.ok and absi(down * 2 - houses.size()) < 5 and edits.ids("craters").size() > 5)
+	var h: Dictionary = desk.survey.houses[0]
+	got = await ask("change", {"what": "One less", "do": [{"clear": [[h.at[0] - 25, h.at[1] - 25], [h.at[0] + 25, h.at[1] + 25]]}]})
+	ok("and takes houses of the map away: %s" % got.text.left(200), got.ok and edits.ids("changes").size() > 0 and edits.ids("changes").all(func(id: String) -> bool: return edits.entry(id).get("gone") == true))
+	for i in 3:
+		edits.undo()
+	ok("each is one step", JSON.stringify(edits.scenario) == before)
+	await t._wait(1.0)
+
+
 func _bad_asks() -> void:
 	var before: String = JSON.stringify(edits.scenario)
 	var good := true
@@ -2002,7 +2028,10 @@ func _bad_asks() -> void:
 			{"what": "x", "do": [{"put": "places.a", "as": {"at": "here"}}]}, {"what": "x", "do": [{"put": "groups.a", "as": {"side": [], "units": {}, "at": 4}}]},
 			{"what": "x", "do": [{"put": "works.a", "as": {"kind": [], "points": 3}}]}, {"what": "x", "do": [{"put": "country.woods.a", "as": {"outline": [[0, 0]]}}]},
 			{"what": "x", "do": [{"put": "stages", "as": {"a": 1}}]}, {"what": "x", "do": [{"script": 4}]}, {"what": "x", "do": [{"script": ""}]}, {"what": "x", "do": [{"script": "os.exit()"}]}, {"what": "x", "do": [{"script": "x = 1", "drop": "events.alarm"}]}, {"what": "x", "do": [{"put": "events.a", "as": {"when": 3, "do": 4}}]},
-			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]}]:
+			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]},
+			{"what": "x", "do": [{"build": 3, "in": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "house"}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [0, 0]]}]}, {"what": "x", "do": [{"build": "house", "along": [[0, 0]]}]},
+			{"what": "x", "do": [{"build": "trench", "along": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "tree", "in": [[0, 0], [9, 9]], "roads": true}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [90, 90]], "gap": {}}]},
+			{"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
 		var got := await ask("change", with)
 		if got.get("ok") != false:
 			print("        let through: ", JSON.stringify(with))

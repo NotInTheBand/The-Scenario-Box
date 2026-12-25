@@ -633,11 +633,16 @@ func plan_roads(line: PackedVector2Array) -> Array:
 	if not _planned_roads.is_empty() and _planned_roads[0] == ask:
 		return _planned_roads[1]
 	var roads: Array = street.ways(line) if many.way == "street" else street.ways_inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), many.merged({"kind": tool.kind}))
-	roads = street.joined(roads, plan(line), func(p: Vector2) -> Variant:
-		var near: Dictionary = map_data.snap(p, edits.scenario, survey, {"to": ["road"], "room": 120.0})
-		return near.at if near.to == "road" else null)
+	roads = led_on(roads, plan(line))
 	_planned_roads = [ask, roads]
 	return roads
+
+
+## These new roads, joined to one that is there already.
+func led_on(roads: Array, beside: Array) -> Array:
+	return street.joined(roads, beside, func(p: Vector2) -> Variant:
+		var near: Dictionary = map_data.snap(p, edits.scenario, survey, {"to": ["road"], "room": 120.0})
+		return near.at if near.to == "road" else null)
 
 
 ## All of them, as one step.
@@ -674,28 +679,38 @@ func add_many(line: PackedVector2Array) -> void:
 
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.
 func change_houses_in(area: Rect2) -> void:
-	var of_map: Array = houses.inside(area)
-	var own_ones: Array = edits.ids("buildings").filter(func(id: String) -> bool: return area.encloses(map_data.footprint(entry(id))) and not is_locked(id))
-	if of_map.is_empty() and own_ones.is_empty():
+	var some := houses_in(area, {"half": 0.5, "few": 0.2}.get(to_share, 1.0))
+	if some.is_empty():
 		tell(say("hint.no_house"))
 		return
-	if to_share != "all":
-		# Of those that still stand. A second frame over the same ones takes some more.
-		var some := of_map.map(func(id: String) -> Array: return [id, true]) + own_ones.filter(func(id: String) -> bool: return entry(id).get("damage", 0) == 0).map(func(id: String) -> Array: return [id, false])
+	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": some.size()}))
+	var made := change_these(some, to_house == "gone")
+	edits.finish()
+	if made.size() == some.size():
+		tell(say("hint.houses_gone" if to_house == "gone" else "hint.houses_ruined", {"count": some.size()}))
+
+
+## The houses that stand whole in an area, the map's and the maker's, or only some of them. A second call over the same ones
+## takes some of the rest.
+func houses_in(area: Rect2, share := 1.0) -> Array:
+	var some: Array = houses.inside(area)
+	some += edits.ids("buildings").filter(func(id: String) -> bool: return area.encloses(map_data.footprint(entry(id))) and not is_locked(id) and (share >= 1.0 or entry(id).get("damage", 0) == 0))
+	if share < 1.0:
 		some.shuffle()
-		some = some.slice(0, maxi(1, roundi(some.size() * (0.5 if to_share == "half" else 0.2))))
-		of_map = some.filter(func(x: Array) -> bool: return x[1]).map(func(x: Array) -> String: return x[0])
-		own_ones = some.filter(func(x: Array) -> bool: return not x[1]).map(func(x: Array) -> String: return x[0])
-	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": of_map.size() + own_ones.size()}))
-	var made := _change_houses(of_map, {"gone": true} if to_house == "gone" else {"damage": 100})
-	if to_house == "gone":
+		some = some.slice(0, maxi(1, roundi(some.size() * share)))
+	return some
+
+
+## Gives the ids of what was written down for them.
+func change_these(some: Array, gone: bool) -> Array:
+	var made := _change_houses(some.filter(houses.is_one), {"gone": true} if gone else {"damage": 100})
+	var own_ones := some.filter(func(id: String) -> bool: return not houses.is_one(id))
+	if gone:
 		edits.remove(own_ones)
 	else:
 		for id in own_ones:
 			edits.change(id, {"damage": 100})
-	edits.finish()
-	if made.size() == of_map.size():
-		tell(say("hint.houses_gone" if to_house == "gone" else "hint.houses_ruined", {"count": of_map.size() + own_ones.size()}))
+	return made + own_ones
 
 
 ## Says so and gives false when a layer can't hold that much more.

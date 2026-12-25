@@ -582,6 +582,8 @@
   "map.one.put_back": "Zurückholen",
   "map.one.ruin": "Zerstört",
   "map.one.dice": "Anderes Aussehen",
+  "map.one.lead_around": "Straßen außen herumführen",
+  "map.one.lead_around_tip": "Straßen, die ins Wasser führen, folgen stattdessen dem Ufer. Straßen, die sich darin trafen, treffen sich am Ufer.",
   "map.one.dice_tip": "Dasselbe Gebäude mit anderen Wänden, Dach und Fenstern",
   "map.one.mixed": "gemischt",
   "map.kind.works": "Stellung",

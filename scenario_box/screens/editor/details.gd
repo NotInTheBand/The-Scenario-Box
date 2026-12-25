@@ -162,6 +162,9 @@ func _one(id: String) -> void:
 		_all.add_child(look.gap(2))
 		_fields([id])
 		_place(id, layer, entry)
+		if layer == "country.lakes" and not desk.roads_around(id).is_empty():
+			_all.add_child(look.gap(2))
+			_all.add_child(parts.button(desk.say("one.lead_around"), desk.lead_around.bind(id), "", desk.say("one.lead_around_tip")))
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	if not from_code:

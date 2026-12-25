@@ -978,7 +978,7 @@ func _lakes() -> void:
 					wet = [close[1].x, close[1].y]
 					break
 		if wet != null:
-			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, or draw the roads around it." % what, "", wet)
+			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, or lead the roads around it." % what, "", wet)
 		for list in [["towns", "town", TOWN_TO_WATER], ["starts", "starting place", START_TO_WATER], ["plateaus", "plateau", HILL_TO_WATER]]:
 			for m in _all_of(list[0]):
 				var other: Dictionary = _land[list[0]][m]

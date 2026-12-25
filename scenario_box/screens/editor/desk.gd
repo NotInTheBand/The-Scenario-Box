@@ -29,6 +29,7 @@ var pieces: RefCounted
 var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
+var detour: RefCounted           # edit/detour.gd: roads around a lake
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false}
@@ -850,6 +851,32 @@ func roll_hills() -> void:
 		_rolled[id] = entry(id).duplicate(true)
 	edits.finish()
 	tell(say("hint.rolled", {"count": _rolled.size()}))
+
+
+## The roads that run into this lake, and how they would lead around it: road -> points.
+func roads_around(id: String) -> Dictionary:
+	var lake: Variant = entry(id)
+	if is_locked("country.roads") or not lake is Dictionary:
+		return {}
+	var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
+	var land: Dictionary = map_data.land(map, survey)
+	return detour.around(lake, land.roads, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
+
+
+func lead_around(id: String) -> void:
+	edits.begin(say("do.lead_around"))
+	if own("country.roads"):
+		var ways := roads_around(id)
+		for n in ways:
+			var road := "country.roads." + str(n)
+			if is_locked(road):
+				continue
+			if ways[n].size() < 2:
+				edits.remove([road])
+			else:
+				edits.change(road, {"points": Array(ways[n]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+		tell(say("hint.led_around", {"count": ways.size()}))
+	edits.finish()
 
 
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.

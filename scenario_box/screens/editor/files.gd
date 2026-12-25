@@ -51,6 +51,28 @@ func own() -> Array:
 	return out
 
 
+## Takes a pack of the maker's own out of their list. It isn't deleted: the folder moves to `removed`, beside `mine`. Gives where it
+## lies now, or "" with `why`.
+func put_aside(of: String) -> String:
+	why = ""
+	# Only a folder that lies straight in `mine`, never `mine` itself.
+	if of.get_base_dir() != mine or of.get_file() in ["", ".", ".."] or of == folder:
+		why = "open" if of == folder else "folder"
+		return ""
+	var to := mine.get_base_dir().path_join("removed")
+	DirAccess.make_dir_recursive_absolute(to)
+	to = to.path_join("%s_%d" % [of.get_file(), Time.get_unix_time_from_system()])
+	if DirAccess.dir_exists_absolute(to) or DirAccess.rename_absolute(of, to) != OK:
+		why = "move"
+		return ""
+	return to
+
+
+## Back into the list. False if something else has its name by now.
+func take_back(from: String, of: String) -> bool:
+	return of.begins_with(mine + "/") and not DirAccess.dir_exists_absolute(of) and DirAccess.rename_absolute(from, of) == OK
+
+
 func in_folders(folders: Array) -> Array:
 	var out := []
 	for one in folders:
@@ -128,6 +150,10 @@ func _become_new(kept_as := "") -> void:
 	_new_kept = kept_as
 	while _new_kept == "" or kept_as == "" and FileAccess.file_exists(_new_kept):
 		_new_kept = kept.path_join("new_%d_%04d.json" % [Time.get_unix_time_from_system(), randi() % 10000])
+
+
+func let_go() -> void:
+	_become_new()
 
 
 func is_mine() -> bool:

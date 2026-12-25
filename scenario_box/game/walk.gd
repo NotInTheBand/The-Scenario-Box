@@ -43,6 +43,8 @@ var _carried := {}               # ids of buildings that were only moved: shown 
 var _rest := 0.0
 var _building := false
 
+var _on_foot := false             # what the window was told last
+var _theirs := Vector3.ZERO      # how the game's own camera stood
 var _look := {}                  # what the right button holds
 var _mouse := Vector2.ZERO
 
@@ -67,6 +69,15 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new(), props_script.new())
+	var surface_script = load_part.call("game/surface.gd")
+	var country_script = load_part.call("game/country.gd")
+	if "surface" in land and surface_script is GDScript and country_script is GDScript:          # the World Editor's land has none
+		land.surface = surface_script.new()
+		land.surface.field = _field
+		land.surface.map_data = map_data
+		land.surface.height = land.ground_at
+		land.surface.country = country_script.new()
+		land.surface.country.setup(_field.script)
 	return true
 
 
@@ -105,6 +116,19 @@ func hear(message: Dictionary) -> void:
 					_eye.go(map_data.point(message.at))
 				else:
 					_eye.look(map_data.point(message.at))
+		"lens":
+			if is_ == Is.OPEN:
+				if _theirs.x < deg_to_rad(-15.0):
+					_eye.like_the_game(message.get("game") == true, _theirs.y, _theirs.x)
+				else:
+					_eye.like_the_game(message.get("game") == true)
+		"foot":
+			if is_ == Is.OPEN:
+				var at: Vector2 = map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim()
+				if message.get("into") == true and land.has_method("into_trench"):
+					at = land.into_trench(at)
+				var facing = message.get("facing")
+				_eye.on_foot(message.get("on") == true, at, float(facing) if facing is float or facing is int else NAN)
 		"show":
 			if message.get("ids") is Array:
 				_changed(message.ids)
@@ -185,9 +209,12 @@ static func _sides(scenario: Dictionary) -> Dictionary:
 
 func _open_eyes(message: Dictionary) -> void:
 	var g: Node = _field.game()
+	_theirs = g.camera.global_rotation
 	_eye = _eye_script.new()
 	_eye.half = g.arena.half
 	_eye.ground = land.ground_at
+	if land.has_method("floor_at"):          # the World Editor has no trenches to climb into
+		_eye.floor_ = land.floor_at
 	add_child(_eye)
 	if _troops_script != null and _ghosts_script != null:
 		_troops = _troops_script.new()
@@ -215,7 +242,7 @@ func _leave() -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_let_go_of_camera()
-	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance()), "tilt": _eye.leans()}
+	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance() * _eye.lens()), "tilt": _eye.leans()}
 	_put_back()
 	_field.leave()
 	await _wait_for_menu()
@@ -284,6 +311,8 @@ func _put_back() -> void:
 	_troops = null
 	_aside.end()
 	land.see_as_before()
+	if land.get("surface") != null:
+		land.surface.let_go()
 	land.give_back()
 
 
@@ -307,9 +336,14 @@ func _process(seconds: float) -> void:
 		return _gone()
 	if not _types():
 		_eye.hold_keys(seconds)
+	if _eye.is_on_foot() != _on_foot:
+		_on_foot = _eye.is_on_foot()
+		told.emit({"m": "foot", "on": _on_foot})
 	var aim: Vector2 = _eye.aim()
-	land.follow(aim, clampf(_eye.position.distance_to(Vector3(aim.x, land.ground_at(aim), aim.y)), 20.0, 120.0))
+	land.follow(aim, clampf(_eye.position.distance_to(Vector3(aim.x, land.ground_at(aim), aim.y)) * _eye.lens(), 20.0, 120.0))
 	land.see_from(_eye.global_position, 2.0 * tan(deg_to_rad(_eye.fov * 0.5)), -rad_to_deg(_eye.global_rotation.x))
+	if land.get("surface") != null:
+		land.surface.tick(seconds)
 	_aside.keep(seconds)
 	if _troops != null:
 		_troops.show_groups(edits.scenario, seconds)
@@ -407,6 +441,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not _types():
 		if not _eye.is_mine(event):
 			return
+		if _eye.is_on_foot() and event.physical_keycode in [KEY_Q, KEY_E] and not event.echo:
+			_eye.stoop(1 if event.physical_keycode == KEY_E else -1)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -438,5 +474,8 @@ func _button(event: InputEventMouseButton) -> void:
 
 
 func _let_go_of_camera() -> void:
+	if is_instance_valid(_eye):
+		_eye.on_foot(false)          # so that coming back begins where one was before
+	_on_foot = false
 	_look = {}
 	_middle_at = Vector2.INF

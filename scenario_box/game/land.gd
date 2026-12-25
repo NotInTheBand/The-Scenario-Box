@@ -60,6 +60,8 @@ var map_data                     # format/map_data.gd
 var houses                       # houses.gd: takes the map's own away
 var props                        # props.gd: trees, fences, cars and the like
 
+var surface                      # surface.gd for the walk view, or null: roads and woods that change while they are drawn
+
 var _teams := {}                 # side -> team
 var _match_ = null               # whether MATCH_NEEDS are there, null until somebody asks
 var _arena                       # the ground that `_built` belongs to
@@ -793,7 +795,7 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	b.slots = arena.upper_slots.slice(slots)
 	b.nodes = _new_in(arena, before)
 	b.keep = r
-	arena._recull_planting_within(r.grow(1.0))
+	_plants_anew(arena, r.grow(1.0))
 	b.lift = _take_building
 	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
 	b.boxes[1] = arena.boxes.size()          # with the rubble
@@ -866,8 +868,14 @@ func _take_building(b: Dictionary) -> bool:
 	for n in b.nodes:
 		if is_instance_valid(n):
 			n.queue_free()
-	arena._recull_planting_within(b.keep.grow(1.0))
+	_plants_anew(arena, b.keep.grow(1.0))
 	return true
+
+
+func _plants_anew(arena, r: Rect2) -> void:
+	arena._recull_planting_within(r)
+	if surface != null:
+		surface.again(r)
 
 
 # 0 north, 1 south, 2 west, 3 east.
@@ -1010,6 +1018,25 @@ func ground_at(p: Vector2) -> float:
 	return field.script("world/terraces.gd").y_at(_in_3d(p))
 
 
+## What a man stands on there: the ground, or the floor of a trench.
+func floor_at(p: Vector2) -> float:
+	var trench = field.game().get("trench")
+	var deep := 0.0
+	if is_instance_valid(trench) and trench.has_method("floor_y"):
+		deep = minf(trench.floor_y(_in_3d(p)), 0.0)
+	return ground_at(p) + deep
+
+
+## The floor of the trench beside this point. A trench isn't dug exactly along the line that was drawn.
+func into_trench(p: Vector2) -> Vector2:
+	for far in [0.0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.6]:
+		for i in 12 if far > 0.0 else 1:
+			var there: Vector2 = p + Vector2.from_angle(TAU * i / 12.0) * far
+			if floor_at(there) < ground_at(there) - 0.5:
+				return there
+	return p
+
+
 ## Where a ray meets the ground, or INF.
 func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
 	var hill: Vector3 = field.script("world/terraces.gd").ray_ground(from, way)
@@ -1149,6 +1176,8 @@ func _find_plants(arena) -> void:
 			for id in growth._far_ids:
 				if growth._nodes.get(id) is Array:
 					_plants.append({"all": growth._nodes[id], "of": growth, "far": "_far", "limits": SIMPLE_PLANTS})
+	if surface != null:
+		_plants.append({"all": surface.planted, "of": arena, "far": "", "limits": SIMPLE_PLANTS})
 	var water = arena.get("water")
 	if is_instance_valid(water):
 		for x in [["_level_nodes", "_far_plants", SIMPLE_PLANTS], ["_stone_nodes", "_far_stones", SIMPLE_STONES]]:

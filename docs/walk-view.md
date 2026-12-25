@@ -16,7 +16,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - **One hand for everything.** `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is: snapping, the right-click menu, turning several things, copies, keys. **A new thing the hand needs from the map belongs in both files.**
 - **Map, what stands on the land:** trenches, buildings, trees, walls, cars and craters are really there, so a line is drawn only around what is chosen, under the pointer, not built yet, or couldn't be built (red, with the reason under the pointer). What is about to be placed is red with the reason, too, where it doesn't fit (`fits` in `land.gd`).
 - **Things stand up.** A building is met before the ground behind it (`sign_at`, `house_at`). While something is held, the pointer moves over the level at which it was taken (`grab`), so a house pulled by its wall stays under the pointer.
-- **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground. The hand first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. The ground itself can't change on a standing map: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot. Until then `plan.gd` shows the difference in the world, see-through: roads, rivers, woods with trees, high ground with its ramps, towns, and red where something was that isn't drawn like that any more. Where the trees and houses will stand is a guess, because only the game knows. Before every way in, the window waits for the newest look of the map (`_look_first`), because undrawn land moves when something else is drawn.
+- **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground. The hand first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. `game/surface.gd` changes roads and trees on the standing ground while they are drawn, as a preview that a battle never sees. The rest of the land can't change there: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot. Until then `plan.gd` shows the difference in the world, see-through: rivers, woods with trees, high ground with its ramps, towns, and red where something was that isn't drawn like that any more. Where the trees and houses will stand is a guess, because only the game knows. Before every way in, the window waits for the newest look of the map (`_look_first`), because undrawn land moves when something else is drawn.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. A sign hangs above each group; click or pull that.
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
 - **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
@@ -29,6 +29,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | --- | --- | --- |
 | `walk` | `at`, `facing`, `away`?, `tilt`? | Build the map of `edits.scenario` and go there. How far away and how steep, as `left` gave them |
 | `go` | `at`, `as_high`? | Move the camera. `as_high`: fly, and keep the distance |
+| `lens` | `game` | Look as the game itself does (narrow lens, the players' angle), or as before |
+| `foot` | `on`, `at`?, `facing`?, `into`? | Stand on the ground there with a soldier's eyes (`into`: down in the trench beside it), or go back to where the camera was |
 | `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
 | `back` | | Leave and clean up |
 
@@ -38,6 +40,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | --- | --- | --- |
 | `loading` | `part`: `"map"`, `"works"`; `share` | |
 | `walking` | `half`, `follows` | Ready. `follows`: the ground shows drawn land at once, as in the World Editor program |
+| `foot` | `on` | The camera went on foot or left it by itself |
 | `built` | `id`, `state`, `why` | `there`, `later` (only after the map is built again) or `refused` |
 | `problem` | `text` | In words for the maker |
 | `left` | `at`, `facing`, `away`, `tilt`, `warning`? | Gone, and everything is switched back |
@@ -51,6 +54,9 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Right button held | Look around |
 | Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
+| Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
+| B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| F | Fly to what is chosen |
 | Wheel | Closer, further |
 | Click | Choose, or place. Pull before letting go, and it looks there |
 | Drag from empty ground | A frame: chooses everything in it |

@@ -14,6 +14,7 @@ Main menu, **Scenarios**, **Build your own**.
 | --- | --- | --- |
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of five half-finished missions | The map picker |
+| To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
 | To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
 
@@ -23,7 +24,7 @@ A **half-finished mission** (`scenario_box/starters/`) can be played as soon as 
 
 The **guided first mission** shows one step at a time on a card, with a golden ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
-**Still open:** a scenario of one's own can't be copied, thrown away or shown in its folder from here.
+**Still open:** the folder of a scenario of one's own can't be found from here.
 
 In a new mission without the guide on, a list on the right says **what comes next**: choose a map, place soldiers for the player, place an enemy, give the player a goal, say what happens, play it. The next one has a button that does it: it goes to the right side of the editor and takes the right tool, for the right side. The goal it makes is to destroy the enemy group, so the mission can be played at once. A goal counts as given only if it can be reached: with everything filled in, and with a trigger that finishes it if triggers decide. If one is there that can't, the button mends that one instead of adding another. While something is chosen, the list is a single line above it. It goes after the first try, and **Hide this list** keeps it away in every mission. Then **Show what comes next** at the end of the mission's own settings brings it back. Finished missions never show it.
 
@@ -34,7 +35,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, trees, walls, wrecks and craters, ready-made pieces such as a roadblock or a walled farm, whole streets or villages of houses with their roads, moving or taking away the houses the map has, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
-4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back.
+4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Roads and woods change on the ground while they are drawn. Other drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
 
@@ -48,8 +49,13 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
+6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other.
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
+
+**Several groups at once:** choose them on the map, and the panel changes side, leader, start, men and first order for all of them in one step.
+
+**Anything:** Ctrl+K lists what the window can do, place, open and find, and also knows other words for it, such as "template" or "rotate".
 
 **One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
 
@@ -61,20 +67,23 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 ## 4. What it is about
 
-1. **Goals**, New goal, what to do (take, hold, reach, destroy, survive, keep alive), then where or whom.
-2. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
-
-**Still open:** a new goal begins as "A trigger decides", which is the hardest kind.
+1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays.
+2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
+3. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 
-The quick way is on the map: choose a group, press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
+The quick way: choose a group, a person or an area on the map, or a goal, a talk or a switch in its list. Press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
 
-The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger.
+**Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
+
+The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".
+
+Esc leads from an open trigger to the list of all, and from there back to the map.
 
 **Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 
-A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
+A talk can end with a **question** to the players, with up to four answers. **Then…** beside an answer makes a trigger for what follows it. The word that remembers the answers comes along by itself, and the button leads to that trigger from then on. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
 **Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
 

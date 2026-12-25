@@ -20,6 +20,7 @@ const FAR := 100000.0
 
 var units := {}             # the part "units" of it, for whoever shows who stands where
 var w := {}                 # the part "map" of words.json
+var hills_left_out := 0     # by the last `relief_of`, because there was too much to work out
 var relief: GDScript        # format/relief.gd, for whoever wants to know how high the land is. May be null
 var fords: GDScript         # format/fords.gd, for whoever wants to know where a river can be crossed. May be null
 var limits := {}            # how much there may be of everything
@@ -89,11 +90,14 @@ func land(map: Dictionary, survey := {}) -> Dictionary:
 
 ## How high the land is, as a relief.gd that has worked it out. null if there are no hills, or nobody gave us that script.
 func relief_of(map: Dictionary, survey := {}):
+	hills_left_out = 0
 	if relief == null or not is_drawn(map, "hills") or map.country.hills.is_empty():
 		return null
 	var out = relief.new()
 	var half := half_of(map, survey)
-	return out if out.make(land(map, survey), survey, half if half > 0.0 else w.get("halves", {}).get("3", 1118.0), map) else null
+	var made: bool = out.make(land(map, survey), survey, half if half > 0.0 else w.get("halves", {}).get("3", 1118.0), map)
+	hills_left_out = out.left_out
+	return out if made else null
 
 
 ## The rivers as they will flow, for `fords`: [{"points", "half"}].

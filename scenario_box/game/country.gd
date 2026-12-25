@@ -802,7 +802,8 @@ func _hills(front, settings, country: Dictionary, o: Vector2) -> void:
 	seen.country["lakes"] = country.get("lakes") if country.get("lakes") is Dictionary else {}
 	var shape = relief.new()
 	if not shape.make(seen.country, seen, seen.half, own) and not drawn.is_empty():
-		_say("", Vector2.ZERO, "Nothing is left of the hills: something that has to lie flat is everywhere they are.")
+		_say("", Vector2.ZERO, "Nothing is left of the hills: something that has to lie flat is everywhere they are." if shape.left_out == 0
+			else "The hills and what has to stay flat beside them are too much together, so there are none. Use fewer, or make them smaller.")
 		if fords.is_empty():
 			return
 	var land = hills.with_hills(front.terraces, shape, o)

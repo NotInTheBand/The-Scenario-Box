@@ -4113,7 +4113,9 @@ func _take_survey(survey: Dictionary) -> void:
 func play_it(level := "normal", from := {}) -> void:
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
-	_dry_back = {"plan": dry.plan.duplicate(true), "test": dry.test, "time": dry.run.t} if mode == "dry" and not from.is_empty() else {}
+	_dry_back = {"plan": dry.plan.duplicate(true), "test": dry.test, "time": dry.run.t, "seen": _seen_before} if mode == "dry" and not from.is_empty() else {}
+	if not _dry_back.is_empty():
+		_seen_before = []           # the map stays as it is until the dry run goes on
 	if not from.is_empty():
 		_walk_next = false
 	leave_dry_run()
@@ -4191,7 +4193,10 @@ func dry_run(test := "", back := {}) -> void:
 	_dry_note.visible = true
 	_set_mode("dry")
 	view.refresh()
-	_keep_in_view(seen)
+	if back.is_empty():
+		_keep_in_view(seen)
+	else:
+		_seen_before = back.get("seen", [])
 	if dry.on and not back.is_empty():
 		dry.go_to(back.time)
 
@@ -4201,7 +4206,7 @@ func _keep_in_view(seen: Rect2) -> void:
 	for i in 2:
 		await get_tree().process_frame
 	# Whoever has moved the map meanwhile looks at something.
-	if mode == "dry" and is_instance_valid(view) and view.size.x > 1.0 and not is_in_3d() and _ground().is_equal_approx(was):
+	if mode == "dry" and is_instance_valid(view) and view.size.x > 1.0 and not is_in_3d() and not _is_pressing() and _ground().is_equal_approx(was):
 		view.fit(seen, 0.0)
 		_seen_before = [seen, _ground()]
 
@@ -4210,7 +4215,7 @@ func _keep_in_view(seen: Rect2) -> void:
 func _view_back(was: Array) -> void:
 	for i in 2:
 		await get_tree().process_frame
-	if mode == "map":
+	if mode == "map" and not _is_pressing():
 		view.fit(was[0], 0.0)
 
 var _seen_before := []

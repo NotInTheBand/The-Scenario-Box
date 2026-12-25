@@ -431,6 +431,7 @@ func _make_middle() -> Control:
 	view.hills = hills
 	hills.ready_now.connect(func() -> void:
 		view.refresh_hills()
+		field_view.show_lines()
 		if _overview != null:
 			_overview.refresh())
 	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things() + desk.chosen_houses()
@@ -458,6 +459,7 @@ func _make_middle() -> Control:
 	field_view.symbols = symbols
 	field_view.map_data = desk.map_data
 	field_view.plan_script = scripts.plan
+	field_view.hills = hills
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field_view.things = func() -> Array:
 		var land: bool = desk.is_land(desk.layer)
@@ -3931,6 +3933,7 @@ func _show_field() -> void:
 	hand.view = field_view if on else view
 	field_view.visible = on
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
+	field_view.with_lines = view.marked == "country.hills" and is_in_3d()
 	_views_open.visible = on
 	if not on:
 		_close_views()

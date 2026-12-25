@@ -156,6 +156,7 @@ func _lay(survey: Dictionary) -> void:
 		var rows: PackedVector2Array = map_data.points_of("country.fields", field)
 		if FIELDS.has(field.get("kind")) and rows.size() > 2:
 			s.area(rows, 0.03, _look.ground.lerp(FIELDS[field.kind], 0.6))
+			_rows(s, rows, _look.ground.lerp(FIELDS[field.kind].darkened(0.25), 0.75))
 	for lake in land.get("lakes", {}).values():
 		var edges := func(more: float) -> Array: return map_data.rim("country.lakes", lake, more)
 		for edge in edges.call(3.0):
@@ -275,24 +276,58 @@ func house_at(p: Vector2) -> Dictionary:
 	return {}
 
 
+# The rows in a field, along its longest side.
+func _rows(s: RefCounted, line: PackedVector2Array, colour: Color) -> void:
+	var way := Vector2.ZERO
+	for i in line.size():
+		if (line[i] - line[i - 1]).length_squared() > way.length_squared():
+			way = line[i] - line[i - 1]
+	way = way.normalized()
+	var box := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	var reach := box.size.length() * 0.5
+	var gap := maxf(4.0, box.size.length() / 100.0)
+	for i in int(reach * 2.0 / gap):
+		var at := box.get_center() + way.orthogonal() * (i * gap - reach)
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([at - way * reach, at + way * reach]), line):
+			if part.size() > 1:
+				s.band(part, gap * 0.4, 0.05, colour)
+
+
 func _hills(s: RefCounted) -> void:
 	var w: int = relief.width
 	var h: PackedFloat32Array = relief.heights
+	var ways := {}               # number of a grid point -> [its normal, its colour]
 	for k in relief.depth - 1:
 		for x in w - 1:
 			var i: int = k * w + x
 			if maxf(maxf(h[i], h[i + 1]), maxf(h[i + w], h[i + w + 1])) <= 0.0:
 				continue
-			var p: Vector2 = relief.from + Vector2(x, k) * relief.CELL
-			var a: Vector3 = s.flat(p, h[i] + 0.02)
-			var b: Vector3 = s.flat(p + Vector2(relief.CELL, 0), h[i + 1] + 0.02)
-			var c: Vector3 = s.flat(p + Vector2(relief.CELL, relief.CELL), h[i + w + 1] + 0.02)
-			var d: Vector3 = s.flat(p + Vector2(0, relief.CELL), h[i + w] + 0.02)
-			# Lighter towards the light and darker away from it, more than the light alone does, or a green hill on green land
-			# can't be told from the plain.
-			var rise := (b.y + c.y - a.y - d.y) + (c.y + d.y - a.y - b.y)
-			var shade := clampf(rise * 0.08, -0.3, 0.3)
-			s.four(a, b, c, d, _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade))
+			var corners := []
+			var normals := []
+			var colours := []
+			for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var n := i + step.y * w + step.x
+				if not ways.has(n):
+					ways[n] = _slope(n)
+				corners.append(s.flat(relief.from + Vector2(x + step.x, k + step.y) * relief.CELL, h[n] + 0.02))
+				normals.append(ways[n][0])
+				colours.append(ways[n][1])
+			s.soft(corners, normals, colours)
+
+
+# Which way the ground looks at a grid point, and its colour: lighter towards the light and darker away from it, more than the
+# light alone does, or a green hill on green land can't be told from the plain.
+func _slope(n: int) -> Array:
+	var w: int = relief.width
+	var h: PackedFloat32Array = relief.heights
+	var x := n % w
+	var k := n / w
+	var east: float = h[n + 1 if x < w - 1 else n] - h[n - 1 if x > 0 else n]
+	var south: float = h[n + w if k < relief.depth - 1 else n] - h[n - w if k > 0 else n]
+	var shade := clampf((east + south) * 0.08, -0.3, 0.3)
+	return [Vector3(-east, 2.0 * relief.CELL, -south).normalized(), _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade)]
 
 
 # --- Trees

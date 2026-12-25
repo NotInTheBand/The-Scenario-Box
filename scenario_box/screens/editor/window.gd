@@ -192,6 +192,7 @@ var _panels: Button              # pressed while the panels are there
 var _again_text: Label
 var _again: Control              # there while the walk view shows other land than what is drawn
 var _fit: Button
+var _on_foot: Button                      # pressed while it stands on the ground there
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
 var _hint: Label
@@ -558,7 +559,9 @@ func _make_middle() -> Control:
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time in a small window, so that the map doesn't jump with every hint.
-	_middle.resized.connect(func() -> void: foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0)
+	_middle.resized.connect(func() -> void:
+		foot.custom_minimum_size.y = 34.0 if _middle.size.x > 1000.0 else 46.0
+		_where.visible = _has_room_for_where())
 	row.add_child(_hint)
 	_where = look.label("", 13, look.FAINT)
 	_where.custom_minimum_size.x = 110
@@ -597,9 +600,34 @@ func _make_middle() -> Control:
 	row.add_child(_with_overview)
 	_like_game = _switch(_say("foot.like_game"), false, func(on: bool) -> void: said.emit({"m": "lens", "game": on}), _say("foot.like_game_tip"))
 	row.add_child(_like_game)
+	_on_foot = _switch(_say("foot.on_foot"), false, stand, _say("foot.on_foot_tip"))
+	row.add_child(_on_foot)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
 	row.add_child(_panels)
 	return _middle
+
+
+## In the 3D view: on the ground with the eyes of a soldier, at what is chosen, else under the mouse or in the middle.
+func stand(on: bool, at_pointer := false) -> void:
+	_on_foot.set_pressed_no_signal(on)
+	var message := {"m": "foot", "on": on}
+	if on:
+		_like_game.set_pressed_no_signal(false)
+		if desk.chosen.size() == 1:
+			var id: String = desk.chosen[0]
+			var entry: Dictionary = desk.entry(id)
+			var at: Vector2 = desk.map_data.middle_of(desk.layer_of(id), entry)
+			var facing: Variant = entry.get("facing")
+			if facing is float or facing is int:
+				message["facing"] = facing
+				if desk.layer_of(id) == "buildings":           # in front of the door, not in the middle of the walls
+					at += Vector2.UP.rotated(deg_to_rad(float(facing))) * (desk.map_data.footprint(entry).size.length() * 0.5 + 1.0)
+			message["at"] = [at.x, at.y]
+			message["into"] = desk.layer_of(id) == "works"
+		elif at_pointer and desk.pointer_inside:
+			var at: Vector2 = field_view.to_map(hand.pointer)
+			message["at"] = [at.x, at.y]
+	said.emit(message)
 
 
 ## Lists and tools beside the map. Without them there is more to see, above all in the walk view.
@@ -2671,6 +2699,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.pin(view.to_map(hand.pointer))
 		KEY_HOME when is_in_3d():
 			_like_game.button_pressed = not _like_game.button_pressed
+		KEY_B when is_in_3d():
+			stand(not _on_foot.button_pressed, true)
 		KEY_F when is_in_3d():
 			if not desk.chosen.is_empty():
 				look_at_thing(desk.chosen[0])
@@ -2715,6 +2745,8 @@ func _escape() -> void:
 		_helper_panel.box.visible = false
 	elif in_field() and hand.stop():
 		_show_hint()
+	elif in_field() and _on_foot.button_pressed:
+		stand(false)
 	elif in_field() and _mission_sheet.visible:
 		desk.take_layer("groups")
 	elif in_field() and desk.tool.layer == "" and not desk.chosen.is_empty():
@@ -3618,6 +3650,11 @@ func _set_mode(now: String) -> void:
 	_show_hint()
 
 
+# In 3D there are more buttons beside it.
+func _has_room_for_where() -> bool:
+	return not is_in_3d() or _middle.size.x > 850.0
+
+
 ## While the maker looks at the real battlefield, everything is worked on there with the same hand as on the map.
 func _show_field() -> void:
 	var on := in_field()
@@ -3629,6 +3666,8 @@ func _show_field() -> void:
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
 	_like_game.visible = is_in_3d()
 	_look_switch.visible = not is_in_3d() and not view.on_ground          # there is little room, and it is about the flat map
+	_on_foot.visible = is_in_3d()
+	_where.visible = _has_room_for_where()
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
@@ -3702,9 +3741,12 @@ func hear(message: Dictionary) -> void:
 		"loading":
 			if mode == "loading":
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
+		"foot":
+			_on_foot.set_pressed_no_signal(message.get("on") == true)
 		"walking":
 			_ground_follows = message.get("follows") == true
 			_like_game.set_pressed_no_signal(false)
+			_on_foot.set_pressed_no_signal(false)
 			if not _ground_follows:
 				field_view.land_built(desk.land)
 			_set_mode("walking")

@@ -1,0 +1,264 @@
+extends RefCounted
+## Ready-made triggers: what many missions need, as one sentence with a few blanks. What comes out are plain triggers, orders and
+## areas in a folder of their own, so that a maker can read how it is done and change it.
+
+## Each with its blanks: name -> [kind, the usual value]. The sentence is `map.ready.<name>.says`. Only `_make_<name>` knows
+## what it becomes.
+const ALL := {
+	"waves": {"groups": ["groups", null], "place": ["place", null], "count": ["number", 1], "time": ["time", "4:00"]},
+	"ambush": {"groups": ["groups", null], "place": ["place", null], "who": ["who", "player"]},
+	"alarm": {"group": ["group", null], "groups": ["groups", null], "place": ["place", null]},
+	"help": {"group": ["group", null], "groups": ["groups", null]},
+	"chance": {"groups": ["groups", null], "place": ["place", null], "time": ["time", "5:00"]},
+	"clock": {"time": ["time", "10:00"], "ending": ["ending", "lost"]},
+	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
+	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
+	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
+}
+const HIDE := 20                   # metres around a group that lies in wait
+const BEGIN := "0:20"
+
+var window: CanvasLayer
+var look: RefCounted:
+	get: return window.look
+var parts: RefCounted:
+	get: return window.parts
+var desk: RefCounted:
+	get: return window.desk
+var mission: RefCounted:
+	get: return window.mission
+
+var which := "waves"
+var values := {}                   # of the one that is shown
+var _from := []                    # what was chosen when it was opened
+var _on_map := false
+var _sentence: Control
+var _go: Button
+
+
+func say(key: String, with := {}) -> String:
+	return look.say("map.ready." + key, with)
+
+
+func is_open() -> bool:
+	return is_instance_valid(_sentence) and window._sheet != null and window._sheet.is_ancestor_of(_sentence)
+
+
+## What is chosen on the map fills the first blanks that it fits.
+func open(first := "") -> void:
+	_from = desk.chosen.duplicate()
+	_on_map = not window._mission_sheet.visible
+	_begin(first if first != "" else which)
+	_show()
+
+
+func _begin(name: String) -> void:
+	which = name
+	values = {}
+	var groups: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "groups").map(mission.name_of)
+	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
+	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
+	if areas.is_empty() and mission.ids("areas").size() == 1:
+		areas = [mission.name_of(mission.ids("areas")[0])]
+	if people.is_empty() and mission.ids("people").size() == 1:
+		people = [mission.name_of(mission.ids("people")[0])]
+	for blank in ALL[which]:
+		var kind: String = ALL[which][blank][0]
+		var usual: Variant = ALL[which][blank][1]
+		match kind:
+			"groups": usual = groups if not groups.is_empty() else null
+			"group": usual = groups[0] if groups.size() == 1 and not ALL[which].has("groups") else null
+			"place": usual = areas[0] if not areas.is_empty() else null
+			"person": usual = people[0] if not people.is_empty() else null
+			"who":
+				var led: Array = mission.led_by_players()
+				usual = led[0] if not led.is_empty() else null
+		values[blank] = usual
+
+
+func _show() -> void:
+	window._drop_sheet()
+	window._sheet = window._over()
+	var all: VBoxContainer = window._sheet_inside(say("title"), "")
+	all.custom_minimum_size.x = minf(920.0, window._root.size.x - 90.0)
+	var both: HBoxContainer = look.row(22)
+	all.add_child(both)
+	var names: VBoxContainer = look.column(2)
+	names.custom_minimum_size.x = 270
+	both.add_child(names)
+	var group := ButtonGroup.new()
+	for name in ALL:
+		var one: Button = parts.toggle(say(name), group)
+		one.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		one.button_pressed = name == which
+		one.set_meta("ready", name)
+		one.pressed.connect(func() -> void:
+			_begin(name)
+			_fill())
+		names.add_child(one)
+	var right: VBoxContainer = look.column(10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(right)
+	_sentence = look.column(10)
+	_sentence.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_sentence)
+	var foot: HBoxContainer = look.row(8)
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_child(parts.button(look.say("map.close"), window._drop_sheet))
+	_go = parts.main_button(say("go"), make)
+	foot.add_child(_go)
+	all.add_child(foot)
+	_fill()
+
+
+# The sentence with its blanks, and below it what comes of it.
+func _fill() -> void:
+	parts.clear(_sentence)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 8)
+	flow.custom_minimum_size.y = 120
+	_sentence.add_child(flow)
+	for piece in say(which + ".says").split("{"):
+		var rest: String = piece
+		if piece.contains("}"):
+			var blank: String = piece.get_slice("}", 0)
+			rest = piece.get_slice("}", 1)
+			var bit := {"spot": blank, "field": blank, "kind": ALL[which].get(blank, ["text"])[0], "value": values.get(blank)}
+			if bit.value is Array and bit.value.size() > 3:
+				bit["shown"] = say("many", {"count": bit.value.size()})
+			var chip: Button = window.blank.chip(bit, func(at: Button) -> void: _ask(blank, at.get_global_rect()), 16)
+			if bit.has("shown"):
+				chip.tooltip_text = look.plain(window.tell.value_text(bit.kind, bit.value), 600)
+			# A full stop or a comma stays with its blank.
+			var close: HBoxContainer = look.row(1)
+			close.add_child(chip)
+			flow.add_child(close)
+			if rest.left(1) in [".", ","]:
+				close.add_child(look.label(rest.left(1), 16, look.INK))
+				rest = rest.substr(1)
+		for word in rest.split(" ", false):
+			var label: Label = look.label(word, 16, look.INK)
+			label.custom_minimum_size.y = 28
+			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			flow.add_child(label)
+	_sentence.add_child(look.paragraph(say(which + ".about"), 6, 13, look.SOFT))
+	_go.disabled = values.values().has(null)
+
+
+func _ask(blank: String, near: Rect2) -> void:
+	window.blank.ask(near, ALL[which][blank][0], values[blank], func(now: Variant) -> void:
+		values[blank] = now if not now is Array or not now.is_empty() else null
+		# For a click on the map this window has gone. It comes back with the answer.
+		if is_open():
+			_fill()
+		else:
+			_show())
+
+
+## Writes it all as one step for undo.
+func make() -> void:
+	if values.values().has(null):
+		return
+	var before: int = mission.ids("triggers").size()
+	var wrong := [""]
+	mission._as_one(say(which), func() -> void:
+		for n in values.get("groups", []):
+			if mission.entry("groups." + str(n)) == null:
+				wrong[0] = look.say("map.blank.nothing")
+				return
+		call("_make_" + which))
+	window._drop_sheet()
+	var made: int = mission.ids("triggers").size() - before
+	if wrong[0] != "" or made <= 0:
+		window.toast(wrong[0] if wrong[0] != "" else desk.edits.why)
+		return
+	if not _on_map:
+		desk.choose([])
+		desk.take_layer("triggers")
+	window.toast(say("made_one" if made == 1 else "made", {"count": made}), 5.0)
+
+
+# --- What each one becomes -----------------------------------------------------------------------
+
+func _trigger(name: String, when: Dictionary, steps: Array) -> String:
+	var id: String = mission.add("events", {"name": name.left(48), "folder": say(which), "when": when, "do": steps}, name)
+	return mission.name_of(id) if id != "" else ""
+
+
+func _title(group: String) -> String:
+	return mission.title("groups." + group)
+
+
+# These groups wait beside the field until a trigger sends them, and then attack the place.
+func _wait_to_attack(groups: Array) -> void:
+	for n in groups:
+		mission.change("groups." + n, {"waits": true, "owner": "story", "seat": null, "order": {"do": "attack", "place": values.place}})
+
+
+func _make_waves() -> void:
+	_wait_to_attack(values.groups)
+	var before := ""
+	var last := []
+	var size := maxi(int(values.count), 1)
+	for i in range(0, values.groups.size(), size):
+		var wave: Array = values.groups.slice(i, i + size)
+		var when := {"after": BEGIN}
+		if before != "":
+			var weak: Array = last.map(func(n: String) -> Dictionary: return {"half": n})
+			when = {"any": [weak[0] if weak.size() == 1 else {"all": weak}, {"after": values.time, "since": before}]}
+		before = _trigger(say("wave", {"number": i / size + 1}), when, wave.map(func(n: String) -> Dictionary: return {"send": n}))
+		last = wave
+		if before == "":
+			return
+
+
+func _make_ambush() -> void:
+	for n in values.groups:
+		var at: Variant = mission.stands("groups." + n)
+		var fields := {"owner": "story", "seat": null}
+		if at is Vector2:
+			var hide: String = mission.add("places", {"name": say("hides", {"who": _title(n)}), "at": [roundf(at.x), roundf(at.y)], "radius": HIDE}, say("hides", {"who": _title(n)}))
+			if hide != "":
+				fields["order"] = {"do": "hold", "place": mission.name_of(hide), "quiet": true}
+		mission.change("groups." + n, fields)
+	_trigger(say("ambush"), {"enters": values.place, "who": values.who}, values.groups.map(func(n: String) -> Dictionary: return {"order": n, "do": "attack", "place": values.place}))
+
+
+func _make_alarm() -> void:
+	_wait_to_attack(values.groups)
+	_trigger(say("alarm.name", {"who": _title(values.group)}), {"notices": values.group}, values.groups.map(func(n: String) -> Dictionary: return {"send": n}))
+
+
+func _make_help() -> void:
+	for n in values.groups:
+		mission.change("groups." + n, {"waits": true})
+	_trigger(say("help.name", {"who": _title(values.group)}), {"half": values.group}, values.groups.map(func(n: String) -> Dictionary: return {"send": n}))
+
+
+func _make_chance() -> void:
+	_wait_to_attack(values.groups)
+	_trigger(say("chance"), {"after": values.time}, [{"pick": values.groups.duplicate(), "only": "waiting", "as": "chosen"}, {"send": "$chosen"}])
+
+
+func _make_clock() -> void:
+	var left: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, say("clock.left")))
+	if left == "":
+		return
+	_trigger(say("clock.begins"), {"after": "0:01"}, [{"countdown": left, "for": values.time}, {"show": left, "text": say("clock.left"), "like": "time"}])
+	_trigger(say("clock.ends"), {"ran_out": left}, [{"end": values.ending}])
+
+
+func _make_exit() -> void:
+	_trigger(say("exit"), {"enters": values.place, "who": values.who}, [{"end": values.ending}])
+
+
+func _make_all_gone() -> void:
+	var gone: Array = values.groups.map(func(n: String) -> Dictionary: return {"gone": n})
+	_trigger(say("all_gone"), gone[0] if gone.size() == 1 else {"all": gone}, [{"end": values.ending}])
+
+
+func _make_opening() -> void:
+	var talk: String = mission.name_of(mission.add("talks", {"kind": "story", "lines": [{"who": values.person, "say": values.text}]}, say("opening")))
+	if talk != "":
+		_trigger(say("opening"), {"after": values.time}, [{"talk": talk}])

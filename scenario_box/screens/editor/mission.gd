@@ -421,6 +421,25 @@ static func as_name(called: String, usual: String) -> String:
 	return base if base != "" else usual
 
 
+## Gives something the name that people read. Its name in the file goes along as long as it came from the name before, so that
+## a script says "sergeant_holt" and not "person_2". One that the maker or an assistant chose stays. Gives the id it has now.
+func call_it(id: String, text: String) -> String:
+	var part := part_of(id)
+	var kind: String = ONES.get(part, part)
+	var follows := false
+	for usual in [as_name(str(entry(id).get("name", "")), kind), as_name(say("one." + kind), kind)]:
+		var rest := name_of(id).trim_prefix(usual)
+		follows = follows or name_of(id).begins_with(usual) and (rest == "" or rest.begins_with("_") and rest.substr(1).is_valid_int())
+	var out := [id]
+	_as_one(say("do.change"), func() -> void:
+		change(id, {"name": text})
+		if follows and as_name(text, "") != as_name(name_of(id), ""):
+			var now: String = edits.rename(id, free_name(part, text))
+			if now != "":
+				out[0] = now)
+	return out[0]
+
+
 func free_name(part: String, called: String) -> String:
 	var base := as_name(called, ONES.get(part, part.trim_suffix("s")))
 	# A group, a side and a seat may not share a name.

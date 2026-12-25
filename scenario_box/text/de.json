@@ -626,6 +626,7 @@
   "map.walk.build_again": "Neu bauen",
   "map.walk.build_again_tip": "Baut die Karte mit dem, was du gezeichnet hast, und bringt dich an diese Stelle zurück. Das dauert etwa eine halbe Minute.",
   "map.walk.later": "Das siehst du, wenn die Karte neu gebaut ist.",
+  "map.walk.like": "Bis die Karte neu gebaut ist, steht hier ein ganz ähnliches Haus. Danach ist das alte wieder da.",
   "map.walk.failed": "Die Karte ließ sich nicht bauen",
   "map.walk.problems": "Manches lässt sich nicht bauen",
   "map.walk.problems_text": "In der Liste rechts steht, was und warum. Du kannst ohne das über die Karte gehen.",

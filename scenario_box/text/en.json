@@ -637,6 +637,7 @@
   "map.walk.build_again": "Build it again",
   "map.walk.build_again_tip": "Builds the map with what you drew and brings you back to this spot. It takes about half a minute.",
   "map.walk.later": "You will see this after the map is built again.",
+  "map.walk.like": "A house much like the old one stands here until the map is built again. Then the old one is back.",
   "map.walk.failed": "The map couldn't be built",
   "map.walk.problems": "Some things can't be built",
   "map.walk.problems_text": "The list on the right says what and why. You can walk through the map without them.",

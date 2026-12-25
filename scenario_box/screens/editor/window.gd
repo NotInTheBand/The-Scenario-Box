@@ -3665,6 +3665,8 @@ func hear(message: Dictionary) -> void:
 			field_view.refresh()
 			if message.get("state") == "later":
 				toast(_say("walk.later"))
+			elif message.get("like") == true:
+				toast(_say("walk.like"))
 			elif message.get("state") == "refused":
 				_wait_check = CHECK_AFTER
 		"left":

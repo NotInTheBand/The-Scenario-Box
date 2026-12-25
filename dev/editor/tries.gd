@@ -815,6 +815,13 @@ func _hills() -> void:
 	await t._wait(0.1)
 	await t.shot("14-little")
 	little.free()
+	w.view.on_ground = true
+	w.view.picture_land = {"hills": w.view._hills_now()}
+	w.view.refresh()
+	await t._wait(0.1)
+	await t.shot("14-on-the-field")
+	w.view.on_ground = false
+	w.view.refresh()
 	await escape(1)
 	desk.choose([hill])
 	await t._wait(0.1)

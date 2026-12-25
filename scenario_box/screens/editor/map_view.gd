@@ -53,7 +53,12 @@ var picture: Texture2D
 var houses := Callable()        # the houses of the map that are still there. Without it, all of the survey
 var left_out := {}               # layers that aren't to be seen
 var picture_land := {}           # the drawn land that the picture shows, as "country" in a survey. {} if nobody knows
-var marked := ""
+var marked := "":
+	set(layer):
+		if layer != marked and _high != null:
+			_land.queue_redraw()
+			_high.queue_redraw()
+		marked = layer
 
 ## hills.gd, or null where hills are only drawn as signs.
 var hills: RefCounted
@@ -444,6 +449,8 @@ func _draw_things(mission: bool) -> void:
 func _draw_hills() -> void:
 	# The battlefield itself has them, and so has its picture, as long as they are the same as then.
 	if on_ground and (live or picture_land.get("hills", {}) == _hills_now()):
+		if hills != null and marked == "country.hills":
+			hills.draw(_high, put(), 1.0, true)
 		return
 	if hills != null:
 		hills.draw(_high, put(), 0.6 if work == "mission" and not both else 1.0)

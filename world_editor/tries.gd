@@ -404,9 +404,13 @@ func _from_above(edits: RefCounted, eye: Camera3D) -> void:
 	w.view.zoom = 4.0
 	w.view.go_to(group + Vector2(30, 0))
 	w.set_work("mission")
+	await wait(0.2)
+	# The row of tools has another height now, and the ground stayed where it was on the screen.
+	var middle: Vector2 = w.view.to_map(w.view.size * 0.5)
+	ok("the ground stays under a row of tools that grows", middle.distance_to(group + Vector2(30, 0)) < 10.0)
 	await tab()
 	await wait(0.4)
-	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(group + Vector2(30, 0)) < 6.0)
+	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(middle) < 4.0)
 	ok("with the camera leaning as before", absi(eye.leans() - tilt) < 3)
 	await tab()
 	await wait(0.2)

@@ -10,6 +10,8 @@ const TAGS := ["note", "part_of", "locked"]
 const OWN_LAYERS := ["works", "buildings", "changes", "props", "craters"]
 const ORDER := {"error": 0, "warning": 1, "note": 2}
 const MOST_FOUND := 300
+const MOST_LOOKED := 20000         # parts of the story looked through for buildings that should come down
+const MOST_DEEP := 24
 
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
@@ -89,6 +91,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_things_together()
 	_changes()
 	_places()
+	_ruins()
 	_groups()
 	_country()
 	_same_map()
@@ -713,6 +716,51 @@ func _places() -> void:
 			if _outside(p):
 				_say("warning", "places." + str(n), "This place lies outside the map, which ends %d m from the middle." % _half, "places." + str(n), [p.x, p.y])
 				break
+
+
+# Who waits for buildings to be down where none stand waits for ever, and nothing tells the maker. Only with a look at the
+# map, and not where the maker has drawn the towns, because nobody knows their houses before the map is built.
+func _ruins() -> void:
+	if _houses == null or not _survey.get("houses") is Array or not _s.get("places") is Dictionary or _d.is_drawn(_map, "country.towns") \
+			or _survey.get("code") is String and _survey.code != str(_map.get("code")):
+		return
+	var left := [MOST_LOOKED]
+	var bare := {}      # name of a place -> whether nothing stands there
+	for part in ["events", "steps", "goals"]:
+		if _s.get(part) is Dictionary:
+			for n in _s[part]:
+				_ruins_in(_s[part][n], part + "." + str(n), bare, left, 0)
+
+
+func _ruins_in(what, where: String, bare: Dictionary, left: Array, deep: int) -> void:
+	left[0] -= 1
+	if left[0] < 0 or deep > MOST_DEEP:
+		return
+	if what is Array:
+		for x in what:
+			_ruins_in(x, where, bare, left, deep + 1)
+	elif what is Dictionary:
+		for word in ["ruined", "collapse"]:
+			var place = what.get(word)
+			if place is String and _s.places.get(place) is Dictionary:
+				if not bare.has(place):
+					bare[place] = _is_bare(_s.places[place])
+				if bare[place]:
+					_say("warning", "", ("No building stands in \"%s\", so this never comes true." if word == "ruined" else "No building stands in \"%s\", so nothing comes down.") % place, where, _s.places[place].at)
+		for key in what:
+			if what[key] is Array or what[key] is Dictionary:
+				_ruins_in(what[key], where, bare, left, deep + 1)
+
+
+# The same buildings as `at` in game/buildings.gd counts.
+func _is_bare(place: Dictionary) -> bool:
+	var wide = place.get("radius", 30.0)      # as NEAR in game/battle.gd
+	if not _d.is_point(place.get("at")) or not (wide is float or wide is int):
+		return false
+	wide = clampf(wide, 4.0, 10000.0)
+	var at: Vector2 = _d.point(place.at)
+	return not _houses.at(Rect2(at, Vector2.ZERO).grow(wide)).any(func(h): return h[0].has_point(at) or h[0].get_center().distance_to(at) <= wide) \
+		and _houses.spent <= Ground.PATIENCE
 
 
 # Where the map ends there is no ground. The checker looks at everything else about groups.

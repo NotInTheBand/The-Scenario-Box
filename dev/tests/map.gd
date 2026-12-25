@@ -862,6 +862,22 @@ func test_against_the_land_that_is_there() -> void:
 	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": "yes"}}, "true or false", v)
 	finds(func(s): s.map["changes"] = {"c": {"at": [320, 20], "gone": true, "damage": 100}}, "does nothing", v)
 	finds(func(s): s.map["land"] = "0123", "looks different", v)
+	# Who waits for buildings where none stand waits for ever.
+	var waits := func(s, at: Array, radius: float) -> void:
+		s.map.code = v.code
+		s.places["depot"] = {"at": at, "radius": radius}
+		s["events"] = {"gone": {"when": {"all": [{"after": "0:05"}, {"ruined": "depot"}]}, "do": [{"collapse": "depot"}]}}
+	finds(func(s): waits.call(s, [-600, 600], 20.0), "never comes true", v)
+	finds(func(s): waits.call(s, [-600, 600], 20.0), "nothing comes down", v)
+	finds(func(s):
+		waits.call(s, [320, 20], 20.0)
+		s.map["changes"] = {"c": {"at": [320, 20], "gone": true}}, "never comes true", v)
+	var quiet := func(s: Dictionary, look: Dictionary) -> bool:
+		return not checker.check(s, look).any(func(f): return f.text.contains("No building stands"))
+	for how in [[[320, 20], 3.0, v], [[312, 20], 9.0, v], [[-600, 600], 20.0, {}]]:
+		var s := scenario()
+		waits.call(s, how[0], how[1])
+		check(quiet.call(s, how[2]), "no word about buildings at %s" % str(how[0]))
 
 
 func test_mistakes_in_the_land() -> void:

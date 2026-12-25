@@ -2170,7 +2170,7 @@ func _fill_hint() -> void:
 		key = "hint.walking_land" if desk.is_land(desk.layer) else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
-	elif mode == "walking" and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
+	elif mode == "walking" and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and desk.chosen.is_empty() and not _mission_sheet.visible:
 		key = "hint.walking_mission"
 	elif not hand.placing.is_empty():
 		key = "hint.copy"
@@ -2615,10 +2615,10 @@ func _escape() -> void:
 		_show_hint()
 	elif in_field() and _on_foot.button_pressed:
 		stand(false)
-	elif in_field() and _mission_sheet.visible:
-		desk.take_layer("groups")
 	elif in_field() and desk.tool.layer == "" and not desk.chosen.is_empty():
 		desk.choose([])
+	elif in_field() and _mission_sheet.visible:
+		desk.take_layer("groups")
 	elif mode == "walking":
 		if desk.tool.layer != "":
 			desk.take_tool("", "")

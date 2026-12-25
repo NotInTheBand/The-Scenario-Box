@@ -403,7 +403,7 @@
   "map.hint.added_many": "{count} buildings. All of them are chosen: Delete takes them away again.",
   "map.hint.houses_ruined": "{count} buildings are ruins now.",
   "map.hint.copy": "Click to place it, with Shift to place several. R turns, M mirrors, Esc stops.",
-  "map.hint.walking_mission": "Drag to move, the round mark turns. Camera: W A S D and the right mouse button.",
+  "map.hint.walking_mission": "Click to choose, drag to move. Ctrl+K: anything. Camera: W A S D and the right mouse button.",
   "map.hint.walking_land": "Click a line to change it, or draw a new one. Camera: W A S D and the right mouse button.",
   "map.hint.walking": "Click to choose, drag for several. Camera: W A S D and the right mouse button. Esc goes back.",
   "map.hint.house_gone": "The house is gone, with its yard. Click the dashed outline to put it back.",

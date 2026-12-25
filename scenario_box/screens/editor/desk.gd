@@ -1172,7 +1172,7 @@ func swap_facing() -> void:
 func change_kind(kind: String) -> void:
 	do(say("do.change"), func(all: Array) -> void:
 		for id in all:
-			if entry(id).get("kind") != kind:
+			if str(entry(id).get("kind")) != kind:
 				edits.change(id, _as_kind(id, kind)))
 
 

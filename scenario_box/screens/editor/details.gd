@@ -161,7 +161,7 @@ func _kinds(ids: Array) -> void:
 			same.append([kind, desk.kind_name(layer, kind)])
 	if same.size() < 2:
 		return
-	var mixed: bool = ids.any(func(id: String) -> bool: return desk.entry(id).get("kind") != entry.get("kind"))
+	var mixed: bool = ids.any(func(id: String) -> bool: return not parts.same(desk.entry(id).get("kind"), entry.get("kind")))
 	if mixed:
 		same.push_front(["", desk.say("one.mixed")])
 	var pick: OptionButton = parts.chooser(same, "" if mixed else entry.get("kind"), func(kind: String) -> void:

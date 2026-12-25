@@ -423,6 +423,7 @@ func _make_middle() -> Control:
 	view.map_data = desk.map_data
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things() + desk.chosen_houses()
+	desk.measured = _show_hint
 	desk.zoom_of = func() -> float: return hand.view.zoom
 	view.draw_arrows = _draw_arrows
 	view.names_of = _name_on_map
@@ -2217,6 +2218,8 @@ func _layer_changed() -> void:
 
 func _tool_changed() -> void:
 	hand.draft.clear()
+	if desk.tool.layer != "" and hand.measuring:
+		hand.stop()
 	if desk.tool.layer == "" and _toast_of_tool:
 		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
 	_fill_strip()
@@ -2241,6 +2244,9 @@ func _show_hint() -> void:
 func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
+		return
+	if hand.measuring:
+		_hint.text = _say("hint.measure")
 		return
 	if eyes.on and not is_in_3d() and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
 		_hint.text = _say("hint.sight_side" if eyes.side != "" else "hint.sight" if desk.chosen.is_empty() else "hint.sight_chosen")
@@ -2623,6 +2629,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if mode == "loading" or _mission_sheet.visible:
 		return false
+	if event.keycode == KEY_N and not ctrl and not event.shift_pressed and mode != "dry":
+		if hand.measuring:
+			hand.stop()
+			_show_hint()
+		else:
+			measure()
+		return true
 	if event.keycode == KEY_L and not ctrl and not is_in_3d():
 		_sight.button_pressed = not _sight.button_pressed
 		return true
@@ -2634,7 +2647,11 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				return false
 			hand.finish_draft()
 		KEY_BACKSPACE:
-			if hand.draft.is_empty():
+			if hand.measuring:
+				if not hand.tape.is_empty():
+					hand.tape.remove_at(hand.tape.size() - 1)
+					hand.view.refresh_over()
+			elif hand.draft.is_empty():
 				remove_chosen()
 			else:
 				hand.undo_draft()
@@ -2680,6 +2697,12 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				return true
 			return false
 	return true
+
+
+## How far something is. In the way of a tool, so it lets go of the one in hand.
+func measure(from: Variant = null) -> void:
+	hand.measure(from)
+	_show_hint()
 
 
 func turn_by_key(back: bool) -> void:
@@ -2917,6 +2940,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.pin", "P", link.pin.bind(p))
 	if desk.work == "map":
 		add.call("menu.paste", "Ctrl+V", paste)
+	add.call("menu.measure", "N", measure.bind(p))
 	if not any:
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
 	var here: Array = desk.things_here(p, 9.0 / hand.view.zoom).filter(func(id: String) -> bool: return not id in desk.chosen)

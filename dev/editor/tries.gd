@@ -52,6 +52,7 @@ func run(part := "") -> void:
 	await _many_houses()
 	await _sight()
 	await _what_lies_below()
+	await _measuring()
 	if part == "":
 		await _second_half()
 
@@ -624,6 +625,29 @@ func _what_lies_below() -> void:
 		desk.edits.undo()
 
 
+func _measuring() -> void:
+	w.set_work("mission")
+	desk.choose([])
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	var before := JSON.stringify(desk.edits.scenario)
+	await t.key(KEY_N)
+	await t.click(on(-100, 0))
+	await t.click(on(0, 0))
+	await t.move_to(on(0, 80))
+	ok("a click sets a point and chooses nothing", w.hand.tape.size() == 2 and desk.chosen.is_empty())
+	ok("the line below the map says how to end it", w._hint.text == say("hint.measure"))
+	await t.shot("measure")
+	await t.key(KEY_BACKSPACE)
+	ok("Backspace takes one back", w.hand.tape.size() == 1)
+	await t.click(on(0, 80), MOUSE_BUTTON_RIGHT)
+	ok("a right click ends it without a menu", not w.hand.measuring and w._menu == null and w._hint.text != say("hint.measure"))
+	await t.click(on(0, 80), MOUSE_BUTTON_RIGHT)
+	await t.push(say("menu.measure"))
+	ok("it can begin at a spot", w.hand.tape.size() == 1 and w.hand.tape[0].distance_to(Vector2(0, 80)) < 2.0)
+	await t.key(KEY_ESCAPE)
+	ok("Esc ends it, too, and nothing was changed", not w.hand.measuring and JSON.stringify(desk.edits.scenario) == before)
+
+
 ## A picture of the battlefield from above, made up here, and what was drawn since.
 func _picture() -> void:
 	var photos: RefCounted = t._part("format/photos.gd").new()
@@ -819,7 +843,7 @@ func _walk() -> void:
 	w.found = []
 	w._start_walk()
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
-	await t._wait(0.6)
+	await _until(func() -> bool: return w.mode == "walking" and not w._cover.visible)
 	ok("then the middle is free", w.mode == "walking" and not w.view.visible and not w._cover.visible)
 	await t.shot("21-walking")
 	var middle: Vector2 = w.view.get_global_rect().get_center()
@@ -1182,7 +1206,9 @@ func _lost_while_typing() -> void:
 	desk.choose(["works.trench_1"])
 	await t._wait(0.2)
 	_details_field().grab_focus()
-	await t.write("for the trench")
+	await t.write("for the ")
+	w.ask_survey()                # what the map looks like comes in between
+	await t.write("trench")
 	await t.click(_row_at("works.wire_1"))
 	await t._wait(0.2)
 	ok("what was typed stays with its thing when another is clicked", desk.chosen == ["works.wire_1"] and edits.entry("works.trench_1").get("note") == "for the trench" and not edits.entry("works.wire_1").has("note"))

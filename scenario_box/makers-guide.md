@@ -66,6 +66,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
+- N measures how far it is, on the map and in 3D. Click along the way for the length of all of it. A right click has "Measure from here", too.
 - The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
 - To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.

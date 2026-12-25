@@ -62,6 +62,7 @@ var before_choosing: Callable
 var words_of: Callable
 ## Pixels for a metre, as the map is shown now.
 var zoom_of: Callable
+var measured := Callable()          # the hand has put the ruler away
 var _things := []
 var _things_known := false
 

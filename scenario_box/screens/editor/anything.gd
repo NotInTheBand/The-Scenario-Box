@@ -68,6 +68,7 @@ func _to_do() -> Array:
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)
 	add.call(say("menu.paste"), "Ctrl+V", window.paste)
 	add.call(say("any.whole"), "", func() -> void: window.view.fit(window.view.whole(), 24.0), say("any.also.whole"))
+	add.call(say("menu.measure"), "N", window.measure, say("any.also.measure"))
 	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))
 	add.call(say("top.rename"), "", window._rename_scenario)
 	add.call(say("book.title"), "F1", window.handbook.open, say("any.also.help"))

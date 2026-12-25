@@ -15,6 +15,8 @@ var symbols: RefCounted
 var doing := ""
 var draft := PackedVector2Array()        # the line or outline being drawn
 var placing := {}                        # a copy at the pointer: {piece, turn, mirrored, edits}
+var measuring := false                   # clicks set points of `tape`, and nothing is chosen or changed
+var tape := PackedVector2Array()
 var point := -1                          # the chosen point of the one chosen line
 var pointer := Vector2.ZERO              # on the control
 var snapped := {}
@@ -38,11 +40,13 @@ func busy() -> bool:
 
 ## Everything unfinished is dropped. Says whether there was anything.
 func stop() -> bool:
-	var had := busy()
+	var had := busy() or measuring
 	if doing in ["move", "point", "turn", "aim"]:
 		desk.edits.cancel()
 	doing = ""
 	draft.clear()
+	measuring = false
+	tape.clear()
 	placing = {}
 	_new = ""
 	_free_hand = false
@@ -88,6 +92,16 @@ func input(event: InputEvent) -> bool:
 	return false
 
 
+## How far it is: every click sets a point, until Esc or a right click.
+func measure(from: Variant = null) -> void:
+	stop()
+	desk.take_tool("", "")
+	measuring = true
+	if from is Vector2:
+		tape.append(from)
+	view.refresh_over()
+
+
 func hold_space(down: bool) -> void:
 	_space = down
 
@@ -101,6 +115,10 @@ func _press(event: InputEventMouseButton) -> void:
 		doing = "pan"
 		return
 	if doing != "":
+		return
+	if measuring:
+		if tape.is_empty() or view.to_screen(tape[-1]).distance_to(event.position) > 3.0:
+			tape.append(_from_map)
 		return
 	if not placing.is_empty():
 		_place_copy(event)
@@ -393,7 +411,10 @@ func _right(event: InputEventMouseButton) -> void:
 		return
 	if _right_moved:
 		return
-	if not draft.is_empty():
+	if measuring:
+		stop()
+		desk.measured.call()
+	elif not draft.is_empty():
 		finish_draft()
 	elif not placing.is_empty():
 		stop()
@@ -535,6 +556,9 @@ func _handle_at(at: Vector2) -> String:
 # --- Drawing -------------------------------------------------------------------------------------
 
 func draw(on: Control) -> void:
+	if measuring:
+		_draw_tape(on)
+		return
 	if not desk.chosen.is_empty() and not doing in ["aim"]:
 		_draw_handles(on)
 	if not draft.is_empty():
@@ -555,6 +579,28 @@ func draw(on: Control) -> void:
 		view.write(on, pointer + Vector2(0, -22), "%d°" % roundi(wrapf(_turned, 0, 360)))
 	if snapped.get("to", "") in ["road", "point", "edge", "trench"] and (desk.tool.layer != "" or doing in ["move", "point"] or not placing.is_empty()):
 		on.draw_arc(view.to_screen(snapped.at), 8.0, 0, TAU, 24, symbols.CHOSEN, 2.0, true)
+
+
+# Each piece has its own length, and the pointer the whole way. A single piece needs only that.
+func _draw_tape(on: Control) -> void:
+	var line := tape.duplicate()
+	if desk.pointer_inside:
+		line.append(view.to_map(pointer))
+	if line.size() > 1:
+		var shown: PackedVector2Array = view.on_screen(line)
+		on.draw_polyline(shown, Color(DARK, 0.7), 4.0, true)
+		on.draw_polyline(shown, symbols.CHOSEN, 2.0, true)
+		var whole := 0.0
+		for i in range(1, line.size()):
+			var long: float = line[i - 1].distance_to(line[i])
+			whole += long
+			if line.size() > 2 and long * view.zoom > 60.0:
+				view.write(on, view.to_screen(line[i - 1].lerp(line[i], 0.5)) + Vector2(0, -12), "%d m" % roundi(long), 12)
+		view.write(on, view.to_screen(line[-1]) + Vector2(0, -24), "%d m" % roundi(whole), 16)
+	for p in tape:
+		var at: Vector2 = view.to_screen(p)
+		on.draw_circle(at, 4.0, Color.WHITE, true, -1, true)
+		on.draw_arc(at, 4.0, 0, TAU, 16, DARK, 1.4, true)
 
 
 func _draw_frame(on: Control) -> void:

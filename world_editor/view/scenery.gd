@@ -8,6 +8,7 @@ const SLOPE := 4.0                       # metres that a ramp goes out for each 
 const FLOOR := 3.0
 const TREE_ROOM := 95.0                  # square metres for a tree in the thickest wood
 const MOST_TREES := 9000
+const SQUARE := 24.0                     # metres, to find the trees of a place quickly
 const BEYOND := 700.0                    # metres of plain land around the map
 
 const LOOKS := {
@@ -31,6 +32,9 @@ var _standing: MeshInstance3D
 
 var _tops := []                          # [{"line", "box", "y", "low", "ramps"}, ...], the lowest first
 var _look := {}
+var _trees := []                         # [[MultiMesh, its number in there, where, Transform3D], ...]
+var _trees_near := {}                    # square of the map -> [numbers in _trees]
+var _felled := {}                        # numbers in _trees
 
 
 func build(survey: Dictionary, guesses: Array) -> void:
@@ -256,6 +260,9 @@ func _plant(survey: Dictionary) -> void:
 	var ways := []
 	for road in survey.country.get("roads", {}).values():
 		ways.append(map_data.points_of("country.roads", road))
+	_trees = []
+	_trees_near = {}
+	_felled = {}
 	var spots := [[], []]
 	var inside := Rect2(-half, -half, half * 2.0, half * 2.0)
 	for wood in survey.country.get("woods", {}).values():
@@ -278,10 +285,44 @@ func _plant(survey: Dictionary) -> void:
 		for i in spots[kind].size():
 			var p: Vector2 = spots[kind][i]
 			var size := dice.randf_range(0.75, 1.3)
-			many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, ground_at(p), p.y)))
+			var stands := Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, ground_at(p), p.y))
+			many.set_instance_transform(i, stands)
+			_trees_near.get_or_add(Vector2i((p / SQUARE).floor()), []).append(_trees.size())
+			_trees.append([many, i, p, stands])
 		var made := MultiMeshInstance3D.new()
 		made.multimesh = many
 		add_child(made)
+
+
+## Takes away the trees inside these outlines and rectangles. All others stand (again).
+func fell(outlines: Array, boxes: Array) -> void:
+	var now := {}
+	for line: PackedVector2Array in outlines:
+		for i in _trees_in(map_data._around(line)):
+			if Geometry2D.is_point_in_polygon(_trees[i][2], line):
+				now[i] = true
+	for box: Rect2 in boxes:
+		for i in _trees_in(box):
+			now[i] = true
+	for i in _felled:
+		if not now.has(i):
+			_trees[i][0].set_instance_transform(_trees[i][1], _trees[i][3])
+	for i in now:
+		if not _felled.has(i):
+			_trees[i][0].set_instance_transform(_trees[i][1], Transform3D(Basis().scaled(Vector3.ZERO), _trees[i][3].origin))
+	_felled = now
+
+
+func _trees_in(box: Rect2) -> Array:
+	var out := []
+	box = box.intersection(Rect2(-half, -half, half * 2.0, half * 2.0))
+	if not box.has_area():
+		return out
+	var last := Vector2i((box.end / SQUARE).floor())
+	for x in range(floori(box.position.x / SQUARE), last.x + 1):
+		for y in range(floori(box.position.y / SQUARE), last.y + 1):
+			out.append_array(_trees_near.get(Vector2i(x, y), []).filter(func(i: int) -> bool: return box.has_point(_trees[i][2])))
+	return out
 
 
 func _tree(pine: bool) -> ArrayMesh:

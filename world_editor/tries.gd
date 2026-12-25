@@ -187,6 +187,35 @@ func _view() -> void:
 	ok("a trench drawn there is built", await until(func() -> bool: return land._parts.has(id)))
 	edits.undo()
 	ok("and undo takes it away", await until(func() -> bool: return not land._parts.has(id)))
+	var trees: Array = land.scenery._trees
+	var tree: Vector2 = trees[trees.size() / 2][2]
+	var stands := func() -> bool: return trees[trees.size() / 2][0].get_instance_transform(trees[trees.size() / 2][1]).basis.get_scale().x > 0.1
+	ok("a tree stands in a wood", stands.call())
+	edits.add("props", {"kind": "clearing", "outline": [[tree.x - 30, tree.y - 20], [tree.x + 30, tree.y - 20], [tree.x + 30, tree.y + 20], [tree.x - 30, tree.y + 20]]})
+	ok("a clearing takes it away", await until(func() -> bool: return not stands.call()))
+	# One of every thing in it.
+	var kinds: Array = w.desk.map_data.kinds("props").filter(func(kind: String) -> bool: return kind != "clearing")
+	edits.begin("things")
+	for i in kinds.size():
+		var at := [tree.x - 24 + i % 5 * 11, tree.y - 10 + i / 5 * 16]
+		var entry := {"kind": kinds[i]}
+		if w.desk.map_data.shape_of("props", entry) == "line":
+			entry.points = [at, [at[0] + 8, at[1]]]
+		else:
+			entry.at = at
+		edits.add("props", entry)
+	edits.finish()
+	ok("each of the %d kinds of things is built" % kinds.size(), await until(func() -> bool: return land._parts.keys().filter(func(id: String) -> bool: return id.begins_with("props.")).size() == kinds.size() + 1))
+	eye.look(tree, 0, 75.0)
+	await wait(1.0)
+	await picture("8-clearing")
+	edits.undo()
+	edits.undo()
+	ok("undo brings it back", await until(stands))
+	edits.add("buildings", {"kind": "house", "at": [tree.x, tree.y], "size": [10, 8], "facing": 0})
+	ok("a house put there does the same", await until(func() -> bool: return not stands.call()))
+	edits.undo()
+	ok("and undo again", await until(stands))
 	var before: int = land.scenery.get_instance_id()
 	edits.change("country.towns.town_1", {"radius": 90})
 	ok("land that changes is built again", await until(func() -> bool: return land.scenery.get_instance_id() != before) and land._parts.size() == 4)

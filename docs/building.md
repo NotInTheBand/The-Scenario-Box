@@ -53,6 +53,10 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
+**Several groups at once:** choose them on the map, and the panel changes side, leader, start, men and first order for all of them in one step.
+
+**Anything:** Ctrl+K lists what the window can do, place, open and find, and also knows other words for it, such as "template" or "rotate".
+
 **One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
 
 An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one.

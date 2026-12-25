@@ -15,6 +15,8 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
+
 You can't break anything. Ctrl+Z takes back every change, and work that you haven't saved is kept as a copy.
 
 ## What a mission is made of
@@ -91,7 +93,7 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 ### Riding, and one name for several groups
 
-A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
 ## Areas and routes
 <!-- here: areas, routes -->

@@ -254,15 +254,71 @@ func _several() -> void:
 		for id in desk.chosen:
 			sides[mission.side_of(id)] = true
 		_tall(say("one.side"), parts.choice(window.side_choices(), sides.keys()[0] if sides.size() == 1 else null, func(now: String) -> void: _to_side(desk.chosen, now), true))
-		var waits := {}
-		for id in desk.chosen:
-			waits[mission._yes(mission.entry(id).get("waits"))] = true
+		_led_together()
+		_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("waits"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"waits": true if on else null}), true))
+		_men_together()
+		_order_together()
 		var all_groups: Array = desk.chosen.map(func(id: String) -> String: return mission.name_of(id))
-		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
+		_all.add_child(look.gap(4))
 		_all.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", "T"))
-		_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], waits.keys()[0] if waits.size() == 1 else null, func(on: bool) -> void: desk.set_fields({"waits": true if on else null}), true))
+		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
 	_all.add_child(look.gap(4))
 	_all.add_child(parts.button(say("menu.remove"), window.remove_chosen, "trash"))
+
+
+# What all chosen groups have alike, or null if they differ. `what` gives it for one of them.
+func _in_common(what: Callable) -> Variant:
+	var all: Array = desk.chosen.map(func(id: String) -> Variant: return what.call(mission.entry(id)))
+	return all[0] if all.all(func(one: Variant) -> bool: return parts.same(one, all[0])) else null
+
+
+## `how` gets each chosen group and gives the fields that change. Together they are one step for undo.
+func _change_all(how: Callable) -> void:
+	if desk.chosen_locked():
+		desk.tell(say("hint.locked"))
+		return
+	mission._as_one(desk.say("do.change"), func() -> void:
+		for id in desk.chosen:
+			var fields: Dictionary = how.call(mission.entry(id))
+			if not fields.is_empty():
+				mission.change(id, fields))
+
+
+func _led_together() -> void:
+	var led: Array = [["story", say("led.story")], ["ai", say("led.ai")], ["frozen", say("led.frozen")]]
+	# Each goes to a player of its own side, so there has to be one for all of them.
+	if desk.chosen.all(func(id: String) -> bool: return mission.first_seat(mission.side_of(id)) != ""):
+		led.insert(0, ["player", say("led.player")])
+	_tall(say("group.led"), parts.choice(led, _in_common(mission.leader), func(now: String) -> void:
+		_change_all(func(e: Dictionary) -> Dictionary:
+			if now != "player":
+				return {"owner": now, "seat": null}
+			return {} if mission.leader(e) == "player" else {"owner": null, "seat": mission.first_seat(str(e.get("side")))})))
+
+
+# Only for groups of one squad each, because of several nobody can tell which is meant.
+func _men_together() -> void:
+	if not desk.chosen.all(func(id: String) -> bool:
+		var units: Variant = mission.entry(id).get("units")
+		return units is Array and units.size() == 1 and units[0] is String and not mission.is_vehicle(units[0])):
+		return
+	var men: Variant = _in_common(func(e: Dictionary) -> Variant: return mission.men_in(e.units[0]))
+	var field: LineEdit = parts.number(men if men != null else 0, 1, 40, 1, func(now: float) -> void:
+		_change_all(func(e: Dictionary) -> Dictionary: return {"units": ["%s:%d" % [e.units[0].get_slice(":", 0), int(now)]]}))
+	if men == null:
+		field.text = ""
+		field.placeholder_text = say("many.differ")
+	_pair(say("group.men"), field)
+
+
+func _order_together() -> void:
+	var order: Variant = _in_common(func(e: Dictionary) -> Variant: return e.get("order", false))
+	var does: Variant = order.get("do") if order is Dictionary else null
+	_blank(say("group.order"), "order", does, func(now: Variant) -> void:
+		_change_all(func(e: Dictionary) -> Dictionary:
+			return {"order": order_for(e.order if e.get("order") is Dictionary else {}, now) if now != null else null}), true, say("many.differ" if order == null else "group.no_order"))
+	if does is String:
+		_order_fields(order, func(now: Dictionary) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"order": now.duplicate(true)}))
 
 
 # --- Several groups under one name ---------------------------------------------------------------

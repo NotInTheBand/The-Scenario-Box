@@ -80,6 +80,7 @@ var files: RefCounted
 var first_steps: RefCounted
 var quick: RefCounted
 var ready_made: RefCounted
+var anything: RefCounted
 var carry: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
@@ -565,6 +566,10 @@ func _make_right() -> Control:
 	quick.window = self
 	ready_made = scripts.ready.new()
 	ready_made.window = self
+	anything = scripts.anything.new()
+	anything.window = self
+	anything.desk = desk
+	anything.mission = mission
 	carry = scripts.carry.new()
 	carry.window = self
 	begin = scripts.begin.new()
@@ -2365,6 +2370,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	# While something hangs at the mouse, only what lets go of it or turns it: the rest would pull it away under the hand.
 	if hand.doing != "" and not (event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_R, KEY_M, KEY_PLUS, KEY_EQUAL, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT] and not ctrl or ctrl and event.keycode == KEY_Z and not event.shift_pressed):
+		return true
+	if ctrl and event.keycode == KEY_K and anything.can_open():
+		anything.open()
 		return true
 	if ctrl and event.keycode in [KEY_1, KEY_2] and not event.shift_pressed:
 		set_work("map" if event.keycode == KEY_1 else "mission")

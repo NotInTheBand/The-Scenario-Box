@@ -315,7 +315,7 @@ func _roles_of_mine() -> void:
 
 func _guest() -> void:
 	var v := _view("guest")
-	v.question = {"state": "offered", "why": "", "title": "The last truck", "version": "1.4", "host": "Mira", "data": 48000, "media": 6400000, "have": "1.3", "needs": ["better_roads"]}
+	v.question = {"state": "offered", "why": "", "title": "The last truck", "version": "1.4", "host": "Mira", "data": 48000, "media": 6400000, "have": "1.3", "needs": ["better_roads"], "print": "abc"}
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("7-guest-asked")
 	_check("a tip where mods are missing", _shows(words["tip.question"]))
@@ -323,7 +323,7 @@ func _guest() -> void:
 	_press_on("together.get")
 	_press_on("together.get_without")
 	_press_on("together.get_not")
-	_check("three answers", said == [{"m": "get", "media": true}, {"m": "get", "media": false}, {"m": "get_not"}])
+	_check("three answers", said == [{"m": "get", "media": true, "to": "abc"}, {"m": "get", "media": false, "to": "abc"}, {"m": "get_not"}])
 	v = _view("guest")
 	v.can_media = true
 	screens.tell_together({"m": "room", "view": v})

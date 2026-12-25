@@ -104,12 +104,12 @@ func _exit_tree() -> void:
 
 
 func _note(text: String) -> void:
-	api.log_info(text)
+	api.log_info(diary.for_log(text))
 	diary.note(text)
 
 
 func _note_error(text: String) -> void:
-	api.log_error(text)
+	api.log_error(diary.for_log(text))
 	diary.note("ERROR " + text)
 
 

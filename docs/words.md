@@ -1847,12 +1847,12 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.roads` |  | Road | `points` |
-| `country.rivers` |  | River | `points`, `width` (12 to 26), `mouth`? (12 to 26) |
+| `country.rivers` |  | River | `points`, `width` (12 to 26), `mouth`? (12 to 26), `banks`? (`"usual"` or `"bare"` or `"reeds"` or `"stones"`) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 | `country.hills` | `hill` | Hill | `points`, `width` (30 to 600), `height` (1 to 30), `top`? (0 to 80) |
 | `country.hills` | `hollow` | Hollow | `points`, `width` (20 to 400), `height` (1 to 30), `top`? (0 to 80) |
-| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300) |
+| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300), `banks`? (`"usual"` or `"bare"` or `"reeds"` or `"stones"`) |
 | `country.lakes` | `marsh` | Marsh | `points`, `width` (30 to 300) |
 | `country.fields` | `ploughed` | Ploughed field | `outline` |
 | `country.fields` | `stubble` | Stubble field | `outline` |

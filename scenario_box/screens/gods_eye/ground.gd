@@ -26,6 +26,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	view.symbols = symbols
 	view.map_data = map_data
 	view.work = "mission"
+	view.both = true                    # the land isn't drawn paler, because here nobody works on one of the two
 	view.half = 560.0
 	view.things = func() -> Array: return _land + (units if not small else [])
 

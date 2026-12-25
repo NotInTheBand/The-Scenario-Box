@@ -1,6 +1,6 @@
 # The walk view
 
-The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together and has the mouse for the camera, `eye.gd` is the camera (looking flat over the ground, it lets the far ground fade into the game's background colour), `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
+The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together and has the mouse for the camera, `eye.gd` is the camera (looking flat over the ground, it lets the far ground fade into the game's background colour), `above.gd` turns the camera into a map, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
 
 What ran in the real game and what didn't is at the end.
 
@@ -23,6 +23,18 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
 - In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
+## The battlefield as a map
+
+**Tab**, or "From above" below the map, changes between 3D and the flat map over the same battlefield (`look_flat` in `window.gd`). The map (`map_view.gd` with `on_ground`) then draws no land of its own, only what is chosen, thin lines around the parts of the layer that is worked on, and works, groups, areas, routes and names. Behind it the walk view's camera looks straight down without depth (`above.gd`), and in every frame it takes its place from the map. So the two never drift apart, and there is no second picture to pay for.
+
+- The flat map has the mouse and the keys, for every layer. `walk.gd` only builds what has changed.
+- Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
+- The choice below the map (`land_look.gd`) switches to the drawn map and back while the battlefield stays loaded.
+- Close up, the see-through men and vehicles of the groups stand there as in 3D.
+- What the camera would only see as snow in the air is hidden meanwhile.
+- Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
+- "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
+
 ## To the walk view
 
 | `m` | Also in it | Meaning |
@@ -32,6 +44,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | `lens` | `game` | Look as the game itself does (narrow lens, the players' angle), or as before |
 | `foot` | `on`, `at`?, `facing`?, `into`? | Stand on the ground there with a soldier's eyes (`into`: down in the trench beside it), or go back to where the camera was |
 | `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
+| `flat` | `on`, and on the way back `at`, `tall` | The map lies over the battlefield, or 3D again: around this spot, with so many metres from top to bottom |
 | `back` | | Leave and clean up |
 
 ## From the walk view
@@ -56,6 +69,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Middle button held | Pull the ground along |
 | Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
 | B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| N | Measure: each click sets a point, Esc or a right click ends it. The same on the flat map (`measure` in `hand.gd`) |
 | F | Fly to what is chosen |
 | Wheel | Closer, further. With Shift or Ctrl, the brush for hills |
 | Click | Choose, or place. Pull before letting go, and it looks there |
@@ -77,8 +91,12 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 - `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
 - Every value of an entry is checked here once more, although the checker has seen it.
 
+## A picture for later
+
+Between the finished map and our own works, `photo.gd` takes a picture of the whole battlefield from above, in nine squares, if `wants_picture` says that there is none yet. `pictured` hands it to `main.gd`, which keeps it for the flat map (docs/map.md, "How the flat map looks").
+
 ## In the real game
 
 On December 24, 2026, with DefiladeSE 1.2.1: the view, the camera, digging, filling in, houses put up, moved and taken away, ways and cover ran by a script that called the code directly. A trench or wire took up to 61 ms, a house about 2 seconds. Most of that was a slow search of ours, which is gone since, but nobody has measured it there again.
 
-Not there yet: the one hand with the real mouse, buildings that go along, trenches that follow the pointer, and whether the see-through men and vehicles look right (a vehicle may show parts that the game hides).
+Not there yet: the battlefield from straight above (to look at: shadows, trees in a large picture, speed), the one hand with the real mouse, buildings that go along, trenches that follow the pointer, and whether the see-through men and vehicles look right (a vehicle may show parts that the game hides).

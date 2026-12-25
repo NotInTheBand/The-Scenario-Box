@@ -65,6 +65,7 @@ var before_choosing: Callable
 var words_of: Callable
 ## Pixels for a metre, as the map is shown now.
 var zoom_of: Callable
+var measured := Callable()          # the hand has put the ruler away
 var _things := []
 var _things_known := false
 
@@ -295,6 +296,34 @@ func thing_at(p: Vector2, room: float) -> String:
 	if found == "" and not is_land(layer) and not hidden.has("buildings") and not locked.has("buildings"):
 		found = houses.at(p)
 	return found
+
+
+## Everything at `p` that this side of the work can choose, also what lies below something else and the land: the topmost first, and
+## the smaller area before the larger.
+func things_here(p: Vector2, room: float) -> Array:
+	var out := []
+	var areas := []
+	var all := things()
+	for i in range(all.size() - 1, -1, -1):
+		var thing: Array = all[i]
+		var row := row_of(thing[0])
+		if (mission.part_of(thing[0]) != "") != (work == "mission") or is_locked(thing[0]):
+			continue
+		if row == "groups":
+			if symbols.group_box(thing[2], zoom()).has_point((p - map_data.point(thing[2].at)) * zoom()):
+				out.append(thing[0])
+		elif row == "areas":
+			if p.distance_to(map_data.point(thing[2].at)) <= map_data.width_of("places", thing[2]) * 0.5 + room:
+				areas.append(thing)
+		elif map_data.is_hit("places", thing[2], p, room) if work == "mission" else _is_hit(thing, p, room):
+			out.append(thing[0])
+	areas.sort_custom(func(a: Array, b: Array) -> bool: return map_data.width_of("places", a[2]) < map_data.width_of("places", b[2]))
+	out.append_array(areas.map(func(thing: Array) -> String: return thing[0]))
+	if work == "map" and not hidden.has("buildings") and not locked.has("buildings"):
+		var house: String = houses.at(p)
+		if house != "":
+			out.push_front(house)
+	return out
 
 
 ## The smallest area of the mission around a point, or "".

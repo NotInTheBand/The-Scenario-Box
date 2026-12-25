@@ -5,11 +5,11 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "overview", "hand", "desk", "map_houses", "files", "details", "picker", "window",
+const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
 	"quick", "ready", "carry", "anything"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "edit/street.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
+	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -21,6 +21,9 @@ var home := ""
 var in_the_way := Callable()
 ## Other places for the maker's files, for tests.
 var folders := {}
+var map_look := "game"            # how the land looks at first, see land_look.gd
+## Finds and reads pictures of battlefields: photos.gd. Without it there is only what is drawn.
+var photos: RefCounted
 
 var _load: Callable
 var _scripts := {}
@@ -129,6 +132,13 @@ func open() -> void:
 		return made
 	window = _scripts.window.new()
 	window.look = look
+	window.ground = _scripts.land_look.new()
+	window.ground.symbols = symbols
+	window.ground.now = map_look
+	if photos != null:
+		window.ground.find = photos.find
+		window.ground.read = photos.read
+		window.find_survey = photos.atlas.find
 	window.parts = parts
 	window.symbols = symbols
 	window.desk = desk

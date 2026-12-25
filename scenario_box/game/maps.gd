@@ -222,7 +222,9 @@ func survey_now() -> Dictionary:
 	if not missing(true).is_empty() or stage.front == null or gen.active == null:
 		return {}
 	maker.problems = []
-	return maker.survey(stage.front, gen.active)
+	var out: Dictionary = maker.survey(stage.front, gen.active)
+	out["code"] = gen.active.code()      # it begins with the season, which decides the colours
+	return out
 
 
 ## Maps that are one city are made in another way, which leaves no room for ours.

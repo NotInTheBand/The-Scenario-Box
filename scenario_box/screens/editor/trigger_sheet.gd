@@ -353,7 +353,12 @@ func empty_bits(spot: String) -> Array:
 
 ## A list of words. `done` gets a new entry with its blanks still empty.
 func ask_word(part: String, near: Rect2, done: Callable) -> void:
-	window.blank.choose_from(near, all_words(part), say("list.find_word"), func(word: Variant) -> void:
+	var all := all_words(part)
+	if part == "steps":
+		# What has to do with this trigger goes first. The rest by name is found by typing it.
+		var named: Array = window.quick.steps_by_name(id)
+		all = named.filter(func(one: Array) -> bool: return one[3] == say("then.close")) + all + named.filter(func(one: Array) -> bool: return one[3] != say("then.close"))
+	window.blank.choose_from(near, all, say("list.find_word"), func(word: Variant) -> void:
 		done.call(fresh(word, part) if word is String else word.duplicate()))
 
 

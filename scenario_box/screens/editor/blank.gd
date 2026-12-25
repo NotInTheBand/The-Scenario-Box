@@ -418,7 +418,7 @@ func _likely_speaker() -> Variant:
 				return one[0]
 		for one in people:
 			var group: String = mission.group_with(one[0])
-			if group != "" and about.contains('"%s"' % group):
+			if group != "" and about.contains('"%s"' % mission.name_of(group)):
 				return one[0]
 	return people[0][0] if not people.is_empty() else null
 

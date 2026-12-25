@@ -157,9 +157,31 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
-	var named := say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
+	var named := words if condition.is_empty() else say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
 	window.blank.choose_from(near, all, say("list.search"), func(step: Variant) -> void:
 		_new_trigger(named, condition, {"order": null, "do": null} if step is String else step.duplicate(true), before))
+
+
+## Steps for one group each, ready to take: who is waiting to come, and what the groups do that the triggers can lead. Those of the
+## groups that this trigger speaks of have the heading `then.close`.
+func steps_by_name(trigger: String) -> Array:
+	var out := []
+	var about := JSON.stringify(mission.entry(trigger)) if mission.entry(trigger) is Dictionary else ""
+	for area in mission.ids("areas"):
+		if about.contains('"%s"' % mission.name_of(area)):
+			about += JSON.stringify(mission.entry(area))
+	for id in mission.ids("groups").slice(0, MOST):
+		var name: String = mission.name_of(id)
+		var e: Dictionary = mission.entry(id)
+		var waits: bool = mission._yes(e.get("waits"))
+		var head := say("then.close") if about.contains('"%s"' % name) else say("then.by_name")
+		var who := {"who": mission.title(id)}
+		if waits:
+			out.append([{"send": name}, say("then.send", who), "", head, "", look.words.get("map.also.send", "")])
+		if mission.leader(e) != "player":
+			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
+			out.append([{"remove": name}, say("then.remove", who), "", head, "", look.words.get("map.also.remove", "")])
+	return out
 
 
 func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:

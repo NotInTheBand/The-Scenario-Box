@@ -84,7 +84,22 @@ func title(id: String) -> String:
 	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
+	if id.begins_with("values.answer_"):
+		var asked := _question_of(name_of(id))
+		if asked != "":
+			return say("ask.answer_to", {"question": look.plain(read(asked), 44)})
 	return readable(name_of(id))
+
+
+# The question whose answers this word remembers, or "".
+func _question_of(value: String) -> String:
+	for t: Variant in all_of("talks").values():
+		var ask: Variant = t.get("then_ask") if t is Dictionary else null
+		if ask is Dictionary and ask.get("text") is String and ask.get("choices") is Array:
+			for c in ask.choices.slice(0, 12):
+				if c is Dictionary and c.get("set") is Dictionary and c.set.has(value):
+					return ask.text
+	return ""
 
 
 func readable(name: String) -> String:

@@ -79,6 +79,8 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **A right click on empty ground** places things right there: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there.
 
+**Talks and answers beside the trigger:** in a list of talks, goals, switches or endings, whatever is typed and isn't there yet can be made with Enter. For a talk it is what is said, by somebody the trigger is about. With the step chosen, its lines, a question and the answers are written on the right, and **Then…** beside an answer begins the trigger for it. **Add a step** offers first what has to do with this trigger's groups.
+
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.

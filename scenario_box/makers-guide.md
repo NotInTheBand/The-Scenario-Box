@@ -168,7 +168,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 ## Talks
 <!-- here: talks -->
 
-A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks".
+A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks". Type what is said right there and press Enter, and the talk is made. Its other lines, a question and the answers can be written on the right while that step is chosen.
 
 - Two lines are better than five. People are fighting while they read.
 - Say what the player can't see: "More of them behind the village!"

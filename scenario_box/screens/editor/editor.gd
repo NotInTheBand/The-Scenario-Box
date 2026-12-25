@@ -7,8 +7,8 @@ signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
-	"quick", "ready", "carry", "anything"]
-const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
+	"quick", "ready", "carry", "anything", "with_it", "place_here", "missions", "campaign_sheet", "same_for", "trigger_all", "last_try", "mend"]
+const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd", "story/play_through.gd",
 	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted

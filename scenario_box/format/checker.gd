@@ -16,7 +16,7 @@ const PARTS := {
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
 	"values": ["type", "start", "least", "most", "of"],
-	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share"],
+	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share", "count", "unless_failed"],
 	"talks": ["kind", "heard_by", "lines", "then_ask"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
@@ -962,7 +962,8 @@ func _groups() -> void:
 		var who := _entry(_people, p)
 		if _seen.has("dead?" + p) and not where.has(p):
 			_say("warning", _seen["dead?" + p], "\"%s\" isn't in any group here, so this never becomes true." % p)
-		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead"):
+		var lives: bool = (_is(who.get("protected"), "full") or _is(who.get("protected"), "wounded_only")) and not _seen.has("protect:" + p)
+		if where.has(p) and _seen.has("speaks:" + p) and not who.has("if_dead") and not lives:
 			_say("warning", _seen["speaks:" + p], "\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out." % p)
 
 
@@ -1885,7 +1886,8 @@ func _can_end() -> void:
 	var goals := _part("goals").values().filter(func(g): return g is Dictionary)
 	var ends := _seen.keys().filter(func(k): return k.begins_with("end:")).map(func(k): return k.trim_prefix("end:"))
 	var by_goals: bool = _s.get("ends_by", "goals") is String and _s.get("ends_by", "goals") == "goals"
-	var counts := goals.any(func(g): return not _is(g.get("optional"), true))
+	# What only has to last until the end brings none.
+	var counts := goals.any(func(g): return not _is(g.get("optional"), true) and not _is(g.get("unless_failed"), true))
 	if ends.is_empty() and not (by_goals and counts):
 		_say("error", "goals", "Nothing can end this scenario: %s" % ("it has no goal that counts, and no event that ends it." if by_goals else "it ends by events, but no event has an \"end\" step."))
 	var won: bool = by_goals and counts
@@ -1906,6 +1908,8 @@ func _can_end() -> void:
 			_say("warning", "goals.%s" % n, "This goal waits, but no event ever starts it.")
 		if g.get("do") is String and g.do == "story" and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
+		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
+			_say("warning", "goals.%s" % n, "No event ever fails this goal, so everybody reaches it.")
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")

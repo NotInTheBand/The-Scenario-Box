@@ -79,6 +79,32 @@ func pull(from: Vector2, to: Vector2) -> void:
 	await wait(0.2)
 
 
+func right_click(at: Vector2, shift := false) -> void:
+	for i in 3:
+		var e: InputEventMouse = InputEventMouseMotion.new() if i == 0 else InputEventMouseButton.new()
+		e.position = main.get_viewport().get_final_transform() * at
+		e.global_position = e.position
+		e.shift_pressed = shift
+		if e is InputEventMouseButton:
+			e.button_index = MOUSE_BUTTON_RIGHT
+			e.pressed = i == 1
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	await wait(0.2)
+
+
+func key(code: Key, ctrl := false) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		e.ctrl_pressed = ctrl
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	await wait(0.1)
+
+
 func press(text: String) -> bool:
 	for b in w.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and b.text == text:
@@ -297,6 +323,7 @@ func _view() -> void:
 	ok("and is moved by it", edits.entry("groups.patrol").at != was and w.desk.chosen == ["groups.patrol"])
 	await picture("9-by-hand")
 	edits.undo()
+	await _way_by_hand()
 	await _from_above(edits, eye)
 	w.set_work("map")
 	await _works_by_hand(eye)
@@ -308,6 +335,45 @@ func _view() -> void:
 	await until(func() -> bool: return w.is_saved())
 	var at: String = main.home.folder.path_join("mine/commander_riker/scenarios")
 	ok("saving puts it into the game's list", DirAccess.dir_exists_absolute(at) and not DirAccess.get_files_at(at).is_empty())
+
+
+# Shift and the right button lead a group from place to place, and T and G open their lists, all as on the flat map.
+func _way_by_hand() -> void:
+	var edits: RefCounted = main.editor.edits()
+	var steps: int = edits._done.size()
+	var first: Rect2 = w.field_view._signs.get("groups.patrol", Rect2())
+	w.desk.choose(["groups.patrol"])
+	for by in [Vector2(120, 60), Vector2(-90, 90)]:
+		await right_click(w.field_view.get_global_transform() * (first.get_center() + by), true)
+	var way: Array = w.quick.way_of("groups.patrol")
+	ok("two places by Shift and the right button in 3D", way.size() == 2 and w.desk.chosen == ["groups.patrol"])
+	await picture("9-way")
+	await right_click(w.field_view.get_global_transform() * (first.get_center() + Vector2(150, 0)))
+	ok("without Shift the menu asks", w._menu != null)
+	await key(KEY_ESCAPE)
+	await key(KEY_T)
+	ok("T asks what happens to it", w.blank.is_open())
+	await key(KEY_ESCAPE)
+	await key(KEY_G)
+	ok("and G what its goal is", w.blank.is_open())
+	await key(KEY_ESCAPE)
+	await key(KEY_K, true)
+	ok("Ctrl+K has everything here, too", w.blank.is_open())
+	await key(KEY_ESCAPE)
+	var trigger: String = w.quick.chain_of("groups.patrol")
+	w.desk.choose([trigger])
+	await wait(0.3)
+	ok("its trigger opens over the 3D view", w._mission_sheet.visible)
+	await picture("9-trigger")
+	await key(KEY_ESCAPE)
+	ok("Esc leads to the list of triggers", w._mission_sheet.visible and w.desk.chosen.is_empty())
+	await key(KEY_ESCAPE)
+	ok("Esc leads back to the view, and not out of it", not w._mission_sheet.visible and w.mode == "walking")
+	while edits._done.size() > steps:
+		edits.undo()
+	w.desk.choose([])
+	w.desk.take_layer("groups")
+	await wait(0.2)
 
 
 ## The flat map over the same land, and back.

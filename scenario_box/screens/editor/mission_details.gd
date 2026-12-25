@@ -227,7 +227,10 @@ func _mission() -> void:
 			called.custom_minimum_size.x = ROOM
 			called.size_flags_horizontal = Control.SIZE_SHRINK_END
 			_all.add_child(parts.pair(say("mission.side_called", {"side": mission.readable(str(n))}), called))
-		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void: desk.edits.set_part(["sides", n, "led_by"], now), true))
+		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void:
+			var told: String = mission.lead_side(str(n), now)
+			if told != "":
+				window.toast(told, 8.0), true))
 	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
@@ -257,7 +260,7 @@ func _mission() -> void:
 
 func _several() -> void:
 	_heading(desk.say("many.chosen"))
-	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
+	_all.add_child(look.label(desk.say("many.triggers" if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers") else "many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
 	var groups: bool = desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups")
 	if groups:
 		var sides := {}
@@ -272,8 +275,30 @@ func _several() -> void:
 		_all.add_child(look.gap(4))
 		_all.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", "T"))
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
+	if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers"):
+		_triggers_together()
 	_all.add_child(look.gap(4))
+	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) != "seats"):
+		_all.add_child(parts.button(say("menu.duplicate"), window.duplicate_chosen))
 	_all.add_child(parts.button(say("menu.remove"), window.remove_chosen, "trash"))
+
+
+func _triggers_together() -> void:
+	var folder: Variant = _in_common(func(e: Dictionary) -> Variant: return mission.read(e.get("folder", "")))
+	var field: LineEdit = parts.field(folder if folder is String else "", func(text: String) -> void:
+		if folder != null or text != "":
+			_change_all(func(_e: Dictionary) -> Dictionary: return {"folder": text if text != "" else null}), say("many.differ") if folder == null else "", 40)
+	_all.add_child(parts.pair(say("trigger.folder"), field))
+	if not desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "events"):
+		return
+	_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("off"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"off": true if on else null}), true))
+	if not mission.stages().is_empty():
+		var now: Variant = _in_common(func(e: Dictionary) -> Variant: return str(e.get("stage", "")))
+		_tall(say("trigger.stage"), parts.chooser(([[null, say("many.differ")]] if now == null else []) + [["", say("trigger.any_stage")]] + mission.stages().map(func(n: String) -> Array: return [n, mission.readable(n)]), now, func(to: Variant) -> void:
+			if to != null:
+				_change_all(func(_e: Dictionary) -> Dictionary: return {"stage": to if to != "" else null})))
+	if window.same_for.can(desk.chosen):
+		_all.add_child(parts.button(say("same_for.open"), window.same_for.open, "plus", say("same_for.tip")))
 
 
 # What all chosen groups have alike, or null if they differ. `what` gives it for one of them.
@@ -393,26 +418,48 @@ func _group(e: Dictionary) -> void:
 		_change({"owner": null, "seat": e.seat if e.get("seat") in seats else seats[0]} if now == "player" else {"owner": now, "seat": null})))
 	if mission.leader(e) == "player" and seats.size() > 1:
 		_tall(say("group.seat"), parts.choice(seats.map(func(n: String) -> Array: return [n, mission.title("seats." + n)]), e.get("seat"), func(now: String) -> void: _change({"seat": now})))
+	var order: Variant = e.get("order")
+	var does: Variant = order.get("do") if order is Dictionary else null
+	if mission.leader(e) != "player" or order != null:
+		_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
+		if does is String:
+			_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
+		if window.quick.goes_round(_id) or window.quick.can_go_round(_id):
+			var round_: Button = parts.check(say("group.round"), window.quick.goes_round(_id), func(on: bool) -> void:
+				if on:
+					window.quick.go_round([_id])
+				else:
+					window.quick.go_once(_id))
+			round_.tooltip_text = say("group.round_tip")
+			_all.add_child(round_)
+	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	var people: Array = e.people if e.get("people") is Array else []
+	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))
+	_all.add_child(parts.button(say("new.people"), _new_person, "plus"))
+	if e.get("at") is String:
+		_blank(say("group.at"), "place", e.at, func(now: Variant) -> void: _change({"at": now}), false)
+	_seldom(e)
+	_happens()
+	_buttons()
+
+
+## What most groups never need, behind one button. It is open by itself where something of it is set, and stays as the maker left it.
+var _more := false
+
+func _seldom(e: Dictionary) -> void:
+	var is_set: bool = e.has("players") or e.has("rides") or mission.choices_and_level().any(func(one: Dictionary) -> bool: return not mission.picked_for(e, one.value).is_empty())
+	if not _more and not is_set:
+		_all.add_child(parts.button(say("group.seldom"), func() -> void:
+			_more = true
+			window._details.fill(), "down"))
+		return
 	if e.get("side") in mission.led_by_players():
 		_tall(say("group.players"), parts.choice([[null, say("group.players.usual")], [true, say("group.players.always")], [false, say("group.players.never")]], e.get("players"), func(now: Variant) -> void: _change({"players": now})))
-	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
 	_only_after(e)
 	var carriers: Array = mission.can_carry(_id)
 	if e.has("rides") or not carriers.is_empty():
 		_choose(say("group.rides"), mission.shown("group", e.rides) if e.get("rides") is String else say("group.on_foot"), not e.has("rides"),
 			[[null, say("group.on_foot"), ""]] + carriers.map(func(id: String) -> Array: return [mission.name_of(id), mission.title(id), ""]), _get_in)
-	if e.get("at") is String:
-		_blank(say("group.at"), "place", e.at, func(now: Variant) -> void: _change({"at": now}), false)
-	var order: Variant = e.get("order")
-	var does: Variant = order.get("do") if order is Dictionary else null
-	_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
-	if does is String:
-		_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
-	var people: Array = e.people if e.get("people") is Array else []
-	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))
-	_all.add_child(parts.button(say("new.people"), _new_person, "plus"))
-	_happens()
-	_buttons()
 
 
 # Whoever gets out stands where the vehicle does.
@@ -546,23 +593,7 @@ func _happens() -> void:
 	if seen.is_empty():
 		_all.add_child(look.paragraph(say("group.nothing_happens"), 3, 13, look.FAINT))
 	for id in seen.keys().slice(0, HAPPENS):
-		var e: Dictionary = mission.entry(id)
-		var told: Dictionary = tell.event(e)
-		var row := PanelContainer.new()
-		var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 4, 3)
-		var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 4, 3)
-		row.add_theme_stylebox_override("panel", usual)
-		var words: VBoxContainer = look.column(0)
-		row.add_child(words)
-		words.add_child(look.paragraph(mission.title(id), 1, 14, look.INK, 560))
-		words.add_child(look.paragraph(say("group.when_then", told), 3, 13, look.SOFT))
-		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
-		row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
-		row.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				window.choose_thing.call_deferred(id, window._step_of(seen[id])))
-		_all.add_child(row)
+		_all.add_child(trigger_row(id, seen[id]))
 	if seen.size() > HAPPENS:
 		_all.add_child(look.label(say("group.more", {"count": seen.size() - HAPPENS}), 13, look.FAINT))
 	var goals: Array = mission.used_by(_id).map(func(one: Dictionary) -> String: return one.id).filter(func(one: String) -> bool: return mission.part_of(one) == "goals")
@@ -579,7 +610,28 @@ func _happens() -> void:
 		row.add_child(parts.button(say("group.when"), func() -> void: window.quick.when_this(_all.get_global_rect()), "plus", "T"))
 	if window.quick.can_be_goal(_id):
 		row.add_child(parts.button(say("group.goal"), func() -> void: window.quick.ask_goal(_all.get_global_rect(), _id), "plus", "G"))
+	if mission.part_of(_id) == "goals":
+		row.add_child(parts.button(say("goal.next"), func() -> void: window.quick.ask_goal_after(_id, _all.get_global_rect()), "plus", "G"))
 	_all.add_child(row)
+
+
+## A trigger in two lines, which a click opens at the step that `spot` is in.
+func trigger_row(id: String, spot: String) -> Control:
+	var row := PanelContainer.new()
+	var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 4, 3)
+	var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 4, 3)
+	row.add_theme_stylebox_override("panel", usual)
+	var words: VBoxContainer = look.column(0)
+	row.add_child(words)
+	words.add_child(look.paragraph(mission.title(id), 1, 14, look.INK, 560))
+	words.add_child(look.paragraph(say("group.when_then", tell.event(mission.entry(id))), 3, 13, look.SOFT))
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
+	row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			window.choose_thing.call_deferred(id, window._step_of(spot)))
+	return row
 
 
 func _buttons() -> void:
@@ -782,6 +834,8 @@ func _step(e: Dictionary, spot: String) -> void:
 			if kinds[key] in ["steps", "condition", "conditions"]:
 				continue
 			_field(key, kinds[key], entry.get(key), not key in needed, func(now: Variant) -> void: _put(spot, key, now), known)
+	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
+		_spoken("talks." + entry.talk)
 	if part == "steps":
 		_all.add_child(look.gap(2))
 		_all.add_child(parts.field(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
@@ -792,6 +846,73 @@ func _step(e: Dictionary, spot: String) -> void:
 	_all.add_child(_wrong)
 	_wrong_at = spot
 	show_problems()
+
+
+## What is said in the talk that the chosen step plays, to be written right there. How a line is spoken, what is looked at and
+## the time for an answer are under Talks.
+func _spoken(talk: String) -> void:
+	var e: Dictionary = mission.entry(talk)
+	var lines: Array = e.lines if e.get("lines") is Array else []
+	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
+	_all.add_child(look.gap(2))
+	for i in mini(lines.size(), MOST_LINES):
+		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
+		var spot := "lines.%d" % i
+		var who: OptionButton = parts.chooser(people, line.get("who"), func(now: String) -> void: mission.put_in(talk, spot + ".who", now))
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_all.add_child(who)
+		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"))
+		_all.add_child(text)
+		if _after == [talk, i]:
+			_after = []
+			text.grab_focus.call_deferred()
+	var ask: Variant = e.get("then_ask")
+	if ask is Dictionary:
+		_heading(say("ask.title"))
+		var question: LineEdit = parts.field(mission.read(str(ask.get("text", ""))), func(now: String) -> void: mission.put_in(talk, "then_ask.text", now), say("ask.hint"), 300)
+		_all.add_child(question)
+		if _after == [talk, "question"]:
+			_after = []
+			question.grab_focus.call_deferred()
+		var choices: Array = ask.choices if ask.get("choices") is Array else []
+		for i in mini(choices.size(), 12):
+			_answer(talk, i, choices[i] if choices[i] is Dictionary else {})
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if lines.size() < MOST_LINES:
+		row.add_child(parts.button(say("talk.add_line"), _one_more_line.bind(talk, lines.size() - 1), "plus"))
+	if not ask is Dictionary:
+		row.add_child(parts.button(say("ask.add"), func() -> void:
+			_after = [talk, "question"]
+			window.quick.ask_players(talk), "plus"))
+	row.add_child(parts.button(say("talk.open"), window.choose_thing.bind(talk)))
+	_all.add_child(row)
+
+const MOST_LINES := 12
+var _after := []                    # [talk, line] that gets the keys once it is there
+
+
+func _one_more_line(talk: String, i: int) -> void:
+	if window.quick.next_line(talk, i):
+		_after = [talk, i + 1]
+
+
+## An answer, and the way to what follows from it.
+func _answer(talk: String, i: int, choice: Dictionary) -> void:
+	var row: HBoxContainer = look.row(6)
+	var text: LineEdit = parts.field(mission.read(str(choice.get("say", ""))), func(now: String) -> void: mission.put_in(talk, "then_ask.choices.%d.say" % i, now), say("ask.answer"), 200)
+	row.add_child(text)
+	var after: Array = window.quick.after_answer(talk, i)
+	var then: Button = parts.button(say("ask.then") if after.is_empty() else "→", Callable(), "plus" if after.is_empty() else "", say("ask.then_tip") if after.is_empty() else mission.title(after[0]))
+	then.pressed.connect(func() -> void:
+		window._let_go()
+		if after.is_empty():
+			window.quick.when_answered(talk, i, then.get_global_rect())
+		else:
+			window.choose_thing(after[0]))
+	row.add_child(then)
+	_all.add_child(row)
 
 
 ## The mission is checked a moment after a change, so this is filled again then.
@@ -938,6 +1059,14 @@ func _goal(e: Dictionary) -> void:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change({key: now}), known)
 	if mission.led_by_players().size() > 1:
 		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+		for other in mission.led_by_players():
+			if e.get("side") is String and other != e.side and not mission.ids("goals").any(func(id: String) -> bool: return _same_goal(e, mission.entry(id), other)):
+				_all.add_child(parts.button(say("goal.for_other", {"side": mission.title("sides." + other)}), func() -> void:
+					var made: Dictionary = e.duplicate(true)
+					made["side"] = other
+					var id: String = mission.add("goals", made, mission.read(str(e.get("text", ""))))
+					if id != "":
+						desk.choose([id]), "plus"))
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
@@ -945,6 +1074,13 @@ func _goal(e: Dictionary) -> void:
 	_note(e)
 	_happens()
 	_buttons()
+
+
+# The same task for another side: everything but whose it is and how it is worded.
+func _same_goal(one: Dictionary, two: Dictionary, side: String) -> bool:
+	if not mission.same_text(two.get("side"), side):
+		return false
+	return ["do", "place", "group", "person"].all(func(key: String) -> bool: return parts.same(one.get(key), two.get(key)))
 
 
 func _value(e: Dictionary) -> void:

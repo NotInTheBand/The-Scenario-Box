@@ -1,0 +1,108 @@
+extends SceneTree
+# Tests of story/play_through.gd, which plays a mission by itself: every mission that comes with the mod has to come to a good
+# end that way, and a mission that can't end has to be found. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/through.gd [-- part of a mission's name]
+
+const HOME := "res://scenario_box/"
+const PACKS := ["scenario_box/examples/cold_engine", "scenario_box/examples/face_to_face", "scenario_box/examples/last_truck", "scenario_box/examples/side_by_side", "scenario_box/examples/small_battles",
+	"scenario_box/starters", "test_scenarios/test_range", "dev/tests/night_bridge", "dev/tests/two_sides", "dev/tests/roles", "dev/tests/lookout"]
+# Four trucks go to and fro there, and which one goes where is for the players to decide.
+const TOO_MUCH := ["nine_loads"]
+
+var checks := 0
+var wrong := 0
+var words: Dictionary
+
+
+func _init() -> void:
+	var only := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
+	for pack in PACKS:
+		var reader = load(HOME + "format/reader.gd").new()
+		reader.words_list = reader.read_words(HOME + "format/words.json")
+		words = reader.words_list
+		reader.with_pieces = true
+		check(reader.open("res://" + pack), pack + " can be opened")
+		var checker = load(HOME + "format/checker.gd").new()
+		checker.setup(reader, func(path): return load(HOME + path))
+		checker.check()
+		check(not reader.scenarios.is_empty(), pack + " has missions")
+		for n in reader.scenarios:
+			if only != "" and not n.contains(only):
+				continue
+			var whole: Dictionary = reader.for_play(n)
+			var got := play(whole, {}, reader.words)
+			check(got.report.result == "won" or n in TOO_MUCH, "%s: %s after %d s, open: %s" % [n, got.report.ending, got.report.seconds, got.report.goals.keys().filter(func(g): return got.report.goals[g] == "open")])
+			check(load(HOME + "story/dry_run.gd").mistakes(got.plan, {"x": whole}).is_empty(), n + ": its plan is one that a file could hold")
+			# The plan alone gives the same once more, because the editor plays it anew for every way back.
+			var again := play(whole, got.plan, reader.words, false)
+			check(again.report.seconds == got.report.seconds and again.report.events == got.report.events, n + ": the plan alone comes to the same")
+	if only == "":
+		test_stuck()
+		test_never_ours()
+		test_walking()
+	print("%d checks, %d wrong" % [checks, wrong])
+	quit(1 if wrong > 0 else 0)
+
+
+func play(scenario: Dictionary, with := {}, words_of := func(text): return text, by_itself := true) -> Dictionary:
+	var plan := {"scenario": scenario.get("id", "x"), "then": [], "answers": {}}.merged(with.duplicate(true), true)
+	var dry = load(HOME + "story/dry_run.gd").new()
+	var script = load(HOME + "story/play_through.gd")
+	script.answer_all(scenario, plan)
+	dry.begin(load(HOME + "story/engine.gd").new(), scenario, plan, words, words_of)
+	var player = script.new()
+	player.setup(dry)
+	while dry.is_running():
+		dry.step()
+		if by_itself:
+			player.go_on(plan)
+	plan.erase("scenario")
+	var report: Dictionary = dry.finish()
+	return {"report": report, "plan": {"scenario": with.get("scenario", "x")}.merged(plan)}
+
+
+func small() -> Dictionary:
+	return {"name": "Small", "minutes": 10, "map": {"code": "W2-MADE-UP-1"}, "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}},
+		"seats": {"first": {"name": "Commander", "side": "west"}}, "places": {"well": {"at": [300, 0], "radius": 30}, "gate": {"at": [150, 0], "radius": 30}},
+		"groups": {"squad": {"side": "west", "seat": "first", "units": ["rifles"], "at": [0, 0]}, "guards": {"side": "east", "units": ["rifles"], "at": [300, 0]}},
+		"goals": {"take": {"do": "take", "place": "well", "text": "Take the well"}}, "events": {}}
+
+
+# A goal that only a trigger finishes, and none does.
+func test_stuck() -> void:
+	var s := small()
+	s.goals["never"] = {"do": "story", "text": "Never"}
+	var got := play(s)
+	check(not got.report.ended or got.report.result != "won", "a mission that can't be won isn't")
+	check(got.report.goals.take == "done" and got.report.goals.never == "open", "it does what can be done, and the other goal stays open")
+
+
+func test_never_ours() -> void:
+	var s := small()
+	s.groups["friend"] = {"side": "west", "owner": "frozen", "units": ["rifles"], "at": [0, 50]}
+	s.goals["never"] = {"do": "story", "text": "Never"}
+	s.events = {"lost_them": {"when": {"gone": "friend"}, "do": [{"card": "x"}]}, "bad": {"when": {"enters": "gate", "who": "guards"}, "do": [{"fail": "take"}]}}
+	var got := play(s)
+	check(not got.plan.then.any(func(x): return x.get("kill") in ["friend", "squad"]), "nobody of ours falls, not even to see what happens then")
+	check(got.report.never_ran == ["lost_them", "bad"], "and nothing is set off that loses a goal")
+
+
+# They pass what lies in between, need as long as the way is, and an order of a trigger ends the walk.
+func test_walking() -> void:
+	var s := small()
+	s.events = {"passed": {"when": {"enters": "gate", "who": "squad"}, "do": [{"card": "x"}]}}
+	var plan := {"then": [{"at": "0:10", "walk": "squad", "to": "well"}, {"at": "0:20", "kill": "guards"}]}
+	var got := play(s, plan, func(text): return text, false)
+	check(got.report.events.passed == 1, "a walk passes the places on its way")
+	check(got.report.result == "won" and got.report.seconds > 110.0 and got.report.seconds < 135.0, "at 2.5 metres in a second (%s)" % got.report.seconds)
+	var mistakes: Callable = load(HOME + "story/dry_run.gd").mistakes
+	for to in [[1], ["a", 2], "nowhere", 5, null, [1e9, 0], [NAN, 0]]:
+		check(not mistakes.call({"scenario": "x", "then": [{"at": "0:10", "walk": "squad", "to": to}]}, {"x": s}).is_empty(), "\"to\" can't be %s" % [to])
+	check(mistakes.call({"scenario": "x", "then": [{"at": "0:10", "walk": "squad", "to": [5, 6.5]}, {"at": "0:12", "walk": "squad", "to": "guards"}]}, {"x": s}).is_empty(), "a point and a group are ways to say where")
+
+
+func check(good: bool, what: String) -> void:
+	checks += 1
+	if not good:
+		wrong += 1
+		printerr("WRONG  " + what)

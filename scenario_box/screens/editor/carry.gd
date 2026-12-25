@@ -16,7 +16,7 @@ var desk: RefCounted:
 var mission: RefCounted:
 	get: return window.mission
 
-var _name := RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}$")
+var _name := RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}\\z")
 
 
 # --- Copying -------------------------------------------------------------------------------------
@@ -135,11 +135,13 @@ func put(what: Dictionary, to: Vector2) -> Array:
 	var small: RefCounted = desk.make_edits.call(half)
 	var ids := {}
 	for part in half.keys():
+		var taken: Dictionary = mission.taken(part)
 		for n in half[part].keys():
 			var id := "%s.%s" % [part, n]
 			var name: String = n
 			var i := 2
-			while mission.free_name(part, name) != name or ids.values().has("%s.%s" % [part, name]) or name != n and small.scenario.get(part, {}).has(name):
+			# Names in the file can be ones that `free_name` would write otherwise, such as "a__b". They stay as they are.
+			while taken.has(name) or ids.values().has("%s.%s" % [part, name]) or name != n and small.scenario.get(part, {}).has(name):
 				name = "%s_%d" % [n.left(44), i]
 				i += 1
 			ids[id] = small.rename(id, name) if name != n else id

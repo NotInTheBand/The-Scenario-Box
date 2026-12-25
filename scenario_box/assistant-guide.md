@@ -220,6 +220,8 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **A talk, a wait and `wait_until` hold up the next step.** So people finish speaking before the attack begins. With `"meanwhile": true` on a step, the next one starts at once.
 - **Two different waits.** `"stays_true": "0:30"` beside `when`: the condition must hold that long without a break. The step `wait`: it has happened, now give it a moment.
 - **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, unless you add `"anew": true` and nobody of it is left. Neither does an order for a group that isn't on the field.
+- **`put` sets a group down somewhere at once,** where the player isn't looking: behind a `card`, or far away. It forgets its order, and `resume` gives it back. A group that isn't on the field yet needs `send` with `at`.
+- **`lay_mines` lays them at once, and nobody walks there.** For men who lay them: an `order` to `move` with `and_wait`, a `wait`, then `lay_mines`.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
 - **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
@@ -1013,10 +1015,12 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100), `quiet`? (yes no)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player leads. One that the AI leads takes the place of `move`, `attack` or `hold` as its aim, and goes for enemies it knows of first. With any other order it changes over to the story. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat), `lend`? (yes no)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
+- **`put`** (group, `at` (place), `facing`? (number: 0 to 359)) The group stands somewhere else at once, without going there. Whoever rides in it comes along, and whoever rides in a vehicle of another group gets out. It forgets the order it had and stays; one that the AI leads goes on for its aim from there. Does nothing if it isn't on the field, or if there is no room. `put("platoon", "forest_road", 90)`
 - **`remove`** (group) Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`. `remove("column")`
 - **`explode`** (place, `size`? (size)) One explosion. `explode("bridge", "large")`
 - **`fire`** (place, `size`? (size), `for`? (time)) Artillery on the place, for 20 seconds unless you say otherwise. `fire("bridge", { seconds = 30 })`
 - **`collapse`** (place) The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once. `collapse("depot")`
+- **`lay_mines`** (place, `side` (side), `count`? (number: 1 to 60)) Mines lie in the place from now on, spread by chance. They go off under men and vehicles of every other side. None is laid where somebody stands, on a building, in a trench or in water, so fewer may find room. With 1000 mines on the field no more are laid. `lay_mines("forest_road", "east", 20)`
 - **`smoke`** (place, `for`? (time)) Smoke on the place. Soldiers don't see through it. `smoke("ridge")`
 - **`start`** (goal) Opens a goal that waits. Does nothing if it is open already. `start("hold_bridge")`
 - **`finish`** (goal) The goal is done. Does nothing if it is done or has failed already. `finish("warn_hale")`
@@ -1247,10 +1251,12 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `{"wait": 40}`. But: `{"wait": "0:40"}`. In the script it is `wait(40)`.
 - Not: No `give_up` when something can go wrong. But: Give it one, or the event may hang for the rest of the battle.
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
-- Not: `send` to move a group that is on the field. But: `order` with `move`.
+- Not: `send` to move a group that is on the field. But: `order` with `move`, or `put` to have it there at once.
 - Not: An order to a group with the owner `player`, or an exact one to a group with `ai`. But: First `owner` with `story`, then the order.
 - Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
+- Not: `put` for a group that still waits. But: `send`, with `at` for another place than its own.
 - Not: `explode` to bring a house down. But: `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.
+- Not: Mines that should lie there from the start, laid by an event. But: A minefield on the map, `works` with the kind `mines`.
 - Not: Waiting for the number with `value` and `"at_most": 0`. But: `ran_out`. A number that starts at 0 would meet that before the countdown has begun.
 - Not: `{"set": "waves", "to": "+1"}`. But: `{"add": "waves", "by": 1}`, in the script `waves = waves + 1`.
 - Not: `event` to start another event. But: It only lets it listen. For steps you need in two places, make an own step and `use` it.

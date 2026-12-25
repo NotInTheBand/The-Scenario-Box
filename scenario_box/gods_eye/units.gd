@@ -895,7 +895,7 @@ func act_copy(a: Dictionary) -> Dictionary:
 		var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART)
 		var entry: Dictionary = battle.scenario().groups[n]
 		var at := [to.x + away.x, to.z + away.z]
-		var one := {"a": "place", "side": battle._groups[n].side, "units": entry.get("units", []), "at": at, "owner": battle._groups[n].owner, "facing": roundi(_facing(by[n]))}
+		var one := {"a": "place", "side": battle._groups[n].side, "units": entry.get("units", []), "at": at, "owner": battle._groups[n].owner, "facing": roundi(hand.facing_of(by[n]))}
 		if entry.has("players"):
 			one["players"] = entry.players
 		if not _is_whole(n, by[n]) or one.units.is_empty():
@@ -979,7 +979,7 @@ func act_put(a: Dictionary) -> Dictionary:
 		by = _by_group(a.who)
 		var all := things(a.who)
 		var middle: Vector3 = field.average(all)
-		var turned: float = float(a.facing) - _facing(all) if a.has("facing") else 0.0
+		var turned: float = float(a.facing) - hand.facing_of(all) if a.has("facing") else 0.0
 		for n in by:
 			var away: Vector3 = (field.average(by[n]) - middle).limit_length(APART).rotated(Vector3.UP, -deg_to_rad(turned))
 			places.merge(hand.around(by[n], to + Vector3(away.x, 0.0, away.z), turned))
@@ -997,18 +997,10 @@ func act_turn(a: Dictionary) -> Dictionary:
 	var by := _by_group(a.who)
 	if all.is_empty():
 		return _no("They ride in a vehicle. Turn the vehicle.")
-	var places: Dictionary = hand.around(all, field.average(all), float(a.facing) - _facing(all), INF)
+	var places: Dictionary = hand.around(all, field.average(all), float(a.facing) - hand.facing_of(all), INF)
 	for u in places:
 		places[u][1] = fposmod(float(a.facing), 360.0)
 	return _set_down(places, by, "%s turned" % _names(by))
-
-
-# Where they look on the whole.
-func _facing(units: Array) -> float:
-	var sum := Vector2.ZERO
-	for u in units:
-		sum += Vector2.from_angle(deg_to_rad(hand.facing(u)))
-	return fposmod(rad_to_deg(sum.angle()), 360.0)
 
 
 func _set_down(places: Dictionary, by: Dictionary, text: String) -> Dictionary:
@@ -1109,7 +1101,7 @@ func _lost(n: String) -> Dictionary:
 	var kinds: Array = men.map(func(m): return [int(m.cls.kind), _type_name(m)])
 	var hulls := here.filter(func(u): return not field.is_man(u)).map(func(v): return [field.asked_as(int(v.kind)), _type_name(v)])
 	var middle: Vector3 = field.average(here)
-	var looks := roundi(_facing(here)) % 360
+	var looks := roundi(hand.facing_of(here)) % 360
 	var types: Dictionary = battle.scenario().get("unit_types", {})
 	var squad := 0
 	for unit in battle.scenario().groups[n].get("units", []):

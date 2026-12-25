@@ -15,6 +15,7 @@ Main menu, **Scenarios**, **Build your own**.
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of five half-finished missions | The map picker |
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
+| A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
 | To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
 

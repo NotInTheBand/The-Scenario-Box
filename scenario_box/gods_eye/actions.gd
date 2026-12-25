@@ -49,10 +49,10 @@ const OWNERS := ["player", "ai", "story", "frozen"]
 const ENTRIES := {"groups": "units", "places": "", "goals": "triggers", "talks": "messages", "people": "messages", "values": "triggers"}
 ## The right that a step needs, by its word. Every other step needs "triggers".
 const STEPS := {
-	"explode": "effects", "fire": "effects", "smoke": "effects", "collapse": "effects",
+	"explode": "effects", "fire": "effects", "smoke": "effects", "collapse": "effects", "lay_mines": "effects",
 	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages",
 	"order": "control", "owner": "control", "may_lead": "control", "resume": "control", "warn": "control",
-	"send": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
+	"send": "units", "put": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
 }
 
 

@@ -1069,6 +1069,25 @@ collapse("depot")
 
 - **Not:** `explode` to bring a house down. **But:** `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.
 
+#### `lay_mines`
+
+Mines lie in the place from now on, spread by chance. They go off under men and vehicles of every other side. None is laid where somebody stands, on a building, in a trench or in water, so fewer may find room. With 1000 mines on the field no more are laid.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `lay_mines` | place | The place. The smaller it is, the closer they lie. One mine takes 3.6 m, so a place of 10 m has room for about 20. |
+| `side` | side | Whose mines they are. Men and vehicles of this side cross them unharmed. |
+| `count`? | number (1 to 60, usually `12`) | How many. |
+
+```json
+{"lay_mines": "forest_road", "side": "east", "count": 20}
+```
+```lua
+lay_mines("forest_road", "east", 20)
+```
+
+- **Not:** Mines that should lie there from the start, laid by an event. **But:** A minefield on the map, `works` with the kind `mines`.
+
 #### `smoke`
 
 Smoke on the place. Soldiers don't see through it.
@@ -1139,7 +1158,7 @@ A group that waits comes onto the field, and its first order begins. The next st
 send("column")
 ```
 
-- **Not:** `send` to move a group that is on the field. **But:** `order` with `move`.
+- **Not:** `send` to move a group that is on the field. **But:** `order` with `move`, or `put` to have it there at once.
 - **Not:** The first order as a step after `send`. **But:** The `order` of the group itself. A step would replace it.
 - **Not:** Ten copies of one group for ten waves. **But:** One group and an event with `gone`, `repeat` and `send` with `"anew": true`.
 
@@ -1211,6 +1230,27 @@ Whether players of its side may give this group orders, whoever leads it now. Th
 ```lua
 may_lead("column", false)
 ```
+
+#### `put`
+
+The group stands somewhere else at once, without going there. Whoever rides in it comes along, and whoever rides in a vehicle of another group gets out. It forgets the order it had and stays; one that the AI leads goes on for its aim from there. Does nothing if it isn't on the field, or if there is no room.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `put` | group | The group. |
+| `at` | place | Where. They stand around its middle, at most 25 m from it. |
+| `facing`? | number (0 to 359) | Where they look: 0 is north, 90 east. As they stood before, unless you say otherwise. |
+
+```json
+{"put": "platoon", "at": "forest_road", "facing": 90}
+```
+```lua
+put("platoon", "forest_road", 90)
+```
+
+- **Not:** `put` for a group that still waits. **But:** `send`, with `at` for another place than its own.
+- **Not:** `put` where players can see it. **But:** `order` with `move`, or a `card` or a `talk` that says that time has passed.
+- **Not:** The order before the `put`. **But:** The `order` after it, because they forget the one before.
 
 #### `remove`
 

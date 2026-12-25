@@ -552,6 +552,11 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 		if good:
 			_m.groups[n]["warned"] = true
 			_wake("warned " + n)
+	elif order.m == "put":
+		if good and _m.groups[n].order < int(id):        # no newer order. Where they had arrived they aren't any more
+			_m.groups[n].order = 0
+			_m.groups[n].went = ""
+			_wake("group " + n)
 	elif order.m == "order":
 		if _m.groups[n].order == int(id) and (message.get("why") == "replaced" or _m.groups[n]["is"] != "here"):
 			_m.groups[n].order = 0           # somebody else leads them now, or they were taken away: they didn't give up
@@ -1327,6 +1332,21 @@ func _step_may_lead(run, step) -> void:
 	_order({"m": "may_lead", "group": step.may_lead, "on": step.on})
 
 
+func _step_put(run, step) -> void:
+	var state: Dictionary = _m.groups[step.put]
+	if state["is"] != "here" or _strength(step.put) == 0:
+		_note(run.event, "put", "\"%s\" %s." % [step.put, "isn't on the field" if state["is"] != "here" else "has nobody left"])
+		return
+	var message := {"m": "put", "group": step.put}
+	if step.has("facing"):
+		message["facing"] = fposmod(step.facing, 360.0)
+	_put_place(message, step.at)
+	if not state.get("current", {}).is_empty():        # `resume` leads back to what they did
+		state["before"] = state.current
+	state["current"] = {}
+	_order(message)
+
+
 func _step_remove(_run, step) -> void:
 	_remove(step.remove)
 
@@ -1342,6 +1362,12 @@ func _step_fire(_run, step) -> void:
 func _step_collapse(_run, step) -> void:
 	var message := {"m": "collapse"}
 	_put_place(message, step.collapse)
+	_order(message)
+
+
+func _step_lay_mines(_run, step) -> void:
+	var message := {"m": "lay_mines", "side": step.side, "count": clampi(roundi(step.get("count", 12)), 1, 60)}
+	_put_place(message, step.lay_mines)
 	_order(message)
 
 

@@ -30,6 +30,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
 - "Battlefield" switches to the drawn map and back while the battlefield stays loaded.
 - What the camera would only see as snow in the air is hidden meanwhile.
+- Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
 - "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
 
 ## To the walk view

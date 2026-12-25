@@ -2526,6 +2526,8 @@ func _escape() -> void:
 		_show_hint()
 	elif desk.tool.layer != "":
 		desk.take_tool("", "")
+	elif flat and desk.chosen.is_empty():
+		look_flat(false)
 	else:
 		desk.choose([])
 

@@ -133,6 +133,8 @@ Three looks, chosen below the map (`land_look.gd`). **Defilade's map**, the firs
 
 **Battlefield** shows the real one from above. Over the loaded battlefield it is live (docs/walk-view.md). Otherwise it is a picture, taken by `game/photo.gd` the first time a map is open in 3D, before our own works are built. `format/photos.gd` keeps it on the player's PC, in `user://scenario_box/maps/pictures`, with the same rules as the copies of maps. Without one the map stays as Defilade's, and the editor offers to open the battlefield from above. What the maker has drawn since then lies over the picture, and what is gone is covered with the colour of the ground (`_draw_picture` in `map_view.gd`). Works, buildings and craters are always signs there.
 
+**Sight** (`eyes.gd`, below the map, or L) shows what lies open to whoever is chosen, or to somebody where the mouse is, up to 400 m. `edit/sight.gd` works it out for 360 directions at once, by the same rules as `line` in `edit/ground.gd`, which answers the assistants: houses, more than 20 m of one wood, and higher ground end the view. A new kind of land that hides something needs its place in both, and `dev/tests/sight.gd` compares them. It is worked out from the plan. What men in a battle notice depends on more than that.
+
 Only a town whose houses aren't known yet gets a disc in Defilade's look. Signs of works, buildings, groups and areas are the same in all.
 
 ### Messages

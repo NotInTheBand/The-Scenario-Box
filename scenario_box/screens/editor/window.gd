@@ -114,6 +114,8 @@ var field_view: Control         # the same for the walk view, see _show_field
 var mode := "map"              # "map", "dry", "loading", "walking"
 var flat := false              # while walking: the flat map lies over the battlefield, seen from straight above
 var ground: Node               # land_look.gd: how the land looks
+var eyes: RefCounted           # eyes.gd, or null
+var _sight: Button
 var _above_next := false       # the way into 3D leads to the view from above
 var _look_before := ""         # over there it is the battlefield, whatever was chosen on the flat map
 var _above_switch: Button
@@ -380,6 +382,7 @@ func _make_middle() -> Control:
 	view.focus_mode = Control.FOCUS_CLICK
 	view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	view.draw_over = _draw_over
+	view.draw_light = func(on: Control) -> void: eyes.draw(on, view, _pointer())
 	view.gui_input.connect(_view_input)
 	view.left_out = desk.hidden
 	view.houses = func() -> Array: return desk.houses.ids().map(desk.houses.entry)
@@ -533,6 +536,18 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
+	eyes = scripts.eyes.new()
+	eyes.desk = desk
+	eyes.symbols = symbols
+	eyes.ground = scripts["edit/ground.gd"].new()
+	eyes.sight = scripts["edit/sight.gd"].new()
+	eyes.words = _say
+	_sight = _switch(_say("foot.sight"), false, func(on: bool) -> void:
+		eyes.on = on
+		_show_hint()
+		view.refresh_light()
+		view.refresh_over(), _say("foot.sight_tip"))
+	row.add_child(_sight)
 	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
 	_look_choice.custom_minimum_size = Vector2(118, 26)
 	_look_choice.add_theme_font_size_override("font_size", 13)
@@ -752,6 +767,8 @@ func _changed(ids: Array) -> void:
 	_unkept = true
 	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "craters", "country"]):
 		_mission_errors = -1
+	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ["buildings", "changes", "country"]):
+		eyes.forget()
 	_wait_check = CHECK_AFTER
 	_tests_late = true
 	dry.changed()
@@ -2087,6 +2104,10 @@ func _tool_changed() -> void:
 
 func _show_where(p: Vector2) -> void:
 	_where.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
+	if eyes.on:
+		if desk.chosen.is_empty():
+			view.refresh_light()
+		view.refresh_over()
 
 
 func _show_hint() -> void:
@@ -2097,6 +2118,9 @@ func _show_hint() -> void:
 func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = _pick.text
+		return
+	if eyes.on and not is_in_3d() and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
+		_hint.text = _say("hint.sight" if desk.chosen.is_empty() else "hint.sight_chosen")
 		return
 	var key := "hint.select"
 	if is_in_3d() and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and desk.chosen.is_empty():
@@ -2151,11 +2175,17 @@ func toast(text: String, seconds := 4.0) -> void:
 	_toast.reset_size()
 
 
+# Where the mouse was last on the flat map.
+func _pointer() -> Variant:
+	return view.to_map(hand.pointer) if Rect2(Vector2.ZERO, view.size).has_point(hand.pointer) and hand.view == view else null
+
+
 func _draw_over(on: Control) -> void:
 	if desk.edits == null:
 		return
 	if link.on:
 		_marks.draw(on, view)
+	eyes.draw_answer(on, view, _pointer())
 	hand.draw(on)
 	# How long a stretch on the map is.
 	var step: float = view.grid_step()
@@ -2458,6 +2488,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if mode == "loading" or _mission_sheet.visible:
 		return false
+	if event.keycode == KEY_L and not ctrl and not is_in_3d():
+		_sight.button_pressed = not _sight.button_pressed
+		return true
 	if is_in_3d() and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -3332,6 +3365,7 @@ func _set_mode(now: String) -> void:
 	_above_switch.set_pressed_no_signal(flat)
 	_look_choice.visible = mode in ["map", "dry"]          # from above it is the battlefield itself, and Tab leads back
 	_fit.visible = view.visible
+	_sight.visible = view.visible
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fill_top()

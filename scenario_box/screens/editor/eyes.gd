@@ -1,0 +1,129 @@
+extends RefCounted
+## "Sight" on the flat map: what lies open to whoever is chosen, or to somebody who stands where the mouse is. It is
+## worked out by edit/sight.gd and drawn over the map. It changes nothing.
+
+const REACH := 400.0            # metres
+const RING := 100.0
+const MOST := 6                 # so many look at once
+const SEEN := Color("f2b632")
+
+var desk: RefCounted
+var symbols: RefCounted
+var ground: RefCounted          # edit/ground.gd
+var sight: RefCounted           # edit/sight.gd
+var words := Callable()
+
+var on := false
+var _stale := true
+var _land_of := [null, null]    # which edits and survey `ground` is about
+var _far := {}                  # point -> what sight.far says
+
+
+## The land has changed. It is looked at again when somebody asks.
+func forget() -> void:
+	_stale = true
+
+
+## Whatever stands on the map can look: groups and persons, guns, houses, and a trench from several spots.
+func from_where(pointer: Variant) -> Array:
+	var out := []
+	for id in desk.chosen:
+		var layer: String = desk.layer_of(id)
+		if desk.is_land(layer) or layer in ["craters", "changes"]:
+			continue
+		var line: PackedVector2Array = desk.points_of(id)
+		if desk.shape_of(id) == "line" and line.size() > 1:
+			out.append_array(_along(line))
+		elif not line.is_empty():
+			out.append(desk.map_data.middle_of(layer, desk.drawn(id)))
+	if desk.chosen.is_empty() and pointer is Vector2:
+		out.append(pointer)
+	return out.slice(0, MOST)
+
+
+static func _along(line: PackedVector2Array) -> Array:
+	var long := 0.0
+	for i in range(1, line.size()):
+		long += line[i - 1].distance_to(line[i])
+	var parts := clampi(roundi(long / 60.0), 1, MOST - 1)
+	var out := []
+	for k in parts:
+		var left := long * (k + 0.5) / parts
+		for i in range(1, line.size()):
+			var piece := line[i - 1].distance_to(line[i])
+			if left <= piece:
+				out.append(line[i - 1].lerp(line[i], left / maxf(piece, 0.01)))
+				break
+			left -= piece
+	return out
+
+
+func draw(sheet: Control, view: Control, pointer: Variant) -> void:
+	if not on or desk.edits == null:
+		return
+	if _stale or not is_same(_land_of[0], desk.edits) or not is_same(_land_of[1], desk.survey):
+		_stale = false
+		_land_of = [desk.edits, desk.survey]
+		_far = {}
+		ground.setup(desk.map_data, desk.edits.scenario, desk.survey)
+		sight.setup(ground)
+	var all := from_where(pointer)
+	var strong := 0.34 / pow(maxf(all.size(), 1.0), 0.6)
+	var known := {}
+	for p in all:
+		known[p] = _far[p] if _far.has(p) else sight.far(p, REACH)
+		_draw_fan(sheet, view, p, known[p], strong)
+	_far = known
+	if all.size() == 1:
+		_draw_rings(sheet, view, all[0])
+
+
+func _draw_fan(sheet: Control, view: Control, from: Vector2, far: PackedFloat32Array, strong: float) -> void:
+	var put: Transform2D = view.put()
+	var points := PackedVector2Array([put * from])
+	var order := PackedInt32Array()
+	for ray in far.size():
+		points.append(put * (from + sight.ahead(ray) * far[ray]))
+		order.append_array([0, ray + 1, (ray + 1) % far.size() + 1])
+	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([Color(SEEN, strong)]))
+	points[0] = points[-1]
+	sheet.draw_polyline(points, Color(SEEN.darkened(0.45), minf(strong * 2.5, 0.8)), 1.2, true)
+
+
+func _draw_rings(sheet: Control, view: Control, from: Vector2) -> void:
+	var at: Vector2 = view.to_screen(from)
+	for i in range(1, roundi(REACH / RING) + 1):
+		var wide: float = RING * i * view.zoom
+		if wide < 24.0:
+			continue
+		sheet.draw_arc(at, wide, 0.0, TAU, 96, Color(symbols.INK, 0.35), 1.0, true)
+		if wide > 60.0 or i % 2 == 0:
+			view.write(sheet, at + Vector2(0, -wide), "%d m" % roundi(RING * i), 11)
+
+
+## How far it is from whoever is chosen to the mouse, and whether they see that spot. Comes after `draw`.
+func draw_answer(sheet: Control, view: Control, to: Variant) -> void:
+	if not on or _stale or desk.edits == null or desk.chosen.is_empty() or not to is Vector2:
+		return
+	var all := from_where(null)
+	if all.is_empty():
+		return
+	var best: Vector2 = all[0]
+	var found: Dictionary = {}
+	for p in all:
+		var one: Dictionary = ground.line(p, to)
+		if found.is_empty() or (one.clear and not found.clear) or (one.clear == found.clear and p.distance_to(to) < best.distance_to(to)):
+			best = p
+			found = one
+	var a: Vector2 = view.to_screen(best)
+	var b: Vector2 = view.to_screen(to)
+	if a.distance_to(b) < 30.0 or not sheet.get_rect().has_point(b):
+		return
+	var colour: Color = symbols.INK if found.clear else symbols.RED
+	sheet.draw_line(a, a.lerp(b, clampf(found.far / maxf(best.distance_to(to), 0.01), 0.0, 1.0)), Color(symbols.INK, 0.8), 1.4, true)
+	if not found.clear:
+		sheet.draw_dashed_line(a.lerp(b, found.far / best.distance_to(to)), b, Color(symbols.RED, 0.8), 1.4, 6.0)
+	var key := "seen"
+	if not found.clear:
+		key = "wood" if found.why.begins_with("country.woods") else "high" if found.why.contains("country.plateaus") else "house"
+	view.write(sheet, b + Vector2(0, -22), words.call("sight." + key, {"far": roundi(best.distance_to(to))}), 13, colour)

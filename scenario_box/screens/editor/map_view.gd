@@ -27,6 +27,8 @@ var things: Callable
 var chosen := {}
 ## Called with the topmost sheet, to draw handles, a line in the making and the like.
 var draw_over: Callable
+## Called with the sheet between the land and the things.
+var draw_light: Callable
 var names_of: Callable
 ## Is the land being worked out anew? Then what belongs to the old one is faint.
 var stale := false
@@ -53,6 +55,7 @@ var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
+var _light: Control             # what somebody sees, over the land and below everything that stands on it
 var _upon: Control
 var _mission: Control
 var _words: Control              # every name, so that none lies on another
@@ -71,6 +74,9 @@ var _houses_of := []            # which survey they are from
 func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
+	_light = _layer(func() -> void:
+		if draw_light.is_valid():
+			draw_light.call(_light))
 	_upon = _layer(_draw_things.bind(false))
 	_mission = _layer(_draw_things.bind(true))
 	_words = _layer(_draw_words)
@@ -159,7 +165,7 @@ func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
 	_spots = {}
-	for sheet in [_land, _upon, _mission, _words, _over]:
+	for sheet in [_land, _light, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -184,6 +190,12 @@ func refresh_units() -> void:
 		refresh()
 
 
+func refresh_light() -> void:
+	if _light != null:
+		_light.position = Vector2.ZERO
+		_light.queue_redraw()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()
@@ -198,6 +210,7 @@ func _shift() -> void:
 		refresh()
 		return
 	_land.position = by
+	refresh_light()
 	_upon.position = by
 	_mission.position = by
 	_words.position = by

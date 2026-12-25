@@ -50,6 +50,7 @@ func run(part := "") -> void:
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
+	await _sight()
 	if part == "":
 		await _second_half()
 
@@ -542,6 +543,35 @@ func _layers_and_details() -> void:
 	w._find.text = ""
 	w._fill_list()
 	await escape(2)
+
+
+## "Sight": what lies open to the mouse, to a group and to a trench. A new house gets in the way at once.
+func _sight() -> void:
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	desk.choose([])
+	await t.key(KEY_L)
+	ok("L switches it on", w.eyes.on and w._sight.button_pressed)
+	await t.move_to(on(-40, -60))
+	await t._wait(0.1)
+	await t.shot("sight-mouse")
+	ok("it looks from the spot under the mouse", w.eyes._far.size() == 1 and w.eyes._far.keys()[0].distance_to(Vector2(-40, -60)) < 2.0)
+	var n: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [-150, 0]}, "guard")
+	desk.choose([n])
+	await t.move_to(on(60, -90))
+	await t._wait(0.1)
+	var before: PackedFloat32Array = w.eyes._far.get(Vector2(-150, 0), PackedFloat32Array())
+	ok("or from the chosen group", before.size() == 360)
+	await t.shot("sight-group")
+	var house: String = desk.edits.add("buildings", {"kind": "farm", "at": [-120, 0], "size": [12, 12], "facing": 0, "floors": 1, "seed": 3})
+	desk.choose([n])
+	await t._wait(0.1)
+	var after: PackedFloat32Array = w.eyes._far.get(Vector2(-150, 0), PackedFloat32Array())
+	ok("a new house is in the way at once", after.size() == 360 and absf(after[0] - 24.0) < 0.1 and before[0] > 30.0)
+	desk.edits.undo()
+	desk.edits.undo()
+	ok("a trench looks from several spots", w.eyes._along(PackedVector2Array([Vector2(0, 0), Vector2(180, 0)])) == [Vector2(30, 0), Vector2(90, 0), Vector2(150, 0)] and house != "")
+	await t.key(KEY_L)
+	ok("and L switches it off", not w.eyes.on)
 
 
 ## A picture of the battlefield from above, made up here, and what was drawn since.

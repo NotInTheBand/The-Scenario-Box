@@ -20,6 +20,7 @@ var names_of: Callable
 var draw_arrows: Callable
 var _ways := []
 var draw_over: Callable
+var in_hand := []                # groups at the pointer that nobody has put down yet, for troops.gd
 var chosen := {}                 # kept by the window
 
 ## Set by the window: what comes of an input event. Gives whether it was used.
@@ -58,6 +59,7 @@ func begin(camera_: Camera3D, land, pull: Callable) -> void:
 
 
 func end() -> void:
+	in_hand = []
 	camera = null
 	_land = null
 	land = null
@@ -356,6 +358,10 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 	for i in points.size():
 		points[i] += by
 	if layer == "groups":
+		if look_ == "ghost":
+			var held := entry.duplicate()
+			held["at"] = [points[0].x, points[0].y]
+			in_hand.append(held)
 		var at := to_screen(points[0])
 		# Beside the camera a spot comes out millions of pixels away, where nothing can be drawn any more.
 		if not _is_ahead(points[0]) or not Rect2(Vector2.ZERO, size).grow(300.0).has_point(at):
@@ -370,7 +376,10 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		var ruined := layer == "changes"
 		var box := _box_of(symbols.stood(entry) if ruined else entry, 2.5 if ruined else NAN)
 		box.position += Vector3(by.x, 0.0, by.y)
-		_draw_box(on, box, colour)
+		if look_ in ["ghost", "bad"] and not ruined:
+			_draw_body(on, box, entry.get("kind") != "block", colour)
+		else:
+			_draw_box(on, box, colour)
 		if not ruined:
 			_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, map_data.size_of(entry).y * 0.5 + 5.0)
 		return
@@ -495,6 +504,7 @@ func _draw_all() -> void:
 	ids.reverse()
 	for id in ids:
 		_signs[id] = signs[id]
+	in_hand = []
 	if draw_over.is_valid():
 		draw_over.call(self)
 
@@ -573,6 +583,49 @@ func _draw_box(on: CanvasItem, box: AABB, colour: Color) -> void:
 		_stroke(on, PackedVector2Array([out[i], out[i + 4]]), Color(colour, colour.a * 0.7))
 		_stroke(on, PackedVector2Array([out[i + 4], out[(i + 1) % 4 + 4]]), Color(colour, colour.a * 0.7))
 	_stroke(on, PackedVector2Array([out[0], out[1], out[2], out[3], out[0]]), colour)
+
+
+# A see-through house: walls and a pitched roof along its longer side, or a flat one. Only the sides that can be seen.
+func _draw_body(on: CanvasItem, box: AABB, pitched: bool, colour: Color) -> void:
+	if not box.has_volume():
+		return
+	var low := box.position
+	var top := box.end
+	var eaves := lerpf(low.y, top.y, 0.6) if pitched else top.y
+	var a := [Vector3(low.x, low.y, low.z), Vector3(top.x, low.y, low.z), Vector3(top.x, low.y, top.z), Vector3(low.x, low.y, top.z)]
+	var b := a.map(func(p: Vector3) -> Vector3: return Vector3(p.x, eaves, p.z))
+	var faces := []
+	if pitched:
+		var along := 0 if box.size.x >= box.size.z else 1          # which wall the roof slopes down to first
+		var ridge := []
+		for i in [along + 3, along + 1]:                             # over the middle of the two gables
+			var m: Vector3 = (b[i % 4] + b[(i + 1) % 4]) * 0.5
+			ridge.append(Vector3(m.x, top.y, m.z))
+		faces.append([b[along], b[along + 1], ridge[1], ridge[0]])
+		faces.append([b[along + 2], b[(along + 3) % 4], ridge[0], ridge[1]])
+		faces.append([a[along + 1], a[along + 2], b[along + 2], ridge[1], b[along + 1]])
+		faces.append([a[(along + 3) % 4], a[along], b[along], ridge[0], b[(along + 3) % 4]])
+		faces.append([a[along], a[along + 1], b[along + 1], b[along]])
+		faces.append([a[along + 2], a[(along + 3) % 4], b[(along + 3) % 4], b[along + 2]])
+	else:
+		faces.append(b)
+		for i in 4:
+			faces.append([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]])
+	var eye := camera.global_position
+	var middle := box.get_center()
+	for face in faces:
+		if face.any(camera.is_position_behind):
+			continue
+		var flat := Plane(face[0], face[1], face[2])
+		if flat.is_point_over(middle):
+			flat = -flat
+		if not flat.is_point_over(eye):
+			continue
+		var line := PackedVector2Array(face.map(_at_screen))
+		if Rect2(Vector2.ZERO, size).grow(2000.0).has_point(line[0]) and not Geometry2D.triangulate_polygon(line).is_empty():
+			on.draw_colored_polygon(line, Color(colour.darkened(0.4 - 0.4 * flat.normal.dot(Vector3(0.35, 0.85, 0.4).normalized())), 0.5))
+			line.append(line[0])
+			_stroke(on, line, Color(colour, 0.9))
 
 
 func _facing(on: CanvasItem, p: Vector2, facing: float, colour: Color, long := 10.0) -> void:

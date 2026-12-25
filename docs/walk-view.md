@@ -21,7 +21,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
 - **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
-- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
+- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. Those at the pointer that nobody has put down yet stand there, too (`in_hand` in `view_3d.gd`), and a building in the hand has walls and a roof. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## To the walk view
 

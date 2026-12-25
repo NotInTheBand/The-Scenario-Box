@@ -9,10 +9,10 @@ extends RefCounted
 const TAKEN := &"scenario_box_taken"     # the same in buildings.gd
 const NEEDS := {
 	"world/arena.gd": ["boxes", "buildings", "frames", "blocks", "halls", "village", "upper_slots", "_no_build", "way", "remove_box",
-		"box_indices_in", "building_at", "_recull_planting_within"],
-	"world/building.gd": ["free_roof_body", "release_roof_merges"],
+		"box_indices_in", "building_at", "_recull_planting_within", "style"],
+	"world/building.gd": ["free_roof_body", "release_roof_merges", "rebuild_frames"],
 	"world/building.gd:Building": ["rect", "centre", "wings", "fallen", "parts", "doors", "windows", "openings", "rooms", "upper_slots",
-		"block", "hall", "frame_node", "chimneys"],
+		"block", "hall", "frame_node", "frame_mats", "chimneys"],
 	"world/building_frame.gd": ["owned", "props"],
 	"world/village_dress.gd": ["_runs", "_fence_chunks", "_rebuild_fence", "_props", "_prop_chunks", "_rebuild_props", "_chimneys", "smoke"],
 }
@@ -87,7 +87,8 @@ func take(house, yard := Rect2()) -> Rect2:
 		arena.upper_slots = arena.upper_slots.filter(func(s) -> bool: return not slots.has(s))
 	house.fallen = true
 	house.set_meta(TAKEN, true)
-	for list in [house.wings, house.doors, house.windows, house.openings, house.rooms, house.upper_slots]:
+	close_up(arena, house)
+	for list in [house.wings, house.rooms, house.upper_slots]:
 		list.clear()
 	house.chimneys = PackedVector3Array()
 	for list in [arena._no_build, arena.way.keep if arena.way != null else []]:
@@ -104,6 +105,14 @@ func take(house, yard := Rect2()) -> Rect2:
 	house.rect = Rect2(here.get_center(), Vector2.ZERO)
 	arena._recull_planting_within(free.grow(1.0))
 	return free
+
+
+## Windows, doors and shutters are drawn together with those of other houses, and a shut door is something to run into. The game
+## takes them out itself for a house that has fallen and has no openings any more.
+func close_up(arena, house) -> void:
+	for list in [house.doors, house.windows, house.openings]:
+		list.clear()
+	field.script("world/building.gd").rebuild_frames(arena, house, arena.style)
 
 
 func _take_nodes(house, frame) -> void:

@@ -855,13 +855,13 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 		return _refuse(b, "The game couldn't put up this building.")
 	b.boxes[1] = arena.boxes.size()
 	b.slots = arena.upper_slots.slice(slots)
-	b.nodes = _new_in(arena, before)
+	b.nodes = _own_in(_new_in(arena, before), arena, kind)
 	b.keep = r
 	_plants_anew(arena, r.grow(1.0))
 	b.lift = _take_building
 	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
 	b.boxes[1] = arena.boxes.size()          # with the rubble
-	b.nodes = _new_in(arena, before)
+	b.nodes = _own_in(_new_in(arena, before), arena, kind)
 	b.house = arena.buildings[b.index]
 	b.fell = b.house.fallen
 	if kind == "block" and typeof(b.house.get("block")) == TYPE_OBJECT and is_instance_valid(b.house.block):
@@ -985,6 +985,25 @@ static func _new_in(arena: Node, before: Dictionary) -> Array:
 	return arena.get_children().filter(func(n: Node) -> bool: return not before.has(n))
 
 
+# Without what the first house brings for all that come after it. The game draws the windows and doors of all houses together,
+# and on a map without a village our first house is the one that begins this. It has to stay when that house goes.
+static func _own_in(nodes: Array, arena: Node, kind: String) -> Array:
+	if kind == "block":
+		return nodes
+	var shared := {}
+	for key in arena.get_meta_list():
+		var x = arena.get_meta(key)
+		if typeof(x) != TYPE_OBJECT or not is_instance_valid(x):
+			continue
+		shared[x] = true
+		if not x is Node:
+			for field_ in x.get_property_list():
+				var y = x.get(field_.name)
+				if typeof(y) == TYPE_OBJECT and is_instance_valid(y):
+					shared[y] = true
+	return nodes.filter(func(n: Node) -> bool: return not shared.has(n) and not n.get_children().any(func(c) -> bool: return c is MultiMeshInstance3D))
+
+
 # The game knows its houses by their number, so the place in its list stays, as for one that has fallen.
 func _take_building(b: Dictionary) -> bool:
 	var arena = field.game().arena
@@ -993,6 +1012,7 @@ func _take_building(b: Dictionary) -> bool:
 	var house = arena.buildings[b.index]
 	house.fallen = true
 	house.set_meta(houses.TAKEN, true)
+	houses.close_up(arena, house)
 	house.wings.clear()
 	house.upper_slots.clear()
 	arena.frames[b.index] = null

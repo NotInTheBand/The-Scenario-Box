@@ -96,6 +96,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_places()
 	_ruins()
 	_groups()
+	_routes()
 	_country()
 	_same_map()
 	if [_houses, _roads, _water, _pools, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
@@ -788,6 +789,21 @@ func _groups() -> void:
 			var why := _in_water(_d.point(at), _s.groups[n].get("units"))
 			if why != "":
 				_say("warning", "groups." + str(n), why, "groups." + str(n), at)
+
+
+# A corner in deep water is one that nobody on foot or on wheels ever reaches.
+func _routes() -> void:
+	if not _s.get("places") is Dictionary:
+		return
+	for n in _s.places:
+		var path: Variant = _s.places[n].get("path") if _s.places[n] is Dictionary else null
+		if not path is Array:
+			continue
+		for i in mini(path.size(), 200):
+			var why := _in_water(_d.point(path[i]), []) if _d.is_point(path[i]) else ""
+			if why != "":
+				_say("warning", "places." + str(n), "Point %d of this route lies%s Only helicopters get there." % [i + 1, why.trim_prefix("This group stands")], "places." + str(n), path[i])
+				break
 
 
 # Why these units can't stand here, or "". What flies can be anywhere.

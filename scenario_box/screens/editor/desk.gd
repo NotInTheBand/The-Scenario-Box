@@ -860,7 +860,11 @@ func roads_around(id: String) -> Dictionary:
 		return {}
 	var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
 	var land: Dictionary = map_data.land(map, survey)
-	return detour.around(lake, land.roads, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
+	var free := {}
+	for n in land.roads:
+		if not is_locked("country.roads." + str(n)):
+			free[n] = land.roads[n]
+	return detour.around(lake, free, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
 
 
 func lead_around(id: String) -> void:
@@ -869,8 +873,6 @@ func lead_around(id: String) -> void:
 		var ways := roads_around(id)
 		for n in ways:
 			var road := "country.roads." + str(n)
-			if is_locked(road):
-				continue
 			if ways[n].size() < 2:
 				edits.remove([road])
 			else:

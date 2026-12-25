@@ -112,6 +112,10 @@ func _lakes() -> void:
 	_ok("and one beside a town", "too close to the town" in tell.call({"a": {"kind": "marsh", "points": [[80, 250]], "width": 40}}))
 	_ok("in a starting place it is a mistake", tell.call({"a": {"kind": "lake", "points": [[-400, 300]], "width": 100}}).contains("error country.lakes.a"))
 	_ok("a group can't stand in a lake", "stands in the lake" in tell.call({"a": {"kind": "lake", "points": [[200, 200]], "width": 100}}))
+	var route := func(kind: String, path: Array) -> Array:
+		return check.check({"map": {"code": "W1-A", "country": {"lakes": {"a": {"kind": kind, "points": [[200, 200]], "width": 100}}}}, "places": {"r": {"path": path}}}, survey).filter(func(f: Dictionary) -> bool: return "of this route" in f.text)
+	_ok("a route can't have a corner in a lake", route.call("lake", [[0, 200], [200, 210], [200, 190], [400, 200]]).map(func(f: Dictionary) -> String: return f.text) == ["Point 2 of this route lies in the lake \"a\". Only helicopters get there."])
+	_ok("in a marsh it can, and past a lake too", route.call("marsh", [[0, 200], [200, 210]]).is_empty() and route.call("lake", [[0, 200], [200, 300]]).is_empty())
 	_ok("but in a marsh", not "stands in" in tell.call({"a": {"kind": "marsh", "points": [[200, 200]], "width": 100}}))
 	var in_marsh := func(units: Array) -> bool: return "don't get through" in tell.call({"a": {"kind": "marsh", "points": [[200, 200]], "width": 100}}, {}, units)
 	_ok("where only men get through", in_marsh.call(["rifles", "tank"]) and in_marsh.call(["truck"]) and not in_marsh.call(["rifles:8", 7, "gunship"]))

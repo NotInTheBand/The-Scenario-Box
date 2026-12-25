@@ -25,6 +25,11 @@ var edits: RefCounted
 var pieces: RefCounted
 ## The houses the map has by itself: map_houses.gd.
 var houses: RefCounted
+var street: RefCounted           # edit/street.gd: many buildings at once
+## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
+var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false}
+## What the tool for the map's own houses does to them: "damage" or "gone".
+var to_house := "damage"
 var symbols: RefCounted
 ## What is in the mission: groups, areas, triggers and so on.
 var mission: RefCounted
@@ -131,6 +136,8 @@ func _surveyed(which: String) -> Dictionary:
 
 
 func take_survey(now: Dictionary) -> void:
+	_ground_known = false
+	_planned = []
 	if now.get("code") != survey.get("code"):
 		code_land = {}
 	survey = now
@@ -193,6 +200,8 @@ func chosen_houses() -> Array:
 ## Call this after every change, before anything is drawn.
 func forget() -> void:
 	_things_known = false
+	_ground_known = false
+	_planned = []
 	houses.forget()
 	chosen = chosen.filter(func(id: String) -> bool: return entry(id) != null)
 	if spots.any(func(spot: String) -> bool: return chosen.size() != 1 or mission.at_spot(entry(chosen[0]), spot) == null):
@@ -488,6 +497,10 @@ func tool_shape() -> String:
 		"groups": return "spot"
 		"areas": return "circle"
 		"routes": return "line"
+		"changes": return "frame"
+		"buildings":
+			if many.way != "one":
+				return "line" if many.way == "street" else "frame"
 	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
 
 
@@ -516,6 +529,78 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
 	return made
+
+
+# --- Many houses at once -------------------------------------------------------------------------
+
+var _ground_known := false       # `street.check` has looked at the map as it is now
+var _planned := []               # [what was asked, the answer]
+var _look_of := randi_range(1, 999999)
+
+
+func plans_many() -> bool:
+	return tool.layer == "buildings" and many.way != "one"
+
+
+## What the tool would build along this line, or in the area between its first and last point.
+func plan(line: PackedVector2Array) -> Array:
+	if line.size() < 2:
+		return []
+	var most: int = int(map_data.limits.get("buildings", 200)) - edits.ids("buildings").size()
+	var ask := [line, tool.kind, many.duplicate(), _look_of, most]
+	if not _planned.is_empty() and _planned[0] == ask:
+		return _planned[1]
+	if not _ground_known:
+		_ground_known = true
+		street.check.check(edits.scenario, survey)
+	var how := {"kind": tool.kind, "mixed": many.mixed, "sides": many.sides, "gap": many.gap, "seed": _look_of, "most": most}
+	var out: Array = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
+	_planned = [ask, out]
+	return out
+
+
+## All of them, as one step.
+func add_many(line: PackedVector2Array) -> void:
+	var all := plan(line)
+	if all.is_empty():
+		if has_room("buildings"):
+			edits.why = ""
+			tell(say("hint.no_ground"))
+		return
+	edits.begin(say("do.add_many", {"count": all.size()}))
+	var made := []
+	for house in all:
+		var id: String = edits.add("buildings", house)
+		if id == "":
+			tell(edits.why)
+			break
+		made.append(id)
+	edits.finish()
+	_look_of = randi_range(1, 999999)
+	choose(made)
+	if all.size() + edits.ids("buildings").size() - made.size() >= int(map_data.limits.get("buildings", 200)):
+		has_room("buildings")
+	else:
+		tell(say("hint.added_many", {"count": made.size()}))
+
+
+## The tool for the map's houses over a whole area. It takes the maker's own as well.
+func change_houses_in(area: Rect2) -> void:
+	var of_map: Array = houses.inside(area)
+	var own_ones: Array = edits.ids("buildings").filter(func(id: String) -> bool: return area.encloses(map_data.footprint(entry(id))) and not is_locked(id))
+	if of_map.is_empty() and own_ones.is_empty():
+		tell(say("hint.no_house"))
+		return
+	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": of_map.size() + own_ones.size()}))
+	var made := _change_houses(of_map, {"gone": true} if to_house == "gone" else {"damage": 100})
+	if to_house == "gone":
+		edits.remove(own_ones)
+	else:
+		for id in own_ones:
+			edits.change(id, {"damage": 100})
+	edits.finish()
+	if made.size() == of_map.size():
+		tell(say("hint.houses_gone" if to_house == "gone" else "hint.houses_ruined", {"count": of_map.size() + own_ones.size()}))
 
 
 ## Says so and gives false when a layer can't hold that much more.
@@ -590,12 +675,15 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 ## A click with the tool that ruins houses.
 func change_house_at(p: Vector2) -> void:
 	var there: String = houses.change_at(p)
-	if there == "":
+	if there != "":
+		if to_house == "gone" and entry(there).get("gone") != true:
+			edits.change(there, {"gone": true, "damage": null})
+	else:
 		var house := house_at(p)
 		if house.is_empty():
 			tell(say("hint.no_house"))
 			return
-		there = _change_house(house, {"damage": 100})
+		there = _change_house(house, {"gone": true} if to_house == "gone" else {"damage": 100})
 	if there != "":
 		choose([there])
 

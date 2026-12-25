@@ -95,6 +95,38 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	return _sorted()
 
 
+## After `check`: whether a building could stand here without a word from us. For who plans many at once.
+func has_room(r: Rect2) -> bool:
+	if _houses == null or _half > 0.0 and not Rect2(-_half, -_half, _half * 2.0, _half * 2.0).grow(-8.0).encloses(r):
+		return false
+	if _laid == null:
+		_laid = Ground.new()
+		for n in _good.works:
+			var line: PackedVector2Array = _d.points_of("works", _good.works[n])
+			var wide: float = maxf(2.0, _d.width_of("works", _good.works[n]))
+			if line.size() == 1:
+				line.append(line[0] + Vector2(0.1, 0.0))
+				wide = maxf(wide, 5.0)
+			_laid.add_line(line, wide, n)
+	for ground in [_houses, _roads, _water, _cliffs, _laid]:
+		ground.spent = 0
+	return _houses.at(r.grow(TO_HOUSE)).is_empty() and not _roads.at(r.grow(TO_ROAD)).any(func(s): return _touches(s, r.grow(TO_ROAD))) \
+		and not (_water.at(r.grow(1.0)) + _cliffs.at(r.grow(1.0)) + _laid.at(r.grow(1.0))).any(func(s): return _touches(s, r.grow(1.0))) \
+		and not _land.starts.values().any(func(e): return e is Dictionary and _d.is_point(e.get("at")) and r.grow(TO_START).has_point(_d.point(e.at)))
+
+
+## After `check`: half the width of the road that runs through here, 0 if there is none.
+func road_at(p: Vector2, room: float) -> float:
+	if _roads == null:
+		return 0.0
+	_roads.spent = 0
+	var wide := 0.0
+	for s in _roads.at(Rect2(p, Vector2.ZERO).grow(room)):
+		if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) <= room:
+			wide = maxf(wide, s[2])
+	return wide
+
+
 ## Entries of a piece, or of anything else with the same layers: only their shape, not what lies around them.
 func check_entries(holder: Dictionary, sides: Array) -> Array:
 	_found = []
@@ -380,6 +412,7 @@ var _roads: Ground
 var _water: Ground
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
+var _laid: Ground           # everything they dug or laid, only for has_room
 
 
 func _things_together() -> void:
@@ -388,6 +421,7 @@ func _things_together() -> void:
 	_water = Ground.new()
 	_cliffs = Ground.new()
 	_trenches = Ground.new()
+	_laid = null
 	for n in _land.roads:
 		if _usable("country.roads", n):
 			_roads.add_line(_d.points_of("country.roads", _land.roads[n]), _d.width_of("country.roads", _land.roads[n]), n)

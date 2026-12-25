@@ -48,6 +48,7 @@ func run(part := "") -> void:
 	await _another_map()
 	await _names_apart()
 	await _houses_of_the_map()
+	await _many_houses()
 	if part == "":
 		await _second_half()
 
@@ -312,6 +313,52 @@ func _houses_of_the_map() -> void:
 	var guess: Dictionary = desk.houses.as_own(yard)
 	ok("a house in a yard is smaller than the yard, and near the street", guess.size[0] <= 13.6 and guess.size[1] <= 11.5 and guess.at[1] > 5 and desk.map_data.footprint(yard).encloses(desk.map_data.footprint(guess)))
 	await escape(2)
+	w.set_work(work)
+
+
+func _many_houses() -> void:
+	print("--- many houses at once")
+	var work: String = desk.work
+	w.set_work("map")
+	await escape(2)
+	await layer("buildings")
+	await t.push("House")
+	await t.push("Along a street")
+	await look(0, 300, 2.2)
+	var before: int = edits.ids("buildings").size()
+	await t.click(on(-120, 300))
+	await t.move_to(on(60, 290))
+	ok("the houses show before they are there", desk.plan(PackedVector2Array([Vector2(-120, 300), desk.map_data.point(w.view.to_map(w.hand.pointer))])).size() > 4 and edits.ids("buildings").size() == before)
+	await t.shot("8-street-plan")
+	await t.click(on(60, 290))
+	await t.click(on(60, 290), MOUSE_BUTTON_RIGHT)
+	var many: int = edits.ids("buildings").size() - before
+	ok("a line becomes a street of houses: %d" % many, many > 6 and desk.chosen.size() == many)
+	await t.shot("8-street")
+	await t.key(KEY_Z, true)
+	ok("one undo takes the street away", edits.ids("buildings").size() == before)
+	await t.push("Fill an area")
+	await t.push("Mixed")
+	await t.drag([on(-120, 250), on(-20, 300), on(100, 360)])
+	many = edits.ids("buildings").size() - before
+	ok("a frame is filled: %d" % many, many > 10 and edits.ids("buildings").any(func(id: String) -> bool: return edits.entry(id).kind == "barn" or edits.entry(id).kind == "farm"))
+	await t.shot("8-area")
+	await t.click(on(200, 330))
+	ok("a click alone builds nothing there", edits.ids("buildings").size() - before == many)
+	await layer("changes")
+	await t.push("Change to a building")
+	await t.push("Take away")
+	await t.drag([on(-160, 200), on(0, 300), on(160, 400)])
+	ok("and a frame clears it", edits.ids("buildings").size() == before)
+	await t.key(KEY_Z, true)
+	await t.key(KEY_Z, true)
+	ok("all back", edits.ids("buildings").size() == before)
+	await layer("buildings")
+	await t.push("House")
+	await t.push("One")
+	await escape(2)
+	desk.to_house = "damage"
+	desk.many.mixed = false
 	w.set_work(work)
 
 

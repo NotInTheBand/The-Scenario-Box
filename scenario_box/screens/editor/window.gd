@@ -1332,6 +1332,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 
 
 func _fill_side() -> void:
+	if desk.tool.layer in ["buildings", "changes"]:
+		_fill_side_of_houses()
+		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
 		return
@@ -1347,6 +1350,38 @@ func _fill_side() -> void:
 			_fill_strip.call_deferred()
 		if mode == "walking":
 			_tell_tool(), true))
+	_side_box.reset_size()
+
+
+# One building or many, or what happens to those that the map has.
+func _fill_side_of_houses() -> void:
+	_side_box.visible = true
+	parts.clear(_side_box)
+	var row: HFlowContainer = HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 6)
+	_side_box.add_child(parts.padded(row, 12, 6, 6))
+	var add := func(choices: Array, now: Variant, done: Callable) -> void:
+		row.add_child(parts.choice(choices.map(func(c: String) -> Array: return [c, _say("many." + c)]), now, func(value: String) -> void:
+			done.call(value)
+			hand.stop()
+			_show_hint()
+			_fill_side.call_deferred(), true))
+	if desk.tool.layer == "changes":
+		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
+	else:
+		add.call(["one", "street", "area"], desk.many.way, func(value: String) -> void: desk.many.way = value)
+		if desk.many.way == "street":
+			add.call(["both", "left", "right"], desk.many.sides, func(value: String) -> void: desk.many.sides = value)
+		if desk.many.way != "one":
+			add.call(["tight", "usual", "wide"], desk.many.gap, func(value: String) -> void: desk.many.gap = value)
+			var mixed: Button = parts.check(_say("many.mixed"), desk.many.mixed, func(on: bool) -> void: desk.many.mixed = on)
+			mixed.tooltip_text = _say("many.mixed_tip")
+			row.add_child(mixed)
+	var wide := 0.0
+	for child in row.get_children():
+		wide += child.get_combined_minimum_size().x + 14.0
+	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
 	_side_box.reset_size()
 
 
@@ -2067,7 +2102,9 @@ func _fill_hint() -> void:
 		_hint.text = _mission_sheet.hint()
 		return
 	elif desk.tool.layer == "changes":
-		key = "hint.changes"
+		key = "hint.changes" if desk.to_house == "damage" else "hint.changes_gone"
+	elif desk.plans_many():
+		key = "hint.street" if desk.many.way == "street" else "hint.houses_area"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
 	elif desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]:

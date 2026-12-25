@@ -882,7 +882,7 @@ func ground_at(p: Vector2) -> float:
 
 ## Where a ray meets the ground, or INF.
 func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
-	var land = field.script("world/terraces.gd").cur
+	var land = field.script("world/terraces.gd").get("cur")
 	if land != null and "relief" in land and land.relief.width > 0 and way.y < -0.002:
 		# Hills are no steps. So the line goes down to where it is under the ground for the first time.
 		var low: float = maxf(land.relief.top, 12.0) + 1.0

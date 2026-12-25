@@ -399,6 +399,7 @@ func _make_middle() -> Control:
 		if desk.work == "mission":
 			_draw_arrows(on)
 	field_view.draw_over = func(on: Control) -> void: hand.draw(on)
+	desk.ground_says = field_view.ground_says
 	field_view.take = _field_input
 	field_view.visible = false
 	stage.add_child(field_view)

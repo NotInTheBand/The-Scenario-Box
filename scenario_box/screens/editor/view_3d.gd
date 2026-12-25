@@ -313,6 +313,11 @@ func over_signs(ids: Array) -> float:
 	return more
 
 
+## Whether the ground that stands there takes this. "" without a land, too.
+func ground_says(layer: String, entry: Dictionary) -> String:
+	return _land.fits(layer, entry) if _land != null and layer in _land.LAYERS else ""
+
+
 ## Why this wouldn't fit where it is now, or "". Only the game knows, and it isn't asked more often than ten times a second.
 func why_not(layer: String, entry: Dictionary) -> String:
 	if layer.contains(".") or not layer in _land.LAYERS:

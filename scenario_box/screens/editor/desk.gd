@@ -570,6 +570,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 # --- Many houses at once -------------------------------------------------------------------------
 
 var _ground_known := false       # `street.check` has looked at the map as it is now
+var ground_says := Callable()    # called with (layer, entry), gives why the standing map has no room for it. "" on the flat map
 var _planned := []               # [what was asked, the answer]
 var _planned_roads := []
 var _look_of := randi_range(1, 999999)
@@ -618,11 +619,16 @@ func plan(line: PackedVector2Array) -> Array:
 	var out: Array = []
 	if small:
 		out = street.row(line, how) if rows.way == "street" else street.strewn(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
-		_planned = [ask, out]
-		return out
+		_planned = [ask, _that_fit(out)]
+		return _planned[1]
 	out = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
-	_planned = [ask, out]
-	return out
+	_planned = [ask, _that_fit(out)]
+	return _planned[1]
+
+
+# In 3D the ground itself is asked, too: it knows more than the plan of the map does.
+func _that_fit(all: Array) -> Array:
+	return all.filter(func(one: Dictionary) -> bool: return ground_says.call(tool.layer, one) == "") if ground_says.is_valid() else all
 
 
 ## The roads that come with the houses of `plan`, if the maker wants any.

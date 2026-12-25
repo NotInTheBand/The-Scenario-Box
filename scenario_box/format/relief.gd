@@ -212,6 +212,9 @@ func _add(h: Dictionary) -> void:
 ## The spots that have to stay on the plain.
 func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
+	for e in land.get("lakes", {}).values() if land.get("lakes") is Dictionary else []:
+		if e is Dictionary:
+			_near_line(_points(e.get("points")), (clampf(e.width, 0.0, 300.0) if _is_number(e.get("width")) else 100.0) * 0.5 + AROUND.river, out)
 	for layer in ["rivers", "roads"]:
 		for e in land.get(layer, {}).values() if land.get(layer) is Dictionary else []:
 			if e is Dictionary:

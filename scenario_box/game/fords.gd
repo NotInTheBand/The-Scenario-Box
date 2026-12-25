@@ -1,20 +1,24 @@
 extends RefCounted
-## Builds the fords of drawn land (`format/fords.gd`): the bed comes up to under the knees and the banks slope gently,
+## Builds the fords and marshes of drawn land (`format/fords.gd`): the bed comes up to under the knees and the banks slope gently,
 ## so that men and vehicles go through. For that our own water takes the place of the game's before it is filled.
 
 const NEEDS := {
 	"world/water.gd": ["_rasterise", "ground_y", "_mesh_blocks", "_bridge_near", "_mesh_cells", "_cell_world", "edge_at", "depth_at", "_cx", "_cz",
-		"_n", "_sd", "_dep", "_blocks_ok", "_bank_cache", "open_edge", "generate"],
+		"_n", "_sd", "_dep", "_blocks_ok", "_bank_cache", "open_edge", "generate", "_belt_along", "_belt_at", "_lay_plant", "_rock_clump", "_resample", "half_width_at"],
 	"world/arena.gd": ["water"],
 }
-const PARTS := {"world/water.gd": ["WADE_DEPTH", "HULL_KEEP", "SHORE_Y", "LIP_Y", "HOLE_PAD"]}
+const PARTS := {"world/water.gd": ["WADE_DEPTH", "HULL_KEEP", "SHORE_Y", "LIP_Y", "HOLE_PAD", "STEP", "River"]}
 
 const WATER := """extends "res://scripts/world/water.gd"
 const SHALLOW := 0.3            # metres of water over the bed
+const BLOCK := 4                # cells
+const MOST_REEDS := 2500.0
 const OPEN := 0.8               # so much has to belong to a ford before vehicles may drive there
 
 var fords := []                 # as format/fords.gd finds them
+var lakes := []                 # [{line, half, marsh}]
 var shape                       # format/fords.gd
+var _bog := PackedByteArray()   # 1 in a marsh and on its banks
 var _way := PackedByteArray()   # 1 where vehicles go through
 
 
@@ -22,7 +26,12 @@ func _rasterise() -> void:
 	super()
 	_way.resize(_sd.size())
 	_way.fill(0)
+	_bog.resize(_sd.size())
+	_bog.fill(0)
 	for ford in fords:
+		if ford.has("marsh"):
+			_soak(ford)
+			continue
 		for j in range(_cz(ford.box.position.y), _cz(ford.box.end.y) + 1):
 			for i in range(_cx(ford.box.position.x), _cx(ford.box.end.x) + 1):
 				var part: float = shape.share(ford, _cell_world(i, j))
@@ -38,9 +47,31 @@ func _rasterise() -> void:
 					_sd[k] = 0.01
 
 
+## A marsh is large, so whether a spot belongs to it is asked once for each square of BLOCK by BLOCK cells and kept.
+func _soak(marsh: Dictionary) -> void:
+	var j := _cz(marsh.box.position.y)
+	while j <= _cz(marsh.box.end.y):
+		var i := _cx(marsh.box.position.x)
+		while i <= _cx(marsh.box.end.x):
+			if shape.share(marsh, _cell_world(i + BLOCK / 2, j + BLOCK / 2)) > 0.0:
+				for b in range(j, mini(j + BLOCK, _n)):
+					for k in range(b * _n + i, b * _n + mini(i + BLOCK, _n)):
+						_bog[k] = 1
+						if _dep[k] > SHALLOW:
+							_dep[k] = SHALLOW
+						if _sd[k] <= 0.0:
+							_sd[k] = 0.01
+			i += BLOCK
+		j += BLOCK
+
+
 func ground_y(p: Vector2) -> float:
 	var y := super(p)
+	if not _bog.is_empty() and _bog[_cz(p.y) * _n + _cx(p.x)] == 1:
+		return SHORE_Y - depth_at(p) + (LIP_Y - SHORE_Y) * clampf((edge_at(p) - 0.3) / (HOLE_PAD - 0.6), 0.0, 1.0)
 	for ford in fords:
+		if ford.has("marsh"):
+			continue
 		var part: float = shape.share(ford, p)
 		if part > 0.0:
 			var up := clampf((edge_at(p) - 0.3) / (HOLE_PAD - 0.6), 0.0, 1.0)
@@ -58,9 +89,56 @@ func _mesh_blocks() -> void:
 
 func _bridge_near(p: Vector2, crossings: Array, pad: float) -> bool:
 	for ford in fords:
-		if shape.share(ford, p) > 0.0:
+		if not ford.has("marsh") and shape.share(ford, p) > 0.0:
 			return true
 	return super(p, crossings, pad)
+
+
+## What grows and lies along the water. A lake is only a few points long, so its shore is walked instead of its line.
+func _belt_along(r: River, crossings: Array, arena, bins: Dictionary) -> void:
+	for lake in lakes:
+		if r.pts.size() > 1 and r.pts[0].distance_to(lake.line[0]) < 4.0 and absf(r.hw[0] - lake.half) < 0.1:
+			_shore(lake, crossings, arena, bins)
+			return
+	await super(r, crossings, arena, bins)
+
+
+func _shore(lake: Dictionary, crossings: Array, arena, bins: Dictionary) -> void:
+	var line: PackedVector2Array = lake.line
+	if line.size() == 1:
+		line = PackedVector2Array([line[0] - Vector2(2, 0), line[0] + Vector2(2, 0)])
+	for edge in Geometry2D.offset_polyline(line, lake.half, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
+		edge.append(edge[0])
+		for p in _resample(edge, STEP):
+			var foot := line[0]
+			var way := Vector2.RIGHT
+			for i in range(1, line.size()):
+				var q := Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i])
+				if q.distance_squared_to(p) <= foot.distance_squared_to(p):
+					foot = q
+					way = line[i] - line[i - 1]
+			var out := (p - foot).normalized()
+			_belt_at(foot, out, half_width_at(foot, lake.half, signf(way.cross(out))), crossings, arena, bins, STEP)
+	if not lake.get("marsh", false):
+		return
+	# Reeds stand all over a marsh, thicker here and thinner there.
+	var box := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	box = box.grow(lake.half)
+	var gap := maxf(5.0, sqrt(box.get_area() / MOST_REEDS))
+	var at := box.position
+	while at.y < box.end.y:
+		at.x = box.position.x
+		while at.x < box.end.x:
+			var p := at + Vector2(sin(at.y * 1.7), cos(at.x * 1.3)) * gap * 0.4
+			var far := INF
+			for i in range(1, line.size()):
+				far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i])))
+			if far < lake.half and absf(p.x) < half - 2.0 and absf(p.y) < half - 2.0:
+				_lay_plant(bins["reed"], p, Vector2.DOWN, 0.0, crossings, 2.0 * _rock_clump(p), -1.5, 1.5, 0.85, 2.05, -0.06, gap)
+			at.x += gap
+		at.y += gap
 """
 
 var theirs: Callable            # path -> the game's script, as in country.gd
@@ -70,6 +148,7 @@ var why := ""
 var _script: GDScript
 var _arena
 var _fords := []
+var _lakes := []
 
 
 func setup(get_script_of: Callable, shape_) -> void:
@@ -77,10 +156,10 @@ func setup(get_script_of: Callable, shape_) -> void:
 	shape = shape_
 
 
-## From now on, the water of `arena` gets these fords. Has to come before the game fills it.
-func wait_for(arena: Node, fords: Array) -> bool:
+## From now on, the water of `arena` gets these fords, and its lakes their shores. Has to come before the game fills it.
+func wait_for(arena: Node, fords: Array, lakes := []) -> bool:
 	let_go()
-	if fords.is_empty():
+	if fords.is_empty() and lakes.is_empty():
 		return true
 	if _script == null:
 		_script = GDScript.new()
@@ -88,10 +167,11 @@ func wait_for(arena: Node, fords: Array) -> bool:
 		if _script.reload() != OK:
 			_script = null
 	if _script == null or arena == null or arena.get("water") != null:
-		why = "The rivers of this version of the game work differently, so there are no fords."
+		why = "The rivers of this version of the game work differently, so there are no fords and marshes."
 		return false
 	_arena = arena
 	_fords = fords
+	_lakes = lakes
 	arena.child_entered_tree.connect(_look)
 	return true
 
@@ -101,6 +181,7 @@ func let_go() -> void:
 		_arena.child_entered_tree.disconnect(_look)
 	_arena = null
 	_fords = []
+	_lakes = []
 
 
 func _look(node: Node) -> void:
@@ -108,6 +189,7 @@ func _look(node: Node) -> void:
 		return
 	var ours = _script.new()
 	ours.fords = _fords
+	ours.lakes = _lakes
 	ours.shape = shape
 	ours.open_edge = node.open_edge
 	node.name = "WaterBefore"

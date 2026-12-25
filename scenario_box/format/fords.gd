@@ -50,11 +50,27 @@ static func find(fords, rivers: Array, lonely := []) -> Array:
 	return out
 
 
+## A marsh: shallow all over, for men and not for vehicles. `line` and `half` as for a lake.
+static func marsh(id: String, line: PackedVector2Array, half: float) -> Dictionary:
+	line = soft(line)
+	var box := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	return {"id": id, "line": line, "half": half, "at": line[line.size() / 2], "box": box.grow(half + BANK + FADE), "marsh": true}
+
+
 ## How much a spot belongs to a ford: 1 in it and on its banks, 0 outside, less and less in between.
 static func share(ford: Dictionary, p: Vector2) -> float:
 	if not ford.box.has_point(p):
 		return 0.0
 	var line: PackedVector2Array = ford.line
+	if ford.has("marsh"):
+		var near := p.distance_to(line[0])
+		for i in range(1, line.size()):
+			if near <= ford.half + BANK:
+				return 1.0
+			near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i])))
+		return 1.0 - smoothstep(0.0, FADE, near - ford.half - BANK)
 	var best := INF
 	var beyond := 0.0
 	for i in range(1, line.size()):

@@ -827,6 +827,7 @@ func _open_editor() -> void:
 	screens.close_page()
 	screens.look.share(editor.look)
 	editor.map_look = settings.value("map_look")
+	editor.wants_beside = settings.value("map_beside")
 	_open_atlas()
 	editor.photos = photos
 	_was_online = _online()
@@ -840,6 +841,8 @@ func _edit_said(message: Dictionary) -> void:
 			battle.maps.hear(message)
 		"map_look":
 			settings.put("map_look", message.to)
+		"beside":
+			settings.put("map_beside", message.on)
 		"play":
 			_play_from_editor(message)
 		"walk":

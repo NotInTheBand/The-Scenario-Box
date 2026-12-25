@@ -81,17 +81,21 @@ func _draw_camera(on: Control) -> void:
 		on.draw_line(cross.position, cross.end, look.INK, 1.5, true)
 		on.draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), look.INK, 1.5, true)
 		return
-	if not _there.get("at") is Array or not _there.get("from") is Array:
+	mark(on, map.put(), _there, look.ACCENT, symbols.INK)
+
+
+## Where the 3D camera is and what it looks at, on any map. `there` as `where` gives it.
+static func mark(on: CanvasItem, to: Transform2D, there: Dictionary, colour: Color, ink: Color, strong := 0.35) -> void:
+	if not there.get("at") is Array or not there.get("from") is Array:
 		return
-	var to: Transform2D = map.put()
-	var at: Vector2 = to * Vector2(_there.at[0], _there.at[1])
-	var from: Vector2 = to * Vector2(_there.from[0], _there.from[1])
+	var at: Vector2 = to * Vector2(there.at[0], there.at[1])
+	var from: Vector2 = to * Vector2(there.from[0], there.from[1])
 	var side := from.direction_to(at).orthogonal() * maxf(from.distance_to(at) * NARROW, 5.0)
 	if from.distance_to(at) > 1.0:          # from straight above there is nothing to fill
-		on.draw_colored_polygon(PackedVector2Array([from, at + side, at - side]), Color(look.ACCENT, 0.35))
-	on.draw_polyline(PackedVector2Array([at + side, from, at - side]), symbols.INK, 1.5, true)
-	on.draw_circle(from, 4.0, symbols.INK, true, -1.0, true)
-	on.draw_circle(from, 2.5, look.ACCENT, true, -1.0, true)
+		on.draw_colored_polygon(PackedVector2Array([from, at + side, at - side]), Color(colour, strong))
+	on.draw_polyline(PackedVector2Array([at + side, from, at - side]), ink, 1.5, true)
+	on.draw_circle(from, 4.0, ink, true, -1.0, true)
+	on.draw_circle(from, 2.5, colour, true, -1.0, true)
 
 
 # In 3D a switch below the picture hides it. The flat map's row has no room for one.

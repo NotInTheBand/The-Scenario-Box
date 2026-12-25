@@ -705,6 +705,21 @@ func draw(on: Control) -> void:
 		on.draw_arc(view.to_screen(snapped.at), 8.0, 0, TAU, 24, symbols.CHOSEN, 2.0, true)
 
 
+## The same in the view beside the one that the mouse is over: what is chosen, drawn or held shows there at the same place on the
+## ground. Frames that are pulled open belong to one view alone.
+func draw_beside(on: Control, other: Control) -> void:
+	if doing in ["band", "frame", "pan"]:
+		return
+	var was := [view, pointer, _from]
+	pointer = other.to_screen(view.to_map(pointer))
+	_from = other.to_screen(_from_map)
+	view = other
+	draw(on)
+	view = was[0]
+	pointer = was[1]
+	_from = was[2]
+
+
 # Each piece has its own length, and the pointer the whole way. A single piece needs only that.
 func _draw_tape(on: Control) -> void:
 	var line := tape.duplicate()

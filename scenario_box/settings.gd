@@ -19,6 +19,7 @@ const KNOWN := {
 	"music": {"first": 70, "least": 0, "most": 100},
 	"subtitles": {"first": true},
 	"map_look": {"first": "game", "of": ["game", "drawing", "field"]},          # how the editor draws the land. Its own switch is below the map
+	"map_beside": {"first": false},                                   # the flat map beside the 3D view, where the window is wide enough. Its switch is below the map
 	"eye_first_steps": {"first": true},                               # Gods Eye View still shows what to try first
 	"eye_lobby": {"first": false},                                    # the last lobby was opened with it, so the next one is, too
 	"eye_solo_two": {"first": false},                                 # DefiladeSE was on "always two" before the player chose Gods Eye View

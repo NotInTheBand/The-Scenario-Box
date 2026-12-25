@@ -39,7 +39,7 @@ If only a part of the land is drawn, the copy of the bare map is used with the d
 
 It is `game/walk.gd` of the mod, with stand-ins for what needs the game: `view/field.gd` for the battlefield, `view/land.gd` and `view/scenery.gd` for the ground and everything on it, `view/war.gd` for the saved war. `view/shapes.gd` makes the meshes. Nothing in it is copied from the game. Where things lie is right. How high and how they look is only about right. Groups, areas and routes are moved there with the same hand as on the map (docs/walk-view.md). Whether something really fits, only the game can say.
 
-Tab and "From above" work here, too: the same land from straight above, as a map.
+Tab and "From above" work here, too: the same land from straight above, as a map. So does U, "Side by side".
 
 When `walk.gd` calls something new, it needs an answer here too.
 

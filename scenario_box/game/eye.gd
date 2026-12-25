@@ -34,6 +34,7 @@ var _trip := {}                  # on the way between the game's picture and our
 var _like_game := false          # looks through the narrow lens all the time
 var _feet := -1                  # on foot: the place in EYES, else -1
 var _before := {}                # where it was before that
+var _aside := 0.0                # where the middle of the picture lies across the window, see `aside`
 
 
 func _init() -> void:
@@ -301,10 +302,34 @@ func distance() -> float:
 	return clampf(position.distance_to(_on_ground(aim())), 8.0, _top() * 2.0)
 
 
-## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
-func hold_keys(seconds: float) -> void:
+## Something lies over one side of the window, so the middle of the picture belongs elsewhere: 0 in the middle of the window, 1 at
+## its right edge. The lens is moved for it, so whatever the camera looks at is in the middle of what is left, as large as before.
+## Every frame, because window, lens and that side can change.
+func aside(by: float) -> void:
+	if by == 0.0:
+		if _aside != 0.0:
+			projection = PROJECTION_PERSPECTIVE
+		_aside = 0.0
+		return
+	_aside = by
+	var high_ := 2.0 * near * tan(deg_to_rad(fov * 0.5))
+	set_frustum(high_, Vector2(-by * high_ * get_viewport().get_visible_rect().size.aspect() * 0.5, 0.0), near, far)
+
+
+## Where somebody looks who looks at this spot in the window. Godot's `project_ray_normal` forgets that the lens was moved (4.7.1).
+func ray(at: Vector2) -> Vector3:
+	if _aside == 0.0:
+		return project_ray_normal(at)
+	var window := get_viewport().get_visible_rect().size
+	var high_ := tan(deg_to_rad(fov * 0.5))
+	return (global_basis * Vector3((at.x / window.x * 2.0 - 1.0 - _aside) * high_ * window.aspect(), (1.0 - at.y / window.y * 2.0) * high_, -1.0)).normalized()
+
+
+## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle. Without `arrows` those
+## mean something else at the moment.
+func hold_keys(seconds: float, arrows := true) -> void:
 	var alt := Input.is_key_pressed(KEY_ALT)
-	if alt:
+	if alt and arrows:
 		var way := Vector2.ZERO
 		for k in AROUND:
 			if Input.is_physical_key_pressed(k):
@@ -312,7 +337,7 @@ func hold_keys(seconds: float) -> void:
 		if way != Vector2.ZERO:
 			around(way * minf(seconds, 0.1) * 280.0)
 	var other := alt or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
-	fly(seconds, KEYS.keys().filter(Input.is_physical_key_pressed) if not other else [], Input.is_key_pressed(KEY_SHIFT))
+	fly(seconds, KEYS.keys().filter(func(k: Key) -> bool: return Input.is_physical_key_pressed(k) and (arrows or not k in AROUND)) if not other else [], Input.is_key_pressed(KEY_SHIFT))
 
 
 ## Whether a key event is one of those.
@@ -403,7 +428,7 @@ func pull(from: Vector2, to: Vector2) -> void:
 
 
 func _on_level(at: Vector2, level: float):
-	return Plane(Vector3.UP, level).intersects_ray(project_ray_origin(at), project_ray_normal(at))
+	return Plane(Vector3.UP, level).intersects_ray(project_ray_origin(at), ray(at))
 
 
 func _way(later := false) -> Vector3:

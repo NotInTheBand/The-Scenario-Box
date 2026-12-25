@@ -83,7 +83,9 @@ func _to_do() -> Array:
 		add.call(say("foot.on_foot"), "B", func() -> void: window.stand(not window._on_foot.button_pressed, true), "3d")
 		add.call(say("foot.like_game"), "Home", func() -> void: window._like_game.button_pressed = not window._like_game.button_pressed, "3d")
 		add.call(say("foot.above"), "Tab", window.look_flat.bind(not window.flat), say("any.also.look"))
-	if not window.is_in_3d():
+	if window.mode in ["map", "walking"] and (window.beside or window._has_room_beside()):
+		add.call(say("foot.beside"), "U", func() -> void: window.show_beside(not window.beside), "3d " + say("any.also.look"))
+	if window.view.visible:
 		add.call(say("foot.sight"), "L", func() -> void: window._sight.button_pressed = not window._sight.button_pressed, say("any.also.sight"))
 		for i in window.ground.LOOKS.size():
 			var to: String = window.ground.LOOKS[i]

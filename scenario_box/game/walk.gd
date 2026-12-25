@@ -157,6 +157,7 @@ func _show_flat(message: Dictionary) -> void:
 	_let_go_of_camera()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if on:
+		_eye.aside(0.0)
 		_above.begin(_field, _eye)
 	else:
 		_above.end()
@@ -398,8 +399,9 @@ func _process(seconds: float) -> void:
 				_troops.show_groups(edits.scenario, seconds)
 		_build_when_still(seconds)
 		return
+	_eye.aside(_stage.middle() if _is_stage() else 0.0)
 	if not _types():
-		_eye.hold_keys(seconds)
+		_eye.hold_keys(seconds, not _is_stage() or _stage.has_arrows)
 	if _eye.is_on_foot() != _on_foot:
 		_on_foot = _eye.is_on_foot()
 		told.emit({"m": "foot", "on": _on_foot})
@@ -560,9 +562,9 @@ func _button(event: InputEventMouseButton) -> void:
 			if (event.shift_pressed or event.ctrl_pressed) and _is_stage() and _stage.input(event):
 				return              # it changes the brush in the hand
 			if event.pressed:
-				var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.project_ray_normal(_mouse))
+				var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.ray(_mouse))
 				if hit == Vector3.INF:
-					hit = _eye.position + _eye.project_ray_normal(_mouse) * 60.0
+					hit = _eye.position + _eye.ray(_mouse) * 60.0
 				_eye.nearer(hit, 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 		MOUSE_BUTTON_MIDDLE:
 			_middle_at = _mouse if event.pressed else Vector2.INF

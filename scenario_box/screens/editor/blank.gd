@@ -11,8 +11,9 @@ const COLOURS := {
 const EMPTY := Color(0.95, 0.5, 0.44)
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
-const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals"}
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
 const MOST := 60
+const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -118,7 +119,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
 	if can_go and (value != null or writes):
 		_all.append([null, say("blank.leave_out"), ""])
-	_open(near, say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
+	_open(near, say("blank.write_talk") if single == "talk" else say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
 	if CAN_BE_NEW.has(single):
 		_foot(say("new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
 	if single in ON_MAP and window.mode != "loading":
@@ -226,6 +227,14 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
+	# What was written can become something new, also when nobody looks for the button.
+	if wanted != "" and CAN_BE_NEW.has(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
+		var text := _find.text.strip_edges()
+		if _kind == "ending":
+			for how in ["won", "lost"]:
+				_shown.append([{NEW: how}, say("blank.new_ending_" + how, {"text": text}), ""])
+		else:
+			_shown.append([{NEW: ""}, say("blank.new_" + _kind, {"text": text}), ""])
 	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
 	var under := ""
 	var chosen: Control = null
@@ -346,6 +355,9 @@ func _take() -> void:
 		one = [value]
 	if one == null:
 		return
+	if one[0] is Dictionary and one[0].has(NEW):
+		_make_new(_kind, true, one[0][NEW])
+		return
 	# A name for several groups stands alone, in place of a list of single ones.
 	if _many != null and not (one.size() > 4 and one[4] == "whole"):
 		if one[0] in _many:
@@ -358,14 +370,18 @@ func _take() -> void:
 	then.call(one[0])
 
 
-func _make_new(kind: String) -> void:
+func _make_new(kind: String, at_once := false, how := "") -> void:
 	var then := _done
-	var called := _find.text
+	var called := _find.text.strip_edges()
 	close()
+	if kind == "talk" and at_once:
+		_begin_talk(called, then)
+		return
 	if kind == "talk":
 		_new_talk(called, then)
 		return
-	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
+	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")},
+		"ending": {"result": how if how != "" else "won", "title": called if called != "" else say("new.ending_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)
@@ -375,13 +391,36 @@ func _make_new(kind: String) -> void:
 
 # A talk begins with what is said, and the first words are its name. The other lines are written under Talks.
 func _new_talk(begun: String, then: Callable) -> void:
-	window.ask_for_text(say("talk.first_line"), begun, say("ok"), func(text: String) -> void:
-		var people: Array = mission.options("person")
-		var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": people[0][0] if not people.is_empty() else null, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
-		if id == "":
-			window.toast(window.desk.edits.why)
-		else:
-			then.call(mission.name_of(id)))
+	window.ask_for_text(say("talk.first_line"), begun, say("ok"), _begin_talk.bind(then))
+
+
+func _begin_talk(text: String, then: Callable) -> void:
+	var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": _likely_speaker(), "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
+	if id == "":
+		window.toast(window.desk.edits.why)
+	else:
+		then.call(mission.name_of(id))
+
+
+## Who speaks in the open trigger: somebody it names, or somebody of a group it is about. Otherwise the first there is, and null
+## if there is nobody.
+func _likely_speaker() -> Variant:
+	var people: Array = mission.options("person").filter(func(one: Array) -> bool: return one[0] is String and not one[0].begins_with("$"))
+	var open: Variant = mission.entry(window.desk.chosen[0]) if window.desk.chosen.size() == 1 else null
+	if open is Dictionary and window.desk.chosen[0].begins_with("events."):
+		var about := JSON.stringify(open.get("when"))
+		# An area that goes along with a group is about that group.
+		for id in mission.ids("areas"):
+			if about.contains('"%s"' % mission.name_of(id)):
+				about += JSON.stringify(mission.entry(id))
+		for one in people:
+			if about.contains('"%s"' % one[0]):
+				return one[0]
+		for one in people:
+			var group: String = mission.group_with(one[0])
+			if group != "" and about.contains('"%s"' % group):
+				return one[0]
+	return people[0][0] if not people.is_empty() else null
 
 
 # --- Writing -------------------------------------------------------------------------------------

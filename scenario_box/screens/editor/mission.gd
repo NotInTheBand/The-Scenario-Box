@@ -413,7 +413,7 @@ func _as_one(text: String, how: Callable) -> void:
 ## "Bridge is taken!" becomes bridge_is_taken.
 static func as_name(called: String, usual: String) -> String:
 	var base := ""
-	for c in called.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").left(40):
+	for c in called.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace("'", "").replace("’", "").left(40):
 		base += c if c in "abcdefghijklmnopqrstuvwxyz0123456789" else "_"
 	while base.contains("__"):
 		base = base.replace("__", "_")

@@ -158,7 +158,42 @@ func field(text: String, done: Callable, hint := "", most := 80) -> LineEdit:
 			if is_instance_valid(made) and made.is_inside_tree():
 				made.release_focus())
 		made.focus_exited.connect(finish)
+	# Whoever comes by Tab writes over what is there.
+	made.focus_entered.connect(func() -> void:
+		if Input.is_key_pressed(KEY_TAB):
+			made.select_all.call_deferred())
 	return made
+
+
+## Makes a panel anew with `fill` while somebody writes in it: the same field has the keys afterwards. Otherwise the letters
+## after Tab would go to the window and do something else.
+func fill_around(panel: Control, fill: Callable) -> void:
+	var writing: Control = panel.get_viewport().gui_get_focus_owner() if panel.is_inside_tree() else null
+	var at := _fields_in(panel).find(writing) if writing != null else -1
+	if at < 0:
+		fill.call()
+		return
+	var whole: bool = writing is LineEdit and writing.has_selection()
+	var line: int = writing.get_caret_line() if writing is TextEdit else 0
+	var column: int = writing.get_caret_column() if writing is TextEdit else writing.caret_column
+	fill.call()
+	# Whoever filled it may have put the keys somewhere already, such as into a new line.
+	var now: Array = _fields_in(panel)
+	if panel.get_viewport().gui_get_focus_owner() != null or at >= now.size() or now[at].get_class() != writing.get_class():
+		return
+	now[at].grab_focus()
+	if now[at] is TextEdit:
+		now[at].set_caret_line(line)
+		now[at].set_caret_column(column)
+	else:
+		now[at].caret_column = column
+		if whole:
+			now[at].select_all()
+
+
+func _fields_in(panel: Control) -> Array:
+	return panel.find_children("*", "LineEdit", true, false).filter(func(one: Node) -> bool: return one.is_visible_in_tree()) \
+		+ panel.find_children("*", "TextEdit", true, false).filter(func(one: Node) -> bool: return one.is_visible_in_tree())
 
 
 ## Several lines of plain text. As with `field`, `done` gets it once, when it is finished and different.
@@ -193,6 +228,13 @@ func area(text: String, done: Callable, hint := "", most := 300, lines := 3) -> 
 			made.text = made.text.left(most)
 			made.set_caret_line(mini(line, made.get_line_count() - 1))
 			made.set_caret_column(column))
+	made.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
+			# As in every other field: on to the next one.
+			made.accept_event()
+			var other: Control = made.find_prev_valid_focus() if event.shift_pressed else made.find_next_valid_focus()
+			if other != null:
+				other.grab_focus())
 	made.focus_exited.connect(func() -> void:
 		if made.text != made.get_meta("was"):
 			made.set_meta("was", made.text)
@@ -211,12 +253,7 @@ func speech(text: String, done: Callable, next: Callable, hint := "", most := 40
 			made.release_focus()
 			if not event.echo:
 				next.call()
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
-			# As in every other field: on to the next one.
-			made.accept_event()
-			var other: Control = made.find_prev_valid_focus() if event.shift_pressed else made.find_next_valid_focus()
-			if other != null:
-				other.grab_focus())
+)
 	return made
 
 

@@ -150,6 +150,8 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 			for word in ["attack", "hold"]:
 				all.append([{"order": who, "do": word, "place": there}, say("then.%s_here" % word, {"who": mission.title(group)}), "", say("then.orders")])
 		all.append([{"order": who, "do": null}, say("then.order_one", {"who": mission.title(group)}), "", say("then.orders"), "", look.words.get("map.also.order", "")])
+	for group in mission.ids("groups").filter(func(g: String) -> bool: return g != id and mission.leader(mission.entry(g)) != "player").slice(0, MOST):
+		all.append([{"remove": mission.name_of(group)}, say("then.remove", {"who": mission.title(group)}), "", say("then.orders"), "", look.words.get("map.also.remove", "")])
 	# Below the usual ones everything else, so that the search finds it, too.
 	var here := ["order", "talk", "set", "end"]
 	for one in window._mission_sheet.all_words("steps"):
@@ -418,3 +420,33 @@ func _points(order: Dictionary) -> PackedVector2Array:
 func _end_of(order: Dictionary) -> Variant:
 	var line := _points(order)
 	return null if line.is_empty() else line[-1]
+
+
+# --- What a talk is made of ----------------------------------------------------------------------
+
+## A question at the end of a talk, with two answers to begin with.
+func ask_players(talk: String) -> void:
+	var led: Array = mission.led_by_players()
+	var made := {"text": "", "within": "0:30", "choices": [{"say": say("yes")}, {"say": say("no"), "otherwise": true}]}
+	if led.size() > 1:
+		var heard: Variant = mission.entry(talk).get("heard_by")
+		made["asked"] = heard if heard is String and heard != "everyone" else led[0]
+	mission.change(talk, {"then_ask": made})
+
+
+## One more line after this one. Two people take turns, so whoever spoke before the last one goes on.
+func next_line(talk: String, i: int) -> bool:
+	var e: Variant = mission.entry(talk)
+	if e == null:
+		return false
+	var lines: Array = e.lines if e.get("lines") is Array else []
+	var who: Variant = null
+	var others: Array = mission.options("person")
+	if i >= 1 and lines[i - 1] is Dictionary:
+		who = lines[i - 1].get("who")
+	elif i == 0 and lines[0] is Dictionary:
+		who = lines[0].get("who")
+	elif not others.is_empty():
+		who = others[0][0]
+	mission.insert(talk, "lines", i + 1, [{"who": who, "say": ""}])
+	return true

@@ -796,6 +796,8 @@ func _step(e: Dictionary, spot: String) -> void:
 			if kinds[key] in ["steps", "condition", "conditions"]:
 				continue
 			_field(key, kinds[key], entry.get(key), not key in needed, func(now: Variant) -> void: _put(spot, key, now), known)
+	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
+		_spoken("talks." + entry.talk)
 	if part == "steps":
 		_all.add_child(look.gap(2))
 		_all.add_child(parts.field(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
@@ -806,6 +808,73 @@ func _step(e: Dictionary, spot: String) -> void:
 	_all.add_child(_wrong)
 	_wrong_at = spot
 	show_problems()
+
+
+## What is said in the talk that the chosen step plays, to be written right there. How a line is spoken, what is looked at and
+## the time for an answer are under Talks.
+func _spoken(talk: String) -> void:
+	var e: Dictionary = mission.entry(talk)
+	var lines: Array = e.lines if e.get("lines") is Array else []
+	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
+	_all.add_child(look.gap(2))
+	for i in mini(lines.size(), MOST_LINES):
+		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
+		var spot := "lines.%d" % i
+		var who: OptionButton = parts.chooser(people, line.get("who"), func(now: String) -> void: mission.put_in(talk, spot + ".who", now))
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_all.add_child(who)
+		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"))
+		_all.add_child(text)
+		if _after == [talk, i]:
+			_after = []
+			text.grab_focus.call_deferred()
+	var ask: Variant = e.get("then_ask")
+	if ask is Dictionary:
+		_heading(say("ask.title"))
+		var question: LineEdit = parts.field(mission.read(str(ask.get("text", ""))), func(now: String) -> void: mission.put_in(talk, "then_ask.text", now), say("ask.hint"), 300)
+		_all.add_child(question)
+		if _after == [talk, "question"]:
+			_after = []
+			question.grab_focus.call_deferred()
+		var choices: Array = ask.choices if ask.get("choices") is Array else []
+		for i in mini(choices.size(), 12):
+			_answer(talk, i, choices[i] if choices[i] is Dictionary else {})
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if lines.size() < MOST_LINES:
+		row.add_child(parts.button(say("talk.add_line"), _one_more_line.bind(talk, lines.size() - 1), "plus"))
+	if not ask is Dictionary:
+		row.add_child(parts.button(say("ask.add"), func() -> void:
+			_after = [talk, "question"]
+			window.quick.ask_players(talk), "plus"))
+	row.add_child(parts.button(say("talk.open"), window.choose_thing.bind(talk)))
+	_all.add_child(row)
+
+const MOST_LINES := 12
+var _after := []                    # [talk, line] that gets the keys once it is there
+
+
+func _one_more_line(talk: String, i: int) -> void:
+	if window.quick.next_line(talk, i):
+		_after = [talk, i + 1]
+
+
+## An answer, and the way to what follows from it.
+func _answer(talk: String, i: int, choice: Dictionary) -> void:
+	var row: HBoxContainer = look.row(6)
+	var text: LineEdit = parts.field(mission.read(str(choice.get("say", ""))), func(now: String) -> void: mission.put_in(talk, "then_ask.choices.%d.say" % i, now), say("ask.answer"), 200)
+	row.add_child(text)
+	var after: Array = window.quick.after_answer(talk, i)
+	var then: Button = parts.button(say("ask.then") if after.is_empty() else "→", Callable(), "plus" if after.is_empty() else "", say("ask.then_tip") if after.is_empty() else mission.title(after[0]))
+	then.pressed.connect(func() -> void:
+		window._let_go()
+		if after.is_empty():
+			window.quick.when_answered(talk, i, then.get_global_rect())
+		else:
+			window.choose_thing(after[0]))
+	row.add_child(then)
+	_all.add_child(row)
 
 
 ## The mission is checked a moment after a change, so this is filled again then.

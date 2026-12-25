@@ -3934,7 +3934,7 @@ func _rest_of_the_format() -> void:
 		var add: Button = t.button(say("ask.add"))
 		if mission.entry("talks.charges").has("then_ask") or add == null:
 			break
-		mission._as_one("", func() -> void: sheet.now()._new_question("talks.charges"))
+		mission._as_one("", func() -> void: w.quick.ask_players("talks.charges"))
 	await t._wait(0.1)
 	mission.put_in("talks.charges", "then_ask.text", "Blow the bridge?")
 	mission.put_in("talks.charges", "then_ask.choices.0.set", {"blown": true})

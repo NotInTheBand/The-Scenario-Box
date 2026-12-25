@@ -49,6 +49,13 @@ func rect_of(_s: String) -> Rect2:
 
 
 func fill() -> void:
+	if _shown == sheet.desk.layer:
+		sheet.parts.fill_around(_all, _fill_now)
+	else:
+		_fill_now()
+
+
+func _fill_now() -> void:
 	var row: String = sheet.desk.layer
 	var before := _scroll.scroll_vertical if _shown == row else 0
 	_shown = row
@@ -196,7 +203,7 @@ func _talk(id: String) -> void:
 	if e.has("then_ask"):
 		_question(id, e.then_ask if e.then_ask is Dictionary else {}, all)
 	else:
-		var asks: Button = sheet.parts.button(say("ask.add"), _new_question.bind(id), "plus")
+		var asks: Button = sheet.parts.button(say("ask.add"), sheet.window.quick.ask_players.bind(id), "plus")
 		asks.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		all.add_child(asks)
 	_problems(id, all)
@@ -316,15 +323,6 @@ func _what_to_set(chip: Button, id: String, spot: String, sets: Dictionary, v: S
 	sheet.window.blank.choose_from(chip.get_global_rect(), some + [[null, say("blank.leave_out"), ""]], say("list.search"), put)
 
 
-func _new_question(id: String) -> void:
-	var led: Array = sheet.mission.led_by_players()
-	var made := {"text": "", "within": "0:30", "choices": [{"say": say("yes")}, {"say": say("no"), "otherwise": true}]}
-	if led.size() > 1:
-		var heard: Variant = sheet.mission.entry(id).get("heard_by")
-		made["asked"] = heard if heard is String and heard != "everyone" else led[0]
-	sheet.mission.change(id, {"then_ask": made})
-
-
 func _word(text: String) -> Label:
 	var made: Label = sheet.look.label(text, 13, sheet.look.SOFT)
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -368,18 +366,5 @@ func _first_speaker(id: String) -> void:
 
 ## A new line after this one. The last two speakers take turns.
 func _next_line(id: String, i: int) -> void:
-	var mission: RefCounted = sheet.mission
-	var e: Variant = mission.entry(id)
-	if e == null:
-		return
-	var lines: Array = e.lines if e.get("lines") is Array else []
-	var who: Variant = null
-	var others: Array = mission.options("person")
-	if i >= 1 and lines[i - 1] is Dictionary:
-		who = lines[i - 1].get("who")
-	elif i == 0 and lines[0] is Dictionary:
-		who = lines[0].get("who")
-	elif not others.is_empty():
-		who = others[0][0]
-	_after = [id, i + 1]
-	mission.insert(id, "lines", i + 1, [{"who": who, "say": ""}])
+	if sheet.window.quick.next_line(id, i):
+		_after = [id, i + 1]

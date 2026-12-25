@@ -1792,7 +1792,7 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `buildings` | `barn` | Barn | `at`, `size` ([front, depth], 11 x 7 to 13 x 8 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
 | `buildings` | `church` | Church | `at`, `size` ([front, depth], 10 x 9 to 24 x 20 m), `facing`? (0, 90, 180 or 270), `floors`? (always 1), `seed`? (1 to 2147483647), `damage`? (0 or 100) |
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
-| `changes` |  | Change to a building | `at`, `damage` (0 to 100) |
+| `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
@@ -1888,7 +1888,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | waiting | 256 |
 | works | 500 |
 | buildings | 200 |
-| changes | 200 |
+| changes | 400 |
 | craters | 500 |
 | line points | 64 |
 | line metres | 1000 |

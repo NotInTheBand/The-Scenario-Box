@@ -127,7 +127,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 2. The host's map loads. Then the game opens the match and waits, two minutes at most, for those who have the scenario. Nothing is placed on the map before that, because the game compares the maps.
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
-5. Whoever is in says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
+5. Whoever is in first changes the houses as the host did: `changes` and `buildings` of the map, in the same order, because the game knows houses by their number (`for_guest` in `land.gd`). The game compared the maps before that, on the host's side as they were when they were loaded. Trenches and whatever falls from now on come from the game itself. Then this computer says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.
 6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. The same happens when more than 200 messages wait for one player. `story.gd` remembers what stays on whose screen, so that things which are over by then are taken away first. Until then their seat counts as empty.
 7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 8. The connection of the match is closed on every computer as soon as its battle is over, on every way out (`end_match` in `lobby.gd`). Otherwise the player would still count as online after leaving the lobby, and no battle alone could start. The next match opens a new one. Only connections of our own matches are closed.
@@ -144,6 +144,6 @@ The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye
 
 - More than three players a side. The game has no seats for them in this kind of match.
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
-- Whether those who join see added buildings is unknown.
+- A block of flats that the scenario takes away moves the numbers of the blocks behind it. Whoever comes in late can see an old hit on the wrong block until then.
 - A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.
 - Campaigns together, and saving in the middle.

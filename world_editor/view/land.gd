@@ -35,7 +35,7 @@ var _entries := {}                       # id -> the entry that was built
 var _people: Node3D
 
 
-func setup(field_: Node, map_data_: RefCounted) -> void:
+func setup(field_: Node, map_data_: RefCounted, _houses: RefCounted = null) -> void:
 	field = field_
 	map_data = map_data_
 
@@ -54,6 +54,7 @@ func lay(map: Dictionary, _teams: Dictionary, _each := Callable()) -> Array:
 	give_back()
 	build_land()
 	var out := []
+	_take_houses(map.get("changes"))
 	for layer in LAYERS:
 		var all: Variant = map.get(layer)
 		for n in all if all is Dictionary else {}:
@@ -74,6 +75,7 @@ func build_land() -> void:
 	scenery.build(now.survey, now.guesses)
 	field.arena.half = scenery.half
 	var all := _entries
+	_take_houses(all)
 	_parts = {}
 	_entries = {}
 	for id in all:
@@ -82,10 +84,24 @@ func build_land() -> void:
 
 func change(entries: Dictionary, _teams: Dictionary) -> Array:
 	var out := []
+	var changes := {}
+	for id in _entries.keys() + entries.keys():
+		if id.begins_with("changes."):
+			changes[id] = entries.get(id, _entries.get(id))
+	_take_houses(changes)
 	for id in entries:
 		_take(id)
 		out.append(_put(id, entries[id]) if entries[id] is Dictionary else {"id": id, "state": "there", "why": ""})
 	return out
+
+
+# Houses of the map that the scenario takes away. All sorts of things may be among the entries.
+func _take_houses(all: Variant) -> void:
+	var spots := []
+	for e in all.values() if all is Dictionary else []:
+		if e is Dictionary and e.get("gone") is bool and e.gone and map_data.is_point(e.get("at")):
+			spots.append(map_data.point(e.at))
+	scenery.without(spots)
 
 
 ## As in game/land.gd. Here building anew costs nothing.
@@ -139,7 +155,7 @@ func _put(id: String, entry: Dictionary) -> Dictionary:
 
 # The house itself is part of the land. A red cap says that it will be damaged.
 func _mark_change(s: RefCounted, entry: Dictionary) -> void:
-	if not map_data.is_point(entry.get("at")):
+	if not map_data.is_point(entry.get("at")) or entry.get("gone") is bool and entry.gone:
 		return
 	var house: Dictionary = scenery.house_at(map_data.point(entry.at))
 	if house.is_empty():

@@ -5,10 +5,11 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "view_3d", "plan", "overview", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
+const FILES := ["parts", "symbols", "map_view", "view_3d", "plan", "overview", "hand", "desk", "map_houses", "files", "details", "picker", "window",
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
+	"quick", "ready", "carry", "anything"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
+	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "edit/street.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -112,6 +113,12 @@ func open() -> void:
 	desk.symbols = symbols
 	desk.map_data = _map_data
 	desk.pieces = pieces
+	desk.houses = _scripts.map_houses.new()
+	desk.houses.desk = desk
+	desk.street = _scripts["edit/street.gd"].new()
+	desk.street.map_data = _map_data
+	desk.street.check = _scripts["format/map_check.gd"].new()
+	desk.street.check.setup(_map_data)
 	var mentions = _scripts["edit/mentions.gd"].new()
 	mentions.setup(_words_list, _map_data)
 	desk.make_edits = func(scenario: Dictionary) -> RefCounted:

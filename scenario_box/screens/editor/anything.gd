@@ -1,0 +1,121 @@
+extends RefCounted
+## Ctrl+K: one list with everything the window can do, place, open and find. Type a few letters, press Enter.
+## It has no tools of its own. What it offers comes from the same lists as the rows on the left and the tiles above the map, so
+## a new kind of thing is in here by itself. A new button of the window needs its line in `_to_do`.
+
+const MOST_THINGS := 600
+
+var window
+var desk
+var mission
+var _all := []                     # [what it does, words], in the order of the list
+
+
+func say(key: String, values := {}) -> String:
+	return window._say(key, values)
+
+
+func can_open() -> bool:
+	return desk.edits != null and not window.mode in ["loading", "dry"]
+
+
+func open() -> void:
+	if not can_open():
+		return
+	_all = []
+	var rows := []
+	for one in _to_do() + _to_place() + _to_open() + _things():
+		# [heading, name, small words, press, other words for it]
+		rows.append([_all.size(), one[1], one[2], one[0], null, one[4]])
+		_all.append(one[3])
+	window.blank.choose_from(Rect2(Vector2(window._root.size.x * 0.5 - 165.0, 60.0), Vector2.ZERO), rows, say("any.find"), func(i: Variant) -> void:
+		var press: Callable = _all[i]
+		_all = []
+		press.call())
+
+
+func _to_do() -> Array:
+	var out := []
+	var add := func(name: String, keys: String, press: Callable, also := "") -> void:
+		out.append([say("any.do"), name, keys, press, also])
+	var with: bool = not desk.chosen.is_empty()
+	var story: bool = desk.work == "mission"
+	if with:
+		if story and desk.chosen.size() == 1 and window.quick.can_happen(desk.chosen[0]):
+			add.call(say("any.when", {"what": desk.title_of(desk.chosen[0])}), "T", window.quick.when_this)
+		if story and desk.chosen.size() == 1 and window.quick.can_be_goal(desk.chosen[0]):
+			add.call(say("any.goal", {"what": desk.title_of(desk.chosen[0])}), "G", func() -> void: window.quick.ask_goal(window.quick._middle(), desk.chosen[0]))
+		add.call(say("menu.copy"), "Ctrl+C", window.copy)
+		add.call(say("menu.duplicate"), "Ctrl+D", window.duplicate_chosen, say("any.also.duplicate"))
+		if desk.can_turn():
+			add.call(say("menu.turn"), "R", window.turn_by_key.bind(false), say("any.also.turn"))
+		if not story:
+			add.call(say("menu.mirror"), "M", desk.mirror)
+			add.call(say("menu.piece"), "", window.save_piece)
+		add.call(say("menu.remove"), say("key.delete"), window.remove_chosen, say("any.also.remove"))
+	for row in window.GROUPS.mission[1][1] + ["endings", "unit_types"]:
+		if row in mission.PARTS and row != "music":
+			add.call(say("new." + row), "", _new.bind(row), say("any.also.new") + " " + say("layer." + row))
+	for name in window.ready_made.ALL:
+		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
+			_go("triggers", "mission")
+			window.ready_made.open(name), say("any.also.ready") + " " + say("ready.%s.about" % name))
+	add.call(say("top.play"), "F5", window.play_it, say("any.also.play"))
+	add.call(say("top.dry"), "F6", window.dry_run, say("any.also.dry"))
+	add.call(say("top.walk") if window.mode == "map" else say("top.back"), "", window._walk_or_back, "3d")
+	add.call(say("top.save"), "Ctrl+S", window.save)
+	add.call(say("any.undo"), "Ctrl+Z", window.undo)
+	add.call(say("any.redo"), "Ctrl+Y", window.redo)
+	add.call(say("menu.paste"), "Ctrl+V", window.paste)
+	add.call(say("any.whole"), "", func() -> void: window.view.fit(window.view.whole(), 24.0), say("any.also.whole"))
+	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))
+	add.call(say("top.rename"), "", window._rename_scenario)
+	add.call(say("book.title"), "F1", window.handbook.open, say("any.also.help"))
+	return out
+
+
+func _to_place() -> Array:
+	var out := []
+	for work in [desk.work, "map" if desk.work == "mission" else "mission"]:
+		for group in window.GROUPS[work]:
+			for which in group[1]:
+				for kind in desk.kinds(which):
+					out.append([say("any.place"), desk.kind_name(which, kind), say("layer." + which), func() -> void:
+						_go(which, work)
+						desk.take_tool(which, kind), say("any.also.place")])
+	return out
+
+
+func _to_open() -> Array:
+	var out := []
+	for work in ["mission", "map"]:
+		for group in window.GROUPS[work]:
+			for which in group[1]:
+				out.append([say("any.open"), say("layer." + which), say("top." + work), _go.bind(which, work), ""])
+	return out
+
+
+func _things() -> Array:
+	var out := []
+	for row in mission.PARTS:
+		for id in mission.ids(row):
+			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), ""])
+	for which in desk.ORDER:
+		for id in desk.ids(which):
+			if mission.part_of(id) == "":
+				out.append([say("any.things"), desk.title_of(id), say("layer." + which), window.choose_thing.bind(id), ""])
+			if out.size() >= MOST_THINGS:
+				return out
+	return out
+
+
+func _go(which: String, work: String) -> void:
+	if desk.work != work:
+		window.set_work(work)
+	desk.take_layer(which)
+
+
+func _new(row: String) -> void:
+	if desk.work != "mission":
+		window.set_work("mission")
+	window.begin_entry(row)

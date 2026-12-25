@@ -67,8 +67,14 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Right button held | Look around |
 | Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
+<<<<<<< HEAD
 | Home, or "As in battle" under View | Look at the ground the way players will, and back |
 | B, or "On foot" under View | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+=======
+| Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
+| B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| N | Measure: each click sets a point, Esc or a right click ends it. The same on the flat map (`measure` in `hand.gd`) |
+>>>>>>> origin/claude/project-thread-2vkanz
 | F | Fly to what is chosen |
 | Wheel | Closer, further |
 | Click | Choose, or place. Pull before letting go, and it looks there |

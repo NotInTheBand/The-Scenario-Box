@@ -30,6 +30,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - The flat map has the mouse and the keys, for every layer. `walk.gd` only builds what has changed.
 - Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
 - The choice below the map (`land_look.gd`) switches to the drawn map and back while the battlefield stays loaded.
+- Close up, the see-through men and vehicles of the groups stand there as in 3D.
 - What the camera would only see as snow in the air is hidden meanwhile.
 - Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
 - "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.

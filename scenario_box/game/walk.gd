@@ -134,7 +134,7 @@ func _show_flat(message: Dictionary) -> void:
 		_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim(), NAN,
 			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0))
 	if _troops != null:
-		_troops.visible = not on
+		_troops.visible = true
 	if land.has_method("follow_anew"):
 		land.follow_anew()
 
@@ -350,6 +350,10 @@ func _process(seconds: float) -> void:
 		land.follow(now.at, clampf(now.tall, 20.0, 120.0))
 		land.see_from(_above.for_trees(now), 1.0, 90.0)
 		_aside.keep(seconds)
+		if _troops != null:
+			_troops.visible = now.tall <= _above.MEN_UP_TO
+			if _troops.visible:
+				_troops.show_groups(edits.scenario, seconds)
 		_build_when_still(seconds)
 		return
 	if not _types():

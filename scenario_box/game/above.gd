@@ -6,6 +6,7 @@ extends RefCounted
 const HIGH := 140.0
 const DEEP := 400.0
 const TREES_UP_TO := 260.0       # metres from top to bottom. With more in the picture, trees are too small to show in full
+const MEN_UP_TO := 200.0         # and see-through men, too
 const HIDDEN := ["snowfall"]     # what falls between the camera and the ground
 
 var _field

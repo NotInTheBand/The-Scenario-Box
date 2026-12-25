@@ -13,6 +13,7 @@ const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "pe
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
 const MOST := 60
+const TOWN := "an area on this town"
 const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
@@ -110,6 +111,10 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
+	# A town is a place for everybody but the file. Its area is made when it's needed.
+	if single == "place":
+		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
+			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
 	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	if single == "value" and field in NUMBERS:
@@ -358,6 +363,15 @@ func _take() -> void:
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])
 		return
+	if one[0] is Dictionary and one[0].has(TOWN):
+		var made: String = window.desk.area_on_town(one[0][TOWN])
+		if made == "":
+			window.toast(window.desk.edits.why)
+			return
+		if _many != null:
+			_all.erase(one)
+			_all.append([mission.name_of(made), mission.title(made), ""])
+		one = [mission.name_of(made)]
 	# A name for several groups stands alone, in place of a list of single ones.
 	if _many != null and not (one.size() > 4 and one[4] == "whole"):
 		if one[0] in _many:

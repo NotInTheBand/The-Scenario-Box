@@ -43,7 +43,14 @@ func when_this(near := _middle()) -> void:
 	var head := say("when.title" if mission.part_of(id) != "places" else "when.title_at", {"who": desk.title_of(id)})
 	for one in _what_happens(id):
 		all.append([one, one[1], "", head])
+	# Whole patterns, too, for makers who look for "waves" or "ambush" here.
+	if mission.part_of(id) == "groups" or mission.row_of(id) == "areas":
+		for name in window.ready_made.fit_for(id):
+			all.append([[name], say("ready." + name), "", say("ready.head")])
 	window.blank.choose_from(near, all, say("list.search"), func(what: Array) -> void:
+		if what.size() == 1:
+			window.ready_made.open.call_deferred(what[0])
+			return
 		_then_what.call_deferred(near, id, what[0], what[1], _around.bind(id, what[0]) if what[0].has("near") else Callable()))
 
 
@@ -288,6 +295,8 @@ func ask_goal(near := _middle(), about := "") -> void:
 		for id in places.slice(0, MOST):
 			add.call(word, "place", id)
 		if about == "":
+			for id in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+				all.append([{"do": word, "town": id}, say("goal.as." + word, {"what": mission.read(desk.entry(id).name)}), "", say("goal.of." + word)])
 			all.append([{"do": word, "place": null}, say("goal.on_map.place"), "", say("goal.of." + word)])
 	for id in groups.slice(0, MOST):
 		if not mission.side_of(id) in led:
@@ -324,6 +333,13 @@ func ask_goal(near := _middle(), about := "") -> void:
 
 # From the map one stays on the map, because the next thing to do is usually there, too.
 func _new_goal(made: Dictionary, stay: bool) -> void:
+	if made.has("town"):
+		var area: String = desk.area_on_town(made.town)
+		if area == "":
+			window.toast(desk.edits.why)
+			return
+		made.erase("town")
+		made["place"] = mission.name_of(area)
 	var about := ""
 	for part in {"place": "places", "group": "groups", "person": "people"}:
 		if made.has(part):

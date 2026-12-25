@@ -104,7 +104,7 @@ A group can start inside a vehicle of another group: choose the men, click the v
 ## Areas and routes
 <!-- here: areas, routes -->
 
-An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size.
+An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size. The towns of the map need none: they are in every list of places, and choosing one makes its area.
 
 - **30 to 60 metres** suit a farm, a crossroads or a small village.
 - **Below 15 metres** men may never quite stand inside, and your trigger never runs.
@@ -144,7 +144,7 @@ The quick way: choose a group, a person or an area on the map, press T, choose w
 
 To free prisoners, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done.
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 

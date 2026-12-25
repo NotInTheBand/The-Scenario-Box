@@ -1216,7 +1216,7 @@ func _picked(at: Vector2) -> void:
 		done.call(name)
 	elif _pick.kind == "place":
 		stop_picking()
-		var made: String = mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("one.area"))
+		var made: String = desk.add_area(desk.map_data.fresh("places", "", p.round()))
 		if made != "":
 			done.call(desk.name_of(made))
 	else:
@@ -2866,6 +2866,10 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		if not desk.is_outside(p):
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
+	elif desk.work == "mission" and mission.row_of(desk.thing_at(p, 9.0 / view.zoom)) in ["", "areas"] and not desk.is_outside(p):
+		add.call("menu.place_here", "", func() -> void:
+			desk.choose([])
+			_open_menu(at, p))
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)

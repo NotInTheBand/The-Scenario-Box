@@ -80,6 +80,7 @@ func _second_half() -> void:
 	await _right_there()
 	await _answers()
 	await _against_each_other()
+	await _wave_after_wave()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
@@ -3464,6 +3465,59 @@ func _against_each_other() -> void:
 	edits.undo()
 	ok("each of these is one step", JSON.stringify(edits.scenario) == before)
 	await escape(3)
+
+
+## Waves from the list at T, one more later, and towns as places without drawing an area first.
+func _wave_after_wave() -> void:
+	print("--- wave after wave")
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Waves", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"first": {"side": "west", "name": "First"}},
+		"map": edits.scenario.map.duplicate(true).merged({"country": {"towns": {"mill_end": {"at": [0, 0], "kind": "town", "radius": 40, "name": "Mill End"}}}}, true),
+		"groups": {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [0, 0]}, "one": {"units": ["rifles"], "side": "east", "at": [100, 0]},
+			"two": {"units": ["rifles"], "side": "east", "at": [140, 0]}, "three": {"units": ["rifles"], "side": "east", "at": [160, 0]}}}, false)
+	await t._wait(0.4)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.3)
+	var ready: RefCounted = w.ready_made
+	desk.choose(["groups.one"])
+	await t.key(KEY_T)
+	await t.write("wave")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("T finds what is ready-made, with this group in it", ready.is_open() and ready.which == "waves" and ready.values.groups == ["one"])
+	ready.values["groups"] = ["one", "two"]
+	await t.push(say("blank.place"))
+	await t.write("mill")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var area: String = str(ready.values.place)
+	ok("a town is a place without drawing one", mission.title("places." + area) == "Mill End" and mission.entry("places." + area).radius >= 20)
+	await t.push(say("ready.go"))
+	await t._wait(0.2)
+	ok("with no goal yet, beating them wins", w.files.to_play(edits.scenario).wrong.is_empty() and mission.ids("triggers").size() == 3)
+	desk.choose(["groups.three"])
+	ready.open("waves")
+	await t._wait(0.1)
+	ok("a later one knows the place and what it comes after", ready.values.place == area and ready._after != "")
+	await t.shot("43-one-more-wave")
+	ready.make()
+	await t._wait(0.2)
+	var all := JSON.stringify(edits.scenario.events)
+	ok("it comes after the second, and has to be beaten, too", mission.ids("triggers").size() == 4 and all.contains('{"half":"two"}') and all.contains('{"gone":"three"}') and mission.ids("triggers").any(func(id: String) -> bool: return mission.title(id) == say("ready.wave", {"number": 3})))
+	desk.choose(["groups.squad"])
+	ready.open("waves")
+	ok("the player's own squad doesn't attack", ready.values.groups == null)
+	w._drop_sheet()
+	desk.choose(["groups.three"])
+	await t._wait(0.2)
+	w._open_menu(Vector2(300, 300), Vector2(60, 60))
+	await t._wait(0.1)
+	await t.push(say("menu.place_here"))
+	await t._wait(0.1)
+	ok("a right click with something chosen can still place something", desk.chosen.is_empty() and w._menu != null and t.button(say("here.area")) != null)
+	await escape(4)
 
 
 func _change_of_mind() -> void:

@@ -30,6 +30,8 @@ var mission: RefCounted:
 
 var which := "waves"
 var values := {}                   # of the one that is shown
+var _after := ""                   # the wave that new waves come after, "" for waves of their own
+var _wins := true                  # all waves beaten: the mission is won
 var _from := []                    # what was chosen when it was opened
 var _on_map := false
 var _sentence: Control
@@ -44,6 +46,12 @@ func is_open() -> bool:
 	return is_instance_valid(_sentence) and window._sheet != null and window._sheet.is_ancestor_of(_sentence)
 
 
+## Those with a blank that this group or area can fill.
+func fit_for(id: String) -> Array:
+	var kinds: Array = ["groups", "group"] if mission.part_of(id) == "groups" else ["place"]
+	return ALL.keys().filter(func(name: String) -> bool: return ALL[name].values().any(func(blank: Array) -> bool: return blank[0] in kinds))
+
+
 ## What is chosen on the map fills the first blanks that it fits.
 func open(first := "") -> void:
 	_from = desk.chosen.duplicate()
@@ -56,6 +64,9 @@ func _begin(name: String) -> void:
 	which = name
 	values = {}
 	var groups: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "groups").map(mission.name_of)
+	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
+	if not name in ["help", "all_gone"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
+		groups = groups if ALL[name].has("group") else []
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
 	if areas.is_empty() and mission.ids("areas").size() == 1:
@@ -74,6 +85,56 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	_after = ""
+	if name == "waves":
+		_wins = mission.ids("goals").is_empty()
+		_go_on_after(_last_wave())
+
+
+# New waves come after this one, against the same place.
+func _go_on_after(wave: String) -> void:
+	_after = wave
+	if wave == "":
+		return
+	for n in _sent_by(wave):
+		var order: Variant = mission.entry("groups." + n).get("order")
+		if order is Dictionary and order.get("place") is String and mission.entry("places." + order.place) != null:
+			values["place"] = order.place
+
+
+# The groups that a trigger sends and that are still there.
+func _sent_by(trigger: String) -> Array:
+	var steps: Variant = mission.entry("events." + trigger).get("do")
+	if not steps is Array:
+		return []
+	return steps.filter(func(step: Variant) -> bool: return step is Dictionary and step.get("send") is String and mission.entry("groups." + step.send) != null).map(func(step: Dictionary) -> String: return step.send)
+
+
+# The last wave that was made here and still sends somebody, "" for none.
+func _last_wave() -> String:
+	var all := _waves()
+	return all[-1] if not all.is_empty() else ""
+
+
+func _waves() -> Array:
+	return _in_folder().filter(func(n: String) -> bool: return not _sent_by(n).is_empty())
+
+
+func _in_folder() -> Array:
+	return mission.ids("triggers").filter(func(id: String) -> bool: return mission.same_text(mission.entry(id).get("folder"), say("waves"))).map(mission.name_of)
+
+
+# The trigger that ends the mission once these waves are beaten, "" for none.
+func _end_of_waves(last: Array) -> String:
+	for n in _in_folder():
+		var e: Dictionary = mission.entry("events." + n)
+		if JSON.stringify(e.get("do")).contains('"end"') and last.any(func(group: String) -> bool: return {"gone": group} in _parts(e.get("when"))):
+			return n
+	return ""
+
+
+func _parts(when: Variant) -> Array:
+	return when.all if when is Dictionary and when.get("all") is Array else [when]
 
 
 func _show() -> void:
@@ -142,6 +203,16 @@ func _fill() -> void:
 			label.custom_minimum_size.y = 28
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			flow.add_child(label)
+	if which == "waves" and _last_wave() != "":
+		var last := _last_wave()
+		_sentence.add_child(parts.choice([[last, say("waves.after", {"what": mission.title("events." + last)})], ["", say("waves.alone")]], _after, func(now: String) -> void:
+			_go_on_after(now)
+			_fill.call_deferred()))
+	if which == "waves" and (_after == "" or _end_of_waves(_sent_by(_after)) == ""):
+		var ends: HBoxContainer = look.row(8)
+		ends.add_child(look.label(say("waves.beaten_then"), 14, look.SOFT))
+		ends.add_child(parts.choice([[true, say("waves.won")], [false, say("waves.nothing")]], _wins, func(now: bool) -> void: _wins = now, true))
+		_sentence.add_child(ends)
 	_sentence.add_child(look.paragraph(say(which + ".about"), 6, 13, look.SOFT))
 	_go.disabled = values.values().has(null)
 
@@ -197,9 +268,20 @@ func _wait_to_attack(groups: Array) -> void:
 
 
 func _make_waves() -> void:
+	var end := _end_of_waves(_sent_by(_after)) if _after != "" else ""
+	var gone: Array = values.groups.map(func(n: String) -> Dictionary: return {"gone": n})
+	_make_each_wave()
+	if end != "":
+		mission.change("events." + end, {"when": {"all": _parts(mission.entry("events." + end).when) + gone}})
+	elif _wins:
+		_trigger(say("waves.beaten"), gone[0] if gone.size() == 1 else {"all": gone}, [{"end": "won"}])
+
+
+func _make_each_wave() -> void:
 	_wait_to_attack(values.groups)
-	var before := ""
-	var last := []
+	var before := _after
+	var last := _sent_by(_after) if _after != "" else []
+	var first: int = _waves().size() + 1 if _after != "" else 1
 	var size := maxi(int(values.count), 1)
 	for i in range(0, values.groups.size(), size):
 		var wave: Array = values.groups.slice(i, i + size)
@@ -207,7 +289,7 @@ func _make_waves() -> void:
 		if before != "":
 			var weak: Array = last.map(func(n: String) -> Dictionary: return {"half": n})
 			when = {"any": [weak[0] if weak.size() == 1 else {"all": weak}, {"after": values.time, "since": before}]}
-		before = _trigger(say("wave", {"number": i / size + 1}), when, wave.map(func(n: String) -> Dictionary: return {"send": n}))
+		before = _trigger(say("wave", {"number": i / size + first}), when, wave.map(func(n: String) -> Dictionary: return {"send": n}))
 		last = wave
 		if before == "":
 			return

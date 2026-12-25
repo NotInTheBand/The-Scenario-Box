@@ -676,6 +676,25 @@ func add_area(made: Dictionary) -> String:
 	return mission.add("places", made, town)
 
 
+## Named towns without an area of their name, those next to `middle` first.
+func towns_without_area(middle: Vector2) -> Array:
+	var has: Array = mission.ids("areas").map(mission.title)
+	var out := []
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has:
+			has.append(town.name)
+			out.append([middle.distance_to(map_data.point(town.at)), id])
+	out.sort()
+	return out.map(func(one: Array) -> String: return one[1])
+
+
+## An area as large as this town. Gives its id, "" with `edits.why` when there is no more room.
+func area_on_town(id: String) -> String:
+	var town: Dictionary = entry(id)
+	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
+
+
 ## The name of the town, village or farm here, or "".
 func town_at(p: Vector2) -> String:
 	var best := ""

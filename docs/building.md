@@ -83,6 +83,10 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Two people against each other:** choosing "A player" for the other side gives it a role and the groups that nobody else leads, and keeps the goals for the first side. "The same goal for East" in a goal makes the second one.
 
+**Waves:** T on a group finds the ready-made triggers by name, too. "Waves" says what happens once all are beaten. Opened again with another group, it adds a wave after the last one.
+
+**Towns are places:** wherever a place is asked for, also for a goal, the map's named towns are in the list. Choosing one makes its area.
+
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.

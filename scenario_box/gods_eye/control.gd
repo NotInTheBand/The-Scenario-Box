@@ -1054,14 +1054,18 @@ func _into_cover(who: Array, order: Dictionary, against, aims: Dictionary) -> vo
 		var theirs: Dictionary = {} if n in who else _about(n).get("order", {})
 		if theirs.get("place") is Array and theirs.get("do") in ["move", "hold", "withdraw"]:
 			taken.append(Vector2(theirs.place[0], theirs.place[1]))
-	for n in who:
+	for i in who.size():
+		var n: String = who[i]
 		var to: Array = aims.get(n, order.place)
 		var at := Vector2(to[0], to[1])
 		var spots: Array = mode.battle.cover_near(Vector3(at.x, 0.0, at.y), TO_COVER + AROUND_IT, foe)
 		var g: Dictionary = mode.battle.about(n)
-		var best := best_cover(spots, at, int(g.get("men", 0)) if int(g.get("vehicles", 0)) == 0 else 0, taken, Vector2(foe.x, foe.z))
+		var men := int(g.get("men", 0)) if int(g.get("vehicles", 0)) == 0 else 0
+		var next: Array = who.slice(i + 1).filter(func(other): return aims.has(other)).map(func(other): return Vector2(aims[other][0], aims[other][1]))
+		var best := best_cover(spots, at, men, taken + next, Vector2(foe.x, foe.z))
 		taken.append(best)
-		if best != at:
+		# The point itself may be the best one already. Then they have to come right up to it, too, or they stop in the open before it.
+		if best != at or _covers(spots, at, men):
 			aims[n] = [snappedf(best.x, 0.1), snappedf(best.y, 0.1), minf(to[2] if to.size() > 2 else AROUND_IT, AROUND_IT)]      # right at it, not somewhere near
 
 
@@ -1131,7 +1135,11 @@ func knows_cover() -> bool:
 
 ## Whether at least half of a group could get behind something where it stands.
 func has_cover(at: Vector2, men: int) -> bool:
-	return men > 0 and mode.battle.cover_near(Vector3(at.x, 0.0, at.y), AROUND_IT).size() * 2 >= men
+	return _covers(mode.battle.cover_near(Vector3(at.x, 0.0, at.y), AROUND_IT), at, men)
+
+
+static func _covers(spots: Array, at: Vector2, men: int) -> bool:
+	return men > 0 and spots.filter(func(p): return at.distance_to(p) <= AROUND_IT).size() * 2 >= men
 
 
 ## The same for units.gd, for a group that is taken away or joined to another and may come back.

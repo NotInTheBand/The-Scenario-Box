@@ -76,12 +76,14 @@ What they showed and what became of it:
 - **To win, it isn't better than the AI of a side in the Box.** With equal sides it beat that in 4 of 6 battles. That AI on both sides ended with the same side ahead in 6 of 8. So it is good for a battle with a story, not as the harder opponent.
 - Whether a mortar team fires on `attack`, and how much smoke helps, only the real game can show.
 
-**Once in the real game** (December 2026, solo, 200 men, 10 minutes, a script instead of an AI program): 106 men of its side fell and 98 of the other. It answered 80 asks within 0.2 seconds, and the battle ran at full speed. What it showed, mended since but not tried there again:
+**Twice in the real game** (December 2026, solo, 200 men, 10 minutes, a script instead of an AI program): 106 men of its side fell and 98 of the other, the second time 121 and 99. It answered within 0.2 seconds, and the battle ran at full speed. What the first one showed and what was mended before the second:
 
 - **Groups counted as on their way for minutes though they were there.** Two stood 10 and 14 metres from their spot, shooting, and spread out too far for half of them to be within 12. Now whoever comes no nearer for half a minute and is that close has arrived (`ALMOST` in `battle.gd`).
 - **A `move` stops where it meets the enemy,** and lies there. The tools now say so, and the commander hears of it after 45 seconds instead of 120, with who holds them up.
 - **"Stopped 70 m short" was wrong.** Several groups sent to one point stand beside each other, and it was measured to the point. Now it is measured to the spot of each.
 - **Nearly everybody stood in the open.** The script named points without looking, and men look for cover only close by. Now each group that is to stand somewhere gets the best cover within 40 metres, on the right side of the enemies its side knows of and hardly nearer to them (`_into_cover` in `control.gd`). `"exact": true` turns that off. A group's line says `NO COVER`, and `battle_ground` names spots with cover. If a game update takes away what this needs, they go to the point itself.
+
+**What the second one showed:** one group stopped short without an enemy there, five the first time. Sixteen got no further because of an enemy, and the tools said so. Going to cover is hardly tried yet: the ordered points lay in a bare field with nothing to get behind within 55 metres. Only squads that fell back came to a wood near their point, 31 metres away, and did go into it. Outside the game, on the same map with a village in the middle, every group was led to cover. That showed one more mistake, mended since: a squad whose own point had cover already could stop 20 metres before it, in the open.
 
 **What it costs:** a battle of 33 minutes took 138 to 171 asks and 67,000 to 88,000 letters of answers, and Claude reported 135,000 to 176,000 tokens at its end. Which share of a plan that is, isn't known. "Now and then" under how closely it follows costs less.
 

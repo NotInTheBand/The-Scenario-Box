@@ -118,7 +118,7 @@ func around(p: Vector2, reach: float) -> Array:
 			var box: Rect2 = h[1].box
 			return "%s %d x %d m at %s, %d m %s" % [h[1].name, roundi(box.size.x), roundi(box.size.y), _pair(box.get_center()), roundi(h[0]), way(box.get_center() - p)]))])
 	var rows := []
-	for layer in ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]:
+	for layer in ["towns", "roads", "rivers", "fords", "woods", "plateaus", "hills", "starts"]:
 		for n in land[layer]:
 			_row(rows, "country.%s.%s" % [layer, n], "country." + layer, _table(land[layer][n]), p, reach)
 	for thing in things:

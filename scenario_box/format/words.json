@@ -1442,7 +1442,8 @@
       "country.hills": { "one": "Hill", "many": "Hills", "shape": "line", "least": 0, "least_points": 1, "kinds": {
         "hill": { "one": "Hill", "many": "Hills", "needs": ["width", "height"], "fields": { "width": { "least": 30, "most": 600, "step": 10, "usual": 140 }, "height": {}, "top": {} } },
         "hollow": { "one": "Hollow", "many": "Hollows", "needs": ["width", "height"], "fields": { "width": { "least": 20, "most": 400, "step": 10, "usual": 60 }, "height": { "text": "Depth", "usual": 8 }, "top": { "text": "Flat floor" } } }
-      } }
+      } },
+      "country.fords": { "one": "Ford", "many": "Fords", "shape": "spot", "needs": ["width"], "fields": { "width": { "text": "Length", "least": 10, "most": 120, "step": 5, "usual": 25 } } }
     },
     "fields": {
       "side": { "type": "side", "text": "Belongs to" },
@@ -1516,6 +1517,7 @@
     "woods": 500,
     "plateaus": 24,
     "hills": 60,
+    "fords": 24,
     "pieces": 100,
     "step_depth": 8,
     "times": 100,

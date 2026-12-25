@@ -1,0 +1,75 @@
+extends SceneTree
+## Tests where the fords of a map lie (scenario_box/format/fords.gd) and what the checks say about them:
+##   godot --headless --no-header --path . --script dev/tests/fords.gd
+
+const HOME := "res://scenario_box/"
+
+var bad := 0
+var fords: GDScript = load(HOME + "format/fords.gd")
+var river := {"points": PackedVector2Array([Vector2(-300, 0), Vector2(0, 0), Vector2(200, 100)]), "half": 10.0}
+
+
+func _init() -> void:
+	quit(2)
+	for name in ["_on_a_river", "_share", "_bends", "_nonsense", "_checks"]:
+		call(name)
+	print("%d failed" % bad)
+	quit(1 if bad > 0 else 0)
+
+
+func _ok(what: String, good: bool) -> void:
+	if not good:
+		bad += 1
+	print("%-5s %s" % ["ok" if good else "FAIL", what])
+
+
+func _on_a_river() -> void:
+	var lonely := []
+	var found: Array = fords.find({"a": {"at": [-100, 20], "width": 30}, "b": {"at": [-100, 80]}}, [river], lonely)
+	_ok("a ford finds the river beside it", found.size() == 1 and found[0].id == "a" and found[0].at == Vector2(-100, 0))
+	_ok("and is as long as it says", is_equal_approx(found[0].line[0].distance_to(found[0].line[-1]), 30.0))
+	_ok("one without a river is told", lonely == ["b"])
+	_ok("without any river there is none", fords.find({"a": {"at": [0, 0]}}, []).is_empty())
+	var wide := {"points": river.points, "half": PackedFloat32Array([10, 40, 10])}
+	_ok("a river can be wider in one place than in another", fords.find({"a": {"at": [-30, 60]}}, [wide]).size() == 1)
+	_ok("at the end of a river it is shorter", fords.find({"a": {"at": [-300, 0], "width": 40}}, [river])[0].line[-1].x < -279.0)
+
+
+func _share() -> void:
+	var ford: Dictionary = fords.find({"a": {"at": [-100, 0], "width": 30}}, [river])[0]
+	_ok("the water and the banks belong to it", fords.share(ford, Vector2(-100, 0)) == 1.0 and fords.share(ford, Vector2(-110, 20)) == 1.0)
+	_ok("it fades at its ends", fords.share(ford, Vector2(-82, 0)) < 1.0 and fords.share(ford, Vector2(-82, 0)) > 0.0)
+	_ok("and is nowhere else", fords.share(ford, Vector2(-70, 0)) == 0.0 and fords.share(ford, Vector2(-100, 60)) == 0.0)
+	var way: Array = fords.way(ford, 5.0)
+	_ok("the way through goes from bank to bank", is_equal_approx(way[0].distance_to(way[1]), 30.0) and absf(way[0].x + 100.0) < 0.1)
+
+
+func _bends() -> void:
+	var ford: Dictionary = fords.find({"a": {"at": [0, 0], "width": 100}}, [river])[0]
+	_ok("a long one follows the bend", fords.share(ford, Vector2(-40, 0)) == 1.0 and fords.share(ford, Vector2(36, 18)) == 1.0)
+	_ok("with points close together", range(1, ford.line.size()).all(func(i): return ford.line[i].distance_to(ford.line[i - 1]) <= 3.01))
+
+
+func _nonsense() -> void:
+	for wrong in [null, [], "a", {"a": 1}, {"a": {}}, {"a": {"at": "x"}}, {"a": {"at": [1]}}]:
+		_ok("nonsense is no ford: %s" % [wrong], fords.find(wrong, [river]).is_empty())
+	_ok("nor does a river without length matter", fords.find({"a": {"at": [0, 0]}}, [{"points": PackedVector2Array([Vector2.ZERO, Vector2.ZERO]), "half": 10.0}]).is_empty())
+
+
+func _checks() -> void:
+	var words: Dictionary = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(words)
+	data.relief = load(HOME + "format/relief.gd")
+	data.fords = fords
+	var check = load(HOME + "format/map_check.gd").new()
+	check.setup(data)
+	var survey := {"code": "W1-A", "half": 560.0, "bridges": [{"at": [-200, 0]}], "country": {"rivers": {"r": {"points": [[-300, 0], [300, 0]], "width": 20}}}}
+	var tell := func(made: Dictionary) -> String:
+		var found: Array = check.check({"map": {"code": "W1-A", "country": {"fords": made}}}, survey)
+		return " ".join(found.filter(func(f): return str(f.get("id", "")).begins_with("country.fords")).map(func(f): return f.level + ": " + f.text))
+	_ok("a good ford is fine", tell.call({"a": {"at": [0, 0], "width": 30}}) == "")
+	_ok("one without a river is a warning", tell.call({"a": {"at": [0, 200], "width": 30}}).begins_with("warning: There is no river here"))
+	_ok("and one under a bridge", tell.call({"a": {"at": [-200, 0], "width": 30}}).begins_with("warning: A bridge stands"))
+	_ok("two in one place are too many", tell.call({"a": {"at": [0, 0], "width": 30}, "b": {"at": [5, 0], "width": 30}}).begins_with("note: This ford and"))
+	_ok("one that is too long is a mistake", tell.call({"a": {"at": [0, 0], "width": 500}}).contains("error"))

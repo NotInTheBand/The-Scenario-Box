@@ -5,9 +5,11 @@ extends RefCounted
 ## Works on files that were never checked, too: what has a wrong shape counts as not there.
 
 # From the bottom to the top, as they are drawn.
-const LAYERS := ["country.plateaus", "country.hills", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
+const LAYERS := ["country.plateaus", "country.hills", "country.rivers", "country.fords", "country.woods", "country.roads", "country.towns", "country.starts",
 	"changes", "craters", "buildings", "works"]
-const COUNTRY := ["plateaus", "hills", "rivers", "woods", "roads", "towns", "starts"]
+const COUNTRY := ["plateaus", "hills", "rivers", "fords", "woods", "roads", "towns", "starts"]
+## No map code makes these, so there is nothing to take over.
+const ONLY_DRAWN := ["country.hills", "country.fords"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
 const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music"]
 const LINES := ["points", "outline", "path"]
@@ -17,6 +19,7 @@ const FAR := 100000.0
 var units := {}             # the part "units" of it, for whoever shows who stands where
 var w := {}                 # the part "map" of words.json
 var relief: GDScript        # format/relief.gd, for whoever wants to know how high the land is. May be null
+var fords: GDScript         # format/fords.gd, for whoever wants to know where a river can be crossed. May be null
 var limits := {}            # how much there may be of everything
 
 var _about := {}
@@ -89,6 +92,24 @@ func relief_of(map: Dictionary, survey := {}):
 	var out = relief.new()
 	var half := half_of(map, survey)
 	return out if out.make(land(map, survey), survey, half if half > 0.0 else w.get("halves", {}).get("3", 1118.0), map) else null
+
+
+## The rivers as they will flow, for `fords`: [{"points", "half"}].
+func waters(map: Dictionary, survey := {}) -> Array:
+	var out := []
+	var rivers: Dictionary = land(map, survey).rivers
+	for n in rivers:
+		var line := points_of("country.rivers", rivers[n]) if rivers[n] is Dictionary else PackedVector2Array()
+		if line.size() > 1:
+			out.append({"points": fords.soft(line) if fords != null else line, "half": clampf(width_of("country.rivers", rivers[n]) * 0.5, 6.0, 13.0)})
+	return out
+
+
+## The fords that lie on a river, as fords.gd finds them. `lonely` gets the names of the others.
+func fords_of(map: Dictionary, survey := {}, lonely := []) -> Array:
+	if fords == null or not is_drawn(map, "fords") or map.country.fords.is_empty():
+		return []
+	return fords.find(map.country.fords, waters(map, survey), lonely)
 
 
 # --- Shapes

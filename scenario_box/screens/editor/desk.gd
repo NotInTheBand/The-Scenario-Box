@@ -16,7 +16,7 @@ signal pointer_at(p: Vector2)
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
-const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads",
+const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.fords", "country.roads",
 	"craters", "changes", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 
@@ -119,8 +119,8 @@ static func is_land(which: String) -> bool:
 
 ## Is this layer of the land drawn by hand? Otherwise it comes from the map's code.
 func is_drawn(which: String) -> bool:
-	if not is_land(which) or which == "country.hills":
-		return true         # no code makes hills
+	if not is_land(which) or which in map_data.ONLY_DRAWN:
+		return true
 	var country = edits.scenario.get("map", {}).get("country")
 	return country is Dictionary and country.get(which.substr(LAND.length())) is Dictionary
 
@@ -554,7 +554,14 @@ func add_with_tool(at: Vector2) -> String:
 		return _add_to_mission(entry_with_tool(PackedVector2Array([at])))
 	if not own(tool.layer):
 		return ""
-	return edits.add(tool.layer, entry_with_tool(PackedVector2Array([at])))
+	var made := entry_with_tool(PackedVector2Array([at]))
+	if tool.layer == "country.fords":
+		var ford: Dictionary = symbols.ford_of(made)
+		if ford.is_empty():
+			tell(say("hint.ford_river"))
+			return ""
+		made["at"] = [snappedf(ford.at.x, 0.1), snappedf(ford.at.y, 0.1)]
+	return edits.add(tool.layer, made)
 
 
 # A group is called after its unit, with a number from the second one on.

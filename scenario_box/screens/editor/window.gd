@@ -13,7 +13,7 @@ const RIGHT := 330.0
 const GROUPS := {
 	"map": [
 		["group.upon", ["works", "buildings", "changes", "craters"]],
-		["group.land", ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]],
+		["group.land", ["country.towns", "country.roads", "country.rivers", "country.fords", "country.woods", "country.plateaus", "country.hills", "country.starts"]],
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
@@ -765,6 +765,7 @@ func _follow_hills() -> void:
 	var now := [also, view.survey.get("code"), view.survey.is_empty(), hidden_hills()]
 	if _things_dirty or now != _hills_of:
 		_hills_of = now
+		symbols.waters = desk.map_data.waters(_table(desk.edits.scenario.get("map")), view.survey)
 		hills.want(_table(desk.edits.scenario.get("map")) if not hidden_hills() else {}, view.survey, also)
 
 var _hills_of := []
@@ -1362,6 +1363,15 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 				middle += Vector2(0, 2)
 	if which == "works":
 		entry["side"] = "?"
+	if which == "country.fords":
+		# A ford is nothing without its river.
+		var real: Array = symbols.waters
+		entry = {"at": [0, 0], "width": 16}
+		symbols.waters = [{"points": PackedVector2Array([Vector2(-24, 0), Vector2(24, 0)]), "half": 4.0}]
+		symbols.draw(on, "country.rivers", {"points": [[-24, 0], [24, 0]], "width": 8}, Transform2D(0.0, middle - Vector2(0, 2)))
+		symbols.draw(on, which, entry, Transform2D(0.0, middle - Vector2(0, 2)))
+		symbols.waters = real
+		return
 	symbols.draw(on, which, entry, Transform2D(0.0, Vector2(s, s), 0.0, middle))
 
 
@@ -1433,7 +1443,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.is_land(which) and which != "country.hills" and not _side_box.visible
+	_land_note.visible = desk.is_land(which) and not which in desk.map_data.ONLY_DRAWN and not _side_box.visible
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
@@ -2128,6 +2138,8 @@ func _fill_hint() -> void:
 		return
 	elif desk.tool.layer == "changes":
 		key = "hint.changes"
+	elif desk.tool.layer == "country.fords":
+		key = "hint.ford"
 	elif desk.tool.layer == "country.hills":
 		key = "hint.hollow" if desk.tool.kind == "hollow" else "hint.hill"
 	elif desk.tool.layer != "":

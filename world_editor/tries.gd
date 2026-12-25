@@ -294,7 +294,7 @@ func _new_land() -> void:
 	w._picker._take()
 	await wait(0.3)
 	var map: Dictionary = main.editor.edits().scenario.map
-	ok("and is in the mission as drawn land", map.country.size() == 7 and w._picker == null)
+	ok("and is in the mission as drawn land", map.country.size() == 8 and w._picker == null)
 	ok("which our own checks like", w.found.all(func(f: Dictionary) -> bool: return f.level != "error"))
 	w.undo()
 	ok("undo takes all of it back", not main.editor.edits().scenario.map.has("country"))

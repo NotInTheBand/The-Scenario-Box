@@ -25,6 +25,7 @@ const RUBBLE := Color("7f7a72")
 var map_data: RefCounted
 var half := 560.0
 var relief                               # format/relief.gd with the hills, or null
+var fords := []                         # as format/fords.gd finds them
 var houses := []                         # of the map, as in the survey
 
 var _tops := []                          # [{"line", "box", "y", "low", "ramps"}, ...], the lowest first
@@ -144,6 +145,9 @@ func _lay(survey: Dictionary) -> void:
 		var wide: float = map_data.width_of("country.rivers", river)
 		s.band(line, wide + 5.0, 0.05, _look.ground.darkened(0.22))
 		s.band(line, wide, 0.12, WATER)
+	for ford in fords:
+		s.band(ford.line, ford.half * 2.0 + 14.0, 0.14, _look.road.lerp(_look.ground, 0.5))
+		s.band(ford.line, ford.half * 2.0, 0.16, WATER.lerp(_look.road, 0.45))
 	for road in land.get("roads", {}).values():
 		s.band(map_data.points_of("country.roads", road), 6.0, 0.2, _look.road)
 	for street in survey.get("streets", []):

@@ -31,12 +31,12 @@ const PARTS := {
 	"world/map_gen_look.gd": ["GATE_M", "GATE_LEN", "GATE_FAR_PAST", "CITY_GATE_M", "CITY_GATE_LEN"],
 }
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "fords", "starts"]
 const MIDDLE := 40.0            # a town this close to the middle of the map is the town in the middle
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "fords": 24, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
 const MOST_WOOD_POINTS := 13500 # of all of them, because the outlines of a scenario share one limit
@@ -74,6 +74,8 @@ func gap(p: Vector2) -> float:
 var theirs: Callable            # path -> the game's script, as in field.gd
 var hills                       # hills.gd, null if there can't be any
 var relief: GDScript            # format/relief.gd
+var ford_maker: GDScript        # format/fords.gd, null if there can't be any
+var fords := []                 # those of the land that was drawn last, for game/fords.gd
 var own := {}                   # the part "map" of the scenario: hills make room for what is built and dug
 var problems := []              # what couldn't be done as drawn: {"id", "text", "at"}
 
@@ -230,8 +232,9 @@ func draw(front, settings, country: Dictionary) -> void:
 		if t.has("gen_axis") and t.has("gen_bearing"):
 			t.gen_bearing = 0.0 if t.gen_axis == 0 else PI * 0.5
 	theirs.call("world/gen_budget.gd").deal(front, front.nature)
-	if has.hills:
-		_hills(front, settings, country.hills, o)
+	fords = _fords(front, country.fords, o) if has.fords else []
+	if has.hills or not fords.is_empty():
+		_hills(front, settings, country.hills if has.hills else {}, o)
 
 
 func _say(id: String, at: Vector2, text: String) -> void:
@@ -690,9 +693,29 @@ static func _blob(part: PackedVector2Array, bins: int) -> Array:
 	return [c, out]
 
 
+## Where the shallow places are, for the rivers as they came out.
+func _fords(front, drawn: Dictionary, o: Vector2) -> Array:
+	if drawn.is_empty():
+		return []
+	if ford_maker == null or hills == null:
+		_say("", Vector2.ZERO, "This version of Defilade can't have fords, so they are left out.")
+		return []
+	var rivers := []
+	for c in front.river_net.courses if front.river_net != null else []:
+		var line := PackedVector2Array()
+		for p in c.pts:
+			line.append(p - o)
+		rivers.append({"points": line, "half": c.hw})
+	var lonely := []
+	var out: Array = ford_maker.find(drawn, rivers, lonely)
+	for n in lonely:
+		_say("country.fords." + n, to_point(drawn[n].at), "There is no river here, so there is no ford.")
+	return out
+
+
 ## Hills come last, because they make room for everything else.
 func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
-	if drawn.is_empty():
+	if drawn.is_empty() and fords.is_empty():
 		return
 	if hills == null or relief == null:
 		_say("", Vector2.ZERO, "This version of Defilade can't have hills with smooth sides, so they are left out.")
@@ -702,13 +725,17 @@ func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
 	problems = told
 	seen.country["hills"] = drawn
 	var shape = relief.new()
-	if not shape.make(seen.country, seen, seen.half, own):
+	if not shape.make(seen.country, seen, seen.half, own) and not drawn.is_empty():
 		_say("", Vector2.ZERO, "Nothing is left of the hills: something that has to lie flat is everywhere they are.")
-		return
+		if fords.is_empty():
+			return
 	var land = hills.with_hills(front.terraces, shape, o)
 	if land == null:
 		_say("", Vector2.ZERO, hills.why)
+		fords = []
 		return
+	land.fords = fords
+	land.shape = ford_maker
 	land.build_raster_over(Vector2.ZERO, maxf(front.extent().x, front.extent().y))
 	front.terraces = land
 
@@ -719,7 +746,7 @@ func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
 func survey(front, settings) -> Dictionary:
 	var gen: GDScript = theirs.call("world/map_gen.gd")
 	var o: Vector2 = front.extent() * 0.5
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "fords": {}, "starts": {}}
 	for i in front.towns():
 		var s = front.sectors[i]
 		var rec: Dictionary = front.nature.town_of(i)

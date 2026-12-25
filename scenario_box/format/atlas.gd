@@ -10,7 +10,7 @@ const MOST_COPIES := 200                 # of maps, and as many of maps with dra
 const FAR := 5000.0
 ## How many entries a list may have. More than twice what the largest map has.
 const MOST := {"streets": 4000, "houses": 4000, "gardens": 8000, "bridges": 200, "problems": 200}
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "fords", "starts"]
 const MOST_IN_LAYER := 1000
 const MOST_POINTS := 400
 const MOST_RAMPS := 24

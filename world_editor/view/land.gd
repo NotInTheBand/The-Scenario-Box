@@ -72,6 +72,7 @@ func build_land() -> void:
 	scenery.map_data = map_data
 	field.add_child(scenery)
 	scenery.relief = now.get("relief")
+	scenery.fords = now.get("fords", [])
 	scenery.build(now.survey, now.guesses)
 	field.arena.half = scenery.half
 	var all := _entries

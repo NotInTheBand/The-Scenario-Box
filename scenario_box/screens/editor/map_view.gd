@@ -12,7 +12,7 @@ const LEAST_ZOOM := 0.12
 const MOST_ZOOM := 12.0
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
-const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads"]
+const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.fords", "country.roads"]
 
 var look: RefCounted
 var symbols: RefCounted

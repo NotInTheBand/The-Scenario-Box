@@ -40,6 +40,8 @@ var asks_later := true          # so that the window can show that it is waiting
 var _waiting := {}              # kind of question -> the newest one
 var _answering := false
 var _no_hills := Callable()
+var _no_fords := Callable()
+var _fords                      # fords.gd, null if there can't be any
 var _drawn := {}                # what is to be drawn while a battle is loaded
 var _was := []                  # what is switched while a drawn map is loaded, as it was before
 var _left_out := []             # what of a drawn map is too much or too far away
@@ -60,8 +62,16 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 	if hills is GDScript and relief is GDScript and missing_hills().is_empty():
 		maker.hills = hills.new()
 		var woods: bool = _lost(hills.WOODS_NEED, {}).is_empty()
-		maker.hills.setup(field.script, field.game if woods else Callable())
+		maker.hills.setup(field.script, field.game, woods)
 		maker.relief = relief
+	var fords = load_part.call("game/fords.gd")
+	var shape = load_part.call("format/fords.gd")
+	if fords is GDScript and shape is GDScript:
+		_no_fords = _lost.bind(fords.NEEDS, fords.PARTS)
+		if missing_fords().is_empty():
+			_fords = fords.new()
+			_fords.setup(field.script, shape)
+			maker.ford_maker = shape
 	return true
 
 
@@ -78,6 +88,11 @@ func missing(to_build := false) -> Array:
 ## The same for hills. Without them the rest of a drawn map is built all the same.
 func missing_hills() -> Array:
 	return _no_hills.call() if _no_hills.is_valid() else []
+
+
+## The same for fords. They also need what hills need, because the land goes down to the water.
+func missing_fords() -> Array:
+	return _no_fords.call() if _no_fords.is_valid() else []
 
 
 func _lost(needs: Dictionary, parts: Dictionary) -> Array:
@@ -376,6 +391,8 @@ func _look() -> void:
 	theirs("core/load_slices.gd").slice_us = _was[0]
 	theirs("modes/campaign_build.gd").slice_us = _was[0]
 	maker.draw(stage.front, gen.active, country)
+	if _fords != null and not _fords.wait_for(field.game().get("arena"), maker.fords):
+		log_line.emit(_fords.why)
 	for p in _left_out + maker.problems:
 		log_line.emit("%s: %s" % [p.get("id", p.at), p.text])
 	# What the game took from its own land has to come from ours.
@@ -408,6 +425,8 @@ func end() -> bool:
 
 
 func _let_go() -> void:
+	if _fords != null:
+		_fords.let_go()
 	if field != null and field.tree.process_frame.is_connected(_look):
 		field.tree.process_frame.disconnect(_look)
 	if not _was.is_empty():

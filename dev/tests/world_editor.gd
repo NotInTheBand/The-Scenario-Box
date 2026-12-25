@@ -3,7 +3,7 @@ extends SceneTree
 # made here, and the answers in the game's place. The window itself is tried by world_editor/tries.gd.
 #   godot --headless --no-header --path . --script dev/tests/world_editor.gd
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "fords", "starts"]
 
 var map_data = load("res://scenario_box/format/map_data.gd").new()
 var checker = load("res://scenario_box/format/map_check.gd").new()

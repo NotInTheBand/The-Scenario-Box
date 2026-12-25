@@ -26,6 +26,7 @@ func _init() -> void:
 	data = load(HOME + "format/map_data.gd").new()
 	data.setup(words)
 	data.relief = load(HOME + "format/relief.gd")
+	data.fords = load(HOME + "format/fords.gd")
 	checker = load(HOME + "format/map_check.gd").new()
 	checker.setup(data)
 	var only := OS.get_cmdline_user_args()

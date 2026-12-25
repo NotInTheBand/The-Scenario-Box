@@ -378,6 +378,13 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		if points.size() > 1:
 			_line(on, points, Color(colour, colour.a * 0.6), false)
 		return
+	if layer == "country.fords":
+		var ford: Dictionary = symbols.ford_of(entry)
+		if not ford.is_empty():
+			for edge in symbols.ford_edges(ford):
+				_line(on, edge, colour, false)
+			_line(on, map_data.fords.way(ford, 8.0), Color(colour, colour.a * 0.6), false)
+			return
 	var step := STEP
 	if layer.begins_with("country."):
 		# A map has a lot of land, so nothing is worked out that can't be seen anyway.
@@ -408,7 +415,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 
 const PLACE := Color(0.96, 0.97, 1.0)
 const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
-	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c")}
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c"), "country.fords": Color("cfe6ee")}
 
 
 # True if all of it lies on one side of the picture, or behind the camera.

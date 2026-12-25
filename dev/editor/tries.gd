@@ -34,6 +34,7 @@ func run(part := "") -> void:
 	await _copies_and_pieces()
 	await _land()
 	await _hills()
+	await _fords()
 	await _layers_and_details()
 	await _undo_everything()
 	await _problems()
@@ -395,6 +396,39 @@ func _land() -> void:
 # --- Left and right ------------------------------------------------------------------------------
 
 ## Raising and cutting the land with the brush, and shaping what is there.
+func _fords() -> void:
+	await layer("country.fords")
+	var had: Vector2 = w.view.centre
+	var river: Array = desk.map_data.waters(edits.scenario.get("map", {}), w.view.survey)
+	ok("the map has a river", not river.is_empty())
+	if river.is_empty():
+		return
+	var line: PackedVector2Array = river[0].points
+	var spot := line[line.size() / 2]
+	await look(spot.x, spot.y, 1.2)
+	await t.push("Ford")
+	var before: int = edits.ids("country.fords").size()
+	var dry := spot + (line[line.size() / 2 + 1] - spot).orthogonal().normalized() * 90.0
+	await t.click(on(dry.x, dry.y))
+	ok("a ford needs its river", edits.ids("country.fords").size() == before)
+	await t.click(on(spot.x + 2, spot.y + 2))
+	var ford: String = edits.ids("country.fords").back() if edits.ids("country.fords").size() > before else ""
+	ok("one click on the water is a ford", ford != "" and desk.map_data.fords_of(edits.scenario.map, w.view.survey).size() == before + 1)
+	ok("the rivers still come from where they came from", not desk.is_drawn("country.rivers") or edits.ids("country.rivers").size() > 0)
+	await escape(1)
+	await t._wait(0.2)
+	await t.shot("15-ford")
+	desk.choose([ford])
+	await t._wait(0.2)
+	await t.shot("15-ford-chosen")
+	await escape(2)
+	desk.choose([ford])
+	await t.key(KEY_DELETE)
+	ok("and it can be deleted", edits.ids("country.fords").size() == before)
+	await escape(2)
+	w.view.go_to(had)
+
+
 func _hills() -> void:
 	await layer("country.hills")
 	var had: Vector2 = w.view.centre

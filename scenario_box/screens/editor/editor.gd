@@ -40,6 +40,7 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 	_map_data = map_data_script.new()
 	_map_data.setup(words_list)
 	_map_data.relief = load_part.call("format/relief.gd")
+	_map_data.fords = load_part.call("format/fords.gd")
 	return true
 
 

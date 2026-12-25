@@ -533,6 +533,7 @@ func _country() -> void:
 	_rivers()
 	_plateaus()
 	_hills()
+	_fords()
 	_starts()
 	_road_net()
 	for p in _survey.get("problems", []):
@@ -654,6 +655,25 @@ func _plateaus() -> void:
 					break
 		for list in [[_water, "rivers", "river", HILL_TO_WATER], [_roads, "roads", "road", HILL_TO_ROAD]]:
 			_along_hill(id, str(names[i]), outline, list[0], list[1], list[2], list[3])
+
+
+# A ford needs its river, and a bridge beside it makes no sense of it.
+func _fords() -> void:
+	if not _d.is_drawn(_map, "fords"):
+		return
+	var lonely := []
+	var found: Array = _d.fords_of(_map, _survey, lonely)
+	for n in lonely:
+		_say("warning", "country.fords." + str(n), "There is no river here, so there won't be a ford. Move it onto the water.")
+	for ford in found:
+		var id := "country.fords." + str(ford.id)
+		for bridge in _survey.get("bridges", []):
+			if bridge is Dictionary and _d.is_point(bridge.get("at")) and _d.fords.share(ford, _d.point(bridge.at)) > 0.0:
+				_say("warning", id, "A bridge stands in this ford. Leave some room between them, or the way down to the water ends at the bridge.")
+				break
+		for other in found:
+			if other.id != ford.id and str(other.id) < str(ford.id) and _d.fords.share(other, ford.at) > 0.0:
+				_say("note", id, "This ford and \"%s\" are the same stretch of the river. One of them is enough." % other.id)
 
 
 # Hills give way by themselves to what has to lie flat, so nothing here is an error. What is left of each is worth knowing.

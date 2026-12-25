@@ -4,6 +4,7 @@ const PAPER := Color("d6d1bd")
 const INK := Color("2a2622")
 const WATER := Color("8fb0bd")
 const BANK := Color("5f8494")
+const SHALLOW := Color("cfe0e0")
 const WOOD := Color("a9b48c")
 const TREE := Color("7d8f62")
 const HIGH := [Color("cbbf9c"), Color("bdab82")]
@@ -18,6 +19,7 @@ const CHOSEN := Color("ff7a1a")
 
 var map_data: RefCounted
 var sides := []
+var waters := []                # the rivers, as map_data.waters gives them, for the fords
 var _trees := {}
 
 
@@ -51,6 +53,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
 		"country.rivers": _river(on, line, maxf(_number(entry.get("width"), 20.0) * s, 2.5), alpha)
+		"country.fords": _ford(on, entry, line[0], put, alpha)
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
 		"country.hills": _hill(on, entry, points, put, alpha)
@@ -93,6 +96,42 @@ func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float)
 		_along(line, 90.0, func(at: Vector2, way: Vector2) -> void:
 			var side := way.orthogonal() * 3.2
 			on.draw_polyline(PackedVector2Array([at - way * 4.0 + side, at + way * 3.0, at - way * 4.0 - side]), Color(BANK, 0.8), 1.3, true))
+
+
+## The ford an entry makes, as format/fords.gd finds it, or {} if there is no river near it.
+func ford_of(entry: Dictionary) -> Dictionary:
+	var found: Array = map_data.fords.find({"it": entry}, waters) if map_data.fords != null else []
+	return found[0] if not found.is_empty() else {}
+
+
+## The two ends of a ford, across the river and up both banks.
+func ford_edges(ford: Dictionary) -> Array:
+	var line: PackedVector2Array = ford.line
+	var a: Vector2 = (line[1] - line[0]).normalized().orthogonal() * (ford.half + 8.0)
+	var b: Vector2 = (line[-1] - line[-2]).normalized().orthogonal() * (ford.half + 8.0)
+	return [PackedVector2Array([line[0] - a, line[0] + a]), PackedVector2Array([line[-1] - b, line[-1] + b])]
+
+
+func _ford(on: CanvasItem, entry: Dictionary, at: Vector2, put: Transform2D, alpha: float) -> void:
+	var ford := ford_of(entry)
+	if ford.is_empty():
+		on.draw_circle(at, 7.0, Color(RED, alpha), false, 2.0, true)
+		on.draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), Color(RED, alpha), 2.0, true)
+		return
+	var s := put.get_scale().x
+	var wide := maxf(ford.half * 2.0 * s, 4.0)
+	var line: PackedVector2Array = put * ford.line
+	var ends := ford_edges(ford)
+	var land := PackedVector2Array([ends[0][0], ends[0][1], ends[1][1], ends[1][0]])
+	on.draw_colored_polygon(put * land, Color(ROAD, 0.7 * alpha))
+	on.draw_polyline(line, Color(SHALLOW, alpha), wide, true)
+	for edge in ends:
+		on.draw_polyline(put * edge, Color(BANK, alpha), 1.4, true)
+	# Dots across, like stepping stones, so that it can't be taken for a bridge.
+	var way: Array = map_data.fords.way(ford, 4.0)
+	var steps := clampi(int(way[0].distance_to(way[1]) * s / 7.0), 2, 12)
+	for i in steps + 1:
+		on.draw_circle(put * way[0].lerp(way[1], float(i) / steps), 1.6, Color(BANK, alpha), true, -1, true)
 
 
 func _joints(on: CanvasItem, line: PackedVector2Array, r: float, colour: Color) -> void:
@@ -547,6 +586,12 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 		for edge in hill_edges(entry, map_data.points_of(layer, entry), 1.0):
 			_dashes(on, put * edge, Color(colour, 0.95), 2.4, 9.0, 6.0)
 		return
+	if layer == "country.fords":
+		var ford := ford_of(entry)
+		if not ford.is_empty():
+			var ends := ford_edges(ford)
+			on.draw_polyline(put * PackedVector2Array([ends[0][0], ends[0][1], ends[1][1], ends[1][0], ends[0][0]]), Color(colour, 0.95), 5.0, true)
+			return
 	if line.is_empty() or (line.size() < 2 and shape in ["line", "area"]):
 		return
 	var s := put.get_scale().x

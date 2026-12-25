@@ -634,6 +634,8 @@ func _draw_next(on: Control) -> void:
 			var entry: Dictionary = desk.entry_with_tool(PackedVector2Array([at]))
 			if not entry.is_empty():
 				var why: String = view.why_not(desk.tool.layer, entry) if view.has_method("why_not") else ""
+				if desk.tool.layer == "country.fords" and symbols.ford_of(entry).is_empty():
+					why = desk.say("hint.ford_river")
 				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost" if why == "" else "bad")
 				if why != "":
 					view.write(on, view.to_screen(at) + Vector2(0, 26), look.again(why))

@@ -360,7 +360,9 @@ func _land() -> void:
 	var town: String = desk.ids("country.towns")[0]
 	var c: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
 	await look(c.x, c.y, 0.8)
+	var tall: float = w.view.size.y
 	await t.drag([on(c.x, c.y), on(c.x + 60, c.y + 40)])
+	ok("the map keeps its size while something is pulled, however long the hint is", w.view.size.y == tall)
 	var moved: bool = desk.is_drawn("country.towns") and desk.map_data.middle_of("country.towns", edits.entry(town)).distance_to(c + Vector2(60, 40)) < 4.0
 	ok("a town of the code can be dragged right away" + ("" if moved else ": %s" % [[town, c, desk.entry(town), desk.chosen, desk.tool, w.hand.doing, w.view.centre, w.view.zoom, w.view.size, t.get_window().size, on(c.x, c.y), w.hand.pointer, desk.locked, edits.undo_text(), w._sheet != null, w._toast_text.text]]), moved)
 	await t._wait(0.9)

@@ -4267,6 +4267,14 @@ func _right_there() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
 	ok("Ctrl+K puts a piece into the hand", desk.work == "map" and not w.hand.placing.is_empty())
+	for one in [["recon", "groups", "recon"], ["mountain", "country.hills", "hill"], ["bunker", "works", "dugout"]]:
+		await escape(2)
+		w.anything.open()
+		await t._wait(0.1)
+		await t.write(one[0])
+		await t.key(KEY_ENTER)
+		await t._wait(0.2)
+		ok("%s is found under another name, %s" % [one[0], desk.tool], desk.tool.layer == one[1] and desk.tool.kind == one[2])
 	await escape(2)
 	w.set_work("mission")
 

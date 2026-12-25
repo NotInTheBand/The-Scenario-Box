@@ -114,7 +114,7 @@ func _to_place() -> Array:
 				for kind in desk.kinds(which):
 					out.append([say("any.place"), desk.kind_name(which, kind), say("layer." + which), func() -> void:
 						_go(which, work)
-						desk.take_tool(which, kind), say("any.also.place")])
+						desk.take_tool(which, kind), say("any.also.place") + " " + desk.other_words(which, kind)])
 	for one in window.all_pieces():
 		out.append([say("any.place"), one.name, say("list.pieces"), func() -> void:
 			_go("works", "map")

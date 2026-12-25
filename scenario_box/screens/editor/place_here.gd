@@ -58,7 +58,7 @@ func _still_there(one: Array) -> bool:
 
 
 func _all_of_side(side: String) -> Array:
-	return [[["person", "", side], say("here.person"), _side(side), "", null, say("any.also.person")]] + desk.kinds("groups").map(func(kind: String) -> Array: return [["groups", kind, side], desk.kind_name("groups", kind), _side(side), "", null, ""])
+	return [[["person", "", side], say("here.person"), _side(side), "", null, say("any.also.person")]] + desk.kinds("groups").map(func(kind: String) -> Array: return [["groups", kind, side], desk.kind_name("groups", kind), _side(side), "", null, desk.other_words("groups", kind)])
 
 
 func _all_for_map() -> Array:
@@ -68,7 +68,7 @@ func _all_for_map() -> Array:
 			if row == "changes":
 				continue        # needs a house under it, and a right click on one has that
 			for kind in desk.kinds(row):
-				out.append([[row, kind, desk.side], desk.kind_name(row, kind), say("layer." + row), say("layer." + row), null, say("any.also.place")])
+				out.append([[row, kind, desk.side], desk.kind_name(row, kind), say("layer." + row), say("layer." + row), null, say("any.also.place") + " " + desk.other_words(row, kind)])
 	for one in window.all_pieces():
 		out.append([["piece", one.file, desk.side], one.name, say("list.pieces"), say("list.pieces"), null, say("any.also.place") + " " + str(one.get("about", ""))])
 	return out

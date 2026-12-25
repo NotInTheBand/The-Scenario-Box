@@ -605,6 +605,11 @@ func kind_name(which: String, kind: String) -> String:
 	return called("kind." + (kind if kind != "" and map_data.kinds(which).has(kind) else which), str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which))))
 
 
+## What else makers may type when they look for this kind in a list.
+func other_words(which: String, kind: String) -> String:
+	return str(look.words.get("map.also.%s%s" % [which.trim_prefix("country."), "." + kind if kind != "" else ""], ""))
+
+
 ## A name out of the list of words, in the maker's language if somebody has translated it.
 func called(key: String, otherwise: String) -> String:
 	return say(key) if look.words.has("map." + key) else otherwise

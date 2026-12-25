@@ -3330,7 +3330,7 @@ func _set_mode(now: String) -> void:
 	view.visible = mode in ["map", "dry"] or flat
 	_above_switch.visible = mode == "walking"
 	_above_switch.set_pressed_no_signal(flat)
-	_look_choice.visible = not is_in_3d()
+	_look_choice.visible = mode in ["map", "dry"]          # from above it is the battlefield itself, and Tab leads back
 	_fit.visible = view.visible
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE

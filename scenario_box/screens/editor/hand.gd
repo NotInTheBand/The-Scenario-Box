@@ -42,13 +42,8 @@ func busy() -> bool:
 
 ## Everything unfinished is dropped. Says whether there was anything.
 func stop() -> bool:
-<<<<<<< HEAD
-	var had := busy()
-	if doing in ["move", "point", "turn", "aim", "size"]:
-=======
 	var had := busy() or measuring
-	if doing in ["move", "point", "turn", "aim"]:
->>>>>>> origin/claude/project-thread-2vkanz
+	if doing in ["move", "point", "turn", "aim", "size"]:
 		desk.edits.cancel()
 	doing = ""
 	draft.clear()

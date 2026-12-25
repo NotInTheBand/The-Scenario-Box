@@ -4,6 +4,8 @@ extends Camera3D
 ## player does.
 
 const LOW := 1.7
+const EYES := [0.35, 1.0, 1.65]  # metres over the ground on foot: lying, kneeling, standing
+const WALK := 6.0                # metres a second on foot, about as fast as men run
 const EDGE := 60.0               # how far past the edge of the map one can go
 const KEYS := {KEY_W: Vector3(0, 0, -1), KEY_UP: Vector3(0, 0, -1), KEY_S: Vector3(0, 0, 1), KEY_DOWN: Vector3(0, 0, 1),
 	KEY_A: Vector3(-1, 0, 0), KEY_LEFT: Vector3(-1, 0, 0), KEY_D: Vector3(1, 0, 0), KEY_RIGHT: Vector3(1, 0, 0),
@@ -17,6 +19,7 @@ const FLAT := 15.0               # so narrow and far away that it looks like the
 var half := 500.0
 var high := 350.0                # metres it can go up
 var ground: Callable             # Vector2 -> height of the ground there
+var floor_: Callable             # the same for somebody on foot, who can be in a trench. Without it the ground counts
 
 var _yaw := 0.0
 var _pitch := deg_to_rad(-40.0)
@@ -28,6 +31,9 @@ var _with_was := Vector3.INF
 var _plain: Environment          # what the game shows everything with, and the same with haze
 var _hazy: Environment
 var _trip := {}                  # on the way between the game's picture and ours: from, to, gone, long, done
+var _like_game := false          # looks through the narrow lens all the time
+var _feet := -1                  # on foot: the place in EYES, else -1
+var _before := {}                # where it was before that
 
 
 func _init() -> void:
@@ -41,6 +47,7 @@ func _init() -> void:
 
 ## Looks at a point on the ground, from this far away. `facing` as in a scenario; NAN keeps the direction, and `lean`, as from `leans`.
 func look(at: Vector2, facing := NAN, away := 55.0, lean := NAN) -> void:
+	_feet = -1
 	if not is_nan(lean):
 		_pitch = deg_to_rad(clampf(lean, TOP, -5.0))
 		_pitch_to = _pitch
@@ -56,6 +63,8 @@ func look(at: Vector2, facing := NAN, away := 55.0, lean := NAN) -> void:
 
 ## The same, but it flies there. The direction stays.
 func go(at: Vector2, away := NAN, at_once := false) -> void:
+	if is_on_foot():
+		take(_before)
 	_with = Callable()
 	_to = _inside(_on_ground(at) - _way(true) * (distance() if is_nan(away) else away))
 	if at_once:
@@ -127,6 +136,7 @@ func _travel(seconds: float) -> void:
 	var now := {"at": from.at.lerp(to.at, k), "wide": from.wide * pow(to.wide / from.wide, k), "yaw": lerp_angle(from.yaw, to.yaw, k),
 		"pitch": lerpf(from.pitch, to.pitch, k), "fov": lerpf(from.fov, to.fov, k)}
 	_trip["now"] = now
+	_like_game = false
 	fov = now.fov
 	var away: float = now.wide * 0.5 / tan(deg_to_rad(now.fov * 0.5))
 	near = clampf(away * 0.01, 0.1, 5.0)
@@ -155,6 +165,7 @@ func keep() -> Dictionary:
 
 
 func take(was: Dictionary) -> void:
+	_feet = -1
 	_stop_trip()
 	_with = Callable()
 	_yaw = was.yaw
@@ -170,13 +181,81 @@ func facing() -> int:
 	return posmod(roundi(-rad_to_deg(_yaw)), 360)
 
 
+## Stands on the ground there and looks ahead, with the eyes of a soldier. Off, it is back where it was.
+func on_foot(on: bool, at := Vector2.ZERO, facing_ := NAN) -> void:
+	if not on:
+		if is_on_foot():
+			take(_before)
+		return
+	like_the_game(false)
+	if not is_on_foot():
+		_before = keep()
+	_stop_trip()
+	_with = Callable()
+	_feet = EYES.size() - 1
+	if not is_nan(facing_):
+		_yaw_to = -deg_to_rad(facing_)
+	_yaw = _yaw_to
+	_pitch = deg_to_rad(-3.0)
+	_pitch_to = _pitch
+	_to = _inside(_on_ground(at))
+	position = _to
+	_turn()
+
+
+func is_on_foot() -> bool:
+	return _feet >= 0
+
+
+## Gets up or down by one: standing, kneeling, lying.
+func stoop(by: int) -> void:
+	_feet = clampi(_feet + by, 0, EYES.size() - 1)
+	_to = _inside(_to)
+
+
 ## Straight down on what is in the middle of the picture. North stays where it was.
 func from_above() -> void:
+	on_foot(false)
 	var at := aim()
-	var away := clampf(distance(), 60.0, high - LOW)
+	var away := clampf(distance(), 60.0, _top() - LOW)
 	_with = Callable()
 	_pitch_to = deg_to_rad(TOP)
 	_to = _inside(_on_ground(at) - _way(true) * away)
+
+
+## Looks as the game itself does: from far away through a narrow lens, so that nothing gets smaller towards the back, at the angle
+## that players have. Off, it looks as before. What is in the middle stays there, just as large.
+func like_the_game(on: bool, yaw := deg_to_rad(45.0), pitch := deg_to_rad(-35.0)) -> void:
+	if on == is_like_the_game():
+		return
+	on_foot(false)
+	var at := aim()
+	var wide := distance() * lens()
+	_stop_trip()
+	_with = Callable()
+	_like_game = on
+	fov = FLAT if on else WIDE
+	far = 4000.0 if on else 1800.0
+	if on:
+		_yaw_to = yaw
+		_pitch_to = clampf(pitch, deg_to_rad(TOP), deg_to_rad(-15.0))
+	_to = _inside(_on_ground(at) - _way(true) * wide / lens())
+	# The lens changes at once, so the distance has to as well, or the picture would jump.
+	position = _inside(_on_ground(at) - _way() * wide / lens())
+
+
+func is_like_the_game() -> bool:
+	return _like_game
+
+
+## How much of the usual width the lens takes in: 1, or about 0.3 when it looks like the game.
+func lens() -> float:
+	return tan(deg_to_rad(FLAT * 0.5)) / tan(deg_to_rad(WIDE * 0.5)) if _like_game else 1.0
+
+
+# Through the narrow lens it has to be higher up to see as much.
+func _top() -> float:
+	return high / lens()
 
 
 ## How far it leans down, in degrees. For `tilt`.
@@ -190,6 +269,7 @@ func is_from_above() -> bool:
 
 ## Leans up or down around what is in the middle of the picture. Degrees.
 func tilt(to: float) -> void:
+	on_foot(false)
 	var at := aim()
 	var away := distance()
 	_with = Callable()
@@ -218,7 +298,7 @@ func aim() -> Vector2:
 
 ## How far away that point is.
 func distance() -> float:
-	return clampf(position.distance_to(_on_ground(aim())), 8.0, high * 2.0)
+	return clampf(position.distance_to(_on_ground(aim())), 8.0, _top() * 2.0)
 
 
 ## The keys that are held now, every frame: they fly, and with Alt the arrows go around what is in the middle.
@@ -253,7 +333,10 @@ func fly(seconds: float, keys: Array, fast: bool) -> void:
 		_stop_trip()                 # whoever moves already has seen enough of the way
 	if way != Vector3.ZERO:
 		# The higher, the faster: from far up, a map is crossed in seconds.
-		var speed := clampf(_above(position) * 0.9, 8.0, 160.0) * (3.0 if fast else 1.0)
+		var speed := clampf(_above(position) * 0.9 * lens(), 8.0, 160.0) * (3.0 if fast else 1.0)
+		if is_on_foot():
+			way.y = 0.0
+			speed = WALK * (3.0 if fast else 1.0)
 		_with = Callable() if Vector2(way.x, way.z) != Vector2.ZERO else _with
 		_to = _inside(_to + way.normalized().rotated(Vector3.UP, _yaw) * speed * seconds)
 	if _with.is_valid():
@@ -282,6 +365,8 @@ func turn(moved: Vector2) -> void:
 
 ## Goes around what is in the middle of the picture, instead of turning the head.
 func around(moved: Vector2) -> void:
+	if is_on_foot():
+		return turn(moved)
 	_stop_trip()
 	var at := _on_ground(aim())
 	var away := position.distance_to(at)
@@ -296,7 +381,11 @@ func around(moved: Vector2) -> void:
 
 ## Towards a point, or away from it.
 func nearer(to: Vector3, by: float) -> void:
-	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0) * -by)
+	if is_on_foot():
+		if by < 0.0:
+			on_foot(false)
+		return
+	_to = _inside(_to.lerp(to, 0.18 * by) if by > 0.0 else _to + (_to - to).normalized() * clampf(_to.distance_to(to) * 0.22, 3.0, 60.0 / lens()) * -by)
 
 
 ## The hand pulls the ground: what was under the mouse at `from` comes to `to`. Both on the screen.
@@ -308,7 +397,7 @@ func pull(from: Vector2, to: Vector2) -> void:
 		return
 	_with = Callable()
 	# Near the horizon a finger's breadth is half a map.
-	var by: Vector3 = (a - b).limit_length(maxf(distance(), 20.0) * 0.5)
+	var by: Vector3 = (a - b).limit_length(maxf(distance() * lens(), 20.0) * 0.5)
 	_to = _inside(_to + by)
 	position = _inside(position + by)
 
@@ -353,10 +442,13 @@ func _air() -> void:
 
 
 func _inside(p: Vector3) -> Vector3:
-	var most := half + EDGE
+	var most := half + EDGE / lens()
 	p.x = clampf(p.x, -most, most)
 	p.z = clampf(p.z, -most, most)
-	p.y = clampf(p.y, _height(Vector2(p.x, p.z)) + LOW, high)
+	var low := _height(Vector2(p.x, p.z))
+	if is_on_foot() and floor_.is_valid():
+		low = floor_.call(Vector2(p.x, p.z))
+	p.y = low + EYES[_feet] if is_on_foot() else clampf(p.y, low + LOW, _top())
 	return p
 
 

@@ -56,6 +56,7 @@ const VALUES := {
 	"world/building_frame.gd": {"State": ["FALLEN"]},
 }
 
+const MOST_PARTS := 60              # in which one building falls
 const MOST_AGAIN := 40              # houses of the map taken back at once. For more, building the map anew is quicker
 const LATER := "This shows only after the map is built again."
 
@@ -1165,8 +1166,12 @@ func _ruin_now(i: int, damage: int, seed_: int) -> void:
 					block.damage.fall_now(section, left[section])
 			return
 	if g.arena.frames[i] != null:
-		g.arena.frames[i].state = field.value("world/building_frame.gd", "State", "FALLEN")
-		g._collapse_building(i, null)
+		# The game lets a church fall one part at a time.
+		for part in MOST_PARTS:
+			if g.arena.buildings[i].fallen:
+				break
+			g.arena.frames[i].state = field.value("world/building_frame.gd", "State", "FALLEN")
+			g._collapse_building(i, null)
 
 
 ## How many floors each section of a block keeps, so that about `damage` percent of all is gone. The same

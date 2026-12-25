@@ -672,7 +672,7 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	for i in arena.box_indices_in(r):
 		if _is_in_way(arena.boxes[i], r):
 			arena.remove_box(i)
-	var children: Array = arena.get_children()
+	var before := _all_in(arena)
 	b.boxes = [arena.boxes.size(), 0]
 	b.index = arena.buildings.size()
 	var slots: int = arena.upper_slots.size()
@@ -690,15 +690,27 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 		return _refuse(b, "The game couldn't put up this building.")
 	b.boxes[1] = arena.boxes.size()
 	b.slots = arena.upper_slots.slice(slots)
-	b.nodes = arena.get_children().filter(func(n): return not n in children)
+	b.nodes = _new_in(arena, before)
 	b.keep = r
 	arena._recull_planting_within(r.grow(1.0))
 	b.lift = _take_building
 	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
 	b.boxes[1] = arena.boxes.size()          # with the rubble
-	b.nodes = arena.get_children().filter(func(n): return not n in children)
+	b.nodes = _new_in(arena, before)
 	b.house = arena.buildings[b.index]
 	b.fell = b.house.fallen
+
+
+# A map has about 20,000 nodes. Looking each of them up in a list took two seconds for every house (real game, December 2026).
+static func _all_in(arena: Node) -> Dictionary:
+	var out := {}
+	for n in arena.get_children():
+		out[n] = true
+	return out
+
+
+static func _new_in(arena: Node, before: Dictionary) -> Array:
+	return arena.get_children().filter(func(n: Node) -> bool: return not before.has(n))
 
 
 # The game knows its houses by their number, so the place in its list stays, as for one that has fallen.

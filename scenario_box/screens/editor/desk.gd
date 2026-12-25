@@ -30,6 +30,7 @@ var pieces: RefCounted
 var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
+var detour: RefCounted           # edit/detour.gd: roads around a lake
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false}
@@ -76,6 +77,7 @@ var words_of: Callable
 var zoom_of: Callable
 var measured := Callable()          # the hand has put the ruler away
 var _things := []
+var _places_in_things := {}      # id -> its place in `_things`, once it is asked for
 var _things_known := false
 
 
@@ -196,6 +198,7 @@ func ids(which: String) -> Array:
 func things() -> Array:
 	if not _things_known and edits != null:
 		_things = []
+		_places_in_things = {}
 		for which in ORDER:
 			if hidden.has(which):
 				continue
@@ -206,6 +209,19 @@ func things() -> Array:
 		_things.append_array(mission.things(mission.ON_MAP.filter(func(row: String) -> bool: return not hidden.has(row))))
 		_things_known = true
 	return _things
+
+
+# Only with the same things as before, no new ones and none gone.
+func _put_anew(ids: Array) -> bool:
+	if _places_in_things.is_empty():
+		for i in _things.size():
+			_places_in_things[_things[i][0]] = i
+	for id in ids:
+		var found: Variant = entry(id)
+		if not _places_in_things.has(id) or not found is Dictionary or map_data.points_of(layer_of(id), found).is_empty():
+			return false
+		_things[_places_in_things[id]] = [id, layer_of(id), found]
+	return true
 
 
 ## The chosen houses of the map, for the ring around them. They aren't among `things`, because the land shows them already.
@@ -224,9 +240,16 @@ func land() -> Array:
 	return out
 
 
-## Call this after every change, before anything is drawn.
-func forget() -> void:
-	_things_known = false
+## Things that nothing else on the map depends on, so while they are pulled only they have to be looked at and drawn anew.
+const ALONE := ["works", "buildings", "props", "craters"]
+
+static func are_alone(ids: Array) -> bool:
+	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ALONE and str(id).contains("."))
+
+
+## Call this after every change, before anything is drawn. `ids` is what has changed, or nothing if that isn't known.
+func forget(ids := []) -> void:
+	_things_known = _things_known and are_alone(ids) and _put_anew(ids)
 	_ground_known = false
 	_planned = []
 	_planned_roads = []
@@ -557,6 +580,7 @@ func take_tool(which: String, kind: String) -> void:
 	if tool.layer == which and tool.kind == kind:
 		return
 	tool = {"layer": which, "kind": kind}
+	_like = {}
 	if which != "":
 		if hidden.has(which):
 			show_layer(which, true)
@@ -564,6 +588,46 @@ func take_tool(which: String, kind: String) -> void:
 			layer = which
 			layer_changed.emit()
 		choose([])
+	tool_changed.emit()
+
+
+var _like := {}       # what the next ones take over from the thing that "Another like this" was asked for
+
+
+## Takes the tool that makes this thing, with its size, floors, side and the like, so that a click puts down one more.
+func more_like(id: String) -> void:
+	var found: Variant = entry(id)
+	var which := row_of(id)
+	if not found is Dictionary or not which in ["groups", "areas"] and is_mission(which):
+		return
+	if houses.is_one(id):
+		found = houses.as_own(found)
+	var kind := str(found.get("kind", ""))
+	var like := {}
+	if which == "groups":
+		var units: Array = found.units if found.get("units") is Array else []
+		if units.is_empty() or not mission.all_units().has(units[0]):
+			return
+		kind = units[0]
+		like["units"] = units
+		for f in ["side", "seat", "facing"]:
+			if found.has(f):
+				like[f] = found[f]
+	else:
+		if not kind in kinds(which):
+			return
+		var fields: Dictionary = map_data.fields_of("places" if which == "areas" else which, found)
+		for f in fields:
+			# Every house has a look of its own, and lists have places in them.
+			if found.has(f) and not f in ["seed", "locked"] and not found[f] is Array and not found[f] is Dictionary:
+				like[f] = found[f]
+	take_tool("", "")
+	if like.has("side"):
+		side = str(like.side)
+	many["way"] = "one"
+	rows["way"] = "one"
+	take_tool(which, kind)
+	_like = like.duplicate(true)
 	tool_changed.emit()
 
 
@@ -651,12 +715,18 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 			var seat: String = mission.first_seat(side)
 			if seat != "":
 				group["seat"] = seat
+			if _like.get("side") == side:
+				group.merge(_like.duplicate(true), true)
 			return group
-		"areas": return map_data.fresh("places", "", line[0])
+		"areas":
+			var area: Dictionary = map_data.fresh("places", "", line[0])
+			area.merge(_like, true)
+			return area
 		"routes": return {"path": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}
 	var made: Dictionary = map_data.fresh(tool.layer, tool.kind, line[0])
 	if made.is_empty():
 		return {}
+	made.merge(_like, true)
 	var points := []
 	for p in line:
 		points.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
@@ -867,6 +937,34 @@ func roll_hills() -> void:
 		_rolled[id] = entry(id).duplicate(true)
 	edits.finish()
 	tell(say("hint.rolled", {"count": _rolled.size()}))
+
+
+## The roads that run into this lake, and how they would lead around it: road -> points.
+func roads_around(id: String) -> Dictionary:
+	var lake: Variant = entry(id)
+	if is_locked("country.roads") or not lake is Dictionary:
+		return {}
+	var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
+	var land: Dictionary = map_data.land(map, survey)
+	var free := {}
+	for n in land.roads:
+		if not is_locked("country.roads." + str(n)):
+			free[n] = land.roads[n]
+	return detour.around(lake, free, map_data.half_of(map, survey), land.lakes.values().filter(func(other: Variant) -> bool: return other != lake))
+
+
+func lead_around(id: String) -> void:
+	edits.begin(say("do.lead_around"))
+	if own("country.roads"):
+		var ways := roads_around(id)
+		for n in ways:
+			var road := "country.roads." + str(n)
+			if ways[n].size() < 2:
+				edits.remove([road])
+			else:
+				edits.change(road, {"points": Array(ways[n]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+		tell(say("hint.led_around", {"count": ways.size()}))
+	edits.finish()
 
 
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.
@@ -1125,6 +1223,23 @@ func resize(id: String, was: Dictionary, side_: int, p: Vector2, free := false) 
 	edits.change(id, change)
 
 
+## Whether a building can have more than one number of floors.
+func can_grow(id: String) -> bool:
+	if layer_of(id) != "buildings" or not entry(id) is Dictionary:
+		return false
+	var floors: Dictionary = map_data.fields_of("buildings", entry(id)).get("floors", {})
+	return float(floors.get("most", 1)) > float(floors.get("least", 1))
+
+
+## So many floors more than it had (`was`), as far as its kind goes.
+func grow(id: String, was: Dictionary, by: int) -> void:
+	var floors: Dictionary = map_data.fields_of("buildings", was).get("floors", {})
+	var had := int(map_data._number(was.get("floors"), floors.get("usual", 1)))
+	var now := clampi(had + by, int(floors.get("least", 1)), int(floors.get("most", 1)))
+	if now != int(map_data._number(entry(id).get("floors"), floors.get("usual", 1))):
+		edits.change(id, {"floors": now})
+
+
 ## Which of [along the front, depth] this side changes.
 func _part_of_size(building: Dictionary, side_: int) -> int:
 	return int((side_ < 2) == (roundi(map_data.facing_of(building) / 90.0) % 2 != 0))
@@ -1136,6 +1251,10 @@ func size_in_words(id: String, side_ := 1) -> String:
 	var fields: Dictionary = map_data.fields_of(layer_of(id), found)
 	if found.has("radius"):
 		return _with_limit("%s m" % map_data._neat(found.radius), [[found.radius, fields.get("radius", {})]])
+	if side_ == 4:
+		var floors: Dictionary = fields.get("floors", {})
+		var now: float = map_data._number(found.get("floors"), floors.get("usual", 1))
+		return _with_limit("%s: %d" % [floors.get("text", "Floors"), int(now)], [[now, floors]])
 	var size: Vector2 = map_data.size_of(found)
 	var limits := []
 	if found.has("sections"):

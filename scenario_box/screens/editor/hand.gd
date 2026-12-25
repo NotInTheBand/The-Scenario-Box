@@ -12,6 +12,8 @@ var view: Control
 var look: RefCounted
 var symbols: RefCounted
 
+const ROOF := 4                  # beside the four sides: pulled up or down, a building gets more or fewer floors (3D view)
+
 ## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "wide", "high", "size", "aim", "free" (drawing by hand), "press"
 var doing := ""
 var draft := PackedVector2Array()        # the line or outline being drawn
@@ -345,7 +347,10 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			desk.shape_hill(desk.chosen[0], "height", _was_high + (_from.y - event.position.y) / A_METRE)
 		"size":
 			if _from.distance_to(event.position) > HAND_HELD:
-				desk.resize(desk.chosen[0], _was, _side, view.to_map(event.position), event.alt_pressed)
+				if _side == ROOF:
+					desk.grow(desk.chosen[0], _was, roundi((_from.y - event.position.y) / view.floor_on_screen(_was)))
+				else:
+					desk.resize(desk.chosen[0], _was, _side, view.to_map(event.position), event.alt_pressed)
 		"aim":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:
 				desk.aim(_new, view.to_map(event.position), event.alt_pressed)
@@ -652,7 +657,10 @@ func _edges() -> Array:
 		if not edge[1].is_finite():                  # a damaged file can hold any number
 			return []
 		out.append([edge[0], view.to_screen(edge[1])])
-	if out.size() == 4 and (out[0][1].distance_to(out[1][1]) < 34.0 or out[2][1].distance_to(out[3][1]) < 34.0):
+	var roof: Vector2 = view.roof_of(desk.entry(desk.chosen[0])) if view.has_method("roof_of") and desk.can_grow(desk.chosen[0]) else Vector2.INF
+	if roof.is_finite():
+		out.append([ROOF, roof])
+	if out.size() >= 4 and (out[0][1].distance_to(out[1][1]) < 34.0 or out[2][1].distance_to(out[3][1]) < 34.0):
 		return []
 	return out
 
@@ -774,6 +782,9 @@ func _draw_handles(on: Control) -> void:
 		if doing == "wide":
 			view.write(on, hill.wide + Vector2(0, -16), "%d m" % roundi(float(e.get("width", 0))), 14)
 	for edge in _edges():
+		if edge[0] == ROOF:                          # this one goes up and down
+			on.draw_line(edge[1] - Vector2(0, 13), edge[1] + Vector2(0, 13), DARK, 5.0, true)
+			on.draw_line(edge[1] - Vector2(0, 12), edge[1] + Vector2(0, 12), Color.WHITE, 2.4, true)
 		on.draw_circle(edge[1], 4.6, Color.WHITE, true, -1, true)
 		on.draw_arc(edge[1], 4.6, 0, TAU, 18, DARK, 1.4, true)
 	if doing == "size":

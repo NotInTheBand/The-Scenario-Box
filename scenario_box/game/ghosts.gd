@@ -24,11 +24,13 @@ func setup(field_) -> void:
 	name = "ScenarioGhosts"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF         # or they would be drawn where they were first
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for x in [[_good, Color(0.4, 0.85, 0.55, 0.5)], [_bad, Color(1.0, 0.42, 0.35, 0.5)]]:
+	# Plain and rather dark: with a bright edge and a shine a tank on snow was only a white spot (real game, December 2026).
+	# Only the nearest surface is drawn, or the parts behind each other add up.
+	for x in [[_good, Color(0.22, 0.6, 0.34, 0.6)], [_bad, Color(0.85, 0.24, 0.18, 0.6)]]:
 		x[0].albedo_color = x[1]
-		x[0].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		x[0].rim_enabled = true
-		x[0].metallic_specular = 0.1
+		x[0].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		x[0].specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		x[0].roughness = 1.0
 	_has_hulls = field.missing(HULL_NEEDS, {}, []).is_empty() and _sizes() is Array
 	if field.missing(MEN_NEEDS, {}, []).is_empty():
 		var made = field.script("ui/stance_ghosts.gd").new()

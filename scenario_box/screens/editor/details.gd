@@ -151,6 +151,8 @@ func _one(id: String) -> void:
 		_all.add_child(name)
 	if from_code:
 		_all.add_child(look.paragraph(desk.say(("one.map_yard" if entry.get("yard") == true else "one.map_house") if desk.houses.is_one(id) else "one.from_code"), 5, 13, look.FAINT))
+	if layer == "country.roads" and _meets_town(entry):
+		_all.add_child(look.paragraph(desk.say("one.road_in_town"), 4, 13, look.FAINT))
 	if layer == "changes" and entry.get("gone") == true:
 		_all.add_child(look.paragraph(desk.say("one.gone"), 4, 13, look.FAINT))
 		if free:
@@ -162,6 +164,9 @@ func _one(id: String) -> void:
 		_all.add_child(look.gap(2))
 		_fields([id])
 		_place(id, layer, entry)
+		if layer == "country.lakes" and not desk.roads_around(id).is_empty():
+			_all.add_child(look.gap(2))
+			_all.add_child(parts.button(desk.say("one.lead_around"), desk.lead_around.bind(id), "", desk.say("one.lead_around_tip")))
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	if not from_code:
@@ -417,3 +422,16 @@ func _buttons(free: bool) -> void:
 			row.add_child(parts.button(desk.say("menu.mirror"), desk.mirror, "", "M"))
 		row.add_child(parts.button("", desk.remove, "trash", desk.say("menu.remove")))
 	_all.add_child(row)
+
+
+func _meets_town(road: Dictionary) -> bool:
+	var line: PackedVector2Array = desk.map_data.points_of("country.roads", road)
+	for id in desk.ids("country.towns"):
+		var town = desk.entry(id)
+		if town is Dictionary:
+			var middle: Vector2 = desk.map_data.middle_of("country.towns", town)
+			var reach: float = desk.map_data.width_of("country.towns", town) * 0.5
+			for i in range(1, line.size()):
+				if Geometry2D.get_closest_point_to_segment(middle, line[i - 1], line[i]).distance_to(middle) < reach:
+					return true
+	return false

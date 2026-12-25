@@ -253,7 +253,12 @@ func _choose_and_move() -> void:
 	ok("a frame chooses what lies in it", desk.chosen.size() == 4 and not "works.trench_2" in desk.chosen)
 	var before: Array = points("works.trench_1").duplicate(true)
 	var steps: int = edits._done.size()
-	await t.drag([on(-70, -5), on(-40, 25)])
+	await t.press(on(-70, -5), true)
+	await t.move_to(on(-60, 5), MOUSE_BUTTON_MASK_LEFT)
+	await t.move_to(on(-40, 25), MOUSE_BUTTON_MASK_LEFT)
+	ok("only what is pulled is drawn anew", w.view.held.has("works.trench_1") and w.view.held.size() == 4)
+	ok("and the map knows where it is", desk.things().filter(func(thing: Array) -> bool: return thing[0] == "works.trench_1")[0][2].points[0] == points("works.trench_1")[0] and points("works.trench_1") != before)
+	await t.press(on(-40, 25), false)
 	ok("dragging moves all of them alike", points("works.trench_1")[0] == [before[0][0] + 30, before[0][1] + 30] and edits.entry("works.gun_nest_1").at == [-30, 40])
 	ok("as one step", edits._done.size() == steps + 1)
 	await t.shot("6-several")
@@ -975,6 +980,22 @@ func _lakes() -> void:
 	ok("a pull there makes it wider", edits.entry(lake).width > 130)
 	await t.key(KEY_Z, true)
 	ok("and one undo gives that back", edits.entry(lake).width == 110)
+	# A road right through it, and the button that leads it around.
+	var locked: bool = desk.is_locked("country.roads")
+	desk.own("country.roads")
+	var road: String = edits.add("country.roads", {"points": [[free.x - 160, free.y + 5], [free.x + 160, free.y + 5]]})
+	desk.choose([lake])
+	await t._wait(0.2)
+	await t.shot("16-lake-road")
+	ok("a road in the water is noticed", not locked and desk.roads_around(lake).has(road.get_slice(".", 2)))
+	await t.push(desk.say("one.lead_around"))
+	ok("the button leads it along the shore", edits.entry(road).points.size() > 2 and desk.roads_around(lake).is_empty())
+	await t._wait(0.2)
+	await t.shot("16-lake-road-around")
+	await t.key(KEY_Z, true)
+	ok("and one undo puts it back", edits.entry(road).points.size() == 2)
+	edits.remove([road])
+	desk.choose([lake])
 	await t.key(KEY_DELETE)
 	desk.choose([marsh])
 	await t.key(KEY_DELETE)
@@ -6160,7 +6181,8 @@ func _at_random(seconds := 60.0) -> void:
 	await escape(3)
 	edits.finish()
 	var before := JSON.stringify(edits.scenario, "", true)
-	var had: int = edits._done.size()
+	edits._done.clear()             # or Ctrl+Z on the way would take back what was there before
+	var had := 0
 	var last := []
 	var until := Time.get_ticks_msec() + seconds * 1000.0
 	while Time.get_ticks_msec() < until and t.catcher.errors.is_empty():

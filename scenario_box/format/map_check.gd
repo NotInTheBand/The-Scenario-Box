@@ -96,6 +96,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_places()
 	_ruins()
 	_groups()
+	_routes()
 	_country()
 	_same_map()
 	if [_houses, _roads, _water, _pools, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
@@ -795,6 +796,21 @@ func _groups() -> void:
 				_say("warning", "groups." + str(n), why, "groups." + str(n), at)
 
 
+# A corner in deep water is one that nobody on foot or on wheels ever reaches.
+func _routes() -> void:
+	if not _s.get("places") is Dictionary:
+		return
+	for n in _s.places:
+		var path: Variant = _s.places[n].get("path") if _s.places[n] is Dictionary else null
+		if not path is Array:
+			continue
+		for i in mini(path.size(), 200):
+			var why := _in_water(_d.point(path[i]), []) if _d.is_point(path[i]) else ""
+			if why != "":
+				_say("warning", "places." + str(n), "Point %d of this route lies%s Only helicopters get there." % [i + 1, why.trim_prefix("This group stands")], "places." + str(n), path[i])
+				break
+
+
 # Why these units can't stand here, or "". What flies can be anywhere.
 func _in_water(p: Vector2, units: Variant) -> String:
 	var kinds: Array = units.filter(func(u: Variant) -> bool: return u is String).map(func(u: String) -> String: return u.get_slice(":", 0)) if units is Array else []
@@ -983,7 +999,7 @@ func _lakes() -> void:
 					wet = [close[1].x, close[1].y]
 					break
 		if wet != null:
-			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, or draw the roads around it." % what, "", wet)
+			_say("warning", id, "A road runs into this %s, and no bridge leads over it. Move it off the road, or lead the roads around it." % what, "", wet)
 		for list in [["towns", "town", TOWN_TO_WATER], ["starts", "starting place", START_TO_WATER], ["plateaus", "plateau", HILL_TO_WATER]]:
 			for m in _all_of(list[0]):
 				var other: Dictionary = _land[list[0]][m]

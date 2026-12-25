@@ -69,6 +69,7 @@ var centre := Vector2.ZERO
 
 ## The ground lies somewhere else on this control now: by how much, in pixels.
 var slipped: Callable
+var gone_along := Vector2.ZERO   # how far `centre` moved because panels came and went, not because the maker went elsewhere
 var _lay := Rect2()              # where this control was on the screen
 var _window := Vector2.ZERO
 var _land: Control
@@ -80,6 +81,8 @@ var _upon: Control
 var _mission: Control
 var _words: Control              # every name, so that none lies on another
 var _over: Control
+var _held: Control              # what is being pulled, so that the rest of `_upon` can stay as it is
+var held := {}                  # id -> true. `_upon` leaves these out
 var _ways := []                 # what the arrows say: [line, words, colour, chosen]
 var _spots := {}                # id -> which of its spots a name took, so that it doesn't jump while things move
 var _taken := {}                # Vector2i -> [Rect2, ...]: where words and signs are already
@@ -101,6 +104,7 @@ func _ready() -> void:
 		if draw_light.is_valid():
 			draw_light.call(_light))
 	_upon = _layer(_draw_things.bind(false))
+	_held = _layer(_draw_held)
 	_mission = _layer(_draw_things.bind(true))
 	_words = _layer(_draw_words)
 	_over = _layer(func() -> void:
@@ -117,7 +121,9 @@ func _keep_ground() -> void:
 	var now := get_global_rect()
 	if window == _window and _lay.has_area() and now.has_area():
 		var far := get_global_transform().get_scale().x
-		centre += (now.get_center() - _lay.get_center()) / (zoom * far)
+		var by := (now.get_center() - _lay.get_center()) / (zoom * far)
+		centre += by
+		gone_along += by
 		if slipped.is_valid():
 			slipped.call((_lay.position - now.position) / far)
 	_window = window
@@ -206,13 +212,26 @@ func whole() -> Rect2:
 	return Rect2(-h, -h, h * 2.0, h * 2.0)
 
 
+## Only these have moved. The first time everything is drawn without them, and then only they are.
+func refresh_held(ids: Array) -> void:
+	if held.size() == ids.size() and held.has_all(ids) and not _due and _drawn_at.get("zoom", 0.0) == zoom:
+		_held.queue_redraw()
+		_over.queue_redraw()
+		return
+	var now := {}
+	for id in ids:
+		now[id] = true
+	refresh(now)
+
+
 ## Something changed: draw it all anew with the next picture.
-func refresh() -> void:
+func refresh(pulled := {}) -> void:
+	held = pulled
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
 	_spots = {}
 	_draw_fans_anew()
-	for sheet in [_land, _high, _light, _upon, _mission, _words, _over]:
+	for sheet in [_land, _high, _light, _upon, _held, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -289,12 +308,13 @@ func _shift() -> void:
 	var by: Vector2 = (_drawn_at.get("centre", centre) - centre) * zoom
 	# What is only about to be drawn will be drawn for the new middle already.
 	if _due or _drawn_at.get("zoom", 0.0) != zoom or absf(by.x) > SPARE or absf(by.y) > SPARE:
-		refresh()
+		refresh(held)
 		return
 	_land.position = by
 	_high.position = by
 	refresh_light()
 	_upon.position = by
+	_held.position = by
 	_mission.position = by
 	_words.position = by
 	_over.queue_redraw()
@@ -476,8 +496,19 @@ func _draw_things(mission: bool) -> void:
 	var to := put()
 	var view := seen(SPARE)
 	for thing in things.call() if things.is_valid() else []:
-		if not thing[1] in LAND and (thing[1] in MISSION) == mission and _is_seen(thing, view):
+		if not thing[1] in LAND and (thing[1] in MISSION) == mission and not held.has(thing[0]) and _is_seen(thing, view):
 			_draw_one(sheet, thing, to)
+
+
+func _draw_held() -> void:
+	if held.is_empty():
+		return
+	_tell_season()
+	_held.modulate.a = _strength(false)
+	var to := put()
+	for thing in things.call() if things.is_valid() else []:
+		if held.has(thing[0]):
+			_draw_one(_held, thing, to)
 
 
 func _draw_hills() -> void:

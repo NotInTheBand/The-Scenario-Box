@@ -30,6 +30,8 @@ var take: Callable
 var built_as: Callable
 var houses: Callable             # the houses of the map itself, as in a survey
 var working_on: Callable         # the layer in the hand's reach. Of other land only names are written, because the ground shows it
+var land_of: Callable            # a layer of the land -> its things, also while it is hidden
+var _towns := []
 var over_of: Callable            # a spot on the control -> the id there, or "" also while something is in hand
 var over := ""
 ## The drawn land, as in `things`, whatever is in hand. Null while the ground shows it anyway.
@@ -406,7 +408,7 @@ func inside(frame: Rect2) -> Array:
 
 ## One thing as it would lie there. `look_` as in symbols.draw, and "bad" if it doesn't fit there, "over" under the pointer.
 func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", by := Vector2.ZERO) -> void:
-	var alpha := 0.6 if look_ == "ghost" else 0.8 if look_ == "over" else 1.0
+	var alpha := 0.6 if look_ == "ghost" else 0.25 if look_ == "hint" else 0.8 if look_ == "over" else 1.0
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
 	if points.is_empty():
 		return
@@ -530,6 +532,7 @@ func _draw_all() -> void:
 	if draw_arrows.is_valid() and marks:
 		draw_arrows.call(self)
 	var groups := []
+	_towns = land_of.call("country.towns") if marks and land_of.is_valid() and working_on.is_valid() and working_on.call() == "country.roads" else []
 	var names := _ways               # [what goes first, how far, its middle, the words], and for arrows [..., size, colour]
 	for thing in things.call():
 		if thing[1] != "groups":
@@ -547,6 +550,8 @@ func _draw_all() -> void:
 					names.append([0, _far_to(middle), to_screen(middle) + Vector2(0, 16), look.again(state.why), 13, BAD.darkened(0.45)])
 			elif marks and thing[1].begins_with("country.") and working_on.is_valid() and working_on.call() != thing[1] and thing[0] != over and not chosen.has(thing[0]):
 				pass
+			elif marks and thing[1] == "country.roads" and thing[0] != over and not chosen.has(thing[0]):
+				_draw_road(thing[2])
 			elif marks or thing[0] == over or chosen.has(thing[0]):
 				draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
 			else:
@@ -574,6 +579,34 @@ func _draw_all() -> void:
 	ids.reverse()
 	for id in ids:
 		_signs[id] = signs[id]
+
+
+# A road leads to the middle of a town, but on the ground it turns into the town's own streets. So in there its line is only a hint.
+func _draw_road(entry: Dictionary) -> void:
+	var line: PackedVector2Array = map_data.points_of("country.roads", entry)
+	var outside := [line]
+	for thing in _towns:
+		if not thing[2] is Dictionary:
+			continue
+		var reach: float = map_data.width_of("country.towns", thing[2]) * 0.5
+		var middle: Vector2 = map_data.middle_of("country.towns", thing[2])
+		if reach <= 0.0 or not map_data.bounds_of("country.roads", entry).grow(reach).has_point(middle):
+			continue
+		var ring := PackedVector2Array()
+		for i in RING:
+			ring.append(middle + Vector2.from_angle(TAU * i / RING) * reach)
+		var left := []
+		for part in outside:
+			left.append_array(Geometry2D.clip_polyline_with_polygon(part, ring))
+			for inner in Geometry2D.intersect_polyline_with_polygon(part, ring):
+				draw_thing(self, "country.roads", _with_points(entry, inner), "hint")
+		outside = left
+	for part in outside:
+		draw_thing(self, "country.roads", _with_points(entry, part))
+
+
+func _with_points(entry: Dictionary, line: PackedVector2Array) -> Dictionary:
+	return entry.merged({"points": Array(line).map(func(p: Vector2) -> Array: return [p.x, p.y])}, true)
 
 
 func _draw_over() -> void:

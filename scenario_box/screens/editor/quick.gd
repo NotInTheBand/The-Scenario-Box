@@ -374,13 +374,13 @@ func _as_long_as(never: Dictionary, text: String) -> Dictionary:
 	return {"do": "story", "unless_failed": true, "optional": true, "text": text, "never": never}
 
 
-# When one of this group is lost, {} if nobody can tell how many they are.
+# When one of this group is lost, {} if there is only one or nobody can tell how many they are.
 func _lost_one(id: String) -> Dictionary:
 	var e: Dictionary = mission.entry(id)
 	var units: Array = e.units if e.get("units") is Array else []
 	var vehicles: int = units.filter(mission.is_vehicle).size()
-	if vehicles > 0:
-		return {"vehicles": mission.name_of(id), "at_most": vehicles - 1}
+	if vehicles > 0:      # a single one is what "keep alive" asks about
+		return {"vehicles": mission.name_of(id), "at_most": vehicles - 1} if vehicles > 1 else {}
 	var men := 0
 	for unit in units:
 		men += mission.men_in(unit)

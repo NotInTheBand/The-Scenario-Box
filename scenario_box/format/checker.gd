@@ -88,6 +88,7 @@ func setup(reader, load_part: Callable) -> void:
 	_maps = load_part.call("format/map_check.gd").new()
 	_map_data = load_part.call("format/map_data.gd").new()
 	_map_data.setup(w)
+	_map_data.relief = load_part.call("format/relief.gd")
 	_maps.setup(_map_data)
 	_script = load_part.call("format/script.gd").new()
 	_script.setup(w)

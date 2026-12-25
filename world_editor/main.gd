@@ -68,6 +68,8 @@ func start() -> bool:
 	stand_in.map_data = editor.map_data()
 	stand_in.atlas = _part("format/atlas.gd").new()
 	stand_in.atlas.setup(editor.map_data(), folder.path_join("maps"))
+	editor.photos = _part("format/photos.gd").new()
+	editor.photos.atlas = stand_in.atlas
 	stand_in.own_land = preload("res://own_land.gd").new()
 	stand_in.own_land.checker = _part("format/map_check.gd").new()
 	stand_in.own_land.checker.setup(editor.map_data())
@@ -183,7 +185,7 @@ func _changed(ids: Array) -> void:
 func _process(seconds: float) -> void:
 	if not walk.is_open():
 		return set_process(false)
-	land.show_names(editor.window.desk.work == "map")
+	land.show_names(editor.window.desk.work == "map" and not editor.window.flat)
 	_rest -= seconds
 	if _rest > 0.0:
 		return
@@ -197,7 +199,8 @@ func _process(seconds: float) -> void:
 
 func _look_at_map() -> Dictionary:
 	var survey: Dictionary = stand_in.survey_of(editor.edits().scenario.map)
-	return {"survey": survey, "guesses": _guesses(survey)}
+	return {"survey": survey, "guesses": _guesses(survey),
+		"relief": editor.map_data().relief_of(editor.edits().scenario.map, survey)}
 
 
 # Pale houses for towns that only the game can fill: rows along the streets that a town could have.

@@ -16,6 +16,8 @@ class Part:
 	var needs := {}
 	func missing(_all := false) -> Array: return field.missing(needs)
 	func missing_for_looking() -> Array: return []
+	func missing_hills() -> Array: return []
+	func missing_fords() -> Array: return []
 	func missing_things() -> Array: return []
 
 class Field:
@@ -138,6 +140,11 @@ func test_the_notes_stay_small() -> void:
 	check(lines.all(func(l): return l.length() < d.LONGEST + 40), "no line is long")
 	check("doing: still noted" in lines.back(), "what is going on is noted all the same")
 	check(d.report([]).length() < 90 * 450, "the report can be pasted")
+
+
+func test_no_tags_in_the_log() -> void:
+	var line: String = diary().for_log("\"[img]x[/img]\" from\r\nanother player")
+	check(line == "\"(img)x(/img)\" from  another player", "a stranger's title is only text there: " + line)
 
 
 func test_what_others_put_there() -> void:

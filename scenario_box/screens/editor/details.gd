@@ -20,15 +20,34 @@ func _ready() -> void:
 
 
 func fill() -> void:
+	# Whoever is writing goes on. News, such as the look of the map or what the check found, waits until they are done.
+	if desk.edits != null and desk.chosen == _filled_for and desk.work == _filled_as and _is_written_in():
+		return
 	# A new thing gets its name first. The panel is made anew a moment later, and must not take the cursor away then.
 	var before: LineEdit = mission_details.name_field if is_instance_valid(mission_details.name_field) else null
 	var naming: bool = desk.work == "mission" and desk.chosen == _filled_for and before != null and before.is_inside_tree() and before.has_focus() and before.text == str(before.get_meta("was", ""))
 	_filled_for = desk.chosen.duplicate()
+	_filled_as = desk.work
 	_fill_now()
 	if naming:
 		focus_name()
 
 var _filled_for := []
+var _filled_as := ""
+
+
+# Whether something is written in a field here that hasn't been taken over yet.
+func _is_written_in() -> bool:
+	var field: Control = _all.get_viewport().gui_get_focus_owner() if _all.is_inside_tree() else null
+	if not field is LineEdit or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
+		return false
+	if not field.focus_exited.is_connected(_written):
+		field.focus_exited.connect(_written, CONNECT_ONE_SHOT)
+	return true
+
+
+func _written() -> void:
+	fill.call_deferred()
 
 
 func _fill_now() -> void:
@@ -84,16 +103,22 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.starts"]:
+	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
 		if desk.is_drawn(which):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
+	if window.mode == "map" and code != "" and (not drawn.is_empty() or ["buildings", "changes", "props", "craters"].any(func(which: String) -> bool: return not desk.ids(which).is_empty())):
+		var before: Button = parts.button(desk.say("info.before"), Callable())
+		before.tooltip_text = desk.say("info.before_tip")
+		before.button_down.connect(window.show_before.bind(true))
+		before.button_up.connect(window.show_before.bind(false))
+		_all.add_child(before)
 	_all.add_child(look.gap(6))
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 10):
+	for i in range(1, 14):
 		key_line(desk.say("info.key_%d" % i))
 
 
@@ -252,7 +277,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:

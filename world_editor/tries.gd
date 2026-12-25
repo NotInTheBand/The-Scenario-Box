@@ -235,6 +235,45 @@ func _view() -> void:
 	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
 	edits.undo()
 	await wait(1.0)
+	var top: String = edits.add("country.hills", {"kind": "hill", "points": [[-140, 300], [-60, 330]], "width": 160, "height": 14, "top": 10})
+	ok("a hill stands there at once", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) > 10.0))
+	var met: Vector3 = land.ground_on_ray(Vector3(-100, 120, 415), Vector3(0, -120, -100).normalized())
+	ok("and the mouse meets its slope", absf(met.y - land.ground_at(Vector2(met.x, met.z))) < 0.6 and met.y > 5.0)
+	w.desk.choose([top])
+	eye.look(Vector2(-100, 300), 20, 170.0)
+	await wait(0.8)
+	await picture("8-raised")
+	var arrows: Dictionary = w.hand._hill_handles()
+	var up: Vector2 = w.field_view.get_global_transform() * arrows.high
+	await pull(up, up - Vector2(0, 30))
+	ok("pulled up by its arrow, it is higher", edits.entry(top).height == 24)
+	ok("and the ground follows", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) > 18.0))
+	await wait(0.5)
+	await picture("8-raised-more")
+	edits.undo()
+	w.desk.choose([])
+	edits.undo()
+	# The same brush as on the flat map.
+	w.desk.take_tool("country.hills", "hill")
+	var was_high: float = w.desk.brush_value("height")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.ctrl_pressed = true
+	wheel.position = main.get_viewport().get_visible_rect().size * 0.5
+	wheel.global_position = wheel.position
+	Input.parse_input_event(wheel)
+	await wait(0.2)
+	ok("Ctrl and the wheel make the brush higher in 3D", w.desk.brush_value("height") > was_high)
+	await pull(wheel.position, wheel.position + Vector2(60, 40))
+	var drawn: Array = edits.ids("country.hills")
+	ok("and a pull raises a ridge", drawn.size() == 1)
+	ok("which stands there at once", await until(func() -> bool: return land.ground_at(w.desk.map_data.middle_of("country.hills", edits.entry(drawn[0]))) > 5.0))
+	await picture("8-brushed")
+	w.desk.take_tool("", "")
+	edits.undo()
+	ok("undo makes it flat again", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) == 0.0))
+	await wait(0.5)
 	var people: int = land._people.get_instance_id()
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))
@@ -251,6 +290,7 @@ func _view() -> void:
 	ok("and is moved by it", edits.entry("groups.patrol").at != was and w.desk.chosen == ["groups.patrol"])
 	await picture("9-by-hand")
 	edits.undo()
+	await _from_above(edits, eye)
 	w.set_work("map")
 	await _works_by_hand(eye)
 	main.editor.said.emit({"m": "back"})
@@ -261,6 +301,52 @@ func _view() -> void:
 	await until(func() -> bool: return w.is_saved())
 	var at: String = main.home.folder.path_join("mine/commander_riker/scenarios")
 	ok("saving puts it into the game's list", DirAccess.dir_exists_absolute(at) and not DirAccess.get_files_at(at).is_empty())
+
+
+## The flat map over the same land, and back.
+func _from_above(edits: RefCounted, eye: Camera3D) -> void:
+	var group: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	var tilt: int = eye.leans()
+	await tab()
+	await wait(0.4)
+	ok("Tab leads to the map over the battlefield", w.flat and w.view.visible and not w.field_view.visible and eye.projection == Camera3D.PROJECTION_ORTHOGONAL)
+	ok("at the same place", w.view.centre.distance_to(group) < 6.0)
+	# What the map says has to be what the camera sees there.
+	for p in [group, group + Vector2(-60, 25), group + Vector2(50, -30)]:
+		var on: Vector2 = w.view.get_global_transform_with_canvas() * w.view.to_screen(p)
+		ok("the ground lies where the map says", eye.unproject_position(Vector3(p.x, 0.0, p.y)).distance_to(on) < 1.0)
+	await picture("9-above")
+	var at: Vector2 = w.view.get_global_transform() * w.view.to_screen(group)
+	await pull(at, at + Vector2(80, 30))
+	ok("a group is pulled there", w.desk.map_data.point(edits.entry("groups.patrol").at).distance_to(group + Vector2(80, 30) / w.view.zoom) < 6.0 and w.desk.chosen == ["groups.patrol"])
+	edits.undo()
+	w.set_work("map")
+	w.desk.take_layer("country.roads")
+	w.view.fit(w.view.whole(), 0.0)
+	await wait(0.4)
+	await picture("9-above-whole")
+	var trench: String = edits.add("works", {"kind": "trench", "points": [[-300, 80], [-260, 90]]})
+	ok("what is built shows there, too", await until(func() -> bool: return main.land._parts.has(trench)))
+	edits.undo()
+	w.view.zoom = 4.0
+	w.view.go_to(group + Vector2(30, 0))
+	w.set_work("mission")
+	await tab()
+	await wait(0.4)
+	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(group + Vector2(30, 0)) < 6.0)
+	ok("with the camera leaning as before", absi(eye.leans() - tilt) < 3)
+	await tab()
+	await wait(0.2)
+
+
+func tab() -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_TAB
+		event.physical_keycode = KEY_TAB
+		event.pressed = down
+		Input.parse_input_event(event)
+		await wait(0.05)
 
 
 # What stands on the land, with the same hand: a house is pulled by its wall, and a trench drawn.
@@ -299,7 +385,7 @@ func _new_land() -> void:
 	w._picker._take()
 	await wait(0.3)
 	var map: Dictionary = main.editor.edits().scenario.map
-	ok("and is in the mission as drawn land", map.country.size() == 6 and w._picker == null)
+	ok("and is in the mission as drawn land", map.country.size() == 7 and w._picker == null)
 	ok("which our own checks like", w.found.all(func(f: Dictionary) -> bool: return f.level != "error"))
 	w.undo()
 	ok("undo takes all of it back", not main.editor.edits().scenario.map.has("country"))

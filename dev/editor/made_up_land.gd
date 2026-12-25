@@ -15,7 +15,7 @@ func survey(map: Dictionary) -> Dictionary:
 	if drawn is Dictionary:
 		for layer in drawn:
 			land[layer] = drawn[layer].duplicate(true)
-	var out := {"code": code, "game": "made up", "half": _half, "country": land, "streets": [], "houses": [], "bridges": [], "problems": []}
+	var out := {"code": code, "game": "made up", "half": _half, "country": land, "streets": [], "houses": [], "bridges": [], "grounds": [], "relief": _relief(_dice.randf() * 9.0), "problems": []}
 	for name in land.towns:
 		_dice.seed = hash(code + str(name))
 		if _is_sound(land.towns[name]):
@@ -24,6 +24,14 @@ func survey(map: Dictionary) -> Dictionary:
 		for river in land.rivers.values():
 			_bridges(_points(road), _points(river), out.bridges)
 	return out
+
+
+static func _relief(turn: float) -> String:
+	var heights := PackedByteArray()
+	for i in 96 * 96:
+		var p := Vector2(i % 96, i / 96) / 15.0
+		heights.append(int(128.0 + 60.0 * sin(p.x + turn) * cos(p.y * 0.8) + 50.0 * sin(p.x * 0.5 - p.y * 0.7 + turn)))
+	return Marshalls.raw_to_base64(heights)
 
 
 # The tries send damaged files here, too.
@@ -38,7 +46,7 @@ static func _points(line: Variant) -> Array:
 
 
 func _country() -> Dictionary:
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
 	var turn := _dice.randf() * TAU
 	var river := []
 	for i in 15:

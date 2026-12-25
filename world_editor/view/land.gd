@@ -73,6 +73,7 @@ func build_land() -> void:
 	scenery = Scenery.new()
 	scenery.map_data = map_data
 	field.add_child(scenery)
+	scenery.relief = now.get("relief")
 	scenery.build(now.survey, now.guesses)
 	field.arena.half = scenery.half
 	var all := _entries
@@ -121,6 +122,17 @@ func _take_houses(all: Variant) -> void:
 		if e is Dictionary and e.get("gone") is bool and e.gone and map_data.is_point(e.get("at")):
 			spots.append(map_data.point(e.at))
 	scenery.without(spots)
+
+
+## As in game/land.gd: which things aren't what this map says any more, or are missing.
+func unlike(map: Dictionary) -> Array:
+	var now := {}
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				now[layer + "." + str(n)] = map[layer][n]
+	return _entries.keys().filter(func(id: String) -> bool: return not now.get(id) is Dictionary) \
+			+ now.keys().filter(func(id: String) -> bool: return now[id] is Dictionary and _entries.get(id) != now[id])
 
 
 ## As in game/land.gd. Here building anew costs nothing.

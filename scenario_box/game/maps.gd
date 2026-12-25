@@ -39,6 +39,7 @@ var asks_later := true          # so that the window can show that it is waiting
 
 var _waiting := {}              # kind of question -> the newest one
 var _answering := false
+var _no_hills := Callable()
 var _drawn := {}                # what is to be drawn while a battle is loaded
 var _was := []                  # what is switched while a drawn map is loaded, as it was before
 var _left_out := []             # what of a drawn map is too much or too far away
@@ -52,6 +53,15 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 	map_data = map_data_
 	maker = script.new()
 	maker.setup(field.script)
+	var hills = load_part.call("game/hills.gd")
+	var relief = load_part.call("format/relief.gd")
+	if hills is GDScript and relief is GDScript:
+		_no_hills = _lost.bind(hills.NEEDS, hills.PARTS)
+	if hills is GDScript and relief is GDScript and missing_hills().is_empty():
+		maker.hills = hills.new()
+		var woods: bool = _lost(hills.WOODS_NEED, {}).is_empty()
+		maker.hills.setup(field.script, field.game if woods else Callable())
+		maker.relief = relief
 	return true
 
 
@@ -62,10 +72,19 @@ func _ready() -> void:
 ## What is needed and the game doesn't have, to show a map or to build a drawn one. A battle on a map from
 ## a code does without all of this.
 func missing(to_build := false) -> Array:
-	var out: Array = field.missing(maker.NEEDS, {}, []) + (field.missing(NEEDS, {}, []) if to_build else [])
-	for path in maker.PARTS:
+	return _lost(maker.NEEDS, maker.PARTS) + (field.missing(NEEDS, {}, []) if to_build else [])
+
+
+## The same for hills. Without them the rest of a drawn map is built all the same.
+func missing_hills() -> Array:
+	return _no_hills.call() if _no_hills.is_valid() else []
+
+
+func _lost(needs: Dictionary, parts: Dictionary) -> Array:
+	var out: Array = field.missing(needs, {}, [])
+	for path in parts:
 		var s: GDScript = theirs(path)
-		for n in maker.PARTS[path] if s != null else []:
+		for n in parts[path] if s != null else []:
 			if not s.get_script_constant_map().has(n):
 				out.append(path + ": " + n)
 	return out
@@ -190,6 +209,7 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 		if not _can_draw(s):
 			return _no("Nothing can be drawn on this kind of map: it is one big city.")
 		country = in_order(country, sides, Callable(), _reach(s))
+		maker.own = map
 	else:
 		country = {}
 	return _survey_of(gen.played(s), country)
@@ -202,7 +222,9 @@ func survey_now() -> Dictionary:
 	if not missing(true).is_empty() or stage.front == null or gen.active == null:
 		return {}
 	maker.problems = []
-	return maker.survey(stage.front, gen.active)
+	var out: Dictionary = maker.survey(stage.front, gen.active)
+	out["code"] = gen.active.code()      # it begins with the season, which decides the colours
+	return out
 
 
 ## Maps that are one city are made in another way, which leaves no room for ours.
@@ -319,6 +341,7 @@ func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
 	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
+	maker.own = map
 	if not ready:
 		get_ready()
 	field.tree.process_frame.connect(_look)
@@ -365,9 +388,23 @@ func _look() -> void:
 
 
 ## After the map is loaded, or when it can't be. True if the drawn land is what was built.
+## Other hills on the map that stands, see `remake` in hills.gd. `survey` is what the land looks like.
+func shape(map: Dictionary, survey: Dictionary) -> String:
+	var arena = field.game().get("arena") if field.game() != null else null
+	if not is_instance_valid(arena):
+		return ""
+	if maker == null or maker.hills == null:
+		return "This version of Defilade can't have hills with smooth sides, so they are left out."
+	return "" if await maker.hills.remake(arena, map_data.relief_of(map, survey)) else maker.hills.why
+
+
 func end() -> bool:
 	var good := _drawn.is_empty()
 	_drawn = {}
+	if good and maker != null and maker.hills != null and field.game() != null:
+		var arena = field.game().get("arena")
+		if is_instance_valid(arena):
+			maker.hills.raise(arena)
 	_let_go()
 	return good
 

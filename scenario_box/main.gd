@@ -25,6 +25,7 @@ var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
 var manager: RefCounted    # the line to our mod manager, which may not be there
+var photos: RefCounted     # and pictures of them from above
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
 var media: RefCounted      # sounds and pictures of the scenarios, looked through and ready
@@ -75,6 +76,8 @@ func _mod_init(the_api) -> void:
 	battle.pack_of = _pack_of
 	battle.said_so_far = screens.said_so_far
 	walk.may_start = _why_no_walk
+	walk.wants_picture = func(map: Dictionary) -> bool: return not photos.has(map)
+	walk.pictured.connect(_keep_picture)
 	walk.log_line.connect(_note)
 	add_child(screens)
 	add_child(battle)
@@ -101,12 +104,12 @@ func _exit_tree() -> void:
 
 
 func _note(text: String) -> void:
-	api.log_info(text)
+	api.log_info(diary.for_log(text))
 	diary.note(text)
 
 
 func _note_error(text: String) -> void:
-	api.log_error(text)
+	api.log_error(diary.for_log(text))
 	diary.note("ERROR " + text)
 
 
@@ -124,6 +127,7 @@ func _mod_unload() -> void:
 	online.let_go()
 	battle.let_go()
 	walk.let_go()
+	photos.finish()
 	battle.maps.end()      # a map may have been on its way
 	editor.close()
 	screens.end_scenario()
@@ -138,11 +142,12 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/reader.gd", "format/checker.gd", "format/check_job.gd", "format/script.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/relief.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd", "format/media.gd", "format/language.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
 			return false
 	screens = _part("screens/screens.gd").new()
+	screens.land = _land_below
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
@@ -159,6 +164,8 @@ func _load_parts() -> bool:
 	diary = _part("care/diary.gd").new()
 	health = _part("care/health.gd").new()
 	atlas = _part("format/atlas.gd").new()
+	photos = _part("format/photos.gd").new()
+	photos.atlas = atlas
 	media = _part("format/media.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
@@ -181,6 +188,25 @@ func _load_parts() -> bool:
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
 		and editor.setup(_part, _editor_look(), words_list) \
 		and online.setup(_part, battle, words_list, store, _reader_for, _packs_with, str(api.load_json("mod.json", {}).get("version", "?")))
+
+
+# The land below the sketch of a scenario: what its maker drew, and what the game made if this PC has a copy of the map.
+func _land_below() -> Control:
+	var parts := {}
+	for file in ["little_map", "map_view", "symbols", "hills"]:
+		parts[file] = _part("screens/editor/%s.gd" % file)
+		if parts[file] == null:
+			return null              # the sketch does without
+	_open_atlas()
+	var made: Control = parts.little_map.new()
+	made.look = screens.look
+	made.map_data = editor.map_data()
+	made.view_script = parts.map_view
+	made.hills_script = parts.hills
+	made.symbols = parts.symbols.new()
+	made.symbols.map_data = made.map_data
+	made.find = atlas.find
+	return made
 
 
 func _editor_look() -> RefCounted:
@@ -800,6 +826,9 @@ func _open_editor() -> void:
 		return screens.tell_page({"text": screens.look.say("editor.broken")})
 	screens.close_page()
 	screens.look.share(editor.look)
+	editor.map_look = settings.value("map_look")
+	_open_atlas()
+	editor.photos = photos
 	_was_online = _online()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
@@ -809,6 +838,8 @@ func _edit_said(message: Dictionary) -> void:
 	match message.m:
 		"settings", "roll", "survey":
 			battle.maps.hear(message)
+		"map_look":
+			settings.put("map_look", message.to)
 		"play":
 			_play_from_editor(message)
 		"walk":
@@ -820,10 +851,19 @@ func _edit_said(message: Dictionary) -> void:
 
 # The World Editor opens the same map without the game (docs/world-editor.md). A copy that can't be written costs nothing here.
 func _keep_copy(map: Dictionary, survey: Dictionary) -> void:
+	_open_atlas()
+	atlas.keep(map, survey)
+
+
+func _open_atlas() -> void:
 	if atlas.map_data == null:
 		atlas.setup(editor.map_data())
 		atlas.sign(str(api.load_json("mod.json", {}).get("version", "")), battle.maps.version())
-	atlas.keep(map, survey)
+
+
+func _keep_picture(map: Dictionary, picture: Image) -> void:
+	photos.keep(map, picture)
+	editor.hear({"m": "pictured"})
 
 
 # The maker tries what they have open, saved or not. The editor waits behind the battle, so that everything in it is as they

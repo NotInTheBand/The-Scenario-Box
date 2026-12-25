@@ -930,7 +930,7 @@ func _question() -> Dictionary:
 	if _can_send() and taker.state in ["offered", "checking", "no", "refused", "lost"] and not taker.parcel.is_empty() or taker.state == "refused":
 		var p: Dictionary = taker.parcel
 		var q := {"state": taker.state, "why": taker.why, "title": p.get("title", ""), "version": p.get("version", ""), "host": _people.get(lobby.host(), {}).get("name", ""),
-			"data": 0, "media": 0, "have": "", "needs": _missing_mods(p.get("needs", []))}
+			"data": 0, "media": 0, "have": "", "needs": _missing_mods(p.get("needs", [])), "print": p.get("print", "")}
 		if not p.is_empty():
 			q.data = parcels.bytes_of(p, false)
 			q.media = parcels.bytes_of(p, true)

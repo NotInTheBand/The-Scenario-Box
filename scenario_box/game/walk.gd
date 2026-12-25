@@ -5,6 +5,7 @@ extends Node
 ## Messages from and to the window: docs/walk-view.md. Nobody fights here: the battle never begins.
 
 signal told(message: Dictionary)      # to the window
+signal pictured(map: Dictionary, picture: Image)     # the battlefield from above, before the maker's works were built
 signal log_line(text: String)
 
 enum Is { IDLE, LOADING, OPEN, LEAVING }
@@ -20,6 +21,7 @@ var is_ := Is.IDLE
 var land                         # land.gd
 var edits                        # edit/edits.gd, shared with the window
 var map_data                     # format/map_data.gd
+var wants_picture := Callable()  # gets the map, says whether one is needed
 var may_start := Callable()      # gives a sentence if now is no time for this, or ""
 
 var _field
@@ -36,11 +38,15 @@ var _teams := {}
 var _stage: Control              # the editor's view_3d.gd
 var _press_at: InputEventMouseButton     # the right button, until it is clear whether it was a click
 var _middle_at := Vector2.INF
+var _above                       # above.gd: the camera as a map, while the maker is on the flat map over the battlefield
+var _photo                       # photo.gd
 var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _pause := 0.0                # until then
 var _carried := {}               # ids of buildings that were only moved: shown there already, built once the hand rests
 var _rest := 0.0
+var _hills_wait := false         # hills have changed. They are the one part of the land that a standing map can follow
+var _survey := {}                # what the land of this map looks like, from the window
 var _building := false
 
 var _on_foot := false             # what the window was told last
@@ -59,13 +65,17 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	if _field.has_method("hull_number"):
 		_troops_script = load_part.call("game/troops.gd")
 		_ghosts_script = load_part.call("game/ghosts.gd")
+	var above_script = load_part.call("game/above.gd")
+	var photo_script = load_part.call("game/photo.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var houses_script = load_part.call("game/houses.gd")
 	var props_script = load_part.call("game/props.gd")
-	if not (_eye_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript and props_script is GDScript):
+	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript and props_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
+	_above = above_script.new()
+	_photo = photo_script.new()
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new(), props_script.new())
@@ -110,20 +120,23 @@ func hear(message: Dictionary) -> void:
 		"back":
 			if is_ == Is.OPEN:
 				_leave()
+		"flat":
+			if is_ == Is.OPEN and _stage != null:
+				_show_flat(message)
 		"go":
-			if is_ == Is.OPEN and map_data.is_point(message.get("at")):
+			if is_ == Is.OPEN and not _above.is_on() and map_data.is_point(message.get("at")):
 				if message.get("as_high", false) == true:
 					_eye.go(map_data.point(message.at))
 				else:
 					_eye.look(map_data.point(message.at))
 		"lens":
-			if is_ == Is.OPEN:
+			if is_ == Is.OPEN and not _above.is_on():
 				if _theirs.x < deg_to_rad(-15.0):
 					_eye.like_the_game(message.get("game") == true, _theirs.y, _theirs.x)
 				else:
 					_eye.like_the_game(message.get("game") == true)
 		"foot":
-			if is_ == Is.OPEN:
+			if is_ == Is.OPEN and not _above.is_on():
 				var at: Vector2 = map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim()
 				if message.get("into") == true and land.has_method("into_trench"):
 					at = land.into_trench(at)
@@ -132,6 +145,26 @@ func hear(message: Dictionary) -> void:
 		"show":
 			if message.get("ids") is Array:
 				_changed(message.ids)
+
+
+# Between the real view and the map over the battlefield. `at` and `tall` (metres from top to bottom) say what was on the map.
+func _show_flat(message: Dictionary) -> void:
+	var on: bool = message.get("on", false) == true and is_instance_valid(_stage.flat)
+	if on == _above.is_on():
+		return
+	_let_go_of_camera()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if on:
+		_above.begin(_field, _eye)
+	else:
+		_above.end()
+		var tall := float(message.get("tall", 40.0))
+		_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim(), NAN,
+			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0 / _eye.lens()))
+	if _troops != null:
+		_troops.visible = true
+	if land.has_method("follow_anew"):
+		land.follow_anew()
 
 
 # --- Start and end -----------------------------------------------------------------------------
@@ -143,6 +176,8 @@ func start(message: Dictionary) -> void:
 	if why != "":
 		return _problem(why)
 	is_ = Is.LOADING
+	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
+	_hills_wait = false
 	_run += 1
 	var run := _run
 	var scenario: Dictionary = edits.scenario
@@ -160,6 +195,15 @@ func start(message: Dictionary) -> void:
 		return
 	told.emit({"m": "loading", "part": "works", "share": 0.8})
 	_aside.begin(_field)
+	if wants_picture.is_valid() and wants_picture.call(scenario.map):
+		var of: Dictionary = scenario.map.duplicate(true)
+		var picture: Image = await _photo.take(_field)
+		if run != _run:
+			return
+		if not _field.is_open():
+			return _gone()
+		if picture != null:
+			pictured.emit(of, picture)
 	_teams = _teams_of.call(_sides(scenario))
 	_wait.clear()
 	_building = true
@@ -242,6 +286,7 @@ func _leave() -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_let_go_of_camera()
+	_above.end()
 	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance() * _eye.lens()), "tilt": _eye.leans()}
 	_put_back()
 	_field.leave()
@@ -309,6 +354,7 @@ func _put_back() -> void:
 			x.queue_free()
 	_eye = null
 	_troops = null
+	_above.end()
 	_aside.end()
 	land.see_as_before()
 	if land.get("surface") != null:
@@ -334,6 +380,17 @@ func _problem(text: String) -> void:
 func _process(seconds: float) -> void:
 	if not _field.is_open():
 		return _gone()
+	if _above.is_on():
+		var now: Dictionary = _above.keep(_stage.flat)
+		land.follow(now.at, clampf(now.tall, 20.0, 120.0))
+		land.see_from(_above.for_trees(now), 1.0, 90.0)
+		_aside.keep(seconds)
+		if _troops != null:
+			_troops.visible = now.tall <= _above.MEN_UP_TO
+			if _troops.visible:
+				_troops.show_groups(edits.scenario, seconds)
+		_build_when_still(seconds)
+		return
 	if not _types():
 		_eye.hold_keys(seconds)
 	if _eye.is_on_foot() != _on_foot:
@@ -347,6 +404,10 @@ func _process(seconds: float) -> void:
 	_aside.keep(seconds)
 	if _troops != null:
 		_troops.show_groups(edits.scenario, seconds, _stage.in_hand if _is_stage() and _stage.get("in_hand") is Array else [])
+	_build_when_still(seconds)
+
+
+func _build_when_still(seconds: float) -> void:
 	if _building:
 		return
 	_pause -= seconds
@@ -354,7 +415,7 @@ func _process(seconds: float) -> void:
 	if not _carried.is_empty() and _rest <= 0.0 and not edits.is_under_way():
 		_wait.merge(_carried)
 		_carried.clear()
-	if not _wait.is_empty() and _pause <= 0.0:
+	if (_hills_wait or not _wait.is_empty()) and _pause <= 0.0:
 		_build()
 
 
@@ -368,8 +429,12 @@ func _changed(ids: Array) -> void:
 		return
 	if ids.any(func(id): return str(id) == "map" or str(id).begins_with("map.")):
 		# The file was changed outside, and nobody can tell what in it.
-		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {})
+		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}) + ["country.hills"]
 	for id in ids:
+		if id.begins_with("country.hills") and _survey.has("country") and _maps.has_method("shape"):
+			if _wait.is_empty() and not _hills_wait:
+				_pause = maxf(_pause, PAUSES[0])
+			_hills_wait = true
 		if map_data.split(id) == [] or not id.get_slice(".", 0) in land.LAYERS:
 			continue
 		_carried.erase(id)
@@ -388,6 +453,15 @@ func _changed(ids: Array) -> void:
 func _build() -> void:
 	_building = true
 	var run := _run
+	var began := Time.get_ticks_msec()
+	if _hills_wait:
+		_hills_wait = false
+		var wrong: String = await _maps.shape(edits.scenario.map, _survey)
+		if run != _run:
+			_building = false
+			return
+		if wrong != "":
+			_problem(wrong)
 	var todo := {}
 	for id in _wait:
 		if not _can_wait(id):
@@ -396,9 +470,9 @@ func _build() -> void:
 		_wait.erase(id)
 	if todo.is_empty():
 		_building = false
+		_pause = clampf((Time.get_ticks_msec() - began) * 0.001 * BREATH, PAUSES[0], PAUSES[1])
 		return
 	_teams = _teams_of.call(_sides(edits.scenario))
-	var began := Time.get_ticks_msec()
 	var all: Array = await land.change(todo, _teams)
 	_building = false
 	_pause = clampf((Time.get_ticks_msec() - began) * 0.001 * BREATH, PAUSES[0], PAUSES[1])
@@ -422,6 +496,8 @@ func _types() -> bool:
 # --- Mouse and keys ----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _above.is_on():
+		return                       # the map over the battlefield has the mouse and the keys
 	if event is InputEventMouseMotion:
 		if not _look.is_empty():
 			_look.far += event.relative.length()
@@ -454,6 +530,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _button(event: InputEventMouseButton) -> void:
 	match event.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if (event.shift_pressed or event.ctrl_pressed) and _is_stage() and _stage.input(event):
+				return              # it changes the brush in the hand
 			if event.pressed:
 				var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.project_ray_normal(_mouse))
 				if hit == Vector3.INF:

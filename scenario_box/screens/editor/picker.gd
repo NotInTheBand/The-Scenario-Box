@@ -254,7 +254,7 @@ func _fill_strip() -> void:
 		view.symbols = symbols
 		view.map_data = desk.map_data
 		view.plain = true
-		view.survey = {}
+		view.survey = {"code": seen[i].code}
 		view.half = float(seen[i].survey.get("half", 0.0))
 		view.things = _land_of.bind(i)
 		view.mouse_filter = MOUSE_FILTER_IGNORE

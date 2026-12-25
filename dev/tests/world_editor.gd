@@ -3,7 +3,7 @@ extends SceneTree
 # made here, and the answers in the game's place. The window itself is tried by world_editor/tries.gd.
 #   godot --headless --no-header --path . --script dev/tests/world_editor.gd
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
 
 var map_data = load("res://scenario_box/format/map_data.gd").new()
 var checker = load("res://scenario_box/format/map_check.gd").new()
@@ -133,7 +133,7 @@ func test_bad_copies() -> void:
 	# Whatever one entry holds, only this entry is left out.
 	var junk := [null, 5, "x", [], {}, {"at": "x"}, {"at": [1]}, {"at": [1, "2"]}, {"at": [1e9, 0]}, {"points": [[0, 0]]}, {"points": 5}, {"outline": [[0, 0], 3]}, {"at": [0, 0], "size": "big"},
 		{"at": [0, 0], "size": [1, 1], "kind": []}, {"at": [0, 0], "size": [1, 1], "floors": {}}, {"outline": [[0, 0], [9, 0], [9, 9]], "ramps": [5]}]
-	for part in LAYERS + ["houses", "streets", "bridges", "problems"]:
+	for part in LAYERS + ["houses", "streets", "bridges", "grounds", "problems"]:
 		var s := good.duplicate(true)
 		if part in LAYERS:
 			for i in junk.size():
@@ -146,6 +146,9 @@ func test_bad_copies() -> void:
 		var stand := a_stand_in(a)
 		is_true(not stand.survey_of({"code": "W1-A", "country": {"towns": {}}}).is_empty() and stand.unseen_towns(got) is Dictionary, "and nothing trips over what is left of %s" % part)
 		stand.free()
+	for relief in [null, 5, [], "x", "ab!=", "A".repeat(40004)]:
+		is_true(not atlas_script.sound(good.merged({"relief": relief})).has("relief"), "no heights in %s" % [str(relief).left(8)])
+	is_true(atlas_script.sound(good.merged({"relief": "AAAA"})).relief == "AAAA", "sound heights stay")
 	var many := good.duplicate(true)
 	many.houses = range(9000).map(func(i): return {"at": [i % 500, 0], "size": [5, 5]})
 	is_true(atlas_script.sound(many).houses.size() == 4000, "no more houses than a map can have")

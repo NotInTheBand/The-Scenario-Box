@@ -31,14 +31,15 @@ const PARTS := {
 	"world/map_gen_look.gd": ["GATE_M", "GATE_LEN", "GATE_FAR_PAST", "CITY_GATE_M", "CITY_GATE_LEN"],
 }
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
 const MIDDLE := 40.0            # a town this close to the middle of the map is the town in the middle
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
+const RELIEF := 96             # so many heights across the map
 const MOST_WOOD_POINTS := 13500 # of all of them, because the outlines of a scenario share one limit
 const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
 const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
@@ -52,7 +53,7 @@ const RAMP_TRIES := 60
 const ALL_RAMP_TRIES := 2000    # for all ramps of a map together
 const MOST_BRIDGES := 13        # with so many, a road is left out
 const ALL_BRIDGES := 60
-const LONGEST := {"road": 6.0, "river": 3.0}    # in lengths from the middle to where nothing may be any more
+const LONGEST := {"road": 6.0, "river": 3.0, "hill": 3.0}    # in lengths from the middle to where nothing may be any more
 const RAMP_LEAST := 8.0         # narrower than this and vehicles can't use it
 const TOWN_SIZES := [40.0, 90.0]
 
@@ -72,6 +73,9 @@ func gap(p: Vector2) -> float:
 """
 
 var theirs: Callable            # path -> the game's script, as in field.gd
+var hills                       # hills.gd, null if there can't be any
+var relief: GDScript            # format/relief.gd
+var own := {}                   # the part "map" of the scenario: hills make room for what is built and dug
 var problems := []              # what couldn't be done as drawn: {"id", "text", "at"}
 
 var _wood: GDScript
@@ -106,7 +110,7 @@ static func usable(country: Dictionary, most := MOST, far := FARTHEST, left_out 
 			var x = country[layer][n]
 			if not x is Dictionary:
 				continue
-			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline"}.get(layer, "")
+			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline", "hills": "points"}.get(layer, "")
 			var points = x.get(line) if line != "" else [x.get("at")]
 			var id := "country.%s.%s" % [layer, n]
 			if points is Array and points.size() > int(most.line_points):
@@ -119,8 +123,8 @@ static func usable(country: Dictionary, most := MOST, far := FARTHEST, left_out 
 				continue
 			if line == "outline" and not _is_area(PackedVector2Array(points.map(to_point))):
 				continue
-			if layer in ["rivers", "roads"]:
-				var wrong := _wrong_line(PackedVector2Array(points.map(to_point)), far, "river" if layer == "rivers" else "road")
+			if layer in ["rivers", "roads", "hills"]:
+				var wrong := _wrong_line(PackedVector2Array(points.map(to_point)), far, layer.trim_suffix("s"))
 				if wrong != "":
 					left_out.append({"id": id, "at": points[0].duplicate(), "text": wrong})
 					continue
@@ -134,7 +138,7 @@ static func _tidy(x: Dictionary, line: String, has_ramps: bool, far: float, id: 
 	for f in ["at", line]:
 		if x.has(f):
 			out[f] = x[f].duplicate()
-	for f in ["radius", "seed", "width", "density", "level"]:
+	for f in ["radius", "seed", "width", "density", "level", "height", "top"]:
 		if _is_number(x.get(f)):
 			out[f] = x[f]
 	for f in ["name", "kind", "side"]:
@@ -227,6 +231,8 @@ func draw(front, settings, country: Dictionary) -> void:
 		if t.has("gen_axis") and t.has("gen_bearing"):
 			t.gen_bearing = 0.0 if t.gen_axis == 0 else PI * 0.5
 	theirs.call("world/gen_budget.gd").deal(front, front.nature)
+	if has.hills:
+		_hills(front, settings, country.hills, o)
 
 
 func _say(id: String, at: Vector2, text: String) -> void:
@@ -700,13 +706,37 @@ static func _blob(part: PackedVector2Array, bins: int) -> Array:
 	return [c, out]
 
 
+## Hills come last, because they make room for everything else.
+func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
+	if drawn.is_empty():
+		return
+	if hills == null or relief == null:
+		_say("", Vector2.ZERO, "This version of Defilade can't have hills with smooth sides, so they are left out.")
+		return
+	var told := problems
+	var seen := survey(front, settings)
+	problems = told
+	seen.country["hills"] = drawn
+	var shape = relief.new()
+	if not shape.make(seen.country, seen, seen.half, own):
+		_say("", Vector2.ZERO, "Nothing is left of the hills: something that has to lie flat is everywhere they are." if shape.left_out == 0
+			else "The hills and what has to stay flat beside them are too much together, so there are none. Use fewer, or make them smaller.")
+		return
+	var land = hills.with_hills(front.terraces, shape, o)
+	if land == null:
+		_say("", Vector2.ZERO, hills.why)
+		return
+	land.build_raster_over(Vector2.ZERO, maxf(front.extent().x, front.extent().y))
+	front.terraces = land
+
+
 # --- What a land looks like ------------------------------------------------------------------------
 
 ## The land as plain data in the words of a scenario.
 func survey(front, settings) -> Dictionary:
 	var gen: GDScript = theirs.call("world/map_gen.gd")
 	var o: Vector2 = front.extent() * 0.5
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
 	for i in front.towns():
 		var s = front.sectors[i]
 		var rec: Dictionary = front.nature.town_of(i)
@@ -741,6 +771,8 @@ func survey(front, settings) -> Dictionary:
 		land.woods["wood_%d" % (land.woods.size() + 1)] = wood[1]
 	if front.terraces != null:
 		for t in front.terraces.terraces:
+			if "spare" in front.terraces and front.terraces.spare == t.id:
+				continue
 			var ramps := []
 			for r in t.ramps:
 				var ramp = front.terraces.ramps[r]
@@ -750,13 +782,27 @@ func survey(front, settings) -> Dictionary:
 		land.starts["start_%d" % (i + 1)] = {"at": to_list(front.depots[i] - o)}
 	var streets := []
 	var houses := []
+	var grounds := []
 	for l in gen.layouts(front, settings):
-		_town_plan(l[0], l[1] - o, streets, houses)
+		_town_plan(l[0], l[1] - o, streets, houses, grounds)
 	_find_wet_roads(front, o)
 	_find_lonely(front, land, o)
 	_find_bridges(front, land, bridges)
-	return {"half": snappedf(half, 0.1), "country": land, "streets": streets, "houses": houses,
-		"bridges": bridges, "problems": problems.duplicate(true)}
+	return {"half": snappedf(half, 0.1), "country": land, "streets": streets, "houses": houses, "grounds": grounds,
+		"bridges": bridges, "relief": _relief(gen, settings, o - Vector2(half, half), half * 2.0), "problems": problems.duplicate(true)}
+
+
+## The heights behind the lines on the game's own maps, as bytes in base64, row by row from the north-west.
+## "" if this version of the game can't tell. The map is only plainer then, so it isn't in NEEDS.
+static func _relief(gen: GDScript, settings, from: Vector2, wide: float) -> String:
+	if not gen.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "relief_at" and m.args.size() == 2):
+		return ""
+	var heights := PackedByteArray()
+	for y in RELIEF:
+		for x in RELIEF:
+			var high = gen.relief_at(settings.seed, from + Vector2(x + 0.5, y + 0.5) * wide / RELIEF)
+			heights.append(clampi(roundi(high * 255.0), 0, 255) if high is float else 0)
+	return Marshalls.raw_to_base64(heights)
 
 
 ## The parts of a wood that a scenario can hold: nothing far outside the map, no scraps, and no outline that crosses itself.
@@ -860,19 +906,41 @@ func _find_lonely(front, land: Dictionary, o: Vector2) -> void:
 			_say(p.id, p.at, "The roads from this %s don't lead to the other places." % p.is)
 
 
-func _town_plan(plan, at: Vector2, streets: Array, houses: Array) -> void:
+func _town_plan(plan, at: Vector2, streets: Array, houses: Array, grounds: Array) -> void:
 	for s in plan.streets:
 		streets.append({"points": to_lists(_thin(s.pts, 0.5), at), "width": snappedf(s.width, 0.1)})
 	for p in plan.plots:
 		if p.square or p.park:
+			grounds.append({"kind": "park" if p.park else "square", "at": to_list(p.rect.get_center() + at), "size": to_list(p.rect.size)})
 			continue
 		var house := _house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front)
 		if house.kind == "house" and not plan.get("industries") is Array:
 			house["yard"] = true        # a village: the house itself stands somewhere in there
 		houses.append(house)
+	for q in plan.get("quarters") if plan.get("quarters") is Array else []:
+		grounds.append({"kind": "quarter", "at": to_list(q.get_center() + at), "size": to_list(q.size)})
+	for g in plan.get("gardens") if plan.get("gardens") is Array else []:
+		if g is Object and g.get("rect") is Rect2:
+			grounds.append({"kind": "garden", "at": to_list(g.rect.get_center() + at), "size": to_list(g.rect.size)})
+	# From the end of a street to where a road begins.
+	for g in plan.get("gate_doors") if plan.get("gate_doors") is Array else []:
+		if g.size() > 3 and g[2] is Vector2 and g[3] is Vector2 and g[0] != null and g[0].pts.size() > 1:
+			var pts: PackedVector2Array = g[0].pts
+			var first := int(g[1]) == 0
+			var from := pts[0] if first else pts[-1]
+			var out := (from - (pts[1] if first else pts[-2])).normalized()
+			streets.append({"points": to_lists(_bend(from, out, g[2], g[3]), at), "width": 6.0})
 	for list in [plan.town_blocks, plan.get("sites")]:
 		for b in list if list is Array else []:
 			houses.append(_house(b.rect, at, "block", b.storeys, Vector2.DOWN))
+
+
+static func _bend(from: Vector2, out: Vector2, to: Vector2, on: Vector2) -> PackedVector2Array:
+	var pull := from.distance_to(to) * 0.4
+	var line := PackedVector2Array()
+	for i in 9:
+		line.append(from.bezier_interpolate(from + out * pull, to - on * pull, to, i / 8.0))
+	return line
 
 
 ## `size` is what stands along the front first, however the house is turned.

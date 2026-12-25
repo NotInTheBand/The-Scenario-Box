@@ -1848,6 +1848,8 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.rivers` |  | River | `points`, `width` (12 to 26) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
+| `country.hills` | `hill` | Hill | `points`, `width` (30 to 600), `height` (1 to 30), `top`? (0 to 80) |
+| `country.hills` | `hollow` | Hollow | `points`, `width` (20 to 400), `height` (1 to 30), `top`? (0 to 80) |
 
 ## Gods Eye View
 
@@ -1947,6 +1949,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | rivers | 4 |
 | woods | 500 |
 | plateaus | 24 |
+| hills | 60 |
 | pieces | 100 |
 | step depth | 8 |
 | times | 100 |

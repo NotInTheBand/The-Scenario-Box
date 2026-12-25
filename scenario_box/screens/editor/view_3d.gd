@@ -35,6 +35,9 @@ var land: Variant = null
 var plan_script: GDScript
 var _plan: Node3D                # plan.gd
 
+## The flat map, while it lies over the battlefield and the camera looks straight down for it. Otherwise null.
+var flat: Control
+
 var camera: Camera3D
 var _land                        # game/land.gd, or what stands in for it
 var _pull: Callable              # (from, to) on the screen: moves the camera
@@ -125,6 +128,15 @@ func where() -> Dictionary:
 	var ahead := Vector2(way.x, way.z).normalized() * 150.0
 	var at := Vector2(hit.x, hit.z) if hit != Vector3.INF and Vector2(hit.x, hit.z).distance_to(from) < 400.0 else from + ahead
 	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "from": [snappedf(from.x, 0.1), snappedf(from.y, 0.1)]}
+
+
+## What the picture shows, for the flat map: the ground in its middle, and how many metres fit from top to bottom.
+func shown() -> Dictionary:
+	if camera == null:
+		return {}
+	var at: Array = where().at
+	var away := camera.global_position.distance_to(Vector3(at[0], _land.ground_at(Vector2(at[0], at[1])), at[1]))
+	return {"at": Vector2(at[0], at[1]), "tall": 2.0 * away * tan(deg_to_rad(camera.fov * 0.5))}
 
 
 func _process(seconds: float) -> void:
@@ -407,6 +419,14 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 	var wide: float = map_data.width_of(layer, entry)
 	if layer == "country.starts":
 		wide = 24.0
+	if layer == "country.hills":
+		# Lines further up show how it rises, because plain ground looks the same at every height.
+		for share in [1.0, 0.75, 0.5, 0.25] if look_ in ["chosen", "ghost"] else [1.0]:
+			for edge in symbols.hill_edges(entry, points, share):
+				_line(on, edge, Color(colour, colour.a * (1.0 if share == 1.0 else 0.5)), false)
+		if points.size() > 1:
+			_line(on, points, Color(colour, colour.a * 0.6), false)
+		return
 	var step := STEP
 	# Nothing is worked out that can't be seen anyway.
 	var from := Vector2(camera.global_position.x, camera.global_position.z)
@@ -438,7 +458,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 
 const PLACE := Color(0.96, 0.97, 1.0)
 const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
-	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c")}
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c")}
 
 
 # True if all of it lies on one side of the picture, or behind the camera.

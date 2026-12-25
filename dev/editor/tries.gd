@@ -3711,7 +3711,7 @@ func _quick_ways() -> void:
 	ok("and the map stays", desk.layer == "areas" and not w._mission_sheet.visible)
 	desk.choose(["groups.lookout"])
 	await t.key(KEY_G)
-	ok("an enemy can be destroyed, and only that", w.blank._shown.size() == 1 and w.blank._shown[0][0] == {"do": "destroy", "group": "lookout"})
+	ok("an enemy can be destroyed, or not be noticed", w.blank._shown.size() == 2 and w.blank._shown[0][0] == {"do": "destroy", "group": "lookout"} and w.blank._shown[1][0].unless_failed)
 	await escape(1)
 	desk.choose(["groups.first_platoon"])
 	await t.key(KEY_G)

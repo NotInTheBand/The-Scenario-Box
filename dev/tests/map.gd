@@ -895,6 +895,18 @@ func test_mistakes_in_the_land() -> void:
 	to_house.map.buildings = {"last": {"kind": "house", "at": [0, 78], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1}}
 	check(not checker.check(to_house, survey()).any(func(f): return f.get("id") == "country.roads.road_2" and f.text.contains("nowhere")), "a road may end at a house")
 	finds(with.call(func(c): c.roads.erase("road_1")), "No road leads from the")
+	# What the map's own code left so is no news, also once the roads are the maker's.
+	var loose := survey()
+	loose.country.roads.erase("road_1")
+	loose.country.roads["alone"] = {"points": [[-60, 420], [40, 430]]}
+	var taken := scenario()
+	taken.map["country"] = {"roads": loose.country.roads.duplicate(true)}
+	var about_roads := func() -> Array: return checker.check(taken, loose).filter(func(f): return f.text.contains("leads nowhere") or f.text.contains("No road leads")).map(func(f): return f.text)
+	check(about_roads.call().is_empty(), "nothing about roads that the map had: %s" % [about_roads.call()])
+	taken.map.country.roads["mine"] = {"points": [[100, 420], [160, 430]]}
+	check(about_roads.call().size() == 2, "only about both ends of the maker's: %s" % [about_roads.call()])
+	taken.map.country.roads.clear()
+	check(about_roads.call().size() > 0, "and about places that the maker cut off")
 	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")
 	fine(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-290, -200], [-290, -800]]}), {}, "a road 10 m from a plateau")
 	fine(with.call(func(c): c.plateaus["p"] = {"outline": [[-471, -450], [-400, -471], [-350, -450], [-350, -350]], "level": 2, "ramps": [{"at": [-350, -400], "width": 30}]}), {}, "29 m between two levels")

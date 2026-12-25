@@ -910,17 +910,45 @@ func _starts() -> void:
 				_about_land("warning", [id], "\"%s\" and \"%s\" are only %d m apart, so the fight begins at once." % [names[i], names[k], far])
 
 
-## Roads: do their ends lead anywhere, and can one drive from every town and start to every other?
+## Roads: do their ends lead anywhere, and can one drive from every town and start to every other? What was already so before the
+## maker drew anything is the map's own, and nobody hears of it.
 func _road_net() -> void:
 	var roads := _all_of("roads")
+	var towns := _all_of("towns")
+	var starts := _all_of("starts")
+	if towns.is_empty() and starts.is_empty() and roads.is_empty() or not _survey.has("country") and not (_d.is_drawn(_map, "roads") and _d.is_drawn(_map, "towns")):
+		return                  # some of it comes from the code, and nobody knows how it looks
+	var net := _net(roads, towns, starts, _roads)
+	var before := {"dead": [], "cut": []}
+	if _survey.has("country") and not (net.dead.is_empty() and net.cut.is_empty()):
+		var old: Dictionary = _d.land({}, _survey)
+		var ground := Ground.new()
+		for n in old.roads:
+			ground.add_line(_d.points_of("country.roads", old.roads[n]), _d.width_of("country.roads", old.roads[n]), n)
+		before = _net(old.roads, old.towns, old.starts, ground)
+	var is_new := func(p: Vector2, some: Array) -> bool: return not some.any(func(x: Array) -> bool: return x[1].distance_to(p) < 0.5)
+	for x in net.dead:
+		# A street of the maker's may end at its last house.
+		var at_house: bool = _houses.at(Rect2(x[1], Vector2.ZERO).grow(TO_LAST_HOUSE)).any(func(h): return h[1] != "")
+		if not at_house and is_new.call(x[1], before.dead):
+			_about_land("warning", [x[0]], "One end of this road leads nowhere.", [x[1].x, x[1].y])
+	for n in _all_of("rivers"):
+		for road in roads:
+			_bridges("country.roads." + str(road), _d.points_of("country.roads", roads[road]), n)
+	for x in net.cut:
+		if is_new.call(x[1], before.cut):
+			_about_land("warning", [x[0], "country.roads.x"], "No road leads from the %s \"%s\" to the others." % [x[2], _d.split(x[0])[1]], [x[1].x, x[1].y])
+
+
+# "dead": the ends of roads that lead nowhere, [id, where]. "cut": places that no road joins to most of the others, [id, where, what
+# people call it]. `ground` holds the same roads.
+func _net(roads: Dictionary, towns: Dictionary, starts: Dictionary, ground: Ground) -> Dictionary:
 	var names := roads.keys()
 	var places := []            # [id, middle, radius, what people call it]
-	for n in _all_of("towns"):
-		places.append(["country.towns." + str(n), _d.middle_of("country.towns", _land.towns[n]), _d.width_of("country.towns", _land.towns[n]) * 0.5 + TO_VILLAGE_STREET, "town"])
-	for n in _all_of("starts"):
-		places.append(["country.starts." + str(n), _d.middle_of("country.starts", _land.starts[n]), 60.0, "starting place"])
-	if places.is_empty() and names.is_empty() or not _survey.has("country") and not (_d.is_drawn(_map, "roads") and _d.is_drawn(_map, "towns")):
-		return                  # some of it comes from the code, and nobody knows how it looks
+	for n in towns:
+		places.append(["country.towns." + str(n), _d.middle_of("country.towns", towns[n]), _d.width_of("country.towns", towns[n]) * 0.5 + TO_VILLAGE_STREET, "town"])
+	for n in starts:
+		places.append(["country.starts." + str(n), _d.middle_of("country.starts", starts[n]), 60.0, "starting place"])
 	var lines := names.map(func(n): return _d.points_of("country.roads", roads[n]))
 	var boxes := lines.map(func(l): return _d._around(l).grow(JOINS))
 	var number := {}
@@ -931,17 +959,17 @@ func _road_net() -> void:
 		while up[i] != i:
 			i = up[i]
 		return i
+	var out := {"dead": [], "cut": []}
 	var ends := {}              # ends of roads that lead somewhere
 	for i in names.size():
 		var line: PackedVector2Array = lines[i]
-		var id: String = "country.roads." + str(names[i])
 		for e in [0, 1]:
-			for s in _roads.at(Rect2(line[-e], Vector2.ZERO).grow(JOINS)):
+			for s in ground.at(Rect2(line[-e], Vector2.ZERO).grow(JOINS)):
 				if number.has(s[3]) and number[s[3]] != i and Geometry2D.get_closest_point_to_segment(line[-e], s[0], s[1]).distance_to(line[-e]) <= JOINS:
 					ends[[i, e]] = true
 					up[root.call(i)] = root.call(number[s[3]])
 		for q in range(1, line.size()):
-			for s in _roads.at(Rect2(line[q - 1], Vector2.ZERO).expand(line[q])):
+			for s in ground.at(Rect2(line[q - 1], Vector2.ZERO).expand(line[q])):
 				if number.has(s[3]) and number[s[3]] > i and Geometry2D.segment_intersects_segment(line[q - 1], line[q], s[0], s[1]) != null:
 					up[root.call(i)] = root.call(number[s[3]])
 		for p in places.size():
@@ -951,25 +979,21 @@ func _road_net() -> void:
 					if line[-e].distance_to(places[p][1]) <= places[p][2]:
 						ends[[i, e]] = true
 		for e in [0, 1]:
-			# A street of the maker's may end at its last house.
-			var at_house: bool = _houses.at(Rect2(line[-e], Vector2.ZERO).grow(TO_LAST_HOUSE)).any(func(h): return h[1] != "")
-			if not ends.has([i, e]) and not at_house and not (_half > 0.0 and _outside(line[-e])):
-				_about_land("warning", [id], "One end of this road leads nowhere.", [line[-e].x, line[-e].y])
-		for n in _all_of("rivers"):
-			_bridges(id, line, n)
+			if not ends.has([i, e]) and not (_half > 0.0 and _outside(line[-e])):
+				out.dead.append(["country.roads." + str(names[i]), line[-e]])
 	if places.size() < 2:
-		return
+		return out
 	var groups := {}
 	for p in places.size():
 		var r: int = root.call(names.size() + p)
 		groups[r] = groups.get(r, []) + [p]
 	if groups.size() < 2:
-		return
+		return out
 	var largest: Array = groups.values().reduce(func(a, b): return a if a.size() >= b.size() else b)
 	for g in groups.values():
 		if g != largest:
-			for p in g:
-				_about_land("warning", [places[p][0], "country.roads.x"], "No road leads from the %s \"%s\" to the others." % [places[p][3], _d.split(places[p][0])[1]], [places[p][1].x, places[p][1].y])
+			out.cut.append_array(g.map(func(p: int) -> Array: return [places[p][0], places[p][1], places[p][3]]))
+	return out
 
 
 func _bridges(id: String, road: PackedVector2Array, n) -> void:

@@ -3,6 +3,7 @@ extends RefCounted
 ## the other (Shift and a right click). All of them make plain triggers, goals and areas, which can be changed like any other.
 
 const MOST := 200                  # of the same kind in one list
+const NO_ANSWER := "nothing_yet"
 const HOLD := "5:00"
 const SURVIVE := "10:00"
 const PACE := 1.2                  # metres in a second that men make under way, with stops
@@ -93,7 +94,8 @@ func _sides_with_groups() -> Array:
 	return out
 
 
-func _then_what(near: Rect2, id: String, condition: Dictionary, words: String) -> void:
+## `before` makes what the condition needs, in the same step as the trigger, and gives the condition.
+func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, before := Callable()) -> void:
 	var head := say("then.title")
 	var all := [["order", say("then.order"), "", head]]
 	var may_come := func(part: String) -> Array:
@@ -108,18 +110,35 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String) -
 			all.append([{"finish": mission.name_of(goal)}, say("then.finish", {"goal": mission.title(goal)}), "", head])
 	all.append([{"set": null, "to": true}, say("then.set"), "", head])
 	all.append([{"end": null}, say("then.end"), "", head])
-	all.append(["more", say("then.more"), "", head])
+	for one in all:
+		var word: String = one[0] if one[0] is String else one[0].keys()[0]
+		one.append_array(["", look.words.get("map.also." + word, "")])
 	all.append([{}, say("then.nothing"), "", head])
+	# Whom a trigger can order, by name. From an area also what they do there, all at once.
+	var there: String = mission.name_of(id) if mission.row_of(id) == "areas" else ""
+	for group in mission.ids("groups").filter(func(g: String) -> bool: return mission.leader(mission.entry(g)) != "player").slice(0, MOST):
+		var who: String = mission.name_of(group)
+		if there != "":
+			for word in ["attack", "hold"]:
+				all.append([{"order": who, "do": word, "place": there}, say("then.%s_here" % word, {"who": mission.title(group)}), "", say("then.orders")])
+		all.append([{"order": who, "do": null}, say("then.order_one", {"who": mission.title(group)}), "", say("then.orders"), "", look.words.get("map.also.order", "")])
+	# Below the usual ones everything else, so that the search finds it, too.
+	var here := ["order", "talk", "set", "end"]
+	for one in window._mission_sheet.all_words("steps"):
+		if not one[0] in here:
+			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
 	var named := say("then.name" if mission.part_of(id) in ["groups", "people"] else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
 	window.blank.choose_from(near, all, say("list.search"), func(step: Variant) -> void:
-		if step is String and step == "more":
-			window._mission_sheet.ask_word.call_deferred("steps", near, func(entry: Dictionary) -> void: _new_trigger(named, condition, entry))
-		else:
-			_new_trigger(named, condition, {"order": null, "do": null} if step is String else step))
+		_new_trigger(named, condition, {"order": null, "do": null} if step is String else step.duplicate(true), before))
 
 
-func _new_trigger(named: String, condition: Dictionary, step: Dictionary) -> void:
-	var made: String = mission.add("events", {"name": named, "when": condition, "do": [step] if not step.is_empty() else []}, named)
+func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:
+	var out := [""]              # a function inside gets only copies of the plain variables outside
+	mission._as_one(say("do.add", {"what": say("one.trigger")}), func() -> void:
+		var when: Dictionary = before.call() if before.is_valid() else condition
+		if not when.is_empty():
+			out[0] = mission.add("events", {"name": named, "when": when, "do": [step] if not step.is_empty() else []}, named))
+	var made: String = out[0]
 	if made == "":
 		window.toast(desk.edits.why)
 		return
@@ -127,6 +146,74 @@ func _new_trigger(named: String, condition: Dictionary, step: Dictionary) -> voi
 	if window._mission_sheet.view == "script":
 		window._mission_sheet.show_as("lines")
 	window._mission_sheet.next_blank("when" if condition.values().has(null) else "do.0")
+
+
+# --- What an answer leads to ---------------------------------------------------------------------
+
+## The triggers that wait for exactly this answer in a talk.
+func after_answer(talk: String, i: int) -> Array:
+	var sets := _sets(talk, i)
+	return mission.ids("triggers").filter(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		return e is Dictionary and sets.keys().any(func(v: Variant) -> bool: return _asks(e.get("when"), str(v), sets[v], 0)))
+
+
+func _sets(talk: String, i: int) -> Dictionary:
+	var c: Variant = mission.at_spot(mission.entry(talk), "then_ask.choices.%d" % i)
+	return c.set if c is Dictionary and c.get("set") is Dictionary else {}
+
+
+func _asks(when: Variant, value: String, is_now: Variant, deep: int) -> bool:
+	if when is Array:
+		return deep < 12 and when.any(func(one: Variant) -> bool: return _asks(one, value, is_now, deep + 1))
+	if not when is Dictionary:
+		return false
+	if window.parts.same(when.get("value"), value):
+		return window.parts.same(when.get("equals", true), is_now)
+	return deep < 12 and (_asks(when.get("all"), value, is_now, deep + 1) or _asks(when.get("any"), value, is_now, deep + 1))
+
+
+## "When they answer yes ...": the word that remembers the answers comes along by itself.
+func when_answered(talk: String, i: int, near: Rect2) -> void:
+	var words: String = mission.read(str(mission.at_spot(mission.entry(talk), "then_ask.choices.%d.say" % i)))
+	_then_what(near, talk, {}, say("ask.answered", {"answer": look.plain(words, 24)}), _remember.bind(talk, i))
+
+
+# Gives the condition that this answer was given.
+func _remember(talk: String, i: int) -> Dictionary:
+	var choices: Array = mission.at_spot(mission.entry(talk), "then_ask.choices").duplicate(true)
+	var sets := _sets(talk, i)
+	for v in sets:
+		return {"value": str(v)} if window.parts.same(sets[v], true) else {"value": str(v), "equals": sets[v]}
+	# One word for all answers of this question. An answer that came later gets its place in it.
+	var value := ""
+	for c in choices:
+		for v in c.set if c is Dictionary and c.get("set") is Dictionary else {}:
+			if value == "" and window.parts.same(mission.all_of("values").get(v, {}).get("type"), "word"):
+				value = str(v)
+	var of: Array = mission.all_of("values")[value].get("of", []).duplicate() if value != "" else [NO_ANSWER]
+	for c in choices:
+		if not c is Dictionary or not c.get("say") is String or c.has("set"):
+			continue
+		var base: String = mission.as_name(mission.read(c.say), "answer").left(30)
+		var word := base
+		var n := 2
+		while word in of:
+			word = "%s_%d" % [base, n]
+			n += 1
+		of.append(word)
+		c["set"] = {"": word}
+	if value == "":
+		value = mission.name_of(mission.add("values", {"type": "word", "of": of, "start": NO_ANSWER}, "answer " + desk.title_of(talk)))
+		if value == "":
+			return {}
+	else:
+		mission.change("values." + value, {"of": of})
+	for c in choices:
+		if c is Dictionary and c.get("set") is Dictionary and c.set.has(""):
+			c.set = {value: c.set[""]}
+	mission.put_in(talk, "then_ask.choices", choices)
+	return {"value": value, "equals": choices[i].set[value]}
 
 
 # --- A goal --------------------------------------------------------------------------------------

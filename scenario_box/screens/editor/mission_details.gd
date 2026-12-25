@@ -81,12 +81,22 @@ func _to_side(some: Array, side: String) -> void:
 		mission.to_side(some, side)
 
 
-## The name that people read. Its name in the file stays, because others use that.
+## The name that people read.
 func _name(e: Dictionary, key := "name") -> void:
 	name_field = parts.field(mission.title(_id), func(text: String) -> void:
 		text = text.strip_edges()
-		if text != "":
-			_change({key: text}), "", 48 if key == "name" else 200)
+		if text == "" or text == e.get(key):
+			return
+		if key != "name" or desk.chosen_locked():
+			_change({key: text})
+			return
+		var before := _id
+		var now: String = mission.call_it(before, text)
+		if now != before:
+			# Unless the click that ended the writing has chosen something else.
+			(func() -> void:
+				if desk.chosen in [[], [before]]:
+					desk.choose([now])).call_deferred(), "", 48 if key == "name" else 200)
 	name_field.add_theme_font_override("font", look.font(600))
 	name_field.add_theme_font_size_override("font_size", 16)
 	name_field.tooltip_text = say("one.short_name", {"name": mission.name_of(_id)})
@@ -777,7 +787,7 @@ func _step(e: Dictionary, spot: String) -> void:
 		_all.add_child(parts.field(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
 	_all.add_child(look.gap(4))
 	_heading(say("step.means"))
-	_all.add_child(look.paragraph(str(known.get("says", "")).replace("`", ""), 10, 13, look.SOFT))
+	_all.add_child(look.paragraph(window.means(str(known.get("says", ""))), 10, 13, look.SOFT))
 	_wrong = look.column(4)
 	_all.add_child(_wrong)
 	_wrong_at = spot

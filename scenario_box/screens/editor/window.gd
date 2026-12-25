@@ -34,13 +34,14 @@ func _mission_found() -> Array:
 		if way.size() > 1:
 			made["id"] = way[0] + "." + way[1]
 			made["spot"] = ".".join(way.slice(2))
-		made["text"] = _in_our_words(str(f.text))
+		made["text"] = _in_our_words(str(f.text), true)
 		out.append(made)
 	return out
 
 
 # The checker speaks to people who write the file. Here an event is called a trigger, and fields have other names.
-func _in_our_words(text: String) -> String:
+## With `names`, what stands in quotes is shown as on the screen, too: "Sergeant Holt" and not "sergeant_holt".
+func _in_our_words(text: String, names := false) -> String:
 	if SAID_HERE.has(text):
 		return _say(SAID_HERE[text])
 	# Every second piece stands between quotes, so it is a name.
@@ -49,7 +50,38 @@ func _in_our_words(text: String) -> String:
 		for pair in [["\\bAn event\\b", "A trigger"], ["\\ban event\\b", "a trigger"], ["\\bevent(s?)\\b", "trigger$1"], ["\\bEvent(s?)\\b", "Trigger$1"],
 				["\\bseat(s?)\\b", "role$1"], ["\\bSeat(s?)\\b", "Role$1"]]:
 			pieces[i] = RegEx.create_from_string(pair[0]).sub(pieces[i], pair[1], true)
+	for i in range(1, pieces.size(), 2) if names else []:
+		pieces[i] = _as_shown(pieces[i])
 	return "\"".join(pieces)
+
+
+func _as_shown(name: String) -> String:
+	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types"]:
+		if desk.edits != null and mission.all_of(part).has(name):
+			return desk.title_of("%s.%s" % [part, name])
+	return _say("field." + name) if look.words.has("map.field." + name) else name
+
+
+## What a word means, from the list of words that also speaks to people who write the file.
+func means(text: String) -> String:
+	for pair in [["`([a-z_]+)` is true", true], ["`([a-z_]+)`", false]]:
+		var found := RegEx.create_from_string(pair[0])
+		var at := found.search(text)
+		while at != null:
+			var name := at.get_string(1)
+			var shown := name if name in ["none", "false", "true", "warned", "gone"] else _as_field(name)
+			text = text.substr(0, at.get_start()) + ("“%s”" % shown if not pair[1] else _say("step.is_yes", {"field": shown})) + text.substr(at.get_end())
+			at = found.search(text)
+	return _in_our_words(text)
+
+
+func _as_field(name: String) -> String:
+	if name in ["music", "repeat", "when"]:
+		return {"music": _say("layer.music"), "repeat": _say("trigger.again"), "when": _say("lines.when")}[name]
+	for one in ["steps", "conditions"]:
+		if mission.words.get(one, {}).get(name, {}).get("menu") is String:
+			return mission.words[one][name].menu
+	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 const SAID_HERE := {
 	"This event has no condition. Add \"when\".": "problem.no_when",
@@ -3314,13 +3346,7 @@ func leave_dry_run(id := "") -> void:
 
 ## A text in which others name things as the file does, in the maker's own names.
 func named(text: String) -> String:
-	var pieces: PackedStringArray = _in_our_words(text).split("\"")
-	for i in range(1, pieces.size(), 2):
-		for part in ["events", "goals", "talks", "groups", "people", "posts", "places", "seats"]:
-			if mission.all_of(part).has(pieces[i]):
-				pieces[i] = mission.title(part + "." + pieces[i])
-				break
-	return "\"".join(pieces)
+	return _in_our_words(text, true)
 
 
 # Back from the battle, or it never began.

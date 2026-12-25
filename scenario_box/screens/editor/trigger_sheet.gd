@@ -334,6 +334,12 @@ func empty_bits(spot: String) -> Array:
 
 ## A list of words. `done` gets a new entry with its blanks still empty.
 func ask_word(part: String, near: Rect2, done: Callable) -> void:
+	window.blank.choose_from(near, all_words(part), say("list.find_word"), func(word: Variant) -> void:
+		done.call(fresh(word, part) if word is String else word.duplicate()))
+
+
+## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
+func all_words(part: String) -> Array:
 	var all := []
 	var under: Array = UNDER.duplicate()
 	for one in tell.menu(part):
@@ -354,8 +360,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 	var sorted := []
 	for heading in under:
 		sorted.append_array(all.filter(func(one: Array) -> bool: return one[3] == heading))
-	window.blank.choose_from(near, sorted, say("list.find_word"), func(word: Variant) -> void:
-		done.call(fresh(word, part) if word is String else word.duplicate()))
+	return sorted
 
 
 ## A new condition or step: its word, and what it needs, still empty.

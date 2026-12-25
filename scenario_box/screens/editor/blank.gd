@@ -362,12 +362,26 @@ func _make_new(kind: String) -> void:
 	var then := _done
 	var called := _find.text
 	close()
+	if kind == "talk":
+		_new_talk(called, then)
+		return
 	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)
 	else:
 		then.call(mission.name_of(id))
+
+
+# A talk begins with what is said, and the first words are its name. The other lines are written under Talks.
+func _new_talk(begun: String, then: Callable) -> void:
+	window.ask_for_text(say("talk.first_line"), begun, say("ok"), func(text: String) -> void:
+		var people: Array = mission.options("person")
+		var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": people[0][0] if not people.is_empty() else null, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
+		if id == "":
+			window.toast(window.desk.edits.why)
+		else:
+			then.call(mission.name_of(id)))
 
 
 # --- Writing -------------------------------------------------------------------------------------

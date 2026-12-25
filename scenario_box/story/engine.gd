@@ -1622,7 +1622,7 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 			if c.get("share", "any") != "any":
 				need = maxi(1, left if c.share == "all" else ceili(left / 2.0))
 		elif s.sides.has(c.who):
-			have = _side_inside(c.who, c.enters)
+			have = _side_near(c.who, c.enters)
 		else:
 			have = _inside(c.who, c.enters)
 		return [have >= need, have, need]
@@ -1813,7 +1813,7 @@ func _it(c: Dictionary, dice: Dictionary) -> String:
 		if _is_list(c.who):
 			return _first_of(_all_in(c.who), func(n): return _m.groups[n]["is"] == "here" and _inside(n, c.enters) > 0)
 		for n in _m.groups:
-			if s.groups[n].side == c.who and _m.groups[n]["is"] == "here" and _inside(n, c.enters) > 0:
+			if s.groups[n].side == c.who and n != _goes_with(c.enters) and _m.groups[n]["is"] == "here" and _inside(n, c.enters) > 0:
 				return n
 			if c.who in s.groups[n].get("people", []):
 				return n
@@ -1919,6 +1919,8 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 		if c.has("enters"):
 			for n in _all_in(c.who):
 				about["%s %s %s" % ["side" if s.sides.has(n) and not _m.groups.has(n) else "inside", n, c.enters]] = true
+				if s.sides.has(n) and _goes_with(c.enters) != "":
+					about["inside %s %s" % [_goes_with(c.enters), c.enters]] = true
 				if _m.groups.has(n):
 					about["group " + n] = true
 		if c.has("holds"):
@@ -2397,6 +2399,24 @@ func _side_inside(side: String, place: String) -> int:
 	return int(a) if a != null else 0
 
 
+## How many of a side have come to a place. Whoever a place goes along with is always in it, so they don't count themselves:
+## "West is around Tomas" asks for others, also when Tomas is of West.
+func _side_near(side: String, place: String) -> int:
+	var own := _goes_with(place)
+	return maxi(0, _side_inside(side, place) - (_inside(own, place) if own != "" and s.groups[own].side == side else 0))
+
+
+## The group that a place goes along with, also as the group of a person. "" for places that don't.
+func _goes_with(place: String) -> String:
+	var who = s.get("places", {}).get(place, {}).get("around", "")
+	if who == "" or s.groups.has(who):
+		return who
+	for n in s.groups:
+		if who in s.groups[n].get("people", []):
+			return n
+	return ""
+
+
 func _person(n: String):
 	if s.get("people", {}).get(n, {}).has("gone"):          # died in an earlier mission of the campaign
 		return "dead"
@@ -2728,7 +2748,7 @@ func _goal(n: String, passed: float) -> void:
 			elif state.lost >= RETAKEN - 0.001:
 				_close(n, "failed")
 		"reach":
-			var there := _side_inside(own, g.place)
+			var there := _side_near(own, g.place)
 			var need := 1
 			if g.has("group"):
 				there = _inside(g.group, g.place) if _m.groups[g.group]["is"] == "here" else 0

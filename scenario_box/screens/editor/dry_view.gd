@@ -43,6 +43,7 @@ var _tracked := 0.0
 var _rows := []              # {t, title, id, you, lines}
 var _read_to := 0
 var _question := {}
+var _asked_again := ""             # the talk whose question is to stop the clock, although it is on its way to a time
 var _choices := []           # of the question asked last
 var _left_open := {}         # talks that nobody shall answer
 var _fell := {}              # group -> how many were lost, for the names on the map
@@ -383,8 +384,10 @@ func _take(what: Dictionary) -> void:
 	if what.has("you"):
 		_rows.append({"t": what.t, "you": what.you, "title": _say("you", {"what": told(what.you)}), "lines": []})
 		return
-	if what.has("ask") and what.answer == null and not _left_open.has(what.talk) and _goal < 0.0:
+	if what.has("ask") and what.answer == null and not _left_open.has(what.talk) and (_goal < 0.0 or _asked_again == what.talk):
 		_question = what
+		_asked_again = ""
+		_goal = -1.0
 		play(false)
 	var text := _line(what)
 	if text == "":
@@ -392,6 +395,8 @@ func _take(what: Dictionary) -> void:
 	if _rows.is_empty() or what.t - _rows[-1].t > 1.0 or _rows[-1].has("end"):
 		_rows.append({"t": what.t, "title": "", "lines": []})
 	_rows[-1].lines.append(text)
+	if what.has("ask") and what.answer != null:
+		_rows[-1]["asked"] = what.talk
 	if what.has("end"):
 		_rows[-1]["end"] = true
 
@@ -489,6 +494,15 @@ func let(x: Dictionary) -> void:
 func forget(x: Dictionary) -> void:
 	plan.then.erase(x)
 	_begin(run.t)
+
+
+## Back to the question, for another answer than the one in the plan, also after "Play it through".
+func ask_again(talk: String, t: float) -> void:
+	plan.answers.erase(talk)
+	_left_open.erase(talk)
+	_asked_again = talk
+	play(false)
+	_begin(t + 1.0)
 
 
 func answer(number: int) -> void:
@@ -894,6 +908,8 @@ func _row(row: Dictionary, is_last: bool) -> Control:
 		words.add_child(_words(row.title, look.SOFT if row.has("you") else look.INK, 480 if row.has("you") else 640))
 	for text in row.lines.slice(0, 30):
 		words.add_child(_words(text, look.INK if row.has("end") else look.SOFT, 640 if row.has("end") else 450))
+	if row.has("asked"):
+		words.add_child(parts.button(_say("ask_again"), ask_again.bind(row.asked, row.t)))
 	if row.has("you"):
 		var away: Button = parts.button("", forget.bind(row.you), "cross", _say("forget"))
 		away.custom_minimum_size = Vector2(26, 24)

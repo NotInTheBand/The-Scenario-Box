@@ -41,7 +41,16 @@ func key(_event: InputEventKey) -> bool:
 
 
 func show_problems() -> void:
-	pass
+	# The check comes a moment after a change. What was mended meanwhile is no longer said.
+	if _shown == sheet.desk.layer and _wrong_now() != _told:
+		fill()
+
+
+var _told := []
+
+func _wrong_now() -> Array:
+	var some: Array = sheet.mission.ids(sheet.desk.layer).slice(0, 100)
+	return sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) in some).map(func(f: Dictionary) -> Array: return [f.id, f.text])
 
 
 func rect_of(_s: String) -> Rect2:
@@ -59,6 +68,7 @@ func _fill_now() -> void:
 	var row: String = sheet.desk.layer
 	var before := _scroll.scroll_vertical if _shown == row else 0
 	_shown = row
+	_told = _wrong_now()
 	sheet.parts.clear(_all)
 	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

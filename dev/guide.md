@@ -448,7 +448,7 @@ Soldiers see, hear and get shot at by themselves. `notices` asks what they know:
 - **A place can move:** `"riker_spot": { "around": "riker", "radius": 30 }` goes where he goes. `hold` there makes a bodyguard, `attack` a hunt, and `enters` asks who is close to him. `{ "seen_by": "lookout", "radius": 40 }` is where the lookout last noticed somebody.
 - **The place around somebody who dies stays where they fell.** So an attack on `riker_spot` after his death goes to where it happened, not to where he was meant to stand.
 - **Nobody can ask who killed somebody,** or where a shot came from. The nearest thing is `notices` with `$seen`: whom they know of.
-- Give reactions to groups with the owner `story`. A group that the AI leads follows its own plan and no orders.
+- Give reactions to groups with the owner `story`. A group that the AI leads fights in its own way: of an order it only takes the place, as its aim.
 
 <!-- /with -->
 <!-- with: ready -->

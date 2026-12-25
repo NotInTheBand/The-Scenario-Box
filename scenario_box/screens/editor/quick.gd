@@ -64,7 +64,7 @@ func _around(id: String, condition: Dictionary) -> Dictionary:
 		if area == "" and areas[n] is Dictionary and window.parts.same(areas[n].get("around"), who):
 			area = str(n)
 	if area == "":
-		area = mission.name_of(mission.add("places", {"around": who, "radius": NEAR}, say("when.near_area", {"who": desk.title_of(id)})))
+		area = mission.name_of(mission.add("places", {"name": say("when.near_area", {"who": desk.title_of(id)}), "around": who, "radius": NEAR}, say("when.near_area", {"who": desk.title_of(id)})))
 	return {"enters": area, "who": condition.near} if area != "" else {}
 
 
@@ -104,8 +104,9 @@ func _what_happens(id: String) -> Array:
 					all.append([one[1], say("when." + one[0])])
 			if group != "":
 				for side in _sides_with_groups():
-					if side != mission.side_of("groups." + group):
-						all.append([{"near": side}, say("when.side_near", {"side": mission.title("sides." + side)})])
+					# "Around Tomas" doesn't count Tomas, so their own side can come near only if it has others.
+					if side != mission.side_of("groups." + group) or mission.ids("groups").any(func(one: String) -> bool: return one != "groups." + group and mission.side_of(one) == side):
+						all.append([{"near": side}, say("when.side_near" if side != mission.side_of("groups." + group) else "when.others_near", {"side": mission.title("sides." + side)})])
 				all.append([{"near": null}, say("when.group_near")])
 	return all.filter(func(one: Array) -> bool:
 		if one[0].has("near"):
@@ -191,6 +192,17 @@ func steps_by_name(trigger: String) -> Array:
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
 			out.append([{"remove": name}, say("then.remove", who), "", head, "", look.words.get("map.also.remove", "")])
+	return out
+
+
+## What can be so of the switches, goals, talks, areas and groups of this mission, so that typing their name finds it.
+func conditions_by_name() -> Array:
+	var out := []
+	for part in ["values", "goals", "talks", "areas", "groups", "people"]:
+		for id in mission.ids(part).slice(0, MOST):
+			for one in _what_happens(id):
+				if not one[0].has("near"):
+					out.append([one[0], say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
 	return out
 
 
@@ -390,6 +402,19 @@ func _lost_one(id: String) -> Dictionary:
 	return {"men": mission.name_of(id), "at_most": men - 1} if men > 1 else {}
 
 
+## What a goal says by itself, from what it asks for.
+func text_for(goal: Dictionary) -> String:
+	var about := ""
+	for part in {"place": "places", "group": "groups", "person": "people"}:
+		if goal.get(part) is String:
+			about = "%s.%s" % [{"place": "places", "group": "groups", "person": "people"}[part], goal[part]]
+	if goal.do == "story":
+		return say("new.goal_name")
+	if goal.do == "reach" and goal.get("group") is String and goal.get("place") is String:
+		return say("goal.as.bring", {"who": mission.title("groups." + goal.group), "what": mission.title("places." + goal.place)})
+	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
+
+
 # From the map one stays on the map, because the next thing to do is usually there, too.
 func _new_goal(made: Dictionary, stay: bool) -> void:
 	if made.has("town"):
@@ -410,7 +435,7 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 	var once: Dictionary = made.get("once", {})
 	made.erase("once")
 	if not made.has("text"):
-		made["text"] = say("goal.as.bring", {"who": mission.title("groups." + made.group), "what": mission.title("places." + made.place)}) if made.do == "reach" and made.has("group") else say("new.goal_name") if made.do == "story" else say("goal.as." + made.do, {"what": desk.title_of(about) if about != "" else ""})
+		made["text"] = text_for(made)
 	var led: Array = mission.led_by_players()
 	if led.size() > 1:
 		var side: String = mission.side_of(about) if made.do == "keep_alive" else desk.side

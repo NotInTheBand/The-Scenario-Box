@@ -729,7 +729,7 @@ Soldiers see, hear and get shot at by themselves. `notices` asks what they know:
 - **A place can move:** `"riker_spot": { "around": "riker", "radius": 30 }` goes where he goes. `hold` there makes a bodyguard, `attack` a hunt, and `enters` asks who is close to him. `{ "seen_by": "lookout", "radius": 40 }` is where the lookout last noticed somebody.
 - **The place around somebody who dies stays where they fell.** So an attack on `riker_spot` after his death goes to where it happened, not to where he was meant to stand.
 - **Nobody can ask who killed somebody,** or where a shot came from. The nearest thing is `notices` with `$seen`: whom they know of.
-- Give reactions to groups with the owner `story`. A group that the AI leads follows its own plan and no orders.
+- Give reactions to groups with the owner `story`. A group that the AI leads fights in its own way: of an order it only takes the place, as its aim.
 
 **Ready-made reactions.** Use them like an own step, `{ "use": "fall_back", "who": "guards", "to": "ridge" }`:
 
@@ -966,7 +966,7 @@ The examples are in the script's way of writing. In the file, `enters("bridge", 
 For `when`, `wait_until`, `if`, `while` and `expect`.
 
 - **`after`** (time, `since`? (event)) This much battle time has passed since the start, or since an event last ran. With `since`, it isn't true as long as that event has never run. `after(30, "ambush")`
-- **`enters`** (place, `who` (who or list), `share`? (any or half or all), `at_least`? (number: 1 to 600)) Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. `enters("bridge", "column", "half")`
+- **`enters`** (place, `who` (who or list), `share`? (any or half or all), `at_least`? (number: 1 to 600)) Men of a group or side are in the place, or this person is. One man is enough unless `share` or `at_least` asks for more. `share` is of those still left. Not true for a group that isn't on the field. If the place goes along with somebody, their own group doesn't count for its side. `enters("bridge", "column", "half")`
 - **`holds`** (place, `side` (side)) This side has men in the place and no other side does. `holds("bridge", "west")`
 - **`gone`** (group or side or list) The group was on the field and has nobody left who can fight. Not true for a group that hasn't been sent yet, or that was removed. `gone("guards")`
 - **`half`** (group or side or list) Half of the group or less is left, compared with what it had at the start. Stays true when it is gone. Not true for a group that isn't on the field. `half("column")`
@@ -1012,7 +1012,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
-- **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100), `quiet`? (yes no)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player or the AI leads. `order("column", "attack", "bridge")`
+- **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100), `quiet`? (yes no)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player leads. One that the AI leads takes the place of `move`, `attack` or `hold` as its aim, and goes for enemies it knows of first. With any other order it changes over to the story. `order("column", "attack", "bridge")`
 - **`owner`** (group, `to` (owner), `place`? (place), `seat`? (seat), `lend`? (yes no)) Hands the group to the story, the AI, its player, or freezes it. Does nothing if it isn't on the field. `owner("column", "ai", "bridge")`
 - **`may_lead`** (group, `on` (yes no)) Whether players of its side may give this group orders, whoever leads it now. Their first order takes it over. Does nothing if it isn't on the field. `may_lead("column", false)`
 - **`put`** (group, `at` (place), `facing`? (number: 0 to 359)) The group stands somewhere else at once, without going there. Whoever rides in it comes along, and whoever rides in a vehicle of another group gets out. It forgets the order it had and stays; one that the AI leads goes on for its aim from there. Does nothing if it isn't on the field, or if there is no room. `put("platoon", "forest_road", 90)`
@@ -1252,7 +1252,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: No `give_up` when something can go wrong. But: Give it one, or the event may hang for the rest of the battle.
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
 - Not: `send` to move a group that is on the field. But: `order` with `move`, or `put` to have it there at once.
-- Not: An order to a group with the owner `ai` or `player`. But: First `owner` with `story`, then the order.
+- Not: An order to a group with the owner `player`, or an exact one to a group with `ai`. But: First `owner` with `story`, then the order.
 - Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.
 - Not: `put` for a group that still waits. But: `send`, with `at` for another place than its own.
 - Not: `explode` to bring a house down. But: `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.

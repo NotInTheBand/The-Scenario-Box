@@ -46,10 +46,10 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 
 1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
-2. On the right: more units, who leads it, whether it comes later, its first order.
+2. On the right: more units, who leads it, whether it comes later, its first order. Below "Who leads it" a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
-4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
-5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
+4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
+5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would do it in its own way.
 6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other. Shift and a right click on the first place closes the way, and they go round and round (also a check under "First order").
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
@@ -79,7 +79,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Changing a finished mission:** deleting something that triggers name offers to take out the steps, goals and triggers that make no sense without it, too, in one step back. **Nodes** without a trigger open shows how all of them lead to each other, from left to right. A trigger shows below each talk what is said in it.
 
-**A right click on empty ground** places things right there: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there.
+**A right click on empty ground** places things right there, also while an area, a person or anything else but a group is chosen: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there.
 
 **Talks and answers beside the trigger:** in a list of talks, goals, switches or endings, whatever is typed and isn't there yet can be made with Enter. For a talk it is what is said, by somebody the trigger is about. With the step chosen, its lines, a question and the answers are written on the right, and **Then…** beside an answer begins the trigger for it. **Add a step** offers first what has to do with this trigger's groups.
 
@@ -91,11 +91,11 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Towns are places:** wherever a place is asked for, also for a goal, the map's named towns are in the list. Choosing one makes its area.
 
-**When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
+**When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. For somebody of the player's own side it says "others of West come near", because they themselves don't count in an area that goes along with them. How near is a number beside the condition, 30 m to begin with, and a dashed ring on the map shows it. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
 
-**A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
+**A rescue:** a right click on the map, "Soldiers of West here…" and in that list "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
 **A building:** a right click on one, on the mission side, offers a goal with it and what happens there, also while a group of the players is still chosen from placing it. Both make a small area just around it, or take the one that is there. **Pieces** are in Ctrl+K and in "Build something here", too.
 
@@ -129,7 +129,7 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
 
-**Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
+**Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. **Try another answer** below a question that was answered, also by "Play it through", goes back to it. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
 **Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then it says whether and how the mission ends, and which triggers never ran. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
 

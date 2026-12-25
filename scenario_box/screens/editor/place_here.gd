@@ -88,16 +88,30 @@ func _list(near: Rect2, all: Array, p: Vector2) -> void:
 func _ask_name(side: String, p: Vector2) -> void:
 	window.ask_for_text(say("here.person_name"), "", say("ok"), func(called: String) -> void:
 		mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
-			var group := _put(["groups", "rifles", side], p)
-			if group == "":
-				return
 			var person: String = mission.add("people", {"name": called, "side": side, "soldier": true}, called)
 			if person == "":
 				window.toast(desk.edits.why)
 				return
-			mission.change(group, {"units": ["rifles:1"], "people": [mission.name_of(person)]})
-			desk.choose([mission.call_it(group, called)]))
-		_last.pop_front())
+			_stand(person, side, p)))
+
+
+## Somebody who is only in the list of people gets a place on the map.
+func put_person(id: String) -> void:
+	window.pick_on_map("spot", say("person.click"), func(p: Vector2) -> void:
+		if mission.entry(id) is Dictionary:
+			mission._as_one(say("person.put"), func() -> void:
+				mission.change(id, {"soldier": true})
+				_stand(id, mission.side_of(id), p)))
+
+
+# Alone in a group. Triggers lead it, or the player could walk off with somebody who is to be found somewhere.
+func _stand(person: String, side: String, p: Vector2) -> void:
+	var group := _put(["groups", "rifles", side], p)
+	_last.pop_front()
+	if group == "":
+		return
+	mission.change(group, {"units": ["rifles:1"], "people": [mission.name_of(person)], "owner": "story", "seat": null})
+	desk.choose([mission.call_it(group, mission.title(person))])
 
 
 ## Places it there and chooses it. What takes more than one click begins there, and goes on with the mouse.

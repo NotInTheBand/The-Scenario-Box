@@ -145,12 +145,6 @@ func _steps(list: Variant, spot: String, deep: int) -> void:
 			var set_in: MarginContainer = sheet.parts.padded(add, int(NUMBER + DEEP * (deep + 1)), 0, 0, 0)
 			_all.add_child(set_in)
 			_ends[here + "." + key] = add
-		if step is Dictionary and sheet.tell.word_of(step, "steps") == "if" and not step.has("else"):
-			var more := _add_button("lines.add_else", func(_b: Button) -> void: sheet.mission.put_in(sheet.id, here + ".else", []))
-			more.add_theme_font_size_override("font_size", 13)
-			more.add_theme_stylebox_override("normal", sheet.look.box(Color.TRANSPARENT, 38, 2))
-			more.add_theme_color_override("font_color", sheet.look.FAINT)
-			_all.add_child(sheet.parts.padded(more, int(NUMBER + DEEP * deep), 0, 0, 0))
 
 
 ## `before`: a number, or "all|when" for a word between two conditions that turns "and" into "or".

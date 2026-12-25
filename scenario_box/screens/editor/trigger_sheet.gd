@@ -360,7 +360,9 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 		# What has to do with this trigger goes first. The rest by name is found by typing it.
 		var named: Array = window.quick.steps_by_name(id)
 		all = named.filter(func(one: Array) -> bool: return one[3] == say("then.close")) + all + named.filter(func(one: Array) -> bool: return one[3] != say("then.close"))
-	window.blank.choose_from(near, all, say("list.find_word"), func(word: Variant) -> void:
+	else:
+		all += window.quick.conditions_by_name()
+	window.blank.choose_from(near, all, say("list.find_word" if part == "steps" else "list.find_condition"), func(word: Variant) -> void:
 		done.call(fresh(word, part) if word is String else word.duplicate()))
 
 

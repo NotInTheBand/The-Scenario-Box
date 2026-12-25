@@ -348,6 +348,8 @@
   "map.foot.snap_tip": "New points catch on roads, trenches and ends. Hold Alt to turn this around.",
   "map.foot.grid": "Grid",
   "map.foot.grid_tip": "New points go to whole 5 metres. Hold Alt to turn this around.",
+  "map.foot.look": "Defilade's map",
+  "map.foot.look_tip": "The land as Defilade's own maps show it. Without this it is a drawing on paper.",
   "map.foot.fit": "Show the whole map",
   "map.foot.overview": "Overview",
   "map.foot.overview_tip": "The whole map, small. Click or pull on it to fly there.",

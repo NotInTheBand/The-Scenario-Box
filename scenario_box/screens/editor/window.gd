@@ -515,6 +515,11 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
+	row.add_child(_switch(_say("foot.look"), symbols.game_look, func(on: bool) -> void:
+		symbols.game_look = on
+		view.refresh()
+		_overview.refresh()
+		said.emit({"m": "map_look", "to": "game" if on else "drawing"}), _say("foot.look_tip")))
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
 	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
@@ -1288,7 +1293,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 ## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.
 func _draw_tile(on: Control, which: String, kind: String) -> void:
 	var paper := Rect2(on.size.x * 0.5 - 25, 6, 50, 26)
-	on.draw_rect(paper, symbols.PAPER)
+	on.draw_rect(paper, symbols.paper())
 	var middle := paper.get_center()
 	if which == "groups":
 		symbols.group(on, {"kind": kind, "side": desk.side}, middle, 0.35)

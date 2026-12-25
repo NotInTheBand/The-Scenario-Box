@@ -20,6 +20,7 @@ var home := ""
 var in_the_way := Callable()
 ## Other places for the maker's files, for tests.
 var folders := {}
+var map_look := "game"            # how the land is drawn at first: "game" or "drawing"
 
 var _load: Callable
 var _scripts := {}
@@ -83,6 +84,7 @@ func open() -> void:
 	parts.look = look
 	var symbols = _scripts.symbols.new()
 	symbols.map_data = _map_data
+	symbols.game_look = map_look != "drawing"
 	var writer = _scripts["format/writer.gd"].new()
 	var pieces = _scripts["format/pieces.gd"].new()
 	var checker = _scripts["format/map_check.gd"].new()

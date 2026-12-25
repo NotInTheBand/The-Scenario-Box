@@ -1,7 +1,7 @@
 extends RefCounted
 ## Hills and hollows with smooth sides, on a map that is built from drawn land (`country.gd`).
-## The game asks one object how high the land is at a spot. Where hills are drawn, that object is ours: it
-## answers for the plateaus as before and adds the hills. `raise` then builds the ground that is seen, walked on
+## Where hills are drawn, `with_hills` makes the object that says how high the land is: it answers for the
+## plateaus as before and adds the hills. `raise` then builds the ground that is seen, walked on
 ## and shot at. How high it is anywhere is the work of `format/relief.gd`.
 ## What the game puts on a map by itself keeps off a hill, as it does with plateaus. Only woods grow over it.
 
@@ -26,7 +26,7 @@ const SINK := 0.06              # how far the edge of a hill goes into the plain
 const LAND := """extends "res://scripts/world/terrace_set.gd"
 var relief                      # format/relief.gd
 var middle := Vector2.ZERO      # where the middle of the map lies for us
-var spare := -1                 # the number of the plateau that is only there because the game wants one
+var spare := -1                 # the number of a plateau that is only there so that our heights count
 var is_built := false           # until then nothing asks for slopes
 var _slope
 var ground := Callable()        # () -> the arena, while woods may grow on hills
@@ -98,9 +98,8 @@ func face_runs() -> Array:
 	return super().filter(func(r): return r[1] != spare)
 
 
-## True while the woods are planted, for a spot inside of one. Each plant is put down at height 0 right after this
-## question, so whatever was put down since the last one is lifted here. That needs no frame in between, and so it comes out
-## the same on every computer.
+## True while the woods are planted, for a spot inside of one. Whatever was planted since the last question is lifted
+## here. That needs no frame in between, and so it comes out the same on every computer.
 func _is_wood(p: Vector2) -> bool:
 	var arena = ground.call()
 	if not is_instance_valid(arena) or not is_instance_valid(arena.growth) or arena.plan == null or arena.plan.farm == null:
@@ -194,7 +193,7 @@ func with_hills(plain, relief, middle: Vector2):
 		for key in plain.get_meta_list():
 			out.set_meta(key, plain.get_meta(key))
 	if out.terraces.is_empty():
-		# Without any plateau the game doesn't ask for heights. This one lies far outside the map, and nothing is built of it.
+		# There has to be one plateau, or our heights don't count. This one lies far outside the map, and nothing is built of it.
 		var t = kinds.Terrace.new()
 		t.kind = kinds.Kind.MESA
 		t.outline = PackedVector2Array([Vector2(-9000, -9000), Vector2(-8990, -9000), Vector2(-8990, -8990)])

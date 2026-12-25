@@ -48,6 +48,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
    ```
    godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name]
    ```
+   `box.gd -- through <pack folder> [scenario]` plays each scenario by itself, the straight way from goal to goal, and names what never ran. If it gets stuck there, a player might, too.
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
@@ -585,7 +586,7 @@ event("fresh_men", {
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
 
 **`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 
@@ -779,7 +780,7 @@ These go into the list `then`:
 
 - `{ "at": "4:00", "kill": "guards" }` removes a group. With `"leave": 5`, five are left.
 - `{ "at": "5:00", "die": "imre" }` is for one person.
-- `{ "at": "3:00", "put": "squad", "place": "well" }` moves a group into a place at once. Groups that ride in a vehicle come along with it, but killing the vehicle doesn't kill them. The player's groups don't move by themselves, so `put` them where the player would go.
+- `{ "at": "3:00", "put": "squad", "place": "well" }` moves a group into a place at once. Groups that ride in a vehicle come along with it, but killing the vehicle doesn't kill them. The player's groups don't move by themselves, so `put` them where the player would go. Or let them walk, so that they also pass what lies in between: `{ "at": "1:00", "walk": "squad", "to": "well" }`, at 2.5 metres in a second, vehicles at 7. `to` is a place, a group or `[x, z]`.
 
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.
 - `{ "at": "2:20", "shoot_at": "guards" }`.
@@ -1106,7 +1107,7 @@ The `do` of a goal.
 | `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
-| `story` | Only `finish` and `fail` decide. |  |
+| `story` | Only `finish` and `fail` decide. | `unless_failed`? |
 
 ### Orders
 

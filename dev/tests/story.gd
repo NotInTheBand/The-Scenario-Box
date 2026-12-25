@@ -1707,6 +1707,20 @@ func test_goals() -> void:
 	same(p.screens.size(), before, "silent after the end")
 
 
+func test_goals_that_only_last() -> void:
+	var goals := {"goals": {"unseen": {"do": "story", "unless_failed": true, "optional": true, "text": "Stay unseen"}, "whole": {"do": "story", "unless_failed": true, "text": "Lose no truck"},
+		"away": {"do": "story", "text": "Get away"}}, "ends_by": "goals"}
+	var away := {"away": {"when": {"after": "0:05"}, "do": [{"finish": "away"}]}}
+	var end: Dictionary = play(goals.merged({"events": away})).run(8).shown("end")[0]
+	same([end.ending, end.goals], ["won", {"unseen": "done", "whole": "done", "away": "done"}], "nothing failed them")
+	end = play(goals.merged({"events": away.merged({"seen": {"when": {"after": "0:02"}, "do": [{"fail": "unseen"}]}})})).run(8).shown("end")[0]
+	same([end.ending, end.goals.unseen, end.goals.whole], ["won", "failed", "done"], "an extra one failed")
+	end = play(goals.merged({"events": away.merged({"seen": {"when": {"after": "0:02"}, "do": [{"fail": "whole"}]}})})).run(8).shown("end")[0]
+	same([end.ending, end.goals.whole], ["lost", "failed"], "one that counts failed")
+	var p := play({"goals": {"unseen": goals.goals.unseen}, "events": {}, "ends_by": "goals"}).run(20)
+	check(not p.e.ended(), "alone it ends nothing")
+
+
 func test_a_failed_goal_loses() -> void:
 	var goals := {"goals": {"ben": {"do": "keep_alive", "person": "ben", "text": "Ben"}, "hold": {"do": "hold", "place": "hill", "for": "5:00", "text": "Hold"}}, "ends_by": "goals"}
 	var p := play(goals).run(2)

@@ -302,11 +302,11 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends.
 
 ## How it ends
 
-- **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
+- **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, and a `story` goal with `unless_failed` while nothing has failed it, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
 - **`"ends_by": "events"`**: only an `end` step ends it.
 - When the goals decide, the steps and talks that this set off are finished first, for at most a minute. So an event on the last goal can still say something, or choose another ending with `end`.
 - In both, it is `lost` when no player has anyone left to lead and nobody is still to come, 10 seconds after the last steps are finished. A group that the story or the AI leads doesn't keep a player in the battle, unless an event can still hand it to them. An event that waits for something that can't happen any more, such as a goal only the dead could reach, doesn't count. `"wiped_out": "goes_on"` turns all of this off. If the host of Gods Eye View took them away, it waits until the host goes back to their team.
@@ -412,5 +412,9 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
 A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
+
+`{ "at": "1:00", "walk": "platoon", "to": "bridge" }` is somebody whom a player leads there, evenly at 2.5 metres in a second, vehicles at 7 (both guessed). `to` is a place, a group or `[x, z]`, and what they pass on the way counts. `put` sets them down there at once.
+
+`story/play_through.gd` writes such a plan by itself: it goes from goal to goal the straight way, presses what triggers wait for, and never lets one of the players' own fall. `box.gd -- through <pack folder>` plays all scenarios so, and "Play it through" in the editor the open one.
 
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

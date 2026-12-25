@@ -14,6 +14,7 @@ signal menu_wanted(at: Vector2, p: Vector2)
 signal order_wanted(p: Vector2)
 signal pointer_at(p: Vector2)
 
+const SIGN_IN_AREA := 70.0         # pixels: an area smaller than this lies under the sign of a group
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
@@ -173,7 +174,8 @@ func entry(id: String) -> Variant:
 ## As the map shows it: a group that stands in a place gets a point of its own.
 func drawn(id: String) -> Dictionary:
 	if mission.part_of(id) != "groups":
-		return entry(id)
+		var found: Variant = entry(id)           # a damaged file can name what isn't there
+		return found if found is Dictionary else {}
 	for thing in things():
 		if thing[0] == id:
 			return thing[2]
@@ -348,9 +350,11 @@ func area_at(p: Vector2) -> String:
 
 
 ## Groups come first. An area is taken by its edge, so that a click inside it can begin a frame around several groups,
-## or anywhere in it while areas are in hand.
+## or anywhere in it while areas are in hand. Even then the sign of a group in it is the group, unless it covers the area.
 func _mission_at(p: Vector2, room: float) -> String:
 	var found := ""
+	var group := ""
+	var wide := 0.0              # the area that was hit, in pixels
 	var all := things()
 	for i in range(all.size() - 1, -1, -1):
 		var thing: Array = all[i]
@@ -365,11 +369,12 @@ func _mission_at(p: Vector2, room: float) -> String:
 				var r: float = map_data.width_of("places", thing[2]) * 0.5
 				hit = far <= r + room and (layer == "areas" or far >= r - room)
 			_: hit = map_data.is_hit("places", thing[2], p, room)
-		if hit and row == layer:
-			return thing[0]
-		if hit and found == "":
+		if hit and row == "groups" and group == "":
+			group = thing[0]
+		if hit and (found == "" or row == layer and row_of(found) != layer):
 			found = thing[0]
-	return found
+			wide = map_data.width_of("places", thing[2]) * zoom() if row == "areas" else 0.0
+	return group if group != "" and wide > SIGN_IN_AREA else found
 
 
 func zoom() -> float:
@@ -865,12 +870,57 @@ func add_with_tool(at: Vector2) -> String:
 
 # A group is called after its unit, with a number from the second one on.
 func _add_to_mission(made: Dictionary) -> String:
-	if tool.layer != "groups":
-		return mission.add("places", made, say("one.area" if tool.layer == "areas" else "one.route"))
+	if tool.layer == "areas":
+		return add_area(made)
+	if tool.layer == "routes":
+		return mission.add("places", made, say("one.route"))
 	var called: String = mission.unit_name(tool.kind)
 	var after: String = mission.free_name("groups", called).trim_prefix(called.to_lower().replace(" ", "_").replace("-", "_"))
 	made["name"] = called + after.replace("_", " ")
 	return mission.add("groups", made, called)
+
+
+## An area on a town has the town's name, unless another place has it already.
+func add_area(made: Dictionary) -> String:
+	var town := town_at(map_data.point(made.at))
+	if town == "" or mission.ids("areas").any(func(id: String) -> bool: return mission.title(id) == town):
+		return mission.add("places", made, say("one.area"))
+	made["name"] = town
+	return mission.add("places", made, town)
+
+
+## Named towns without an area of their name, those next to `middle` first.
+func towns_without_area(middle: Vector2) -> Array:
+	var has: Array = mission.ids("areas").map(mission.title)
+	var out := []
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has:
+			has.append(town.name)
+			out.append([middle.distance_to(map_data.point(town.at)), id])
+	out.sort()
+	return out.map(func(one: Array) -> String: return one[1])
+
+
+## An area as large as this town. Gives its id, "" with `edits.why` when there is no more room.
+func area_on_town(id: String) -> String:
+	var town: Dictionary = entry(id)
+	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
+
+
+## The name of the town, village or farm here, or "".
+func town_at(p: Vector2) -> String:
+	var best := ""
+	var near := INF
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+			continue
+		var far := p.distance_to(map_data.point(town.at))
+		if far < near and far <= map_data.width_of("country.towns", town) * 0.5:
+			best = town.name
+			near = far
+	return best
 
 
 func add_line_with_tool(line: PackedVector2Array) -> void:

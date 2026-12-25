@@ -384,12 +384,12 @@ func _still_there(id: String) -> bool:
 	if id.begins_with("props."):
 		return props.is_whole(b)
 	if id.begins_with("works."):
-		return DUG.has(b.entry.kind) and b.strokes.all(func(s): return _trench().strokes.has(s))
+		return DUG.has(b.entry.get("kind")) and b.strokes.all(func(s): return _trench().strokes.has(s))
 	return true
 
 
 func _hangs_on(id: String, entries: Dictionary) -> bool:
-	if not id.begins_with("works.") or not str(_built[id].entry.kind) in ON_TRENCH:
+	if not id.begins_with("works.") or not str(_built[id].entry.get("kind")) in ON_TRENCH:
 		return false
 	var here: Rect2 = map_data.bounds_of("works", _built[id].entry).grow(8.0)
 	for other in entries:
@@ -440,6 +440,8 @@ func _wrong(layer: String, entry: Dictionary) -> String:
 	if not kinds.is_empty() and not entry.get("kind") in kinds:
 		return "This version of The Scenario Box doesn't know this kind of thing."
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	if entry.has("at") and not map_data.is_point(entry.at):
+		return "It has no place on the map, or too few or too many points."
 	if points.size() < (2 if map_data.shape_of(layer, entry) == "line" else 1) or points.size() > MOST_POINTS:
 		return "It has no place on the map, or too few or too many points."
 	var half: float = field.game().arena.half

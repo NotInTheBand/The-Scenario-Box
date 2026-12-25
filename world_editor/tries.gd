@@ -353,7 +353,8 @@ func _view() -> void:
 	edits.undo()
 	await _way_by_hand()
 	await _from_above(edits, eye)
-	await _side_by_side(edits, eye)
+	if main.options.get("only") != "rest":
+		await _side_by_side(edits, eye)
 	eye = main.walk._eye          # it has been to the flat map and back
 	w.set_work("map")
 	await _works_by_hand(eye)

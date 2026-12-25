@@ -87,6 +87,8 @@ Fewer than you think. One squad and a machine gun against six men in a village i
 
 Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D. It works from one mission to another, too, also with triggers, talks and goals. What they need comes along.
 
+With nothing chosen, a click with the right mouse button on empty ground asks what should stand there: soldiers of a side, an area, or a goal with its area. An area on a town is called after it.
+
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
 Hold Shift with the right mouse button to add the next place, and the next. The map numbers them. A trigger named after the group keeps the way, so open that one to change an order or put a talk in between.

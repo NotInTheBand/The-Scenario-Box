@@ -657,12 +657,38 @@ func add_with_tool(at: Vector2) -> String:
 
 # A group is called after its unit, with a number from the second one on.
 func _add_to_mission(made: Dictionary) -> String:
-	if tool.layer != "groups":
-		return mission.add("places", made, say("one.area" if tool.layer == "areas" else "one.route"))
+	if tool.layer == "areas":
+		return add_area(made)
+	if tool.layer == "routes":
+		return mission.add("places", made, say("one.route"))
 	var called: String = mission.unit_name(tool.kind)
 	var after: String = mission.free_name("groups", called).trim_prefix(called.to_lower().replace(" ", "_").replace("-", "_"))
 	made["name"] = called + after.replace("_", " ")
 	return mission.add("groups", made, called)
+
+
+## An area on a town has the town's name, unless another place has it already.
+func add_area(made: Dictionary) -> String:
+	var town := town_at(map_data.point(made.at))
+	if town == "" or mission.ids("areas").any(func(id: String) -> bool: return mission.title(id) == town):
+		return mission.add("places", made, say("one.area"))
+	made["name"] = town
+	return mission.add("places", made, town)
+
+
+## The name of the town, village or farm here, or "".
+func town_at(p: Vector2) -> String:
+	var best := ""
+	var near := INF
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+			continue
+		var far := p.distance_to(map_data.point(town.at))
+		if far < near and far <= map_data.width_of("country.towns", town) * 0.5:
+			best = town.name
+			near = far
+	return best
 
 
 func add_line_with_tool(line: PackedVector2Array) -> void:

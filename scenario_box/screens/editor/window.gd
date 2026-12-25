@@ -113,6 +113,7 @@ var first_steps: RefCounted
 var quick: RefCounted
 var ready_made: RefCounted
 var anything: RefCounted
+var place_here: RefCounted
 var carry: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
@@ -636,6 +637,10 @@ func _make_right() -> Control:
 	anything.window = self
 	anything.desk = desk
 	anything.mission = mission
+	place_here = scripts.place_here.new()
+	place_here.window = self
+	place_here.desk = desk
+	place_here.mission = mission
 	carry = scripts.carry.new()
 	carry.window = self
 	begin = scripts.begin.new()
@@ -2815,6 +2820,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		hint.offset_right = -12
 		b.add_child(hint)
+		if keys != "":
+			b.custom_minimum_size.x = maxf(230.0, b.get_combined_minimum_size().x + hint.get_combined_minimum_size().x + 24.0)
 		all.add_child(b)
 	var any: bool = not desk.chosen.is_empty()
 	var free: bool = any and not desk.chosen_locked()
@@ -2856,6 +2863,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	if desk.work == "map":
 		add.call("menu.paste", "Ctrl+V", paste)
 	if not any:
+		if not desk.is_outside(p):
+			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
 	hand.view.add_child(_menu)
 	_menu.reset_size()

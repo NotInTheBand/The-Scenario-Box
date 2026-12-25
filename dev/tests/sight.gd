@@ -52,8 +52,30 @@ func _init() -> void:
 				others += 1
 	print("        %d lines, %d of them end somewhere, %d differ, at most %.1f ms for all around" % [looked, ended, others, worst / 1000.0])
 	_check("it says what ground.gd says", looked > 1000 and ended > looked / 2 and others <= looked / 200)
+	_check("without hills nothing is hidden in between", sight.gaps(Vector2.ZERO, sight.far(Vector2.ZERO, 400.0)).is_empty())
+	ground = Hilly.new()
+	sight.ground = ground
+	var all := PackedFloat32Array()
+	all.resize(sight.RAYS)
+	all.fill(400.0)
+	var t := Time.get_ticks_usec()
+	var gaps: Array = sight.gaps(Vector2.ZERO, all)
+	print("        hills all around take %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	print("        behind the ridge: ", gaps[0])
+	_check("the land behind a ridge is hidden, the slope behind it is not, and the top of that is", gaps[0].size() == 4 and absf(gaps[0][0] - 108.0) < 9.0 and absf(gaps[0][1] - 268.0) < 9.0)
+	_check("and nothing on the other side", gaps[180].is_empty())
+	ground.relief = null
 	print("All good." if _failed == 0 else "%d failed." % _failed)
 	quit(mini(_failed, 1))
+
+
+# A ridge 10 m high at 100 m in the east, and a plain 40 m high from 300 m on, with a slope before it.
+class Hilly extends RefCounted:
+	var relief: RefCounted = self
+	func is_near(_p: Vector2, _room := 0.0) -> bool:
+		return true
+	func at(p: Vector2) -> float:
+		return 10.0 if absf(p.x - 100.0) < 8.0 else clampf((p.x - 220.0) * 0.5, 0.0, 40.0)
 
 
 func _blob(wide: float) -> Array:

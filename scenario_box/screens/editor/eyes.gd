@@ -17,6 +17,7 @@ var on := false
 var _stale := true
 var _land_of := [null, null]    # which edits and survey `ground` is about
 var _far := {}                  # point -> what sight.far says
+var _gaps := {}                 # and what sight.gaps does
 
 
 ## The land has changed. It is looked at again when somebody asks.
@@ -65,29 +66,56 @@ func draw(sheet: Control, view: Control, pointer: Variant) -> void:
 		_stale = false
 		_land_of = [desk.edits, desk.survey]
 		_far = {}
+		_gaps = {}
 		ground.setup(desk.map_data, desk.edits.scenario, desk.survey)
 		sight.setup(ground)
 	var all := from_where(pointer)
 	var strong := 0.34 / pow(maxf(all.size(), 1.0), 0.6)
 	var known := {}
+	var gaps := {}
 	for p in all:
 		known[p] = _far[p] if _far.has(p) else sight.far(p, REACH)
-		_draw_fan(sheet, view, p, known[p], strong)
+		gaps[p] = _gaps[p] if _far.has(p) else sight.gaps(p, known[p])
+		_draw_fan(sheet, view, p, known[p], gaps[p], strong)
 	_far = known
+	_gaps = gaps
 	if all.size() == 1:
 		_draw_rings(sheet, view, all[0])
 
 
-func _draw_fan(sheet: Control, view: Control, from: Vector2, far: PackedFloat32Array, strong: float) -> void:
+func _draw_fan(sheet: Control, view: Control, from: Vector2, far: PackedFloat32Array, gaps: Array, strong: float) -> void:
 	var put: Transform2D = view.put()
 	var points := PackedVector2Array([put * from])
 	var order := PackedInt32Array()
+	if not gaps.is_empty():
+		return _draw_pieces(sheet, put, from, far, gaps, strong)
 	for ray in far.size():
 		points.append(put * (from + sight.ahead(ray) * far[ray]))
 		order.append_array([0, ray + 1, (ray + 1) % far.size() + 1])
 	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([Color(SEEN, strong)]))
 	points[0] = points[-1]
 	sheet.draw_polyline(points, Color(SEEN.darkened(0.45), minf(strong * 2.5, 0.8)), 1.2, true)
+
+
+# With hills in between: every direction in pieces.
+func _draw_pieces(sheet: Control, put: Transform2D, from: Vector2, far: PackedFloat32Array, gaps: Array, strong: float) -> void:
+	var points := PackedVector2Array()
+	var order := PackedInt32Array()
+	for ray in far.size():
+		var next := (ray + 1) % far.size()
+		var a: Vector2 = sight.ahead(ray)
+		var b: Vector2 = sight.ahead(next)
+		var ends := PackedFloat32Array([0.0])
+		ends.append_array(gaps[ray])
+		ends.append(far[ray])
+		for i in range(0, ends.size(), 2):
+			if ends[i + 1] - ends[i] < 0.1:
+				continue
+			var last := far[next] if i + 2 == ends.size() and gaps[next].size() == gaps[ray].size() else ends[i + 1]
+			var n := points.size()
+			points.append_array([put * (from + a * ends[i]), put * (from + a * ends[i + 1]), put * (from + b * last), put * (from + b * ends[i])])
+			order.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([Color(SEEN, strong)]))
 
 
 func _draw_rings(sheet: Control, view: Control, from: Vector2) -> void:
@@ -125,5 +153,5 @@ func draw_answer(sheet: Control, view: Control, to: Variant) -> void:
 		sheet.draw_dashed_line(a.lerp(b, found.far / best.distance_to(to)), b, Color(symbols.RED, 0.8), 1.4, 6.0)
 	var key := "seen"
 	if not found.clear:
-		key = "wood" if found.why.begins_with("country.woods") else "high" if found.why.contains("country.plateaus") else "house"
+		key = "hill" if found.why.begins_with("a hill") else "wood" if found.why.begins_with("country.woods") else "high" if found.why.contains("country.plateaus") else "house"
 	view.write(sheet, b + Vector2(0, -22), words.call("sight." + key, {"far": roundi(best.distance_to(to))}), 13, colour)

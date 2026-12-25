@@ -366,6 +366,7 @@
   "map.sight.seen": "{far} m, in sight",
   "map.sight.house": "{far} m, hidden by a house",
   "map.sight.wood": "{far} m, hidden by a wood",
+  "map.sight.hill": "{far} m, hidden by a hill",
   "map.sight.high": "{far} m, hidden by high ground",
   "map.hint.sight": "Yellow is what lies open to somebody under the mouse, up to 400 m. Choose a group to look from there.",
   "map.hint.sight_chosen": "Yellow is what lies open to them, up to 400 m. Point anywhere to see how far it is and what is in the way.",

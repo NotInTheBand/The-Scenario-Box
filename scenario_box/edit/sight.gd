@@ -5,6 +5,9 @@ extends RefCounted
 ## It is worked out from the plan: houses, woods, high ground. What men in a battle notice depends on more than that.
 
 const RAYS := 360
+const REACH_OF_HILLS := 400.0    # metres. Hills further away than that hide nothing here
+const STEP := 8.0               # metres between two looks at how high a hill is
+const EYES := 1.6                # metres above the ground, for whoever looks and whoever is seen
 const MOST := 40                 # crossings with the edges of one wood that a ray keeps
 
 var ground: RefCounted           # ground.gd, set up with the land
@@ -48,6 +51,36 @@ func far(from: Vector2, reach: float) -> PackedFloat32Array:
 		if one[2] > high and not _is_beyond(from, one[1], reach):
 			_nearest(from, one[0], out)
 	return out
+
+
+## Behind a hill the land comes into sight again further on. So this tells for each ray which stretches of it lie hidden,
+## as metres [from, to, from, to, ...] below `far_`. Empty without hills nearby.
+func gaps(from: Vector2, far_: PackedFloat32Array) -> Array:
+	var relief: Variant = ground.get("relief")
+	if relief == null or not relief.is_near(from, REACH_OF_HILLS):
+		return []
+	var out := []
+	var eye: float = relief.at(from) + EYES
+	var any := false
+	for ray in RAYS:
+		var along := ahead(ray)
+		var hidden := PackedFloat32Array()
+		var steepest := -INF
+		var before := true
+		var d := STEP
+		while d < far_[ray]:
+			var up: float = relief.at(from + along * d) - eye
+			var seen := (up + EYES) / d >= steepest
+			if seen != before:
+				hidden.append(d - STEP * 0.5)
+				before = seen
+			steepest = maxf(steepest, up / d)
+			d += STEP
+		if hidden.size() % 2 == 1:
+			hidden.append(far_[ray])
+		any = any or not hidden.is_empty()
+		out.append(hidden)
+	return out if any else []
 
 
 static func ahead(ray: int) -> Vector2:

@@ -4113,7 +4113,7 @@ func _walk_there() -> void:
 	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
-	if _looked.get("centre") == view.centre:
+	if _looked.has("centre") and _looked.centre.distance_to(view.centre - view.gone_along) < 0.1:
 		message.merge(_looked.picture, true)
 	else:
 		# About as much as the flat map shows, and what is chosen in the middle.
@@ -4359,7 +4359,7 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if not was_flat and symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
-				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				_looked = {"centre": view.centre - view.gone_along, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:
 					if message.has(n):
 						_looked.picture[n] = message[n]

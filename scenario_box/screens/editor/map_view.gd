@@ -69,6 +69,7 @@ var centre := Vector2.ZERO
 
 ## The ground lies somewhere else on this control now: by how much, in pixels.
 var slipped: Callable
+var gone_along := Vector2.ZERO   # how far `centre` moved because panels came and went, not because the maker went elsewhere
 var _lay := Rect2()              # where this control was on the screen
 var _window := Vector2.ZERO
 var _land: Control
@@ -117,7 +118,9 @@ func _keep_ground() -> void:
 	var now := get_global_rect()
 	if window == _window and _lay.has_area() and now.has_area():
 		var far := get_global_transform().get_scale().x
-		centre += (now.get_center() - _lay.get_center()) / (zoom * far)
+		var by := (now.get_center() - _lay.get_center()) / (zoom * far)
+		centre += by
+		gone_along += by
 		if slipped.is_valid():
 			slipped.call((_lay.position - now.position) / far)
 	_window = window

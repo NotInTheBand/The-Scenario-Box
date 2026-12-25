@@ -558,6 +558,7 @@
   "map.one.map_house": "Ein Haus der Karte. Verschieb, dreh oder ändere es, und es wird deins. Entf nimmt es weg.",
   "map.one.map_yard": "Ein Haus der Karte mit seinem Hof. Verschieb, dreh oder ändere es, und es wird deins. Entf nimmt beides weg. Die Karte kennt nur den Hof genau, deshalb ist das Haus ungefähr dort gezeichnet, wo es steht.",
   "map.one.of_map": "{what} der Karte",
+  "map.one.road_in_town": "In einem Ort geht diese Straße in die eigenen Straßen des Ortes über. Ihre Linie dort zeigt also nur ungefähr, wo sie liegen.",
   "map.one.gone": "Dieses Haus der Karte ist weg. Männer, Wege und Sicht wissen, dass der Boden frei ist.",
   "map.one.put_back": "Zurückholen",
   "map.one.ruin": "Zerstört",

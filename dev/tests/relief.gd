@@ -10,7 +10,7 @@ var relief: GDScript = load(HOME + "format/relief.gd")
 
 func _init() -> void:
 	quit(2)
-	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_checks", "_told"]:
+	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_long_lines", "_checks", "_told"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
@@ -111,6 +111,36 @@ func _far_too_much() -> void:
 	var r := _of(hills)
 	var took := Time.get_ticks_msec() - began
 	_ok("far too many hills are left out in time (%d ms)" % took, r.left_out > 0 and took < 12000)
+
+
+# Long lines cost as much as they are long. And whatever has to stay flat counts, too, not only the hills.
+func _long_lines() -> void:
+	var hill := {"a": _hill([[-540, -540], [540, 540]], 100, 10)}
+	var across := func(many: int, pieces: int) -> Dictionary:
+		var roads := {}
+		for n in many:
+			var line := []
+			for i in pieces + 1:
+				line.append([540.0 * (1 - 2 * (i % 2)), (540.0 - n) * (1 - 2 * (i % 2))])
+			roads["r%d" % n] = {"points": line}
+		return roads
+	var began := Time.get_ticks_msec()
+	var r := _of(hill, {"roads": across.call(1, 10)})
+	_ok("a few long roads are no trouble (%d ms)" % (Time.get_ticks_msec() - began), r.left_out == 0 and r._spent < 60000 and Time.get_ticks_msec() - began < 1500)
+	for what in ["roads", "rivers", "streets", "works"]:
+		var lines: Dictionary = across.call(80, 63)
+		began = Time.get_ticks_msec()
+		r = _of(hill, {what: lines} if what in ["roads", "rivers"] else {}, {"streets": lines.values()} if what == "streets" else {}, {"works": lines} if what == "works" else {})
+		var took := Time.get_ticks_msec() - began
+		_ok("far too many long %s end in time (%d ms)" % [what, took], took < 6000 and r._spent < 4100000 and (r.left_out > 0) == (r.width == 0))
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json")))
+	data.relief = relief
+	var checker = load(HOME + "format/map_check.gd").new()
+	checker.setup(data)
+	began = Time.get_ticks_msec()
+	var found: Array = checker.check({"map": {"code": "W1-A", "country": {"hills": hill, "roads": across.call(80, 63)}}})
+	_ok("the check of such a map ends in time and refuses it (%d ms)" % (Time.get_ticks_msec() - began), found.any(func(f): return f.level == "error") and Time.get_ticks_msec() - began < 8000)
 
 
 func _checks() -> void:

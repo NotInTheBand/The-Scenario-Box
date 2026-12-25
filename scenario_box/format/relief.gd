@@ -12,14 +12,15 @@ const HIGHEST := 30.0
 const LEAST := 0.1              # lower than this counts as the plain
 const AROUND := {"river": 10.0, "house": 10.0, "street": 5.0, "road": 4.0, "start": 50.0, "work": 9.0}      # metres kept flat beside them
 const NONE := 1.0e6
-const PATIENCE := 4000000       # so many spots are worked out, and then no more hills: a stranger's file may not stop the game
+const GONE := 3.0               # a house of the map this close to the place of one that was taken away is that one
+const PATIENCE := 4000000       # so many spots are worked out for hills and for what stays flat together. A stranger's file may not stop the game
 
 var width := 0                  # how many heights in a row, 0 while there are no hills
 var depth := 0
 var from := Vector2.ZERO        # where the first of them lies
 var heights := PackedFloat32Array()
 var top := 0.0                  # the highest there is
-var left_out := 0               # hills there was no patience for
+var left_out := 0               # hills there was no patience for. All of them if there wasn't enough for what stays flat
 
 var _spent := 0
 
@@ -36,6 +37,7 @@ static func has_hills(country) -> bool:
 func make(land: Dictionary, survey := {}, half := 1118.0, own := {}) -> bool:
 	width = 0
 	top = 0.0
+	left_out = 0
 	heights = PackedFloat32Array()
 	_away = PackedFloat32Array()
 	var hills := []
@@ -55,16 +57,18 @@ func make(land: Dictionary, survey := {}, half := 1118.0, own := {}) -> bool:
 	width = ceili(box.size.x / CELL) + 4
 	depth = ceili(box.size.y / CELL) + 4
 	heights.resize(width * depth)
-	left_out = 0
 	_spent = 0
+	var flat := _plain(land, survey, half, own)
+	if _spent > PATIENCE:
+		left_out = hills.size()
+		width = 0
+		heights = PackedFloat32Array()
+		return false
 	for h in hills:
-		if _spent > PATIENCE:
+		if _spent > PATIENCE or not _add(h):
 			left_out += 1
-		else:
-			_add(h)
 	for i in heights.size():
 		heights[i] = minf(heights[i], HIGHEST)
-	var flat := _plain(land, survey, half, own)
 	for i in flat:
 		heights[i] = 0.0
 	_lay_down(heights, STEEPEST * CELL)
@@ -180,7 +184,26 @@ static func _hill(e) -> Dictionary:
 		"top": clampf(level / 100.0, 0.0, 0.8), "box": r.grow(reach)}
 
 
-func _add(h: Dictionary) -> void:
+## The rows of spots that can be closer than `room` to the piece from `a` to `b`: the first and the last.
+func _rows(a: Vector2, b: Vector2, room: float) -> Vector2i:
+	return Vector2i(maxi(0, ceili((minf(a.y, b.y) - room - from.y) / CELL)), mini(depth - 1, floori((maxf(a.y, b.y) + room - from.y) / CELL)))
+
+
+## The spots of row `k` that can be: the first and the last. Only beside the part of the piece that comes near this row,
+## so that a long piece costs as much as it is long, not as much as the land around it.
+func _across(a: Vector2, b: Vector2, room: float, k: int) -> Vector2i:
+	var z := from.y + k * CELL
+	var x := Vector2(a.x, b.x)
+	var down := b.y - a.y
+	if absf(down) > 0.01:
+		x = Vector2(lerpf(a.x, b.x, clampf((z - room - a.y) / down, 0.0, 1.0)), lerpf(a.x, b.x, clampf((z + room - a.y) / down, 0.0, 1.0)))
+	var out := Vector2i(maxi(0, ceili((minf(x.x, x.y) - room - from.x) / CELL)), mini(width - 1, floori((maxf(x.x, x.y) + room - from.x) / CELL)))
+	_spent += 1 + maxi(0, out.y - out.x + 1)
+	return out
+
+
+## False if the patience ran out on the way. Then nothing of this hill is there.
+func _add(h: Dictionary) -> bool:
 	var line: PackedVector2Array = h.line
 	var reach: float = h.reach
 	var level: float = h.top * reach
@@ -190,15 +213,16 @@ func _add(h: Dictionary) -> void:
 	for i in range(1, maxi(line.size(), 2)):
 		var a := line[i - 1]
 		var b := line[mini(i, line.size() - 1)]
-		var box := Rect2(a, Vector2.ZERO).expand(b).grow(reach)
 		var way := b - a
 		var long := maxf(way.length_squared(), 0.0001)
-		var x0 := maxi(0, ceili((box.position.x - from.x) / CELL))
-		var x1 := mini(width - 1, floori((box.end.x - from.x) / CELL))
-		_spent += maxi(0, x1 - x0 + 1) * maxi(0, mini(depth - 1, floori((box.end.y - from.y) / CELL)) - maxi(0, ceili((box.position.y - from.y) / CELL)) + 1)
-		for k in range(maxi(0, ceili((box.position.y - from.y) / CELL)), mini(depth - 1, floori((box.end.y - from.y) / CELL)) + 1):
+		var rows := _rows(a, b, reach)
+		_spent += 1
+		for k in range(rows.x, rows.y + 1):
 			var z := from.y + k * CELL
-			for x in range(x0, x1 + 1):
+			var across := _across(a, b, reach, k)
+			if _spent > PATIENCE:
+				return false
+			for x in range(across.x, across.y + 1):
 				var p := Vector2(from.x + x * CELL, z)
 				var d := p.distance_squared_to(a + way * clampf((p - a).dot(way) / long, 0.0, 1.0))
 				if d < reach * reach:
@@ -207,6 +231,7 @@ func _add(h: Dictionary) -> void:
 						near[at_spot] = d
 	for spot in near:
 		heights[spot] = maxf(0.0, heights[spot] + up * (1.0 - smoothstep(level, reach, sqrt(near[spot]))))
+	return true
 
 
 ## The spots that have to stay on the plain.
@@ -220,10 +245,11 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	for s in survey.get("streets", []) if survey.get("streets") is Array else []:
 		if s is Dictionary:
 			_near_line(_points(s.get("points")), (clampf(s.width, 0.0, 40.0) * 0.5 if _is_number(s.get("width")) else 3.0) + AROUND.street, out)
-	var gone := []              # houses of the map that the maker took away
+	var gone := {}              # houses of the map that the maker took away: square of 3 m -> places in it
 	for e in own.changes.values() if own.get("changes") is Dictionary else []:
 		if e is Dictionary and e.get("gone") == true:
-			gone.append_array(Array(_points([e.get("at")])))
+			for p in _points([e.get("at")]):
+				gone.get_or_add(Vector2i((p / GONE).floor()), []).append(p)
 	for list in [survey.get("houses"), survey.get("gardens"), own.buildings.values() if own.get("buildings") is Dictionary else null]:
 		for h in list if list is Array else []:
 			if h is Dictionary:
@@ -231,7 +257,7 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 				if _is_number(h.get("sections")):
 					size = PackedVector2Array([Vector2(clampf(h.sections, 1.0, 8.0) * 15.0, 12.0)])
 				var at := _points([h.get("at")])
-				if is_same(list, survey.get("houses")) and gone.size() <= 2000 and not at.is_empty() and gone.any(func(p: Vector2) -> bool: return p.distance_to(at[0]) < 3.0):
+				if is_same(list, survey.get("houses")) and not at.is_empty() and _is_gone(gone, at[0]):
 					continue
 				_near_line(at, (minf(size[0].length() * 0.5, 80.0) if not size.is_empty() else 8.0) + AROUND.house, out)
 	for e in own.works.values() if own.get("works") is Dictionary else []:
@@ -255,15 +281,27 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	return out
 
 
+static func _is_gone(gone: Dictionary, at: Vector2) -> bool:
+	var square := Vector2i((at / GONE).floor())
+	for x in [-1, 0, 1] if not gone.is_empty() else []:
+		for y in [-1, 0, 1]:
+			for p: Vector2 in gone.get(square + Vector2i(x, y), []).slice(0, 8):
+				if p.distance_to(at) < GONE:
+					return true
+	return false
+
+
 func _near_line(line: PackedVector2Array, room: float, out: PackedInt32Array) -> void:
 	for i in range(1, maxi(line.size(), 2)) if not line.is_empty() else []:
 		var a := line[i - 1]
 		var b := line[mini(i, line.size() - 1)]
-		var box := Rect2(a, Vector2.ZERO).expand(b).grow(room)
-		var x0 := maxi(0, ceili((box.position.x - from.x) / CELL))
-		var x1 := mini(width - 1, floori((box.end.x - from.x) / CELL))
-		for k in range(maxi(0, ceili((box.position.y - from.y) / CELL)), mini(depth - 1, floori((box.end.y - from.y) / CELL)) + 1):
-			for x in range(x0, x1 + 1):
+		var rows := _rows(a, b, room)
+		_spent += 1
+		for k in range(rows.x, rows.y + 1):
+			var across := _across(a, b, room, k)
+			if _spent > PATIENCE:
+				return
+			for x in range(across.x, across.y + 1):
 				var p := from + Vector2(x, k) * CELL
 				if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= room * room:
 					out.append(k * width + x)

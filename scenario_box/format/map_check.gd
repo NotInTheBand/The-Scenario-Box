@@ -660,9 +660,13 @@ func _plateaus() -> void:
 func _hills() -> void:
 	if not _d.is_drawn(_map, "hills") or _map.country.hills.is_empty():
 		return
+	# What is wrong with a layer was told already, and it may be far too much to work with.
+	for layer in ["hills", "rivers", "roads"]:
+		if _d.is_drawn(_map, layer) and _good["country." + layer].size() < _map.country[layer].size():
+			return
 	var relief = _d.relief_of(_map, _survey)
-	if relief != null and relief.left_out > 0:
-		_say("error", "", "The hills are too many and too large together, so %d of them are left out. Use fewer, or make them smaller." % relief.left_out, "map.country.hills")
+	if _d.hills_left_out > 0:
+		_say("error", "", "The hills and what has to stay flat beside them are too much together, so %d of the hills are left out. Use fewer, or make them smaller." % _d.hills_left_out, "map.country.hills")
 		return
 	var hills: Dictionary = _good["country.hills"]
 	var hollows := []

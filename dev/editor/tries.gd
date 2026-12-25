@@ -4267,6 +4267,21 @@ func _right_there() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
 	ok("Ctrl+K puts a piece into the hand", desk.work == "map" and not w.hand.placing.is_empty())
+	w._list_kind = "pieces"
+	w._fill_list()
+	await t._wait(0.2)
+	var high: float = w._list.get_parent_control().size.y
+	for group in ["group.upon", "group.land"]:
+		await t.click(w._layers.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == say(group))[0].get_global_rect().get_center())
+		await t._wait(0.2)
+	await t.shot("40-folded")
+	ok("a click on a heading makes room for the list, and the row at work stays %s" % [w._layer_rows.keys()], w._layer_rows.keys() == [desk.layer] and w._list.get_parent_control().size.y > high + 200)
+	await t.click(w._layers.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == say("group.land"))[0].get_global_rect().get_center())
+	await t._wait(0.2)
+	ok("another one brings them back", w._layer_rows.has("country.hills"))
+	w._folded_groups.clear()
+	w._list_kind = "things"
+	w._fill_list()
 	for one in [["recon", "groups", "recon"], ["mountain", "country.hills", "hill"], ["bunker", "works", "dugout"]]:
 		await escape(2)
 		w.anything.open()

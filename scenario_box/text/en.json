@@ -319,6 +319,8 @@
   "map.saved.too_much": "It is saved, but can't be opened again",
   "map.saved.too_much_text": "{why} The editor and the game can't open it like this. Your work is still open here, so take something out and save again.",
   "map.keep.failed": "A safety copy couldn't be written. Save your work before you close the game.",
+  "map.layers.fold": "Fold these rows away",
+  "map.layers.unfold": "Show these rows",
   "map.group.upon": "On the map",
   "map.group.land": "The land",
   "map.group.scenario": "The scenario",

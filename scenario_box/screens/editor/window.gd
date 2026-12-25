@@ -183,6 +183,7 @@ var _left_side: Control
 var _dry_note: Control
 var _layers: VBoxContainer
 var _layer_rows := {}
+var _folded_groups := {}         # headings of the rows whose rows are out of the way
 var _list: VBoxContainer
 var _list_kind := "things"
 var _find: LineEdit
@@ -1469,11 +1470,38 @@ func _fill_layers() -> void:
 	if desk.edits == null:
 		return
 	for group in GROUPS[desk.work]:
-		var title: HBoxContainer = look.row(0)
-		title.add_child(parts.padded(look.heading(_say(group[0])), 8, 8, 8, 4))
-		_layers.add_child(title)
+		# The guided first mission points at rows, so all of them are there meanwhile.
+		var folded: bool = _folded_groups.has(group[0]) and not guided.on
+		_layers.add_child(_group_heading(group[0], folded))
 		for which in group[1]:
-			_layers.add_child(_layer_row(which))
+			if not folded or which == desk.layer:
+				_layers.add_child(_layer_row(which))
+
+
+# A click folds its rows away, for more room in the list below. The row at work stays.
+func _group_heading(group: String, folded: bool) -> Control:
+	var made := Button.new()
+	made.focus_mode = Control.FOCUS_NONE
+	made.tooltip_text = _say("layers.unfold" if folded else "layers.fold")
+	for state in ["normal", "hover", "pressed"]:
+		made.add_theme_stylebox_override(state, look.box(Color(1, 1, 1, 0.0 if state == "normal" else 0.05), 8, 2))
+	var inside: HBoxContainer = look.row(0)
+	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 8
+	inside.offset_right = -4
+	made.add_child(inside)
+	var title: Label = look.heading(_say(group))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inside.add_child(title)
+	made.custom_minimum_size.y = title.get_minimum_size().y + 12.0
+	var press := func() -> void:
+		if not _folded_groups.erase(group):
+			_folded_groups[group] = true
+		_fill_layers.call_deferred()
+	inside.add_child(_small("right" if folded else "down", false, press, _say("layers.unfold" if folded else "layers.fold")))
+	made.pressed.connect(press)
+	return made
 
 
 func _layer_row(which: String) -> Control:

@@ -8,6 +8,7 @@ extends CanvasLayer
 signal said(message: Dictionary)
 signal closed
 
+const ARROWS := {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}
 const LEFT := 264.0
 const RIGHT := 330.0
 const GROUPS := {
@@ -211,6 +212,9 @@ var _again: Control              # there while the walk view shows other land th
 var _fit: Button
 var _views: Control              # how to look at the ground in the walk view, over the foot of the window
 var _views_open: Button          # pressed while that is there
+var _marks_on: Button            # pressed while the 3D view has signs, names and arrows
+var _marks_rest := false         # they are away only because somebody stands on the ground
+var _marks_were := true
 var _on_foot: Button                      # pressed while it stands on the ground there
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
@@ -475,6 +479,8 @@ func _make_middle() -> Control:
 		return desk.things().filter(func(thing: Array) -> bool: return (thing[1] in ["places", "groups"]) == (desk.work == "mission") and (land or not desk.is_land(thing[1]))) + desk.chosen_houses()
 	field_view.built_as = func(id: String) -> Dictionary: return _built.get(id, {})
 	field_view.houses = func() -> Array: return desk.survey.get("houses", [])
+	field_view.working_on = func() -> String: return desk.layer if desk.work == "map" else ""
+	field_view.land_of = func(layer: String) -> Array: return desk.ids(layer).map(func(id: String) -> Array: return [id, layer, desk.entry(id)])
 	field_view.over_of = func(at: Vector2) -> String:
 		return hand.thing_under(at) if desk.pointer_inside and desk.work == "map" and desk.tool.layer == "" and not hand.busy() else ""
 	field_view.names_of = func(id: String) -> String:
@@ -663,6 +669,8 @@ func _make_views(stage: Control) -> void:
 	_with_overview.set_pressed_no_signal(true)
 	_like_game = _view_row(all, "like_game", _say("foot.home"), func(on: bool) -> void: said.emit({"m": "lens", "game": on}))
 	_on_foot = _view_row(all, "on_foot", "B", stand)
+	_marks_on = _view_row(all, "marks", "J", show_marks)
+	_marks_on.set_pressed_no_signal(true)
 	stage.add_child(_views)
 	_views.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_views.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -671,6 +679,23 @@ func _make_views(stage: Control) -> void:
 	_views.offset_right = -8
 	_views.offset_top = -8
 	_views.offset_bottom = -8
+
+
+## Without the signs, names and arrows in the 3D view one sees the ground as players will.
+func show_marks(on: bool) -> void:
+	_marks_on.set_pressed_no_signal(on)
+	field_view.marks = on
+	field_view.refresh()
+
+
+# On foot they would show through every wall, so they rest there, and come back afterwards.
+func _marks_on_foot(there: bool) -> void:
+	if there == _marks_rest:
+		return
+	_marks_rest = there
+	if there:
+		_marks_were = _marks_on.button_pressed
+	show_marks(not there and _marks_were)
 
 
 func _view_row(all: Control, key: String, press: String, done: Callable) -> Button:
@@ -3020,6 +3045,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				_find.grab_focus()
 			KEY_G: _group()
 			KEY_L: desk.line_up()
+			KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+				if not is_in_3d() or mode != "walking" or desk.chosen.is_empty() or _mission_sheet.visible:
+					return false
+				desk.nudge(field_view.way_of(ARROWS[event.keycode]) * (10.0 if event.shift_pressed else 1.0))
 			_: return false
 		return true
 	match event.keycode:
@@ -3055,6 +3084,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		else:
 			measure()
 		return true
+	if event.keycode == KEY_I and not ctrl and not event.shift_pressed and mode != "dry" and not hand.busy():
+		var one: String = hand.thing_under(hand.pointer) if desk.pointer_inside else ""
+		if one == "" and desk.chosen.size() == 1:
+			one = desk.chosen[0]
+		if one != "":
+			desk.more_like(one)
+		return true
 	if event.keycode == KEY_O and not ctrl and not event.shift_pressed and mode == "map" and not hand.busy():
 		if not event.echo:
 			show_before(true)
@@ -3079,7 +3115,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			else:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
-			var way: Vector2 = {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}[event.keycode]
+			var way: Vector2 = ARROWS[event.keycode]
 			if desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
@@ -3102,6 +3138,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.pin(view.to_map(hand.pointer))
 		KEY_HOME when is_in_3d():
 			_like_game.button_pressed = not _like_game.button_pressed
+		KEY_J when is_in_3d():
+			show_marks(not _marks_on.button_pressed)
 		KEY_B when is_in_3d():
 			stand(not _on_foot.button_pressed, true)
 		KEY_F when is_in_3d():
@@ -3386,6 +3424,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
 			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))
 		elif any:
+			if desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) in ["groups", "areas"]:
+				add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0]):
 				add.call("group.goal", "G", quick.ask_goal.bind(quick._middle(), desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
@@ -3399,6 +3439,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	elif any:
 		add.call("menu.copy", "Ctrl+C", copy)
 		add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
+		if desk.chosen.size() == 1:
+			add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 		add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 		add.call("menu.mirror", "M", desk.mirror, free)
 		if desk.chosen.any(func(id: String) -> bool: return desk.layer_of(id) == "works"):
@@ -4142,7 +4184,7 @@ func _walk_there() -> void:
 	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
-	if _looked.get("centre") == view.centre:
+	if _looked.has("centre") and _looked.centre.distance_to(view.centre - view.gone_along) < 0.1:
 		message.merge(_looked.picture, true)
 	else:
 		# About as much as the flat map shows, and what is chosen in the middle.
@@ -4359,10 +4401,12 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"foot":
 			_on_foot.set_pressed_no_signal(message.get("on") == true)
+			_marks_on_foot(message.get("on") == true)
 		"walking":
 			_ground_follows = message.get("follows") == true
 			_like_game.set_pressed_no_signal(false)
 			_on_foot.set_pressed_no_signal(false)
+			_marks_on_foot(false)
 			if not _ground_follows:
 				field_view.land_built(desk.land)
 			_set_mode("walking")
@@ -4389,7 +4433,7 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if not was_flat and symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
-				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				_looked = {"centre": view.centre - view.gone_along, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:
 					if message.has(n):
 						_looked.picture[n] = message[n]

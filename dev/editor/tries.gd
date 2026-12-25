@@ -3698,6 +3698,7 @@ func _carried() -> void:
 	var second: String = desk.chosen[0]
 	ok("a second trigger in the same mission names the same things", mission.ids("triggers").size() == count + 1 and _same(mission.entry(second).do, mission.entry("events.lookout_sees").do) and mission.title(second) == say("mission.copy_of", {"what": mission.title("events.lookout_sees")}))
 	edits.undo()
+	ok("one undo takes it away again, with its new name", mission.ids("triggers").size() == count)
 	await layer("groups")
 	desk.choose(["groups.guard", "groups.patrol"])
 	await t.key(KEY_C, true)

@@ -15,6 +15,7 @@ var _reader                         # reader.gd, for its way of looking at files
 var _maps                           # map_check.gd
 var _data                           # map_data.gd
 var _writer                         # writer.gd, or null if nothing is saved here
+var _known := {}                    # file -> [when it was changed, what `list` said], because lists ask often
 
 
 func setup(reader, map_check, writer) -> void:
@@ -110,16 +111,22 @@ func list(folder: String) -> Array:
 	names.sort()
 	for n in names.slice(0, MOST_FILES):
 		var path := folder.path_join(n)
-		var one := read(path)
-		if one.piece.is_empty():
-			out.append({"name": n.get_basename(), "file": path, "about": "", "size": [0, 0], "things": 0, "found": one.found, "broken": true})
-		else:
-			var about := told(one.piece)
-			about["file"] = path
-			about["found"] = one.found
-			out.append(about)
+		var changed := [FileAccess.get_modified_time(path), FileAccess.get_size(path)]
+		if not _known.has(path) or _known[path][0] != changed:
+			_known[path] = [changed, _about(path, n.get_basename())]
+		out.append(_known[path][1].duplicate(true))
 	out.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
 	return out
+
+
+func _about(path: String, n: String) -> Dictionary:
+	var one := read(path)
+	if one.piece.is_empty():
+		return {"name": n, "file": path, "about": "", "size": [0, 0], "things": 0, "found": one.found, "broken": true}
+	var about := told(one.piece)
+	about["file"] = path
+	about["found"] = one.found
+	return about
 
 
 ## What a list shows about a good piece.

@@ -96,9 +96,11 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
+**A building:** a right click on one, on the mission side, offers a goal with it and what happens there, also while a group of the players is still chosen from placing it. Both make a small area just around it, or take the one that is there. **Pieces** are in Ctrl+K and in "Build something here", too.
+
 **A convoy:** G on an enemy group that has a way offers "Players have to destroy it before it gets to" its last place: the goal, and the trigger that fails it. The first arrow of a briefing leads from the players' start to their first goal, here to the first place on the convoy's way.
 
-**A raid:** G on an area offers "Players have to blow it up" and opens the ready-made "Blow something up": a button while somebody is there, a countdown, an explosion, and the goal is reached. G on an enemy group makes the extra goal of not being noticed by them, G on a group of the players that of losing nobody. Each comes with the trigger that fails it, and counts as done at the end otherwise (`unless_failed` in the format).
+**A raid:** G on an area offers "Players have to blow it up" and opens the ready-made "Blow something up": a button while somebody is there, a countdown, an explosion, and the buildings there come down. A second trigger reaches the goal once they are down, so it also counts when a tank does it. "Players have to destroy the buildings there" is the same without the button. Both ask whether a building stands in the area; where none does, the goal is reached with the explosion. G on an enemy group makes the extra goal of not being noticed by them, G on a group of the players that of losing nobody. Each comes with the trigger that fails it, and counts as done at the end otherwise (`unless_failed` in the format).
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, somebody to free, something to blow up, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 

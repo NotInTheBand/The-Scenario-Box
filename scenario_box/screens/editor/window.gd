@@ -849,7 +849,7 @@ func _changed(ids: Array) -> void:
 	_tests_late = true
 	dry.changed()
 	for id in ids:
-		if str(id).begins_with("country"):
+		if str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country"):
 			_wait_survey = SURVEY_AFTER
 			view.stale = true
 		if str(id).begins_with("sides"):
@@ -862,6 +862,7 @@ func _changed(ids: Array) -> void:
 			field_view.land_changed()
 			_again_text.text = _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
 	if mode == "walking":
+		field_view.refresh()
 		said.emit({"m": "show", "ids": ids})
 
 
@@ -2183,6 +2184,7 @@ func _mark_chosen() -> void:
 		if mission.part_of(id) == "people":
 			view.chosen[mission.group_with(mission.name_of(id))] = true
 	field_view.chosen = view.chosen
+	field_view.refresh()
 	_overview.map.chosen = view.chosen
 
 

@@ -366,6 +366,9 @@ func _can_wait(id: String) -> bool:
 func _changed(ids: Array) -> void:
 	if is_ == Is.IDLE:
 		return
+	if ids.any(func(id): return str(id) == "map" or str(id).begins_with("map.")):
+		# The file was changed outside, and nobody can tell what in it.
+		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {})
 	for id in ids:
 		if map_data.split(id) == [] or not id.get_slice(".", 0) in land.LAYERS:
 			continue

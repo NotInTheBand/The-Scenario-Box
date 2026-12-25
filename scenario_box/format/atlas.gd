@@ -9,7 +9,7 @@ const MOST_BYTES := 2 * 1024 * 1024
 const MOST_COPIES := 200                 # of maps, and as many of maps with drawn land. The oldest go first
 const FAR := 5000.0
 ## How many entries a list may have. More than twice what the largest map has.
-const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 1000}
+const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 8000}
 const MOST_RELIEF := 40000               # letters
 const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
 const MOST_IN_LAYER := 1000

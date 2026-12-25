@@ -293,6 +293,8 @@ func survey(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2, 
 	if game_look:
 		var open := Color(GROUND[season].lightened(0.4), fade)
 		for ground in _list(survey_.get("grounds")):
+			if ground.get("kind") == "garden":
+				continue
 			var area: Rect2 = map_data.footprint(ground)
 			on.draw_rect(put * area.grow(YARD), open)
 		if s >= 0.12:

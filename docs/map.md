@@ -125,7 +125,7 @@ More of `edits`, for triggers and for two who work on one mission:
 
 ### The survey
 
-What a map looks like without building it, as plain data in the same words: `code`, `game`, `half` (metres from the middle to the edge), `country` with every part as it will really be, `streets`, `houses`, `grounds` (squares, parks and the open ground of a town), `bridges`, `relief` (the heights behind the lines on the map, 96 by 96 bytes in base64, row by row from the north-west), and `problems` as `[{"text", "id", "at"}]`. The game layer makes it on the player's own computer. **It comes from the game, so it never goes into a pack, a pull request or a test.** Tests use made-up ones.
+What a map looks like without building it, as plain data in the same words: `code`, `game`, `half` (metres from the middle to the edge), `country` with every part as it will really be, `streets`, `houses`, `grounds` (`kind` is `square`, `park`, `quarter` for a whole part of a city, or `garden`), `bridges`, `relief` (the heights behind the lines on the map, 96 by 96 bytes in base64, row by row from the north-west), and `problems` as `[{"text", "id", "at"}]`. The game layer makes it on the player's own computer. **It comes from the game, so it never goes into a pack, a pull request or a test.** Tests use made-up ones.
 
 ### How the flat map looks
 

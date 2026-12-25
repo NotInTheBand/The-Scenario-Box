@@ -21,7 +21,7 @@ const FIELDS := {
 	"music": {"for": "ending"},
 }
 ## The same for a dry run, which lies in a file of its own.
-const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
+const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "walk": ["groups"], "to": ["places", "groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
 	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"]}
 const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides"}
 const LINE := {"who": "person", "say": "text", "look": "place", "from": "place", "to": "place", "at": "place"}

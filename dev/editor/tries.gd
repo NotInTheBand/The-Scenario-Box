@@ -83,6 +83,7 @@ func _second_half() -> void:
 	await _wave_after_wave()
 	await _campaign()
 	await _a_rescue()
+	await _by_itself()
 	await _mended()
 	await _goal_after_goal()
 	await _long_mission()
@@ -5003,3 +5004,34 @@ func _mended() -> void:
 	w._wait_check = 0.0
 	await t._wait(0.45)
 	ok("a trigger for those who wait, whole from the start", desk.chosen.size() == 1 and mission.entry(desk.chosen[0]).do == [{"send": "late"}] and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("no event ever sends")))
+
+
+## The dry run plays the players' part, and a group is pulled somewhere on its map.
+func _by_itself() -> void:
+	print("--- played through by itself")
+	w.work_on(_dry_mission(), false)
+	await t._wait(0.5)
+	var before := JSON.stringify(edits.scenario)
+	w.dry_run()
+	await t._wait(0.3)
+	var dry: Control = w.dry
+	await look(0, 0, 1.2)
+	var mine: Array = mission.ids("groups").filter(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player" and dry.run.groups.has(mission.name_of(id)))
+	var n: String = mission.name_of(mine[0])
+	var at: Array = dry.run._where(n)
+	await t.drag([on(at[0], at[1]), on(at[0] + 30, at[1] - 70)])
+	await t._wait(0.3)
+	ok("a group that is pulled somewhere walks there %s" % [dry.plan.then], dry.plan.then.size() == 1 and dry.plan.then[0].walk == n and dry.run.is_walking(n))
+	await t.push(say("dry.through"))
+	ok("it comes to an end", await _until(func() -> bool: return dry._ended))
+	ok("and says how: " + dry._outcome, dry._outcome != "" and dry.plan.then.size() > 1 and dry.plan.then[0].walk == n)
+	await t._wait(0.2)
+	await t.shot("55-by-itself")
+	var steps: int = dry.plan.then.size()
+	dry.go_to(10.0)
+	await _until(func() -> bool: return not dry.is_working())
+	ok("going back leaves the plan as it is", dry.plan.then.size() == steps and dry.run.t < 11.0)
+	for x in dry.plan.then:
+		ok("in words: " + dry.told(x), dry.told(x) != "")
+	w.leave_dry_run()
+	ok("the mission is as it was", JSON.stringify(edits.scenario) == before)

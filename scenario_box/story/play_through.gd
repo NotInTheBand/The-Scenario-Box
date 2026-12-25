@@ -1,0 +1,314 @@
+extends RefCounted
+# Plays a mission in a dry run without anybody at the keys: it reaches the open goals of the players one after the other, the
+# straight way. It says what has to happen next, as an entry for the plan (docs/format.md, "Dry runs"), so that everything it
+# does can be seen, taken back and kept. It shows whether a mission can come to an end at all and what never happens on the
+# way. It doesn't show whether players can win the fights in it.
+#
+# Knows neither a window nor the game.
+
+const PAUSE := 8.0          # seconds of battle time between two things, so that one can follow it
+const STUCK := 60.0         # after so long without anything new it helps triggers along that lead to no goal, too
+const TRIES := 3            # so often the same thing, at most
+const DEEP := 4
+const NEAR := 80.0          # metres from which it can come to a fight
+
+var side := ""
+var _run: RefCounted
+var _next := PAUSE
+var _look := 0.0
+var _under_way := {}        # group -> where it was sent last
+var _done := {}             # what it did already -> how often
+var _seen := 0
+var _still := 0.0           # since when nothing new has happened
+var _leads_to := {}         # goal -> the events that finish it
+var _starts := {}           # goal -> the events that start it
+var _sets := {}             # switch or counter -> the events that change it
+var _wins := []
+var _hurts := {}            # events that lose a goal or the battle
+
+
+## Before the run begins: questions that the plan leaves open get the first answer.
+static func answer_all(scenario: Dictionary, plan: Dictionary) -> void:
+	var talks: Variant = scenario.get("talks")
+	for n in talks if talks is Dictionary else {}:
+		if talks[n] is Dictionary and talks[n].has("then_ask") and not plan.answers.has(n):
+			plan.answers[n] = 1
+
+
+## For this run, which has begun.
+func setup(run: RefCounted) -> void:
+	_run = run
+	var s: Dictionary = run.s
+	for n in s.get("sides", {}):
+		if side == "" and s.sides[n].get("led_by") == "players":
+			side = n
+	for n in s.get("events", {}):
+		_look_through(n, s.events[n].get("do", []))
+
+
+## Goes along with the run: call it after each step. What has to happen goes into the run and into its plan.
+func go_on(plan: Dictionary) -> void:
+	if _run.t < _look:
+		return
+	_look = _run.t + 1.0
+	var x := next()
+	if x.is_empty():
+		return
+	var at := ceili(_run.t)
+	x["at"] = "%d:%02d" % [at / 60, at % 60]
+	plan.then.append(x)
+	_run.add(x)
+
+
+## The next thing that has to happen, or {} while there is nothing to do but wait. Ask again whenever some time has passed.
+func next() -> Dictionary:
+	if _run.seen.size() != _seen:
+		_seen = _run.seen.size()
+		_still = _run.t
+	if _run.t < _next or _run.engine.ended():
+		return {}
+	var out := _towards_a_goal()
+	if out.is_empty():
+		out = _first(_wins.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
+	if out.is_empty() and _run.t - _still > STUCK:
+		out = _anything()
+		_still = _run.t
+	if out.is_empty():
+		return {}
+	_next = _run.t + PAUSE
+	var key := JSON.stringify(out)
+	_done[key] = _done.get(key, 0) + 1
+	if out.has("walk"):
+		_under_way[out.walk] = out.to
+	return out
+
+
+# --- What leads where ----------------------------------------------------------------------------
+
+func _look_through(event: String, steps: Variant) -> void:
+	if steps is Dictionary:
+		if steps.get("finish") is String:
+			_note(_leads_to, steps.finish, event)
+		if steps.get("start") is String:
+			_note(_starts, steps.start, event)
+		for word in ["set", "add"]:
+			if steps.get(word) is String:
+				_note(_sets, steps[word], event)
+		if steps.get("fail") is String:
+			_hurts[event] = true
+		if steps.has("end"):
+			var how: Variant = steps.end
+			var ending: Variant = _run.s.get("endings", {}).get(how)
+			var good: bool = how is String and how != "lost" and not (ending is Dictionary and ending.get("result") == "lost")
+			if good and steps.get("side", side) == side:
+				_wins.append(event)
+			elif not good:
+				_hurts[event] = true
+		for key in steps:
+			_look_through(event, steps[key])
+	elif steps is Array:
+		for one in steps:
+			_look_through(event, one)
+
+
+func _note(into: Dictionary, goal: String, event: String) -> void:
+	if not into.has(goal):
+		into[goal] = []
+	if not event in into[goal]:
+		into[goal].append(event)
+
+
+# --- Goals ---------------------------------------------------------------------------------------
+
+func _towards_a_goal() -> Dictionary:
+	var goals: Dictionary = _run.s.get("goals", {})
+	var states: Dictionary = _run.engine.report().goals
+	var ours: Array = goals.keys().filter(func(n: String) -> bool: return goals[n].get("side", side) == side)
+	var open: Array = ours.filter(func(n: String) -> bool: return states.get(n) == "open")
+	open.sort_custom(func(a: String, b: String) -> bool: return not goals[a].get("optional", false) and goals[b].get("optional", false))
+	var out := _first(open.map(func(n: String) -> Callable: return _for_goal.bind(n, 0)))
+	if not out.is_empty():
+		return out
+	# Those that a trigger still has to open.
+	var closed: Array = ours.filter(func(n: String) -> bool: return states.get(n) == "waits" and _starts.has(n))
+	for n in closed:
+		out = _first(_starts[n].map(func(e: String) -> Callable: return _for_event.bind(e, 0)))
+		if not out.is_empty():
+			return out
+	return {}
+
+
+func _for_goal(n: String, deep: int) -> Dictionary:
+	var g: Dictionary = _run.s.goals[n]
+	match g.get("do"):
+		"take", "hold", "reach":
+			var who: Array = _under(g.get("group", "")) if g.has("group") else []
+			if g.has("person"):
+				who = [_run._group_of(g.person)]
+			return _bring(who, g.get("place", ""), side, g.do != "reach", g.has("share"))
+		"destroy":
+			return _first(_under(g.get("group", "")).map(func(one: String) -> Callable: return _kill.bind(one, 0)))
+		"story":
+			return _first(_leads_to.get(n, []).map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
+	return {}
+
+
+# --- Triggers ------------------------------------------------------------------------------------
+
+func _for_event(n: String, deep: int) -> Dictionary:
+	if deep > DEEP or _hurts.has(n):
+		return {}
+	var why: Dictionary = _run.engine.why_not(n)
+	if why.is_empty() or why.runs > 0 or not why.listens:
+		return {}
+	for one in why.conditions:
+		if not one.met and not one["not"]:
+			var out := _make_true(one.condition, n, deep)
+			if not out.is_empty():
+				return out
+	return {}
+
+
+func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
+	if c.has("enters"):
+		return _bring(_under(c.get("who", "")), c.enters, _side_named(c.get("who", "")), false, c.has("share"))
+	if c.has("holds"):
+		return _bring([], c.holds, c.get("side", side), true, false)
+	if c.has("called"):
+		return _unless_done({"call": event}) if _run.calls().any(func(one: Dictionary) -> bool: return one.event == event) else {}
+	if c.has("done"):
+		return _for_goal(c.done, deep + 1) if _run.s.get("goals", {}).has(c.done) and _run.engine.report().goals.get(c.done) == "open" else {}
+	if c.has("value"):
+		return _first(_sets.get(c.value, []).map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
+	for word in ["gone", "half"]:
+		if c.has(word):
+			return _first(_under(c[word]).map(func(one: String) -> Callable: return _kill.bind(one, 0 if word == "gone" else maxi(1, int(_run.group(one).men_at_start / 2.0) - 1) if _run.group(one).vehicles_at_start == 0 else 0)))
+	for pair in [["dead", "die"], ["wounded", "wound"], ["captured", "capture"]]:
+		if c.has(pair[0]) and c[pair[0]] is String:
+			var group: String = _run._group_of(c[pair[0]]) if not _run.s.groups.has(c[pair[0]]) else c[pair[0]]
+			return _unless_done({pair[1]: c[pair[0]]}) if _is_there(group) and not _is_ours(group) else {}
+	if c.has("notices"):
+		return _first(_under(c.notices).filter(_is_there).map(func(who: String) -> Callable: return _notice.bind(who, c.get("what", c.get("who", "")))))
+	for pair in [["shot_at", "shoot_at"], ["low_ammo", "run_low"]]:
+		if c.has(pair[0]):
+			for who in _under(c[pair[0]]):
+				if _is_there(who):
+					return _unless_done({pair[1]: who})
+	return {}
+
+
+# Nothing leads on any more: any trigger that can be set off, but none that loses something.
+func _anything() -> Dictionary:
+	return _first(_run.engine.report().never_ran.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
+
+
+# --- What can happen -----------------------------------------------------------------------------
+
+## `who` are the groups that may do it, or [] for anybody of that side. `alone`: enemies there have to go first.
+func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool) -> Dictionary:
+	if not place is String or not _run.s.get("places", {}).has(place) or _run.s.places[place].has("path"):
+		return {}
+	var may: Array = (who if not who.is_empty() else _run.groups.keys().filter(func(n: String) -> bool: return _run.s.groups[n].side == whose)).filter(_is_there)
+	var there: bool = may.any(func(n: String) -> bool: return _run.inside(n, place) > 0)
+	if alone and there and whose == side:
+		for n in _run.groups:
+			if _run.s.groups[n].side != whose and _run.inside(n, place) > 0:
+				var out := _kill(n, 0)
+				if not out.is_empty():
+					return out
+	if not all and (there or may.any(_goes_to.bind(place))):
+		return {}
+	# Whoever a player leads goes first, and whoever stands in no other place that counts.
+	may.sort_custom(func(a: String, b: String) -> bool: return _use(a) > _use(b))
+	for n in may:
+		if _run.inside(n, place) == 0 and not _run.is_walking(n):
+			var out := _unless_done({"walk": n, "to": place})
+			if not out.is_empty():
+				return out
+	return {}
+
+
+func _goes_to(n: String, to: String) -> bool:
+	return _run.is_walking(n) and _under_way.get(n) == to
+
+
+func _use(n: String) -> int:
+	return int(_run.engine.about_group(n).get("owner") == "player") * 4 - _done.keys().filter(func(key: String) -> bool: return key.contains("\"walk\":\"%s\"" % n)).size()
+
+
+# Never one of ours, and nobody who has to live.
+func _kill(n: String, leave: int) -> Dictionary:
+	if not _is_there(n) or _is_ours(n) or _run.group(n).men <= leave and _run.group(n).vehicles == 0:
+		return {}
+	for g in _run.s.get("goals", {}).values():
+		if g.get("do") == "keep_alive" and (g.get("group") == n or g.get("person") in _run.s.groups[n].get("people", [])) and g.get("side", side) == side:
+			return {}
+	# Somebody of ours has to get there first.
+	var ours: Array = _run.groups.keys().filter(func(g: String) -> bool: return _is_ours(g) and _is_there(g))
+	if ours.any(_goes_to.bind(n)):
+		return {}
+	var at: Variant = _run.where(n)
+	if at is Array and at[0] < 1e5 and not ours.is_empty():
+		var away := func(g: String) -> float: return _run._apart(_run._where(g), at)
+		ours.sort_custom(func(a: String, b: String) -> bool: return away.call(a) < away.call(b))
+		if away.call(ours[0]) > NEAR:
+			for g in ours:
+				var out := _unless_done({"walk": g, "to": n}) if not _run.is_walking(g) and _run.engine.about_group(g).get("owner") == "player" else {}
+				if not out.is_empty():
+					return out
+			if ours.any(_run.is_walking):
+				return {}
+	return _unless_done({"kill": n} if leave == 0 else {"kill": n, "leave": leave})
+
+
+func _notice(who: String, what: Variant) -> Dictionary:
+	var seen: Array = _under(what) if what is String and what != "" else []
+	if seen.is_empty():
+		seen = _run.groups.keys().filter(func(n: String) -> bool: return _run.s.groups[n].side != _run.s.groups[who].side)
+	for n in seen:
+		if _is_there(n):
+			return _unless_done({"notice": who, "what": n})
+	return {}
+
+
+func _unless_done(x: Dictionary) -> Dictionary:
+	return x if _done.get(JSON.stringify(x), 0) < TRIES else {}
+
+
+func _is_there(n: String) -> bool:
+	return n != "" and (_run.group(n).men > 0 or _run.group(n).vehicles > 0)
+
+
+func _is_ours(n: String) -> bool:
+	return _run.s.groups.has(n) and _run.s.groups[n].side == side
+
+
+func _side_named(who: Variant) -> String:
+	if who is String and _run.s.sides.has(who):
+		return who
+	return side
+
+
+# The groups that a name stands for: a group, a list, a side or the group of a person.
+func _under(who: Variant) -> Array:
+	var s: Dictionary = _run.s
+	if who is Array:
+		return who.filter(func(n: Variant) -> bool: return n is String and s.groups.has(n))
+	if not who is String or who == "":
+		return []
+	if s.groups.has(who):
+		return [who]
+	if s.get("lists", {}).get(who) is Array:
+		return s.lists[who].filter(func(n: Variant) -> bool: return s.groups.has(n))
+	if s.sides.has(who):
+		return s.groups.keys().filter(func(n: String) -> bool: return s.groups[n].side == who)
+	var with: String = _run._group_of(who) if s.get("people", {}).has(who) else ""
+	return [with] if with != "" else []
+
+
+func _first(ways: Array) -> Dictionary:
+	for way in ways:
+		var out: Dictionary = way.call()
+		if not out.is_empty():
+			return out
+	return {}

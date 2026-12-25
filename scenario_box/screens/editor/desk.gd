@@ -162,7 +162,8 @@ func entry(id: String) -> Variant:
 ## As the map shows it: a group that stands in a place gets a point of its own.
 func drawn(id: String) -> Dictionary:
 	if mission.part_of(id) != "groups":
-		return entry(id)
+		var found: Variant = entry(id)           # a damaged file can name what isn't there
+		return found if found is Dictionary else {}
 	for thing in things():
 		if thing[0] == id:
 			return thing[2]

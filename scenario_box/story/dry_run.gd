@@ -5,7 +5,9 @@ extends RefCounted
 const STEP := 0.1
 const HEARD := 9.0         # seconds until they forget what a warning told them
 const UNDER_FIRE := 3.0
-const HAPPENS := ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low"]
+const ON_FOOT := 2.5       # metres in a second, for whoever a player leads somewhere. A guess, and in a battle fire slows them down
+const ON_WHEELS := 7.0
+const HAPPENS := ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low"]
 
 var s := {}
 var units := {}
@@ -28,6 +30,7 @@ var _low := {}              # who is short of ammunition
 var seen := []
 var expected := {}
 var _by_plan := false       # what happens now stands in the plan
+var _walks := {}             # group -> {way, from, at, to}: where players take it
 var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
@@ -93,7 +96,7 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append(at + "It needs one of \"%s\"." % "\", \"".join(HAPPENS))
 			continue
 		for key in x:
-			if not key in ["at", "note", words[0]] + {"kill": ["leave"], "put": ["place"], "notice": ["what", "how", "count"], "shoot_at": ["for"]}.get(words[0], []):
+			if not key in ["at", "note", words[0]] + {"kill": ["leave"], "put": ["place"], "walk": ["to"], "notice": ["what", "how", "count"], "shoot_at": ["for"]}.get(words[0], []):
 				wrong.append(at + "\"%s\" isn't known here." % str(key))
 		if words[0] in ["die", "wound"]:
 			if not people.has(x[words[0]]):
@@ -119,6 +122,13 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append(at + "\"leave\" is a number.")
 		if x.has("put") and not s_.get("places", {}).has(x.get("place")):
 			wrong.append(at + "There is no place called \"%s\"." % str(x.get("place")))
+		if x.has("walk"):
+			var to = x.get("to")
+			if to is Array:
+				if to.size() != 2 or not to.all(func(c): return (c is float or c is int) and absf(c) <= 20000.0):
+					wrong.append(at + "\"to\" is a place, a group, or two numbers.")
+			elif not (to is String and (s_.get("places", {}).has(to) or s_.get("groups", {}).has(to))):
+				wrong.append(at + "There is no place or group called \"%s\"." % str(to))
 	for n in plan.get("answers", {}):
 		if not s_.get("talks", {}).get(n, {}).has("then_ask"):
 			wrong.append("answers: \"%s\" isn't a talk with a question." % str(n))
@@ -238,7 +248,15 @@ func ways() -> Dictionary:
 			left -= _apart(d.way[i], d.way[i + 1])
 			i += 1
 		out[d.message.group] = [_where(d.message.group)] + d.way.slice(i + 1)
+	for n in _walks:
+		if groups.has(n):
+			out[n] = [_where(n), _walks[n].way[1]]
 	return out
+
+
+## Whether players are taking this group somewhere at the moment.
+func is_walking(n: String) -> bool:
+	return _walks.has(n)
 
 
 ## This moment, for a battle that begins with it: how far the story is, and who stands where with how many men.
@@ -430,7 +448,7 @@ func _happens(x: Dictionary) -> void:
 		for seat in s.get("seats", {}):
 			engine.hear({"m": "call", "call": x.call, "seat": seat})
 		return
-	_fought = _fought or not x.has("put")
+	_fought = _fought or not (x.has("put") or x.has("walk"))
 	_see({"you": x})
 	_by_plan = true
 	_make_happen(x)
@@ -470,10 +488,26 @@ func _make_happen(x: Dictionary) -> void:
 	if x.has("notice"):
 		_learns(x.notice, x.what, x.get("how", "seen"), int(x.get("count", 1000)) if x.get("how") != "no" else 0, INF)
 		return
-	var n: String = x.get("kill", x.get("put", ""))
+	var n: String = x.get("kill", x.get("put", x.get("walk", "")))
 	if not groups.has(n):
 		_tell("(%s isn't on the field, so nothing happens to it)" % n, {"away": n})
+	elif x.has("walk"):
+		var from: Array = _where(n).duplicate()
+		var goal = x.to if x.to is Array else where(x.to)
+		groups[n].at = from
+		groups[n]["in"] = ""
+		_follows.erase(n)
+		_walks.erase(n)
+		if goal == null or goal[0] > 1e5 or from[0] > 1e5:
+			_tell("(%s can't find a way there)" % n)
+			return
+		for d in _due:
+			if d.message.get("group") == n:
+				d.erase("way")
+		_walks[n] = {"way": [from, goal.duplicate()], "from": t, "at": t + _apart(from, goal) / (ON_WHEELS if groups[n].vehicles > 0 else ON_FOOT)}
+		_tell("(%s goes to %s)" % [n, x.to if x.to is String else "%d, %d" % x.to])
 	elif x.has("put"):
+		_walks.erase(n)
 		groups[n].at = _spot(x.place)
 		groups[n]["in"] = ""
 		_follows.erase(n)
@@ -550,6 +584,7 @@ func _ordered(message: Dictionary, travel: float) -> void:
 	var n: String = message.get("group", "")
 	match message.m:
 		"order":
+			_walks.erase(n)
 			for d in _due.duplicate():
 				if d.message.m == "order" and d.message.group == n:
 					_due.erase(d)
@@ -589,10 +624,12 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			captured.erase(n)
 			_shot.erase(n)
 			_follows.erase(n)
+			_walks.erase(n)
 			_place(n, there)
 			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""], {"does": {"send": n}})
 		"remove":
 			groups.erase(n)
+			_walks.erase(n)
 			_tell("%s leaves the field" % n, {"does": {"remove": n}})
 		"owner":
 			_tell("%s is led by: %s" % [n, message.who], {"does": {"owner": n, "to": message.who}})
@@ -658,6 +695,13 @@ func _walk() -> void:
 	for n in _follows:
 		if groups.has(n) and _middle(_follows[n]) != null:
 			groups[n].at = _middle(_follows[n]).duplicate()
+	for n in _walks.keys():
+		var w: Dictionary = _walks[n]
+		var part := clampf((t - w.from) / maxf(0.1, w.at - w.from), 0.0, 1.0)
+		if groups.has(n):
+			groups[n].at = [lerpf(w.way[0][0], w.way[1][0], part), lerpf(w.way[0][1], w.way[1][1], part)]
+		if part >= 1.0 or not groups.has(n):
+			_walks.erase(n)
 	for d in _due:
 		if not d.has("way") or not groups.has(d.message.group):
 			continue

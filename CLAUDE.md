@@ -41,7 +41,8 @@ Story engine and checker, which run outside the game:
 
 - `scenario_box/format/`: `reader.gd` opens a pack and trusts nothing in it, `checker.gd` finds mistakes, `words.json` is the list of words.
 - `scenario_box/story/`: `engine.gd` runs events, talks, goals and endings; `dry_run.gd` plays a scenario without a battle. `tell.gd` says triggers as sentences and `links.gd` finds which leads to which; both only read, and `dev/tests/tell.gd` tests them.
-- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. Three of them write: `rename` changes a name in a scenario and its dry runs, `pack` makes the .zip for others, and `translate` a file for translators. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`.
+- `scenario_box/story/play_through.gd` plays the players' part in a dry run, for "Play it through" in the editor and `box.gd -- through`. A new condition or goal that a player can bring about needs its line in `_make_true` or `_for_goal`. After a change there run `dev/tests/through.gd`, which plays every mission that comes with the mod.
+- `scenario_box/box.gd`: check and dry run as commands. With `--json` for programs. Three of them write: `rename` changes a name in a scenario and its dry runs, `pack` makes the .zip for others, and `translate` a file for translators. A new kind of line in a dry run that names something needs its place in `IN_DRY_RUN` in `edit/mentions.gd`, and its words in `told` in `dry_view.gd`.
 - `dev/tests/`: `story.gd` tests all of it, `night_bridge` is its example pack, `waves` the one for steps inside steps and sums, `lookout` the one for noticing and named soldiers, `two_sides` the one with players on both sides, `roles` the one for roles and what is picked inside of them.
 
 ```

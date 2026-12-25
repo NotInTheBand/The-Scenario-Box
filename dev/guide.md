@@ -51,6 +51,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
    ```
    godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name]
    ```
+   `box.gd -- through <pack folder> [scenario]` plays each scenario by itself, the straight way from goal to goal, and names what never ran. If it gets stuck there, a player might, too.
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
@@ -499,7 +500,7 @@ These go into the list `then`:
 
 - `{ "at": "4:00", "kill": "guards" }` removes a group. With `"leave": 5`, five are left.
 - `{ "at": "5:00", "die": "imre" }` is for one person.
-- `{ "at": "3:00", "put": "squad", "place": "well" }` moves a group into a place at once. Groups that ride in a vehicle come along with it, but killing the vehicle doesn't kill them. The player's groups don't move by themselves, so `put` them where the player would go.
+- `{ "at": "3:00", "put": "squad", "place": "well" }` moves a group into a place at once. Groups that ride in a vehicle come along with it, but killing the vehicle doesn't kill them. The player's groups don't move by themselves, so `put` them where the player would go. Or let them walk, so that they also pass what lies in between: `{ "at": "1:00", "walk": "squad", "to": "well" }`, at 2.5 metres in a second, vehicles at 7. `to` is a place, a group or `[x, z]`.
 
 <!-- with: notices -->
 - `{ "at": "2:00", "notice": "lookout", "what": "squad", "how": "seen", "count": 3 }` lets them notice somebody, and `"how": "no"` lets them lose sight. Nobody notices anything by themselves in a dry run.

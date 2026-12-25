@@ -35,6 +35,8 @@ var _owed := 0.0
 var _goal := -1.0            # it is played up to this time as fast as it goes
 var _next_from := -1         # until something is seen that comes after this one
 var _ended := false
+var _by_itself: RefCounted     # while it plays the players' part, too
+var _outcome := ""
 var _late := false           # the mission has changed since
 var _tracks := {}
 var _tracked := 0.0
@@ -64,6 +66,9 @@ var _calls := []             # those with a button now
 var _still: VBoxContainer
 var _drag := false
 var _moved := 0.0
+var _held := ""             # the group that is being pulled somewhere
+var _to := Vector2.ZERO
+var _pressed_at := Vector2.ZERO
 
 
 func _say(key: String, values := {}) -> String:
@@ -90,7 +95,7 @@ func setup() -> void:
 	_play = parts.button(_say("play"), func() -> void: play(not playing), "", _say("play_tip"))
 	_play.custom_minimum_size.x = 72
 	_next = parts.button(_say("next"), next, "", _say("next_tip"))
-	for b in [_start, _play, _next]:
+	for b in [_start, _play, _next, parts.button(_say("through"), play_through, "", _say("through_tip"))]:
 		row.add_child(b)
 	_speed = parts.choice(SPEEDS.map(func(n: int) -> Array: return [n, "%d×" % n]), speed, func(n: int) -> void: speed = n, true)
 	row.add_child(_speed)
@@ -221,6 +226,8 @@ func _begin(up_to: float) -> void:
 		run.finish()
 	run = window.tests.begin_run(_reader, plan)
 	_ended = false
+	_by_itself = null
+	_outcome = ""
 	_goal = up_to
 	_next_from = -1
 	_owed = 0.0
@@ -237,6 +244,7 @@ func _begin(up_to: float) -> void:
 # --- Time ----------------------------------------------------------------------------------------
 
 func play(now: bool) -> void:
+	_by_itself = null
 	playing = now and on and not _ended
 	_play.text = _say("pause" if playing else "play")
 	if playing:
@@ -246,6 +254,35 @@ func play(now: bool) -> void:
 func to_start() -> void:
 	play(false)
 	_begin(0.0)
+
+
+## Plays the players' part as well, from goal to goal until the mission is over. What it does goes into the plan like
+## everything else. What the maker let happen before stays.
+func play_through() -> void:
+	play(false)
+	var script: GDScript = window.scripts["story/play_through.gd"]
+	script.answer_all({"talks": mission.all_of("talks")}, plan)
+	_left_open = {}
+	_begin(0.0)
+	_by_itself = script.new()
+	_by_itself.setup(run)
+	_goal = INF
+	_fill()
+
+
+# What came of it, in a sentence.
+func _tell_outcome() -> void:
+	var report: Dictionary = run.engine.report()
+	if report.ended and report.result == "won":
+		_outcome = _say("through_won" if report.ending == "won" else "through_won_as", {"time": look.clock(run.t), "how": mission.shown("ending", report.ending)})
+	elif report.ended:
+		_outcome = _say("through_lost", {"time": look.clock(run.t), "how": mission.shown("ending", report.ending)})
+	else:
+		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open")
+		_outcome = _say("through_stuck", {"goals": ", ".join(open.slice(0, 3).map(func(n: String) -> String: return mission.title("goals." + n)))}) if not open.is_empty() else _say("through_no_end")
+	var never: int = report.never_ran.size()
+	if never > 0:
+		_outcome += " " + _say("through_never" if never > 1 else "through_never_one", {"count": never})
 
 
 ## On to the next thing that is seen.
@@ -276,7 +313,7 @@ func go_on(seconds: float) -> void:
 		return
 	if _late and not window.hands_busy():
 		_late = false
-		var t: float = run.t if _goal < 0.0 else maxf(run.t, _goal)
+		var t: float = run.t if _goal < 0.0 or is_inf(_goal) else maxf(run.t, _goal)
 		if _take_mission():
 			_begin(t)
 		else:
@@ -308,11 +345,15 @@ func go_on(seconds: float) -> void:
 func _step() -> void:
 	if not run.is_running():
 		_ended = true
+		if _by_itself != null:
+			_tell_outcome()
 		_goal = -1.0
 		_next_from = -1
 		play(false)
 		return
 	run.step()
+	if _by_itself != null:
+		_by_itself.go_on(plan)
 	if run.t - _tracked >= TRACK_EVERY:
 		_tracked = run.t
 		for n in run.groups:
@@ -411,9 +452,9 @@ static func _as_sentence(text: String) -> String:
 
 ## One line of a plan in words: "the Patrol falls".
 func told(x: Dictionary) -> String:
-	for word in ["kill", "put", "die", "wound", "capture", "notice", "shoot_at", "run_low"]:
+	for word in ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "run_low"]:
 		if x.has(word):
-			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", ""))}
+			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", "")), "to": _where_to(x.get("to"))}
 			var key: String = word
 			if word == "kill" and int(x.get("leave", 0)) > 0:
 				key = "leave"
@@ -421,6 +462,12 @@ func told(x: Dictionary) -> String:
 				key = {"no": "forget", "heard": "hear"}.get(x.get("how", "seen"), "notice")
 			return _say("you_" + key, with)
 	return _say("you_call", {"what": mission.title("events." + x.call)}) if x.has("call") else ""
+
+
+func _where_to(to: Variant) -> String:
+	if to is String:
+		return mission.title("places." + to) if mission.entry("places." + to) != null else mission.title("groups." + to)
+	return "%d, %d" % to if to is Array and to.size() == 2 else ""
 
 
 # --- What the maker lets happen ------------------------------------------------------------------
@@ -540,6 +587,7 @@ func open_group(near: Rect2, n: String) -> void:
 	all.append(["forget", _say("group_forgets"), "", who])
 	all.append([{"shoot_at": n, "for": "0:10"}, _say("fate_shoot_at"), "", who])
 	all.append([{"capture": n}, _say("fate_capture"), "", who])
+	all.append(["walk", _say("group_walk"), "", who])
 	all.append(["put", _say("group_put"), "", who])
 	for person in run.s.groups[n].get("people", []):
 		if run.person(person) == "well":
@@ -556,9 +604,9 @@ func _choose_more(x: Variant, near: Rect2, n: String) -> void:
 		_choose(near, _there(n), func(by: String) -> void: let({"notice": by, "what": n}))
 	elif x == "forget":
 		_choose(near, _there(n), func(what: String) -> void: let({"notice": n, "what": what, "how": "no"}))
-	elif x == "put":
+	elif x in ["put", "walk"]:
 		var places: Array = mission.ids("areas").map(func(id: String) -> Array: return [mission.name_of(id), mission.title(id), ""])
-		_choose(near, places, func(place: String) -> void: let({"put": n, "place": place}))
+		_choose(near, places, func(place: String) -> void: let({"put": n, "place": place} if x == "put" else {"walk": n, "to": place}))
 
 
 # --- On the map ----------------------------------------------------------------------------------
@@ -598,6 +646,10 @@ func draw_ways(sheet: Control) -> void:
 	if run == null:
 		return
 	var view: Control = window.view
+	if _held != "" and _moved > 4.0 and run.groups.has(_held):
+		var from: Vector2 = view.to_screen(Vector2(run._where(_held)[0], run._where(_held)[1]))
+		sheet.draw_dashed_line(from, _to, look.ACCENT, 2.0, 7.0, true, true)
+		sheet.draw_circle(_to, 5.0, look.ACCENT, false, 2.0, true)
 	var to: Transform2D = view.put()
 	for n in _tracks:
 		var line: PackedVector2Array = to * _tracks[n]
@@ -628,7 +680,11 @@ func map_input(event: InputEvent) -> bool:
 	var view: Control = window.view
 	if event is InputEventMouseMotion and _drag:
 		_moved += event.relative.length()
-		if _moved > 4.0:
+		if _held != "" and run != null and run.groups.has(_held):
+			_moved = maxf(_moved, _pressed_at.distance_to(event.position))
+			_to = event.position
+			view.refresh_mission()
+		elif _moved > 4.0:
 			view.pan(event.relative)
 		return true
 	if not event is InputEventMouseButton:
@@ -642,15 +698,39 @@ func map_input(event: InputEvent) -> bool:
 			if event.pressed:
 				_drag = true
 				_moved = 0.0
+				# Whoever is pulled somewhere goes there. The others see to themselves or to triggers.
+				_held = group_at(event.position) if event.button_index == MOUSE_BUTTON_LEFT and not _ended else ""
+				_to = event.position
+				_pressed_at = event.position
 				return true
 			var was_click := _drag and _moved <= 4.0
 			_drag = false
+			if _held != "" and not was_click:
+				_lead(_held, event.position)
+			_held = ""
+			view.refresh_mission()
 			if was_click and event.button_index != MOUSE_BUTTON_MIDDLE:
 				var n := group_at(event.position)
 				if n != "":
 					open_group(Rect2(view.global_position + event.position - Vector2(10, 10), Vector2(20, 20)), n)
 			return true
 	return false
+
+
+func _lead(n: String, at: Vector2) -> void:
+	if run == null or not run.groups.has(n):
+		return
+	var p: Vector2 = window.view.to_map(at)
+	var other := group_at(at)
+	if other != "" and other != n:
+		let({"walk": n, "to": other})
+		return
+	for id in mission.ids("areas"):
+		var middle: Variant = run._middle(mission.name_of(id))
+		if middle is Array and Vector2(middle[0], middle[1]).distance_to(p) <= float(run.s.places[mission.name_of(id)].get("radius", 30)):
+			let({"walk": n, "to": mission.name_of(id)})
+			return
+	let({"walk": n, "to": [snappedf(p.x, 1.0), snappedf(p.y, 1.0)]})
 
 
 func group_at(at: Vector2) -> String:
@@ -943,6 +1023,9 @@ func _fill_foot() -> void:
 		colour = look.GOOD if wrong.is_empty() else look.WARN
 	elif test != "":
 		text = _say("test_open", {"name": mission.readable(test)})
+	elif _ended and _outcome != "":
+		text = _outcome
+		colour = look.GOOD if run.engine.ended() and run.engine.report().result == "won" else look.WARN
 	elif _ended:
 		text = _say("over") if run.engine.ended() else _say("time_up")
 	_note = look.label(text, 13, colour)

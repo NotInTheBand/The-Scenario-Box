@@ -413,4 +413,8 @@ Nobody notices, shoots, gives up or calls for something by themselves either. Fo
 
 A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
 
+`{ "at": "1:00", "walk": "platoon", "to": "bridge" }` is somebody whom a player leads there, evenly at 2.5 metres in a second, vehicles at 7 (both guessed). `to` is a place, a group or `[x, z]`, and what they pass on the way counts. `put` sets them down there at once.
+
+`story/play_through.gd` writes such a plan by itself: it goes from goal to goal the straight way, presses what triggers wait for, and never lets one of the players' own fall. `box.gd -- through <pack folder>` plays all scenarios so, and "Play it through" in the editor the open one.
+
 `travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

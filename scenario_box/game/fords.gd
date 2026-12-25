@@ -7,7 +7,44 @@ const NEEDS := {
 		"_n", "_sd", "_dep", "_blocks_ok", "_bank_cache", "open_edge", "generate", "_belt_along", "_belt_at", "_lay_plant", "_lay_rock", "_lay_rock_cover", "_rock_clump", "_resample", "half_width_at"],
 	"world/arena.gd": ["water"],
 }
+## Without these, vehicles cross a ford at the height of its banks, above the water.
+const RIDE_NEEDS := {
+	"core/game.gd": ["vehicles"],
+	"vehicles/vehicle.gd": ["heli", "pit", "_pose_live"],
+}
 const PARTS := {"world/water.gd": ["WADE_DEPTH", "HULL_KEEP", "SHORE_Y", "LIP_Y", "HOLE_PAD", "STEP", "River"]}
+
+## Takes vehicles down into a ford, at the end of each step of the battle and on every computer in a match for itself. What stands on a bridge is higher than the plain and left alone.
+const RIDE := """extends Node
+const LEAST := 0.02             # metres
+
+var fords := []
+var hulls := Callable()         # () -> the vehicles of the battle
+var water                       # answers how high the bed is
+
+
+func _init() -> void:
+	process_physics_priority = 100
+
+
+func _physics_process(_delta: float) -> void:
+	if not is_instance_valid(water) or not hulls.is_valid():
+		return
+	for hull in hulls.call():
+		if not is_instance_valid(hull) or not hull.is_inside_tree() or hull.heli != null or hull.pit != null:
+			continue
+		var at: Vector3 = hull.global_position
+		if at.y > LEAST:
+			continue
+		var p := Vector2(at.x, at.z)
+		for ford in fords:
+			if ford.box.has_point(p) and water.belongs(ford, p):
+				var bed: float = minf(water.ground_y(p), 0.0)
+				if bed < -LEAST:
+					hull.global_position.y = bed
+					hull._pose_live = true          # so that it leans on the banks
+				break
+"""
 
 const WATER := """extends "res://scripts/world/water.gd"
 const SHALLOW := 0.3            # metres of water over the bed
@@ -79,6 +116,10 @@ func ground_y(p: Vector2) -> float:
 			var up := clampf((edge_at(p) - 0.3) / (HOLE_PAD - 0.6), 0.0, 1.0)
 			y = lerpf(y, SHORE_Y - depth_at(p) + (LIP_Y - SHORE_Y) * up, part)
 	return y
+
+
+func belongs(ford: Dictionary, p: Vector2) -> bool:
+	return shape.share(ford, p) > 0.0
 
 
 func _mesh_blocks() -> void:
@@ -188,6 +229,7 @@ var theirs: Callable            # path -> the game's script, as in country.gd
 var shape                       # format/fords.gd
 var why := ""
 
+var _game_of := Callable()
 var _script: GDScript
 var _arena
 var _fords := []
@@ -195,9 +237,34 @@ var _lakes := []
 var _banks := []
 
 
-func setup(get_script_of: Callable, shape_) -> void:
+## `game_of` is () -> the game, if its vehicles can be taken down into fords (`RIDE_NEEDS`).
+func setup(get_script_of: Callable, shape_, game_of := Callable()) -> void:
 	theirs = get_script_of
 	shape = shape_
+	_game_of = game_of
+
+
+func _hulls() -> Array:
+	var game = _game_of.call()
+	return game.vehicles if is_instance_valid(game) else []
+
+
+## What takes vehicles down into `fords`, or null if there is nothing to do.
+func ride(water, fords: Array) -> Node:
+	fords = fords.filter(func(f: Dictionary) -> bool: return not f.has("marsh"))
+	if fords.is_empty() or not _game_of.is_valid():
+		return null
+	var script := GDScript.new()
+	script.source_code = RIDE
+	if script.reload() != OK:
+		return null
+	var out: Node = script.new()
+	out.name = "BoxFordRide"
+	out.fords = fords
+	out.water = water
+	# Never a lambda, as in hills.gd.
+	out.hulls = _hulls
+	return out
 
 
 ## From now on, the water of `arena` gets these fords, its lakes their shores and `banks` the look that was chosen. Has to come before the game fills it.
@@ -243,6 +310,9 @@ func _look(node: Node) -> void:
 	ours.name = "Water"
 	var arena = _arena
 	let_go()
+	var down := ride(ours, ours.fords)
+	if down != null:
+		ours.add_child(down)
 	arena.water = ours
 	arena.add_child(ours)
 	node.queue_free()

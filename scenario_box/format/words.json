@@ -596,7 +596,7 @@
       "usual": {"by": "appear", "anew": false},
       "soon_fields": ["by"],
       "example": {"send": "column"},
-      "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}, {"wrong": "Ten copies of one group for ten waves", "right": "One group and an event with `gone`, `repeat` and `send` with `\"anew\": true`"}],
+      "mistakes": [{"wrong": "`send` to move a group that is on the field", "right": "`order` with `move`, or `put` to have it there at once"}, {"wrong": "The first order as a step after `send`", "right": "The `order` of the group itself. A step would replace it"}, {"wrong": "Ten copies of one group for ten waves", "right": "One group and an event with `gone`, `repeat` and `send` with `\"anew\": true`"}],
       "sentence": "send in {send}[ {anew}][ at {at}][, {by}]",
       "shown": {"anew": {"true": "again", "false": "once"}, "by": {"appear": "standing there", "walk": "walking in"}},
       "under": "Groups",
@@ -668,6 +668,28 @@
       "under": "Groups",
       "menu": "Whether players may lead a group"
     },
+    "put": {
+      "takes": "group",
+      "with": {"at": "place"},
+      "may": {"facing": "number"},
+      "says": "The group stands somewhere else at once, without going there. Whoever rides in it comes along, and whoever rides in a vehicle of another group gets out. It forgets the order it had and stays; one that the AI leads goes on for its aim from there. Does nothing if it isn't on the field, or if there is no room.",
+      "fields": {
+        "put": "The group.",
+        "at": "Where. They stand around its middle, at most 25 m from it.",
+        "facing": "Where they look: 0 is north, 90 east. As they stood before, unless you say otherwise."
+      },
+      "least": {"facing": 0},
+      "most": {"facing": 359},
+      "example": {"put": "platoon", "at": "forest_road", "facing": 90},
+      "mistakes": [
+        {"wrong": "`put` for a group that still waits", "right": "`send`, with `at` for another place than its own"},
+        {"wrong": "`put` where players can see it", "right": "`order` with `move`, or a `card` or a `talk` that says that time has passed"},
+        {"wrong": "The order before the `put`", "right": "The `order` after it, because they forget the one before"}
+      ],
+      "sentence": "set {put} down at {at}[, facing {facing}°]",
+      "under": "Groups",
+      "menu": "Move a group somewhere at once"
+    },
     "remove": {
       "takes": "group",
       "says": "Takes the group off the field. Nobody counts as dead, and it doesn't count as `gone`.",
@@ -708,6 +730,25 @@
       "sentence": "the buildings in {collapse} come down",
       "under": "On the map",
       "menu": "Buildings come down"
+    },
+    "lay_mines": {
+      "takes": "place",
+      "with": {"side": "side"},
+      "may": {"count": "number"},
+      "says": "Mines lie in the place from now on, spread by chance. They go off under men and vehicles of every other side. None is laid where somebody stands, on a building, in a trench or in water, so fewer may find room. With 1000 mines on the field no more are laid.",
+      "fields": {
+        "lay_mines": "The place. The smaller it is, the closer they lie. One mine takes 3.6 m, so a place of 10 m has room for about 20.",
+        "side": "Whose mines they are. Men and vehicles of this side cross them unharmed.",
+        "count": "How many."
+      },
+      "usual": {"count": 12},
+      "least": {"count": 1},
+      "most": {"count": 60},
+      "example": {"lay_mines": "forest_road", "side": "east", "count": 20},
+      "mistakes": [{"wrong": "Mines that should lie there from the start, laid by an event", "right": "A minefield on the map, `works` with the kind `mines`"}],
+      "sentence": "lay [{count} ]mines of {side} in {lay_mines}",
+      "under": "On the map",
+      "menu": "Lay mines"
     },
     "smoke": {
       "takes": "place",

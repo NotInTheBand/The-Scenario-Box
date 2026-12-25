@@ -95,6 +95,8 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `owner` | `group`, `who`: `"story"`, `"ai"`, `"player"`, `"frozen"`; for `ai` perhaps `place` (or `at` with `radius`), for `player` the `seat`; `lent`: true if its player may take it back with an order | Handed over. The AI doesn't lead whoever sits in a vehicle until they are out |
 | `may_lead` | `group`, `on` | Players may choose this group from now on, or not |
 | `remove` | `group` | Gone, without counting as dead |
+| `put` | `group`, `place` (or `at` with `radius`), perhaps `facing` | They stand there. An order they had is answered with `failed` and `"why": "replaced"`. `failed` with `no_room` if there is none |
+| `lay_mines` | `place` (or `at` with `radius`), `side`, `count` | At least one of them lies there. `failed` if none found room |
 | `warn` | `group`, `about`, `from` | Told. The group knows what `from` knows about these enemies, as if it had heard them |
 | `protect` | `who`: a person, `how`: `"no"`, `"wounded_only"`, `"full"` | It holds |
 | `kill` | `who`: a person | They are dead |

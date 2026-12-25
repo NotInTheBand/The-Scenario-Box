@@ -5897,7 +5897,7 @@ func _mended() -> void:
 	desk.take_layer("groups")
 	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
 	mission.add("people", {"name": "Riker", "side": "east", "soldier": true}, "riker")
-	mission.add("groups", {"name": "Squad", "side": "west", "owner": "ai", "units": ["rifles"], "at": [-100, 0], "people": ["riker"], "colour": "red"}, "squad")
+	mission.add("groups", {"name": "Squad", "side": "west", "owner": "ai", "units": ["rifles"], "at": [-60, 60], "people": ["riker"], "colour": "red"}, "squad")
 	mission.add("groups", {"name": "Late", "side": "east", "units": ["rifles"], "at": [100, 0], "waits": true}, "late")
 	mission.add("groups", {"name": "Early", "side": "east", "units": ["rifles"], "at": [100, 50]}, "early")
 	mission.add("goals", {"do": "destroy", "group": "early", "text": "Destroy them", "waits": true}, "destroy")

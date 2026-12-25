@@ -18,7 +18,9 @@ const NEAR := 30.0               # radius of a place that names none, and how ne
 const APART := 14.0              # metres between the units of a group when they are placed
 const STILL := 60.0              # a group that hasn't moved for this long is stuck, if nobody is near to fight
 const FIGHT := 200.0
-const LONG_FIGHT := 240.0        # and with somebody near, it is stuck after this long. Every order has to end some time
+const LONG_FIGHT := 240.0        # and with somebody near, it is stuck after this long, told once more, and given up after half of it
+const STANDOFF := 90.0           # an attack whose place both sides hold is told once more after this long without a loss, then given up
+const CHASE := 900.0             # the most for a fight inside the place, and for following one that moves without ever coming nearer than before
 const ALMOST := 12.0             # metres short of its point at which a group that comes no nearer counts as there. Men who shoot spread out
 const HALTED := 30.0             # an attack that has gained no ground for this long goes on man by man
 const MOST_STEP := 0.25          # the engine never gets a longer step
@@ -1161,8 +1163,9 @@ func _take_over(story: Dictionary) -> String:
 	_shells = story.shells
 	_orders = story.orders
 	for n in _orders:
-		if not _orders[n].get("gained") is float:        # older saves don't have it
-			_orders[n]["gained"] = _clock
+		for x in [["gained", _clock], ["closer", _clock], ["nearest", INF], ["fighting", -1]]:        # older saves don't have them
+			if typeof(_orders[n].get(x[0])) != typeof(x[1]):
+				_orders[n][x[0]] = x[1]
 	var last_steps = story.get("last_steps")
 	if last_steps is Dictionary:         # older saves don't have it
 		for n in last_steps:
@@ -1737,7 +1740,7 @@ func _order(n: String, message: Dictionary) -> void:
 	var o := {"id": int(message.id), "do": what, "place": str(message.get("place", "")), "vehicle": str(message.get("vehicle", "")), "way": [], "leg": 0,
 		"left": INF, "since": _clock, "again": false, "out_first": false, "gained": _clock, "look": _clock + LOOK * randf(), "radius": NEAR, "moves": false, "given": _clock,
 		"answered": false, "stands": false, "until": INF, "seconds": float(message.get("seconds", SEARCH)), "back": false, "pressed": _clock, "rounds": int(message.get("rounds", 0)),
-		"quiet": message.get("quiet") == true}
+		"closer": _clock, "nearest": INF, "fighting": -1, "quiet": message.get("quiet") == true}
 	var on: Array = field.able(_units(n))
 	if on.is_empty():
 		return _failed(o.id, "group_gone", "")
@@ -1903,22 +1906,30 @@ func _follow(n: String, o: Dictionary) -> void:
 			_give(n, o)
 	if o.stands:
 		return
+	if o.moves and not o.answered:
+		var gap: float = field.flat(field.middle(on)).distance_to(field.flat(o.way[0]))
+		if gap < o.nearest - 5.0:
+			o.nearest = gap
+			o.closer = _clock
+		elif _clock - o.closer > CHASE:
+			return _drop_order(n, "stuck")
 	var last: bool = o.leg == o.way.size() - 1
 	var at: Vector3 = o.way[o.leg]
 	var reach: float = o.radius if last else NEAR
 	_press(n, o, at, reach)
 	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
 	if there * 2 > on.size():
+		var foes: int = _enemies_in(n, at, reach) if last and o["do"] == "attack" else 0
 		if o["do"] == "patrol":
 			_turn(n, o)
 		elif not last:
 			_next_leg(n, o, o.leg + 1)
 		elif o["do"] == "search":
 			_begin_search(n, o)
-		elif o["do"] != "attack" or not _enemy_in(n, at, reach):
+		elif foes == 0:
 			_arrive(n, o)
 		else:
-			_ask_if_stuck(n, o)
+			_share_place(n, o, foes, on.size())
 		return
 	var left: float = field.flat(field.middle(on)).distance_to(field.flat(at))
 	if left < o.left - 5.0:
@@ -1935,11 +1946,32 @@ func _follow(n: String, o: Dictionary) -> void:
 # They have gained no ground. A fight may take its time, but not for ever, or the story would wait for them without end.
 # So they are told once more, and if that doesn't help either, the order has failed.
 func _ask_if_stuck(n: String, o: Dictionary) -> void:
-	if _clock - o.gained <= LONG_FIGHT:
+	if _clock - o.gained <= LONG_FIGHT * (0.5 if o.again else 1.0):
 		if _enemy_near(n):
 			o.since = _clock
 		if _clock - o.since <= STILL:
 			return
+	_once_more(n, o)
+
+
+# Most of them are in the place they attack, and so are enemies. That may be the end of the fight, but also a vehicle beside
+# a man it can't hit, and that would never end by itself (seen in the real game, December 2026).
+func _share_place(n: String, o: Dictionary, foes: int, ours: int) -> void:
+	var fighting := foes + ours
+	if o.fighting < 0:
+		o.closer = _clock
+		o.again = false
+	if o.fighting < 0 or fighting < o.fighting:
+		o.gained = _clock
+		o.since = _clock
+	o.fighting = fighting
+	if _clock - o.closer > CHASE:            # new men come again and again
+		_drop_order(n, "stuck")
+	elif _clock - o.gained > STANDOFF:
+		_once_more(n, o)
+
+
+func _once_more(n: String, o: Dictionary) -> void:
 	# Whoever follows somebody has long been there. They go on trying.
 	if o.again and not o.answered:
 		return _drop_order(n, "stuck")
@@ -2088,8 +2120,12 @@ func _let_them_finish() -> void:
 			field.stay(_units(n))
 
 
-func _enemy_in(n: String, at: Vector3, radius: float) -> bool:
-	return _groups.keys().any(func(other): return _groups[other].team != _groups[n].team and noticing.near(other, at, radius) > 0)
+func _enemies_in(n: String, at: Vector3, radius: float) -> int:
+	var sum := 0
+	for other in _groups:
+		if _groups[other].team != _groups[n].team:
+			sum += noticing.near(other, at, radius)
+	return sum
 
 
 func _enemy_near(n: String) -> bool:

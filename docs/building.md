@@ -103,6 +103,8 @@ The list of problems at the lower right follows every change. A click leads to t
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
+**Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
+
 **Still open:** a dry run knows no ground, no fire and no time that a way really takes. It shows whether the story holds together, not whether the fight is fair.
 
 ## 8. Play and save

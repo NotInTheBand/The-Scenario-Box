@@ -3901,6 +3901,19 @@ func _dry_run() -> void:
 	await _until(func() -> bool: return not dry.is_working())
 	var at: Array = dry.run.groups.patrol.at
 	ok("the group walks on the map", Vector2(at[0], at[1]).distance_to(Vector2(90, 60)) > 10.0 and w.view.things.call().any(func(x: Array) -> bool: return x[0] == "groups.patrol" and x[2].at == at))
+	var asked := []
+	var hear := func(m: Dictionary) -> void: asked.append(m)
+	w.said.connect(hear)
+	var clock: float = dry.run.t
+	await t.shot("67-play-from-here")
+	await t.push(say("dry.play_here"))
+	w.said.disconnect(hear)
+	var play: Array = asked.filter(func(m: Dictionary) -> bool: return m.m == "play")
+	ok("the battle can begin at this moment, with everybody where they are", play.size() == 1 and play[0].from.clock == clock and
+		play[0].from.groups.patrol.at == at and not play[0].from.engine.is_empty())
+	w.hear({"m": "played", "text": "", "ended": false, "won": false, "seconds": 9.0, "never_ran": []})
+	ok("coming back leads to the same moment, with all that was let happen", await _until(func() -> bool: return w.mode == "dry" and not dry.is_working()) and
+		absf(dry.run.t - clock) < 0.2 and dry.plan.answers.get("hello") == 2 and "The patrol sees them" in _titles())
 	await t.click(on(120, -40))
 	await t._wait(0.15)
 	ok("a click on a group asks what happens to it", w.blank.is_open())

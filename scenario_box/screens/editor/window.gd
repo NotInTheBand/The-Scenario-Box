@@ -3284,9 +3284,10 @@ func _take_survey(survey: Dictionary) -> void:
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
 ## Normal, or on another `level`.
-func play_it(level := "normal") -> void:
+func play_it(level := "normal", from := {}) -> void:
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
+	_dry_back = {"plan": dry.plan.duplicate(true), "test": dry.test, "time": dry.run.t} if mode == "dry" and not from.is_empty() else {}
 	leave_dry_run()
 	_let_go()
 	_put_down()
@@ -3304,7 +3305,7 @@ func play_it(level := "normal") -> void:
 		_play_next = level
 		said.emit({"m": "back"})
 		return
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level})
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level}.merged(from))
 
 
 ## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
@@ -3324,7 +3325,7 @@ func _say_not_yet(text: String) -> void:
 # --- The dry run ---------------------------------------------------------------------------------
 
 ## Begins it or leads back out. With the name of a saved one, that one is played.
-func dry_run(test := "") -> void:
+func dry_run(test := "", back := {}) -> void:
 	if mode == "dry" and test == "":
 		leave_dry_run()
 		return
@@ -3346,7 +3347,7 @@ func dry_run(test := "") -> void:
 	if test != "":
 		dry.look_at_test(test)
 	else:
-		dry.open()
+		dry.open(back.get("plan", {}), back.get("test", ""))
 	if not dry.on:
 		_fill_top()
 		check()
@@ -3361,6 +3362,8 @@ func dry_run(test := "") -> void:
 	_dry_note.visible = true
 	_set_mode("dry")
 	view.refresh()
+	if dry.on and not back.is_empty():
+		dry.go_to(back.time)
 
 var _problems_were := true
 
@@ -3387,6 +3390,8 @@ func named(text: String) -> String:
 
 # Back from the battle, or it never began.
 func _played(message: Dictionary) -> void:
+	var dry_back := _dry_back
+	_dry_back = {}
 	if str(message.get("text", "")) != "":
 		_walk_next = false
 		ask_people(_say("play.failed"), str(message.text), [[_say("close"), Callable()]])
@@ -3405,8 +3410,12 @@ func _played(message: Dictionary) -> void:
 		_walk_next = false
 		_told_after = text
 		_start_walk()
+	elif not dry_back.is_empty():
+		dry_run("", dry_back)
 
 ## "Play it" was pressed in the walk view.
+## A battle that began at a moment of the dry run leads back to that moment, with the same plan.
+var _dry_back := {}
 var _play_next := ""             # the level, while the map is left for a battle
 
 ## The battle began there, so it leads back there, with this said once more.

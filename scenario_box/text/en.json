@@ -2490,6 +2490,8 @@
   "map.dry.can_call": "A player can call",
   "map.dry.call_tip": "Let a player press it now. It sets off “{what}”.",
   "map.dry.no_answer": "Nobody answers",
+  "map.dry.play_here": "Play from here",
+  "map.dry.play_here_tip": "Begins the battle at this moment, without the briefing. Whoever fell here is gone there, and groups stand where they are now",
   "map.dry.keep": "Save as a test",
   "map.dry.keep_as_it_is": "It is right like this",
   "map.dry.keep_tip": "Keeps what you let happen and what came of it",

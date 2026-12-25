@@ -241,6 +241,17 @@ func ways() -> Dictionary:
 	return out
 
 
+## This moment, for a battle that begins with it: how far the story is, and who stands where with how many men.
+func moment() -> Dictionary:
+	var there := {}
+	for n in groups:
+		var g: Dictionary = groups[n]
+		if g.men > 0 or g.vehicles > 0:
+			var on: String = g["in"]
+			there[n] = {"at": _where(n).duplicate(), "in": on if groups.has(on) else "", "men": g.men, "vehicles": g.vehicles, "men_at_start": g.men_at_start, "vehicles_at_start": g.vehicles_at_start}
+	return {"clock": t, "engine": engine.save(), "groups": there, "dead": dead.keys(), "protected": protected.duplicate()}
+
+
 # --- What the engine asks
 
 func group(n: String):

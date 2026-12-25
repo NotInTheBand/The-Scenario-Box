@@ -915,6 +915,9 @@ func _fill_foot() -> void:
 		wrong = run._compare(run.engine.report(), plan.expect)
 	var keep: Button = parts.button(_say("keep") if test == "" else _say("keep_as_it_is"), save_test, "", _say("keep_tip"))
 	_foot.add_child(keep)
+	if run.t > 1.0 and not run.engine.ended():
+		var here: Button = parts.button(_say("play_here"), play_here, "play", _say("play_here_tip"))
+		_foot.add_child(here)
 	if not window.tests.plans.is_empty():
 		var all: Button = parts.button(_say("tests", {"count": window.tests.plans.size()}), Callable())
 		all.pressed.connect(func() -> void: _offer_tests(all.get_global_rect()))
@@ -950,6 +953,14 @@ func _fill_foot() -> void:
 	pair.custom_minimum_size.x = 200
 	pair.tooltip_text = _say("travel_tip")
 	_foot.add_child(pair)
+
+
+## The battle begins with this moment instead of the briefing. What the maker let happen until now has happened there, too.
+func play_here() -> void:
+	play(false)
+	if is_working() or run == null or run.engine.ended():
+		return
+	window.play_it(str(plan.chosen.get("difficulty", "normal")), {"from": run.moment(), "chosen": plan.chosen.duplicate()})
 
 
 func _set_travel(text: String) -> void:

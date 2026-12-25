@@ -837,6 +837,9 @@ func _play_from_editor(message: Dictionary) -> void:
 	_reader = message.reader
 	_playing = {"m": "start", "pack": _reader.folder, "scenario": message.scenario, "reader": _reader, "test": true, "pace": _pace(), "chosen": {"difficulty": message.get("difficulty", "normal")},
 		"seat": library.first_seat(_reader.scenarios[message.scenario])}
+	if message.has("from"):
+		_playing["from"] = message.from
+		_playing.chosen.merge(message.get("chosen", {}), true)
 	battle.hear(_playing)
 
 

@@ -1485,6 +1485,14 @@ func _fill_side() -> void:
 	if desk.tool.layer in ["buildings", "changes"]:
 		_fill_side_of_houses()
 		return
+	if desk.layer == "country.hills" and desk.tool.layer == "":
+		_side_box.visible = true
+		parts.clear(_side_box)
+		var rolling: HBoxContainer = look.row(14)
+		_side_box.add_child(parts.padded(rolling, 12, 6, 6))
+		_add_roll(rolling)
+		_side_box.reset_size()
+		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
 		return
@@ -1530,7 +1538,16 @@ func _fill_brush() -> void:
 			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(one)
 		_brush_pulls[f] = pull
+	if desk.tool.layer == "country.hills" and desk.tool.kind == "hill":
+		_add_roll(row)
 	_side_box.reset_size()
+
+
+# Hills all over the map at once. Also there before a tool is taken.
+func _add_roll(row: Control) -> void:
+	row.add_child(parts.choice(["few", "some", "many"].map(func(n: String) -> Array: return [n, _say("roll." + n)]), desk.roll_amount,
+		func(value: String) -> void: desk.roll_amount = value, true))
+	row.add_child(parts.button(_say("roll.go"), desk.roll_hills, "", _say("roll.tip")))
 
 var _brush_pulls := {}
 

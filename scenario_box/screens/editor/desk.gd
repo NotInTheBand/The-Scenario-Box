@@ -28,6 +28,8 @@ var pieces: RefCounted
 ## The houses the map has by itself: map_houses.gd.
 var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
+var rolling: RefCounted          # edit/rolling.gd: hills all over the map
+var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false}
 ## What the tool for the map's own houses does to them: "damage" or "gone".
@@ -472,8 +474,9 @@ func set_brush(f: String, to: float) -> void:
 	brush_changed.emit()
 
 
-func brush_value(f: String) -> float:
-	return float(brush.get(tool.kind, {}).get(f, map_data.fields_of(tool.layer, {"kind": tool.kind}).get(f, {}).get("usual", 0)))
+func brush_value(f: String, layer_ := "", kind := "") -> float:
+	kind = tool.kind if kind == "" else kind
+	return float(brush.get(kind, {}).get(f, map_data.fields_of(tool.layer if layer_ == "" else layer_, {"kind": kind}).get(f, {}).get("usual", 0)))
 
 
 # --- Layers and tools ----------------------------------------------------------------------------
@@ -647,6 +650,40 @@ func add_many(line: PackedVector2Array) -> void:
 		has_room("buildings")
 	else:
 		tell(say("hint.added_many", {"count": made.size()}))
+
+
+var _rolled := {}                # the hills of the last roll: id -> as they were made
+
+
+## Hills all over the map, as wide and high as the brush says. Those of the roll before go, if the maker hasn't touched them.
+func roll_hills() -> void:
+	var which := "country.hills"
+	if is_locked(which) or not own(which):
+		return
+	var before: Array = _rolled.keys().filter(func(id: String) -> bool: return entry(id) == _rolled[id])
+	var map: Dictionary = edits.scenario.map.duplicate() if edits.scenario.get("map") is Dictionary else {}
+	map["country"] = map.country.duplicate() if map.get("country") is Dictionary else {}
+	map.country["hills"] = map.country.hills.duplicate() if map.country.get("hills") is Dictionary else {}
+	for id in before:
+		map.country.hills.erase(id.get_slice(".", 2))
+	var most: int = int(map_data.limits.get("hills", 60)) - map.country.hills.size()
+	var all: Array = rolling.roll(map, survey, {"seed": randi_range(1, 999999), "amount": roll_amount, "most": most,
+		"width": brush_value("width", which, "hill"), "height": brush_value("height", which, "hill"), "top": brush_value("top", which, "hill")})
+	if all.is_empty():
+		tell(say("hint.no_hills"))
+		return
+	edits.begin(say("do.roll_hills", {"count": all.size()}))
+	if not before.is_empty():
+		edits.remove(before)
+	_rolled = {}
+	for hill in all:
+		var id: String = edits.add(which, hill)
+		if id == "":
+			tell(edits.why)
+			break
+		_rolled[id] = entry(id).duplicate(true)
+	edits.finish()
+	tell(say("hint.rolled", {"count": _rolled.size()}))
 
 
 ## The tool for the map's houses over a whole area. It takes the maker's own as well.

@@ -510,9 +510,10 @@ func _land() -> void:
 
 # --- Left and right ------------------------------------------------------------------------------
 
-## Standing water, with the same brush as the hills.
+## What grows somewhere, and an area without trees.
 func _fields() -> void:
 	await layer("country.fields")
+	var woods: bool = desk.is_drawn("country.woods")
 	var wood: Array = desk.map_data.points_of("country.woods", desk.entry(desk.ids("country.woods")[0]))
 	var free: Vector2 = desk.map_data.bounds_of("country.woods", desk.entry(desk.ids("country.woods")[0])).get_center()
 	ok("there is a wood to clear", wood.size() > 2)
@@ -522,7 +523,7 @@ func _fields() -> void:
 	var gap: String = edits.ids("country.fields").back() if not edits.ids("country.fields").is_empty() else ""
 	ok("a pull is a rectangle", gap != "" and edits.entry(gap).outline.size() == 4 and edits.entry(gap).kind == "clearing" \
 		and is_equal_approx(desk.map_data.bounds_of("country.fields", edits.entry(gap)).size.x, 70.0))
-	ok("the wood stays the map's own", not desk.is_drawn("country.woods"))
+	ok("nothing happens to the wood itself", desk.is_drawn("country.woods") == woods)
 	await t.push("Stubble field")
 	for p in [Vector2(60, -40), Vector2(170, -60), Vector2(190, 30), Vector2(70, 50)]:
 		await t.click(on(free.x + p.x, free.y + p.y))
@@ -680,6 +681,25 @@ func _hills() -> void:
 	w._process(0.0)
 	w.hills.finish()
 	ok("undone, the land is flat again", w.hills.relief == null and edits.ids("country.hills").is_empty())
+	w.view.fit(w.view.whole(), 24.0)
+	await t.push("Roll hills")
+	var rolled: Array = edits.ids("country.hills")
+	ok("one press lays hills all over the map", rolled.size() > 2)
+	await t._wait(0.3)
+	w.hills.finish()
+	await t.shot("14-rolled")
+	ok("and none is a problem", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills")))
+	edits.change(rolled[0], {"height": 9.5})
+	var others: Array = desk.ids("country.hills").slice(1).map(func(id: String) -> Array: return points(id))
+	await t.push("Many")
+	await t.push("Roll hills")
+	ok("another press takes others, and leaves what was changed", edits.entry(rolled[0]).height == 9.5 and edits.ids("country.hills").size() > 2 \
+		and not edits.ids("country.hills").any(func(id: String) -> bool: return points(id) in others))
+	await t.key(KEY_Z, true)
+	ok("one undo for a roll", edits.ids("country.hills").size() == rolled.size())
+	for i in 2:
+		await t.key(KEY_Z, true)
+	ok("and all are gone again", edits.ids("country.hills").is_empty())
 	await escape(2)
 	w.view.go_to(had)
 

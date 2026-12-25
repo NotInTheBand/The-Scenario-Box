@@ -9,7 +9,7 @@ const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "ove
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
 	"quick", "ready", "carry", "anything"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "edit/street.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
+	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -119,6 +119,8 @@ func open() -> void:
 	desk.pieces = pieces
 	desk.houses = _scripts.map_houses.new()
 	desk.houses.desk = desk
+	desk.rolling = _scripts["edit/rolling.gd"].new()
+	desk.rolling.map_data = _map_data
 	desk.street = _scripts["edit/street.gd"].new()
 	desk.street.map_data = _map_data
 	desk.street.check = _scripts["format/map_check.gd"].new()

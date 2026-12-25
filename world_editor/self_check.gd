@@ -2,8 +2,9 @@ extends RefCounted
 ## Looks whether the program works on this PC, without anybody at the mouse:
 ##   "Scenario Box World Editor.exe" -- --check=<folder> --home=<folder> --own=<folder> [--stay=<seconds>]
 ## It opens the example, shows it in 3D, changes land and houses there, plays it through, saves it, opens the file again
-## and compares. What came out is in result.json in the folder of --check, with pictures. With --stay the window then waits that long with Claude turned on, so that a
-## program can try the letterbox. --home and --own keep it away from everybody's missions.
+## and compares. What came out is in result.json in the folder of --check, with pictures. With --stay the window then
+## waits that long with Claude turned on, so that a program can try the letterbox. --home and --own keep it away from
+## everybody's missions.
 
 const PATIENCE := 40.0
 

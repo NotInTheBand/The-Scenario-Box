@@ -3,7 +3,7 @@ extends RefCounted
 ## from its own middle, and "own" and "enemy" instead of sides. They come from packs, from the player's own collection, and
 ## from strangers, so everything in them is checked before the editor sees it.
 
-const TOP := ["format", "name", "about", "note", "sides", "works", "buildings", "craters", "country"]
+const TOP := ["format", "name", "about", "note", "sides", "works", "buildings", "props", "craters", "country"]
 const SIDES := ["own", "enemy"]
 const REACH := 1500.0               # metres from the middle of a piece
 const NAME_LETTERS := 60

@@ -26,6 +26,11 @@ Format 1, before the first release: it may still change. Nothing of this has run
     "shelled_block": { "kind": "block", "at": [260, 80], "sections": 3, "facing": 90, "floors": 5, "seed": 3, "damage": 60 }
   },
   "changes": { "mill": { "at": [310, -20], "damage": 100, "was": { "kind": "house", "size": [12, 9] } } },
+  "props": {
+    "old_oak": { "kind": "tree", "at": [180, 66], "tall": 11, "seed": 4 },
+    "orchard_wall": { "kind": "stone_wall", "points": [[170, 60], [170, 100], [190, 100]], "tall": 1.1 },
+    "wreck": { "kind": "truck", "at": [150, 70], "facing": 90, "burnt": true, "seed": 2 }
+  },
   "craters": { "crater_1": { "at": [10, 60], "radius": 4 } },
   "country": null
 }
@@ -51,6 +56,22 @@ A line has `points`, a spot has `at`.
 - `gone: true` takes that building away without a trace, with its yard: fences, sheds, haystacks and woodpiles. `keep_yard: true` leaves the yard. Its ground is free for something else then. Stone walls, garden beds, carts and trees of a yard stay.
 - The editor writes both layers when somebody moves a building of the map: `gone` where it stood, and one of the maker's own where it goes.
 - A house in a `survey` with `yard: true` is a whole yard: the map's code knows a village only by its yards. The game looks for the house inside.
+
+### `props`: trees and things
+
+| Kind | How it is placed | What it does |
+| --- | --- | --- |
+| `tree` (`tall`, 3 to 14 m) | a spot | the trunk stops men and bullets; it never falls |
+| `bush`, `hedge` | a spot, a line | only to look at: nobody is hidden or stopped by it |
+| `stone_wall` (`tall`, 0.8 to 2.5 m), `fence` (`tall`, 1 to 2.2 m) | a line | cover, in pieces of up to 3 m, so that a shell takes only some of it |
+| `car`, `truck` (`facing`, `burnt`) | a spot | cover, and in the way of vehicles |
+| `bale`, `crates` | a spot | cover |
+| `clearing` | an area (`outline`) | takes away the trees, bushes and hay that the map has by itself, not the maker's own |
+
+- `seed` picks the look of trees, bushes and cars. Which trees there are depends on the season of the map.
+- Cars stand square to the map. A wall may run askew, but what stops bullets is then made of small square pieces along it.
+- A line leaves out what doesn't fit, such as where it crosses a building or a trench, and says so.
+- One wall, fence or hedge is at most 1,000 m long, all of a map together 4,000 m, and there are at most 24 clearings. In the game every few metres are something of their own, so a stranger's file could keep it busy for ever. The checker and `props.gd` both keep these limits.
 
 ### `craters`
 
@@ -83,7 +104,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 A file `pieces/<name>.json` in a pack, listed in `pack.json` as `"pieces": ["strongpoint"]`, or in the player's own collection, `user://scenario_box/pieces/`.
 
 ```json
-{ "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "craters": {}, "country": {} }
+{ "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "props": {}, "craters": {}, "country": {} }
 ```
 
 The same entries, measured from the middle of the piece. `side` is `"own"` or `"enemy"`. Placing a piece copies its things into the map, with new names and a `part_of`. A battle never sees a piece, so a broken one doesn't stop anybody from playing. The reader opens them only with `with_pieces = true`, as the editor and `box.gd` need them, and at most 100.
@@ -156,7 +177,7 @@ What the walk view and the map window say to each other is on a page of its own,
 ### While a battle is built
 
 1. Before the land is worked out: `code` and `country`.
-2. After it is built: `changes`, `buildings`, trenches and other lines, spots, `craters`, in this order.
+2. After it is built: `changes`, `buildings`, `props`, trenches and other lines, spots, `craters`, in this order.
 3. Then groups are placed.
 4. A thing that can't be built is left out and reported, and the rest goes on. A maker sees every one of these, a player one line.
 5. When it is over, everything that was switched is switched back.

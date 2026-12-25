@@ -1794,6 +1794,16 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
 | `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
+| `props` | `tree` | Tree | `at`, `tall`? (3 to 14), `seed`? (1 to 2147483647) |
+| `props` | `bush` | Bush | `at`, `seed`? (1 to 2147483647) |
+| `props` | `hedge` | Hedge | `points`, `seed`? (1 to 2147483647) |
+| `props` | `stone_wall` | Stone wall | `points`, `tall`? (0.8 to 2.5) |
+| `props` | `fence` | Board fence | `points`, `tall`? (1 to 2.2) |
+| `props` | `car` | Car | `at`, `facing`? (0, 90, 180 or 270), `burnt`? (true or false), `seed`? (1 to 2147483647) |
+| `props` | `truck` | Truck | `at`, `facing`? (0, 90, 180 or 270), `burnt`? (true or false), `seed`? (1 to 2147483647) |
+| `props` | `bale` | Bale of hay | `at`, `seed`? (1 to 2147483647) |
+| `props` | `crates` | Stack of crates | `at`, `seed`? (1 to 2147483647) |
+| `props` | `clearing` | Clear the trees | `outline` |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
@@ -1890,6 +1900,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | buildings | 200 |
 | changes | 400 |
 | craters | 500 |
+| props | 600 |
+| props metres | 4000 |
+| clearings | 24 |
 | line points | 64 |
 | line metres | 1000 |
 | map points | 16000 |

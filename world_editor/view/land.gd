@@ -4,7 +4,7 @@ extends RefCounted
 
 const Scenery := preload("res://view/scenery.gd")
 const Shapes := preload("res://view/shapes.gd")
-const LAYERS := ["changes", "buildings", "works", "craters"]
+const LAYERS := ["changes", "buildings", "props", "works", "craters"]
 const FLOOR := 3.0
 const EARTH := Color("6b5a44")
 const DARK := Color("37302a")
@@ -35,7 +35,7 @@ var _entries := {}                       # id -> the entry that was built
 var _people: Node3D
 
 
-func setup(field_: Node, map_data_: RefCounted, _houses: RefCounted = null) -> void:
+func setup(field_: Node, map_data_: RefCounted, _houses: RefCounted = null, _props: RefCounted = null) -> void:
 	field = field_
 	map_data = map_data_
 
@@ -144,6 +144,8 @@ func _put(id: String, entry: Dictionary) -> Dictionary:
 				var r: float = map_data.width_of("craters", entry) * 0.5
 				s.disc(map_data.point(entry.at), r, 0.14, DARK)
 				s.ring(map_data.point(entry.at), r, 0.9, 0.3, EARTH)
+		"props":
+			_prop(s, entry)
 		"changes":
 			_mark_change(s, entry)
 	var made: MeshInstance3D = s.instance()
@@ -214,6 +216,47 @@ func _work(s: RefCounted, entry: Dictionary) -> void:
 			s.box(turned.translated_local(Vector3(0.9, 1.0, 0)), Vector3(1.5, 0.12, 0.12), DARK)
 		"sandbags":
 			s.box(turned.translated_local(Vector3(0, 0.4, 0)), Vector3(0.7, 0.8, 3.0), BAGS)
+
+
+# Plain shapes for what the game shows with its own trees and cars.
+func _prop(s: RefCounted, entry: Dictionary) -> void:
+	var line: PackedVector2Array = map_data.points_of("props", entry)
+	if line.is_empty():
+		return
+	var at := line[0]
+	var leaves := Color("5f7a45")
+	match str(entry.get("kind")):
+		"tree":
+			var tall := clampf(float(entry.get("tall", 8.0)), 3.0, 14.0)
+			s.box(Transform3D(Basis(), s.on(at, tall * 0.2)), Vector3(0.4, tall * 0.4, 0.4), Color("6a543d"))
+			for turn in 3:
+				s.box(Transform3D(Basis(Vector3.UP, turn * TAU / 12.0), s.on(at, tall * 0.65)), Vector3(tall * 0.42, tall * 0.7 - turn * 0.5, tall * 0.42), leaves.darkened(turn * 0.06))
+		"bush":
+			s.box(Transform3D(Basis(Vector3.UP, 0.4), s.on(at, 0.6)), Vector3(1.7, 1.2, 1.7), leaves)
+		"clearing":
+			for i in line.size():
+				s.band(PackedVector2Array([line[i], line[(i + 1) % line.size()]]), 0.6, leaves.lightened(0.3), 0.06)
+		"hedge":
+			for p in _posts(line, 1.3):
+				s.box(Transform3D(Basis(Vector3.UP, p.x), s.on(p, 0.7)), Vector3(1.6, 1.4, 1.6), leaves)
+		"stone_wall", "fence":
+			var stone: bool = entry.kind == "stone_wall"
+			var tall := clampf(float(entry.get("tall", 1.1 if stone else 1.7)), 0.8, 2.5)
+			for i in range(1, line.size()):
+				s.box(Transform3D(Basis(Vector3.UP, -(line[i] - line[i - 1]).angle()), s.on((line[i - 1] + line[i]) * 0.5, tall * 0.5)),
+					Vector3(line[i - 1].distance_to(line[i]) + 0.1, tall, 0.5 if stone else 0.12), CONCRETE if stone else Color("6d5a45"))
+		"car", "truck":
+			var truck: bool = entry.kind == "truck"
+			var turned := Transform3D(Basis(Vector3.UP, -map_data.direction(map_data.facing_of(entry)).angle()), s.on(at))
+			var paint := Color("4a443e") if entry.get("burnt") == true else Color("5c6b4c") if truck else Color("8a4a40")
+			s.box(turned.translated_local(Vector3(0, 0.7, 0)), Vector3(7.2 if truck else 4.5, 0.9, 2.5 if truck else 1.8), paint)
+			s.box(turned.translated_local(Vector3(-1.0 if truck else -0.2, 1.7 if truck else 1.3, 0)), Vector3(4.6 if truck else 2.4, 1.5 if truck else 0.6, 2.4 if truck else 1.6), paint.darkened(0.15))
+		"bale":
+			s.box(Transform3D(Basis(Vector3.UP, 0.5), s.on(at, 0.7)), Vector3(1.4, 1.4, 1.3), Color("c0a964"))
+		"crates":
+			for x: float in [-0.53, 0.53]:
+				s.box(Transform3D(Basis(), s.on(at + Vector2(x, 0.0), 0.5)), Vector3.ONE, Color("8a7048"))
+			s.box(Transform3D(Basis(Vector3.UP, 0.2), s.on(at, 1.4)), Vector3.ONE * 0.8, Color("8a7048"))
 
 
 static func _posts(line: PackedVector2Array, step: float) -> Array:

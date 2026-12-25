@@ -11,7 +11,7 @@ var view: Control
 var look: RefCounted
 var symbols: RefCounted
 
-## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "aim", "free" (drawing by hand), "press"
+## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "size", "aim", "free" (drawing by hand), "press"
 var doing := ""
 var draft := PackedVector2Array()        # the line or outline being drawn
 var placing := {}                        # a copy at the pointer: {piece, turn, mirrored, edits}
@@ -27,6 +27,8 @@ var _around := Vector2.ZERO
 var _turned := 0.0
 var _new := ""
 var _between := 0
+var _side := 0                           # the side of a building that is pulled: 0 west, 1 east, 2 north, 3 south
+var _was := {}                           # and how it was before
 var _band_before := []
 var _space := false
 var _right_moved := false
@@ -39,7 +41,7 @@ func busy() -> bool:
 ## Everything unfinished is dropped. Says whether there was anything.
 func stop() -> bool:
 	var had := busy()
-	if doing in ["move", "point", "turn", "aim"]:
+	if doing in ["move", "point", "turn", "aim", "size"]:
 		desk.edits.cancel()
 	doing = ""
 	draft.clear()
@@ -117,6 +119,17 @@ func _press(event: InputEventMouseButton) -> void:
 		desk.edits.begin(desk.say("do.turn"))
 		desk.own_chosen()
 		desk.loosen_chosen(true)
+		return
+	if handle.begins_with("size:"):
+		_side = int(handle.get_slice(":", 1))
+		doing = "size"
+		desk.edits.begin(desk.say("do.size"))
+		desk.own_chosen()
+		if desk.chosen.is_empty():
+			doing = ""
+			desk.edits.cancel()
+			return
+		_was = desk.entry(desk.chosen[0]).duplicate(true)
 		return
 	if handle.begins_with("point:"):
 		point = int(handle.get_slice(":", 1))
@@ -288,6 +301,9 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			if absf(more) >= 0.99:
 				desk.edits.turn(desk.movable(), more, _around)
 				_turned = now
+		"size":
+			if _from.distance_to(event.position) > HAND_HELD:
+				desk.resize(desk.chosen[0], _was, _side, view.to_map(event.position), event.alt_pressed)
 		"aim":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:
 				desk.aim(_new, view.to_map(event.position), event.alt_pressed)
@@ -345,7 +361,7 @@ func _release(event: InputEventMouseButton) -> void:
 			else:
 				var house := house_under(_from)
 				desk.change_house_at(desk.map_data.point(house.at) if not house.is_empty() else _from_map)
-		"move", "point", "turn":
+		"move", "point", "turn", "size":
 			desk.edits.finish()
 		"press":
 			# A click without a drag on one of several: now only this one.
@@ -516,7 +532,25 @@ func _handle_at(at: Vector2) -> String:
 				return "between:%d" % (i + 1)
 	if desk.can_turn() and _turn_handle().distance_to(at) < NEAR + 3.0:
 		return "turn"
+	for edge in _edges():
+		if edge[1].distance_to(at) < NEAR:
+			return "size:%d" % edge[0]
 	return ""
+
+
+# Where a building or a circle can be pulled larger: [[which side, where on the screen]]. Nothing for one that is too small on
+# the screen, or there would be no room left for taking it.
+func _edges() -> Array:
+	if desk.chosen.size() != 1 or doing == "move" or doing == "turn":
+		return []
+	var out := []
+	for edge in desk.edges_of(desk.chosen[0]):
+		if not edge[1].is_finite():                  # a damaged file can hold any number
+			return []
+		out.append([edge[0], view.to_screen(edge[1])])
+	if out.size() == 4 and (out[0][1].distance_to(out[1][1]) < 34.0 or out[2][1].distance_to(out[3][1]) < 34.0):
+		return []
+	return out
 
 
 # --- Drawing -------------------------------------------------------------------------------------
@@ -530,8 +564,20 @@ func draw(on: Control) -> void:
 		_draw_next(on)
 	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
 		var at: Vector2 = snapped.get("at", view.to_map(pointer))
+		var lost := 0
 		for id in placing.edits.ids():
-			view.draw_thing(on, desk.layer_of(id), placing.edits.entry(id), "ghost", at)
+			var entry: Dictionary = placing.edits.entry(id)
+			var bad: bool = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at)) != ""
+			lost += int(bad)
+			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
+		if lost > 0:
+			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
+	if doing in ["move", "size", "turn", "point"]:
+		var wrong: Dictionary = desk.troubles_in_hand()
+		for id in wrong:
+			view.draw_thing(on, desk.layer_of(id), desk.entry(id), "bad")
+		if not wrong.is_empty():
+			_warn(on, pointer + Vector2(0, 44), look.again(wrong.values()[0]) if desk.chosen.size() == 1 else desk.say("hint.piece_wrong", {"count": wrong.size(), "all": desk.chosen.size()}))
 	if doing == "band":
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))
@@ -564,8 +610,10 @@ func _draw_frame(on: Control) -> void:
 # Gives how many there are.
 func _draw_plan(on: Control, line: PackedVector2Array) -> String:
 	var all: Array = desk.plan(line)
+	for road in desk.plan_roads(line):
+		view.draw_thing(on, "country.roads", {"points": Array(road).map(func(p: Vector2) -> Array: return [p.x, p.y])}, "ghost")
 	for house in all:
-		view.draw_thing(on, "buildings", house, "ghost")
+		view.draw_thing(on, desk.tool.layer, house, "ghost")
 	return str(all.size())
 
 
@@ -583,6 +631,11 @@ func _draw_handles(on: Control) -> void:
 			var box := Rect2(line[i] - Vector2(4.5, 4.5), Vector2(9, 9))
 			on.draw_rect(box, symbols.CHOSEN if i == point else Color.WHITE)
 			on.draw_rect(box, DARK, false, 1.4)
+	for edge in _edges():
+		on.draw_circle(edge[1], 4.6, Color.WHITE, true, -1, true)
+		on.draw_arc(edge[1], 4.6, 0, TAU, 18, DARK, 1.4, true)
+	if doing == "size":
+		view.write(on, pointer + Vector2(18, -18), desk.size_in_words(desk.chosen[0], _side))
 	if desk.chosen.size() > 1:
 		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
 	if desk.can_turn() and doing != "move":
@@ -622,6 +675,18 @@ func _draw_draft(on: Control) -> void:
 				view.write(on, view.to_screen(draft[-1].lerp(next, 0.5)) + Vector2(0, -14), "%d m" % roundi(long))
 
 
+# On a ground of its own, because it is read over houses and trees.
+func _warn(on: Control, at: Vector2, text: String) -> void:
+	var font: Font = look.font(560)
+	var big: int = look.px(13)
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
+	var box := Rect2(at - wide * 0.5, wide).grow_individual(10, 5, 10, 5)
+	box.position.x = clampf(box.position.x, 6.0, maxf(6.0, view.size.x - box.size.x - 6.0))
+	on.draw_rect(box, Color(DARK, 0.94))
+	on.draw_rect(box, symbols.RED, false, 1.5)
+	on.draw_string(font, box.position + Vector2(10, 5 + font.get_ascent(big)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color.WHITE)
+
+
 func _draw_next(on: Control) -> void:
 	var at: Vector2 = snapped.get("at", view.to_map(pointer))
 	match desk.tool_shape():
@@ -640,6 +705,8 @@ func _draw_next(on: Control) -> void:
 			var entry: Dictionary = desk.entry_with_tool(PackedVector2Array([at]))
 			if not entry.is_empty():
 				var why: String = view.why_not(desk.tool.layer, entry) if view.has_method("why_not") else ""
+				if why == "":
+					why = desk.trouble_with(desk.tool.layer, entry)
 				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost" if why == "" else "bad")
 				if why != "":
-					view.write(on, view.to_screen(at) + Vector2(0, 26), look.again(why))
+					_warn(on, view.to_screen(at) + Vector2(0, 44), look.again(why))

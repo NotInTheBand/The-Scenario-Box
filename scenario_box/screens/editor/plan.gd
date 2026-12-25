@@ -10,8 +10,8 @@ const TREES := 700               # in one wood at most
 const APART := 8.0               # metres between two of them
 const TOWN_WALL := 5.0
 const GONE := Color(0.95, 0.25, 0.2, 0.4)
-const COLOURS := {"country.roads": Color(0.93, 0.84, 0.6, 0.65), "country.rivers": Color(0.35, 0.65, 0.95, 0.65), "country.woods": Color(0.3, 0.62, 0.3, 0.55),
-	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4)}
+const COLOURS := {"country.roads": Color(0.93, 0.84, 0.6, 0.65), "country.rivers": Color(0.35, 0.65, 0.95, 0.65), "country.lakes": Color(0.35, 0.65, 0.95, 0.65), "country.woods": Color(0.3, 0.62, 0.3, 0.55),
+	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4), "country.fields": Color(0.86, 0.8, 0.5, 0.45)}
 
 var map_data: RefCounted
 var ground: Callable             # Vector2 -> metres
@@ -97,7 +97,13 @@ func _shape(layer: String, entry: Dictionary, colour: Color) -> Array:
 	var out := []
 	match layer:
 		"country.roads", "country.rivers":
-			_ribbon(s, points, map_data.width_of(layer, entry), OVER * (1.4 if gone else 1.0), colour)
+			var widths: PackedFloat32Array = map_data.widths_of(entry, points) if layer == "country.rivers" else PackedFloat32Array([map_data.width_of(layer, entry)])
+			_ribbon(s, points, widths[0], OVER * (1.4 if gone else 1.0), colour, widths[-1])
+		"country.fields":
+			_top(s, points, 0.0, colour)
+		"country.lakes":
+			for edge in map_data.rim(layer, entry):
+				_top(s, edge, 0.0, colour if entry.get("kind") != "marsh" else Color(colour, colour.a * 0.6))
 		"country.woods":
 			_top(s, points, 0.0, Color(colour, colour.a * 0.5))
 			if not gone:
@@ -142,7 +148,7 @@ func _four(s: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, low: C
 	s.colour.append_array(PackedColorArray([low, low, high, low, high, high]))
 
 
-func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, colour: Color) -> void:
+func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, colour: Color, end := -1.0) -> void:
 	var line := PackedVector2Array()
 	for i in range(1, points.size()):
 		var steps := clampi(ceili(points[i - 1].distance_to(points[i]) / STEP), 1, 200)
@@ -153,7 +159,7 @@ func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, 
 	line.append(points[-1])
 	var last := []
 	for i in line.size():
-		var side := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal() * wide * 0.5
+		var side := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal() * (wide if end < 0.0 else lerpf(wide, end, float(i) / (line.size() - 1))) * 0.5
 		var now := [_on(line[i] - side) + Vector3.UP * up, _on(line[i] + side) + Vector3.UP * up]
 		if not last.is_empty():
 			_four(s, last[0], last[1], now[1], now[0], colour)

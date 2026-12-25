@@ -123,11 +123,24 @@ func test_sentences_are_still_the_same() -> void:
 				code += FileAccess.get_file_as_string(HOME + folder + "/" + f)
 	var plain := RegEx.create_from_string("%[sd]").sub(code.replace("\\\"", "\""), "{}", true)
 	for key in english:
-		if key.begins_with("why.") and not key in ["why.gone_notice", "why.gone_people", "why.gone_supplies"]:          # put together from two parts
+		if key.begins_with("why.") and not key in ["why.gone_notice", "why.gone_people", "why.gone_supplies", "why.gone_buildings"]:          # put together from two parts
 			var text := RegEx.create_from_string("\\{[a-z_]+\\}").sub(english[key], "{}", true)
 			check(plain.contains("\"%s\"" % text), "%s isn't said anywhere: %s" % [key, english[key]])
-	for x in [["why.gone_notice", "notices what soldiers see"], ["why.gone_people", "has people with a name and a skill of their own"], ["why.gone_supplies", "asks about ammunition or helps up the wounded"]]:
+	for x in [["why.gone_notice", "notices what soldiers see"], ["why.gone_people", "has people with a name and a skill of their own"], ["why.gone_supplies", "asks about ammunition or helps up the wounded"], ["why.gone_buildings", "brings buildings down or asks about them"]]:
 		check(plain.contains(x[1]) and english[x[0]].contains(x[1]), x[0])
+	for layer in words.map.layers:
+		same(english.get("map.kind." + layer), words.map.layers[layer].one, "the layer " + layer)
+		for kind in words.map.layers[layer].get("kinds", {}):
+			same(english.get("map.kind." + kind), words.map.layers[layer].kinds[kind].one, "the kind " + kind)
+			var own = words.map.layers[layer].kinds[kind].get("fields", {})
+			for f in own:
+				same(english.get("map.what.%s.%s" % [kind, f]), own[f].get("text"), "the field %s of %s" % [f, kind])
+		for f in words.map.layers[layer].get("fields", {}):
+			same(english.get("map.what.%s.%s" % [layer, f]), words.map.layers[layer].fields[f].get("text"), "the field %s of %s" % [f, layer])
+	for f in words.map.fields:
+		same(english.get("map.what." + f), words.map.fields[f].text, "the field " + f)
+		for one in words.map.fields[f].get("choices", {}):
+			same(english.get("map.what.%s.%s" % [f, one]), words.map.fields[f].choices[one], "the choice " + one)
 	for n in words.units:
 		same(english.get("unit." + n), words.units[n].says, "the unit " + n)
 	for n in words.orders:

@@ -31,12 +31,12 @@ const PARTS := {
 	"world/map_gen_look.gd": ["GATE_M", "GATE_LEN", "GATE_FAR_PAST", "CITY_GATE_M", "CITY_GATE_LEN"],
 }
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "starts"]
 const MIDDLE := 40.0            # a town this close to the middle of the map is the town in the middle
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "lakes": 24, "fords": 24, "fields": 60, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
 const RELIEF := 96             # so many heights across the map
@@ -53,7 +53,7 @@ const RAMP_TRIES := 60
 const ALL_RAMP_TRIES := 2000    # for all ramps of a map together
 const MOST_BRIDGES := 13        # with so many, a road is left out
 const ALL_BRIDGES := 60
-const LONGEST := {"road": 6.0, "river": 3.0, "hill": 3.0}    # in lengths from the middle to where nothing may be any more
+const LONGEST := {"road": 6.0, "river": 3.0, "hill": 3.0, "lake": 3.0}    # in lengths from the middle to where nothing may be any more
 const RAMP_LEAST := 8.0         # narrower than this and vehicles can't use it
 const TOWN_SIZES := [40.0, 90.0]
 
@@ -75,6 +75,10 @@ func gap(p: Vector2) -> float:
 var theirs: Callable            # path -> the game's script, as in field.gd
 var hills                       # hills.gd, null if there can't be any
 var relief: GDScript            # format/relief.gd
+var ford_maker: GDScript        # format/fords.gd, null if there can't be any
+var fords := []                 # those of the land that was drawn last, for game/fords.gd
+var _mouths := {}                # drawn rivers that end wider or narrower than they begin: which one -> how wide
+var lakes := []                 # the same for lakes: [{line, half, marsh}]
 var own := {}                   # the part "map" of the scenario: hills make room for what is built and dug
 var problems := []              # what couldn't be done as drawn: {"id", "text", "at"}
 
@@ -110,20 +114,20 @@ static func usable(country: Dictionary, most := MOST, far := FARTHEST, left_out 
 			var x = country[layer][n]
 			if not x is Dictionary:
 				continue
-			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline", "hills": "points"}.get(layer, "")
+			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline", "hills": "points", "lakes": "points", "fields": "outline"}.get(layer, "")
 			var points = x.get(line) if line != "" else [x.get("at")]
 			var id := "country.%s.%s" % [layer, n]
 			if points is Array and points.size() > int(most.line_points):
 				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This has %d points. It can have %d, so it is left out." % [points.size(), most.line_points]})
 				continue
-			if not points is Array or points.size() < {"roads": 2, "rivers": 2, "woods": 3, "plateaus": 3}.get(layer, 1) or not points.all(_is_point):
+			if not points is Array or points.size() < {"roads": 2, "rivers": 2, "woods": 3, "plateaus": 3, "fields": 3}.get(layer, 1) or not points.all(_is_point):
 				continue
 			if not points.all(func(p): return _is_near(p, far)):
 				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This lies too far outside the map, so it is left out."})
 				continue
 			if line == "outline" and not _is_area(PackedVector2Array(points.map(to_point))):
 				continue
-			if layer in ["rivers", "roads", "hills"]:
+			if layer in ["rivers", "roads", "hills", "lakes"]:
 				var wrong := _wrong_line(PackedVector2Array(points.map(to_point)), far, layer.trim_suffix("s"))
 				if wrong != "":
 					left_out.append({"id": id, "at": points[0].duplicate(), "text": wrong})
@@ -138,7 +142,7 @@ static func _tidy(x: Dictionary, line: String, has_ramps: bool, far: float, id: 
 	for f in ["at", line]:
 		if x.has(f):
 			out[f] = x[f].duplicate()
-	for f in ["radius", "seed", "width", "density", "level", "height", "top"]:
+	for f in ["radius", "seed", "width", "density", "level", "height", "top", "mouth"]:
 		if _is_number(x.get(f)):
 			out[f] = x[f]
 	for f in ["name", "kind", "side"]:
@@ -216,6 +220,11 @@ func draw(front, settings, country: Dictionary) -> void:
 	if has.roads or moved:
 		front.nature.smooth_roads(front)
 		_water(front, not has.roads)
+	if not has.rivers:
+		_mouths = {}
+	lakes = []
+	if has.lakes:
+		_lakes(front, country.lakes, o)
 	if has.plateaus:
 		_plateaus(front, country.plateaus, o)
 	elif has.roads or moved:
@@ -231,8 +240,10 @@ func draw(front, settings, country: Dictionary) -> void:
 		if t.has("gen_axis") and t.has("gen_bearing"):
 			t.gen_bearing = 0.0 if t.gen_axis == 0 else PI * 0.5
 	theirs.call("world/gen_budget.gd").deal(front, front.nature)
-	if has.hills:
-		_hills(front, settings, country.hills, o)
+	fords = _fords(front, country.fords, o) if has.fords else []
+	fords.append_array(_marshes(country.lakes if has.lakes else {}))
+	if has.hills or not fords.is_empty():
+		_hills(front, settings, country, o)
 
 
 func _say(id: String, at: Vector2, text: String) -> void:
@@ -459,13 +470,17 @@ func _rivers(front, settings, rivers: Dictionary, o: Vector2) -> void:
 					best = k
 		into.append(best)
 	var names := rivers.keys()
+	_mouths = {}
 	for i in lines.size():
 		var c = dr.Course.new()
 		c.kind = dr.Kind.ARM
 		c.pts = dr._resample(_soft(lines[i]), dr.STEP)
-		var half := clampf(float(rivers[names[i]].get("width", 20)) * 0.5, 6.0, 13.0)
-		c.hw.resize(c.pts.size())
-		c.hw.fill(half)
+		var wide := float(rivers[names[i]].get("width", 20))
+		var end := float(rivers[names[i]].get("mouth", wide))
+		for k in c.pts.size():
+			c.hw.append(clampf(lerpf(wide, end, float(k) / maxi(c.pts.size() - 1, 1)) * 0.5, 6.0, 13.0))
+		if absf(end - wide) >= 1.0:
+			_mouths[i] = end
 		c.from = -1
 		c.into = into[i]
 		net.courses.append(c)
@@ -511,6 +526,56 @@ func _water(front, more: bool) -> void:
 	else:
 		theirs.call("world/desert_river.gd")._fit_roads(front, front.nature, gen._net)
 		front.river_net = gen._net
+
+
+## Lakes and marshes: standing water, wide and with round ends. They come after the roads, so no road looks for a way around
+## one and no bridge leads over it, but before all that keeps off the water.
+func _lakes(front, lakes_drawn: Dictionary, o: Vector2) -> void:
+	if lakes_drawn.is_empty():
+		return
+	var dr: GDScript = theirs.call("world/desert_river.gd")
+	var net
+	if front.river_net != null:
+		net = front.river_net.localized(Vector2.ZERO)       # a copy, because the map's own may be used again
+	else:
+		net = dr.Waters.new()
+		net.city = front.sectors[theirs.call("world/onemap_front.gd").centre_sector(front)].centre
+		net.city_r = 0.0
+	for n in lakes_drawn:
+		var half := half_of(lakes_drawn[n])
+		var line := PackedVector2Array(lakes_drawn[n].points.map(func(p): return to_point(p) + o))
+		if line.size() == 1:
+			line = PackedVector2Array([line[0] - Vector2(2, 0), line[0] + Vector2(2, 0)])
+		var c = dr.Course.new()
+		c.kind = dr.Kind.ARM
+		# Wide water needs fewer points along it. With as many as a river has, filling it would take seconds.
+		c.pts = dr._resample(_soft(line) if line.size() > 2 else line, maxf(dr.STEP, half * 0.25))
+		if c.pts.size() < 2:
+			c.pts = line.duplicate()
+		c.hw.resize(c.pts.size())
+		c.hw.fill(half)
+		c.from = -1
+		c.into = -1
+		c.set_meta(&"box_lake", n)
+		net.courses.append(c)
+		for i in line.size():
+			line[i] -= o
+		lakes.append({"line": _soft(line) if line.size() > 2 else line, "half": half, "marsh": lakes_drawn[n].get("kind") == "marsh"})
+	net.index()
+	front.river_net = net
+
+
+static func half_of(lake: Dictionary) -> float:
+	return clampf(float(lake.get("width", 100)), 30.0, 300.0) * 0.5
+
+
+## Marshes are as shallow as a ford, all over. Only men go through.
+func _marshes(drawn: Dictionary) -> Array:
+	var out := []
+	for n in drawn:
+		if drawn[n].get("kind") == "marsh" and ford_maker != null and hills != null:
+			out.append(ford_maker.marsh(n, PackedVector2Array(drawn[n].points.map(to_point)), half_of(drawn[n])))
+	return out
 
 
 func _plateaus(front, plateaus: Dictionary, o: Vector2) -> void:
@@ -706,26 +771,55 @@ static func _blob(part: PackedVector2Array, bins: int) -> Array:
 	return [c, out]
 
 
-## Hills come last, because they make room for everything else.
-func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
+## Where the shallow places are, for the rivers as they came out.
+func _fords(front, drawn: Dictionary, o: Vector2) -> Array:
 	if drawn.is_empty():
+		return []
+	if ford_maker == null or hills == null:
+		_say("", Vector2.ZERO, "This version of Defilade can't have fords, so they are left out.")
+		return []
+	var rivers := []
+	for c in front.river_net.courses if front.river_net != null else []:
+		if c.has_meta(&"box_lake"):
+			continue
+		var line := PackedVector2Array()
+		for p in c.pts:
+			line.append(p - o)
+		rivers.append({"points": line, "half": c.hw})
+	var lonely := []
+	var out: Array = ford_maker.find(drawn, rivers, lonely)
+	for n in lonely:
+		_say("country.fords." + n, to_point(drawn[n].at), "There is no river here, so there is no ford.")
+	return out
+
+
+## Hills come last, because they make room for everything else.
+func _hills(front, settings, country: Dictionary, o: Vector2) -> void:
+	var drawn: Dictionary = country.get("hills") if country.get("hills") is Dictionary else {}
+	if drawn.is_empty() and fords.is_empty():
 		return
 	if hills == null or relief == null:
 		_say("", Vector2.ZERO, "This version of Defilade can't have hills with smooth sides, so they are left out.")
 		return
 	var told := problems
+	problems = []
 	var seen := survey(front, settings)
 	problems = told
 	seen.country["hills"] = drawn
+	seen.country["lakes"] = country.get("lakes") if country.get("lakes") is Dictionary else {}
 	var shape = relief.new()
-	if not shape.make(seen.country, seen, seen.half, own):
+	if not shape.make(seen.country, seen, seen.half, own) and not drawn.is_empty():
 		_say("", Vector2.ZERO, "Nothing is left of the hills: something that has to lie flat is everywhere they are." if shape.left_out == 0
 			else "The hills and what has to stay flat beside them are too much together, so there are none. Use fewer, or make them smaller.")
-		return
+		if fords.is_empty():
+			return
 	var land = hills.with_hills(front.terraces, shape, o)
 	if land == null:
 		_say("", Vector2.ZERO, hills.why)
+		fords = []
 		return
+	land.fords = fords
+	land.shape = ford_maker
 	land.build_raster_over(Vector2.ZERO, maxf(front.extent().x, front.extent().y))
 	front.terraces = land
 
@@ -736,7 +830,7 @@ func _hills(front, settings, drawn: Dictionary, o: Vector2) -> void:
 func survey(front, settings) -> Dictionary:
 	var gen: GDScript = theirs.call("world/map_gen.gd")
 	var o: Vector2 = front.extent() * 0.5
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "lakes": {}, "fords": {}, "fields": {}, "starts": {}}
 	for i in front.towns():
 		var s = front.sectors[i]
 		var rec: Dictionary = front.nature.town_of(i)
@@ -751,7 +845,11 @@ func survey(front, settings) -> Dictionary:
 	if front.river_net != null:
 		for i in front.river_net.courses.size():
 			var c = front.river_net.courses[i]
+			if c.has_meta(&"box_lake"):
+				continue
 			land.rivers["river_%d" % (i + 1)] = {"points": to_lists(_few(c.pts, 1.0), -o), "width": snappedf(c.hw[c.hw.size() / 2] * 2.0, 0.1)}
+			if _mouths.has(i):
+				land.rivers["river_%d" % (i + 1)].merge({"width": snappedf(c.hw[0] * 2.0, 0.1), "mouth": snappedf(c.hw[-1] * 2.0, 0.1)}, true)
 		for x in front.river_net.crossings:
 			bridges.append({"at": to_list(x.at - o), "facing": facing(x.dir.orthogonal())})
 	var half: float = gen._map_rect_of(front, settings).size.x * 0.5
@@ -844,7 +942,7 @@ func _find_wet_roads(front, o: Vector2) -> void:
 		for i in range(1, line.size()):
 			var p: Vector2 = line[i - 1].lerp(line[i], 0.5)
 			if front.river_net.edge_d(p, 60.0) < 0.0 and not front.river_net.crossings.any(func(x): return x.at.distance_to(p) < BRIDGE):
-				_say("", p - o, "A road runs into the water here, and there is no room for a bridge. Make the river straighter here, or let the road cross somewhere else.")
+				_say("", p - o, "A road runs into the water here, and there is no room for a bridge. Move the water, make the river straighter, or let the road cross somewhere else.")
 				break
 
 

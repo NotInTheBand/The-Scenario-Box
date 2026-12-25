@@ -5,9 +5,13 @@ extends RefCounted
 ## Works on files that were never checked, too: what has a wrong shape counts as not there.
 
 # From the bottom to the top, as they are drawn.
-const LAYERS := ["country.plateaus", "country.hills", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
+const LAYERS := ["country.plateaus", "country.hills", "country.fields", "country.lakes", "country.rivers", "country.fords", "country.woods", "country.roads", "country.towns", "country.starts",
 	"changes", "craters", "props", "buildings", "works"]
-const COUNTRY := ["plateaus", "hills", "rivers", "woods", "roads", "towns", "starts"]
+const COUNTRY := ["plateaus", "hills", "fields", "lakes", "rivers", "fords", "woods", "roads", "towns", "starts"]
+## No map code makes these, so there is nothing to take over.
+const ONLY_DRAWN := ["country.hills", "country.fields", "country.lakes", "country.fords"]
+## These are drawn with a brush: a line, or one point, as wide as it says all around.
+const BRUSHED := ["country.hills", "country.lakes"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
 const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music"]
 const LINES := ["points", "outline", "path"]
@@ -18,6 +22,7 @@ var units := {}             # the part "units" of it, for whoever shows who stan
 var w := {}                 # the part "map" of words.json
 var hills_left_out := 0     # by the last `relief_of`, because there was too much to work out
 var relief: GDScript        # format/relief.gd, for whoever wants to know how high the land is. May be null
+var fords: GDScript         # format/fords.gd, for whoever wants to know where a river can be crossed. May be null
 var limits := {}            # how much there may be of everything
 
 var _about := {}
@@ -95,6 +100,28 @@ func relief_of(map: Dictionary, survey := {}):
 	return out if made else null
 
 
+## The rivers as they will flow, for `fords`: [{"points", "half"}].
+func waters(map: Dictionary, survey := {}) -> Array:
+	var out := []
+	var rivers: Dictionary = land(map, survey).rivers
+	for n in rivers:
+		var line := points_of("country.rivers", rivers[n]) if rivers[n] is Dictionary else PackedVector2Array()
+		if line.size() > 1:
+			line = fords.soft(line) if fords != null else line
+			var half := widths_of(rivers[n], line)
+			for i in half.size():
+				half[i] = clampf(half[i] * 0.5, 6.0, 13.0)
+			out.append({"points": line, "half": half})
+	return out
+
+
+## The fords that lie on a river, as fords.gd finds them. `lonely` gets the names of the others.
+func fords_of(map: Dictionary, survey := {}, lonely := []) -> Array:
+	if fords == null or not is_drawn(map, "fords") or map.country.fords.is_empty():
+		return []
+	return fords.find(map.country.fords, waters(map, survey), lonely)
+
+
 # --- Shapes
 
 ## "line", "spot", "box", "area" or "circle".
@@ -153,7 +180,20 @@ func points_of(layer: String, entry: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array([point(entry.at)]) if is_point(entry.get("at")) else PackedVector2Array()
 
 
-## How wide it is: a line across, the others from side to side.
+## How wide a river is at the points of a line along it: it may get wider or narrower towards its end (`mouth`).
+func widths_of(river: Dictionary, line: PackedVector2Array) -> PackedFloat32Array:
+	var first := clampf(_number(river.get("width"), 20.0), 0.0, 100.0)
+	var last := clampf(_number(river.get("mouth"), first), 0.0, 100.0)
+	var out := PackedFloat32Array()
+	var long := maxf(length_of(line), 0.001)
+	var gone := 0.0
+	for i in line.size():
+		gone += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
+		out.append(lerpf(first, last, gone / long))
+	return out
+
+
+## How wide it is: a line across, the others from side to side. A river: where it is widest.
 func width_of(layer: String, entry: Dictionary) -> float:
 	if layer == "places":
 		return 0.0 if entry.has("path") else clampf(_number(entry.get("radius"), 30.0), 0.0, 10000.0) * 2.0
@@ -163,7 +203,23 @@ func width_of(layer: String, entry: Dictionary) -> float:
 		return clampf(_number(entry.get("rows"), w.fields.rows.usual), 1.0, 5.0) * MINE_ROW
 	if fields.has("radius") or layer == "country.towns":
 		return clampf(_number(entry.get("radius"), fields.get("radius", {}).get("usual", 64.0)), 0.0, 10000.0) * 2.0
-	return clampf(_number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0))), 0.0, 10000.0)
+	var wide := _number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0)))
+	return clampf(maxf(wide, _number(entry.get("mouth"), 0.0)) if fields.has("mouth") else wide, 0.0, 10000.0)
+
+
+## The outlines of what a brush drew, `more` metres outside its edge or, with `share`, part of the way from its middle to there.
+func rim(layer: String, entry: Dictionary, more := 0.0, share := 1.0) -> Array:
+	var points := points_of(layer, entry)
+	var reach := width_of(layer, entry) * 0.5 * share + more
+	if points.is_empty() or reach < 0.5:
+		return []
+	if points.size() == 1 or length_of(points) < 0.5:
+		var ring := PackedVector2Array()
+		for i in 48:
+			ring.append(points[0] + Vector2.from_angle(TAU * i / 48.0) * reach)
+		return [ring]
+	return Array(Geometry2D.offset_polyline(points, reach, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND)).filter(func(edge: PackedVector2Array) -> bool:
+		return edge.size() > 2)
 
 
 func middle_of(layer: String, entry: Dictionary) -> Vector2:

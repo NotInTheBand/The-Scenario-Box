@@ -74,6 +74,7 @@ Asking for everything four times a second costs time in a big battle. So the eng
 | `{"what": "shot_at", "who"}` | true or false |
 | `{"what": "low_ammo", "who"}` | true or false |
 | `{"what": "captured", "who"}` | true when they gave up and none of them can still fight |
+| `{"what": "ruined", "place"}` | true when buildings are there and none of them stands. Without `watch`, the engine asks `ruined(place)`, if the game layer has that |
 | `{"what": "inside", "place", "who"}` | A number, as from `inside` |
 | `{"what": "group", "who"}`, `{"what": "person", "who"}` | As from `group` and `person` |
 
@@ -100,6 +101,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `resupply` | `who`: a person, a group or a side | At least one of them is there |
 | `revive` | `who`: a person, a group or a side | At least one of them got up |
+| `collapse` | `place` (or `at` with `radius`) | The buildings there begin to fall, which takes a few seconds. `failed` if none stands there |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 

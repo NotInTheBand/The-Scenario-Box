@@ -20,6 +20,7 @@ var names_of: Callable
 var draw_arrows: Callable
 var _ways := []
 var draw_over: Callable
+var marks := true                # signs, names, arrows and outlines. Without them only of what is chosen or under the pointer
 var in_hand := []                # groups at the pointer that nobody has put down yet, for troops.gd
 var chosen := {}                 # kept by the window
 
@@ -28,12 +29,24 @@ var take: Callable
 ## Set by the window: id -> {"state", "why"} of what was built, {} while it isn't. As `built` in docs/walk-view.md.
 var built_as: Callable
 var houses: Callable             # the houses of the map itself, as in a survey
+var working_on: Callable         # the layer in the hand's reach. Of other land only names are written, because the ground shows it
+var land_of: Callable            # a layer of the land -> its things, also while it is hidden
+var _towns := []
 var over_of: Callable            # a spot on the control -> the id there, or "" also while something is in hand
 var over := ""
 ## The drawn land, as in `things`, whatever is in hand. Null while the ground shows it anyway.
 var land: Variant = null
 var plan_script: GDScript
 var _plan: Node3D                # plan.gd
+
+## hills.gd, whose height lines lie on the slopes while `with_lines` is set.
+var hills: RefCounted
+var with_lines := false:
+	set(on):
+		if on != with_lines:
+			with_lines = on
+			show_lines()
+var _lines: MeshInstance3D
 
 ## The flat map, while it lies over the battlefield and the camera looks straight down for it. Otherwise null.
 var flat: Control
@@ -65,6 +78,18 @@ func begin(camera_: Camera3D, land, pull: Callable) -> void:
 	_land = land
 	_pull = pull
 	set_process(true)
+	show_lines()
+
+
+## The height lines as they are now. A slope is hard to see from above, and on snow it can't be seen at all.
+func show_lines() -> void:
+	if camera == null or hills == null:
+		return
+	if not is_instance_valid(_lines):
+		_lines = MeshInstance3D.new()
+		_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		camera.get_parent().add_child(_lines)
+	_lines.mesh = hills.lines() if with_lines else null
 
 
 func end() -> void:
@@ -75,6 +100,9 @@ func end() -> void:
 	if is_instance_valid(_plan):
 		_plan.queue_free()
 	_plan = null
+	if is_instance_valid(_lines):
+		_lines.queue_free()
+	_lines = null
 	_signs = {}
 	_held = INF
 	over = ""
@@ -250,6 +278,18 @@ func seen(_spare := 0.0) -> Rect2:
 	return out
 
 
+## The way on the map that an arrow key means for somebody who looks through this camera: north, east, south or west.
+func way_of(arrow: Vector2) -> Vector2:
+	if camera == null or not is_instance_valid(camera):
+		return arrow
+	var ahead: Vector3 = -camera.global_basis.z
+	# Straight down, the top of the picture is ahead.
+	if absf(ahead.y) > 0.99:
+		ahead = camera.global_basis.y
+	var turned := roundi(Vector2(ahead.x, ahead.z).angle_to(Vector2.UP) / (PI * 0.5))
+	return arrow.rotated(-turned * PI * 0.5).round()
+
+
 func pan(by: Vector2) -> void:
 	var at := get_global_transform() * (size * 0.5)
 	_pull.call(at, at + by)
@@ -328,6 +368,20 @@ func _box_of(entry: Dictionary, high := NAN) -> AABB:
 	return AABB(Vector3(r.position.x, _land.ground_at(r.get_center()), r.position.y), Vector3(r.size.x, _land.height_of(entry) if is_nan(high) else high, r.size.y))
 
 
+## Where the roof of a building is pulled up or down, or INF if it isn't in the picture.
+func roof_of(entry: Dictionary) -> Vector2:
+	var box := _box_of(entry)
+	var at := Vector3(box.get_center().x, box.end.y + 0.5, box.get_center().z)
+	return _at_screen(at) if camera != null and box.has_volume() and not camera.is_position_behind(at) else Vector2.INF
+
+
+## How many pixels one floor more is, there.
+func floor_on_screen(entry: Dictionary) -> float:
+	var box := _box_of(entry)
+	var at := Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	return maxf(_at_screen(at).y - _at_screen(at + Vector3.UP * _land.FLOOR).y, 6.0)
+
+
 static func _on_box(box: AABB, from: Vector3, way: Vector3) -> Vector3:
 	var hit: Variant = box.intersects_ray(from, way) if box.has_volume() else null
 	return hit if hit != null else Vector3.INF
@@ -378,7 +432,7 @@ func inside(frame: Rect2) -> Array:
 
 ## One thing as it would lie there. `look_` as in symbols.draw, and "bad" if it doesn't fit there, "over" under the pointer.
 func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", by := Vector2.ZERO) -> void:
-	var alpha := 0.6 if look_ == "ghost" else 0.8 if look_ == "over" else 1.0
+	var alpha := 0.6 if look_ == "ghost" else 0.25 if look_ == "hint" else 0.8 if look_ == "over" else 1.0
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
 	if points.is_empty():
 		return
@@ -410,19 +464,30 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		if not ruined:
 			_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, map_data.size_of(entry).y * 0.5 + 5.0)
 		return
+	if look_ in ["ghost", "bad"] and (layer == "props" and str(entry.get("kind")) != "clearing" or layer == "works" and str(entry.get("kind")) == "wall"):
+		_draw_upright(on, entry, points, map_data.width_of(layer, entry), colour)
+		if layer == "props":
+			return
 	if layer == "works" and map_data.fields_of(layer, entry).has("facing") and _is_ahead(map_data.middle_of(layer, entry) + by):
 		_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, maxf(map_data.width_of(layer, entry) * 0.5 + 4.0, 5.0))
 	var wide: float = map_data.width_of(layer, entry)
 	if layer == "country.starts":
 		wide = 24.0
-	if layer == "country.hills":
+	if layer in map_data.BRUSHED:
 		# Lines further up show how it rises, because plain ground looks the same at every height.
-		for share in [1.0, 0.75, 0.5, 0.25] if look_ in ["chosen", "ghost"] else [1.0]:
-			for edge in symbols.hill_edges(entry, points, share):
+		for share in [1.0, 0.75, 0.5, 0.25] if look_ in ["chosen", "ghost"] and layer == "country.hills" else [1.0]:
+			for edge in symbols.hill_edges(layer, entry, share):
 				_line(on, edge, Color(colour, colour.a * (1.0 if share == 1.0 else 0.5)), false)
 		if points.size() > 1:
 			_line(on, points, Color(colour, colour.a * 0.6), false)
 		return
+	if layer == "country.fords":
+		var ford: Dictionary = symbols.ford_of(entry)
+		if not ford.is_empty():
+			for edge in symbols.ford_edges(ford):
+				_line(on, edge, colour, false)
+			_line(on, map_data.fords.way(ford, 8.0), Color(colour, colour.a * 0.6), false)
+			return
 	var step := STEP
 	# Nothing is worked out that can't be seen anyway.
 	var from := Vector2(camera.global_position.x, camera.global_position.z)
@@ -454,7 +519,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 
 const PLACE := Color(0.96, 0.97, 1.0)
 const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
-	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c")}
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c"), "country.lakes": Color("8fc4ea"), "country.fields": Color("dccf8e"), "country.fords": Color("cfe6ee")}
 
 
 # True if all of it lies on one side of the picture, or behind the camera.
@@ -499,9 +564,10 @@ func _draw_all() -> void:
 	if camera == null or not things.is_valid():
 		return
 	_ways = []
-	if draw_arrows.is_valid():
+	if draw_arrows.is_valid() and marks:
 		draw_arrows.call(self)
 	var groups := []
+	_towns = land_of.call("country.towns") if marks and land_of.is_valid() and working_on.is_valid() and working_on.call() == "country.roads" else []
 	var names := _ways               # [what goes first, how far, its middle, the words], and for arrows [..., size, colour]
 	for thing in things.call():
 		if thing[1] != "groups":
@@ -517,8 +583,14 @@ func _draw_all() -> void:
 				draw_thing(self, thing[1], thing[2], "bad" if lost and not chosen.has(thing[0]) else "chosen" if chosen.has(thing[0]) else "over")
 				if _is_ahead(middle) and str(state.get("why", "")) != "" and (thing[0] == over or chosen.has(thing[0])):
 					names.append([0, _far_to(middle), to_screen(middle) + Vector2(0, 16), look.again(state.why), 13, BAD.darkened(0.45)])
-			else:
+			elif marks and thing[1].begins_with("country.") and working_on.is_valid() and working_on.call() != thing[1] and thing[0] != over and not chosen.has(thing[0]):
+				pass
+			elif marks and thing[1] == "country.roads" and thing[0] != over and not chosen.has(thing[0]):
+				_draw_road(thing[2])
+			elif marks or thing[0] == over or chosen.has(thing[0]):
 				draw_thing(self, thing[1], thing[2], "chosen" if chosen.has(thing[0]) else "")
+			else:
+				continue
 			if _is_ahead(middle) and names_of.call(thing[0]) != "":
 				names.append([2, _far_to(middle), to_screen(middle), names_of.call(thing[0])])
 		elif _is_ahead(map_data.point(thing[2].at)):
@@ -527,19 +599,49 @@ func _draw_all() -> void:
 	groups.sort_custom(func(a: Array, b: Array) -> bool: return _far(a) > _far(b))
 	var signs := {}
 	for thing in groups:
-		draw_thing(self, "groups", thing[2])
+		var shown: bool = marks or thing[0] == over or chosen.has(thing[0])
+		if shown:
+			draw_thing(self, "groups", thing[2])
 		var box: Rect2 = symbols.group_box(thing[2], 0.5)
 		box.position += to_screen(map_data.point(thing[2].at)) - Vector2(0, UP)
 		signs[thing[0]] = box
 		if chosen.has(thing[0]):
 			draw_rect(box.grow(3.5), symbols.CHOSEN, false, 3.0)
-		if chosen.has(thing[0]) or _far(thing) < 250.0:
+		if shown and (chosen.has(thing[0]) or _far(thing) < 250.0):
 			names.append([0 if chosen.has(thing[0]) else 1, _far(thing), Vector2(box.get_center().x, box.position.y - 10.0), names_of.call(thing[0])])
 	_write_names(names)
 	var ids := signs.keys()
 	ids.reverse()
 	for id in ids:
 		_signs[id] = signs[id]
+
+
+# A road leads to the middle of a town, but on the ground it turns into the town's own streets. So in there its line is only a hint.
+func _draw_road(entry: Dictionary) -> void:
+	var line: PackedVector2Array = map_data.points_of("country.roads", entry)
+	var outside := [line]
+	for thing in _towns:
+		if not thing[2] is Dictionary:
+			continue
+		var reach: float = map_data.width_of("country.towns", thing[2]) * 0.5
+		var middle: Vector2 = map_data.middle_of("country.towns", thing[2])
+		if reach <= 0.0 or not map_data.bounds_of("country.roads", entry).grow(reach).has_point(middle):
+			continue
+		var ring := PackedVector2Array()
+		for i in RING:
+			ring.append(middle + Vector2.from_angle(TAU * i / RING) * reach)
+		var left := []
+		for part in outside:
+			left.append_array(Geometry2D.clip_polyline_with_polygon(part, ring))
+			for inner in Geometry2D.intersect_polyline_with_polygon(part, ring):
+				draw_thing(self, "country.roads", _with_points(entry, inner), "hint")
+		outside = left
+	for part in outside:
+		draw_thing(self, "country.roads", _with_points(entry, part))
+
+
+func _with_points(entry: Dictionary, line: PackedVector2Array) -> Dictionary:
+	return entry.merged({"points": Array(line).map(func(p: Vector2) -> Array: return [p.x, p.y])}, true)
 
 
 func _draw_over() -> void:
@@ -673,6 +775,64 @@ func _draw_body(on: CanvasItem, box: AABB, pitched: bool, colour: Color) -> void
 			on.draw_colored_polygon(line, Color(colour.darkened(0.4 - 0.4 * flat.normal.dot(Vector3(0.35, 0.85, 0.4).normalized())), 0.5))
 			line.append(line[0])
 			_stroke(on, line, Color(colour, 0.9))
+
+
+const TALL := {"bush": 1.2, "hedge": 1.5, "stone_wall": 1.1, "fence": 1.7, "wall": 1.4, "car": 1.5, "truck": 2.7, "bale": 1.45, "crates": 1.8}
+const LONG := {"car": Vector2(1.9, 4.5), "truck": Vector2(2.6, 7.2), "bale": Vector2(1.4, 1.4), "crates": Vector2(2.1, 1.1)}      # across and along
+
+
+# Trees, walls, cars and the like, see-through and as high as they are going to be.
+func _draw_upright(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, wide: float, colour: Color) -> void:
+	var kind := str(entry.get("kind"))
+	var tall: float = clampf(symbols._number(entry.get("tall"), 8.0 if kind == "tree" else TALL.get(kind, 1.5)), 0.5, 14.0)
+	if LONG.has(kind):
+		var size_: Vector2 = LONG[kind]
+		if kind in ["car", "truck"] and posmod(roundi(map_data.facing_of(entry) / 90.0), 2) == 1:
+			size_ = Vector2(size_.y, size_.x)
+		var at := points[0] - size_ * 0.5
+		_draw_body(on, AABB(Vector3(at.x, _land.ground_at(points[0]), at.y), Vector3(size_.x, tall, size_.y)), false, colour)
+		if kind in ["car", "truck"]:
+			_facing(on, points[0], map_data.facing_of(entry), colour, 6.0)
+	elif points.size() == 1:
+		if not _is_ahead(points[0]):
+			return
+		var foot := Vector3(points[0].x, _land.ground_at(points[0]), points[0].y)
+		var crown := foot + Vector3(0.0, tall * (0.66 if kind == "tree" else 0.5), 0.0)
+		if camera.is_position_behind(crown):
+			return
+		var r := _at_screen(crown).distance_to(_at_screen(crown + camera.global_basis.x * (tall * 0.34 if kind == "tree" else wide * 0.45)))
+		if r > 4000.0 or not Rect2(Vector2.ZERO, size).grow(r).has_point(_at_screen(crown)):
+			return
+		if kind == "tree":
+			_stroke(on, PackedVector2Array([_at_screen(foot), _at_screen(crown)]), colour)
+		on.draw_circle(_at_screen(crown), maxf(r, 2.0), Color(colour, colour.a * 0.45), true, -1, true)
+		on.draw_arc(_at_screen(crown), maxf(r, 2.0), 0.0, TAU, 28, Color(colour, 0.9), 1.6, true)
+	else:
+		_fence_off(on, points, tall, colour)
+
+
+# A line that stands up from the ground, and goes up and down with it. What is behind the camera cuts it into several.
+func _fence_off(on: CanvasItem, points: PackedVector2Array, tall: float, colour: Color) -> void:
+	var step := maxf(STEP, map_data.length_of(points) / 200.0)
+	var runs := [[]]
+	for i in range(1, points.size()):
+		var count := maxi(1, ceili(points[i - 1].distance_to(points[i]) / step))
+		for k in range(0 if i == 1 else 1, count + 1):
+			var p := points[i - 1].lerp(points[i], float(k) / count)
+			var foot := Vector3(p.x, _land.ground_at(p), p.y)
+			var top := foot + Vector3(0.0, tall, 0.0)
+			if camera.is_position_behind(foot) or camera.is_position_behind(top):
+				runs.append([])
+			else:
+				runs[-1].append([_at_screen(foot), _at_screen(top)])
+	for run in runs:
+		for i in range(1, run.size()):
+			var face := PackedVector2Array([run[i - 1][0], run[i][0], run[i][1], run[i - 1][1]])
+			if not Geometry2D.triangulate_polygon(face).is_empty():
+				on.draw_colored_polygon(face, Color(colour, colour.a * 0.45))
+		if run.size() > 1:
+			_stroke(on, PackedVector2Array(run.map(func(x: Array) -> Vector2: return x[0])), Color(colour, 0.6))
+			_stroke(on, PackedVector2Array(run.map(func(x: Array) -> Vector2: return x[1])), Color(colour, 0.9))
 
 
 func _facing(on: CanvasItem, p: Vector2, facing: float, colour: Color, long := 10.0) -> void:

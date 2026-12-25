@@ -60,6 +60,7 @@ func lay(map: Dictionary, _teams: Dictionary, _each := Callable()) -> Array:
 		for n in all if all is Dictionary else {}:
 			if all[n] is Dictionary:
 				out.append(_put(layer + "." + str(n), all[n]))
+	_fell_trees()
 	show_people()
 	return out
 
@@ -73,6 +74,7 @@ func build_land() -> void:
 	scenery.map_data = map_data
 	field.add_child(scenery)
 	scenery.relief = now.get("relief")
+	scenery.fords = now.get("fords", [])
 	scenery.build(now.survey, now.guesses)
 	field.arena.half = scenery.half
 	var all := _entries
@@ -81,6 +83,7 @@ func build_land() -> void:
 	_entries = {}
 	for id in all:
 		_put(id, all[id])
+	_fell_trees()
 
 
 func change(entries: Dictionary, _teams: Dictionary) -> Array:
@@ -93,7 +96,24 @@ func change(entries: Dictionary, _teams: Dictionary) -> Array:
 	for id in entries:
 		_take(id)
 		out.append(_put(id, entries[id]) if entries[id] is Dictionary else {"id": id, "state": "there", "why": ""})
+	if entries.keys().any(func(id: String) -> bool: return id.begins_with("props.") or id.begins_with("buildings.")):
+		_fell_trees()
 	return out
+
+
+# As in the game: none inside a clearing, and none where a house was put.
+func _fell_trees() -> void:
+	var outlines := []
+	var boxes := []
+	for id: String in _entries:
+		var entry: Dictionary = _entries[id]
+		if id.begins_with("props.") and str(entry.get("kind")) == "clearing":
+			var line: PackedVector2Array = map_data.points_of("props", entry)
+			if line.size() > 2:
+				outlines.append(line)
+		elif id.begins_with("buildings.") and map_data.is_point(entry.get("at")):
+			boxes.append(map_data.footprint(entry).grow(1.5))
+	scenery.fell(outlines, boxes)
 
 
 ## As in game/land.gd: what doesn't stand here as this map says.
@@ -248,7 +268,7 @@ func _prop(s: RefCounted, entry: Dictionary) -> void:
 			s.box(Transform3D(Basis(Vector3.UP, 0.4), s.on(at, 0.6)), Vector3(1.7, 1.2, 1.7), leaves)
 		"clearing":
 			for i in line.size():
-				s.band(PackedVector2Array([line[i], line[(i + 1) % line.size()]]), 0.6, leaves.lightened(0.3), 0.06)
+				s.band(PackedVector2Array([line[i], line[(i + 1) % line.size()]]), 0.6, 0.06, leaves.lightened(0.3))
 		"hedge":
 			for p in _posts(line, 1.3):
 				s.box(Transform3D(Basis(Vector3.UP, p.x), s.on(p, 0.7)), Vector3(1.6, 1.4, 1.6), leaves)

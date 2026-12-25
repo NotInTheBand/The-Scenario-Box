@@ -125,7 +125,7 @@ func _look() -> Dictionary:
 			var line: PackedVector2Array = map_data.points_of("country." + layer, _table(land[layer][n]))
 			if line.size() > 1:
 				out.append("- country.%s.%s from %s to %s" % [layer, n, g.spot(line[0]), g.spot(line[-1])])
-	for layer in ["woods", "plateaus", "hills"]:
+	for layer in ["woods", "plateaus", "hills", "lakes", "fields"]:
 		for n in land[layer]:
 			var box: Rect2 = map_data.bounds_of("country." + layer, _table(land[layer][n]))
 			if box.has_area():
@@ -585,6 +585,8 @@ func _do(one: Variant, ids: Array) -> String:
 
 # Many at once, as the maker lays them with the mouse: houses, trees, cars or craters along a line or over an area.
 func _build(one: Dictionary, ids: Array) -> String:
+	if one.build is String and one.build == "hills":
+		return _roll(one, ids)
 	for key in one:
 		if not key in ["build", "along", "in", "gap", "sides", "roads", "note"]:
 			return "\"%s\" isn't known beside \"build\". It takes \"along\" or \"in\", and \"gap\", \"sides\" and \"roads\"." % str(key).left(40)
@@ -593,7 +595,7 @@ func _build(one: Dictionary, ids: Array) -> String:
 	var kind := str(one.build)
 	var layer := "buildings" if kind == "mixed" or kind in houses else "props" if kind in things else "craters" if kind == "crater" else ""
 	if layer == "":
-		return "\"build\" is one of: mixed (houses, farms and barns), %s, crater. Anything else goes in with \"put\"." % ", ".join(houses + things)
+		return "\"build\" is one of: mixed (houses, farms and barns), %s, crater, hills. Anything else goes in with \"put\"." % ", ".join(houses + things)
 	if desk.survey.is_empty():
 		return "The editor doesn't know this map's own land yet, so nobody can say where there is room. Try again in a moment."
 	if one.has("gap") and not one.gap in ["tight", "usual", "wide"]:
@@ -638,6 +640,38 @@ func _build(one: Dictionary, ids: Array) -> String:
 		ids.append(edits.add("country.roads", {"points": Array(road).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
 	for entry in made:
 		ids.append(edits.add(layer, entry))
+	return edits.why if "" in ids else ""
+
+
+# Hills with dice, where houses, roads and water leave room.
+func _roll(one: Dictionary, ids: Array) -> String:
+	var how := {"seed": 1 + edits.ids("country.hills").size() * 7}
+	for key in one:
+		if not key in ["build", "in", "amount", "width", "height", "note"]:
+			return "\"%s\" isn't known beside \"build\": \"hills\". It takes \"in\", \"amount\", \"width\" and \"height\"." % str(key).left(40)
+	if one.has("amount") and not (one.amount is String and one.amount in desk.rolling.AMOUNT):
+		return "\"amount\" is \"few\", \"some\" or \"many\"."
+	how["amount"] = one.get("amount", "some")
+	for key in ["width", "height"]:
+		if one.has(key):
+			if not _is_number(one[key]):
+				return "\"%s\" is a number of metres." % key
+			how[key] = one[key]
+	if one.has("in"):
+		var area = _area(one["in"])
+		if not area is Rect2:
+			return area
+		how["inside"] = area
+	if desk.survey.is_empty():
+		return "The editor doesn't know this map's own land yet, so nobody can say where there is room. Try again in a moment."
+	how["most"] = int(map_data.limits.get("hills", 60)) - edits.ids("country.hills").size()
+	if how.most < 1:
+		return "There are as many already as a map can hold."
+	var made: Array = desk.rolling.roll(edits.scenario.get("map", {}), desk.survey, how)
+	if made.is_empty():
+		return "There is no room for a single one there. Houses, roads, water and starting places need flat land around them."
+	for hill in made:
+		ids.append(edits.add("country.hills", hill))
 	return edits.why if "" in ids else ""
 
 

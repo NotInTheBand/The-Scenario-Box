@@ -103,8 +103,8 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
-		if desk.is_drawn(which):
+	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]:
+		if desk.is_drawn(which) and not (which in desk.map_data.ONLY_DRAWN and desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
@@ -151,6 +151,8 @@ func _one(id: String) -> void:
 		_all.add_child(name)
 	if from_code:
 		_all.add_child(look.paragraph(desk.say(("one.map_yard" if entry.get("yard") == true else "one.map_house") if desk.houses.is_one(id) else "one.from_code"), 5, 13, look.FAINT))
+	if layer == "country.roads" and _meets_town(entry):
+		_all.add_child(look.paragraph(desk.say("one.road_in_town"), 4, 13, look.FAINT))
 	if layer == "changes" and entry.get("gone") == true:
 		_all.add_child(look.paragraph(desk.say("one.gone"), 4, 13, look.FAINT))
 		if free:
@@ -162,6 +164,9 @@ func _one(id: String) -> void:
 		_all.add_child(look.gap(2))
 		_fields([id])
 		_place(id, layer, entry)
+		if layer == "country.lakes" and not desk.roads_around(id).is_empty():
+			_all.add_child(look.gap(2))
+			_all.add_child(parts.button(desk.say("one.lead_around"), desk.lead_around.bind(id), "", desk.say("one.lead_around_tip")))
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	if not from_code:
@@ -246,6 +251,8 @@ func _fields(ids: Array) -> void:
 
 func _field(f: String, about: Dictionary, ids: Array) -> void:
 	var entry: Dictionary = desk.entry(ids[0])
+	if f == "mouth":
+		about = about.merged({"usual": entry.get("width", about.least)})         # as wide as at its beginning
 	var value: Variant = entry.get(f, about.get("usual"))
 	if f == "facing":
 		value = desk.map_data.facing_of(entry)
@@ -254,7 +261,9 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 	if about.get("type") in ["number", "percent", "degrees"] and not (value is int or value is float):
 		value = about.get("usual", about.get("least", 0))
 	var give := func(now: Variant) -> void: desk.set_fields({f: now})
-	var text := str(about.get("text", f))
+	var text: String = desk.called("what." + f, str(about.get("text", f)))
+	for which in [desk.layer_of(ids[0]), str(entry.get("kind", ""))]:       # some call it something else, as a hollow its height
+		text = desk.called("what.%s.%s" % [which, f], text)
 	match about.get("type"):
 		"yes_no":
 			_all.add_child(parts.check(text, value == true, give))
@@ -263,7 +272,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 		"choice":
 			var choices := []
 			for one in about.get("choices", {}):
-				choices.append([one, str(about.choices[one])])
+				choices.append([one, desk.called("what.%s.%s" % [f, one], str(about.choices[one]))])
 			_tall(text, parts.choice(choices, null if mixed else value, give))
 		"degrees":
 			if int(about.get("step", 1)) == 90:
@@ -277,7 +286,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "mouth", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:
@@ -413,3 +422,16 @@ func _buttons(free: bool) -> void:
 			row.add_child(parts.button(desk.say("menu.mirror"), desk.mirror, "", "M"))
 		row.add_child(parts.button("", desk.remove, "trash", desk.say("menu.remove")))
 	_all.add_child(row)
+
+
+func _meets_town(road: Dictionary) -> bool:
+	var line: PackedVector2Array = desk.map_data.points_of("country.roads", road)
+	for id in desk.ids("country.towns"):
+		var town = desk.entry(id)
+		if town is Dictionary:
+			var middle: Vector2 = desk.map_data.middle_of("country.towns", town)
+			var reach: float = desk.map_data.width_of("country.towns", town) * 0.5
+			for i in range(1, line.size()):
+				if Geometry2D.get_closest_point_to_segment(middle, line[i - 1], line[i]).distance_to(middle) < reach:
+					return true
+	return false

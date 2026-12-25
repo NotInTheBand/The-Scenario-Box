@@ -45,6 +45,7 @@ var _wait := {}                  # ids that have to be built again
 var _pause := 0.0                # until then
 var _carried := {}               # ids of buildings that were only moved: shown there already, built once the hand rests
 var _rest := 0.0
+var _hills_later := false        # something beside them is in the hand
 var _hills_wait := false         # hills have changed. They are the one part of the land that a standing map can follow
 var _survey := {}                # what the land of this map looks like, from the window
 var _building := false
@@ -86,6 +87,7 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		land.surface.field = _field
 		land.surface.map_data = map_data
 		land.surface.height = land.ground_at
+		land.surface.fields = _maps.fields
 		land.surface.country = country_script.new()
 		land.surface.country.setup(_field.script)
 	return true
@@ -178,12 +180,17 @@ func start(message: Dictionary) -> void:
 	is_ = Is.LOADING
 	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
 	_hills_wait = false
+	_hills_later = false
 	_run += 1
 	var run := _run
 	var scenario: Dictionary = edits.scenario
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var title := str(scenario.get("title", "")).left(80)
+	if "only_look" in _maps:
+		_maps.only_look = land.get("surface") != null and land.surface.missing().is_empty()
 	var wrong: String = await _maps.load_map(scenario, title)
+	if "only_look" in _maps:
+		_maps.only_look = false
 	if wrong != "":
 		if run == _run:
 			_field.leave()
@@ -415,6 +422,9 @@ func _build_when_still(seconds: float) -> void:
 	if not _carried.is_empty() and _rest <= 0.0 and not edits.is_under_way():
 		_wait.merge(_carried)
 		_carried.clear()
+	if _hills_later and not edits.is_under_way():
+		_hills_later = false
+		_hills_wait = _survey.has("country") and _maps.has_method("shape")
 	if (_hills_wait or not _wait.is_empty()) and _pause <= 0.0:
 		_build()
 
@@ -424,6 +434,16 @@ func _can_wait(id: String) -> bool:
 	return id.begins_with("buildings.") and edits.is_under_way()
 
 
+# Hills come down to what has to stay flat, so they follow that, too, once the hand has let go of it.
+func _moves_hills(id: String) -> bool:
+	if id.begins_with("country.hills"):
+		return true
+	var country = edits.scenario.map.get("country") if edits.scenario.get("map") is Dictionary else null
+	if not country is Dictionary or not country.get("hills") is Dictionary or country.hills.is_empty():
+		return false
+	return id.get_slice(".", 0) in ["buildings", "changes", "works", "craters"] or id.get_slice(".", 1) in ["roads", "towns", "rivers", "lakes", "starts"] and id.begins_with("country.")
+
+
 func _changed(ids: Array) -> void:
 	if is_ == Is.IDLE:
 		return
@@ -431,7 +451,9 @@ func _changed(ids: Array) -> void:
 		# The file was changed outside, and nobody can tell what in it.
 		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}) + ["country.hills"]
 	for id in ids:
-		if id.begins_with("country.hills") and _survey.has("country") and _maps.has_method("shape"):
+		if _moves_hills(id) and edits.is_under_way() and not id.begins_with("country.hills"):
+			_hills_later = true
+		elif _moves_hills(id) and _survey.has("country") and _maps.has_method("shape"):
 			if _wait.is_empty() and not _hills_wait:
 				_pause = maxf(_pause, PAUSES[0])
 			_hills_wait = true
@@ -456,10 +478,15 @@ func _build() -> void:
 	var began := Time.get_ticks_msec()
 	if _hills_wait:
 		_hills_wait = false
+		var plants = land.get("surface")
+		if plants != null:
+			plants.before_hills()
 		var wrong: String = await _maps.shape(edits.scenario.map, _survey)
 		if run != _run:
 			_building = false
 			return
+		if plants != null:
+			plants.after_hills()
 		if wrong != "":
 			_problem(wrong)
 	var todo := {}

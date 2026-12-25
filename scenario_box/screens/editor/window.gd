@@ -8,12 +8,13 @@ extends CanvasLayer
 signal said(message: Dictionary)
 signal closed
 
+const ARROWS := {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}
 const LEFT := 264.0
 const RIGHT := 330.0
 const GROUPS := {
 	"map": [
 		["group.upon", ["works", "buildings", "changes", "props", "craters"]],
-		["group.land", ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]],
+		["group.land", ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]],
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
@@ -189,6 +190,7 @@ var _find: LineEdit
 var _middle: Control
 var _strip: HFlowContainer
 var _tight := false              # its tools show without their names
+var _wide := WIDE                # how wide each of them is
 var _strip_box: Control
 var hills: RefCounted            # hills.gd: the shape of the land, for the picture of it
 var _side_box: Control
@@ -196,6 +198,8 @@ var _left: Control
 var _right: Control
 const MOST_HERE := 6              # names of what else lies at a spot, in the menu
 const LEAST_HINT := 200.0
+const WIDE := 97.0
+const NARROW := 80.0              # a tool with its name in two lines
 const LITTLE := Vector2(92, 56)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
@@ -208,6 +212,9 @@ var _again: Control              # there while the walk view shows other land th
 var _fit: Button
 var _views: Control              # how to look at the ground in the walk view, over the foot of the window
 var _views_open: Button          # pressed while that is there
+var _marks_on: Button            # pressed while the 3D view has signs, names and arrows
+var _marks_rest := false         # they are away only because somebody stands on the ground
+var _marks_were := true
 var _on_foot: Button                      # pressed while it stands on the ground there
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
@@ -420,7 +427,7 @@ func _make_middle() -> Control:
 	_strip_box.add_child(parts.padded(_strip, 8, 6))
 	_middle.add_child(_strip_box)
 	_middle.resized.connect(func() -> void:
-		if desk.edits != null and _is_tight() != _tight:
+		if desk.edits != null and (_is_tight() != _tight or _tile_width() != _wide):
 			_fill_strip.call_deferred())
 
 	var stage := Control.new()
@@ -438,6 +445,7 @@ func _make_middle() -> Control:
 	view.hills = hills
 	hills.ready_now.connect(func() -> void:
 		view.refresh_hills()
+		field_view.show_lines()
 		if _overview != null:
 			_overview.refresh())
 	view.things = func() -> Array: return dry.things(desk.things()) if mode == "dry" else desk.things() + desk.chosen_houses()
@@ -465,12 +473,15 @@ func _make_middle() -> Control:
 	field_view.symbols = symbols
 	field_view.map_data = desk.map_data
 	field_view.plan_script = scripts.plan
+	field_view.hills = hills
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field_view.things = func() -> Array:
 		var land: bool = desk.is_land(desk.layer)
 		return desk.things().filter(func(thing: Array) -> bool: return (thing[1] in ["places", "groups"]) == (desk.work == "mission") and (land or not desk.is_land(thing[1]))) + desk.chosen_houses()
 	field_view.built_as = func(id: String) -> Dictionary: return _built.get(id, {})
 	field_view.houses = func() -> Array: return desk.survey.get("houses", [])
+	field_view.working_on = func() -> String: return desk.layer if desk.work == "map" else ""
+	field_view.land_of = func(layer: String) -> Array: return desk.ids(layer).map(func(id: String) -> Array: return [id, layer, desk.entry(id)])
 	field_view.over_of = func(at: Vector2) -> String:
 		return hand.thing_under(at) if desk.pointer_inside and desk.work == "map" and desk.tool.layer == "" and not hand.busy() else ""
 	field_view.names_of = func(id: String) -> String:
@@ -659,6 +670,8 @@ func _make_views(stage: Control) -> void:
 	_with_overview.set_pressed_no_signal(true)
 	_like_game = _view_row(all, "like_game", _say("foot.home"), func(on: bool) -> void: said.emit({"m": "lens", "game": on}))
 	_on_foot = _view_row(all, "on_foot", "B", stand)
+	_marks_on = _view_row(all, "marks", "J", show_marks)
+	_marks_on.set_pressed_no_signal(true)
 	stage.add_child(_views)
 	_views.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_views.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -667,6 +680,23 @@ func _make_views(stage: Control) -> void:
 	_views.offset_right = -8
 	_views.offset_top = -8
 	_views.offset_bottom = -8
+
+
+## Without the signs, names and arrows in the 3D view one sees the ground as players will.
+func show_marks(on: bool) -> void:
+	_marks_on.set_pressed_no_signal(on)
+	field_view.marks = on
+	field_view.refresh()
+
+
+# On foot they would show through every wall, so they rest there, and come back afterwards.
+func _marks_on_foot(there: bool) -> void:
+	if there == _marks_rest:
+		return
+	_marks_rest = there
+	if there:
+		_marks_were = _marks_on.button_pressed
+	show_marks(not there and _marks_were)
 
 
 func _view_row(all: Control, key: String, press: String, done: Callable) -> Button:
@@ -990,6 +1020,7 @@ func _follow_hills() -> void:
 	var now := [also, view.survey.get("code"), view.survey.is_empty(), hidden_hills()]
 	if _things_dirty or now != _hills_of:
 		_hills_of = now
+		symbols.waters = desk.map_data.waters(_table(desk.edits.scenario.get("map")), view.survey)
 		hills.want(_table(desk.edits.scenario.get("map")) if not hidden_hills() else {}, view.survey, also)
 
 var _hills_of := []
@@ -1532,6 +1563,7 @@ func _fill_strip() -> void:
 	if desk.edits == null:
 		return
 	_tight = _is_tight()
+	_wide = _tile_width()
 	_strip.add_child(_tile("", "", _say("tool.select")))
 	if desk.layer == "people":
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
@@ -1548,9 +1580,15 @@ func _is_tight() -> bool:
 	return _middle.size.x > 0.0 and desk.kinds(desk.layer).size() + 1 > in_row * 2
 
 
+# A little narrower if that saves a second row for one or two tools.
+func _tile_width() -> float:
+	var each := floorf((_middle.size.x - 16.0) / (desk.kinds(desk.layer).size() + 1)) - 2.0
+	return each if each >= NARROW and each < WIDE else WIDE
+
+
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(97, 66)
+	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(_wide, 66)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -1603,7 +1641,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 		return
 	which = layer
 	var s := 1.0
-	match "box" if which == "changes" else "hill" if which == "country.hills" else desk.map_data.shape_of(which, entry):
+	match "box" if which == "changes" else "hill" if which in desk.map_data.BRUSHED else desk.map_data.shape_of(which, entry):
 		"hill":
 			entry["points"] = [[-9, 0], [9, 0]]
 			entry["width"] = 22
@@ -1639,15 +1677,32 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 				middle += Vector2(0, 2)
 	if which == "works":
 		entry["side"] = "?"
+	if which == "country.fords":
+		# A ford is nothing without its river.
+		var real: Array = symbols.waters
+		entry = {"at": [0, 0], "width": 16}
+		symbols.waters = [{"points": PackedVector2Array([Vector2(-24, 0), Vector2(24, 0)]), "half": 4.0}]
+		symbols.draw(on, "country.rivers", {"points": [[-24, 0], [24, 0]], "width": 8}, Transform2D(0.0, middle - Vector2(0, 2)))
+		symbols.draw(on, which, entry, Transform2D(0.0, middle - Vector2(0, 2)))
+		symbols.waters = real
+		return
 	symbols.draw(on, which, entry, Transform2D(0.0, Vector2(s, s), 0.0, middle))
 
 
 func _fill_side() -> void:
+	if desk.paints():
+		_fill_brush()
+		return
 	if desk.tool.layer in ["buildings", "changes"] or desk.can_strew():
 		_fill_side_of_houses()
 		return
-	if desk.tool.layer == "country.hills":
-		_fill_brush()
+	if desk.layer == "country.hills" and desk.tool.layer == "":
+		_side_box.visible = true
+		parts.clear(_side_box)
+		var rolling: HBoxContainer = look.row(14)
+		_side_box.add_child(parts.padded(rolling, 12, 6, 6))
+		_add_roll(rolling)
+		_side_box.reset_size()
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
@@ -1664,6 +1719,56 @@ func _fill_side() -> void:
 		if desk.tool.layer == "groups":
 			_fill_strip.call_deferred(), true))
 	_side_box.reset_size()
+
+
+# What the brush is set to. The same with the wheel: Shift for the width, Ctrl for the height.
+func _fill_brush() -> void:
+	_side_box.visible = true
+	parts.clear(_side_box)
+	var row := _flowing()
+	_side_box.add_child(parts.padded(row, 12, 6, 6))
+	var fields: Dictionary = desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind})
+	for f in ["width", "height", "top"].filter(func(n: String) -> bool: return fields.has(n)):
+		var about: Dictionary = fields[f]
+		var one: HBoxContainer = look.row(6)
+		one.tooltip_text = _say("brush.%s_tip" % f)
+		one.mouse_filter = Control.MOUSE_FILTER_PASS
+		one.add_child(look.label(str(about.text), 13, look.SOFT))
+		var pull: HSlider = _details._slider(desk.brush_value(f), about.least, about.most, about.step, func(_value: Variant) -> void: pass)
+		pull.custom_minimum_size.x = 90
+		var shown: Label = look.label("", 13, look.INK)
+		shown.custom_minimum_size.x = 44
+		var show_it := func(value: float) -> void: shown.text = "%d %s" % [roundi(value), "%" if about.type == "percent" else "m"]
+		show_it.call(desk.brush_value(f))
+		pull.value_changed.connect(func(value: float) -> void:
+			show_it.call(value)
+			if value != desk.brush_value(f):
+				desk.set_brush(f, value))
+		one.add_child(pull)
+		one.add_child(shown)
+		for part in one.get_children():
+			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(one)
+		_brush_pulls[f] = pull
+	if desk.tool.layer == "country.hills" and desk.tool.kind == "hill":
+		_add_roll(row)
+	_let_flow(row)
+
+
+# Hills all over the map at once. Also there before a tool is taken.
+func _add_roll(row: Control) -> void:
+	row.add_child(parts.choice(["few", "some", "many"].map(func(n: String) -> Array: return [n, _say("roll." + n)]), desk.roll_amount,
+		func(value: String) -> void: desk.roll_amount = value, true))
+	row.add_child(parts.button(_say("roll.go"), desk.roll_hills, "", _say("roll.tip")))
+
+var _brush_pulls := {}
+
+
+func _brush_turned() -> void:
+	for f in _brush_pulls:
+		if is_instance_valid(_brush_pulls[f]) and _brush_pulls[f].value != desk.brush_value(f):
+			_brush_pulls[f].value = desk.brush_value(f)
+	hand.view.refresh_over()
 
 
 # Who looks, while "Sight" is on.
@@ -1689,9 +1794,7 @@ func _fill_side_of_sight() -> void:
 func _fill_side_of_houses() -> void:
 	_side_box.visible = true
 	parts.clear(_side_box)
-	var row: HFlowContainer = HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 14)
-	row.add_theme_constant_override("v_separation", 6)
+	var row := _flowing()
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
 	var add := func(choices: Array, now: Variant, done: Callable) -> void:
 		row.add_child(parts.choice(choices.map(func(c: String) -> Array: return [c, _say("many." + c)]), now, func(value: String) -> void:
@@ -1724,52 +1827,23 @@ func _fill_side_of_houses() -> void:
 			var road: Button = parts.check(_say("many.road"), desk.many.road, func(on: bool) -> void: desk.many.road = on)
 			road.tooltip_text = _say("many.road_tip")
 			row.add_child(road)
+	_let_flow(row)
+
+
+# A row that goes on below where the window is narrow or the words are long.
+func _flowing() -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 6)
+	return row
+
+
+func _let_flow(row: HFlowContainer) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0
 	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
 	_side_box.reset_size()
-
-
-# What the brush for hills is set to. The same with the wheel: Shift for the width, Ctrl for the height.
-func _fill_brush() -> void:
-	_side_box.visible = true
-	parts.clear(_side_box)
-	var row: HBoxContainer = look.row(14)
-	_side_box.add_child(parts.padded(row, 12, 6, 6))
-	var fields: Dictionary = desk.map_data.fields_of("country.hills", {"kind": desk.tool.kind})
-	for f in ["width", "height", "top"]:
-		var about: Dictionary = fields[f]
-		var one: HBoxContainer = look.row(6)
-		one.tooltip_text = _say("brush.%s_tip" % f)
-		one.mouse_filter = Control.MOUSE_FILTER_PASS
-		one.add_child(look.label(str(about.text), 13, look.SOFT))
-		var pull: HSlider = _details._slider(desk.brush_value(f), about.least, about.most, about.step, func(_value: Variant) -> void: pass)
-		pull.custom_minimum_size.x = 90
-		var shown: Label = look.label("", 13, look.INK)
-		shown.custom_minimum_size.x = 44
-		var show_it := func(value: float) -> void: shown.text = "%d %s" % [roundi(value), "%" if about.type == "percent" else "m"]
-		show_it.call(desk.brush_value(f))
-		pull.value_changed.connect(func(value: float) -> void:
-			show_it.call(value)
-			if value != desk.brush_value(f):
-				desk.set_brush(f, value))
-		one.add_child(pull)
-		one.add_child(shown)
-		for part in one.get_children():
-			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(one)
-		_brush_pulls[f] = pull
-	_side_box.reset_size()
-
-var _brush_pulls := {}
-
-
-func _brush_turned() -> void:
-	for f in _brush_pulls:
-		if is_instance_valid(_brush_pulls[f]) and _brush_pulls[f].value != desk.brush_value(f):
-			_brush_pulls[f].value = desk.brush_value(f)
-	hand.view.refresh_over()
 
 
 func side_choices() -> Array:
@@ -1779,7 +1853,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.is_land(which) and which != "country.hills" and not _side_box.visible
+	_land_note.visible = desk.is_land(which) and not which in desk.map_data.ONLY_DRAWN and not _side_box.visible
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
@@ -2326,12 +2400,17 @@ func _fill_pieces() -> void:
 	_fill_piece_rows(own)
 	_list.add_child(parts.padded(look.heading(_say("pieces.ready"), look.SOFT), 8, 12, 8, 4))
 	var ready: Array = desk.pieces.list(home.path_join("pieces"))
+	var land := []
 	for one in ready:
 		var key: String = "map.piece." + one.file.get_file().get_basename()
 		if look.words.has(key):
 			one.name = look.say(key)
 			one.about = look.say(key + ".about")
-	_fill_piece_rows(ready)
+		if one.get("land", false):
+			land.append(one)
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one in land))
+	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(land)
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -2363,7 +2442,7 @@ func _fill_piece_rows(all: Array) -> void:
 		var name: Label = look.label(one.name, 14, look.INK, 540)
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(name)
-		words.add_child(look.label(_say("pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
+		words.add_child(look.label(_say("pieces.size_one" if int(one.get("things", 0)) == 1 else "pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
 		row.pressed.connect(func() -> void:
 			hand.hold_copy(read.piece)
@@ -2611,16 +2690,24 @@ func _fill_hint() -> void:
 		return
 	elif desk.tool.layer == "changes":
 		key = "hint.changes" if desk.to_house == "damage" else "hint.changes_gone"
-	elif desk.plans_many():
-		key = ("hint.street" if desk.way_of_many() == "street" else "hint.houses_area") if desk.tool.layer == "buildings" else "hint.row" if desk.way_of_many() == "street" else "hint.strewn"
+	elif desk.tool.layer == "country.fords":
+		key = "hint.ford"
 	elif desk.tool.layer == "country.hills":
 		key = "hint.hollow" if desk.tool.kind == "hollow" else "hint.hill"
+	elif desk.tool.layer == "country.fields":
+		key = "hint.field"
+	elif desk.tool.layer == "country.lakes":
+		key = "hint.marsh" if desk.tool.kind == "marsh" else "hint.lake"
+	elif desk.plans_many():
+		key = ("hint.street" if desk.way_of_many() == "street" else "hint.houses_area") if desk.tool.layer == "buildings" else "hint.row" if desk.way_of_many() == "street" else "hint.strewn"
 	elif desk.tool.layer == "props" and desk.tool.kind == "clearing":
 		key = "hint.clearing"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":
 		key = "hint.hill_chosen"
+	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.lakes":
+		key = "hint.lake_chosen"
 	elif desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]:
 		key = "hint.bend"
 	elif desk.work == "mission" and not desk.chosen.is_empty():
@@ -2958,11 +3045,20 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 					remove_chosen()
 			KEY_V: paste()
 			KEY_D: duplicate_chosen()
-			KEY_A: desk.choose_all()
+			KEY_A:
+				if event.shift_pressed and desk.can_choose_alike():
+					desk.choose_alike()
+				else:
+					desk.choose_all()
 			KEY_F:
 				show_panels(true)
 				_find.grab_focus()
 			KEY_G: _group()
+			KEY_L: desk.line_up()
+			KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+				if not is_in_3d() or mode != "walking" or desk.chosen.is_empty() or _mission_sheet.visible:
+					return false
+				desk.nudge(field_view.way_of(ARROWS[event.keycode]) * (10.0 if event.shift_pressed else 1.0))
 			_: return false
 		return true
 	match event.keycode:
@@ -2998,6 +3094,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		else:
 			measure()
 		return true
+	if event.keycode == KEY_I and not ctrl and not event.shift_pressed and mode != "dry" and not hand.busy():
+		var one: String = hand.thing_under(hand.pointer) if desk.pointer_inside else ""
+		if one == "" and desk.chosen.size() == 1:
+			one = desk.chosen[0]
+		if one != "":
+			desk.more_like(one)
+		return true
 	if event.keycode == KEY_O and not ctrl and not event.shift_pressed and mode == "map" and not hand.busy():
 		if not event.echo:
 			show_before(true)
@@ -3022,7 +3125,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			else:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
-			var way: Vector2 = {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}[event.keycode]
+			var way: Vector2 = ARROWS[event.keycode]
 			if desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
@@ -3045,6 +3148,8 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.pin(view.to_map(hand.pointer))
 		KEY_HOME when is_in_3d():
 			_like_game.button_pressed = not _like_game.button_pressed
+		KEY_J when is_in_3d():
+			show_marks(not _marks_on.button_pressed)
 		KEY_B when is_in_3d():
 			stand(not _on_foot.button_pressed, true)
 		KEY_F when is_in_3d():
@@ -3329,6 +3434,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
 			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))
 		elif any:
+			if desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) in ["groups", "areas"]:
+				add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0]):
 				add.call("group.goal", "G", quick.ask_goal.bind(quick._middle(), desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
@@ -3342,12 +3449,18 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	elif any:
 		add.call("menu.copy", "Ctrl+C", copy)
 		add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
+		if desk.chosen.size() == 1:
+			add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 		add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 		add.call("menu.mirror", "M", desk.mirror, free)
 		if desk.chosen.any(func(id: String) -> bool: return desk.layer_of(id) == "works"):
 			add.call("menu.swap", "X", desk.swap_facing, free)
 		if desk.chosen.size() > 1:
 			add.call("menu.group", "Ctrl+G", _group, free)
+		if desk.movable().size() > 2:
+			add.call("menu.line_up", "Ctrl+L", desk.line_up, free)
+		if desk.can_choose_alike():
+			add.call("menu.alike", "Ctrl+Shift+A", desk.choose_alike)
 		add.call("menu.piece", "", save_piece)
 		add.call("menu.remove", _say("key.delete"), desk.remove, free)
 	if link.on:
@@ -4081,7 +4194,7 @@ func _walk_there() -> void:
 	_look_first = -1.0
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
-	if _looked.get("centre") == view.centre:
+	if _looked.has("centre") and _looked.centre.distance_to(view.centre - view.gone_along) < 0.1:
 		message.merge(_looked.picture, true)
 	else:
 		# About as much as the flat map shows, and what is chosen in the middle.
@@ -4139,6 +4252,7 @@ func _show_field() -> void:
 	hand.view = field_view if on else view
 	field_view.visible = on
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
+	field_view.with_lines = view.marked == "country.hills" and is_in_3d()
 	_views_open.visible = on
 	if not on:
 		_close_views()
@@ -4297,10 +4411,12 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"foot":
 			_on_foot.set_pressed_no_signal(message.get("on") == true)
+			_marks_on_foot(message.get("on") == true)
 		"walking":
 			_ground_follows = message.get("follows") == true
 			_like_game.set_pressed_no_signal(false)
 			_on_foot.set_pressed_no_signal(false)
+			_marks_on_foot(false)
 			if not _ground_follows:
 				field_view.land_built(desk.land)
 			_set_mode("walking")
@@ -4315,6 +4431,8 @@ func hear(message: Dictionary) -> void:
 			field_view.refresh()
 			if message.get("state") == "later":
 				toast(_say("walk.later"))
+			elif message.get("like") == true:
+				toast(_say("walk.like"))
 			elif message.get("state") == "refused":
 				_wait_check = CHECK_AFTER
 		"pictured":
@@ -4325,7 +4443,7 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			if not was_flat and symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
-				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
+				_looked = {"centre": view.centre - view.gone_along, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:
 					if message.has(n):
 						_looked.picture[n] = message[n]

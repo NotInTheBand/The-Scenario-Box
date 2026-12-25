@@ -13,7 +13,7 @@ const MOST_ZOOM := 12.0
 const PICTURE := Color(0.94, 0.94, 0.94)      # a little darker than it was taken, so that signs stand out
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
-const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads"]
+const LAND := ["country.plateaus", "country.hills", "country.woods", "country.fields", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]
 
 var look: RefCounted
 var symbols: RefCounted
@@ -69,6 +69,7 @@ var centre := Vector2.ZERO
 
 ## The ground lies somewhere else on this control now: by how much, in pixels.
 var slipped: Callable
+var gone_along := Vector2.ZERO   # how far `centre` moved because panels came and went, not because the maker went elsewhere
 var _lay := Rect2()              # where this control was on the screen
 var _window := Vector2.ZERO
 var _land: Control
@@ -120,7 +121,9 @@ func _keep_ground() -> void:
 	var now := get_global_rect()
 	if window == _window and _lay.has_area() and now.has_area():
 		var far := get_global_transform().get_scale().x
-		centre += (now.get_center() - _lay.get_center()) / (zoom * far)
+		var by := (now.get_center() - _lay.get_center()) / (zoom * far)
+		centre += by
+		gone_along += by
 		if slipped.is_valid():
 			slipped.call((_lay.position - now.position) / far)
 	_window = window
@@ -262,6 +265,21 @@ func refresh_units() -> void:
 		refresh()
 
 
+var _had_hills := false
+
+
+## Only the hills have changed.
+func refresh_hills() -> void:
+	var has: bool = hills != null and hills.relief != null
+	if has != _had_hills:
+		_had_hills = has
+		refresh()          # the height lines of the land come or go
+	elif _high != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
+		_high.queue_redraw()
+	else:
+		refresh()
+
+
 func refresh_light() -> void:
 	if _light != null:
 		_light.position = Vector2.ZERO
@@ -286,14 +304,6 @@ func _draw_fans_anew() -> void:
 	_yellow.size = Vector2i(size.max(Vector2(2, 2)))
 	_yellow.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_fans.queue_redraw()
-
-
-## Only the hills have changed.
-func refresh_hills() -> void:
-	if _high != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
-		_high.queue_redraw()
-	else:
-		refresh()
 
 
 func refresh_over() -> void:
@@ -352,13 +362,15 @@ func _draw_land() -> void:
 
 # As the game's own maps do it: height lines, woods below high ground, and every edge of a road below every road.
 func _draw_game_land(land: Array, to: Transform2D, view: Rect2) -> void:
-	symbols.relief(_land, survey, to, view)
+	# On a map with hills, the only height lines are those that somebody can climb.
+	if hills == null or hills.relief == null:
+		symbols.relief(_land, survey, to, view)
 	_draw_new_land(land, to)
 
 
 func _draw_new_land(land: Array, to: Transform2D, with_signs := false) -> void:
 	var roads := []
-	for layer in ["country.woods", "country.plateaus", "country.towns", "country.rivers", "country.roads"]:
+	for layer in ["country.woods", "country.fields", "country.plateaus", "country.hills", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]:
 		for thing in land:
 			if thing[1] != layer or (layer == "country.towns" and _has_houses(thing[2]) and not stale and not with_signs):
 				if thing[1] == layer and chosen.has(thing[0]):
@@ -447,6 +459,11 @@ func _draw_on_ground(to: Transform2D) -> void:
 			var line: PackedVector2Array = to * map_data.points_of(thing[1], thing[2])
 			if map_data.shape_of(thing[1], thing[2]) == "circle" and not line.is_empty():
 				symbols.town_edge(_land, line[0], map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, Color(1, 1, 1, 0.85))
+				continue
+			if thing[1] in map_data.BRUSHED:
+				for edge in symbols.hill_edges(thing[1], thing[2], 1.0):
+					_land.draw_polyline(to * edge, Color(symbols.INK, 0.5), 4.0, true)
+					_land.draw_polyline(to * edge, Color(1, 1, 1, 0.9), 1.8, true)
 				continue
 			if map_data.shape_of(thing[1], thing[2]) == "area" and line.size() > 2:
 				line.append(line[0])

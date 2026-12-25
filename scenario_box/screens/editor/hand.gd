@@ -38,6 +38,12 @@ func busy() -> bool:
 	return doing != "" or not draft.is_empty() or not placing.is_empty()
 
 
+## The map has another place in the window, with the same ground under the mouse.
+func slipped(by: Vector2) -> void:
+	_from += by
+	pointer += by
+
+
 ## Everything unfinished is dropped. Says whether there was anything.
 func stop() -> bool:
 	var had := busy() or measuring

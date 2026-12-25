@@ -473,6 +473,7 @@ func _make_middle() -> Control:
 	hand = scripts.hand.new()
 	hand.desk = desk
 	hand.view = view
+	view.slipped = func(by: Vector2) -> void: hand.slipped(by)
 	hand.look = look
 	hand.symbols = symbols
 

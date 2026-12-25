@@ -91,6 +91,7 @@ func _second_half() -> void:
 	await _a_rescue()
 	await _by_itself()
 	await _a_raid()
+	await _ground_stays()
 	await _mended()
 	await _goal_after_goal()
 	await _long_mission()
@@ -627,7 +628,7 @@ func _what_lies_below() -> void:
 	for i in 3:
 		await alt.call()
 		seen.append(desk.chosen[0] if desk.chosen.size() == 1 else "")
-	ok("Alt goes down one by one, the smaller area first, and round again", seen == [small, large, group])
+	ok("Alt goes down one by one, the smaller area first, and round again %s" % [seen], seen == [small, large, group])
 	await t.click(on(10, 120), MOUSE_BUTTON_RIGHT)
 	await t.shot("menu-here")
 	ok("the menu names the others", t.button(desk.title_of(small)) != null and t.button(desk.title_of(large)) != null)
@@ -5329,3 +5330,26 @@ func _a_raid() -> void:
 	ok("played through", await _until(func() -> bool: return w.dry._ended))
 	ok("it can be won, and only what loses something never ran: " + w.dry._outcome, w.dry.run.engine.report().result == "won" and w.dry.run.engine.report().goals.values().all(func(how: String) -> bool: return how == "done") and not w.dry._outcome.contains("never"))
 	w.leave_dry_run()
+
+
+
+## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.
+func _ground_stays() -> void:
+	print("--- the ground stays")
+	w.work_on(w.files.fresh("Ground"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await look(0, 0, 1.6)
+	var group: String = mission.add("groups", {"side": "west", "units": ["rifles"], "at": [60, 40]}, "squad")
+	mission.add("places", {"at": [-60, 40], "radius": 30}, "spot")
+	desk.take_layer("areas")
+	await t._wait(0.3)
+	var at := on(60, 40)
+	var high: float = w.view.size.y
+	await t.press(at, true, MOUSE_BUTTON_LEFT)
+	await t._wait(0.1)
+	ok("there is less room for the map now", w.view.size.y < high)
+	ok("and the ground is where it was", on(60, 40).distance_to(at) < 1.0)
+	await t.press(at + Vector2(1, 1), false, MOUSE_BUTTON_LEFT)
+	ok("so a click pulls nothing", desk.chosen == [group] and mission.entry(group).at == [60, 40])

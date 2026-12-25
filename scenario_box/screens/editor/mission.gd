@@ -237,6 +237,13 @@ func first_seat(side: String) -> String:
 	return ""
 
 
+## Somebody new who speaks from far away, for a mission without anybody. null if that can't be.
+func far_away(side: String) -> Variant:
+	var led: Array = led_by_players()
+	var made: String = add("people", {"name": say("talk.far_away"), "side": led[0] if not led.is_empty() else side}, say("talk.far_away"))
+	return name_of(made) if made != "" else null
+
+
 ## The group that a person is in, or "".
 func group_with(person: String) -> String:
 	var groups := all_of("groups")

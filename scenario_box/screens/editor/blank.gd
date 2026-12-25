@@ -424,9 +424,7 @@ func _begin_talk(text: String, then: Callable) -> void:
 		# Without anybody in the mission somebody far away speaks, so that a first talk needs nothing else.
 		var who: Variant = speaker
 		if who == null:
-			var led: Array = mission.led_by_players()
-			var far: String = mission.add("people", {"name": say("talk.far_away"), "side": led[0] if not led.is_empty() else window.desk.side}, say("talk.far_away"))
-			who = mission.name_of(far) if far != "" else null
+			who = mission.far_away(window.desk.side)
 		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4))))
 	if out[0] == "":
 		window.toast(window.desk.edits.why)

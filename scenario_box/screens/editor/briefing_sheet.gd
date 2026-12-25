@@ -88,7 +88,7 @@ func fill() -> void:
 	for i in mini(all.size(), 60):
 		if is_drawing(all[i]):
 			_drawing(i, all[i])
-	_add(DRAWINGS.map(func(what: String) -> Array: return ["briefing.add_" + what, func() -> void: _put_at(mission.briefing().size(), {"draw": what, "ink": "blue" if what == "arrow" else "red"})]))
+	_add(DRAWINGS.map(func(what: String) -> Array: return ["briefing.add_" + what, _new_drawing.bind(what)]))
 	_scroll.set_deferred("scroll_vertical", before)
 
 
@@ -113,6 +113,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	row.add_child(mark)
 	var who: OptionButton = parts.chooser(mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]]), e.get("who"), func(now: String) -> void: _change(i, "who", now))
 	who.custom_minimum_size.x = 150
+	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
 	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)
 	row.add_child(text)
@@ -157,10 +158,10 @@ func _new_line(at: int) -> void:
 	var others: Array = mission.options("person")
 	var who: Variant = all[from].get("who") if from >= 0 and all[from] is Dictionary else (others[0][0] if not others.is_empty() else null)
 	if who == null:
-		sheet.window.ask_for_text(say("talk.who_speaks"), "", say("ok"), func(text: String) -> void:
-			mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
-				if mission.add("people", {"name": text, "side": sheet.desk.side}, text) != "":
-					_new_line(at)))
+		mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
+			if mission.far_away(sheet.desk.side) != null:
+				_new_line(at))
+		sheet.window.toast(say("talk.far_away_speaks"))
 		return
 	_next = at
 	all.insert(at, {"who": who, "say": ""})
@@ -168,6 +169,37 @@ func _new_line(at: int) -> void:
 
 
 # --- Drawings ------------------------------------------------------------------------------------
+
+# It leads from where the players start to their first goal, or marks that goal, if both are at places that stay.
+func _new_drawing(what: String) -> void:
+	var made := {"draw": what, "ink": "blue" if what == "arrow" else "red"}
+	var goals: Array = mission.ids("goals").map(func(id: String) -> Variant: return mission.entry(id).get("place") if mission.entry(id) is Dictionary and not mission._yes(mission.entry(id).get("waits")) else null)
+	goals = goals.filter(func(place: Variant) -> bool: return _middle(place) != null)
+	mission._as_one(say("do.add", {"what": say("briefing." + what)}), func() -> void:
+		if not goals.is_empty():
+			made["to" if what == "arrow" else "at"] = goals[0]
+		if what == "arrow":
+			var from: Variant = _where_they_start()
+			if from != null and from != made.get("to"):
+				made["from"] = from
+		_put_at(mission.briefing().size(), made))
+
+
+# The area in which the first group of a player stands, a new one if there is none, and null without such a group.
+func _where_they_start() -> Variant:
+	for id in mission.ids("groups"):
+		var at: Variant = mission.stands(id)
+		if mission.leader(mission.entry(id)) != "player" or mission._yes(mission.entry(id).get("waits")) or not at is Vector2:
+			continue
+		for area in mission.ids("areas"):
+			var middle: Variant = _middle(mission.name_of(area))
+			if middle != null and middle.distance_to(at) < sheet.desk.map_data.width_of("places", mission.entry(area)) * 0.5:
+				return mission.name_of(area)
+		var text: String = say("briefing.start_of", {"who": mission.title(id)})
+		var made: String = mission.add("places", {"name": text, "at": [roundf(at.x), roundf(at.y)], "radius": 30}, text)
+		return mission.name_of(made) if made != "" else null
+	return null
+
 
 func _drawing(i: int, e: Dictionary) -> void:
 	var row: HBoxContainer = look.row(6)

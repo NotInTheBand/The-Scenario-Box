@@ -43,7 +43,7 @@ func when_this(near := _middle()) -> void:
 	var all := []
 	var head := say("when.title" if mission.part_of(id) != "places" else "when.title_at", {"who": desk.title_of(id)})
 	for one in _what_happens(id):
-		all.append([one, one[1], "", head])
+		all.append([one, one[1], "", head, "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
 	# Whole patterns, too, for makers who look for "waves" or "ambush" here.
 	if mission.part_of(id) == "groups" or mission.row_of(id) == "areas":
 		for name in window.ready_made.fit_for(id):
@@ -313,6 +313,10 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 	for id in groups.slice(0, MOST):
 		if not mission.side_of(id) in led:
 			add.call("destroy", "group", id)
+			var way: Array = way_of(id) if about != "" else []
+			if not way.is_empty() and way[-1].get("place") is String and not goes_round(id):
+				var stop := {"who": desk.title_of(id), "place": mission.title("places." + way[-1].place)}
+				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
 		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy")])
 	for id in groups.slice(0, MOST):

@@ -970,7 +970,7 @@ func _knows_matches() -> bool:
 func _ruin_now(i: int, damage: int, seed_: int) -> void:
 	var g: Node = field.game()
 	for block in g.arena.blocks:
-		if is_same(block.building, g.arena.buildings[i]):
+		if is_instance_valid(block) and is_same(block.building, g.arena.buildings[i]):
 			var left := floors_left(block.layout.sections.size(), block.storeys, damage, seed_)
 			for section in left.size():
 				if left[section] < block.storeys:
@@ -1181,7 +1181,7 @@ func house_at(p: Vector2) -> Dictionary:
 	elif house.is_barn:
 		out.kind = "barn"
 	for block in arena.blocks:
-		if is_same(block.building, house):
+		if is_instance_valid(block) and is_same(block.building, house):
 			out.kind = "block"
 			out.floors = block.storeys
 	return out

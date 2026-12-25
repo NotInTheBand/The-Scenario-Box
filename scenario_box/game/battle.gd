@@ -487,6 +487,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 
 func _forget_all() -> void:
 	types.forget()
+	buildings.come_down([])
 	_groups = {}
 	_orders = {}
 	_last_steps = {}
@@ -1105,7 +1106,7 @@ func _story() -> Dictionary:
 	for p in _people:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
-		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "people": how,
+		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "coming_down": buildings.coming_down(), "people": how,
 		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
 
 
@@ -1257,6 +1258,7 @@ func _take_over(story: Dictionary) -> String:
 			if _groups.has(n) and last_steps[n] is Vector3 and last_steps[n].is_finite():
 				_last_steps[n] = {"at": last_steps[n], "left": INF, "since": _clock}
 	field.let_fall(story.falling)
+	buildings.come_down(story.get("coming_down"))         # older saves don't have it
 	for p in story.people:
 		_people[p] = null            # who isn't found any more is dead
 	for u in units:
@@ -1369,6 +1371,7 @@ func _process(seconds: float) -> void:
 	_follow_orders(passed)
 	noticing.tick(passed)
 	people.tick(passed)
+	buildings.tick()
 	while passed > 0.0 and is_ == Is.RUNNING:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP

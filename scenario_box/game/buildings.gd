@@ -15,12 +15,15 @@ const GAME_NEEDS := ["_condemn_building"]
 const VALUES := {"world/building_frame.gd": {"State": ["SOUND"]}}
 const MOST := 40                 # that one step brings down
 const MOST_KEPT := 64            # places whose buildings are remembered. A place that goes with a group is always another one
+const NEXT_PART := 0.8            # seconds of warning before the next part of a building that falls bit by bit
+const MOST_PARTS := 60           # of one building, in case an update lets one stand for ever
 const APART := 0.3               # seconds between two that fall, so that a village doesn't come down in one moment
 const TAKEN := &"scenario_box_taken"     # on a house that the scenario took away. The game keeps it in its list, as fallen
 
 var works := true                # false if this version of the game lacks something
 var field
 
+var _coming_down := {}           # number of a building that should fall -> how many more parts of it at most
 var _in := {}                    # [middle, radius] -> their numbers. Buildings stay where they are, places mostly, too
 var _in_arena := [0, 0]          # the ground that `_in` belongs to, and how many buildings it had
 
@@ -75,7 +78,42 @@ func bring_down(middle: Vector3, radius: float) -> int:
 	for i in all.slice(0, MOST):
 		if _condemn(g, i, fell * APART):
 			fell += 1
+			if g.arena.frames[i] != null:         # sections of a block know by themselves
+				_coming_down[i] = MOST_PARTS
 	return fell
+
+
+## Goes on with buildings of which the game lets only a part fall at a time, such as churches. In every tick of the battle.
+## Each part falls as an event of its own, so that the others in a match see the same.
+func tick() -> void:
+	if _coming_down.is_empty() or not works:
+		return
+	var g: Node = field.game()
+	for i in _coming_down.keys():
+		if i >= g.arena.buildings.size() or g.arena.buildings[i] == null or g.arena.buildings[i].fallen or _coming_down[i] <= 0:
+			_coming_down.erase(i)
+		elif _is_sound(g.arena.frames[i]):
+			_coming_down[i] -= 1
+			g.arena.frames[i].condemn()
+			g.arena.frames[i].warn_t = NEXT_PART
+			g._condemn_building(i)
+
+
+## For a save: the numbers of those that are still coming down.
+func coming_down() -> Array:
+	return _coming_down.keys()
+
+
+## `them` comes from a save, so nothing in it is trusted. An empty list forgets those of the battle before.
+func come_down(them) -> void:
+	_coming_down = {}
+	for i in them if them is Array else []:
+		if i is int and i >= 0 and _coming_down.size() < MOST:
+			_coming_down[i] = MOST_PARTS
+
+
+func _is_sound(frame) -> bool:
+	return frame != null and frame.state == field.value("world/building_frame.gd", "State", "SOUND")
 
 
 func _condemn(g: Node, i: int, later: float) -> bool:
@@ -85,7 +123,7 @@ func _condemn(g: Node, i: int, later: float) -> bool:
 				block.damage.condemn(section, 0, 1.2 + later + section * 0.6)
 			return true
 	var frame = g.arena.frames[i]
-	if frame == null or frame.state != field.value("world/building_frame.gd", "State", "SOUND"):
+	if not _is_sound(frame):
 		return false
 	frame.condemn()
 	frame.warn_t += later

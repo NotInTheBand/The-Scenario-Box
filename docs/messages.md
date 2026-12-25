@@ -101,7 +101,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `surrender` | `who`: a person, a group or a side | At least one of them gave up |
 | `resupply` | `who`: a person, a group or a side | At least one of them is there |
 | `revive` | `who`: a person, a group or a side | At least one of them got up |
-| `collapse` | `place` (or `at` with `radius`) | The buildings there begin to fall, which takes a few seconds. `failed` if none stands there |
+| `collapse` | `place` (or `at` with `radius`) | The buildings there begin to fall, which takes a few seconds, and longer for a church, which falls in parts. `failed` if none stands there |
 | `explode`, `fire`, `smoke` | `place`, `size`: `"small"`, `"medium"`, `"large"`; `seconds` | The last shell has landed. With 100 of `fire` and `smoke` under way, or 100 explosions within a second, the next is `failed` |
 | `end` | `result`: `"won"` or `"lost"`, `results`, `ending`, `why` | The battle has stopped. The last order there is |
 

@@ -21,6 +21,7 @@ const PARTS := ["parts", "roof", "roof_parts", "roof_sections", "roof_gables", "
 const NEAR := 14.0                  # so far from the middle of a yard a house still belongs to it
 
 var field                           # field.gd
+var last_yard := []                 # what `take` cleared away last, for `yard_back`
 
 
 func setup(field_) -> void:
@@ -52,6 +53,7 @@ func find(at: Vector2, yard: Rect2):
 ## Gives the ground that has become free.
 func take(house, yard := Rect2()) -> Rect2:
 	var arena = field.game().arena
+	last_yard = []
 	var i: int = arena.buildings.find(house)
 	var here: Rect2 = house.rect
 	for w in house.wings:
@@ -166,6 +168,7 @@ func _clear_yard(arena, yard: Rect2) -> void:
 	var fences := {}
 	for run in village._runs:
 		if inside.has_point(run.a) and inside.has_point(run.b):
+			last_yard.append({"run": run, "down": run.down.duplicate(), "post_down": run.post_down.duplicate()})
 			run.down.fill(1)
 			run.post_down.fill(1)
 			for x in run.boxes:
@@ -182,12 +185,77 @@ func _clear_yard(arena, yard: Rect2) -> void:
 			prop.finished = true
 			arena.remove_box(prop.box)
 			prop.box = -1
+			last_yard.append({"prop": prop, "layer": prop.body.collision_layer if is_instance_valid(prop.body) else 0})
 			if is_instance_valid(prop.body):
 				prop.body.collision_layer = 0
 			props[prop.chunk] = true
 	for key in props:
 		if village._prop_chunks.has(key):
 			village._rebuild_props(village._prop_chunks[key])
+
+
+## Shows fences and sheds again that `take` cleared away. For the walk view only: nothing solid comes back, so ways and cover are
+## right again when the map is built anew, as before every battle.
+func yard_back(yard: Array) -> void:
+	var village = field.game().arena.village
+	if yard.is_empty() or village == null or not is_instance_valid(village):
+		return
+	var fences := {}
+	var props := {}
+	for x in yard:
+		if x.has("run"):
+			x.run.down = x.down
+			x.run.post_down = x.post_down
+			fences[x.run.chunk] = true
+		else:
+			x.prop.down = false
+			x.prop.finished = false
+			if is_instance_valid(x.prop.body):
+				x.prop.body.collision_layer = x.layer
+			props[x.prop.chunk] = true
+	for key in fences:
+		if village._fence_chunks.has(key):
+			village._rebuild_fence(village._fence_chunks[key])
+	for key in props:
+		if village._prop_chunks.has(key):
+			village._rebuild_props(village._prop_chunks[key])
+
+
+## How the map made this very house: `seed`, `look` and `front`. The map's code gives every yard a number, and all that a house
+## of a village looks like follows from it. {} if it can't be told, or if the size that comes out isn't that of the house.
+func as_made(house) -> Dictionary:
+	var arena = field.game().arena
+	var village = arena.village
+	var maker: GDScript = field.script("world/village_house.gd")
+	if village == null or not is_instance_valid(village) or maker == null or not village.has_method("_frame") \
+			or not village.get("_seed") is int or typeof(village.get("_v")) != TYPE_OBJECT or not village._v.get("plots") is Array:
+		return {}
+	var set_back = village.get_script().get_script_constant_map().get("HOUSE_SET")
+	if not set_back is Vector2:
+		return {}
+	var middle: Vector2 = house.rect.get_center()
+	var n := 0
+	for plot in village._v.plots:
+		if plot.square:
+			continue
+		n += 1
+		if plot.block or plot.church or not plot.rect.has_point(middle):
+			continue
+		var seed_: int = village._seed + 977 * n
+		var lies: Array = village._frame(plot)
+		var along: float = (middle - lies[0]).dot(lies[1])
+		var side := 1 if along < lies[3] * 0.5 else -1
+		var look: Dictionary = maker.deal(seed_, lies[3] - 3.4, lies[4] - set_back.x - 3.2, side)
+		if look.is_empty():
+			return {}
+		var size := Vector2(look.w + look.vd, look.d)
+		if plot.front.x != 0.0:
+			size = Vector2(size.y, size.x)
+		if absf(size.x - house.rect.size.x) > 0.3 or absf(size.y - house.rect.size.y) > 0.3:
+			return {}
+		maker.orient(look, lies[1], lies[2])
+		return {"seed": seed_, "look": look, "front": plot.front, "floors": 0}
+	return {}
 
 
 # The smoke of all chimneys is one thing, so it is lit anew without this one.

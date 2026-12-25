@@ -6,7 +6,7 @@ extends RefCounted
 
 # From the bottom to the top, as they are drawn.
 const LAYERS := ["country.plateaus", "country.hills", "country.fields", "country.lakes", "country.rivers", "country.fords", "country.woods", "country.roads", "country.towns", "country.starts",
-	"changes", "craters", "buildings", "works"]
+	"changes", "craters", "props", "buildings", "works"]
 const COUNTRY := ["plateaus", "hills", "fields", "lakes", "rivers", "fords", "woods", "roads", "towns", "starts"]
 ## No map code makes these, so there is nothing to take over.
 const ONLY_DRAWN := ["country.hills", "country.fields", "country.lakes", "country.fords"]

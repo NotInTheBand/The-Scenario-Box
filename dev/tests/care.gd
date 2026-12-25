@@ -19,6 +19,7 @@ class Part:
 	func missing_hills() -> Array: return []
 	func missing_fords() -> Array: return []
 	func missing_fields() -> Array: return []
+	func missing_things() -> Array: return []
 
 class Field:
 	var used := {}

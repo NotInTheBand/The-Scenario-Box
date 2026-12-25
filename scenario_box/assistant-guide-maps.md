@@ -1,7 +1,7 @@
 <!-- Made by dev/assistant_guide.py from dev/guide-maps.md and format/words.json. Don't change it here. -->
 # Draw on the map of a scenario: guide for AI assistants
 
-This belongs to [the guide](assistant-guide.md), which says how to write a mission. Read it only when your person wants trenches, buildings, craters or land of their own.
+This belongs to [the guide](assistant-guide.md), which says how to write a mission. Read it only when your person wants trenches, buildings, trees, walls, wrecks, craters or land of their own.
 
 ## Drawing on the map
 
@@ -21,6 +21,7 @@ You can add things to the map of a scenario when your person asks for them. They
 - `facing` is where the enemy is, in degrees clockwise from north: 90 is east, 180 is south. Buildings stand only at 0, 90, 180 or 270, and theirs is the side with the door.
 - `damage` from 0 to 100 is for blocks of flats. Other buildings have 0, or 100 for collapsed.
 - `changes` is for the buildings that the map has by itself: `damage` ruins the one at `at`, and `"gone": true` takes it away with its yard. You need its exact spot, so use this only when your person or the editor gives it to you.
+- `props` are trees, hedges, walls, fences, cars and other things: `"wreck": { "kind": "car", "at": [5, 20], "facing": 90, "burnt": true }`, `"wall": { "kind": "stone_wall", "points": [[0, 0], [20, 0]] }`. Walls, cars, hay and crates give cover. Bushes and hedges are only to look at. `"clearing"` with an `outline` takes the map's own trees away there.
 - `country` replaces the map's own towns, roads, rivers, woods, plateaus or starting places, a whole kind at a time. Leave it out unless your person wants to draw the land.
 - `"fords": { "ford": { "at": [120, 40], "width": 25 } }` in `country` also replaces nothing: it makes a river shallow there, so that men and vehicles go through it. `at` is on the water or beside it
 - `"fields": { "wheat": { "kind": "stubble", "outline": [[0, 0], [120, 0], [120, 80]] } }` replaces nothing either. Kinds: `ploughed`, `stubble`, `green`, `sunflowers` and `fallow`. Each takes the trees and bushes off its area, also in a wood
@@ -56,6 +57,16 @@ Metres, and degrees clockwise from north.
 | `buildings` | `block` | Block of flats | `at`, `sections` (1 to 8), `facing`? (0, 90, 180 or 270), `floors`? (2 to 12), `seed`? (1 to 2147483647), `damage`? (0 to 100) |
 | `changes` |  | Change to a building | `at`, `damage`? (0 to 100), `gone`? (true or false), `keep_yard`? (true or false) |
 | `craters` |  | Crater | `at`, `radius` (1 to 12) |
+| `props` | `tree` | Tree | `at`, `tall`? (3 to 14), `seed`? (1 to 2147483647) |
+| `props` | `bush` | Bush | `at`, `seed`? (1 to 2147483647) |
+| `props` | `hedge` | Hedge | `points`, `seed`? (1 to 2147483647) |
+| `props` | `stone_wall` | Stone wall | `points`, `tall`? (0.8 to 2.5) |
+| `props` | `fence` | Board fence | `points`, `tall`? (1 to 2.2) |
+| `props` | `car` | Car | `at`, `facing`? (0, 90, 180 or 270), `burnt`? (true or false), `seed`? (1 to 2147483647) |
+| `props` | `truck` | Truck | `at`, `facing`? (0, 90, 180 or 270), `burnt`? (true or false), `seed`? (1 to 2147483647) |
+| `props` | `bale` | Bale of hay | `at`, `seed`? (1 to 2147483647) |
+| `props` | `crates` | Stack of crates | `at`, `seed`? (1 to 2147483647) |
+| `props` | `clearing` | Clear the trees | `outline` |
 | `country.starts` |  | Starting place | `at`, `side`? (a side) |
 | `country.towns` | `town` | Town | `at`, `radius` (40 to 90), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |

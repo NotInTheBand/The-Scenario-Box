@@ -71,14 +71,15 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var houses_script = load_part.call("game/houses.gd")
-	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript):
+	var props_script = load_part.call("game/props.gd")
+	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript and props_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
 	_above = above_script.new()
 	_photo = photo_script.new()
 	_aside = aside_script.new()
 	land = land_script.new()
-	land.setup(_field, map_data, houses_script.new())
+	land.setup(_field, map_data, houses_script.new(), props_script.new())
 	var surface_script = load_part.call("game/surface.gd")
 	var country_script = load_part.call("game/country.gd")
 	if "surface" in land and surface_script is GDScript and country_script is GDScript:          # the World Editor's land has none
@@ -409,7 +410,7 @@ func _process(seconds: float) -> void:
 		land.surface.tick(seconds)
 	_aside.keep(seconds)
 	if _troops != null:
-		_troops.show_groups(edits.scenario, seconds)
+		_troops.show_groups(edits.scenario, seconds, _stage.in_hand if _is_stage() and _stage.get("in_hand") is Array else [])
 	_build_when_still(seconds)
 
 
@@ -446,6 +447,9 @@ func _moves_hills(id: String) -> bool:
 func _changed(ids: Array) -> void:
 	if is_ == Is.IDLE:
 		return
+	if ids.any(func(id): return str(id) == "map" or str(id).begins_with("map.")):
+		# The file was changed outside, and nobody can tell what in it.
+		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {})
 	for id in ids:
 		if _moves_hills(id) and edits.is_under_way() and not id.begins_with("country.hills"):
 			_hills_later = true

@@ -14,14 +14,14 @@ What ran in the real game and what didn't is at the end.
 The switch **Map | Mission** at the top works in the walk view too. "Play it" and "Dry run" work from here as well: the way back is taken first, and after the battle the maker is here again, with the same picture. Going to the flat map and back keeps the picture, too, unless they moved the map.
 
 - **One hand for everything.** `walk.gd` only moves the camera and hands the left button, short right clicks and the pointer to `stage`, which is `screens/editor/view_3d.gd`. That has the same functions as the flat map (`map_view.gd`), so `hand.gd` works on both without knowing which one it is: snapping, the right-click menu, turning several things, copies, keys. **A new thing the hand needs from the map belongs in both files.**
-- **Map, what stands on the land:** trenches, buildings and craters are really there, so a line is drawn only around what is chosen, under the pointer, not built yet, or couldn't be built (red, with the reason under the pointer). What is about to be placed is red with the reason, too, where it doesn't fit (`fits` in `land.gd`).
+- **Map, what stands on the land:** trenches, buildings, trees, walls, cars and craters are really there, so a line is drawn only around what is chosen, under the pointer, not built yet, or couldn't be built (red, with the reason under the pointer). What is about to be placed is red with the reason, too, where it doesn't fit (`fits` in `land.gd`).
 - **Things stand up.** A building is met before the ground behind it (`sign_at`, `house_at`). While something is held, the pointer moves over the level at which it was taken (`grab`), so a house pulled by its wall stays under the pointer.
 - **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground. The hand first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. `game/surface.gd` changes roads and trees on the standing ground while they are drawn, as a preview that a battle never sees. Hills rise there, too: `shape` in `maps.gd` and `remake` in `hills.gd` raise the ground anew at each pause of the hand. Trees go up and down with them (`before_hills` and `after_hills` in `surface.gd`), and those outside of a wood are left out there, as on the built map. The rest of the land can't change there: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot. Until then `plan.gd` shows the difference in the world, see-through: rivers, woods with trees, high ground with its ramps, towns, and red where something was that isn't drawn like that any more. Where the trees and houses will stand is a guess, because only the game knows. Before every way in, the window waits for the newest look of the map (`_look_first`), because undrawn land moves when something else is drawn.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. A sign hangs above each group; click or pull that.
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
-- **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
+- **View** at the foot opens a small list of ways to look at the ground. **Overview** there shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
-- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
+- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. Those at the pointer that nobody has put down yet stand there, too (`in_hand` in `view_3d.gd`), and a building in the hand has walls and a roof. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## The battlefield as a map
 
@@ -67,8 +67,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Right button held | Look around |
 | Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
-| Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
-| B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| Home, or "As in battle" under View | Look at the ground the way players will, and back |
+| B, or "On foot" under View | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
 | N | Measure: each click sets a point, Esc or a right click ends it. The same on the flat map (`measure` in `hand.gd`) |
 | F | Fly to what is chosen |
 | Wheel | Closer, further. With Shift or Ctrl, the brush for hills |
@@ -83,12 +83,13 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 
 ## How things are built
 
-- Order at a start: changed buildings, new buildings, works with trenches first, craters. Ways and cover are worked out once, at the end.
+- Order at a start: changed buildings, new buildings, trees and things, works with trenches first, craters. Ways and cover are worked out once, at the end.
 - In the editor only what changed is taken away and built again, together with what stands in or beside a changed trench.
 - **While something is dragged:** a building is picked up as it is and goes along (`carry` in `land.gd`). It is built when the hand lets go, because it clears away the trees where it stands. Everything else is built again and again on the way, with pauses of six times what it took (`BREATH` in `walk.gd`), so that a slow computer isn't kept busy.
 - Whatever doesn't fit is `refused` with a reason. It stays in the file and is tried again when something near it changes.
 - A building of the map that was brought down or taken away can't stand up again on the standing map. Undo then says `later`.
 - `game/houses.gd` finds the building that an entry of `changes` means, and takes one away: what it is made of, its floors and windows for men, its fences and its smoke.
+- `game/props.gd` builds trees, hedges, walls, fences, cars, hay and crates. All plants are one node, made anew after each change (`finish`), because the game draws them that way. A clearing takes the map's own trees away and remembers them, so that undo lets them stand again (`_grow_again`). If an update took away something it needs, only these are off.
 - Every value of an entry is checked here once more, although the checker has seen it.
 
 ## A picture for later

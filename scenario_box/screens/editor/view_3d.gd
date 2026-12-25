@@ -20,6 +20,7 @@ var names_of: Callable
 var draw_arrows: Callable
 var _ways := []
 var draw_over: Callable
+var in_hand := []                # groups at the pointer that nobody has put down yet, for troops.gd
 var chosen := {}                 # kept by the window
 
 ## Set by the window: what comes of an input event. Gives whether it was used.
@@ -42,6 +43,7 @@ var _land                        # game/land.gd, or what stands in for it
 var _pull: Callable              # (from, to) on the screen: moves the camera
 ## Pixels a metre is wide at the pointer.
 var zoom := 1.0
+var _over := Control.new()
 var _signs := {}                 # id -> Rect2 of its sign
 var _last := Vector2.ZERO        # the last spot on the ground under the pointer
 
@@ -50,6 +52,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(false)
 	draw.connect(_draw_all)
+	# What follows the mouse is drawn apart, so that the whole map isn't drawn anew for every bit it moves.
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over.draw.connect(_draw_over)
+	add_child(_over)
 
 
 ## From walk.gd, when it opens.
@@ -61,6 +68,7 @@ func begin(camera_: Camera3D, land, pull: Callable) -> void:
 
 
 func end() -> void:
+	in_hand = []
 	camera = null
 	_land = null
 	land = null
@@ -139,11 +147,11 @@ func _process(seconds: float) -> void:
 		var now: String = over_of.call(_pointer)
 		if now != over:
 			over = now
-			queue_redraw()
+			refresh()
 	if camera != null and is_visible_in_tree() and (_rested > 0.2 or camera.global_transform != _seen_from):
 		_rested = 0.0
 		_seen_from = camera.global_transform
-		queue_redraw()          # what changes otherwise calls refresh
+		refresh()               # what changes otherwise calls it, too
 
 var _looks := 0.0
 var _pointer := Vector2.ZERO
@@ -254,10 +262,11 @@ func zoom_by(_factor: float, _at: Vector2) -> void:
 
 func refresh() -> void:
 	queue_redraw()
+	_over.queue_redraw()
 
 
 func refresh_over() -> void:
-	queue_redraw()
+	_over.queue_redraw()
 
 
 func write(on: Control, at: Vector2, text: String, big := 13, colour := Color("2a2622"), weight := 560) -> void:
@@ -326,12 +335,20 @@ static func _on_box(box: AABB, from: Vector3, way: Vector3) -> Vector3:
 
 ## How much higher the round mark has to be so that it isn't on a sign, a name or a wall.
 func over_signs(ids: Array) -> float:
+	var asked := {}
+	for id in ids:
+		asked[id] = true
 	var more := UP + 14.0 if ids.any(func(id: String) -> bool: return _signs.has(id)) else 0.0
 	for thing in things.call() if camera != null else []:
-		if thing[1] == "buildings" and thing[0] in ids and _is_ahead(map_data.middle_of(thing[1], thing[2])):
+		if thing[1] == "buildings" and asked.has(thing[0]) and _is_ahead(map_data.middle_of(thing[1], thing[2])):
 			var box := _box_of(thing[2])
 			more = maxf(more, to_screen(Vector2(box.get_center().x, box.get_center().z)).y - _at_screen(box.get_center() + Vector3.UP * box.size.y * 0.5).y)
 	return more
+
+
+## Whether the ground that stands there takes this. "" without a land, too.
+func ground_says(layer: String, entry: Dictionary) -> String:
+	return _land.fits(layer, entry) if _land != null and layer in _land.LAYERS else ""
 
 
 ## Why this wouldn't fit where it is now, or "". Only the game knows, and it isn't asked more often than ten times a second.
@@ -368,6 +385,10 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 	for i in points.size():
 		points[i] += by
 	if layer == "groups":
+		if look_ == "ghost":
+			var held := entry.duplicate()
+			held["at"] = [points[0].x, points[0].y]
+			in_hand.append(held)
 		var at := to_screen(points[0])
 		# Beside the camera a spot comes out millions of pixels away, where nothing can be drawn any more.
 		if not _is_ahead(points[0]) or not Rect2(Vector2.ZERO, size).grow(300.0).has_point(at):
@@ -382,7 +403,10 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 		var ruined := layer == "changes"
 		var box := _box_of(symbols.stood(entry) if ruined else entry, 2.5 if ruined else NAN)
 		box.position += Vector3(by.x, 0.0, by.y)
-		_draw_box(on, box, colour)
+		if look_ in ["ghost", "bad"] and not ruined:
+			_draw_body(on, box, str(entry.get("kind")) != "block", colour)
+		else:
+			_draw_box(on, box, colour)
 		if not ruined:
 			_facing(on, map_data.middle_of(layer, entry) + by, map_data.facing_of(entry), colour, map_data.size_of(entry).y * 0.5 + 5.0)
 		return
@@ -407,13 +431,14 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 			_line(on, map_data.fords.way(ford, 8.0), Color(colour, colour.a * 0.6), false)
 			return
 	var step := STEP
+	# Nothing is worked out that can't be seen anyway.
+	var from := Vector2(camera.global_position.x, camera.global_position.z)
+	var area: Rect2 = map_data.bounds_of(layer, entry)
+	var away := Vector2(from.distance_to(from.clamp(area.position + by, area.end + by)), camera.global_position.y).length()
+	if _is_outside(Rect2(area.position + by, area.size).grow(wide * 0.5)):
+		return
+	step = clampf(away * 0.05, STEP, 60.0)
 	if layer.begins_with("country."):
-		# A map has a lot of land, so nothing is worked out that can't be seen anyway.
-		var from := Vector2(camera.global_position.x, camera.global_position.z)
-		var area: Rect2 = map_data.bounds_of(layer, entry)
-		var away := Vector2(from.distance_to(from.clamp(area.position + by, area.end + by)), camera.global_position.y).length()
-		if _is_outside(Rect2(area.position + by, area.size)):
-			return
 		step = clampf(away * 0.15, STEP, 60.0)
 		if points.size() > 1 and wide * size.y < away * 6.0 and map_data.shape_of(layer, entry) == "line":
 			_line(on, points, colour, false, step)
@@ -522,8 +547,12 @@ func _draw_all() -> void:
 	ids.reverse()
 	for id in ids:
 		_signs[id] = signs[id]
-	if draw_over.is_valid():
-		draw_over.call(self)
+
+
+func _draw_over() -> void:
+	in_hand = []
+	if camera != null and draw_over.is_valid():
+		draw_over.call(_over)
 
 
 # Seen flat, much lies in one line. A name that would run into another stays away, and comes when its thing is chosen or when
@@ -594,12 +623,63 @@ func _draw_box(on: CanvasItem, box: AABB, colour: Color) -> void:
 		if camera.is_position_behind(at):
 			return
 		out.append(_at_screen(at))
-	if not Rect2(Vector2.ZERO, size).grow(2000.0).has_point(out[0]):
+	var room := Rect2(out[0], Vector2.ZERO)
+	for at in out:
+		room = room.expand(at)
+	if not Rect2(Vector2.ZERO, size).grow(20.0).intersects(room.abs().grow(1.0)) or not Rect2(Vector2.ZERO, size).grow(2000.0).encloses(room):
 		return
+	var walls := PackedVector2Array()
+	var ground := PackedVector2Array()
 	for i in 4:
-		_stroke(on, PackedVector2Array([out[i], out[i + 4]]), Color(colour, colour.a * 0.7))
-		_stroke(on, PackedVector2Array([out[i + 4], out[(i + 1) % 4 + 4]]), Color(colour, colour.a * 0.7))
-	_stroke(on, PackedVector2Array([out[0], out[1], out[2], out[3], out[0]]), colour)
+		walls.append_array([out[i], out[i + 4], out[i + 4], out[(i + 1) % 4 + 4]])
+		ground.append_array([out[i], out[(i + 1) % 4]])
+	on.draw_multiline(walls, Color(symbols.INK, colour.a * 0.35), 4.0, true)
+	on.draw_multiline(ground, Color(symbols.INK, colour.a * 0.5), 4.0, true)
+	on.draw_multiline(walls, Color(colour, colour.a * 0.7), 2.0, true)
+	on.draw_multiline(ground, colour, 2.0, true)
+
+
+# A see-through house: walls and a pitched roof along its longer side, or a flat one. Only the sides that can be seen.
+func _draw_body(on: CanvasItem, box: AABB, pitched: bool, colour: Color) -> void:
+	if not box.has_volume():
+		return
+	var low := box.position
+	var top := box.end
+	var eaves := lerpf(low.y, top.y, 0.6) if pitched else top.y
+	var a := [Vector3(low.x, low.y, low.z), Vector3(top.x, low.y, low.z), Vector3(top.x, low.y, top.z), Vector3(low.x, low.y, top.z)]
+	var b := a.map(func(p: Vector3) -> Vector3: return Vector3(p.x, eaves, p.z))
+	var faces := []
+	if pitched:
+		var along := 0 if box.size.x >= box.size.z else 1          # which wall the roof slopes down to first
+		var ridge := []
+		for i in [along + 3, along + 1]:                             # over the middle of the two gables
+			var m: Vector3 = (b[i % 4] + b[(i + 1) % 4]) * 0.5
+			ridge.append(Vector3(m.x, top.y, m.z))
+		faces.append([b[along], b[along + 1], ridge[1], ridge[0]])
+		faces.append([b[along + 2], b[(along + 3) % 4], ridge[0], ridge[1]])
+		faces.append([a[along + 1], a[along + 2], b[along + 2], ridge[1], b[along + 1]])
+		faces.append([a[(along + 3) % 4], a[along], b[along], ridge[0], b[(along + 3) % 4]])
+		faces.append([a[along], a[along + 1], b[along + 1], b[along]])
+		faces.append([a[along + 2], a[(along + 3) % 4], b[(along + 3) % 4], b[along + 2]])
+	else:
+		faces.append(b)
+		for i in 4:
+			faces.append([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]])
+	var eye := camera.global_position
+	var middle := box.get_center()
+	for face in faces:
+		if face.any(camera.is_position_behind):
+			continue
+		var flat := Plane(face[0], face[1], face[2])
+		if flat.is_point_over(middle):
+			flat = -flat
+		if not flat.is_point_over(eye):
+			continue
+		var line := PackedVector2Array(face.map(_at_screen))
+		if Rect2(Vector2.ZERO, size).grow(2000.0).has_point(line[0]) and not Geometry2D.triangulate_polygon(line).is_empty():
+			on.draw_colored_polygon(line, Color(colour.darkened(0.4 - 0.4 * flat.normal.dot(Vector3(0.35, 0.85, 0.4).normalized())), 0.5))
+			line.append(line[0])
+			_stroke(on, line, Color(colour, 0.9))
 
 
 func _facing(on: CanvasItem, p: Vector2, facing: float, colour: Color, long := 10.0) -> void:

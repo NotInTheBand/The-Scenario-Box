@@ -136,6 +136,15 @@ func key(code: Key, ctrl := false, shift := false) -> void:
 		await _wait(0.02)
 
 
+func press_key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+	await _wait(0.05)
+
+
 ## `p` in window coordinates (1600 by 900).
 func move_to(p: Vector2, held := 0, shift := false, alt := false) -> void:
 	var event := InputEventMouseMotion.new()

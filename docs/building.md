@@ -49,7 +49,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would take no notice.
-6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other.
+6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other. Shift and a right click on the first place closes the way, and they go round and round (also a check under "First order").
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
@@ -59,7 +59,7 @@ Under **The story**, **Player roles** adds a second player and says what each on
 
 **One name for several groups:** choose them on the map, then **Give them one name**. Triggers can then ask about "the trucks" as one. All such names are listed on the right under **Groups** while nothing is chosen.
 
-An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one.
+An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one: choose it, right click on the vehicle, **Start in**. What few groups need, such as who else may command it, is behind **More about it** on the right.
 
 **Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
 
@@ -67,15 +67,40 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 ## 4. What it is about
 
-1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays.
+1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays. A group of the players can be kept alive, or has to be brought to an area.
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
-3. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
+4. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 
 The quick way: choose a group, a person or an area on the map, or a goal, a talk or a switch in its list. Press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
 
-**Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
+**Changing a finished mission:** deleting something that triggers name offers to take out the steps, goals and triggers that make no sense without it, too, in one step back. **Nodes** without a trigger open shows how all of them lead to each other, from left to right. A trigger shows below each talk what is said in it.
+
+**A right click on empty ground** places things right there: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there.
+
+**Talks and answers beside the trigger:** in a list of talks, goals, switches or endings, whatever is typed and isn't there yet can be made with Enter. For a talk it is what is said, by somebody the trigger is about. With the step chosen, its lines, a question and the answers are written on the right, and **Then…** beside an answer begins the trigger for it. **Add a step** offers first what has to do with this trigger's groups.
+
+**Two people against each other:** choosing "A player" for the other side gives it a role and the groups that nobody else leads, and keeps the goals for the first side. "The same goal for East" in a goal makes the second one.
+
+**A campaign:** "Campaign" under "Before and after" makes the next mission in the same folder, with the same sides, players and unit types, on this map or another. The page shows all missions, where each ending leads, what is remembered and who stays dead. It is a file of its own, so changes there are written at once and have their own undo. Its first mission has to be saved, which the button does. People who stay dead belong to all missions: changing one anywhere changes them everywhere. To try a whole campaign, play its first mission: after an ending that leads on, the editor offers the next mission and plays it with what was remembered and who has died. The dry run offers the same. Under a later mission, “Try it as if” sets both by hand. It is kept only while the editor is open.
+
+**Waves:** T on a group finds the ready-made triggers by name, too. "Waves" says what happens once all are beaten. Opened again with another group, it adds a wave after the last one.
+
+**Towns are places:** wherever a place is asked for, also for a goal, the map's named towns are in the list. Choosing one makes its area.
+
+**When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
+
+**Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
+
+**A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
+
+**A convoy:** G on an enemy group that has a way offers "Players have to destroy it before it gets to" its last place: the goal, and the trigger that fails it. The first arrow of a briefing leads from the players' start to their first goal, here to the first place on the convoy's way.
+
+**A raid:** G on an area offers "Players have to blow it up" and opens the ready-made "Blow something up": a button while somebody is there, a countdown, an explosion, and the goal is reached. G on an enemy group makes the extra goal of not being noticed by them, G on a group of the players that of losing nobody. Each comes with the trigger that fails it, and counts as done at the end otherwise (`unless_failed` in the format).
+
+**Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, somebody to free, something to blow up, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 
 The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".
 
@@ -99,9 +124,13 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 ## 7. Check
 
-The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
+The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
+
+**Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then it says whether and how the mission ends, and which triggers never ran. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
+
+**Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 
 **Still open:** a dry run knows no ground, no fire and no time that a way really takes. It shows whether the story holds together, not whether the fight is fair.
 
@@ -109,7 +138,7 @@ The list of problems at the lower right follows every change. A click leads to t
 
 1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead, and a button leads on: to the next step of a new mission, or to the first mistake. It works from the dry run and from the walk view, too.
 2. In the battle, a bar at the top has **Start again** and **Back to the editor**. The closing screen offers the same two. Leaving through the game's own menu leads back, too.
-3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran.
+3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran. **What happened** above all triggers tells when each one ran, when goals opened and closed, and what couldn't be done, such as an order to a group that wasn't on the field. Each line leads to its trigger, and the list of triggers says it beside each one.
 4. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
 
 A try doesn't count as progress on the Scenarios page.

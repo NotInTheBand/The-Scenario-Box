@@ -67,6 +67,10 @@ var hills: RefCounted
 var zoom := 0.6
 var centre := Vector2.ZERO
 
+## The ground lies somewhere else on this control now: by how much, in pixels.
+var slipped: Callable
+var _lay := Rect2()              # where this control was on the screen
+var _window := Vector2.ZERO
 var _land: Control
 var _high: Control              # the hills, over the land and under everything that stands on it
 var _fans: Control              # what is yellow, drawn in a picture of its own: see-through as a whole, not one over the other
@@ -102,7 +106,22 @@ func _ready() -> void:
 	_over = _layer(func() -> void:
 		if draw_over.is_valid():
 			draw_over.call(_over))
+	resized.connect(_keep_ground)
 	resized.connect(refresh)
+
+
+# When a panel beside the map grows or goes, the ground stays where it is on the screen. Otherwise it would slip away under a
+# hand that has just pressed on something, and the thing would be pulled along.
+func _keep_ground() -> void:
+	var window := get_viewport_rect().size
+	var now := get_global_rect()
+	if window == _window and _lay.has_area() and now.has_area():
+		var far := get_global_transform().get_scale().x
+		centre += (now.get_center() - _lay.get_center()) / (zoom * far)
+		if slipped.is_valid():
+			slipped.call((_lay.position - now.position) / far)
+	_window = window
+	_lay = now
 
 
 func _layer(how: Callable) -> Control:

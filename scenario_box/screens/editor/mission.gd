@@ -9,11 +9,11 @@ extends RefCounted
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "difficulty": [], "endings": ["endings"],
+	"briefing": [], "difficulty": [], "endings": ["endings"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty"]
-const ALONE := ["briefing", "difficulty"]      # sheets for one thing, without a list of entries
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty", "campaign"]
+const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
@@ -28,6 +28,8 @@ var map_data: RefCounted
 var words_of: Callable
 ## People that the whole pack shares. They can be used here, but not changed.
 var shared := {}
+## What the campaign remembers from one mission to the next. It can be asked and set here like the mission's own values.
+var remembered := {}
 ## Unit types that the mission or its pack has made, as the reader worked them out.
 var own_units := {}
 
@@ -66,6 +68,12 @@ func entry(id: String) -> Variant:
 	return found if found is Dictionary else null
 
 
+## A switch, number or word of the mission or of its campaign, or null.
+func value_of(name: String) -> Variant:
+	var own: Variant = entry("values." + name)
+	return own if own != null or not remembered.get(name) is Dictionary else remembered[name]
+
+
 func ids(row: String) -> Array:
 	var out := []
 	for part in PARTS.get(row, []):
@@ -81,10 +89,27 @@ func title(id: String) -> String:
 	var e: Variant = entry(id)
 	if e == null:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
+	if e == null and part_of(id) == "values":
+		e = remembered.get(name_of(id))
 	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
+	if id.begins_with("values.answer_"):
+		var asked := _question_of(name_of(id))
+		if asked != "":
+			return say("ask.answer_to", {"question": look.plain(read(asked), 44)})
 	return readable(name_of(id))
+
+
+# The question whose answers this word remembers, or "".
+func _question_of(value: String) -> String:
+	for t: Variant in all_of("talks").values():
+		var ask: Variant = t.get("then_ask") if t is Dictionary else null
+		if ask is Dictionary and ask.get("text") is String and ask.get("choices") is Array:
+			for c in ask.choices.slice(0, 12):
+				if c is Dictionary and c.get("set") is Dictionary and c.set.has(value):
+					return ask.text
+	return ""
 
 
 func readable(name: String) -> String:
@@ -158,6 +183,51 @@ func leader(e: Dictionary) -> String:
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
 
 
+## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in
+## words what else has changed, "" for nothing.
+func lead_side(side: String, by: String) -> String:
+	var told := []
+	var was: Array = led_by_players()
+	_as_one(say("mission.led_by"), func() -> void:
+		edits.set_part(["sides", side, "led_by"], by)
+		var now: Array = led_by_players()
+		if side in now and not side in was:
+			var seat := first_seat(side)
+			if seat == "":
+				seat = name_of(add("seats", {"name": say("new.seat_name"), "side": side}, title("sides." + side)))
+			if seat == "":
+				return
+			# Those that triggers order stay with the triggers.
+			var free: Array = ids("groups").filter(func(id: String) -> bool:
+				var e: Dictionary = entry(id)
+				return side_of(id) == side and not e.has("owner") and not e.has("seat") and not e.has("order") and not used_by(id).any(func(one: Dictionary) -> bool: return part_of(one.id) in ["events", "own_steps"]))
+			for id in free:
+				change(id, {"seat": seat})
+			told.append(say("mission.now_players", {"side": title("sides." + side), "role": title("seats." + seat), "count": free.size()}))
+			if was.size() == 1:
+				var some: Array = ids("goals").filter(func(id: String) -> bool: return not entry(id).has("side"))
+				for id in some:
+					change(id, {"side": was[0]})
+				if not some.is_empty():
+					told.append(say("mission.goals_of", {"side": title("sides." + str(was[0]))}))
+		elif side in was and not side in now:
+			for id in ids("groups"):
+				if side_of(id) == side:
+					change(id, {"seat": null, "owner": null if same_text(entry(id).get("owner"), "player") else entry(id).get("owner")})
+			var lost: Array = ids("goals").filter(func(id: String) -> bool: return same_text(entry(id).get("side"), side))
+			for id in lost + ids("seats").filter(func(id: String) -> bool: return same_text(entry(id).get("side"), side)):
+				edits.set_part([part_of(id), name_of(id)], null)
+			if now.size() == 1:
+				for id in ids("goals"):
+					change(id, {"side": null})
+			told.append(say("mission.no_players", {"side": title("sides." + side), "count": lost.size()})))
+	return " ".join(told)
+
+
+static func same_text(a: Variant, b: String) -> bool:
+	return a is String and a == b
+
+
 ## The first player who can lead groups of this side, or "" if none can.
 func first_seat(side: String) -> String:
 	for n in all_of("seats"):
@@ -165,6 +235,13 @@ func first_seat(side: String) -> String:
 		if seat is Dictionary and seat.get("side") is String and seat.side == side:
 			return n
 	return ""
+
+
+## Somebody new who speaks from far away, for a mission without anybody. null if that can't be.
+func far_away(side: String) -> Variant:
+	var led: Array = led_by_players()
+	var made: String = add("people", {"name": say("talk.far_away"), "side": led[0] if not led.is_empty() else side}, say("talk.far_away"))
+	return name_of(made) if made != "" else null
 
 
 ## The group that a person is in, or "".
@@ -356,6 +433,9 @@ func options(kind: String) -> Array:
 		"talk": add.call("talks", " ")
 		"value":
 			add.call("values")
+			for n in remembered:
+				if not all_of("values").has(n):
+					out.append([str(n), title("values." + str(n)), say("campaign.remembered")])
 			if words.has("difficulty"):
 				out.append(["difficulty", say("mission.difficulty"), " "])
 		"event": add.call("events")
@@ -400,6 +480,17 @@ func add(part: String, new_entry: Dictionary, called: String) -> String:
 	return "%s.%s" % [part, name]
 
 
+## Somebody whom the pack shares stands in this mission from now on, so that they can be changed.
+func own_person(name: String) -> bool:
+	if not shared.get(name) is Dictionary or all_of("people").has(name):
+		return false
+	_as_one(say("do.change_one", {"what": title("people." + name)}), func() -> void:
+		if not edits.scenario.get("people") is Dictionary:
+			edits.set_part(["people"], {})
+		edits.set_part(["people", name], shared[name].duplicate(true)))
+	return entry("people." + name) != null
+
+
 # Several changes as one step. Inside a step that somebody else began, they become a part of that one.
 func _as_one(text: String, how: Callable) -> void:
 	var inside: bool = not edits._open.is_empty()
@@ -410,10 +501,25 @@ func _as_one(text: String, how: Callable) -> void:
 		edits.finish()
 
 
+## All names that something new of this part can't have, as keys.
+func taken(part: String) -> Dictionary:
+	var used := all_of(part).duplicate()
+	if part == "endings":
+		used.merge({"won": true, "lost": true})
+	# A group, a side and a seat may not share a name.
+	if part in ONE_NAME:
+		used["everyone"] = true
+		for other in ONE_NAME:
+			used.merge(all_of(other))
+	elif part == "unit_types":
+		used.merge(all_units())
+	return used
+
+
 ## "Bridge is taken!" becomes bridge_is_taken.
 static func as_name(called: String, usual: String) -> String:
 	var base := ""
-	for c in called.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").left(40):
+	for c in called.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace("'", "").replace("’", "").left(40):
 		base += c if c in "abcdefghijklmnopqrstuvwxyz0123456789" else "_"
 	while base.contains("__"):
 		base = base.replace("__", "_")
@@ -442,16 +548,7 @@ func call_it(id: String, text: String) -> String:
 
 func free_name(part: String, called: String) -> String:
 	var base := as_name(called, ONES.get(part, part.trim_suffix("s")))
-	# A group, a side and a seat may not share a name.
-	var used := all_of(part).duplicate()
-	if part == "endings":
-		used.merge({"won": true, "lost": true})
-	if part in ONE_NAME:
-		used["everyone"] = true
-		for other in ONE_NAME:
-			used.merge(all_of(other))
-	elif part == "unit_types":
-		used.merge(all_units())
+	var used := taken(part)
 	var name := base
 	var i := 2
 	while used.has(name):
@@ -505,6 +602,49 @@ func remove(some: Array) -> void:
 			if entry(id) != null:
 				edits.set_part([part_of(id), name_of(id)], null)
 				set_nodes(id, null))
+
+
+## Triggers in a folder, or in none with "".
+func put_in_folder(some: Array, folder: String) -> void:
+	_as_one(say("do.change"), func() -> void:
+		for id in some:
+			if folder.strip_edges() != str(entry(id).get("folder", "")):
+				change(id, {"folder": folder.strip_edges() if folder.strip_edges() != "" else null}))
+
+
+## Triggers to another place in the list: into this folder, before this one or, with "", behind the others there.
+func move_triggers(some: Array, to: String, before: String) -> void:
+	var all: Array = ids("triggers")
+	some = all.filter(func(id: String) -> bool: return id in some)
+	if before in some:
+		var rest: Array = all.slice(all.find(before)).filter(func(id: String) -> bool: return not id in some and folder(id) == to)
+		before = rest[0] if not rest.is_empty() else ""
+	_as_one(say("do.move_triggers"), func() -> void:
+		for id in some:
+			if folder(id) != to:
+				change(id, {"folder": to if to != "" else null})
+		var order: Array = all.filter(func(id: String) -> bool: return not id in some)
+		var at := order.find(before)
+		if at < 0:
+			at = order.size()
+			for i in order.size():
+				if folder(order[i]) == to:
+					at = i + 1
+		order = order.slice(0, at) + some + order.slice(at)
+		edits.sort_part("events", order.filter(func(id: String) -> bool: return part_of(id) == "events").map(name_of))
+		edits.sort_part("own_steps", order.filter(func(id: String) -> bool: return part_of(id) == "own_steps").map(name_of)))
+
+
+## A goal one place up (-1) or down (1). Players see them in this order.
+func move_goal(id: String, way: int) -> void:
+	var order: Array = ids("goals")
+	var at: int = order.find(id)
+	var to: int = at + way
+	if at < 0 or to < 0 or to >= order.size():
+		return
+	order[at] = order[to]
+	order[to] = id
+	_as_one(say("do.move_one"), func() -> void: edits.sort_part("goals", order.map(name_of)))
 
 
 func duplicate_entry(id: String) -> String:

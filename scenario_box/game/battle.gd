@@ -391,9 +391,10 @@ func _set_up(run: int) -> void:
 	var short := []
 	var engine_script = load_part.call("story/engine.gd")
 	var chosen: Dictionary = engine_script.chosen_in(_s, _picked())
-	for n in _in_order():
-		if _s.groups[n].get("waits", false) != true and not engine_script.is_left_out(_s.groups[n], chosen):
-			if not _place(n):
+	var from := _from()
+	for n in _in_order() if from.is_empty() else _in_order_then(from):
+		if from.groups.has(n) if not from.is_empty() else (_s.groups[n].get("waits", false) != true and not engine_script.is_left_out(_s.groups[n], chosen)):
+			if not (_place(n) if from.is_empty() else _place_as_then(n, from)):
 				short.append(n)
 			await get_tree().process_frame
 			if run != _run:
@@ -411,11 +412,75 @@ func _set_up(run: int) -> void:
 	_seats = []
 	if not short.is_empty():
 		log_line.emit("Not everyone found room: " + ", ".join(short))
+	if not from.is_empty():
+		await _begin_in_the_middle(from)
+		return
 	# The game hears a key before our screens do, and asks for some in every frame. Its camera would move behind the briefing.
 	if not _start.has("others"):
 		_keys.begin_hands(field)
 	is_ = Is.READY
 	told.emit({"m": "ready"})
+
+
+# --- From a later moment -----------------------------------------------------------------------
+
+# The moment out of a dry run at which the maker wants to begin, or {}. Only a try from the editor has one.
+func _from() -> Dictionary:
+	return _start.from if _start.get("test") == true and _start.get("from") is Dictionary else {}
+
+
+# Vehicles first, then whoever sat in them.
+func _in_order_then(from: Dictionary) -> Array:
+	var all: Array = from.groups.keys()
+	return all.filter(func(n): return from.groups[n]["in"] == "") + all.filter(func(n): return from.groups[n]["in"] != "")
+
+
+# Where the dry run had them, with as many as it had left. Who fell there isn't among them.
+func _place_as_then(n: String, from: Dictionary) -> bool:
+	var then: Dictionary = from.groups[n]
+	var all: bool = _place(n, Vector3(then.at[0], 0.0, then.at[1]), then["in"])
+	var g: Dictionary = _groups[n]
+	var gone: Array = g.vehicles.slice(0, maxi(0, int(then.vehicles_at_start) - int(then.vehicles)))
+	var dead: Array = _s.groups[n].get("people", []).filter(func(p): return p in from.dead and is_instance_valid(_people.get(p)))
+	for p in dead:
+		gone.append(_people[p])
+		_people[p] = null
+	# The dry run counts two men with each vehicle.
+	var fell: int = int(then.men_at_start) - int(then.men) - 2 * (int(then.vehicles_at_start) - int(then.vehicles)) - dead.size()
+	for i in range(g.men.size() - 1, -1, -1):
+		if fell > 0 and not g.men[i] in gone and not g.men[i] in _people.values():
+			gone.append(g.men[i])
+			fell -= 1
+	if not gone.is_empty():
+		field.remove(gone)
+		g.men = g.men.filter(func(u): return not u in gone)
+		g.vehicles = g.vehicles.filter(func(u): return not u in gone)
+	return all
+
+
+# No briefing: the story goes on where the dry run was, and orders under way are given once more.
+func _begin_in_the_middle(from: Dictionary) -> void:
+	if not field.begin():
+		await _give_up("The battle couldn't be started.")
+		return
+	_begun = true
+	_clock = from.clock
+	field.set_clock(_clock)
+	_engine.load_state(from.engine)
+	for n in from.groups:
+		var was: Dictionary = from.engine.groups[n]
+		if was.owner != "" and not _units(n).is_empty():
+			var message := {"m": "owner", "group": n, "who": was.owner, "seat": was.get("seat", _groups[n].seat), "lent": was.get("lent", false)}
+			if was.get("aim", "") is Array or was.get("aim", "") != "":
+				message["at" if was.aim is Array else "place"] = was.aim
+			_carry_out(message)
+	for p in from.protected:
+		people.protect(p, from.protected[p])
+	is_ = Is.RUNNING
+	told.emit({"m": "continued", "clock": _clock, "said": [], "above": {}})
+	for message in _engine.picture():
+		_pass_on(message)
+	ticked.emit(_clock)
 
 
 func _forget_all() -> void:
@@ -518,7 +583,7 @@ func _units(n: String) -> Array:
 
 
 # False if somebody found no room.
-func _place(n: String, there := Vector3.INF) -> bool:
+func _place(n: String, there := Vector3.INF, vehicle := "") -> bool:
 	var g: Dictionary = _groups[n]
 	if brought.has(n):
 		var by_hand: Callable = brought[n]
@@ -530,13 +595,15 @@ func _place(n: String, there := Vector3.INF) -> bool:
 		return not _units(n).is_empty()
 	var start = _s.groups[n].get("at", _s.groups[n].get("rides", ""))
 	var at := Vector3(start[0], 0.0, start[1]) if start is Array else _spot(start, true)
-	var rides: bool = _s.groups[n].has("rides") and there == Vector3.INF
+	if there == Vector3.INF:
+		vehicle = _s.groups[n].get("rides", "")
+	var rides := vehicle != ""
 	if there != Vector3.INF:
 		at = there
 	elif rides and not _s.groups[n].has("at"):
-		if field.able(_units(_s.groups[n].rides)).is_empty():
+		if field.able(_units(vehicle)).is_empty():
 			return false            # nothing is there to sit in
-		at = field.middle(_units(_s.groups[n].rides))
+		at = field.middle(_units(vehicle))
 	var wanted := 0
 	var i := 0
 	var with_class: Array = _reader.own_men(_s.groups[n], _s.get("people", {}))
@@ -588,7 +655,7 @@ func _place(n: String, there := Vector3.INF) -> bool:
 	g.men_at_start = _men(n)
 	g.vehicles_at_start = g.vehicles.size()
 	if rides:
-		field.board(g.men, _groups[_s.groups[n].rides].vehicles, true)
+		field.board(g.men, _groups[vehicle].vehicles, true)
 	return _units(n).size() >= wanted
 
 
@@ -2285,6 +2352,7 @@ func _let_go_of_engine() -> void:
 	_keys.end()
 	if _engine != null:
 		report = _engine.report()
+		report["log"] = _engine.what_happened()
 		_engine.let_go()
 	_engine = null
 

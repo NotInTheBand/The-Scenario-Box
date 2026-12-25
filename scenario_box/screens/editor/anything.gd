@@ -64,6 +64,32 @@ func _to_do() -> Array:
 		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
 			_go("triggers", "mission")
 			window.ready_made.open(name), say("any.also.ready") + " " + say("ready.%s.about" % name))
+	if window.same_for.can(desk.chosen):
+		add.call(say("same_for.open"), "", window.same_for.open, say("any.also.duplicate"))
+	# What the tools for houses can do has no tile of its own, only a switch above the map.
+	for way in ["street", "area"]:
+		add.call(say("any.houses_" + way), "", func() -> void:
+			_go("buildings", "map")
+			desk.many.way = way
+			desk.take_tool("buildings", desk.kinds("buildings")[0]), say("any.also.houses"))
+	for to in ["damage", "gone"]:
+		add.call(say("any.house_" + to), "", func() -> void:
+			_go("buildings", "map")
+			desk.to_house = to
+			desk.take_tool("changes", desk.kinds("changes")[0] if not desk.kinds("changes").is_empty() else ""), say("any.also.houses"))
+	if window.last_try.is_there():
+		add.call(say("last.open"), "", window.last_try.open, say("any.also.last"))
+	if window.mode == "walking":
+		add.call(say("foot.on_foot"), "B", func() -> void: window.stand(not window._on_foot.button_pressed, true), "3d")
+		add.call(say("foot.like_game"), "Home", func() -> void: window._like_game.button_pressed = not window._like_game.button_pressed, "3d")
+		add.call(say("foot.above"), "Tab", window.look_flat.bind(not window.flat), say("any.also.look"))
+	if not window.is_in_3d():
+		add.call(say("foot.sight"), "L", func() -> void: window._sight.button_pressed = not window._sight.button_pressed, say("any.also.sight"))
+		for i in window.ground.LOOKS.size():
+			var to: String = window.ground.LOOKS[i]
+			add.call(say("any.look", {"what": say("foot.look_" + to)}), "", func() -> void:
+				window._look_choice.select(i)
+				window._choose_look(to), say("any.also.look"))
 	add.call(say("top.play"), "F5", window.play_it, say("any.also.play"))
 	add.call(say("top.dry"), "F6", window.dry_run, say("any.also.dry"))
 	add.call(say("top.walk") if window.mode == "map" else say("top.back"), "", window._walk_or_back, "3d")

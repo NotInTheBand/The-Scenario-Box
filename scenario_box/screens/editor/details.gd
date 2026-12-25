@@ -84,7 +84,7 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.fords", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
+	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
 		if desk.is_drawn(which) and not (which in desk.map_data.ONLY_DRAWN and desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))

@@ -171,7 +171,7 @@ static func _is_sound(entry: Variant, part: String) -> bool:
 				if not (_is_number(value) or value is bool):
 					return false
 	match part:
-		"roads", "rivers", "streets", "hills":
+		"roads", "rivers", "streets", "hills", "lakes":
 			return entry.has("points")
 		"woods", "plateaus":
 			return entry.has("outline")

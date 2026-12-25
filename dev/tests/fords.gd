@@ -1,5 +1,5 @@
 extends SceneTree
-## Tests where the fords of a map lie (scenario_box/format/fords.gd) and what the checks say about them:
+## Tests where the fords and marshes of a map lie (scenario_box/format/fords.gd) and what the checks say about them and about lakes:
 ##   godot --headless --no-header --path . --script dev/tests/fords.gd
 
 const HOME := "res://scenario_box/"
@@ -11,7 +11,7 @@ var river := {"points": PackedVector2Array([Vector2(-300, 0), Vector2(0, 0), Vec
 
 func _init() -> void:
 	quit(2)
-	for name in ["_on_a_river", "_share", "_bends", "_nonsense", "_checks"]:
+	for name in ["_on_a_river", "_share", "_bends", "_nonsense", "_checks", "_lakes"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
@@ -73,3 +73,34 @@ func _checks() -> void:
 	_ok("and one under a bridge", tell.call({"a": {"at": [-200, 0], "width": 30}}).begins_with("warning: A bridge stands"))
 	_ok("two in one place are too many", tell.call({"a": {"at": [0, 0], "width": 30}, "b": {"at": [5, 0], "width": 30}}).begins_with("note: This ford and"))
 	_ok("one that is too long is a mistake", tell.call({"a": {"at": [0, 0], "width": 500}}).contains("error"))
+
+
+func _lakes() -> void:
+	var marsh: Dictionary = fords.marsh("m", PackedVector2Array([Vector2(-50, 0), Vector2(50, 0)]), 40.0)
+	_ok("a marsh is one all over, with its banks", fords.share(marsh, Vector2.ZERO) == 1.0 and fords.share(marsh, Vector2(0, 54)) == 1.0 and fords.share(marsh, Vector2(88, 0)) == 1.0)
+	_ok("and ends beside them", fords.share(marsh, Vector2(0, 62)) == 0.0 and fords.share(marsh, Vector2(120, 0)) == 0.0)
+	_ok("one point is a round one", fords.share(fords.marsh("m", PackedVector2Array([Vector2(9, 9)]), 40.0), Vector2(9, -30)) == 1.0)
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(load(HOME + "format/reader.gd").read_words(HOME + "format/words.json"))
+	data.relief = load(HOME + "format/relief.gd")
+	data.fords = fords
+	var one := {"kind": "lake", "points": [[0, 0]], "width": 100}
+	_ok("its rim is a circle", data.rim("country.lakes", one).size() == 1 and data.rim("country.lakes", one)[0][7].length() > 49.0)
+	_ok("or goes around a line", data.rim("country.lakes", {"kind": "lake", "points": [[0, 0], [100, 0]], "width": 100}, 10.0).size() == 1)
+	_ok("nothing has none", data.rim("country.lakes", {"points": "x"}).is_empty())
+	var check = load(HOME + "format/map_check.gd").new()
+	check.setup(data)
+	var survey := {"code": "W1-A", "half": 560.0, "streets": [], "country": {"roads": {"r": {"points": [[-300, 0], [300, 0]]}},
+		"towns": {"t": {"at": [0, 300], "radius": 64, "kind": "town"}}, "starts": {"s": {"at": [-400, 300]}, "s2": {"at": [400, -400]}}}}
+	var tell := func(made: Dictionary, more := {}) -> String:
+		var found: Array = check.check({"map": {"code": "W1-A", "country": {"lakes": made}}.merged(more), "groups": {"g": {"at": [200, 200]}}}, survey)
+		return " ".join(found.map(func(f): return "%s %s: %s" % [f.level, f.get("id", ""), f.text]))
+	_ok("a lake in the open is fine", tell.call({"a": {"kind": "lake", "points": [[-100, -200]], "width": 100}}) == "")
+	_ok("one on a road is a warning", "A road runs into this lake" in tell.call({"a": {"kind": "lake", "points": [[0, -40]], "width": 100}}))
+	_ok("and one beside a town", "too close to the town" in tell.call({"a": {"kind": "marsh", "points": [[80, 250]], "width": 40}}))
+	_ok("in a starting place it is a mistake", tell.call({"a": {"kind": "lake", "points": [[-400, 300]], "width": 100}}).contains("error country.lakes.a"))
+	_ok("a group can't stand in a lake", "stands in the lake" in tell.call({"a": {"kind": "lake", "points": [[200, 200]], "width": 100}}))
+	_ok("but in a marsh", not "stands in" in tell.call({"a": {"kind": "marsh", "points": [[200, 200]], "width": 100}}))
+	_ok("a trench can't be dug in one", "in the water" in tell.call({"a": {"kind": "marsh", "points": [[200, -200]], "width": 100}}, {"works": {"w": {"kind": "trench", "points": [[190, -200], [210, -200]]}}}))
+	var relief = data.relief_of({"code": "W1-A", "country": {"lakes": {"a": one}, "hills": {"h": {"kind": "hill", "points": [[0, 0]], "width": 400, "height": 20}}}})
+	_ok("a hill comes down to a lake", relief == null or relief.at(Vector2(20, 0)) == 0.0)

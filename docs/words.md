@@ -1804,6 +1804,8 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 | `country.hills` | `hill` | Hill | `points`, `width` (30 to 600), `height` (1 to 30), `top`? (0 to 80) |
 | `country.hills` | `hollow` | Hollow | `points`, `width` (20 to 400), `height` (1 to 30), `top`? (0 to 80) |
+| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300) |
+| `country.lakes` | `marsh` | Marsh | `points`, `width` (30 to 300) |
 | `country.fords` |  | Ford | `at`, `width` (10 to 120) |
 
 ## Gods Eye View
@@ -1902,6 +1904,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | woods | 500 |
 | plateaus | 24 |
 | hills | 60 |
+| lakes | 24 |
 | fords | 24 |
 | pieces | 100 |
 | step depth | 8 |

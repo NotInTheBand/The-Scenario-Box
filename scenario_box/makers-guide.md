@@ -55,7 +55,7 @@ If the mission has its groups already, they are put where they fit once you choo
 The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. The switch "Defilade's map" below the map changes to a plain drawing and back.
 
 ## Changing the map
-<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.fords, country.woods, country.plateaus, country.hills, country.starts, walk -->
+<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.lakes, country.fords, country.woods, country.plateaus, country.hills, country.starts, walk -->
 
 You don't have to change the map at all. Most good missions use it as it is.
 
@@ -63,6 +63,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
+- Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads don't go around them, so keep them off the roads.
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside roads, houses, water and trenches the ground stays flat by itself.
 - High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.

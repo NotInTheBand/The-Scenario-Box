@@ -1443,6 +1443,10 @@
         "hill": { "one": "Hill", "many": "Hills", "needs": ["width", "height"], "fields": { "width": { "least": 30, "most": 600, "step": 10, "usual": 140 }, "height": {}, "top": {} } },
         "hollow": { "one": "Hollow", "many": "Hollows", "needs": ["width", "height"], "fields": { "width": { "least": 20, "most": 400, "step": 10, "usual": 60 }, "height": { "text": "Depth", "usual": 8 }, "top": { "text": "Flat floor" } } }
       } },
+      "country.lakes": { "one": "Lake", "many": "Lakes and marshes", "shape": "line", "least": 0, "least_points": 1, "kinds": {
+        "lake": { "one": "Lake", "many": "Lakes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 100 } } },
+        "marsh": { "one": "Marsh", "many": "Marshes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 120 } } }
+      } },
       "country.fords": { "one": "Ford", "many": "Fords", "shape": "spot", "needs": ["width"], "fields": { "width": { "text": "Length", "least": 10, "most": 120, "step": 5, "usual": 25 } } }
     },
     "fields": {
@@ -1519,6 +1523,7 @@
     "woods": 500,
     "plateaus": 24,
     "hills": 60,
+    "lakes": 24,
     "fords": 24,
     "pieces": 100,
     "step_depth": 8,

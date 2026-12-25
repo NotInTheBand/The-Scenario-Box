@@ -149,6 +149,12 @@ func _lay(survey: Dictionary) -> void:
 		var wide: float = map_data.width_of("country.rivers", river)
 		s.band(line, wide + 5.0, 0.05, _look.ground.darkened(0.22))
 		s.band(line, wide, 0.12, WATER)
+	for lake in land.get("lakes", {}).values():
+		var edges := func(more: float) -> Array: return map_data.rim("country.lakes", lake, more)
+		for edge in edges.call(3.0):
+			s.area(edge, 0.05, _look.ground.darkened(0.22))
+		for edge in edges.call(0.0):
+			s.area(edge, 0.11, WATER.lerp(_look.ground, 0.55) if lake.get("kind") == "marsh" else WATER)
 	for ford in fords:
 		s.band(ford.line, ford.half * 2.0 + 14.0, 0.14, _look.road.lerp(_look.ground, 0.5))
 		s.band(ford.line, ford.half * 2.0, 0.16, WATER.lerp(_look.road, 0.45))

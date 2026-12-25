@@ -35,6 +35,7 @@ func run(part := "") -> void:
 	await _land()
 	await _hills()
 	await _fords()
+	await _lakes()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -507,6 +508,53 @@ func _land() -> void:
 
 
 # --- Left and right ------------------------------------------------------------------------------
+
+## Standing water, with the same brush as the hills.
+func _lakes() -> void:
+	await layer("country.lakes")
+	var had: Vector2 = w.view.centre
+	var free := Vector2(-300, 250)
+	for p in [Vector2(-300, 250), Vector2(300, 300), Vector2(-320, -300), Vector2(330, -320), Vector2(0, 380)]:
+		if not _something_near(p, 130.0):
+			free = p
+			break
+	await look(free.x, free.y, 1.2)
+	await t.push("Lake")
+	ok("the brush for lakes has only a width", w._side_box.visible and w._brush_pulls.has("width") and w._brush_pulls.width.visible)
+	await t.move_to(on(free.x, free.y))
+	w.hand.input(_wheel(true, false))
+	ok("Shift and the wheel make it wider", desk.brush_value("width") == 110.0)
+	w.hand.input(_wheel(false, true))
+	ok("Ctrl and the wheel do nothing here", desk.brush_value("width") == 110.0 and desk.brush_value("height") == 0.0)
+	var before: int = edits.ids("country.lakes").size()
+	await t.click(on(free.x, free.y))
+	var lake: String = edits.ids("country.lakes").back() if edits.ids("country.lakes").size() > before else ""
+	ok("one click is a round lake", lake != "" and edits.entry(lake).points.size() == 1 and edits.entry(lake).width == 110)
+	await t.push("Marsh")
+	await t.drag([on(free.x + 60, free.y + 90), on(free.x + 100, free.y + 110), on(free.x + 150, free.y + 100), on(free.x + 190, free.y + 130)])
+	var marsh: String = edits.ids("country.lakes").back()
+	ok("a pull is a long marsh", marsh != lake and edits.entry(marsh).kind == "marsh" and edits.entry(marsh).points.size() > 1)
+	await escape(2)
+	await t._wait(0.2)
+	await t.shot("16-lakes")
+	await t.click(on(free.x - 30, free.y + 10))
+	ok("a click on the water chooses the lake", desk.chosen == [lake])
+	var hold: Dictionary = w.hand._hill_handles()
+	ok("it has arrows for its width, and none for a height", hold.has("wide") and not hold.has("high"))
+	var from: Vector2 = w.view.get_global_transform() * hold.wide
+	await t._wait(0.1)
+	await t.shot("16-lake-chosen")
+	await t.drag([from, from.lerp(w.view.get_global_transform() * w.view.to_screen(free), -0.4)])
+	ok("a pull there makes it wider", edits.entry(lake).width > 130)
+	await t.key(KEY_Z, true)
+	ok("and one undo gives that back", edits.entry(lake).width == 110)
+	await t.key(KEY_DELETE)
+	desk.choose([marsh])
+	await t.key(KEY_DELETE)
+	ok("both can be deleted", edits.ids("country.lakes").size() == before)
+	await escape(2)
+	w.view.go_to(had)
+
 
 ## Raising and cutting the land with the brush, and shaping what is there.
 func _fords() -> void:

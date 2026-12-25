@@ -4,7 +4,7 @@ extends Node
 
 signal told(message: Dictionary)
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "fords", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "starts"]
 const SEASONS := {"W": "Winter", "A": "Autumn", "D": "Desert"}
 const SIZES := {1: "1.1 km", 2: "1.5 km", 3: "2.2 km"}
 const FEW := ["Few", "Some", "Many"]

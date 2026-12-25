@@ -38,7 +38,7 @@ func take_land(there: Dictionary) -> bool:
 	view.half = map_data.half_of(map, survey) if not survey.is_empty() else view.half
 	var country: Dictionary = survey.get("country", {})
 	_land = []
-	for part in ["plateaus", "hills", "woods", "towns", "rivers", "fords", "roads"]:
+	for part in ["plateaus", "hills", "woods", "towns", "lakes", "rivers", "fords", "roads"]:
 		_add_land("country." + part, country.get(part, {}))
 	for layer in EXTRA:
 		_add_land(layer, map_data.layer_in({"map": map}, layer))

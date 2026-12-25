@@ -68,6 +68,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
   "woods": { "wood_1": { "outline": [[300, -200], [380, -190], [360, -110]], "density": 70 } },
   "plateaus": { "hill": { "outline": [[-400, -300], [-280, -300], [-280, -210], [-400, -210]], "level": 1, "ramps": [{ "at": [-340, -210], "width": 14 }] } },
   "hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } },
+  "lakes": { "mere": { "kind": "lake", "points": [[-150, -120]], "width": 160 }, "bog": { "kind": "marsh", "points": [[-250, 200], [-50, 260]], "width": 140 } },
   "fords": { "ford": { "at": [120, 205], "width": 25 } },
   "starts": { "west_start": { "at": [0, 390], "side": "west" }, "east_start": { "at": [120, -600], "side": "east" } }
 }
@@ -75,6 +76,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 
 - Towns, starting places and roads should hang together. A road joins another if it ends within 30 m of it, and reaches a town if it comes within 50 m of its edge.
 - Bridges aren't drawn. One appears where a road crosses a river.
+- `lakes` are standing water: a line, or one point, and `width` metres across, with round ends. Nobody crosses a `lake`. A `marsh` is shallow: men wade through it, vehicles stay out. No map code makes any, so there is nothing to take over. They come into the land after the roads, so no road goes around one and no bridge leads over it: the checks say where a road runs into one.
 - `fords` make a river shallow for `width` metres along it, 10 to 120, so that men and vehicles go through, and lay its banks flatter there. `at` is on the river or at most 25 m beside the water. No map code makes any, so there is nothing to take over, and they work on the map's own rivers too. `format/fords.gd` works out where they are for everybody.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.

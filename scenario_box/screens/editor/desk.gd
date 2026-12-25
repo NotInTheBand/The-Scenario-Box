@@ -17,7 +17,7 @@ signal pointer_at(p: Vector2)
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
-const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.fords", "country.roads",
+const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads",
 	"craters", "changes", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 
@@ -345,6 +345,8 @@ func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 	if thing[1] == "country.hills":
 		# By its middle, so that the ground between hills stays free for a frame.
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= maxf(map_data.width_of(thing[1], thing[2]) * 0.35, room)
+	if thing[1] == "country.lakes":
+		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= map_data.width_of(thing[1], thing[2]) * 0.5
 	return map_data.is_hit(thing[1], thing[2], p, room)
 
 
@@ -452,8 +454,15 @@ func can_turn() -> bool:
 
 ## What the brush makes of one of its settings. `by` in steps, such as 1 or -1.
 func turn_brush(f: String, by: int) -> void:
-	var about: Dictionary = map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {})
+	var about: Dictionary = map_data.fields_of(tool.layer, {"kind": tool.kind}).get(f, {})
+	if about.is_empty():
+		return
 	set_brush(f, clampf(brush_value(f) + by * float(about.get("step", 1)), about.get("least", 0), about.get("most", 100)))
+
+
+## Whether the tool in hand is a brush.
+func paints() -> bool:
+	return tool.layer in map_data.BRUSHED
 
 
 func set_brush(f: String, to: float) -> void:
@@ -464,7 +473,7 @@ func set_brush(f: String, to: float) -> void:
 
 
 func brush_value(f: String) -> float:
-	return float(brush.get(tool.kind, {}).get(f, map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {}).get("usual", 0)))
+	return float(brush.get(tool.kind, {}).get(f, map_data.fields_of(tool.layer, {"kind": tool.kind}).get(f, {}).get("usual", 0)))
 
 
 # --- Layers and tools ----------------------------------------------------------------------------
@@ -580,7 +589,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	match tool_shape():
 		"line": made["points"] = points
 		"area": made["outline"] = points
-	if tool.layer == "country.hills":
+	if tool.layer in map_data.BRUSHED:
 		made.merge(brush.get(tool.kind, {}), true)
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
@@ -735,9 +744,9 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
 
 
-## Pulls the width or the height of a hill to what fits its limits.
+## Pulls the width or the height of what a brush drew to what fits its limits.
 func shape_hill(id: String, f: String, to: float) -> void:
-	var about: Dictionary = map_data.fields_of("country.hills", entry(id)).get(f, {})
+	var about: Dictionary = map_data.fields_of(layer_of(id), entry(id)).get(f, {})
 	var now := clampf(snappedf(to, float(about.get("step", 1))), about.get("least", 1), about.get("most", 100))
 	if not is_equal_approx(now, float(entry(id).get(f, 0))):
 		edits.change(id, {f: now})

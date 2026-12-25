@@ -13,7 +13,7 @@ const RIGHT := 330.0
 const GROUPS := {
 	"map": [
 		["group.upon", ["works", "buildings", "changes", "craters"]],
-		["group.land", ["country.towns", "country.roads", "country.rivers", "country.fords", "country.woods", "country.plateaus", "country.hills", "country.starts"]],
+		["group.land", ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.plateaus", "country.hills", "country.starts"]],
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
@@ -1401,7 +1401,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 		return
 	which = layer
 	var s := 1.0
-	match "box" if which == "changes" else "hill" if which == "country.hills" else desk.map_data.shape_of(which, entry):
+	match "box" if which == "changes" else "hill" if which in desk.map_data.BRUSHED else desk.map_data.shape_of(which, entry):
 		"hill":
 			entry["points"] = [[-9, 0], [9, 0]]
 			entry["width"] = 22
@@ -1446,8 +1446,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 
 
 func _fill_side() -> void:
-	if desk.tool.layer == "country.hills":
+	if desk.paints():
 		_fill_brush()
+		return
 	if desk.tool.layer in ["buildings", "changes"]:
 		_fill_side_of_houses()
 		return
@@ -1467,14 +1468,14 @@ func _fill_side() -> void:
 	_side_box.reset_size()
 
 
-# What the brush for hills is set to. The same with the wheel: Shift for the width, Ctrl for the height.
+# What the brush is set to. The same with the wheel: Shift for the width, Ctrl for the height.
 func _fill_brush() -> void:
 	_side_box.visible = true
 	parts.clear(_side_box)
 	var row: HBoxContainer = look.row(14)
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
-	var fields: Dictionary = desk.map_data.fields_of("country.hills", {"kind": desk.tool.kind})
-	for f in ["width", "height", "top"]:
+	var fields: Dictionary = desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind})
+	for f in ["width", "height", "top"].filter(func(n: String) -> bool: return fields.has(n)):
 		var about: Dictionary = fields[f]
 		var one: HBoxContainer = look.row(6)
 		one.tooltip_text = _say("brush.%s_tip" % f)
@@ -2256,12 +2257,16 @@ func _fill_hint() -> void:
 		key = "hint.ford"
 	elif desk.tool.layer == "country.hills":
 		key = "hint.hollow" if desk.tool.kind == "hollow" else "hint.hill"
+	elif desk.tool.layer == "country.lakes":
+		key = "hint.marsh" if desk.tool.kind == "marsh" else "hint.lake"
 	elif desk.plans_many():
 		key = "hint.street" if desk.many.way == "street" else "hint.houses_area"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":
 		key = "hint.hill_chosen"
+	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.lakes":
+		key = "hint.lake_chosen"
 	elif desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]:
 		key = "hint.bend"
 	elif desk.work == "mission" and not desk.chosen.is_empty():

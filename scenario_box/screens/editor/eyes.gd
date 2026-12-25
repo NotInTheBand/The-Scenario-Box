@@ -167,5 +167,5 @@ func draw_answer(sheet: Control, view: Control, to: Variant) -> void:
 		sheet.draw_dashed_line(a.lerp(b, found.far / best.distance_to(to)), b, Color(symbols.RED, 0.8), 1.4, 6.0)
 	var key := "seen"
 	if not found.clear:
-		key = "hill" if found.why.begins_with("a hill") else "wood" if found.why.begins_with("country.woods") else "high" if found.why.contains("country.plateaus") else "house"
+		key = "hill" if found.why.begins_with("a hill") else "wood" if found.why.begins_with("country.woods") else "wall" if found.why.contains("props.") else "high" if found.why.contains("country.plateaus") else "house"
 	view.write(sheet, b + Vector2(0, -22), words.call("sight." + key, {"far": roundi(best.distance_to(to))}), 13, colour)

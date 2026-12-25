@@ -18,8 +18,8 @@ var _shown := {}                 # group -> its ghosts
 var _wait := 0.0
 
 
-## Every frame.
-func show_groups(scenario: Dictionary, seconds: float) -> void:
+## Every frame. `in_hand`: groups at the pointer that nobody has put down yet.
+func show_groups(scenario: Dictionary, seconds: float, in_hand := []) -> void:
 	_wait -= seconds
 	if _wait > 0.0:
 		return
@@ -40,13 +40,19 @@ func show_groups(scenario: Dictionary, seconds: float) -> void:
 	var now := {}
 	for x in near.slice(0, MOST):
 		now[x[1]] = x[2]
+	var held := {}
+	for e in in_hand.slice(0, MOST):
+		if e.get("units") is Array and map_data.is_point(e.get("at")):
+			var n := "in the hand %d" % held.size()             # no group can have such a name
+			held[n] = e
+			now[n] = map_data.point(e.at)
 	for n in _shown.keys():
 		if not now.has(n):
 			_shown[n].queue_free()
 			_shown.erase(n)
 	var own = scenario.get("unit_types")
 	for n in now:
-		_put(n, groups[n], now[n], own if own is Dictionary else {})
+		_put(n, held[n] if held.has(n) else groups[n], now[n], own if own is Dictionary else {})
 
 
 # Most missions put their groups at a named place, not at a point. On a route they begin at its first point, as in the battle.

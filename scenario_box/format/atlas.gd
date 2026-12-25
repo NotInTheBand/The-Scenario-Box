@@ -11,7 +11,7 @@ const FAR := 5000.0
 ## How many entries a list may have. More than twice what the largest map has.
 const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 8000}
 const MOST_RELIEF := 40000               # letters
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]
 const MOST_IN_LAYER := 1000
 const MOST_POINTS := 400
 const MOST_RAMPS := 24
@@ -180,7 +180,7 @@ static func _is_sound(entry: Variant, part: String) -> bool:
 				if not (_is_number(value) or value is bool):
 					return false
 	match part:
-		"roads", "rivers", "streets":
+		"roads", "rivers", "streets", "hills":
 			return entry.has("points")
 		"woods", "plateaus":
 			return entry.has("outline")

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "Shot-up column",
+  "about": "Five vehicles that didn't get through, nose to tail on a road from west to east",
+  "props": {
+    "truck_1": {"kind": "truck", "at": [-20, -1.4], "facing": 90, "seed": 2, "burnt": true},
+    "truck_2": {"kind": "truck", "at": [-8.5, 0.8], "facing": 90, "seed": 5, "burnt": true},
+    "car_1": {"kind": "car", "at": [0.6, -1.8], "facing": 90, "seed": 3, "burnt": true},
+    "truck_3": {"kind": "truck", "at": [10, 1.2], "facing": 90, "seed": 8},
+    "car_2": {"kind": "car", "at": [18.6, 3.8], "facing": 180, "seed": 6, "burnt": true},
+    "crates": {"kind": "crates", "at": [4, 5], "seed": 3}
+  },
+  "craters": {
+    "c1": {"at": [-14, 4], "radius": 3.5},
+    "c2": {"at": [5, -6], "radius": 3}
+  }
+}

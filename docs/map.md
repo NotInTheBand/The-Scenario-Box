@@ -26,6 +26,11 @@ Format 1, before the first release: it may still change. Nothing of this has run
     "shelled_block": { "kind": "block", "at": [260, 80], "sections": 3, "facing": 90, "floors": 5, "seed": 3, "damage": 60 }
   },
   "changes": { "mill": { "at": [310, -20], "damage": 100, "was": { "kind": "house", "size": [12, 9] } } },
+  "props": {
+    "old_oak": { "kind": "tree", "at": [180, 66], "tall": 11, "seed": 4 },
+    "orchard_wall": { "kind": "stone_wall", "points": [[170, 60], [170, 100], [190, 100]], "tall": 1.1 },
+    "wreck": { "kind": "truck", "at": [150, 70], "facing": 90, "burnt": true, "seed": 2 }
+  },
   "craters": { "crater_1": { "at": [10, 60], "radius": 4 } },
   "country": null
 }
@@ -52,6 +57,22 @@ A line has `points`, a spot has `at`.
 - The editor writes both layers when somebody moves a building of the map: `gone` where it stood, and one of the maker's own where it goes.
 - A house in a `survey` with `yard: true` is a whole yard: the map's code knows a village only by its yards. The game looks for the house inside.
 
+### `props`: trees and things
+
+| Kind | How it is placed | What it does |
+| --- | --- | --- |
+| `tree` (`tall`, 3 to 14 m) | a spot | the trunk stops men and bullets; it never falls |
+| `bush`, `hedge` | a spot, a line | only to look at: nobody is hidden or stopped by it |
+| `stone_wall` (`tall`, 0.8 to 2.5 m), `fence` (`tall`, 1 to 2.2 m) | a line | cover, in pieces of up to 3 m, so that a shell takes only some of it |
+| `car`, `truck` (`facing`, `burnt`) | a spot | cover, and in the way of vehicles |
+| `bale`, `crates` | a spot | cover |
+| `clearing` | an area (`outline`) | takes away the trees, bushes and hay that the map has by itself, not the maker's own |
+
+- `seed` picks the look of trees, bushes and cars. Which trees there are depends on the season of the map.
+- Cars stand square to the map. A wall may run askew, but what stops bullets is then made of small square pieces along it.
+- A line leaves out what doesn't fit, such as where it crosses a building or a trench, and says so.
+- One wall, fence or hedge is at most 1,000 m long, all of a map together 4,000 m, and there are at most 24 clearings. In the game every few metres are something of their own, so a stranger's file could keep it busy for ever. The checker and `props.gd` both keep these limits.
+
 ### `craters`
 
 They are drawn on the ground. They aren't hollows, and give no cover.
@@ -67,6 +88,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
   "rivers": { "river": { "points": [[-760, 210], [0, 200], [760, 230]], "width": 20 } },
   "woods": { "wood_1": { "outline": [[300, -200], [380, -190], [360, -110]], "density": 70 } },
   "plateaus": { "hill": { "outline": [[-400, -300], [-280, -300], [-280, -210], [-400, -210]], "level": 1, "ramps": [{ "at": [-340, -210], "width": 14 }] } },
+  "hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } },
   "starts": { "west_start": { "at": [0, 390], "side": "west" }, "east_start": { "at": [120, -600], "side": "east" } }
 }
 ```
@@ -75,7 +97,10 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - Bridges aren't drawn. One appears where a road crosses a river.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.
-- Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide. There are no free hills: the ground is flat, or a plateau.
+- Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide.
+- `hills` have smooth sides that men and vehicles go up and down anywhere, without ramps. No map code makes any, so there is nothing to take over: `{ "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12, "top": 20 }`. One point is a round hill, 2 to 64 a ridge. `height` is 1 to 30 m, `top` how much of the width is flat on top, in percent. A `hollow` has the same fields and takes away from the hills it touches. The plain is the lowest ground there is, so a hollow alone does nothing.
+- Hills add up where they meet, no side gets steeper than 1 m up for 2 m along, and they come down to the plain by themselves beside roads, streets, houses, water, towns, starting places, works, craters, buildings and the edge of the map. `format/relief.gd` works this out, the same for the flat map, the checks, the game and the World Editor.
+- Woods grow over hills, drawn ones and those of the map. The game's own fields, hedges and villages keep off them.
 - `starts`: 2 to 6. Their order is the order of the sides.
 
 ## Reusable pieces
@@ -83,7 +108,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 A file `pieces/<name>.json` in a pack, listed in `pack.json` as `"pieces": ["strongpoint"]`, or in the player's own collection, `user://scenario_box/pieces/`.
 
 ```json
-{ "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "craters": {}, "country": {} }
+{ "format": 1, "name": "Strongpoint", "about": "A trench and a gun", "works": {}, "buildings": {}, "props": {}, "craters": {}, "country": {} }
 ```
 
 The same entries, measured from the middle of the piece. `side` is `"own"` or `"enemy"`. Placing a piece copies its things into the map, with new names and a `part_of`. A battle never sees a piece, so a broken one doesn't stop anybody from playing. The reader opens them only with `with_pieces = true`, as the editor and `box.gd` need them, and at most 100.
@@ -171,7 +196,7 @@ What the walk view and the map window say to each other is on a page of its own,
 ### While a battle is built
 
 1. Before the land is worked out: `code` and `country`.
-2. After it is built: `changes`, `buildings`, trenches and other lines, spots, `craters`, in this order.
+2. After it is built: `changes`, `buildings`, `props`, trenches and other lines, spots, `craters`, in this order.
 3. Then groups are placed.
 4. A thing that can't be built is left out and reported, and the rest goes on. A maker sees every one of these, a player one line.
 5. When it is over, everything that was switched is switched back.

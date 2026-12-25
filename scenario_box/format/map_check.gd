@@ -5,19 +5,20 @@ extends RefCounted
 ## Without a look at the map (a "survey") it checks what the file itself tells. With one, also against the roads, houses, water
 ## and cliffs that are there already. It complains only about what the maker has drawn, never about the game's own land.
 
-const PARTS := ["code", "game", "land", "works", "buildings", "changes", "craters", "country"]
+const PARTS := ["code", "game", "land", "works", "buildings", "changes", "props", "craters", "country"]
 const TAGS := ["note", "part_of", "locked"]
-const OWN_LAYERS := ["works", "buildings", "changes", "craters"]
+const OWN_LAYERS := ["works", "buildings", "changes", "props", "craters"]
 const ORDER := {"error": 0, "warning": 1, "note": 2}
 const MOST_FOUND := 300
 
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
-const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0}      # times the way from the middle to where they have to stop
+const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0, "country.hills": 3.0}      # times the way from the middle to where they have to stop
 const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
 const TO_START := 8.0
+const TO_LAST_HOUSE := 16.0         # a road that ends this close to a building leads there
 const TO_TRENCH := 3.4              # sandbags and nets catch a trench this close
 const JOINS := 30.0                 # the end of a road this close to another road joins it
 const TO_VILLAGE_STREET := 50.0     # a road this close to a town: the street of the town leads out to it
@@ -83,6 +84,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	if points > _limit("map_points"):
 		_say("error", "", "All lines and outlines together have %d points, at most %d." % [points, _limit("map_points")], "map")
 		return _sorted()
+	_amounts()
 	_land = _d.land(_map, survey)
 	_things_together()
 	_changes()
@@ -115,6 +117,46 @@ func has_room(r: Rect2) -> bool:
 		and not _land.starts.values().any(func(e): return e is Dictionary and _d.is_point(e.get("at")) and r.grow(TO_START).has_point(_d.point(e.at)))
 
 
+## After `check`: whether something small could stand here: beside houses, water, trenches and, if asked, roads.
+func is_clear(p: Vector2, wide: float, on_roads := false) -> bool:
+	var r := Rect2(p, Vector2.ZERO).grow(wide * 0.5)
+	if not has_room(Rect2(p, Vector2.ZERO)) and _laid == null or _half > 0.0 and not Rect2(-_half, -_half, _half * 2.0, _half * 2.0).grow(-8.0).encloses(r):
+		return false
+	if _strewn == null:
+		_strewn = Ground.new()
+		for n in _good.get("props", {}):
+			var line: PackedVector2Array = _d.points_of("props", _good.props[n])
+			if _good.props[n].kind != "clearing" and not line.is_empty():
+				_strewn.add_line(line if line.size() > 1 else PackedVector2Array([line[0], line[0] + Vector2(0.1, 0.0)]), minf(_d.width_of("props", _good.props[n]), 3.0), n)
+	for ground in [_houses, _roads, _water, _cliffs, _laid, _strewn]:
+		ground.spent = 0
+	if _strewn.at(r).any(func(s): return _touches(s, r)):
+		return false
+	return _houses.at(r.grow(0.5)).is_empty() and not (_water.at(r) + _cliffs.at(r) + _laid.at(r) + ([] if on_roads else _roads.at(r))).any(func(s): return _touches(s, r))
+
+
+## After `check`: whether a building stands on a strip from here to there.
+func house_between(a: Vector2, b: Vector2, half_wide: float) -> bool:
+	if _houses == null:
+		return false
+	_houses.spent = 0
+	return _houses.at(Rect2(a, Vector2.ZERO).expand(b).grow(half_wide)).any(func(h): return _touches([a, b, half_wide, ""], h[0]))
+
+
+## After `check`: how far a building has to go this way until it is far enough from every road, NAN if `most` isn't enough.
+func off_the_road(r: Rect2, way: Vector2, most: float) -> float:
+	if _roads == null:
+		return 0.0
+	_roads.spent = 0
+	var by := 0.0
+	while by <= most:
+		var there := Rect2(r.position + way * by, r.size).grow(TO_ROAD)
+		if not _roads.at(there).any(func(s): return _touches(s, there)):
+			return by
+		by += 0.2
+	return NAN
+
+
 ## After `check`: half the width of the road that runs through here, 0 if there is none.
 func road_at(p: Vector2, room: float) -> float:
 	if _roads == null:
@@ -125,6 +167,32 @@ func road_at(p: Vector2, room: float) -> float:
 		if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) <= room:
 			wide = maxf(wide, s[2])
 	return wide
+
+
+## After `check`: what would be said first about this new thing if it stood on the map, "" if nothing. For the picture under the
+## pointer, so that nobody has to place it first.
+func trouble(layer: String, e: Dictionary) -> String:
+	if _houses == null or _d.points_of(layer, e).is_empty():
+		return ""
+	for ground in [_houses, _roads, _water, _cliffs, _trenches]:
+		ground.spent = 0
+	var before := [_found, _wrong]
+	_found = []
+	_wrong = 0
+	# Without a name it is told about every other thing, also about those that would have named it themselves.
+	match layer:
+		"buildings":
+			_building("", e)
+		"works":
+			_work("", e)
+		"props":
+			_prop("props.", e)
+		"craters":
+			_crater("", e)
+	var said := _found.filter(func(f: Dictionary) -> bool: return f.level != "note")
+	_found = before[0]
+	_wrong = before[1]
+	return "" if said.is_empty() else str(said[0].text)
 
 
 ## Entries of a piece, or of anything else with the same layers: only their shape, not what lies around them.
@@ -146,6 +214,22 @@ func check_entries(holder: Dictionary, sides: Array) -> Array:
 
 
 # --- Each thing by itself
+
+# Every few metres of a wall, a fence or a hedge are a thing of their own in the game, and all clearings are gone through again after
+# each change. So what counts here is how much of them there is, not only how many. props.gd keeps the same limits.
+func _amounts() -> void:
+	var long := 0.0
+	var bare := 0
+	for e: Dictionary in _good.get("props", {}).values():
+		if e.kind == "clearing":
+			bare += 1
+		elif _d.shape_of("props", e) == "line":
+			long += _d.length_of(_d.points_of("props", e))
+	if long > _limit("props_metres"):
+		_say("error", "", "All walls, fences and hedges together are %d m long, at most %d." % [long, _limit("props_metres")], "map.props")
+	if bare > _limit("clearings"):
+		_say("error", "", "There are %d clearings, at most %d." % [bare, _limit("clearings")], "map.props")
+
 
 func _layer(layer: String) -> int:
 	_good[layer] = {}
@@ -260,7 +344,7 @@ func _house_of_map(at: Vector2) -> Array:
 
 func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool) -> int:
 	var list = e.get(place)
-	var least := 3 if closed else 2
+	var least := 3 if closed else int(_d.about(layer, e).get("least_points", 2))
 	if not list is Array:
 		_say("error", id, "It needs \"%s\", a list of positions like [[0, 0], [10, 5]]." % place)
 		return 0
@@ -282,7 +366,7 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	var shortest := float(_d.about(layer, e).get("least", 1.0))
 	if length < shortest:
 		_say("error", id, "It is only %.1f m long, and needs %d." % [length, ceili(shortest)])
-	elif layer == "works" and length > _limit("line_metres"):
+	elif layer in ["works", "props"] and length > _limit("line_metres"):
 		_say("error", id, "It is %d m long, at most %d." % [length, _limit("line_metres")])
 	elif _half > 0.0 and LONGEST.has(layer) and length > LONGEST[layer] * (_half + PAST_EDGE):
 		_say("error", id, "It is %d m long. On a map of this size it can be %d." % [length, LONGEST[layer] * (_half + PAST_EDGE)])
@@ -320,7 +404,7 @@ func _field(id: String, f: String, about: Dictionary, value, e: Dictionary) -> v
 			elif f in ["rows", "sections", "floors", "seed", "level"] and value != floorf(value):
 				_say("error", id, "\"%s\" has to be a whole number." % f)
 			elif f == "facing" and about.step == 90 and fmod(value, 90.0) != 0.0:
-				_say("error", id, "Buildings stand square to the map, so \"facing\" is 0, 90, 180 or 270.")
+				_say("error", id, ("Buildings stand" if id.begins_with("buildings.") else "This stands") + " square to the map, so \"facing\" is 0, 90, 180 or 270.")
 
 
 func _ramps(id: String, about: Dictionary, value, e: Dictionary) -> void:
@@ -413,6 +497,7 @@ var _water: Ground
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
+var _strewn: Ground         # and the small things, only for is_clear
 
 
 func _things_together() -> void:
@@ -422,6 +507,7 @@ func _things_together() -> void:
 	_cliffs = Ground.new()
 	_trenches = Ground.new()
 	_laid = null
+	_strewn = null
 	for n in _land.roads:
 		if _usable("country.roads", n):
 			_roads.add_line(_d.points_of("country.roads", _land.roads[n]), _d.width_of("country.roads", _land.roads[n]), n)
@@ -452,10 +538,16 @@ func _things_together() -> void:
 		_building(n, _good.buildings[n])
 	for n in _good.works:
 		_work(n, _good.works[n])
+	for n in _good.props:
+		_prop("props." + n, _good.props[n])
 	for n in _good.craters:
-		var at: Vector2 = _d.point(_good.craters[n].at)
-		if _houses.at(Rect2(at, Vector2.ZERO)).any(func(h): return h[0].has_point(at)):
-			_say("warning", "craters." + n, "This crater is under a building.")
+		_crater(n, _good.craters[n])
+
+
+func _crater(n: String, e: Dictionary) -> void:
+	var at: Vector2 = _d.point(e.at)
+	if _houses.at(Rect2(at, Vector2.ZERO)).any(func(h): return h[0].has_point(at)):
+		_say("warning", "craters." + n, "This crater is under a building.")
 
 
 # Whether an entry of the land can be looked at: the maker's own only if it has no mistakes.
@@ -528,6 +620,39 @@ func _work(n: String, e: Dictionary) -> void:
 		_say("warning", id, "This only holds on a fire trench, and none of yours is within %.1f m." % TO_TRENCH)
 	if e.kind == "trench" and pieces.any(func(p): return _runs_along(n, p)):
 		_say("warning", id, "This runs along another trench. Trenches may cross or meet, but not lie on each other.")
+
+
+# Trees and fences are small, so only what would look like a mistake is named, and what keeps men and vehicles out.
+func _prop(id: String, e: Dictionary) -> void:
+	if e.kind == "clearing":
+		return
+	var points: PackedVector2Array = _d.points_of("props", e)
+	var solid: bool = _d.about("props", e).get("solid", false) or e.kind == "tree"
+	var half_wide := 0.4 if e.kind in ["tree", "bush", "hedge"] else minf(_d.width_of("props", e) * 0.5, 1.2)
+	var spot := points.size() == 1
+	if spot:
+		points.append(points[0])
+	var hits := {}
+	for i in range(1, points.size()):
+		var mine := [points[i - 1], points[i], half_wide, ""]
+		var area := Rect2(points[i - 1], Vector2.ZERO).expand(points[i]).grow(half_wide)
+		for list in [["house", _houses], ["water", _water], ["road", _roads]]:
+			if not hits.has(list[0]):
+				for s in list[1].at(area):
+					if _touches(mine, s[0]) if list[0] == "house" else _touches_line(mine, s):
+						hits[list[0]] = _middle_in([points[i - 1], points[i]], area)
+						break
+	if hits.has("house"):
+		_say("warning", id, "This stands in a building, so it is left out." if spot else "This goes through a building, so part of it is left out.", "", hits.house)
+	if hits.has("water"):
+		_say("warning", id, "This is in the water, so %s left out." % ("it is" if spot else "part of it is"), "", hits.water)
+	if hits.has("road") and solid and not e.kind in ["car", "truck"]:
+		_say("note", id, "This stands on a road, and vehicles have to go around it.", "", hits.road)
+
+
+static func _touches_line(mine: Array, s: Array) -> bool:
+	var close := Geometry2D.get_closest_points_between_segments(mine[0], mine[1], s[0], s[1])
+	return close[0].distance_to(close[1]) < s[2] + mine[2]
 
 
 func _runs_along(n: String, p: Array) -> bool:
@@ -608,6 +733,7 @@ func _country() -> void:
 	_towns()
 	_rivers()
 	_plateaus()
+	_hills()
 	_starts()
 	_road_net()
 	for p in _survey.get("problems", []):
@@ -731,6 +857,69 @@ func _plateaus() -> void:
 			_along_hill(id, str(names[i]), outline, list[0], list[1], list[2], list[3])
 
 
+# Hills give way by themselves to what has to lie flat, so nothing here is an error. What is left of each is worth knowing.
+func _hills() -> void:
+	if not _d.is_drawn(_map, "hills") or _map.country.hills.is_empty():
+		return
+	# What is wrong with a layer was told already, and it may be far too much to work with.
+	for layer in ["hills", "rivers", "roads"]:
+		if _d.is_drawn(_map, layer) and _good["country." + layer].size() < _map.country[layer].size():
+			return
+	var relief = _d.relief_of(_map, _survey)
+	if _d.hills_left_out > 0:
+		_say("error", "", "The hills and what has to stay flat beside them are too much together, so %d of the hills are left out. Use fewer, or make them smaller." % _d.hills_left_out, "map.country.hills")
+		return
+	var hills: Dictionary = _good["country.hills"]
+	var hollows := []
+	if _points_in(hills.values()) > 700:
+		return
+	for n in hills:
+		if hills[n].kind == "hollow":
+			hollows.append([_d.points_of("country.hills", hills[n]), _d.width_of("country.hills", hills[n]) * 0.5])
+	for n in hills:
+		var id := "country.hills." + str(n)
+		var e: Dictionary = hills[n]
+		var line: PackedVector2Array = _d.points_of("country.hills", e)
+		var reach: float = _d.width_of("country.hills", e) * 0.5
+		if e.kind == "hollow":
+			if not hills.values().any(func(h): return h.kind == "hill" and _come_close(line, _d.points_of("country.hills", h)) < reach + _d.width_of("country.hills", h) * 0.5):
+				_say("warning", id, "There is no hill here. A hollow only takes away from hills, because the plain is the lowest ground there is.")
+			continue
+		if relief == null and _d.relief == null:
+			continue
+		var flat: float = clampf(_number_or(e.get("top"), 0.0) / 100.0, 0.0, 0.8)
+		var most: float = reach * (1.0 - flat) * _d.relief.STEEPEST / 1.5
+		if e.height > most + 0.5:
+			_say("note", id, "Its sides would be too steep to walk up, so it gets lower or loses its round shape. With this width, %d m of height is good." % maxi(1, floori(most)))
+		if hollows.any(func(h): return _come_close(line, h[0]) < h[1] + reach * 0.5):
+			continue
+		var want: float = minf(e.height, reach * _d.relief.STEEPEST)
+		var got := 0.0
+		for i in line.size():
+			got = maxf(got, relief.at(line[i]) if relief != null else 0.0)
+			if i > 0:
+				got = maxf(got, relief.at((line[i] + line[i - 1]) * 0.5) if relief != null else 0.0)
+		if got < want * 0.6:
+			_say("warning", id, "Only %d of %d m are left of this hill, because something beside it has to lie flat: a road, houses, water, a starting place, a trench or the edge of the map." % [roundi(got), roundi(e.height)])
+		for m in _all_of("plateaus"):
+			var edge: PackedVector2Array = _d.points_of("country.plateaus", _land.plateaus[m])
+			if _come_close(line, _closed(edge)) < reach * 0.8 or Geometry2D.is_point_in_polygon(line[0], edge):
+				_say("warning", id, "This hill lies on the plateau \"%s\". The cliff still stands in the way there, so leave some room between them." % m)
+
+
+static func _points_in(lines: Array) -> int:
+	return lines.reduce(func(sum: int, e: Dictionary) -> int: return sum + e.points.size(), 0)
+
+
+static func _come_close(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for i in range(1, maxi(a.size(), 2)):
+		for k in range(1, maxi(b.size(), 2)):
+			var two := Geometry2D.get_closest_points_between_segments(a[i - 1], a[mini(i, a.size() - 1)], b[k - 1], b[mini(k, b.size() - 1)])
+			best = minf(best, two[0].distance_to(two[1]))
+	return best
+
+
 # Rivers and roads keep off the edge of a plateau. A road may lie on top of one, but nothing leads it over the edge.
 func _along_hill(id: String, name: String, outline: PackedVector2Array, ground: Ground, layer: String, what: String, room: float) -> void:
 	var worst := {}             # name -> [metres, where]
@@ -826,7 +1015,9 @@ func _road_net() -> void:
 					if line[-e].distance_to(places[p][1]) <= places[p][2]:
 						ends[[i, e]] = true
 		for e in [0, 1]:
-			if not ends.has([i, e]) and not (_half > 0.0 and _outside(line[-e])):
+			# A street of the maker's may end at its last house.
+			var at_house: bool = _houses.at(Rect2(line[-e], Vector2.ZERO).grow(TO_LAST_HOUSE)).any(func(h): return h[1] != "")
+			if not ends.has([i, e]) and not at_house and not (_half > 0.0 and _outside(line[-e])):
 				_about_land("warning", [id], "One end of this road leads nowhere.", [line[-e].x, line[-e].y])
 		for n in _all_of("rivers"):
 			_bridges(id, line, n)

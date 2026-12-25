@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Strongpoint",
+  "about": "A fire trench with bays, two guns, wire in front and a dugout behind",
+  "works": {
+    "trench": {"kind": "trench", "side": "own", "shape": "bays", "points": [[-26, 2], [0, -3], [26, 2]]},
+    "back": {"kind": "comm_trench", "side": "own", "shape": "zigzag", "points": [[0, -3], [1, 14], [-2, 30]]},
+    "dugout": {"kind": "dugout", "side": "own", "at": [12, 16], "facing": 0},
+    "gun_left": {"kind": "gun_nest", "side": "own", "at": [-34, 5], "facing": 0},
+    "gun_right": {"kind": "gun_nest", "side": "own", "at": [34, 5], "facing": 0},
+    "wire": {"kind": "wire", "side": "own", "points": [[-38, -24], [-12, -29], [12, -29], [38, -24]]}
+  }
+}

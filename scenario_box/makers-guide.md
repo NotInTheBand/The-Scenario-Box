@@ -54,7 +54,7 @@ If the mission has its groups already, they are put where they fit once you choo
 
 The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
 
-**Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
+**Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
 ## Changing the map
 <!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->

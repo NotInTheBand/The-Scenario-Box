@@ -4,7 +4,8 @@ extends RefCounted
 
 const REACH := 400.0            # metres
 const RING := 100.0
-const MOST := 6                 # so many look at once
+const MOST := 60                # so many look at once
+const IN_A_LINE := 5            # and so many from one trench
 const SEEN := Color("f2b632")
 
 var desk: RefCounted
@@ -14,6 +15,7 @@ var sight: RefCounted           # edit/sight.gd
 var words := Callable()
 
 var on := false
+var side := ""                  # everybody of this side looks. "": whoever is chosen, or the mouse
 var _stale := true
 var _land_of := [null, null]    # which edits and survey `ground` is about
 var _far := {}                  # point -> what sight.far says
@@ -25,10 +27,15 @@ func forget() -> void:
 	_stale = true
 
 
+## Whether somebody certain looks. Otherwise it is the mouse.
+func has_eyes() -> bool:
+	return side != "" or not desk.chosen.is_empty()
+
+
 ## Whatever stands on the map can look: groups and persons, guns, houses, and a trench from several spots.
 func from_where(pointer: Variant) -> Array:
 	var out := []
-	for id in desk.chosen:
+	for id in desk.chosen if side == "" else desk.ids("groups").filter(_is_of_side):
 		var layer: String = desk.layer_of(id)
 		if desk.is_land(layer) or layer in ["craters", "changes"]:
 			continue
@@ -37,16 +44,21 @@ func from_where(pointer: Variant) -> Array:
 			out.append_array(_along(line))
 		elif not line.is_empty():
 			out.append(desk.map_data.middle_of(layer, desk.drawn(id)))
-	if desk.chosen.is_empty() and pointer is Vector2:
+	if not has_eyes() and pointer is Vector2:
 		out.append(pointer)
 	return out.slice(0, MOST)
+
+
+func _is_of_side(id: String) -> bool:
+	var one: Variant = desk.entry(id)
+	return one is Dictionary and str(one.get("side", "")) == side
 
 
 static func _along(line: PackedVector2Array) -> Array:
 	var long := 0.0
 	for i in range(1, line.size()):
 		long += line[i - 1].distance_to(line[i])
-	var parts := clampi(roundi(long / 60.0), 1, MOST - 1)
+	var parts := clampi(roundi(long / 60.0), 1, IN_A_LINE)
 	var out := []
 	for k in parts:
 		var left := long * (k + 0.5) / parts
@@ -59,7 +71,8 @@ static func _along(line: PackedVector2Array) -> Array:
 	return out
 
 
-func draw(sheet: Control, view: Control, pointer: Variant) -> void:
+## The yellow. The sheet is see-through as a whole, so what many see is no darker than what one sees.
+func draw_fans(sheet: Control, view: Control, pointer: Variant) -> void:
 	if not on or desk.edits == null:
 		return
 	if _stale or not is_same(_land_of[0], desk.edits) or not is_same(_land_of[1], desk.survey):
@@ -69,36 +82,37 @@ func draw(sheet: Control, view: Control, pointer: Variant) -> void:
 		_gaps = {}
 		ground.setup(desk.map_data, desk.edits.scenario, desk.survey)
 		sight.setup(ground)
-	var all := from_where(pointer)
-	var strong := 0.34 / pow(maxf(all.size(), 1.0), 0.6)
 	var known := {}
 	var gaps := {}
-	for p in all:
+	for p in from_where(pointer):
 		known[p] = _far[p] if _far.has(p) else sight.far(p, REACH)
 		gaps[p] = _gaps[p] if _far.has(p) else sight.gaps(p, known[p])
-		_draw_fan(sheet, view, p, known[p], gaps[p], strong)
+		_draw_fan(sheet, view, p, known[p], gaps[p])
 	_far = known
 	_gaps = gaps
+
+
+## Circles that say how far it is, around a single one who looks.
+func draw_rings(sheet: Control, view: Control, pointer: Variant) -> void:
+	var all := from_where(pointer) if on and desk.edits != null else []
 	if all.size() == 1:
 		_draw_rings(sheet, view, all[0])
 
 
-func _draw_fan(sheet: Control, view: Control, from: Vector2, far: PackedFloat32Array, gaps: Array, strong: float) -> void:
+func _draw_fan(sheet: Control, view: Control, from: Vector2, far: PackedFloat32Array, gaps: Array) -> void:
 	var put: Transform2D = view.put()
 	var points := PackedVector2Array([put * from])
 	var order := PackedInt32Array()
 	if not gaps.is_empty():
-		return _draw_pieces(sheet, put, from, far, gaps, strong)
+		return _draw_pieces(sheet, put, from, far, gaps)
 	for ray in far.size():
 		points.append(put * (from + sight.ahead(ray) * far[ray]))
 		order.append_array([0, ray + 1, (ray + 1) % far.size() + 1])
-	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([Color(SEEN, strong)]))
-	points[0] = points[-1]
-	sheet.draw_polyline(points, Color(SEEN.darkened(0.45), minf(strong * 2.5, 0.8)), 1.2, true)
+	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([SEEN]))
 
 
 # With hills in between: every direction in pieces.
-func _draw_pieces(sheet: Control, put: Transform2D, from: Vector2, far: PackedFloat32Array, gaps: Array, strong: float) -> void:
+func _draw_pieces(sheet: Control, put: Transform2D, from: Vector2, far: PackedFloat32Array, gaps: Array) -> void:
 	var points := PackedVector2Array()
 	var order := PackedInt32Array()
 	for ray in far.size():
@@ -115,7 +129,7 @@ func _draw_pieces(sheet: Control, put: Transform2D, from: Vector2, far: PackedFl
 			var n := points.size()
 			points.append_array([put * (from + a * ends[i]), put * (from + a * ends[i + 1]), put * (from + b * last), put * (from + b * ends[i])])
 			order.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
-	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([Color(SEEN, strong)]))
+	RenderingServer.canvas_item_add_triangle_array(sheet.get_canvas_item(), order, points, PackedColorArray([SEEN]))
 
 
 func _draw_rings(sheet: Control, view: Control, from: Vector2) -> void:
@@ -131,7 +145,7 @@ func _draw_rings(sheet: Control, view: Control, from: Vector2) -> void:
 
 ## How far it is from whoever is chosen to the mouse, and whether they see that spot. Comes after `draw`.
 func draw_answer(sheet: Control, view: Control, to: Variant) -> void:
-	if not on or _stale or desk.edits == null or desk.chosen.is_empty() or not to is Vector2:
+	if not on or _stale or desk.edits == null or not has_eyes() or not to is Vector2:
 		return
 	var all := from_where(null)
 	if all.is_empty():

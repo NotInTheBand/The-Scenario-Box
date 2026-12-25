@@ -27,8 +27,10 @@ var things: Callable
 var chosen := {}
 ## Called with the topmost sheet, to draw handles, a line in the making and the like.
 var draw_over: Callable
-## Called with the sheet between the land and the things.
+## Called with a sheet between the land and the things.
 var draw_light: Callable
+## The same for one that is see-through as a whole, however much of it lies one over the other.
+var draw_fans: Callable
 var names_of: Callable
 ## Is the land being worked out anew? Then what belongs to the old one is faint.
 var stale := false
@@ -55,6 +57,8 @@ var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
+var _fans: Control              # what is yellow, drawn in a picture of its own: see-through as a whole, not one over the other
+var _yellow: SubViewport
 var _light: Control             # what somebody sees, over the land and below everything that stands on it
 var _upon: Control
 var _mission: Control
@@ -75,6 +79,8 @@ func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
 	_light = _layer(func() -> void:
+		if _yellow != null and draw_fans.is_valid():
+			_light.draw_texture_rect(_yellow.get_texture(), Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, 0.36))
 		if draw_light.is_valid():
 			draw_light.call(_light))
 	_upon = _layer(_draw_things.bind(false))
@@ -165,6 +171,7 @@ func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
 	_spots = {}
+	_draw_fans_anew()
 	for sheet in [_land, _light, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
@@ -194,6 +201,26 @@ func refresh_light() -> void:
 	if _light != null:
 		_light.position = Vector2.ZERO
 		_light.queue_redraw()
+		_draw_fans_anew()
+
+
+# The picture is made when somebody looks, and only then drawn.
+func _draw_fans_anew() -> void:
+	if not draw_fans.is_valid():
+		return
+	if _yellow == null:
+		_yellow = SubViewport.new()
+		_yellow.transparent_bg = true
+		_yellow.disable_3d = true
+		_yellow.gui_disable_input = true
+		_yellow.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(_yellow)
+		_fans = Control.new()
+		_fans.draw.connect(func() -> void: draw_fans.call(_fans))
+		_yellow.add_child(_fans)
+	_yellow.size = Vector2i(size.max(Vector2(2, 2)))
+	_yellow.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_fans.queue_redraw()
 
 
 func refresh_over() -> void:

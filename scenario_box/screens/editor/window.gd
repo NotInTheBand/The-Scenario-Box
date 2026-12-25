@@ -422,7 +422,7 @@ func _make_middle() -> Control:
 	view.focus_mode = Control.FOCUS_CLICK
 	view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	view.draw_over = _draw_over
-	view.draw_light = func(on: Control) -> void: eyes.draw(on, view, _pointer())
+	view.draw_light = func(on: Control) -> void: eyes.draw_rings(on, view, _pointer())
 	view.gui_input.connect(_view_input)
 	view.left_out = desk.hidden
 	view.houses = func() -> Array: return desk.houses.ids().map(desk.houses.entry)
@@ -583,6 +583,9 @@ func _make_middle() -> Control:
 	eyes.words = _say
 	_sight = _switch(_say("foot.sight"), false, func(on: bool) -> void:
 		eyes.on = on
+		view.draw_fans = (func(sheet: Control) -> void: eyes.draw_fans(sheet, view, _pointer())) if on else Callable()
+		eyes.side = ""
+		_fill_side()
 		_show_hint()
 		view.refresh_light()
 		view.refresh_over(), _say("foot.sight_tip"))
@@ -1434,6 +1437,7 @@ func _fill_side() -> void:
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
+		_fill_side_of_sight()
 		return
 	parts.clear(_side_box)
 	var row: HBoxContainer = look.row(6)
@@ -1445,6 +1449,25 @@ func _fill_side() -> void:
 		desk.side = value
 		if desk.tool.layer == "groups":
 			_fill_strip.call_deferred(), true))
+	_side_box.reset_size()
+
+
+# Who looks, while "Sight" is on.
+func _fill_side_of_sight() -> void:
+	if not eyes.on or is_in_3d() or mode == "dry":
+		return
+	_side_box.visible = true
+	parts.clear(_side_box)
+	var row: HBoxContainer = look.row(6)
+	_side_box.add_child(parts.padded(row, 12, 6, 6))
+	var name: Label = look.label(_say("sight.who"), 13, look.SOFT)
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name)
+	row.add_child(parts.choice([["", _say("sight.chosen")]] + side_choices(), eyes.side, func(value: String) -> void:
+		eyes.side = value
+		_show_hint()
+		view.refresh_light()
+		view.refresh_over(), true))
 	_side_box.reset_size()
 
 
@@ -2169,7 +2192,7 @@ func _tool_changed() -> void:
 func _show_where(p: Vector2) -> void:
 	_where.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
 	if eyes.on:
-		if desk.chosen.is_empty():
+		if not eyes.has_eyes():
 			view.refresh_light()
 		view.refresh_over()
 
@@ -2184,7 +2207,7 @@ func _fill_hint() -> void:
 		_hint.text = _pick.text
 		return
 	if eyes.on and not is_in_3d() and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
-		_hint.text = _say("hint.sight" if desk.chosen.is_empty() else "hint.sight_chosen")
+		_hint.text = _say("hint.sight_side" if eyes.side != "" else "hint.sight" if desk.chosen.is_empty() else "hint.sight_chosen")
 		return
 	var key := "hint.select"
 	if is_in_3d() and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and desk.chosen.is_empty():

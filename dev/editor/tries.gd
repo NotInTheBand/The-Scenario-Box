@@ -578,7 +578,17 @@ func _sight() -> void:
 	ok("a new house is in the way at once", after.size() == 360 and absf(after[0] - 24.0) < 0.1 and before[0] > 30.0)
 	desk.edits.undo()
 	desk.edits.undo()
+	await t._wait(0.1)
+	ok("and is out of the way once it is taken back", edits.entry(house) == null and w.eyes.ground.houses.all(func(h: Dictionary) -> bool: return not h.box.has_point(Vector2(-120, 0))))
 	ok("a trench looks from several spots", w.eyes._along(PackedVector2Array([Vector2(0, 0), Vector2(180, 0)])) == [Vector2(30, 0), Vector2(90, 0), Vector2(150, 0)] and house != "")
+	for at in [[-150, 0], [-120, 130], [150, 120]]:
+		w.mission.add("groups", {"side": "east", "units": ["rifles"], "at": at}, "foe")
+	await t.push("East")
+	await t._wait(0.1)
+	ok("a whole side can look at once", w.eyes._far.size() == 3)
+	await t.shot("sight-side")
+	for i in 3:
+		desk.edits.undo()
 	await t.key(KEY_L)
 	ok("and L switches it off", not w.eyes.on)
 
